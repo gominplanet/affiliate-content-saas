@@ -239,7 +239,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
 
       {/* VOICEOVER SETS (Seb, 2026-11-27: "we need to update.."): your voice for each part, your B-roll for the picture. */}
       {voiceover && <p className="text-[12.5px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
-      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? `${brand.name} ${project.product}` : brand.name} />
+      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
 
       {/* A WHOLE VIDEO IN ONE TAKE: the review editor's own batch, vertical only. */}
       <details className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>

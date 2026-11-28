@@ -309,6 +309,13 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   check('matched: the shots go to the video server on the finished timeline', /plan: voiceShotWindows\(\{ placements: row\.plan\.placements/.test(RS2) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)/.test(read('ingest-service/server.js')))
 }
 
+// Seb, 2026-11-28: H1, C2 and C3 refused with "MVP heard almost nothing" (a hook or CTA is a few words).
+{
+  const RS3 = read('lib/review-edit-server.ts')
+  check('a clip is a few words: one word is enough for a clip, a whole take still needs more', /words\.length < \(row\.studio_role === 'clip' \? 1 : 8\)/.test(RS3) && /words\.length < \(clip \? 1 : 4\)/.test(RS3) && /spec\.seconds < \(row\.studio_role === 'clip' \? 0\.6 : 3\)/.test(RS3) && /MVP heard no words in \$\{row\.studio_part/.test(RS3))
+  check('a video’s name says the brand once, even when the product name starts with it', /project\.product\.toLowerCase\(\)\.startsWith\(brand\.name\.toLowerCase\(\)\)/.test(read('components/labs/TrybeStudioVideos.tsx')))
+}
+
 if (failures.length) {
   console.error(`test-edit-studio: ${failures.length} failed`)
   for (const f of failures) console.error(`  ✗ ${f}`)

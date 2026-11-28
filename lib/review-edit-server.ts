@@ -248,7 +248,8 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
     // Words stretched over a walk-in or a walk-off are put back to their size.
     const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
-    if (words.length < 8) return await fail('MVP heard almost nothing in your review take. Check that it is the take where you talk.')
+    // A whole take says much more than a Video Builder clip: one hook or CTA can be three words (Seb, 2026-11-28).
+    if (words.length < (row.studio_role === 'clip' ? 1 : 8)) return await fail(row.studio_role === 'clip' ? `MVP heard no words in ${row.studio_part || 'this clip'}. Check that it is the take with you saying it.` : 'MVP heard almost nothing in your review take. Check that it is the take where you talk.')
     const lines = linesOf(words)
     // ── PICTURES OF THE START AND THE END ───────────────────────────────────
     // Where a creator walks in and gets ready, and where they walk to the
@@ -372,7 +373,10 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   const audioPath = ownPath(audio.data.url, row.user_id)
   if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
   const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
-  if (words.length < 8 || !(duration > 1)) return await fail('MVP heard almost nothing in your voiceover. Check that the hook, body and CTA files are the ones with your voice on them.')
+  // A Video Builder clip is one hook, body or CTA: a few words is a whole clip (Seb, 2026-11-28:
+  // H1, C2 and C3 refused for having under eight words).
+  const clip = row.studio_role === 'clip'
+  if (words.length < (clip ? 1 : 4) || !(duration > (clip ? 0.4 : 1))) return await fail(clip ? `MVP heard no words in ${row.studio_part || 'this clip'}. Check that it is the recording with your voice for it.` : 'MVP heard almost nothing in your voiceover. Check that the hook, body and CTA files are the ones with your voice on them.')
   // WHAT THE B-ROLL SHOWS, MATCHED TO WHAT IS SAID (Seb, 2026-11-28: "is MVP
   // able to see what the video is about ... and of course, voiceover?"):
   // each line gets the shot that shows it (planVoiceShots); the video server
@@ -541,7 +545,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   if (voiceover && !src.broll) return set(db, row.id, { status: 'failed', note: 'A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.' })
   // A voiceover's B-roll is its picture, made by the video server; nothing is laid over it.
   const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [] })
-  if (spec.seconds < 3) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
+  // A clip can be a one second CTA; a whole video under 3 seconds was cut too far.
+  if (spec.seconds < (row.studio_role === 'clip' ? 0.6 : 3)) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
   // THE FINISHED VIDEO AGAINST THE BRIEF (lib/trybe-edit checkCut): from the
   // words that are in this cut and when they are heard, every time it is made.
   if (row.trybe_campaign_id) {
