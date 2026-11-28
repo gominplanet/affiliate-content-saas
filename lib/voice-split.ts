@@ -50,7 +50,7 @@ export function partsFromScripts(s: ModularScripts | null | undefined): SplitPar
 
 /** The script's words found in order in the window (the longest such run),
  *  and where in the window the first and the last of them are. */
-function align(p: string[], w: string[]): { m: number; first: number; last: number } {
+export function align(p: string[], w: string[]): { m: number; first: number; last: number } {
   const n = p.length, k = w.length
   if (!n || !k) return { m: 0, first: -1, last: -1 }
   // Full table, so the matched words can be traced back exactly.

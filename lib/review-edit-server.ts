@@ -103,6 +103,9 @@ export function mixedShapes(files: { name?: string }[], parts: { width: number; 
   const name = (i: number) => files[i]?.name || `file ${i + 1}`
   return `${name(0)} was filmed ${up(parts[0]) ? 'upright' : 'sideways'} and ${name(k)} ${up(parts[k]) ? 'upright' : 'sideways'}, so they cannot be one video. Add them as separate videos.`
 }
+/** A voice joined from one recording's takes (lib/voice-lines, ingest-service /join-voice). */
+export interface Joined { words: Word[]; seconds: number; lufs: number | null; truePeak: number | null; mix: { id: string; hook: string; body: string; cta: string | null }; pieces: Array<{ line: string; take: number }>; title?: string }
+
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
   review_src: Src; broll_src: Src | null; product: string | null
@@ -115,7 +118,12 @@ export interface EditRow {
     /** A Video Builder clip's own stretch of each of its B-roll files, when
      *  the set's parts share files (lib/studio-clips brollPlan): no other
      *  part of its videos uses that footage. */
-    brollRanges?: BrollRange[] } | null
+    brollRanges?: BrollRange[]
+    /** A Video Builder video whose voice MVP joined line by line from one
+     *  recording (lib/voice-lines): its captions' words, already on the joined
+     *  voice, and the level it came out at. Read without writing it down
+     *  again, made without trimming a pause. */
+    joined?: Joined } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -370,6 +378,7 @@ async function lookAtBroll(db: Db, id: string, broll: Readable, who: { userId: s
  *  place, and no shape to check on a sound file. */
 async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; broll: Readable | null }, who: { userId: string; tier: string }, fail: (note: string) => Promise<void>): Promise<void> {
   if (!src.broll) return await fail('A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.')
+  if (row.info?.joined) return await readJoined(db, row, row.info.joined, src.broll, who, fail)
   const files = takeFiles(row.review_src)
   const audio = await videoServer<{ url: string; durationSeconds?: number; silences?: [number, number][] }>('/stream-audio', { ...src.review, userId: row.user_id, silences: true }, 295_000)
   if (!audio.ok) return await fail(`MVP could not hear your voiceover: ${oneStop(audio.error)}.`)
@@ -420,6 +429,33 @@ function voicePlan(row: EditRow, words: Word[], spec: { segments: Segment[]; sec
   const total = row.info?.broll?.duration ?? 0
   const lengths = ranges.map((_, k) => (k < starts.length ? (k + 1 < starts.length ? starts[k + 1] : total) - starts[k] : 0))
   return rangeWindows({ windows, ranges, lengths, seconds: spec.seconds })
+}
+
+/** A VOICE JOINED LINE BY LINE (lib/voice-lines; Seb, 2026-11-28: "i want MVP
+ *  to work like my claude local editor works"). Its words are the takes'
+ *  own, already on the joined voice, so it is not written down again; nothing
+ *  is cut, because the voice was cut where it was joined; and the B-roll is
+ *  matched to its lines as any voiceover. */
+async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who: { userId: string; tier: string }, fail: (note: string) => Promise<void>): Promise<void> {
+  const words = tidyWordTimes(cleanWords(Array.isArray(j.words) ? j.words : []))
+  const duration = Math.round((Number(j.seconds) || 0) * 100) / 100
+  if (!words.length || !(duration > 1)) return await fail('This video\u2019s joined voice has no words. Add the recording again in the Make step.')
+  const lines = linesOf(words)
+  const seen = await lookAtBroll(db, row.id, broll, who)
+  await set(db, row.id, { note: 'Matching your B-roll to each line' })
+  const placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
+  const plan: Plan = { cuts: [], keys: [], placements, title: j.title || '', read: 'words' }
+  const settings = cleanSettings(row.settings)
+  if (!settings.title.text && plan.title) settings.title.text = plan.title
+  const clips = takeFiles(row.broll_src).length
+  const level = j.lufs != null ? ` Its voice came out at ${j.lufs} LUFS${j.truePeak != null ? `, peaks ${j.truePeak} dBTP` : ''}.` : ' The video server did not report the voice\u2019s level.'
+  await set(db, row.id, {
+    status: 'ready_to_make', attempts: 0,
+    note: `Read: its voice is ${j.pieces.map((p) => p.line).join(', ')} from your one recording, joined line by line.${level} Over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'}.`
+      + (placements.length ? ` MVP matched a shot to ${placements.length} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.'),
+    info: { voiceover: true, joined: j, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
+    words, shots: seen.shots, plan, settings,
+  })
 }
 
 /** The music picked for a Video Builder set (studio_projects.options.music),
@@ -566,7 +602,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   const voiceover = row.info?.voiceover === true
   if (voiceover && !src.broll) return set(db, row.id, { status: 'failed', note: 'A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.' })
   // A voiceover's B-roll is its picture, made by the video server; nothing is laid over it.
-  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [] })
+  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined })
   // A clip can be a one second CTA; a whole video under 3 seconds was cut too far.
   if (spec.seconds < (row.studio_role === 'clip' ? 0.6 : 3)) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
   // THE FINISHED VIDEO AGAINST THE BRIEF (lib/trybe-edit checkCut): from the

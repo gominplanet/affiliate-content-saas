@@ -306,7 +306,7 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   check('matched: a shot turned off is left out', voiceShotWindows({ placements: [{ line: 1, shot: 1, why: '', off: true }], lines, shots, starts: [0], segments: [[0, 9]], seconds: 9 }).length === 0)
   const RS2 = read('lib/review-edit-server.ts')
   check('matched: a voiceover looks at its B-roll and matches a shot to each line, and says how many', /const seen = await lookAtBroll\(db, row\.id, src\.broll, who\)/.test(RS2) && /plan\.placements = pool\.length \? await planVoiceShots\(/.test(RS2) && /MVP matched a shot to \$\{matched\} of its \$\{lines\.length\} lines by what they say/.test(RS2) && /so the clips take turns/.test(RS2))
-  check('matched: talking takes and voiceovers look at B-roll the same way', (RS2.match(/await lookAtBroll\(/g) ?? []).length === 2)
+  check('matched: talking takes, voiceovers and joined voices look at B-roll the same way', (RS2.match(/await lookAtBroll\(/g) ?? []).length === 3)
   check('matched: the shots go to the video server on the finished timeline', /const windows = voiceShotWindows\(\{ placements: row\.plan\?\.placements \?\? \[\]/.test(RS2) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)/.test(read('ingest-service/server.js')))
 }
 

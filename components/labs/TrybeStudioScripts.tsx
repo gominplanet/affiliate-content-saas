@@ -24,7 +24,7 @@ const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 
-export interface BuilderProject { id: string; brandId: string; product: string; videoType: VideoType; scripts: ModularScripts | null; check: ScriptCheck | null; options: { settings?: unknown; music?: { bedId: string; label: string } | null; /** The brand's shoot sheet, the hook and body check and the planned videos (lib/shoot-sheet). */ sheet?: unknown; pairs?: unknown; plan?: unknown } | null; updatedAt: string }
+export interface BuilderProject { id: string; brandId: string; product: string; videoType: VideoType; scripts: ModularScripts | null; check: ScriptCheck | null; options: { settings?: unknown; music?: { bedId: string; label: string } | null; /** The brand's shoot sheet, the hook and body check and the planned videos (lib/shoot-sheet). */ sheet?: unknown; pairs?: unknown; plan?: unknown; /** The one recording's line table (lib/voice-lines). */ lines?: unknown } | null; updatedAt: string }
 
 const esc = (s: string) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 

@@ -20,6 +20,7 @@ import ComputerBatch from '@/components/review-editor/ComputerBatch'
 import DriveBatch from '@/components/review-editor/DriveBatch'
 import StudioMixer from '@/components/labs/StudioMixer'
 import StudioMusic from '@/components/labs/StudioMusic'
+import StudioLines from '@/components/labs/StudioLines'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
 import { VIDEO_TYPES } from '@/lib/studio-scripts'
 import { readPlan } from '@/lib/shoot-sheet'
@@ -239,8 +240,10 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       <StudioMusic picked={music} onPick={(m) => void saveOptions({ settings, music: m })} disabled={!project} brandId={brand.id} brandName={brand.name} />
 
       {/* VOICEOVER SETS (Seb, 2026-11-27: "we need to update.."): your voice for each part, your B-roll for the picture. */}
+      {/* ONE RECORDING, THE PLANNED VIDEOS (lib/voice-lines; Seb, 2026-11-28): each planned video's voice joined line by line. */}
+      {voiceover && project && <StudioLines project={project} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onProject={(p) => onProject?.(p)} onAdded={load} namePrefix={project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`} />}
       {voiceover && <p className="text-[12.5px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
-      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
+      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} plan={readPlan(project?.options?.plan, project?.scripts ?? null)} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
 
       {/* A WHOLE VIDEO IN ONE TAKE: the review editor's own batch, vertical only. */}
       <details className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>

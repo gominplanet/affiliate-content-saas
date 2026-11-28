@@ -38,6 +38,7 @@ import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, M
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
+import { findLineTakes, edgeAsk, withEdges, readTable, tableWords, type LineTable } from '@/lib/voice-lines'
 import { BANNED_RULE } from '@/lib/scrub'
 
 export const maxDuration = 300
@@ -263,6 +264,42 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return NextResponse.json({ project: projectOut(data as ProjectRow), plan, words: planWords(plan, check) })
   }
 
+  // ONE RECORDING BECOMES A LINE TABLE (lib/voice-lines): every line of the
+  // set's scripts found in it with every good take, the edges measured on
+  // the sound by the video server. The recording is kept: each planned
+  // video's voice is joined from it (review-edit studio_mixes).
+  if (action === 'line_table') {
+    const scripts = readScripts(project.scripts)
+    if (!scripts) return NextResponse.json({ error: 'Add the scripts first: write them, or read the brand\u2019s shoot sheet.' }, { status: 400 })
+    const url = typeof body.url === 'string' ? body.url : ''
+    const own = ownPath(url, g.userId)
+    if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That recording is not one of your uploads. Add it again.' }, { status: 400 })
+    if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
+    const audio = await videoServer<{ url: string; durationSeconds?: number }>('/stream-audio', { url, userId: g.userId }, 295_000)
+    if (!audio.ok) return NextResponse.json({ error: audio.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not hear the recording: ${audio.error}.` }, { status: 502 })
+    const cues = await transcribeToCues(audio.data.url)
+    recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_line_table', model: 'fal-whisper', images: 1 })
+    const heardPath = ownPath(audio.data.url, g.userId)
+    if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
+    const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
+    if (words.length < 2) return NextResponse.json({ error: 'MVP heard almost nothing in that recording. Check that it is the one with your voice.' }, { status: 400 })
+    const duration = Number(audio.data.durationSeconds) || words[words.length - 1].end + 1
+    const found = findLineTakes(words, scripts, duration)
+    if (!found.lines.some((l) => l.takes.length)) return NextResponse.json({ error: 'MVP did not hear any line of this set\u2019s scripts in the recording. Check that it is the recording of this sheet.' }, { status: 422 })
+    // The real edges, from the sound itself; the words' edges when the server cannot.
+    const m = await videoServer<{ takes: Array<{ id: string; start: number; end: number; edges?: string; silences?: unknown }> }>('/voice-lines', { url, takes: edgeAsk(found.lines) }, 180_000)
+    const lines = m.ok && Array.isArray(m.data.takes) ? withEdges(found.lines, m.data.takes) : found.lines
+    const edges = lines.every((l) => l.takes.every((t) => t.edges === 'waveform')) ? 'waveform' : 'transcript'
+    const was = (project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>
+    // The recording this one replaces is not needed any more.
+    const old = readTable(was.lines)
+    if (old && old.path !== own) await db.storage.from(BUCKET).remove([old.path]).catch(() => null)
+    const table: LineTable = { url, path: own, duration: Math.round(duration * 100) / 100, lines, missing: found.missing, at: now, edges }
+    const { data, error } = await db.from('studio_projects').update({ options: { ...was, lines: table }, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `The lines were found but not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), words: tableWords(table) })
+  }
+
   if (action === 'scripts') {
     // MODULAR SCRIPTS (lib/studio-scripts): from the brand's rules, checked
     // against them, and written again once when a rule is broken.
@@ -310,7 +347,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

@@ -31,12 +31,16 @@ import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
 import { promptChange } from '@/lib/review-edit-plan'
-import { brollFilesLine, moveQueue, deleteRaw, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
+import { brollFilesLine, videoServer, moveQueue, deleteRaw, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
 import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
 import { recordUsage } from '@/lib/ai-usage'
 import { PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { readScripts } from '@/lib/studio-scripts'
+import { readPlan } from '@/lib/shoot-sheet'
+import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
+import { brollFor } from '@/lib/studio-mix'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -285,7 +289,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ used: asked.map((f) => uploadKey(f.name, f.bytes)).filter((k) => seen.has(k)) })
   }
 
-  if (action === 'add' || action === 'studio_set') {
+  if (action === 'add' || action === 'studio_set' || action === 'studio_mixes') {
     // THE MONTH'S EDITED VIDEOS (lib/review-edit-server editAllowance): none
     // added past what is left, said in words with when more come.
     // The look first: what kind of video it is says which allowance it uses.
@@ -364,6 +368,72 @@ export async function POST(request: Request) {
       const key = (f: TakeFile) => (f.kind === 'drive' ? `d:${f.fileId}` : `u:${f.path}`)
       if (new Set([first, ...more].map(key)).size !== 1 + more.length) return { error: 'The same file is in this video twice.' }
       return more.length ? { ...first, more } : first
+    }
+
+    // THE PLANNED VIDEOS FROM ONE RECORDING (lib/voice-lines; Seb, 2026-11-28:
+    // "i want MVP to work like my claude local editor works"). Each video of
+    // the set's plan (lib/shoot-sheet) gets its own voice, joined line by line
+    // from the takes in the line table by the video server (/join-voice), and
+    // becomes one voiceover video over the set's B-roll. Its captions are the
+    // takes' own words; a video whose words do not pass the caption gate, or
+    // that needs a line not recorded, is said and not made.
+    if (action === 'studio_mixes') {
+      if (!studio?.projectId) return NextResponse.json({ error: 'Which video set?' }, { status: 400 })
+      const { data: proj } = await db.from('studio_projects').select('id, product, scripts, options').eq('id', studio.projectId).eq('user_id', g.userId).maybeSingle()
+      if (!proj) return NextResponse.json({ error: 'That video set is not yours or is gone.' }, { status: 404 })
+      const scripts = readScripts(proj.scripts)
+      const opts = (proj.options && typeof proj.options === 'object' ? proj.options : {}) as Record<string, unknown>
+      const table = readTable(opts.lines)
+      const plan = readPlan(opts.plan, scripts)
+      if (!table) return NextResponse.json({ error: 'Add the one recording first: MVP finds every line in it.' }, { status: 400 })
+      if (!plan.length) return NextResponse.json({ error: 'Plan the videos first, in the Scripts step.' }, { status: 400 })
+      const pick = Array.isArray(body.mixes) ? (body.mixes as unknown[]).map(String) : null
+      const chosen = pick ? plan.filter((m) => pick.includes(m.id)) : plan
+      const laid = chosen.map((m, k) => ({ m, ...mixPieces(m, table, k) }))
+      const waiting = laid.filter((x) => x.missing.length).map((x) => `${x.m.id} needs ${x.missing.join(', ')}`)
+      const ready = laid.filter((x) => !x.missing.length && x.pieces.length >= 2)
+      if (!ready.length) return NextResponse.json({ error: `No planned video has all its lines recorded yet: ${waiting.join('; ')}.` }, { status: 400 })
+      if (allowance.left !== null && ready.length > allowance.left) return NextResponse.json({ error: allowanceFullWords(allowance), allowanceFull: true, allowance }, { status: 429 })
+      // The set's B-roll: each video gets up to the most one video joins, taking turns.
+      const rawB = (Array.isArray(body.broll) ? body.broll : []).slice(0, 30)
+      const bfiles: TakeFile[] = []
+      for (const r of rawB) {
+        const f = await file(r)
+        const name = String((r as { name?: unknown })?.name || 'A file').slice(0, 120)
+        if (!f) return NextResponse.json({ error: `${name} is not one of your uploads in MVP. Add it again.` }, { status: 400 })
+        if ('error' in f) return NextResponse.json({ error: `${name}: ${f.error}` }, { status: 400 })
+        bfiles.push(f)
+      }
+      if (!bfiles.length) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add your B-roll clips.' }, { status: 400 })
+      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; lufs: number | null; truePeak: number | null }> }>('/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
+      if (!joined.ok) return NextResponse.json({ error: joined.status === 404 ? 'MVP\u2019s video server is being updated and cannot join the voices yet. Try again in a few minutes.' : `The video server could not join the voices: ${joined.error}.` }, { status: 502 })
+      const prefix = String(body.namePrefix || '').trim().slice(0, 100) || 'Video'
+      const rows: Record<string, unknown>[] = []
+      const failed: string[] = []
+      ready.forEach((x, k) => {
+        const j = joined.data.mixes.find((y) => y.id === x.m.id)
+        const path = j ? ownPath(j.url, g.userId) : null
+        if (!j || !path) { failed.push(`${x.m.id}: the video server did not send its voice back.`); return }
+        const words = mixWords(x.pieces, table, j.offsets)
+        const gate = captionGate(x.pieces, table, j.offsets, words)
+        if (!gate.ok) { failed.push(`${x.m.id}: ${gate.why}`); return }
+        const list = brollFor(k, bfiles.length, MAX_TAKE_FILES).map((i) => bfiles[i])
+        const hook = scripts?.hooks.find((h) => h.id === x.m.hook)
+        rows.push({
+          user_id: g.userId, name: `${prefix} ${x.m.id} ${x.m.hook} · ${x.m.body}${x.m.cta ? ` · ${x.m.cta}` : ''}`.slice(0, 120), status: 'queued', note: 'In line to be read',
+          review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} voice`, bytes: j.bytes },
+          broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0],
+          product: proj.product || null, settings,
+          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '' } },
+          studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
+        })
+      })
+      if (!rows.length) return NextResponse.json({ error: `No video could be made: ${failed.join('; ')}` }, { status: 502 })
+      const { data: vids, error: insErr } = await db.from('review_edits').insert(rows).select('id')
+      if (insErr || !vids) return NextResponse.json({ error: insErr?.message || 'The videos were not saved.' }, { status: 500 })
+      for (let k = 0; k < vids.length; k++) recordUsage({ userId: g.userId, tier: g.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
+      after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
+      return NextResponse.json({ ok: true, videos: vids.length, waiting, failed })
     }
 
     // A VIDEO BUILDER SET, CLIP FIRST (lib/studio-clips; Seb, 2026-11-27: "so

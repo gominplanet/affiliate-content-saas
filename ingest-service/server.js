@@ -1930,6 +1930,78 @@ app.post('/cut-audio', async (req, res) => {
   }
 })
 
+// POST /voice-lines: each take of one recording measured on the waveform
+// (voice-lines.js). MVP sends where the words put each take; this answers
+// with the real edges and the silences inside each, the only places a line
+// may be cut. Fast: the sound is read once.
+//   body: { url, auth?, takes: [{ id, start, end, prevEnd?, nextStart? }] }
+//   200  { duration, floor, takes: [{ id, start, end, soundStart, soundEnd, edges, silences }] }
+app.post('/voice-lines', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const url = String(req.body?.url || '').trim()
+  if (!/^https:\/\//i.test(url)) return res.status(400).json({ error: 'bad url' })
+  const num = (v) => (v == null || v === '' ? undefined : Number(v))
+  const takes = (Array.isArray(req.body?.takes) ? req.body.takes : []).slice(0, 200)
+    .map((t) => ({ id: String((t && t.id) || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 24), start: Number(t && t.start), end: Number(t && t.end), prevEnd: num(t && t.prevEnd), nextStart: num(t && t.nextStart) }))
+    .filter((t) => t.id && Number.isFinite(t.start) && Number.isFinite(t.end) && t.start >= 0 && t.end > t.start)
+  if (!takes.length) return res.status(400).json({ error: 'no takes to measure' })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lines-'))
+  try {
+    await assertPublicHttpUrl(url)
+    const src = path.join(dir, 'recording')
+    await downloadLarge(url, src, 10 * 60_000, driveAuth(url, req.body?.auth))
+    const VL = require('./voice-lines')
+    const db = VL.windowDb(await VL.pcmOf(src))
+    const floor = VL.noiseFloor(db)
+    const duration = Math.round(db.length * VL.WIN * 1000) / 1000
+    const out = takes.map((t) => { const r = VL.refineTake(db, floor, t, duration); return { id: t.id, ...r, silences: VL.silencesIn(db, floor, r.start, r.end) } })
+    return res.json({ duration, floor: Math.round(floor * 10) / 10, takes: out })
+  } catch (e) {
+    console.error('[voice-lines] failed', e && e.message)
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
+// POST /join-voice: each planned video's voice joined from its takes of one
+// recording (voice-lines.js): the gaps MVP sends, 8 ms and 30 ms fades, the
+// whole at -19 LUFS, the level measured on the finished file. One file per
+// video in the creator's folder, named source-edit- like any take.
+//   body: { url, auth?, userId, mixes: [{ id, pieces: [{ start, end, gap }] }] }
+//   200  { mixes: [{ id, url, seconds, bytes, offsets, lufs, truePeak }] }
+app.post('/join-voice', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const url = String(req.body?.url || '').trim()
+  const userId = String(req.body?.userId || '').trim() || 'ingest'
+  if (!/^https:\/\//i.test(url)) return res.status(400).json({ error: 'bad url' })
+  const mixes = (Array.isArray(req.body?.mixes) ? req.body.mixes : []).slice(0, 30)
+    .map((m) => ({ id: String((m && m.id) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12), pieces: (Array.isArray(m && m.pieces) ? m.pieces : []).slice(0, 30).map((p) => ({ start: Number(p && p.start), end: Number(p && p.end), gap: Number(p && p.gap) || 0 })).filter((p) => Number.isFinite(p.start) && Number.isFinite(p.end) && p.start >= 0 && p.end - p.start >= 0.1 && p.gap >= 0 && p.gap <= 3) }))
+    .filter((m) => m.id && m.pieces.length)
+  if (!mixes.length) return res.status(400).json({ error: 'no videos to join' })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'joinvoice-'))
+  try {
+    await assertPublicHttpUrl(url)
+    const src = path.join(dir, 'recording')
+    await downloadLarge(url, src, 10 * 60_000, driveAuth(url, req.body?.auth))
+    const VL = require('./voice-lines')
+    const out = []
+    for (const m of mixes) {
+      const file = path.join(dir, `${m.id}.m4a`)
+      const r = await VL.joinVoice({ src, pieces: m.pieces, out: file })
+      const key = `${userId}/source-edit-${require('crypto').randomUUID()}.m4a`
+      await uploadToSupabase(key, file, 'audio/mp4')
+      out.push({ id: m.id, url: publicUrl(key), seconds: r.seconds, bytes: fs.statSync(file).size, offsets: r.offsets, lufs: r.lufs, truePeak: r.truePeak })
+    }
+    return res.json({ mixes: out })
+  } catch (e) {
+    console.error('[join-voice] failed', e && e.message)
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
 // POST /cut-video — one long talking take cut into its hooks, bodies and CTAs
 // (Seb, 2026-11-28: "one long video of me just talking, putting out all these
 // hooks and the body of the videos and the CTAs ... and have it properly
