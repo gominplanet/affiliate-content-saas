@@ -13,6 +13,9 @@
 import { useState } from 'react'
 import { Loader2, AlertTriangle, Check, Printer, RefreshCw, Mic, Video } from 'lucide-react'
 import { VIDEO_TYPES, MAX_PARTS, secondsOf, bodyText, type ModularScripts, type VideoType, type ScriptCheck } from '@/lib/studio-scripts'
+import { readFacts } from '@/lib/shoot-sheet'
+import StudioSheet from '@/components/labs/StudioSheet'
+import StudioPlan from '@/components/labs/StudioPlan'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -21,7 +24,7 @@ const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 
-export interface BuilderProject { id: string; brandId: string; product: string; videoType: VideoType; scripts: ModularScripts | null; check: ScriptCheck | null; options: { settings?: unknown; music?: { bedId: string; label: string } | null } | null; updatedAt: string }
+export interface BuilderProject { id: string; brandId: string; product: string; videoType: VideoType; scripts: ModularScripts | null; check: ScriptCheck | null; options: { settings?: unknown; music?: { bedId: string; label: string } | null; /** The brand's shoot sheet, the hook and body check and the planned videos (lib/shoot-sheet). */ sheet?: unknown; pairs?: unknown; plan?: unknown } | null; updatedAt: string }
 
 const esc = (s: string) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
@@ -52,6 +55,8 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   const [type, setType] = useState<VideoType>(project.videoType)
   const [counts, setCounts] = useState({ hooks: project.scripts?.hooks.length || 3, bodies: project.scripts?.bodies.length || 3, ctas: project.scripts ? project.scripts.ctas.length : 3 })
   const [context, setContext] = useState('')
+  // Written by MVP from the rules, or the shoot sheet the brand sent (lib/shoot-sheet).
+  const [source, setSource] = useState<'write' | 'sheet'>(readFacts(project.options?.sheet) ? 'sheet' : 'write')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const s = project.scripts
@@ -81,7 +86,15 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         <h3 className="text-[17px] font-bold">Scripts for {project.product}</h3>
         <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s rules and checked against them.</p>
       </div>
-      {!hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Read {brand.name}&rsquo;s rules first, in the step before: the scripts are written from them.</p>}
+      <div className="grid sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Where the scripts come from">
+        {([['write', 'MVP writes them', `From ${brand.name}'s rules, checked against them.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
+          <button key={k} role="radio" aria-checked={source === k} onClick={() => setSource(k)} className="rounded-xl px-3 py-2.5 text-left" style={source === k ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
+            <span className="text-[14px] font-bold block">{label}</span>
+            <span className="text-[12px] block mt-0.5" style={soft}>{says}</span>
+          </button>
+        ))}
+      </div>
+      {source === 'write' && !hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Read {brand.name}&rsquo;s rules first, in the step before: the scripts are written from them.</p>}
 
       <div className="grid sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Video type">
         {(Object.keys(VIDEO_TYPES) as VideoType[]).map((t) => (
@@ -91,6 +104,8 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
           </button>
         ))}
       </div>
+      {source === 'sheet' && <StudioSheet project={project} type={type} onProject={onProject} />}
+      {source === 'write' && (<>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {sel('hooks', 'Hooks', 1)}{sel('bodies', 'Bodies', 1)}{sel('ctas', 'CTAs', 0)}
         <span className="text-[12.5px]" style={soft}>Up to {total} different videos from one shoot.</span>
@@ -104,6 +119,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         <span className="text-[12.5px]" style={soft}>{busy ? 'Writing and checking them against the rules. Usually 30 to 90 seconds.' : s ? 'Writing new ones replaces these.' : ''}</span>
         {s && <button onClick={() => { if (!printSheet(brand.name, project.product, s)) setErr('Your browser blocked the shoot sheet window. Allow pop-ups for MVP and try again.') }} className={btn} style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Printer size={14} /> Shoot sheet (print or PDF)</button>}
       </div>
+      </>)}
       {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
 
       {s && (
@@ -156,6 +172,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
           </div>
         </>
       )}
+      {s && <StudioPlan project={project} onProject={onProject} />}
     </section>
   )
 }

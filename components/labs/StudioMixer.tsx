@@ -30,9 +30,10 @@ import { readVideoFacts } from '@/lib/video-file-facts'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { mixCombos, mixCounts, MIX_WORDS, type MixMode } from '@/lib/studio-mix'
-import { neededClips, brollPlan, apartWords, comboLabels } from '@/lib/studio-clips'
+import { neededClips, brollPlan, apartWords } from '@/lib/studio-clips'
 import type { EditSettings } from '@/lib/review-edit'
 import { VOICE_NAME } from '@/lib/studio-render'
+import type { Mix } from '@/lib/shoot-sheet'
 
 const ACCENT = 'var(--accent)'
 const RED = '#DC2626'
@@ -44,7 +45,7 @@ const VIDEO_NAME = /\.(mov|mp4|m4v|mts|m2ts|avi|mkv|webm|3gp)$/i
 type Part = 'hook' | 'body' | 'cta' | 'broll'
 /** A clip from this computer (file), or one already in MVP: a part cut from
  *  one recording (up), lib/voice-split. */
-interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string } }
+interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string }
 const PARTS: Array<{ id: Part; title: string; short: string; says: string; voice: string }> = [
   { id: 'hook', title: 'Hooks', short: 'H', says: 'The openings. Each one is tested against the others.', voice: 'Your voice for each opening: a voice memo, or a video whose sound is used.' },
   { id: 'body', title: 'Bodies', short: 'B', says: 'The middle: the product shown and talked about.', voice: 'Your voice for the middle, about the product.' },
@@ -67,7 +68,9 @@ function playerFacts(file: File): Promise<{ seconds: number | null; width: numbe
   })
 }
 
-export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false }: {
+const LETTER: Record<'hook' | 'body' | 'cta', string> = { hook: 'H', body: 'B', cta: 'C' }
+
+export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [] }: {
   brand: { id: string; name: string }
   /** The options ticked above, on every video. */
   settings: EditSettings
@@ -80,12 +83,16 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   namePrefix?: string
   /** A voiceover set: voice files, and B-roll for the whole picture. */
   voiceover?: boolean
+  /** The set's planned videos, every hook and body checked (lib/shoot-sheet). */
+  plan?: Mix[]
 }) {
   const [supabase] = useState(() => createBrowserClient())
   const [clips, setClips] = useState<Record<Part, Clip[]>>({ hook: [], body: [], cta: [], broll: [] })
   const [problems, setProblems] = useState<string[]>([])
   const [reading, setReading] = useState<Part | null>(null)
-  const [mode, setMode] = useState<MixMode>('all')
+  const [mode, setMode] = useState<MixMode | 'plan'>(plan.length ? 'plan' : 'all')
+  // A plan made after this opened is the one used.
+  useEffect(() => { if (plan.length) setMode('plan') }, [plan.length])
   const [running, setRunning] = useState<string | null>(null)
   const [result, setResult] = useState<{ added: number; clips: number; failed: string[]; skipped: number; apart?: string } | null>(null)
   const stop = useRef(false)
@@ -103,9 +110,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     for (const p of parts) {
       if ((p.kind !== 'hook' && p.kind !== 'body' && p.kind !== 'cta') || !p.url) continue
       const name = `${p.label} from ${from}`.slice(0, 120)
-      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name } })
+      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label })
     }
-    setClips((c) => ({ hook: [...c.hook, ...add.hook], body: [...c.body, ...add.body], cta: [...c.cta, ...add.cta], broll: c.broll }))
+    // In the scripts' order (H1, H2, H3), so each column reads like the sheet.
+    const byLine = (xs: Clip[]) => (xs.every((x) => x.label) ? [...xs].sort((a, b) => Number(a.label!.slice(1)) - Number(b.label!.slice(1))) : xs)
+    setClips((c) => ({ hook: byLine([...c.hook, ...add.hook]), body: byLine([...c.body, ...add.body]), cta: byLine([...c.cta, ...add.cta]), broll: c.broll }))
   }
 
   async function splitOne(list: FileList | null) {
@@ -190,7 +199,26 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   }
 
   const counts = mixCounts(clips.hook.length, clips.body.length, clips.cta.length)
-  const combos = useMemo(() => mixCombos(clips.hook.length, clips.body.length, clips.cta.length, mode), [clips.hook.length, clips.body.length, clips.cta.length, mode])
+  // Each clip's line: its own (H3) when every clip of its column has one, else its place.
+  const lineOf = (part: 'hook' | 'body' | 'cta', i: number) => {
+    const col = clips[part]
+    const own = col.every((c) => c.label && c.label[0] === LETTER[part]) && new Set(col.map((c) => c.label)).size === col.length
+    return own ? col[i].label! : `${LETTER[part]}${i + 1}`
+  }
+  // MVP'S PLAN (lib/shoot-sheet): the planned videos whose lines are all here.
+  const planned = useMemo(() => {
+    const at = (part: 'hook' | 'body' | 'cta', id: string) => clips[part].findIndex((_, i) => lineOf(part, i) === id)
+    const made: Array<{ h: number; b: number; c: number | null; label: string }> = []
+    const waiting: string[] = []
+    for (const m of plan) {
+      const h = at('hook', m.hook), b = at('body', m.body), c = m.cta ? at('cta', m.cta) : null
+      if (h < 0 || b < 0 || c === -1) { waiting.push(`${m.id} needs ${[h < 0 ? m.hook : '', b < 0 ? m.body : '', c === -1 ? m.cta : ''].filter(Boolean).join(' and ')}`); continue }
+      made.push({ h, b, c, label: `${m.id} ${m.hook} · ${m.body}${m.cta ? ` · ${m.cta}` : ''}` })
+    }
+    return { made, waiting }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, clips])
+  const combos = useMemo(() => (mode === 'plan' ? planned.made : mixCombos(clips.hook.length, clips.body.length, clips.cta.length, mode)), [clips.hook.length, clips.body.length, clips.cta.length, mode, planned])
   const tooMany = trybeLeft !== null && combos.length > trybeLeft
   const need = useMemo(() => neededClips(trybeLeft !== null ? combos.slice(0, Math.max(0, trybeLeft)) : combos), [combos, trybeLeft])
   const ready = clips.hook.length > 0 && clips.body.length > 0 && (!voiceover || clips.broll.length > 0)
@@ -239,8 +267,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         body: JSON.stringify({
           action: 'studio_set', namePrefix: namePrefix || brand.name, settings,
           studio: { brandId: brand.id, ...(projectId ? { projectId } : {}), ...(voiceover ? { voiceover: true } : {}) },
-          clips: need.map((c, k) => ({ label: c.label, review: take([up.get(clips[c.part][c.i].key)!]), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
-          combos: list.map((cb) => ({ label: cb.label, parts: comboLabels(cb) })),
+          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), review: take([up.get(clips[c.part][c.i].key)!]), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
+          combos: list.map((cb) => ({ label: cb.label, parts: [lineOf('hook', cb.h), lineOf('body', cb.b), ...(cb.c != null ? [lineOf('cta', cb.c)] : [])] })),
         }),
       })
       const d = await r.json().catch(() => ({})) as { error?: string; clips?: number; videos?: number }
@@ -300,6 +328,12 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[13px] font-semibold">Which videos to make</p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which videos to make">
+            {plan.length > 0 && (
+              <button role="radio" aria-checked={mode === 'plan'} onClick={() => setMode('plan')} disabled={!!running} className="rounded-xl px-3 py-2 text-left text-[13px] max-w-[18rem]" style={mode === 'plan' ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
+                <span className="font-bold block">MVP&rsquo;s plan: {planned.made.length} {planned.made.length === 1 ? 'video' : 'videos'}</span>
+                <span className="text-[12px]" style={soft}>Every hook and body read as one script first: only pairs that work.{planned.waiting.length ? ` Waiting for lines: ${planned.waiting.slice(0, 3).join('; ')}.` : ''}</span>
+              </button>
+            )}
             {(['all', 'pairs', 'once'] as MixMode[]).map((m) => (
               <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} disabled={!!running} className="rounded-xl px-3 py-2 text-left text-[13px] max-w-[18rem]" style={mode === m ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
                 <span className="font-bold block">{MIX_WORDS[m].label}: {counts[m]} {counts[m] === 1 ? 'video' : 'videos'}</span>

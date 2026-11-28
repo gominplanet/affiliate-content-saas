@@ -36,6 +36,8 @@ import { SHEET_SYSTEM, hashText, readQuestions, readSheet, sheetFromReply, sheet
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType } from '@/lib/studio-scripts'
 import { cleanSettings } from '@/lib/review-edit'
+import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
+import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
 import { BANNED_RULE } from '@/lib/scrub'
 
 export const maxDuration = 300
@@ -196,6 +198,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const o = (body.options && typeof body.options === 'object' ? body.options : {}) as Record<string, unknown>
     const music = o.music && typeof o.music === 'object' ? o.music as Record<string, unknown> : null
     const options = {
+      // The set's sheet and video plan (lib/shoot-sheet) are kept when the options change.
+      ...((project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>),
       settings: cleanSettings({ ...((o.settings as object) || {}), kind: 'trybe' }),
       music: music && typeof music.bedId === 'string' && /^[0-9a-f-]{36}$/i.test(music.bedId) ? { bedId: music.bedId, label: typeof music.label === 'string' ? music.label.slice(0, 120) : '' } : null,
     }
@@ -203,6 +207,60 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const { data, error } = await db.from('studio_projects').update({ options, video_type: type, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ project: projectOut(data as ProjectRow) })
+  }
+
+  // THE BRAND'S SHOOT SHEET (lib/shoot-sheet; Seb, 2026-11-28: "i want MVP to
+  // work like my claude local editor works"): the sheet the brand sent, read
+  // word for word into this set's scripts, each line with the brand's own id.
+  // A PDF or picture is read from storage and deleted; pasted text as is.
+  if (action === 'sheet_read') {
+    const type: VideoType = body.videoType === 'talking' ? 'talking' : 'voiceover'
+    let text = typeof body.text === 'string' ? body.text.trim().slice(0, 40000) : ''
+    let from = 'Pasted'
+    const path = typeof body.path === 'string' ? body.path : ''
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
+    if (path) {
+      if (!path.startsWith(`${g.userId}/studio-doc-`)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
+      from = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : 'The sheet'
+      const dl = await db.storage.from(BUCKET).download(path)
+      if (dl.error || !dl.data) return NextResponse.json({ error: `MVP could not find the uploaded sheet: ${dl.error?.message || 'gone'}. Add it again.` }, { status: 400 })
+      const r = await readFileBytes(Buffer.from(await (dl.data as Blob).arrayBuffer()), typeof body.type === 'string' ? body.type : '', from, { userId: g.userId, tier: g.tier })
+      await db.storage.from(BUCKET).remove([path]).catch(() => null)
+      if (!r.text.trim()) return NextResponse.json({ error: r.why || 'MVP found no words in that file. Paste the sheet\u2019s text instead.' }, { status: 400 })
+      text = r.text.slice(0, 40000)
+    }
+    if (text.length < 40) return NextResponse.json({ error: 'Paste the whole shoot sheet, or add it as a PDF or a picture.' }, { status: 400 })
+    const read = await readBrandSheet({ text, type, from, who: { userId: g.userId, tier: g.tier } })
+    if ('error' in read) return NextResponse.json({ error: read.error }, { status: 502 })
+    const { row } = await readRow(db, g.userId, project.brand_id)
+    const check = row?.sheet ? checkScripts(read.scripts, readSheet(row.sheet)) : null
+    const options = { ...((project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>), sheet: read.facts, pairs: null, plan: null }
+    const { data, error } = await db.from('studio_projects').update({ scripts: read.scripts, script_check: check, video_type: type, options, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `The sheet was read but not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), words: sheetWords(read.scripts, read.facts) })
+  }
+
+  // THE VIDEOS TO MAKE, EVERY HOOK AND BODY READ AS ONE SCRIPT FIRST (the
+  // KB01 rule, lib/shoot-sheet). The pairs are read once per set of scripts;
+  // a new count plans again from that read.
+  if (action === 'mix_plan') {
+    const scripts = readScripts(project.scripts)
+    if (!scripts) return NextResponse.json({ error: 'Add the scripts first: write them, or read the brand\u2019s shoot sheet.' }, { status: 400 })
+    const was = (project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>
+    const key = hashText(JSON.stringify([scripts.hooks.map((h) => h.say), scripts.bodies.map((b) => b.lines.map((l) => l.say))]))
+    let check = body.again === true || (was.pairs as { key?: string } | null)?.key !== key ? null : readKeptCheck(was.pairs, scripts)
+    if (!check) {
+      const spend = await spendGate(g.userId, g.tier)
+      if (spend) return spend
+      check = await checkPairs({ scripts, product: project.product, who: { userId: g.userId, tier: g.tier } })
+    }
+    const count = Number(body.count) > 0 ? Math.min(60, Math.round(Number(body.count))) : defaultCount(scripts, check)
+    const plan = proposeMixes(scripts, check, count)
+    const options = { ...was, pairs: { ...check, key }, plan: { mixes: plan.mixes, count, at: now } }
+    const { data, error } = await db.from('studio_projects').update({ options, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `The videos were planned but not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), plan, words: planWords(plan, check) })
   }
 
   if (action === 'scripts') {
@@ -252,7 +310,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.
