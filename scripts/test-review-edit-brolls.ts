@@ -35,7 +35,7 @@ check('a short clip next to a long one is still seen', same(framesPerFile([120, 
 check('even files share evenly, about 48 pictures in all', same(framesPerFile([10, 10, 10, 10, 10, 10]), [8, 8, 8, 8, 8, 8]))
 check('a file of no length gets none, never a division by nothing', same(framesPerFile([0, 10]), [0, 16]) && same(framesPerFile([0, 0]), [0, 0]))
 check('each file is looked at on its own, two at a time, on the joined clock', /const counts = framesPerFile\(lengths\)/.test(S) && /\{ \.\.\.p, frames: counts\[k\], width: 320 \}/.test(S) && /i \+= 2/.test(S) && /starts\[k\] \+ Math\.min\(f\.at/.test(S))
-check('one B-roll file is looked at as before', /\{ \.\.\.src\.broll, frames: 36, width: 320 \}/.test(S))
+check('one B-roll file is looked at as before', /\{ \.\.\.(?:src\.)?broll, frames: 36, width: 320 \}/.test(S))
 check('each shot knows its file', /\.\.\.\(clips \? \{ clip: clipOf\(start \+ 0\.01\) \} : \{\}\)/.test(P))
 check('the planner is told to use good shots from every file, spread through the video', /Use good shots from every clip where they fit what is said, spread through the video, rather than many from one clip\./.test(P) && /, clip \$\{s\.clip \+ 1\}/.test(P))
 {

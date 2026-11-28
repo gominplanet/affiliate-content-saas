@@ -1304,7 +1304,7 @@ app.post('/dub', async (req, res) => {
 // pass (edit-filters.js): wide for Amazon and YouTube, vertical for TRYBE and
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
-const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
+const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
 const { joinClips, clipFrames, CLIP_VIDEO_ARGS } = require('./clip-join')
@@ -1585,7 +1585,7 @@ async function renderEditJob(body, report = () => {}) {
     // THE VOICEOVER'S PICTURE: its B-roll clips taking turns over the cut
     // voice (voiceoverShots), each shot cut to its frames, then joined.
     let picture = null
-    const vo = { shots: 0, clips: 0, of: voClips ? voClips.length : 0 }
+    const vo = { shots: 0, clips: 0, of: voClips ? voClips.length : 0, matched: 0 }
     if (voiceover) {
       report('broll', 0)
       const clips = []
@@ -1598,7 +1598,10 @@ async function renderEditJob(body, report = () => {}) {
       const frames = snapped.reduce((n, s) => n + (s.kb - s.ka), 0)
       // Two frames short of each clip's end, so a shot never runs past it.
       const usable = clips.map((c) => (c.info && c.info.w && c.info.duration ? Math.max(0, Math.floor(c.info.duration * EDIT_FPS) - 2) : 0))
-      const shots = voiceoverShots(frames, usable, outputJoins(snapped))
+      // Matched to what is said when MVP sent its plan (voiceoverPlanned); else the clips take turns.
+      const plan = Array.isArray(body.voiceover.plan) ? body.voiceover.plan.slice(0, 200) : []
+      const shots = plan.length ? voiceoverPlanned(frames, usable, plan, outputJoins(snapped)) : voiceoverShots(frames, usable, outputJoins(snapped))
+      vo.matched = plan.length
       if (!shots) throw new Error('None of the B-roll clips could be used: each one needs to be a video at least half a second long.')
       const list = []
       for (let i = 0; i < shots.length; i++) {

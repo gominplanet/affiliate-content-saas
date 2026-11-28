@@ -290,6 +290,61 @@ function voiceoverShots(totalFrames, clipFrames, joins = []) {
   return pos >= total ? shots : null
 }
 
+
+/** The picture of a voiceover video with its shots MATCHED to what is said
+ *  (Seb, 2026-11-28; lib/studio-render voiceShotWindows): from each window's
+ *  moment, its shot from where it starts in its clip, for as long as the shot
+ *  lasts and the window allows; any time a window's shot does not cover, and
+ *  the time before the first window, is filled by the clips taking turns
+ *  (as voiceoverShots). plan: [{ at, clip, from, len }] in seconds on the
+ *  finished video. Covers the video exactly, or null when nothing can be
+ *  used. Pure. */
+function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
+  const total = Math.max(0, Math.round(Number(totalFrames) || 0))
+  const usable = (Array.isArray(clipFrames) ? clipFrames : []).map((f) => Math.floor(Number(f) || 0))
+  const wins = (Array.isArray(plan) ? plan : [])
+    .map((w) => ({ at: Math.round(Number(w && w.at) * FPS), clip: Math.floor(Number(w && w.clip)), from: Math.round(Number(w && w.from) * FPS), len: Math.round(Number(w && w.len) * FPS) }))
+    .filter((w) => Number.isFinite(w.at) && w.at >= 0 && w.at < total && Number.isInteger(w.clip) && usable[w.clip] >= CLIP_MIN && w.from >= 0 && w.from < usable[w.clip] - 2 && w.len > 0)
+    .sort((a, b) => a.at - b.at)
+    .filter((w, i, all) => i === 0 || w.at > all[i - 1].at)
+  if (!total) return null
+  if (!wins.length) return voiceoverShots(total, usable, joins)
+  // The time a window's shot does not cover is filled by the clips taking turns.
+  const shots = []
+  const cursor = new Map()
+  let turn = 0
+  const fill = (from, to) => {
+    let pos = from
+    let guard = 0
+    while (pos < to && guard++ < 200) {
+      const live = usable.map((f, i) => ({ i, f })).filter((c) => c.f >= CLIP_MIN)
+      if (!live.length) return false
+      // Never the clip just shown, when there is another.
+      const last = shots.length ? shots[shots.length - 1].clip : -1
+      let c = live[turn % live.length]
+      turn++
+      if (c.i === last && live.length > 1) { c = live[turn % live.length]; turn++ }
+      const len = Math.max(1, Math.min(to - pos, SHOT_FRAMES, c.f))
+      let at = cursor.get(c.i) || 0
+      if (at + len > c.f) at = 0
+      shots.push({ clip: c.i, from: at, frames: len })
+      cursor.set(c.i, at + len)
+      pos += len
+    }
+    return pos >= to
+  }
+  if (wins[0].at > 0 && !fill(0, wins[0].at)) return null
+  for (let k = 0; k < wins.length; k++) {
+    const w = wins[k]
+    const end = k + 1 < wins.length ? wins[k + 1].at : total
+    const take = Math.max(1, Math.min(end - w.at, w.len, usable[w.clip] - w.from))
+    shots.push({ clip: w.clip, from: w.from, frames: take })
+    // A filler from this clip later carries on after this shot, never repeats it.
+    cursor.set(w.clip, Math.max(cursor.get(w.clip) || 0, w.from + take))
+    if (w.at + take < end && !fill(w.at + take, end)) return null
+  }
+  return shots.reduce((n, x) => n + x.frames, 0) === total ? shots : null
+}
 /**
  * The whole edit as one filter graph.
  * opts: {
@@ -577,4 +632,4 @@ function filmedAtFrom(tags) {
   return read(t['com.apple.quicktime.creationdate']) || read(t.creation_time) || null
 }
 
-module.exports = { clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+module.exports = { voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

@@ -154,6 +154,19 @@ check('HDR (HLG or PQ) gets the conversion, a normal take none', !!E.hdrChain('a
   check('each clip’s picture is listed with its frames as its length', E.clipList(['/a.mp4', '/b.mp4'], [150, 195]) === "file '/a.mp4'\nduration 5.0000\nfile '/b.mp4'\nduration 6.5000\n")
 }
 
+// ── Voiceover B-roll matched to what is said (Seb, 2026-11-28) ──────────────
+{
+  const plan = [{ at: 0, clip: 2, from: 1, len: 2 }, { at: 4, clip: 1, from: 0, len: 5 }]
+  const s = E.voiceoverPlanned(300, [88, 148, 118], plan, [])
+  check('matched: each line’s shot laid at its moment, from where it starts in its clip', s[0].clip === 2 && s[0].from === 30 && s[0].frames === 60 && s.some((x) => x.clip === 1 && x.from === 0 && x.frames === 148), s)
+  check('matched: the picture covers the whole video, to the frame', s.reduce((n, x) => n + x.frames, 0) === 300)
+  check('matched: a gap is filled by another clip, never the one just shown, never repeating a shot', s[1].clip !== s[0].clip && !s.slice(1).some((x) => x.clip === 2 && x.from === 30), s)
+  check('matched: a shot never runs past its clip', s.every((x) => x.from + x.frames <= [88, 148, 118][x.clip]))
+  check('matched: no plan is the clips taking turns, as before', JSON.stringify(E.voiceoverPlanned(300, [88, 148, 118], [], [])) === JSON.stringify(E.voiceoverShots(300, [88, 148, 118], [])))
+  check('matched: a window for a clip that cannot be used is left out', E.voiceoverPlanned(90, [60, 10], [{ at: 0, clip: 1, from: 0, len: 2 }], []).every((x) => x.clip === 0))
+  check('matched: the time before the first window is filled', E.voiceoverPlanned(300, [88, 148, 118], [{ at: 5, clip: 1, from: 0, len: 3 }], [])[0].from === 0 && E.voiceoverPlanned(300, [88, 148, 118], [{ at: 5, clip: 1, from: 0, len: 3 }], []).reduce((n, x) => n + x.frames, 0) === 300)
+}
+
 // ── A real edit, where ffmpeg is installed ───────────────────────────────────
 let ffmpeg = true
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }) } catch { ffmpeg = false }

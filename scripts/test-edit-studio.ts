@@ -16,7 +16,8 @@ import { checkCut } from '../lib/trybe-edit'
 import { mixCombos, mixCounts, brollFor, mixLabel } from '../lib/studio-mix'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, sheetText, secondsOf, VIDEO_TYPES } from '../lib/studio-scripts'
 import { canUsePreview } from '../lib/labs-preview'
-import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, VOICE_NAME } from '../lib/studio-render'
+import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, VOICE_NAME } from '../lib/studio-render'
+import { voiceShotPlacements } from '../lib/review-edit-plan'
 import { neededClips, comboLabels, clipBroll, clipSettings, comboState, remakeOnClip, joinWords } from '../lib/studio-clips'
 import { musicCapFor, musicAllowanceWords, brandUseWords, MUSIC_TRACKS_MONTHLY_CAP } from '../lib/music-bed'
 import { DEFAULT_SETTINGS } from '../lib/review-edit'
@@ -189,8 +190,8 @@ check('a voiceover set gets the mixer in its voiceover mode, its own state', /<S
   check('voiceover: a voice memo or a video is a voice file', ['take.m4a', 'memo.mp3', 'v.wav', 'phone.mov'].every((n) => VOICE_NAME.test(n)) && !VOICE_NAME.test('notes.pdf'))
   for (const t of [musicAfterAccept({ label: 'a' }, false)?.missed || '', left?.missed || '', voiceoverWords({ shots: 2, clips: 1, of: 2 })]) check(`no dashes: ${t.slice(0, 30)}`, !/[\u2013\u2014]/.test(t))
   const RS = read('lib/review-edit-server.ts')
-  check('voiceover: read from its voice alone, no shape check, no B-roll moments', /if \(row\.info\?\.voiceover === true\) return await readVoiceover\(/.test(RS) && /async function readVoiceover\(/.test(RS) && /plan\.placements = \[\]/.test(RS) && /info: \{ voiceover: true, review:/.test(RS))
-  check('voiceover: sent to its own address with its clips; nothing laid over it', /voiceover \? '\/render-voiceover' : '\/render-edit'/.test(RS) && /voiceover: \{ clips: joined\(src\.broll\) \? src\.broll\.parts : \[src\.broll\] \}/.test(RS) && /hasBroll: !voiceover && !!row\.broll_src/.test(RS))
+  check('voiceover: read from its voice, no shape check; its B-roll is matched to the lines, not laid over a face', /if \(row\.info\?\.voiceover === true\) return await readVoiceover\(/.test(RS) && /async function readVoiceover\(/.test(RS) && /plan\.placements = seen\.shots\.length \? await planVoiceShots\(/.test(RS) && /info: \{ voiceover: true, review:/.test(RS))
+  check('voiceover: sent to its own address with its clips; nothing laid over it', /voiceover \? '\/render-voiceover' : '\/render-edit'/.test(RS) && /voiceover: \{ clips: joined\(src\.broll\) \? src\.broll\.parts : \[src\.broll\], plan: voiceShotWindows\(/.test(RS) && /hasBroll: !voiceover && !!row\.broll_src/.test(RS))
   check('music: the set\'s accepted bed only, at 0.2, and the outcome saved', /async function musicFor\(/.test(RS) && /bed\.status !== 'accepted'/.test(RS) && /music: \{ url: music\.url, volume: 0\.2 \}/.test(RS) && /musicAfterAccept\(placed\.music, sent\.data\.music\)/.test(RS) && /musicAfterFinish\(info\.placed\?\.music, body\.music\)/.test(RS))
   const RT = read('app/api/review-edit/route.ts')
   check('voiceover: marked when added, refused without B-roll', /voiceover: \(body\.studio as \{ voiceover\?: unknown \}\)\.voiceover === true/.test(RT) && /studio\?\.voiceover && !broll/.test(RT) && /\.\.\.\(studio\.voiceover \? \{ info: \{ voiceover: true \} \} : \{\}\)/.test(RT))
@@ -289,6 +290,23 @@ check('migration 476: the rules table and the two video columns, safe to run twi
 {
   const ST = read('components/labs/TrybeStudio.tsx')
   check('one main button at a time: Next only once the rules are read or the scripts written; before that, a quiet skip', /const stepDone = step === 'rules' \? !!sheet : step === 'scripts' \? !!project\?\.scripts : true/.test(ST) && /\(stepDone\s*\? <button onClick=\{\(\) => setStep\(next\.id\)\} className="[^"]*" style=\{\{ background: ACCENT/.test(ST) && /Skip: I already filmed my videos/.test(ST))
+}
+
+// VOICEOVER B-ROLL MATCHED TO WHAT IS SAID (Seb, 2026-11-28: "is MVP able to
+// see what the video is about to be able to put it into the right context")
+{
+  const lines = [{ i: 1, start: 0, end: 2, text: 'Stop wasting food', w0: 0, w1: 2 }, { i: 2, start: 3, end: 6, text: 'Put it in the bag', w0: 3, w1: 7 }, { i: 3, start: 7, end: 9, text: 'Press once', w0: 8, w1: 9 }]
+  const shots = [{ n: 1, start: 0, end: 3, what: 'spoiled vegetables in a fridge', clip: 0 }, { n: 2, start: 5, end: 9, what: 'hand putting steak into a bag', clip: 1 }, { n: 3, start: 9, end: 12, what: 'finger pressing the seal button', clip: 1 }]
+  const placed = voiceShotPlacements({ lines: [{ line: 1, shot: 1, why: 'shows the waste' }, { line: 2, shot: 2 }, { line: 2, shot: 3 }, { line: 9, shot: 1 }, { line: 3, shot: 7 }] }, lines, shots)
+  check('matched: one shot per line, only lines and shots that exist', placed.length === 2 && placed[0].line === 1 && placed[0].shot === 1 && placed[1].line === 2 && placed[1].shot === 2)
+  const wins = voiceShotWindows({ placements: [...placed, { line: 3, shot: 3, why: '' }], lines, shots, starts: [0, 4], segments: [[0, 2.5], [3, 9]], seconds: 8.5 })
+  check('matched: each shot where its line lands in the finished video, from its place in its own clip', wins.length === 3 && wins[0].at === 0 && wins[1].at === 2.5 && wins[1].clip === 1 && wins[1].from === 1 && wins[2].from === 5 && wins[1].len === 4)
+  check('matched: a line that was cut out gets no shot', voiceShotWindows({ placements: [{ line: 2, shot: 2, why: '' }], lines, shots, starts: [0, 4], segments: [[0, 2.5], [6.5, 9]], seconds: 5 }).length === 0)
+  check('matched: a shot turned off is left out', voiceShotWindows({ placements: [{ line: 1, shot: 1, why: '', off: true }], lines, shots, starts: [0], segments: [[0, 9]], seconds: 9 }).length === 0)
+  const RS2 = read('lib/review-edit-server.ts')
+  check('matched: a voiceover looks at its B-roll and matches a shot to each line, and says how many', /const seen = await lookAtBroll\(db, row\.id, src\.broll, who\)/.test(RS2) && /plan\.placements = seen\.shots\.length \? await planVoiceShots\(/.test(RS2) && /MVP matched a shot to \$\{matched\} of its \$\{lines\.length\} lines by what they say/.test(RS2) && /so the clips take turns/.test(RS2))
+  check('matched: talking takes and voiceovers look at B-roll the same way', (RS2.match(/await lookAtBroll\(/g) ?? []).length === 2)
+  check('matched: the shots go to the video server on the finished timeline', /plan: voiceShotWindows\(\{ placements: row\.plan\.placements/.test(RS2) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)/.test(read('ingest-service/server.js')))
 }
 
 if (failures.length) {

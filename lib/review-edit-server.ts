@@ -21,7 +21,7 @@ import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcri
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
 import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Shot, type Spot, type VideoKind, type Word } from '@/lib/review-edit'
-import { brollFits, framesPerFile, planEdit, readShots } from '@/lib/review-edit-plan'
+import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
@@ -31,7 +31,7 @@ import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
-import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, type MusicPlaced } from '@/lib/studio-render'
+import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, type MusicPlaced } from '@/lib/studio-render'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -105,7 +105,7 @@ export function mixedShapes(files: { name?: string }[], parts: { width: number; 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
   review_src: Src; broll_src: Src | null; product: string | null
-  settings: unknown; info: { review?: { duration: number; width: number; height: number; hasAudio: boolean; silences?: [number, number][] }; broll?: { duration: number; unseen?: number[] }; placed?: Placed; brollCheck?: { fits: boolean; talk: string; shows: string }
+  settings: unknown; info: { review?: { duration: number; width: number; height: number; hasAudio: boolean; silences?: [number, number][] }; broll?: { duration: number; unseen?: number[]; starts?: number[] }; placed?: Placed; brollCheck?: { fits: boolean; talk: string; shows: string }
     /** Counted as one of the member's edited videos (the first time it was read). */
     counted?: boolean
     /** A Video Builder voiceover (set when it was added): the takes are the
@@ -262,47 +262,11 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
         .then((fp) => (fp.ok && Array.isArray(fp.data.frames) && fp.data.frames.every((f) => moments.some((m) => Math.abs(m - f.at) < 0.05)) ? fp.data.frames : []))
         .catch(() => [])
       : Promise.resolve([])
-    let shots: Shot[] = []
-    let brollInfo: { duration: number } | undefined
+    const seen = src.broll ? await lookAtBroll(db, row.id, src.broll, who) : { shots: [] as Shot[], info: undefined, unseen: [] as number[] }
+    const shots: Shot[] = seen.shots
+    const brollInfo = seen.info
     // B-roll files MVP could not take pictures of (several files only).
-    const brollUnseen: number[] = []
-    if (src.broll) {
-      await set(db, row.id, { note: 'Looking through your B-roll' })
-      if (!joined(src.broll)) {
-        const bp = await videoServer<{ duration: number; frames: { at: number; jpg: string }[] }>('/probe', { ...src.broll, frames: 36, width: 320 }, 240_000)
-        if (bp.ok) {
-          brollInfo = { duration: bp.data.duration }
-          shots = await readShots(bp.data.frames, bp.data.duration, who)
-        }
-      } else {
-        // SEVERAL B-ROLL FILES, EACH LOOKED AT ON ITS OWN (Seb, 2026-11-04:
-        // "MVP is going to use snippets of each in context"). Pictures spread
-        // over all of them together could miss a short clip next to long
-        // ones, so each file gets its own share (framesPerFile), two files at
-        // a time. Their lengths first, from the files joined as they are made.
-        const lp = await videoServer<{ duration: number; parts?: { duration: number }[] }>('/probe', { ...src.broll, frames: 0 }, 120_000)
-        // Several B-roll files are only used when the server read them all.
-        if (lp.ok && Array.isArray(lp.data.parts)) {
-          const lengths = lp.data.parts.map((p) => Number(p.duration) || 0)
-          const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((t, d) => t + d, 0))
-          const counts = framesPerFile(lengths)
-          const parts = (src.broll as { parts: { url: string; auth?: string }[] }).parts
-          const frames: { at: number; jpg: string }[] = []
-          for (let i = 0; i < parts.length; i += 2) {
-            await Promise.all(parts.slice(i, i + 2).map(async (p, j) => {
-              const k = i + j
-              const fp = counts[k] ? await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { ...p, frames: counts[k], width: 320 }, 150_000) : null
-              if (fp?.ok && Array.isArray(fp.data.frames) && fp.data.frames.length) {
-                for (const f of fp.data.frames) frames.push({ at: Math.round((starts[k] + Math.min(f.at, Math.max(0, lengths[k] - 0.05))) * 100) / 100, jpg: f.jpg })
-              } else brollUnseen.push(k)
-            }))
-          }
-          frames.sort((a, b) => a.at - b.at)
-          brollInfo = { duration: lp.data.duration }
-          shots = await readShots(frames, lp.data.duration, who, starts)
-        }
-      }
-    }
+    const brollUnseen = seen.unseen
     // A B-roll of another product (a batch paired wrong) is caught here, not
     // put over the talk: its moments are planned but left off, and said.
     const check = shots.length ? await brollFits({ words, shots, product: row.product, who }) : null
@@ -354,6 +318,42 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
   }
 }
 
+/** WHAT THE B-ROLL SHOWS (Seb, 2026-11-04: "MVP is going to use snippets of
+ *  each in context"): pictures through each B-roll file, grouped into shots
+ *  and each described (readShots), for the plan to place them where they fit
+ *  what is said. Several files are each looked at on their own (a short clip
+ *  next to long ones is never missed), two at a time; where each file starts
+ *  in them all is kept (starts), so a shot is found in its own file later. */
+async function lookAtBroll(db: Db, id: string, broll: Readable, who: { userId: string; tier: string }): Promise<{ shots: Shot[]; info?: { duration: number; starts: number[] }; unseen: number[] }> {
+  await set(db, id, { note: 'Looking through your B-roll' })
+  if (!joined(broll)) {
+    const bp = await videoServer<{ duration: number; frames: { at: number; jpg: string }[] }>('/probe', { ...broll, frames: 36, width: 320 }, 240_000)
+    if (!bp.ok) return { shots: [], unseen: [] }
+    return { shots: await readShots(bp.data.frames, bp.data.duration, who), info: { duration: bp.data.duration, starts: [0] }, unseen: [] }
+  }
+  // Their lengths first, from the files joined as they are made. Several
+  // B-roll files are only used when the server read them all.
+  const lp = await videoServer<{ duration: number; parts?: { duration: number }[] }>('/probe', { ...broll, frames: 0 }, 120_000)
+  if (!lp.ok || !Array.isArray(lp.data.parts)) return { shots: [], unseen: [] }
+  const lengths = lp.data.parts.map((p) => Number(p.duration) || 0)
+  const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((t, d) => t + d, 0))
+  const counts = framesPerFile(lengths)
+  const parts = broll.parts
+  const frames: { at: number; jpg: string }[] = []
+  const unseen: number[] = []
+  for (let i = 0; i < parts.length; i += 2) {
+    await Promise.all(parts.slice(i, i + 2).map(async (p, j) => {
+      const k = i + j
+      const fp = counts[k] ? await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { ...p, frames: counts[k], width: 320 }, 150_000) : null
+      if (fp?.ok && Array.isArray(fp.data.frames) && fp.data.frames.length) {
+        for (const f of fp.data.frames) frames.push({ at: Math.round((starts[k] + Math.min(f.at, Math.max(0, lengths[k] - 0.05))) * 100) / 100, jpg: f.jpg })
+      } else unseen.push(k)
+    }))
+  }
+  frames.sort((a, b) => a.at - b.at)
+  return { shots: await readShots(frames, lp.data.duration, who, starts), info: { duration: lp.data.duration, starts }, unseen }
+}
+
 /** A VOICEOVER VIDEO, READ (the Video Builder; Seb, 2026-11-26: "only
  *  voiceover type videos, and then also videos that have talking head"). Its
  *  takes are the voice (sound files, or videos whose sound is used) and its
@@ -373,17 +373,25 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
   const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
   if (words.length < 8 || !(duration > 1)) return await fail('MVP heard almost nothing in your voiceover. Check that the hook, body and CTA files are the ones with your voice on them.')
+  // WHAT THE B-ROLL SHOWS, MATCHED TO WHAT IS SAID (Seb, 2026-11-28: "is MVP
+  // able to see what the video is about ... and of course, voiceover?"):
+  // each line gets the shot that shows it (planVoiceShots); the video server
+  // lays them, and fills any line without one with the clips taking turns.
+  const lines = linesOf(words)
+  const seen = await lookAtBroll(db, row.id, src.broll, who)
   await set(db, row.id, { note: 'Deciding the cuts' })
-  const plan = await planEdit({ words, lines: linesOf(words), shots: [], product: row.product, kind: 'trybe', frames: [], who, script: null })
-  plan.placements = []
+  const plan = await planEdit({ words, lines, shots: [], product: row.product, kind: 'trybe', frames: [], who, script: null })
+  plan.placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
   const settings = cleanSettings(row.settings)
   if (!settings.title.text && plan.title) settings.title.text = plan.title
   const clips = takeFiles(row.broll_src).length
+  const matched = plan.placements.length
   await set(db, row.id, {
     status: 'ready_to_make', attempts: 0,
-    note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}. Waiting for its turn on the video server. Voiceover${files.length > 1 ? ` from ${files.length} voice files joined in order` : ''}, over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'} that make the whole picture.`,
-    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, counted: true },
-    words, shots: [], plan, settings,
+    note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}. Waiting for its turn on the video server. Voiceover${files.length > 1 ? ` from ${files.length} voice files joined in order` : ''}, over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'} that make the whole picture.`
+      + (matched ? ` MVP matched a shot to ${matched} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.'),
+    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
+    words, shots: seen.shots, plan, settings,
   })
   if (!row.info?.counted) recordUsage({ userId: row.user_id, tier: who.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
 }
@@ -584,7 +592,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     // One file each, or the files the video server joins first.
     ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }),
     ...(broll ? (joined(broll) ? { brollParts: broll.parts } : { brollUrl: broll.url, brollAuth: broll.auth }) : {}),
-    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll] } } : {}),
+    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voiceShotWindows({ placements: row.plan.placements, lines: linesOf(words), shots: row.shots || [], starts: row.info.broll?.starts ?? [0], segments: spec.segments, seconds: spec.seconds }) } } : {}),
     ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}),
     // Made ready to be joined to the set's other clips (ingest-service clip-join).
     ...(clip ? { clip: true } : {}),
