@@ -160,4 +160,38 @@ async function joinVoice({ src, pieces, out, timeoutMs = 180_000 }) {
   return { offsets, seconds, lufs: check ? Math.round(Number(check.input_i) * 10) / 10 : null, truePeak: check ? Math.round(Number(check.input_tp) * 10) / 10 : null }
 }
 
-module.exports = { pcmOf, windowDb, noiseFloor, refineTake, silencesIn, joinFilter, joinOffsets, loudnormJson, joinVoice, RATE, WIN, ABOVE_FLOOR_DB, KEEP_BEFORE, KEEP_AFTER, FADE_IN, FADE_OUT, VOICE_LUFS }
+/** A TALKING TAKE JOINED LINE BY LINE (Seb, 2026-11-28: "If users want to do
+ *  talking method, that should be also taken into consideration"): each
+ *  piece of the one long take cut from its own first frame, upright
+ *  1080x1920 at 30 fps, normal colour, its sound faded 8 ms in and 30 ms out;
+ *  the pieces joined end to end (a talking cut is a jump cut, no silence
+ *  between), and the sound leveled to -19 LUFS in two passes. */
+async function joinTalking({ src, pieces, out, hdr = null, dir, timeoutMs = 240_000 }) {
+  const path = require('path')
+  const fs = require('fs')
+  const files = []
+  for (const [i, p] of pieces.entries()) {
+    const len = Math.max(0.1, p.end - p.start)
+    const f = path.join(dir, `talk${i}.mp4`)
+    await ffmpegLog(['-ss', p.start.toFixed(3), '-i', src, '-t', len.toFixed(3), '-map', '0:v:0', '-map', '0:a:0',
+      '-vf', `${hdr ? `${hdr},` : ''}scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,setsar=1`,
+      '-af', `aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d=${FADE_IN},afade=t=out:st=${Math.max(0, len - FADE_OUT).toFixed(3)}:d=${FADE_OUT}`,
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-g', '30', '-bf', '0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-y', f], timeoutMs)
+    files.push(f)
+  }
+  const list = path.join(dir, 'talk.txt')
+  fs.writeFileSync(list, files.map((f) => `file '${f}'`).join('\n'))
+  const joined = path.join(dir, 'talk-joined.mp4')
+  await ffmpegLog(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-y', joined], timeoutMs)
+  const m = loudnormJson(await ffmpegLog(['-i', joined, '-af', `loudnorm=I=${VOICE_LUFS}:TP=${VOICE_TP}:LRA=11:print_format=json`, '-f', 'null', '-'], timeoutMs))
+  const second = m && Number(m.input_i) > -70
+    ? `loudnorm=I=${VOICE_LUFS}:TP=${VOICE_TP}:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`
+    : `loudnorm=I=${VOICE_LUFS}:TP=${VOICE_TP}:LRA=11`
+  await ffmpegLog(['-i', joined, '-c:v', 'copy', '-af', `${second},aresample=48000`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', '-y', out], timeoutMs)
+  const check = loudnormJson(await ffmpegLog(['-i', out, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], timeoutMs))
+  const { offsets, seconds } = joinOffsets(pieces.map((p) => ({ ...p, gap: 0 })))
+  for (const f of [...files, joined]) { try { fs.unlinkSync(f) } catch { /* ignore */ } }
+  return { offsets, seconds, lufs: check ? Math.round(Number(check.input_i) * 10) / 10 : null, truePeak: check ? Math.round(Number(check.input_tp) * 10) / 10 : null }
+}
+
+module.exports = { joinTalking, pcmOf, windowDb, noiseFloor, refineTake, silencesIn, joinFilter, joinOffsets, loudnormJson, joinVoice, RATE, WIN, ABOVE_FLOOR_DB, KEEP_BEFORE, KEEP_AFTER, FADE_IN, FADE_OUT, VOICE_LUFS }

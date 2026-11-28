@@ -34,8 +34,13 @@ import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
 import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
-import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
+import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
 import { planRoleShots } from '@/lib/variation-ai'
+import { readRules, rulesText, rulesKey, viewerWords } from '@/lib/studio-learned'
+import { watchAsViewer } from '@/lib/studio-learned-ai'
+import { planAccents, type AccentPick } from '@/lib/accents'
+import { pickAccents } from '@/lib/accents-ai'
+import { drawAccent } from '@/lib/accents-draw'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
@@ -119,7 +124,15 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
    *  captions is wanted (lib/variation). */
   k?: number; lineTimes?: LineTime[]; hookKind?: HookKind | null; pairs?: Array<{ before: string; after: string }>; offer?: string; brand?: string; clean?: boolean
   /** The shots chosen line by line, laid end to end (lib/variation roleWindows). */
-  windows?: RoleWindow[]; picked?: 'editor' | 'order' }
+  windows?: RoleWindow[]; picked?: 'editor' | 'order'
+  /** The QA sheet and the viewer check of the finished video. */
+  qaDone?: boolean
+  /** A talking to camera take joined line by line (the face on the hook), and its B-roll inserts by role. */
+  talking?: boolean; inserts?: Array<{ at: number; len: number; from: number }>
+  /** The words of its accents, picked by the editor (lib/accents). */
+  accentPick?: AccentPick
+  /** What is still open on it: a claim kept, a take not heard, the offer unchecked. */
+  open?: string[] }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -138,7 +151,9 @@ export interface EditRow {
      *  recording (lib/voice-lines): its captions' words, already on the joined
      *  voice, and the level it came out at. Read without writing it down
      *  again, made without trimming a pause. */
-    joined?: Joined } | null
+    joined?: Joined
+    /** The finished video's QA: its sheet of stills, its level, the viewer check (lib/studio-learned). */
+    qa?: { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number; viewer?: { pass: boolean; problems: string[] } | null } } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -243,6 +258,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     const src = await takes(db, row)
     if (!src.ok) return await fail(src.error)
     const who = { userId: row.user_id, tier: await tierOf(db, row.user_id) }
+    if (row.info?.joined?.talking) return await readJoinedTalking(db, row, row.info.joined, who, fail)
     if (row.info?.voiceover === true) return await readVoiceover(db, row, src, who, fail)
     const many = joined(src.review)
     const probe = await videoServer<{ duration: number; width: number; height: number; hasAudio: boolean; parts?: { duration: number; width: number; height: number; hasAudio: boolean }[] }>('/probe', { ...src.review, frames: 0 }, 90_000)
@@ -466,9 +482,9 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
   let joinedNow: Joined = j
   let placements: Plan['placements'] = []
   if (cat && Array.isArray(j.lineTimes) && j.lineTimes.length && Array.isArray(j.catalog)) {
-    const picks = await planRoleShots({ lines: j.lineTimes, clips: j.catalog, hookKind: j.hookKind ?? null, pairs: j.pairs ?? [], who })
-    const windows = roleWindows({ lines: j.lineTimes, picks: picks ?? [], clips: j.catalog, seconds: duration, hookKind: j.hookKind ?? null })
-    joinedNow = { ...j, windows, picked: picks ? 'editor' : 'order' }
+    const picks = await planRoleShots({ lines: j.lineTimes, clips: j.catalog, hookKind: j.hookKind ?? null, pairs: j.pairs ?? [], who, rules: await learnedRules(db, row.user_id) })
+    const windows = roleWindows({ lines: j.lineTimes, picks: picks ?? [], clips: j.catalog, seconds: duration, hookKind: j.hookKind ?? null, pairs: j.pairs ?? [] })
+    joinedNow = { ...j, windows, picked: picks ? 'editor' : 'order', accentPick: await pickAccents({ lines: j.lineTimes, who }) }
   } else placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
   const plan: Plan = { cuts: [], keys: [], placements, title: j.title || '', read: 'words' }
   const settings = cleanSettings(row.settings)
@@ -479,9 +495,57 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
     status: 'ready_to_make', attempts: 0,
     note: `Read: its voice is ${j.pieces.map((p) => p.line).join(', ')} from your one recording, joined line by line.${level}${j.claimNotes?.length ? ` ${j.claimNotes.join(' ')}` : ''} Over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'}${cat ? ' from the set\u2019s shot catalog' : ''}.`
       + (joinedNow.windows ? (joinedNow.picked === 'editor' ? ` Shots chosen line by line from the catalog: ${joinedNow.windows.length} shots, each scene once.` : ' MVP could not choose the shots line by line this time, so the catalog\u2019s moments go in order.') : placements.length ? ` MVP matched a shot to ${placements.length} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.')
-      + (j.k != null ? ` Look: ${lookFor(j.k).says}.` : ''),
+      + (j.k != null ? ` Look: ${lookFor(j.k).says}.` : '') + (j.open?.length ? ` Still open: ${j.open.join('; ')}.` : ''),
     info: { voiceover: true, joined: joinedNow, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
     words, shots: seen.shots, plan, settings,
+  })
+}
+
+/** When the QA sheet's stills are taken: the opening title, every timed title
+ *  (the offer and the end cue among them), every split screen. Up to 8. Pure. */
+export function qaMoments(seconds: number, title: number | null, titles: number[], windows: RoleWindow[]): number[] {
+  const at = [...(title != null ? [title] : []), ...titles.map((t) => t + 0.6), ...windows.filter((w) => w.split).map((w) => w.at + 0.5)]
+    .map((t) => Math.round(Math.min(Math.max(0, t), Math.max(0, seconds - 0.2)) * 100) / 100)
+  return Array.from(new Set(at)).sort((a, b) => a - b).slice(0, 8)
+}
+
+/** The creator's own rules from videos they would not post (lib/studio-learned), as the editors read them. */
+async function learnedRules(db: Db, userId: string): Promise<string> {
+  const { data } = await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(userId)).maybeSingle()
+  return rulesText(readRules(data?.value))
+}
+
+/** A TALKING TAKE JOINED LINE BY LINE (lib/variation; Seb, 2026-11-28: "If
+ *  users want to do talking method, that should be also taken into
+ *  consideration"). Its words are the takes' own; nothing is cut; the B-roll
+ *  is chosen line by line by role from the set's catalog and laid where each
+ *  line's Film note asks for a shot, the hook on the face. */
+async function readJoinedTalking(db: Db, row: EditRow, j: Joined, who: { userId: string; tier: string }, fail: (note: string) => Promise<void>): Promise<void> {
+  const words = tidyWordTimes(cleanWords(Array.isArray(j.words) ? j.words : []))
+  const duration = Math.round((Number(j.seconds) || 0) * 100) / 100
+  if (!words.length || !(duration > 1)) return await fail('This video\u2019s joined take has no words. Add the video again in the Make step.')
+  const cat = Array.isArray(j.catalog) && j.catalog.length ? catalogShots(j.catalog) : null
+  let inserts: Array<{ at: number; len: number; from: number }> = []
+  let picked: 'editor' | 'order' = 'order'
+  let windows: RoleWindow[] = []
+  if (cat && Array.isArray(j.lineTimes) && j.lineTimes.length && Array.isArray(j.catalog)) {
+    await set(db, row.id, { note: 'Choosing the B-roll line by line' })
+    const picks = await planRoleShots({ lines: j.lineTimes, clips: j.catalog, hookKind: j.hookKind ?? null, pairs: j.pairs ?? [], who, rules: await learnedRules(db, row.user_id) })
+    picked = picks ? 'editor' : 'order'
+    windows = roleWindows({ lines: j.lineTimes, picks: picks ?? [], clips: j.catalog, seconds: duration, hookKind: null, pairs: [] })
+    inserts = talkingInserts(windows, j.lineTimes, cat.starts)
+  }
+  const plan: Plan = { cuts: [], keys: [], placements: [], title: j.title || '', read: 'words' }
+  const settings = cleanSettings(row.settings)
+  if (!settings.title.text && plan.title) settings.title.text = plan.title
+  const level = j.lufs != null ? ` Its sound came out at ${j.lufs} LUFS${j.truePeak != null ? `, peaks ${j.truePeak} dBTP` : ''}.` : ' The video server did not report the sound\u2019s level.'
+  await set(db, row.id, {
+    status: 'ready_to_make', attempts: 0,
+    note: `Read: ${j.pieces.map((p) => p.line).join(', ')} from your one take on camera, joined line by line.${level}${j.claimNotes?.length ? ` ${j.claimNotes.join(' ')}` : ''}`
+      + (inserts.length ? ` ${inserts.length} B-roll ${inserts.length === 1 ? 'shot' : 'shots'} ${picked === 'editor' ? 'chosen line by line from the catalog' : 'from the catalog in order (MVP could not choose them line by line this time)'}, the hook on your face.` : cat ? ' No line asks for B-roll, so it is all on your face.' : ' There is no shot catalog for this set, so it has no B-roll.')
+      + (j.k != null ? ` Look: ${lookFor(j.k).says}.` : '') + (j.open?.length ? ` Still open: ${j.open.join('; ')}.` : ''),
+    info: { joined: { ...j, inserts, windows, picked, ...(Array.isArray(j.lineTimes) && j.lineTimes.length ? { accentPick: await pickAccents({ lines: j.lineTimes, who }) } : {}) }, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(cat ? { broll: { duration: cat.duration, starts: cat.starts } } : {}), counted: true },
+    words, shots: [], plan, settings,
   })
 }
 
@@ -638,7 +702,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   const voiceover = row.info?.voiceover === true
   if (voiceover && !src.broll) return set(db, row.id, { status: 'failed', note: 'A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.' })
   // A voiceover's B-roll is its picture, made by the video server; nothing is laid over it.
-  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined })
+  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined, ...(row.info?.joined?.talking ? { inserts: row.info.joined.inserts ?? [] } : {}) })
   // A clip can be a one second CTA; a whole video under 3 seconds was cut too far.
   if (spec.seconds < (row.studio_role === 'clip' ? 0.6 : 3)) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
   // THE FINISHED VIDEO AGAINST THE BRIEF (lib/trybe-edit checkCut): from the
@@ -679,7 +743,21 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     const times = ctaTimes({ ctaAt, seconds: spec.seconds })
     const cl = { ...settings.calloutLook, look: look.titleLook, color: look.titleColor }
     const offerText = (jn.offer || '').trim()
-    if (offerText && times.offer) {
+    // THE ACCENTS OF THIS LOOK (lib/accents): titles only at the punch moments,
+    // the offer in the look's own way. A talking video's shapes stay off the face.
+    const accents = planAccents({ look: look.id, lines: jn.lineTimes ?? [], windows: jn.talking ? [] : jn.windows ?? [], clips: jn.catalog ?? [], pick: jn.accentPick ?? {}, offer: offerText, seconds: spec.seconds })
+    let offerDrawn = false
+    for (const [k, a] of accents.entries()) {
+      const d = await drawAccent(a, look)
+      if (!d) continue
+      const path = `${row.user_id}/edit-accent-${row.id}-${k}.png`
+      const { error: upErr } = await db.storage.from(EDIT_BUCKET).upload(path, d.png, { contentType: 'image/png', upsert: true })
+      if (upErr) continue
+      const share = Math.min(0.9, Math.max(0.12, (d.width / 1920) * 1.5))
+      calloutPics.push({ url: `${db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`, position: a.spot, widthPct: { wide: share / 1.5, vertical: share }, opacity: 1, startSec: a.from, endSec: a.to })
+      if (a.kind === 'offer') offerDrawn = true
+    }
+    if (offerText && times.offer && !offerDrawn) {
       const img = await calloutImage(db, row, offerText, 90, { ...cl, size: 'large' }, 'safe-upper')
       if (img) calloutPics.push({ url: img.url, position: 'safe-upper', widthPct: img.widthPct, opacity: 1, startSec: times.offer.from, endSec: times.offer.to })
     }
@@ -710,7 +788,9 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }),
     ...(broll ? (joined(broll) ? { brollParts: broll.parts } : { brollUrl: broll.url, brollAuth: broll.auth }) : {}),
     ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voicePlan(row, words, spec) } } : {}),
-    ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}),
+    ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2, ...(jn ? { fit: true } : {}) } } : {}),
+    // A still at every title, the split screens and the CTA, for the QA sheet (lib/studio-learned).
+    ...(jn && jn.k != null ? { qaStills: qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, calloutPics.map((c) => c.startSec), jn.windows ?? []) } : {}),
     // Made ready to be joined to the set's other clips (ingest-service clip-join).
     ...(clip ? { clip: true } : {}),
     // A shoot sheet variation (lib/variation): its own caption look and grade, and the copy without captions.
@@ -894,10 +974,19 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const madeAt = now()
   // A video put together from clips says which (lib/studio-clips).
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''
+  // WATCHED AS A VIEWER (lib/studio-learned): the QA sheet and the words.
+  let viewer = ''
+  const qa = (body.qa && typeof body.qa === 'object' ? body.qa : null) as { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number } | null
+  if (info.joined?.k != null && qa?.sheet) {
+    const scripts = ((row.words || []) as Array<{ text: string }>).map((w) => w.text).join(' ')
+    const v = await watchAsViewer({ sheetUrl: qa.sheet, words: scripts, hook: info.joined.lineTimes?.find((l) => l.kind === 'hook')?.say ?? '', offer: info.joined.offer ?? '', rules: readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(userId)).maybeSingle()).data?.value), who: { userId, tier: 'pro' } })
+    viewer = viewerWords(v)
+    info.qa = { ...(qa || {}), viewer: v }
+  } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}`,
-    ...(placedNow ? { info: { ...info, placed: placedNow } } : {}),
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
   if (row.studio_role === 'clip') await releaseCombos(db, userId, id, madeAt).catch(() => { /* the queue's sweep picks them up */ })

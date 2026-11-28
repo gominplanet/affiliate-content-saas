@@ -625,7 +625,7 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
 
 /** Everything the video server needs for one edit, worked out from the plan
  *  and the settings. Pure. */
-export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean }) {
+export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean; /** B-roll laid by role (lib/variation talkingInserts), instead of from the placements. */ inserts?: Insert[] }) {
   const pace = PACE[o.settings.kind]
   // THE WALK-OFF IN SILENCE: after the last line, the creator stops talking
   // to the viewer (seen in the pictures) and the video stops there. Only
@@ -637,7 +637,7 @@ export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots:
   const stopAt = Number(o.plan.endAt)
   const until = lastKept >= 0 && Number.isFinite(stopAt) && stopAt > o.words[lastKept].end + 0.05 ? Math.min(o.duration, stopAt) : o.duration
   const segments = o.keepAll ? snapSegments([[0, o.duration]]) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [])
-  const inserts = o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace) : []
+  const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace) : []
   const zooms = o.settings.zooms ? zoomsFor(o.plan.keys, o.lines, segments) : []
   const words = o.settings.captions && o.settings.kind === 'trybe' ? outputWords(o.words, segments) : []
   // A TRYBE ad runs as the brand's ad: never the creator's logo on it.

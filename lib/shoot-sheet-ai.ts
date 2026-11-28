@@ -32,12 +32,12 @@ export async function readBrandSheet(o: { text: string; type: VideoType; from: s
 }
 
 /** Every hook and body pair read as one script (the KB01 rule). */
-export async function checkPairs(o: { scripts: ModularScripts; product: string; who: Who }): Promise<PairCheck> {
+export async function checkPairs(o: { scripts: ModularScripts; product: string; who: Who; rules?: string }): Promise<PairCheck> {
   const at = new Date().toISOString()
   try {
     const msg = await createAnthropicClient().messages.create({
       model: SHEET_MODEL, max_tokens: 4000, system: PAIR_SYSTEM,
-      messages: [{ role: 'user', content: pairAsk(o.scripts, o.product) }],
+      messages: [{ role: 'user', content: pairAsk(o.scripts, o.product, o.rules) }],
     }, { signal: AbortSignal.timeout(120_000) })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'studio_pair_check', model: SHEET_MODEL })
     return readPairCheck(jsonIn(textOf(msg as never)), o.scripts, at)

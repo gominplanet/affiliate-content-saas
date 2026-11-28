@@ -38,9 +38,10 @@ import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, M
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
-import { findLineTakes, edgeAsk, withEdges, readTable, tableWords, type LineTable } from '@/lib/voice-lines'
+import { findLineTakes, edgeAsk, withEdges, readTable, tableWords, relistenAsk, withRelisten, type LineTable } from '@/lib/voice-lines'
 import { catalogAsk, readCatalogReply, readCatalog, checkWords, ROLE_WORDS, type CatalogClip } from '@/lib/shot-catalog'
 import { lookAtClip, checkCatalog } from '@/lib/shot-catalog-ai'
+import { readRules, addRule, rulesText, rulesKey } from '@/lib/studio-learned'
 import { BANNED_RULE } from '@/lib/scrub'
 
 export const maxDuration = 300
@@ -256,7 +257,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!check) {
       const spend = await spendGate(g.userId, g.tier)
       if (spend) return spend
-      check = await checkPairs({ scripts, product: project.product, who: { userId: g.userId, tier: g.tier } })
+      const { data: kept } = await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(g.userId)).maybeSingle()
+      check = await checkPairs({ scripts, product: project.product, who: { userId: g.userId, tier: g.tier }, rules: rulesText(readRules(kept?.value)) })
     }
     const count = Number(body.count) > 0 ? Math.min(60, Math.round(Number(body.count))) : defaultCount(scripts, check)
     const plan = proposeMixes(scripts, check, count)
@@ -279,7 +281,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
     const audio = await videoServer<{ url: string; durationSeconds?: number }>('/stream-audio', { url, userId: g.userId }, 295_000)
     if (!audio.ok) return NextResponse.json({ error: audio.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not hear the recording: ${audio.error}.` }, { status: 502 })
-    const cues = await transcribeToCues(audio.data.url)
+    // The brand and the product as the hint, so their names are written right.
+    const cues = await transcribeToCues(audio.data.url, { prompt: `${project.brand_name || ''} ${project.product}`.trim() })
     recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_line_table', model: 'fal-whisper', images: 1 })
     const heardPath = ownPath(audio.data.url, g.userId)
     if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
@@ -290,7 +293,29 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!found.lines.some((l) => l.takes.length)) return NextResponse.json({ error: 'MVP did not hear any line of this set\u2019s scripts in the recording. Check that it is the recording of this sheet.' }, { status: 422 })
     // The real edges, from the sound itself; the words' edges when the server cannot.
     const m = await videoServer<{ takes: Array<{ id: string; start: number; end: number; edges?: string; silences?: unknown }> }>('/voice-lines', { url, takes: edgeAsk(found.lines) }, 180_000)
-    const lines = m.ok && Array.isArray(m.data.takes) ? withEdges(found.lines, m.data.takes) : found.lines
+    let lines = m.ok && Array.isArray(m.data.takes) ? withEdges(found.lines, m.data.takes) : found.lines
+    // THE SECOND LISTEN: each line heard differently from the sheet, its
+    // snippet cut and heard again with the sheet's line as the hint.
+    const again = relistenAsk(lines, `${project.brand_name || ''} ${project.product}`.trim())
+    let relistened: string[] = []
+    if (again.length) {
+      const cut = await videoServer<{ cuts: Array<{ id: string; url: string }> }>('/cut-audio', { url, userId: g.userId, cuts: again.map((a) => ({ id: a.id.replace(/\./g, '_'), start: a.start, end: a.end })) }, 120_000)
+      if (cut.ok && Array.isArray(cut.data.cuts)) {
+        const heard: Array<{ id: string; start: number; words: Array<{ start: number; end: number; text: string }> }> = []
+        for (const a of again) {
+          const c = cut.data.cuts.find((x) => x.id === a.id.replace(/\./g, '_'))
+          if (!c) continue
+          const cs = await transcribeToCues(c.url, { prompt: a.prompt })
+          recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_line_table', model: 'fal-whisper', images: 1 })
+          heard.push({ id: a.id, start: a.start, words: tidyWordTimes(cleanWords(cs.map((x) => ({ start: x.start, end: x.end, text: x.text })))) })
+        }
+        const r = withRelisten(lines, heard)
+        lines = r.lines
+        relistened = r.fixed
+        const paths = cut.data.cuts.map((c) => ownPath(c.url, g.userId)).filter((x): x is string => !!x)
+        if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => null)
+      }
+    }
     const edges = lines.every((l) => l.takes.every((t) => t.edges === 'waveform')) ? 'waveform' : 'transcript'
     const was = (project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>
     // The recording this one replaces is not needed any more.
@@ -299,7 +324,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const table: LineTable = { url, path: own, duration: Math.round(duration * 100) / 100, lines, missing: found.missing, at: now, edges }
     const { data, error } = await db.from('studio_projects').update({ options: { ...was, lines: table }, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
     if (error) return NextResponse.json({ error: `The lines were found but not saved: ${error.message}` }, { status: 500 })
-    return NextResponse.json({ project: projectOut(data as ProjectRow), words: tableWords(table) })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), words: `${tableWords(table)}${relistened.length ? ` Heard again, closer to the sheet: ${relistened.join(', ')}.` : ''}` })
   }
 
   // THE SHOT CATALOG (lib/shot-catalog): each B-roll clip made ready once by
@@ -370,6 +395,22 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!check) return NextResponse.json({ error: 'MVP could not check the footage against the sheet this time. Try again.' }, { status: 502 })
     return saveOptions({ catalog: { clips: cat.clips, check } }, { words: checkWords(check) })
   }
+  // A REJECTED VIDEO TEACHES (lib/studio-learned; Seb's method, step 11): the
+  // creator's reason kept as one of their rules, read by every later hook
+  // check, shot plan and viewer check.
+  if (action === 'reject') {
+    const reason = typeof body.reason === 'string' ? body.reason : ''
+    const from = typeof body.name === 'string' ? body.name : project.product
+    if (reason.trim().length < 8) return NextResponse.json({ error: 'Say in a few words why it is not good enough: that becomes a rule MVP follows.' }, { status: 400 })
+    const { data: kept } = await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(g.userId)).maybeSingle()
+    const rules = addRule(readRules(kept?.value), reason, from, now)
+    const { error } = await db.from('trybe_directory_meta').upsert({ key: rulesKey(g.userId), value: { rules }, updated_at: now })
+    if (error) return NextResponse.json({ error: `The rule was not kept: ${error.message}` }, { status: 500 })
+    const editId = typeof body.editId === 'string' && /^[0-9a-f-]{36}$/i.test(body.editId) ? body.editId : ''
+    if (editId) await db.from('review_edits').update({ note: `Not good enough: ${reason.trim().slice(0, 240)}. Kept as one of your rules.` }).eq('id', editId).eq('user_id', g.userId)
+    return NextResponse.json({ ok: true, rules: rules.length, rule: rules[0]?.rule })
+  }
+
   // THE CREATOR'S DECISIONS: each claim the label contradicts, cut or kept.
   if (action === 'decide') {
     const claims = (body.claims && typeof body.claims === 'object' ? body.claims : {}) as Record<string, unknown>
@@ -426,7 +467,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

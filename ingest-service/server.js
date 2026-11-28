@@ -1304,6 +1304,7 @@ app.post('/dub', async (req, res) => {
 // pass (edit-filters.js): wide for Amazon and YouTube, vertical for TRYBE and
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
+const { splitShotArgs, musicTempo, qaSheetArgs } = require('./edit-filters')
 const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
@@ -1609,6 +1610,12 @@ async function renderEditJob(body, report = () => {}) {
         const sh = shots[i], c = clips[sh.clip]
         const piece = path.join(dir, `shot${i}.mp4`)
         const cHdr = hdrFallback ? null : hdrChain(c.info && c.info.transfer)
+        if (sh.split && clips[sh.split.clip]) {
+          const b = clips[sh.split.clip]
+          await runFfmpeg(splitShotArgs({ top: { file: c.file, from: Math.round((sh.from / EDIT_FPS) * 1000) / 1000, hdr: cHdr }, bottom: { file: b.file, from: Math.round((sh.split.from / EDIT_FPS) * 1000) / 1000, hdr: hdrFallback ? null : hdrChain(b.info && b.info.transfer) }, frames: sh.frames, w: m.w, h: m.h, labels: Array.isArray(body.voiceover.splitLabels) ? body.voiceover.splitLabels : undefined, threads: EDIT_THREADS, out: piece }), 5 * 60_000, 'a split screen shot')
+          list.push(`file '${piece}'`)
+          continue
+        }
         await runFfmpeg(['-ss', String(Math.round((sh.from / EDIT_FPS) * 1000) / 1000), '-i', c.file, '-an',
           '-vf', `setpts=PTS-STARTPTS,fps=${EDIT_FPS},scale=${m.w}:${m.h}:force_original_aspect_ratio=increase,crop=${m.w}:${m.h},setsar=1${cHdr ? `,${cHdr}` : ''}`,
           '-frames:v', String(sh.frames),
@@ -1674,7 +1681,10 @@ async function renderEditJob(body, report = () => {}) {
       const got = await fetchMusic(body.music, dir)
       if (got.ok) {
         inputs.push('-stream_loop', '-1', '-i', got.file)
-        music = { input: next++, volume: musicVolume(body.music.volume) }
+        // Fitted to the video by tempo when asked and when a small change does it.
+        const voSec = Array.isArray(body.segments) ? body.segments.reduce((t, s) => t + Math.max(0, Number(s[1]) - Number(s[0])), 0) : 0
+        const tempo = body.music.fit === true ? musicTempo(got.seconds, voSec + 1.4) : null
+        music = { input: next++, volume: musicVolume(body.music.volume), tempo }
       } else musicSaid = `left out: ${got.why}`
     }
     let ass = null
@@ -1721,6 +1731,19 @@ async function renderEditJob(body, report = () => {}) {
         if (m) qa = { lufs: Math.round(Number(m.input_i) * 10) / 10, truePeak: Math.round(Number(m.input_tp) * 10) / 10 }
       } catch { /* not measured is said by MVP */ }
     }
+    // THE QA SHEET: a still at each moment MVP asked for, the 4:5 area drawn.
+    if (Array.isArray(body.qaStills) && body.qaStills.length && files.vertical) {
+      qa = qa || {}
+      try {
+        const sheet = path.join(dir, 'qa.jpg')
+        await runFfmpeg(qaSheetArgs(files.vertical, body.qaStills.map(Number).filter((t) => t >= 0 && t < built.seconds), sheet), 120_000, 'the QA sheet')
+        const key = `${userId}/edit-${stamp}-qa.jpg`
+        await uploadToSupabase(key, sheet, 'image/jpeg')
+        qa.sheet = publicUrl(key)
+        qa.sheetAt = body.qaStills.slice(0, 8)
+      } catch { /* a sheet not made is said by MVP */ }
+    }
+    if (music && music.tempo) qa = { ...(qa || {}), musicTempo: music.tempo }
     // THE SAME EDIT WITHOUT CAPTIONS (Seb's method, step 10): the titles, the
     // offer and the end cue stay; only the captions are off.
     if (body.alsoClean === true && ass && built.formats.includes('vertical')) {
@@ -2068,6 +2091,45 @@ app.post('/clip-intake', async (req, res) => {
     return res.json({ url: publicUrl(key), bytes: fs.statSync(out).size, seconds: r.seconds, source: { w: info.w, h: info.h, transfer: info.transfer || '' }, scenes: r.scenes, shaky: r.shaky, handsOnly: r.handsOnly, stills })
   } catch (e) {
     console.error('[clip-intake] failed', e && e.message)
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
+// POST /join-video: a talking to camera shoot sheet video joined line by
+// line from the one long take (voice-lines.js joinTalking), its sound at
+// -19 LUFS, measured. One mix per call, so a long set never runs out of time.
+//   body: { url, auth?, userId, mixes: [{ id, pieces: [{ start, end }] }] }
+//   200  { mixes: [{ id, url, seconds, bytes, offsets, lufs, truePeak }] }
+app.post('/join-video', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const url = String(req.body?.url || '').trim()
+  const userId = String(req.body?.userId || '').trim() || 'ingest'
+  if (!/^https:\/\//i.test(url)) return res.status(400).json({ error: 'bad url' })
+  const mixes = (Array.isArray(req.body?.mixes) ? req.body.mixes : []).slice(0, 3)
+    .map((m) => ({ id: String((m && m.id) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12), pieces: (Array.isArray(m && m.pieces) ? m.pieces : []).slice(0, 30).map((p) => ({ start: Number(p && p.start), end: Number(p && p.end) })).filter((p) => Number.isFinite(p.start) && Number.isFinite(p.end) && p.start >= 0 && p.end - p.start >= 0.1) }))
+    .filter((m) => m.id && m.pieces.length)
+  if (!mixes.length) return res.status(400).json({ error: 'no videos to join' })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jointalk-'))
+  try {
+    await assertPublicHttpUrl(url)
+    const src = path.join(dir, 'take')
+    await downloadLarge(url, src, 15 * 60_000, driveAuth(url, req.body?.auth))
+    const info = await ffprobeInfo(src)
+    if (!info || !info.w || !info.hasAudio) return res.status(422).json({ error: 'That take has no picture or no sound MVP can read.' })
+    const VL = require('./voice-lines')
+    const out = []
+    for (const m of mixes) {
+      const file = path.join(dir, `${m.id}.mp4`)
+      const r = await VL.joinTalking({ src, pieces: m.pieces, out: file, hdr: hdrChain(info.transfer), dir })
+      const key = `${userId}/source-edit-${require('crypto').randomUUID()}.mp4`
+      await uploadToSupabase(key, file, 'video/mp4')
+      out.push({ id: m.id, url: publicUrl(key), seconds: r.seconds, bytes: fs.statSync(file).size, offsets: r.offsets, lufs: r.lufs, truePeak: r.truePeak })
+    }
+    return res.json({ mixes: out })
+  } catch (e) {
+    console.error('[join-video] failed', e && e.message)
     return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
   } finally {
     try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }

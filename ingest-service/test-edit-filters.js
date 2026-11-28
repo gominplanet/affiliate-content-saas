@@ -50,7 +50,7 @@ check('a take with no sound still gets a sound track', /anullsrc/.test(E.buildEd
   const pc1 = g.split(';').find((l) => l.includes('[pc1wideo]')) || ''
   check('a picture for the whole video has no moment, and a see-through one keeps its own transparency', !!pc1 && !/enable/.test(pc1) && /\[4:v\]scale=384:384,format=rgba,colorchannelmixer=aa=0\.5/.test(g), pc1)
   check('pictures go under the logo and the title, so a big one never hides them', g.indexOf('[pc0wideo]') < g.indexOf('[lgwideo]') && g.indexOf('[lgwideo]') < g.indexOf('[ttwideo]'))
-  check('nine pictures at most: the creator\u2019s four and the product\u2019s five titles', E.MAX_PICTURES === 9 && /pc8wideo/.test(g) && !/pc9wide/.test(g))
+  check('sixteen pictures at most: the creator\u2019s four, the product\u2019s titles and a shoot sheet video\u2019s accents', E.MAX_PICTURES === 16 && /pc9wideo/.test(g) && !/pc10wide/.test(g))
 }
 
 // ── The logo for the whole video, the first or the last seconds ─────────────

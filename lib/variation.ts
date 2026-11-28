@@ -62,7 +62,7 @@ export interface LineTime { line: string; kind: 'hook' | 'body' | 'cta'; at: num
 export interface RolePick { line: string; moments: string[] }
 /** One stretch of the finished video, from one moment of one clip (the
  *  video server's voiceover plan: at, clip, from, len). */
-export interface Window { at: number; clip: number; from: number; len: number }
+export interface Window { at: number; clip: number; from: number; len: number; /** A split screen: this clip below the first (BEFORE above, AFTER below). */ split?: { clip: number; from: number } }
 
 export const SHOT_MIN = 1.5
 const FPS = 30
@@ -77,7 +77,7 @@ export const ROLE_PLAN_SYSTEM = [
 ].join('\n')
 
 /** What the planner is shown. Pure. */
-export function rolePlanAsk(lines: LineTime[], clips: CatalogClip[], hookKind: HookKind | null, pairs: Array<{ before: string; after: string }>): string {
+export function rolePlanAsk(lines: LineTime[], clips: CatalogClip[], hookKind: HookKind | null, pairs: Array<{ before: string; after: string }>, rules = ''): string {
   const ls = lines.map((l) => `${l.line} (${l.kind}, ${(l.end - l.at).toFixed(1)}s): "${l.say}"${l.film ? `; film: ${l.film}` : ''}`).join('\n')
   const ms = clips.flatMap((c) => c.moments.map((m) => `${m.id} (${(m.out - m.in).toFixed(1)}s, ${m.roles.join('/')}${m.steady === 'no' ? ', SHAKY' : ''}): ${m.what}${m.avoid ? ` (avoid: ${m.avoid})` : ''}`)).join('\n')
   return [
@@ -85,6 +85,7 @@ export function rolePlanAsk(lines: LineTime[], clips: CatalogClip[], hookKind: H
     hookKind ? `THE HOOK ${hookKind === 'points' ? 'POINTS AT THE PRODUCT: cut to it on "this".' : hookKind === 'promises' ? 'PROMISES INFORMATION: the body answers it in words.' : 'STANDS ALONE.'}` : '',
     `THE CATALOG:\n${ms || '(empty)'}`,
     pairs.length ? `BEFORE AND AFTER FROM THE SAME ANGLE: ${pairs.map((p) => `${p.before} then ${p.after}`).join('; ')}` : '',
+    rules,
   ].filter(Boolean).join('\n\n')
 }
 
@@ -144,7 +145,7 @@ export function thisAt(hook: LineTime | undefined): number | null {
  *  moments share its time, at least 1.5 s each, a pointing hook cut to the
  *  product on "this", and a moment that runs out carried on by an unused one,
  *  never a moment twice while another is left. Pure. */
-export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: CatalogClip[]; seconds: number; hookKind: HookKind | null }): Window[] {
+export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: CatalogClip[]; seconds: number; hookKind: HookKind | null; pairs?: Array<{ before: string; after: string }> }): Window[] {
   const total = fr(o.seconds)
   const used = new Set<string>()
   const product = (m: Moment) => m.roles.some((r) => r === 'beauty' || r === 'in_hand' || r === 'unboxing')
@@ -212,13 +213,54 @@ export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: Ca
       }
     }
     if (l.kind === 'cta' && !ids.length) { const beauty = spare((m) => m.roles.includes('beauty')); lay(b, beauty ? [beauty] : [], last); return }
+    // THE SPLIT SCREEN (Seb's method, step 6): the line that asks for it gets
+    // the BEFORE and AFTER from the same angle, one above the other.
+    if (SPLIT_NOTE.test(l.film) && o.pairs?.length) {
+      const pair = o.pairs.map((p) => ({ top: placeOf(o.clips, p.before), bottom: placeOf(o.clips, p.after) })).find((p) => p.top && p.bottom)
+      if (pair && pair.top && pair.bottom) {
+        const len = fr(Math.min(b - cursor, pair.top.to - pair.top.from, pair.bottom.to - pair.bottom.from))
+        if (len >= SHOT_MIN || (len > 0.5 && b - cursor - len < 0.05)) {
+          out.push({ at: cursor, clip: pair.top.clip, from: fr(pair.top.from), len, split: { clip: pair.bottom.clip, from: fr(pair.bottom.from) }, id: `split:${pair.top.m.id}` })
+          cursor = fr(cursor + len)
+          if (b - cursor > 0.001) lay(b, ids, last)
+          return
+        }
+      }
+    }
     lay(b, ids, last)
   })
   if (total - cursor > 0.001) lay(total, [], true)
   // The last shot runs a little past the end, so the server's frame count never leaves a frame to fill.
   const end = out[out.length - 1]
   if (end) end.len = fr(end.len + 0.2)
-  return out.map((w) => ({ at: Math.round(w.at * 1000) / 1000, clip: w.clip, from: Math.round(w.from * 1000) / 1000, len: Math.round(w.len * 1000) / 1000 }))
+  return out.map((w) => ({ at: Math.round(w.at * 1000) / 1000, clip: w.clip, from: Math.round(w.from * 1000) / 1000, len: Math.round(w.len * 1000) / 1000, ...(w.split ? { split: { clip: w.split.clip, from: Math.round(w.split.from * 1000) / 1000 } } : {}) }))
+}
+
+/** A Film note that asks for a split screen. */
+export const SPLIT_NOTE = /split|side by side|difference/i
+
+// ── TALKING TO CAMERA (Seb, 2026-11-28: "If users want to do talking method,
+// that should be also taken into consideration") ─────────────────────────────
+/** A talking video's B-roll: the shots chosen line by line, laid only where
+ *  the line's Film note asks for a shot. The hook stays on the face; a line
+ *  filmed "to camera" stays on the face; the CTA plays on a product shot so
+ *  the offer never covers a face. Each becomes an insert on the B-roll track
+ *  (`starts`: where each clip begins in it). Pure. */
+export function talkingInserts(windows: Window[], lines: LineTime[], starts: number[]): Array<{ at: number; len: number; from: number }> {
+  const onFace = (l: LineTime) => l.kind === 'hook' || (l.kind !== 'cta' && (!filmRole(l.film) || /to camera|on camera|selfie|face/i.test(l.film)))
+  const faces = lines.filter(onFace).map((l, i, all) => ({ a: l.at, b: lines[lines.indexOf(l) + 1]?.at ?? l.end, last: i === all.length - 1 }))
+  const out: Array<{ at: number; len: number; from: number }> = []
+  for (const w of windows) {
+    if (w.split) continue
+    let a = w.at
+    const b = w.at + w.len
+    for (const f of faces) {
+      if (f.a <= a + 0.01 && f.b > a) a = f.b
+    }
+    const end = Math.min(b, ...faces.filter((f) => f.a > a).map((f) => f.a))
+    if (end - a >= 0.8) out.push({ at: Math.round(a * 1000) / 1000, len: Math.round((end - a) * 1000) / 1000, from: Math.round(((starts[w.clip] ?? 0) + w.from + (a - w.at)) * 1000) / 1000 })
+  }
+  return out
 }
 
 /** Flash cuts: shots shorter than half a second, the last one aside. Pure. */

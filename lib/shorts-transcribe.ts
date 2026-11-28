@@ -31,8 +31,17 @@ export function transcriptionConfigured(): boolean {
  * timestamped cues. Returns [] on any failure or when FAL_KEY is unset, so the
  * caller degrades cleanly. Best-effort, never throws.
  */
-export async function transcribeToCues(mediaUrl: string): Promise<TranscriptCue[]> {
+export async function transcribeToCues(mediaUrl: string, opts: { prompt?: string } = {}): Promise<TranscriptCue[]> {
   if (!mediaUrl || !process.env.FAL_KEY) return []
+  // A HINT (Seb's method, step 4: "with the brand name in the prompt"): the
+  // brand, the product, or the line expected, so names are written right.
+  // Should the hinted call fail, the plain one is tried, never nothing.
+  const prompt = String(opts.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 400)
+  if (prompt) { const hinted = await transcribeOnce(mediaUrl, prompt); if (hinted.length) return hinted }
+  return transcribeOnce(mediaUrl, '')
+}
+
+async function transcribeOnce(mediaUrl: string, prompt: string): Promise<TranscriptCue[]> {
   try {
     const result = await fal.subscribe(WHISPER_MODEL, {
       input: {
@@ -45,6 +54,7 @@ export async function transcribeToCues(mediaUrl: string): Promise<TranscriptCue[
         // words back into lines, so the LLM prompt stays compact.
         chunk_level: 'word',
         language: 'en',
+        ...(prompt ? { prompt } : {}),
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any)

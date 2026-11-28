@@ -182,11 +182,22 @@ function musicVolume(v) {
 
 /** The music input made ready to mix: stereo at 48 kHz, cut to the video's
  *  length, one loudness, faded in and out, at its volume. Pure. */
-function musicChain(input, seconds, volume) {
+/** MUSIC FITTED BY TEMPO (Seb's method, step 9: "Fit the track to the voice
+ *  length plus the 1.4 s tail by changing its tempo (we used 6-9 %)"): the
+ *  speed that makes the track end with the video, or null when that would
+ *  change it by more than 9 % (then it is looped and trimmed as before). Pure. */
+function musicTempo(trackSec, videoSec) {
+  const t = Number(trackSec), v = Number(videoSec)
+  if (!(t > 0) || !(v > 0)) return null
+  const f = t / v
+  return f >= 0.91 && f <= 1.09 && Math.abs(f - 1) > 0.002 ? Math.round(f * 10000) / 10000 : null
+}
+
+function musicChain(input, seconds, volume, tempo = null) {
   const len = r3(Math.max(0.5, Number(seconds) || 0))
   const out = r3(Math.max(0, len - MUSIC_FADE_OUT))
   const fmt = 'aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo'
-  return `[${input}:a]${fmt},atrim=0:${len},asetpts=PTS-STARTPTS,loudnorm=I=${MUSIC_LUFS}:TP=-2:LRA=11,aresample=48000,${fmt},`
+  return `[${input}:a]${fmt},${tempo ? `atempo=${tempo},` : ''}atrim=0:${len},asetpts=PTS-STARTPTS,loudnorm=I=${MUSIC_LUFS}:TP=-2:LRA=11,aresample=48000,${fmt},`
     + `afade=t=in:st=0:d=${MUSIC_FADE_IN},afade=t=out:st=${out}:d=${r3(Math.min(MUSIC_FADE_OUT, len))},volume=${musicVolume(volume)}[mus]`
 }
 
@@ -308,8 +319,11 @@ function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
   const total = Math.max(0, Math.round(Number(totalFrames) || 0))
   const usable = (Array.isArray(clipFrames) ? clipFrames : []).map((f) => Math.floor(Number(f) || 0))
   const wins = (Array.isArray(plan) ? plan : [])
-    .map((w) => ({ at: Math.round(Number(w && w.at) * FPS), clip: Math.floor(Number(w && w.clip)), from: Math.round(Number(w && w.from) * FPS), len: Math.round(Number(w && w.len) * FPS) }))
+    .map((w) => ({ at: Math.round(Number(w && w.at) * FPS), clip: Math.floor(Number(w && w.clip)), from: Math.round(Number(w && w.from) * FPS), len: Math.round(Number(w && w.len) * FPS),
+      // A split screen (Seb's method, step 6): this clip on top, another below.
+      split: w && w.split && Number.isFinite(Number(w.split.clip)) ? { clip: Math.floor(Number(w.split.clip)), from: Math.round(Number(w.split.from) * FPS) } : null }))
     .filter((w) => Number.isFinite(w.at) && w.at >= 0 && w.at < total && Number.isInteger(w.clip) && usable[w.clip] >= CLIP_MIN && w.from >= 0 && w.from < usable[w.clip] - 2 && w.len > 0)
+    .map((w) => (w.split && !(usable[w.split.clip] >= CLIP_MIN && w.split.from >= 0 && w.split.from < usable[w.split.clip] - 2) ? { ...w, split: null } : w))
     .sort((a, b) => a.at - b.at)
     .filter((w, i, all) => i === 0 || w.at > all[i - 1].at)
   if (!total) return null
@@ -342,8 +356,8 @@ function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
   for (let k = 0; k < wins.length; k++) {
     const w = wins[k]
     const end = k + 1 < wins.length ? wins[k + 1].at : total
-    const take = Math.max(1, Math.min(end - w.at, w.len, usable[w.clip] - w.from))
-    shots.push({ clip: w.clip, from: w.from, frames: take })
+    const take = Math.max(1, Math.min(end - w.at, w.len, usable[w.clip] - w.from, w.split ? usable[w.split.clip] - w.split.from : Infinity))
+    shots.push({ clip: w.clip, from: w.from, frames: take, ...(w.split ? { split: w.split } : {}) })
     // A filler from this clip later carries on after this shot, never repeats it.
     cursor.set(w.clip, Math.max(cursor.get(w.clip) || 0, w.from + take))
     if (w.at + take < end && !fill(w.at + take, end)) return null
@@ -432,7 +446,7 @@ function buildEditGraph(opts) {
   // The music under the voice, once, before the formats split.
   const music = o.music && Number.isInteger(o.music.input) ? o.music : null
   if (music) {
-    g.push(musicChain(music.input, seconds, music.volume))
+    g.push(musicChain(music.input, seconds, music.volume, music.tempo || null))
     g.push(musicMix(a, channels))
     a = 'amx'
   }
@@ -617,7 +631,7 @@ function parseSilences(stderr, duration) {
 
 /** Timed pictures on one edit: the creator's own four, and the product's
  *  five titles (lib/review-edit calloutTimes), drawn as pictures. */
-const MAX_PICTURES = 9
+const MAX_PICTURES = 16
 
 /** The mean loudness volumedetect reports, in dB, or null. */
 function parseMeanDb(stderr) {
@@ -640,6 +654,31 @@ function filmedAtFrom(tags) {
   return read(t['com.apple.quicktime.creationdate']) || read(t.creation_time) || null
 }
 
+/** A SPLIT SCREEN SHOT (Seb's method, step 6: "a top-and-bottom split of the
+ *  two same-angle clips on 'The difference shows up instantly'", the labels
+ *  "just above and below the dividing line"): the two clips stacked, a thin
+ *  white line between, each label beside the line. The ffmpeg arguments. Pure. */
+function splitShotArgs(o) {
+  const half = Math.round(o.h / 2)
+  const chain = (i, hdr) => `[${i}:v]setpts=PTS-STARTPTS,fps=${FPS},scale=${o.w}:${half}:force_original_aspect_ratio=increase,crop=${o.w}:${half},setsar=1${hdr ? `,${hdr}` : ''}[v${i}]`
+  const label = (t, y) => `drawtext=font='${o.font || 'Anton'}':text='${String(t).replace(/[^A-Za-z0-9 ]/g, '').slice(0, 24)}':fontsize=${Math.round(o.h / 30)}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=18:x=(w-text_w)/2:y=${y}`
+  const [top, bottom] = o.labels || ['BEFORE', 'AFTER']
+  const graph = `${chain(0, o.top.hdr)};${chain(1, o.bottom.hdr)};[v0][v1]vstack=inputs=2,drawbox=x=0:y=${half - 3}:w=iw:h=6:color=white@0.9:t=fill,${label(top, `${half}-text_h-44`)},${label(bottom, `${half}+44`)},format=yuv420p[v]`
+  return ['-ss', String(o.top.from), '-i', o.top.file, '-ss', String(o.bottom.from), '-i', o.bottom.file, '-an', '-filter_complex', graph, '-map', '[v]', '-frames:v', String(o.frames),
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-x264-params', 'bframes=0:ref=1', '-threads', String(o.threads || '2'), '-y', o.out]
+}
+
+/** THE QA SHEET (Seb's method, steps 8 and 10: "Make a still at every title
+ *  and at the CTA, and look at them", "a 4:5 crop sheet at every title and at
+ *  the end cue"): a still of the finished video at each moment asked, the
+ *  centred 4:5 area drawn on it, all tiled into one picture. Pure. */
+function qaSheetArgs(file, times, out, fps = FPS) {
+  const n = times.slice(0, 8).map((t) => Math.max(0, Math.round(Number(t) * fps)))
+  const cols = Math.min(4, Math.max(1, n.length)), rows = Math.ceil(n.length / cols)
+  const sel = n.map((x) => `eq(n,${x})`).join('+')
+  return ['-i', file, '-vf', `select='${sel}',drawbox=x=0:y=285:w=1080:h=1350:color=yellow@0.9:t=8,scale=360:-2,tile=${cols}x${rows}:padding=8:color=white`, '-frames:v', '1', '-fps_mode', 'passthrough', '-q:v', '4', '-y', out]
+}
+
 /** A colour grade per look (Seb's Kerablend variations: punch, natural,
  *  film, warm, bright). Gentle: the product's own colour stays true. */
 const GRADES = {
@@ -651,4 +690,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, splitShotArgs, musicTempo, qaSheetArgs, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

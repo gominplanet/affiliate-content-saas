@@ -139,11 +139,12 @@ export const PAIR_SYSTEM = [
 ].join('\n')
 
 /** What the editor is shown: each hook, each body's lines. Pure. */
-export function pairAsk(s: ModularScripts, product: string): string {
+export function pairAsk(s: ModularScripts, product: string, rules = ''): string {
   return [
     product ? `THE PRODUCT: ${product}` : '',
     `HOOKS:\n${s.hooks.map((h) => `${h.id}: ${h.say}${h.show ? ` (film: ${h.show})` : ''}`).join('\n')}`,
     `BODIES:\n${s.bodies.map((b) => `${b.id}:\n${b.lines.map((l, i) => `  ${b.id}${String.fromCharCode(97 + i)}: ${l.say}`).join('\n')}`).join('\n')}`,
+    rules,
     `Check all ${s.hooks.length * s.bodies.length} pairs.`,
   ].filter(Boolean).join('\n\n')
 }

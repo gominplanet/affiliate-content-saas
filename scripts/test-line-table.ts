@@ -103,7 +103,7 @@ const API = read('app/api/labs/trybe-studio/route.ts')
 check('the recording is written down, every line found, its edges measured on the sound, and kept for joining', /action === 'line_table'/.test(API) && /findLineTakes\(words, scripts, duration\)/.test(API) && /'\/voice-lines', \{ url, takes: edgeAsk\(found\.lines\) \}/.test(API) && /withEdges\(found\.lines, m\.data\.takes\)/.test(API) && /options: \{ \.\.\.was, lines: table \}/.test(API))
 check('the recording it replaces is deleted', /old\.path !== own\) await db\.storage\.from\(BUCKET\)\.remove\(\[old\.path\]\)/.test(API))
 const RT = read('app/api/review-edit/route.ts')
-check('each planned video gets its own voice, joined by the video server, its captions gated, one video each', /action === 'studio_mixes'/.test(RT) && /'\/join-voice'/.test(RT) && /mixWords\(x\.pieces, table, j\.offsets\)/.test(RT) && /captionGate\(x\.pieces, table, j\.offsets, words\)/.test(RT) && /info: \{ voiceover: true, joined: \{ words, seconds: j\.seconds, lufs: j\.lufs/.test(RT) && /brollFor\(k, bfiles\.length, MAX_TAKE_FILES\)/.test(RT))
+check('each planned video gets its own voice, joined by the video server, its captions gated, one video each', /action === 'studio_mixes'/.test(RT) && /'\/join-voice'/.test(RT) && /mixWords\(x\.pieces, table, j\.offsets\)/.test(RT) && /captionGate\(x\.pieces, table, j\.offsets, words\)/.test(RT) && /joined: \{ \.\.\.\(talking \? \{ talking: true \} : \{\}\), words, seconds: j\.seconds, lufs: j\.lufs/.test(RT) && /brollFor\(k, bfiles\.length, MAX_TAKE_FILES\)/.test(RT))
 check('each video uses one of the month’s TRYBE ad edits, checked before and counted after', /if \(allowance\.left !== null && ready\.length > allowance\.left\)/.test(RT) && /for \(let k = 0; k < vids\.length; k\+\+\) recordUsage/.test(RT.slice(RT.indexOf("action === 'studio_mixes'"))))
 check('a video that needs a line not recorded, or whose words fail the gate, is said and not made', /waiting = laid\.filter\(\(x\) => x\.missing\.length\)/.test(RT) && /failed\.push\(`\$\{x\.m\.id\}: \$\{gate\.why\}`\)/.test(RT))
 const SRV = read('lib/review-edit-server.ts')
@@ -112,7 +112,7 @@ check('its note says the level its voice came out at, as measured', /Its voice c
 const VID = read('components/labs/TrybeStudioVideos.tsx')
 check('the Make step offers one recording for the planned videos', /<StudioLines project=\{project\}/.test(VID) && /plan=\{readPlan\(project\?\.options\?\.plan/.test(VID))
 const LN = read('components/labs/StudioLines.tsx')
-check('the panel builds the table, shows it, takes the B-roll and makes the ready videos', /action: 'line_table'/.test(LN) && /action: 'studio_mixes'/.test(LN) && /mixes: ready\.map\(\(x\) => x\.m\.id\)/.test(LN) && /waiting for \{x\.missing\.join/.test(LN))
+check('the panel builds the table, shows it, takes the B-roll and makes the ready videos', /action: 'line_table'/.test(LN) && /action: 'studio_mixes'/.test(LN) && /mixes: \[x\.m\.id\]/.test(LN) && /waiting for \{x\.missing\.join/.test(LN))
 for (const f of ['lib/voice-lines.ts', 'components/labs/StudioLines.tsx']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
 
 if (failures.length) {

@@ -148,6 +148,8 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       brandId: r.studio_brand_id, check: r.trybe_check ?? null, send: r.studio_send ?? null, voiceover: r.info?.voiceover === true,
       // Clip first (lib/studio-clips): a clip and its label, or a video and its clips.
       role: r.studio_role ?? null, part: r.studio_part ?? null, parts: r.studio_parts ?? null,
+      // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
+      ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null } : {}),
     } : null,
     onServer,
   }
@@ -381,7 +383,7 @@ export async function POST(request: Request) {
     // that needs a line not recorded, is said and not made.
     if (action === 'studio_mixes') {
       if (!studio?.projectId) return NextResponse.json({ error: 'Which video set?' }, { status: 400 })
-      const { data: proj } = await db.from('studio_projects').select('id, product, brand_name, scripts, options').eq('id', studio.projectId).eq('user_id', g.userId).maybeSingle()
+      const { data: proj } = await db.from('studio_projects').select('id, product, brand_name, video_type, scripts, options').eq('id', studio.projectId).eq('user_id', g.userId).maybeSingle()
       if (!proj) return NextResponse.json({ error: 'That video set is not yours or is gone.' }, { status: 404 })
       const scripts = readScripts(proj.scripts)
       const opts = (proj.options && typeof proj.options === 'object' ? proj.options : {}) as Record<string, unknown>
@@ -393,11 +395,14 @@ export async function POST(request: Request) {
       const chosen = pick ? plan.filter((m) => pick.includes(m.id)) : plan
       // The claims the creator chose to cut (lib/shot-catalog), applied to each voice.
       const catalog = readCatalog(opts.catalog)
+      // TALKING TO CAMERA (Seb, 2026-11-28: "If users want to do talking method, that should be also taken into consideration").
+      const talking = proj.video_type === 'talking'
       const decisions = ((opts.decisions as { claims?: Record<string, string> } | null)?.claims) ?? {}
       const laid = chosen.map((m, k) => {
         const raw = mixPieces(m, table, k)
         const fixed = applyClaims(raw.pieces, table, catalog.check?.claims ?? [], decisions)
-        return { m, missing: raw.missing, pieces: fixed.pieces, notes: fixed.notes }
+        // A talking take is joined end to end: a jump cut, never a silent gap on a face.
+        return { m, missing: raw.missing, pieces: talking ? fixed.pieces.map((p) => ({ ...p, gap: 0 })) : fixed.pieces, notes: fixed.notes }
       })
       const waiting = laid.filter((x) => x.missing.length).map((x) => `${x.m.id} needs ${x.missing.join(', ')}`)
       const ready = laid.filter((x) => !x.missing.length && x.pieces.length >= 2)
@@ -415,8 +420,8 @@ export async function POST(request: Request) {
         if ('error' in f) return NextResponse.json({ error: `${name}: ${f.error}` }, { status: 400 })
         bfiles.push(f)
       }
-      if (!bfiles.length) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add your B-roll clips.' }, { status: 400 })
-      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; lufs: number | null; truePeak: number | null }> }>('/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
+      if (!bfiles.length && !talking) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add your B-roll clips.' }, { status: 400 })
+      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; lufs: number | null; truePeak: number | null }> }>(talking ? '/join-video' : '/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
       if (!joined.ok) return NextResponse.json({ error: joined.status === 404 ? 'MVP\u2019s video server is being updated and cannot join the voices yet. Try again in a few minutes.' : `The video server could not join the voices: ${joined.error}.` }, { status: 502 })
       const prefix = String(body.namePrefix || '').trim().slice(0, 100) || 'Video'
       const rows: Record<string, unknown>[] = []
@@ -429,7 +434,7 @@ export async function POST(request: Request) {
         const gate = captionGate(x.pieces, table, j.offsets, words)
         if (!gate.ok) { failed.push(`${x.m.id}: ${gate.why}`); return }
         const order = brollFor(k, bfiles.length, MAX_TAKE_FILES)
-        const list = order.map((i) => bfiles[i])
+        const list = bfiles.length ? order.map((i) => bfiles[i]) : []
         const clipsHere: CatalogClip[] = fromCatalog ? order.map((i) => catalog.clips[i]) : []
         const hook = scripts?.hooks.find((h) => h.id === x.m.hook)
         // Each video's own look (lib/variation), and its lines where they sit on its voice.
@@ -443,13 +448,18 @@ export async function POST(request: Request) {
         })
         const pc = readKeptCheck(opts.pairs, scripts)
         const vSettings = { ...settings, title: { ...settings.title, look: look.titleLook, color: look.titleColor } }
+        // WHAT IS STILL OPEN (Seb's method, step 11): a claim kept as the brand wrote it, a take not heard yet, the offer not checked live.
+        const open: string[] = []
+        for (const c of catalog.check?.claims ?? []) if (x.pieces.some((p) => p.line === c.line) && decisions[c.line] !== 'cut') open.push(`${c.line} keeps "${c.words}" as the brand wrote it`)
+        for (const p of x.pieces) { const l = table.lines.find((y) => y.id === p.line); if (l && l.takes.length > 1 && p.take !== l.pick) open.push(`${p.line} uses its other take, which you may not have heard`) }
+        if (readFacts(opts.sheet)?.offer) open.push('the offer is not checked on a live page yet')
         rows.push({
           user_id: g.userId, name: `${prefix} ${x.m.id} ${x.m.hook} · ${x.m.body}${x.m.cta ? ` · ${x.m.cta}` : ''}`.slice(0, 120), status: 'queued', note: 'In line to be read',
-          review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} voice`, bytes: j.bytes },
-          broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0],
+          review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} ${talking ? 'take' : 'voice'}`, bytes: j.bytes },
+          broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0] ?? null,
           product: proj.product || null, settings: vSettings,
-          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
-            k: kk < 0 ? k : kk, lineTimes, hookKind: pc?.hooks.find((h) => h.id === x.m.hook)?.kind ?? null, pairs: catalog.check?.pairs ?? [], offer: readFacts(opts.sheet)?.offer ?? '', brand: String(proj.brand_name || '').trim(), clean: vSettings.captions === true } },
+          info: { ...(talking ? {} : { voiceover: true }), joined: { ...(talking ? { talking: true } : {}), words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
+            k: kk < 0 ? k : kk, lineTimes, hookKind: pc?.hooks.find((h) => h.id === x.m.hook)?.kind ?? null, pairs: catalog.check?.pairs ?? [], offer: readFacts(opts.sheet)?.offer ?? '', brand: String(proj.brand_name || '').trim(), clean: vSettings.captions === true, open } },
           studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
         })
       })

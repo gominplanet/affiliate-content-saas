@@ -58,9 +58,13 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
     return j
   }
 
+  // TALKING TO CAMERA (Seb, 2026-11-28): one long vertical take on camera instead of a voice recording.
+  const talking = project.videoType === 'talking'
   async function addRecording(list: FileList | null) {
     const f = list?.[0]
     if (!f || busy) return
+    if (talking && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { setSaid({ tone: 'bad', text: `${f.name} is not a video. A talking set takes your one take on camera.` }); return }
+    if (talking) { const facts = await readVideoFacts(f); if (facts.width && facts.height && facts.width > facts.height) { setSaid({ tone: 'bad', text: `${f.name} was filmed sideways. The Video Builder takes vertical 9:16 video only.` }); return } }
     if (!f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) { setSaid({ tone: 'bad', text: `${f.name} is not a sound or video file.` }); return }
     if (f.size > BULK_VIDEO_MAX_BYTES) { setSaid({ tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }); return }
     const { data: { user } } = await supabase.auth.getUser()
@@ -123,15 +127,22 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
   }
 
   async function make() {
-    if (busy || !ready.length || !catalog.clips.length) return
+    if (busy || !ready.length || (!talking && !catalog.clips.length)) return
     if (trybeLeft !== null && ready.length > trybeLeft) { setSaid({ tone: 'bad', text: `You have ${trybeLeft} TRYBE ad edits left this month, and the plan has ${ready.length} videos ready.` }); return }
     setSaid(null); setMade(null)
     try {
-      setBusy(`Joining ${ready.length} ${ready.length === 1 ? 'voice' : 'voices'} line by line and sending the videos to MVP`)
-      const r = await fetch('/api/review-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(295_000), body: JSON.stringify({ action: 'studio_mixes', studio: { brandId: brand.id, projectId: project.id, voiceover: true }, settings, namePrefix, mixes: ready.map((x) => x.m.id) }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
-      setMade({ videos: Number(j.videos) || 0, waiting: Array.isArray(j.waiting) ? j.waiting : [], failed: Array.isArray(j.failed) ? j.failed : [] })
+      // One video per call, so a long set never runs out of time.
+      let videos = 0
+      const failed: string[] = []
+      for (const [i, x] of ready.entries()) {
+        setBusy(`Video ${i + 1} of ${ready.length}: joining ${x.m.id} line by line`)
+        const r = await fetch('/api/review-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(295_000), body: JSON.stringify({ action: 'studio_mixes', studio: { brandId: brand.id, projectId: project.id, ...(talking ? {} : { voiceover: true }) }, settings, namePrefix, mixes: [x.m.id] }) })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) { failed.push(`${x.m.id}: ${j.error || `MVP answered ${r.status}`}`); if (r.status === 429) break; continue }
+        videos += Number(j.videos) || 0
+        if (Array.isArray(j.failed)) failed.push(...j.failed)
+      }
+      setMade({ videos, waiting: laid.filter((x) => x.missing.length).map((x) => `${x.m.id} needs ${x.missing.join(', ')}`), failed })
       await onAdded()
     } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'Nothing was made.' }) } finally { setBusy(null) }
   }
@@ -142,12 +153,14 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
     <section className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="One recording, the planned videos">
       <div>
         <p className="text-[15px] font-bold inline-flex items-center gap-1.5"><Wand2 size={15} style={{ color: ACCENT }} /> One recording, the {plan.length} planned {plan.length === 1 ? 'video' : 'videos'}</p>
-        <p className="text-[12.5px]" style={soft}>Read every line of the sheet once, in order. Retakes are fine, and the screen can be black. MVP finds every line and its good takes, measures where each starts and stops on the sound, and joins each planned video&rsquo;s voice line by line, leveled, over your B-roll.</p>
+        <p className="text-[12.5px]" style={soft}>{talking
+          ? 'Film every line of the sheet once, on camera, vertical, in order. Retakes are fine. MVP finds every line and its good takes, measures where each starts and stops on the sound, joins each planned video line by line with your face on the hook, and lays your B-roll where the sheet\u2019s Film notes ask for it.'
+          : 'Read every line of the sheet once, in order. Retakes are fine, and the screen can be black. MVP finds every line and its good takes, measures where each starts and stops on the sound, and joins each planned video\u2019s voice line by line, leveled, over your B-roll.'}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <label className={`${btn} cursor-pointer`} style={{ background: table ? 'transparent' : ACCENT, color: table ? ACCENT : '#fff', border: table ? '1px solid var(--border)' : 'none' }}>
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} {table ? 'Add a new recording' : 'Add the recording'}
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} {talking ? (table ? 'Add a new take' : 'Add your take on camera') : table ? 'Add a new recording' : 'Add the recording'}
           <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" className="hidden" disabled={!!busy} onChange={(e) => { void addRecording(e.target.files); e.target.value = '' }} />
         </label>
         {busy && <span className="text-[12.5px]" style={soft}>{busy}</span>}
@@ -231,10 +244,10 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => void make()} disabled={!!busy || !ready.length || !catalog.clips.length} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
+            <button onClick={() => void make()} disabled={!!busy || !ready.length || (!talking && !catalog.clips.length)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
               <Wand2 size={15} /> Make the {ready.length} {ready.length === 1 ? 'video' : 'videos'}
             </button>
-            {!catalog.clips.length && <span className="text-[12.5px]" style={soft}>Add the B-roll first.</span>}
+            {!catalog.clips.length && <span className="text-[12.5px]" style={soft}>{talking ? 'No B-roll yet: the videos are all on your face until you add some.' : 'Add the B-roll first.'}</span>}
             {catalog.check?.claims.some((c) => !decisions[c.line]) && <span className="text-[12.5px]" style={{ color: AMBER }}>Decide each claim above first, or it is kept as the brand wrote it.</span>}
           </div>
           {made && (

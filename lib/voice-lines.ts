@@ -202,6 +202,39 @@ export function captionGate(pieces: Piece[], table: LineTable, offsets: number[]
   return { ok: true, why: '' }
 }
 
+/** THE SECOND LISTEN (Seb's method, step 4: "When a word is uncertain,
+ *  transcribe just that snippet again"): the lines whose words came out
+ *  different from the sheet, up to `max`, each take's own stretch. Pure. */
+export function relistenAsk(lines: TableLine[], hint: string, max = 6): Array<{ id: string; start: number; end: number; prompt: string }> {
+  // The hint is the brand and the product, never the sheet's line: a hint of
+  // the line could make the second listen hear the sheet instead of the voice.
+  return lines.filter((l) => l.differs && l.takes.length).slice(0, max).map((l) => ({ id: `${l.id}.${l.pick}`, start: l.takes[l.pick].start, end: l.takes[l.pick].end, prompt: hint }))
+}
+
+/** The snippet heard again, put on the take when it is closer to what was
+ *  said on the sheet: still the voice's own words, only heard better. Its
+ *  words are moved back onto the recording's time. Pure. */
+export function withRelisten(lines: TableLine[], heard: Array<{ id: string; start: number; words: HeardWord[] }>): { lines: TableLine[]; fixed: string[] } {
+  const fixed: string[] = []
+  const score = (said: string, sheet: string) => {
+    const a = tokensOf(said), b = tokensOf(sheet)
+    if (!a.length || !b.length) return 0
+    return align(b, a).m / Math.max(a.length, b.length)
+  }
+  const out = lines.map((l) => {
+    const h = heard.find((x) => x.id === `${l.id}.${l.pick}`)
+    if (!h || !h.words.length) return l
+    const t = l.takes[l.pick]
+    const words = h.words.map((w) => ({ start: Math.round((w.start + h.start) * 1000) / 1000, end: Math.round((w.end + h.start) * 1000) / 1000, text: w.text })).filter((w) => w.end <= t.end + 0.05 && w.start >= t.start - 0.05)
+    const said = words.map((w) => w.text).join(' ')
+    if (!words.length || score(said, l.sheet) <= score(t.said, l.sheet)) return l
+    fixed.push(l.id)
+    const takes = l.takes.map((x, k) => (k === l.pick ? { ...x, words, said } : x))
+    return { ...l, takes, differs: flat(said) !== flat(l.sheet) }
+  })
+  return { lines: out, fixed }
+}
+
 /** A kept table, read safely. Pure. */
 export function readTable(raw: unknown): LineTable | null {
   if (!raw || typeof raw !== 'object') return null

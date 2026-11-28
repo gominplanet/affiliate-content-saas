@@ -241,7 +241,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
 
       {/* VOICEOVER SETS (Seb, 2026-11-27: "we need to update.."): your voice for each part, your B-roll for the picture. */}
       {/* ONE RECORDING, THE PLANNED VIDEOS (lib/voice-lines; Seb, 2026-11-28): each planned video's voice joined line by line. */}
-      {voiceover && project && <StudioLines project={project} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onProject={(p) => onProject?.(p)} onAdded={load} namePrefix={project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`} />}
+      {project && <StudioLines project={project} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onProject={(p) => onProject?.(p)} onAdded={load} namePrefix={project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`} />}
       {voiceover && <p className="text-[12.5px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
       <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} plan={readPlan(project?.options?.plan, project?.scripts ?? null)} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
 
@@ -305,6 +305,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
             const now = sending[e.id]
             return (
               <li key={e.id} className="rounded-xl border px-3 py-2.5 space-y-1.5" style={{ borderColor: st.tone === 'bad' ? RED : 'var(--border)' }}>
+                {e.studio?.variation && e.status === 'done' && project && <RejectWhy editId={e.id} name={e.name || ''} projectId={project.id} onDone={load} />}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-[14px] font-semibold">{e.name || `Video ${videos.length - i}`}</span>
                   <span className="text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: TONE[st.tone] }}>{now ?? st.word}</span>
@@ -312,6 +313,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                   <span className="ml-auto inline-flex items-center gap-3">
                     {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
                     {out && <a href={out.url} download={studioFileName(brand.name, e.name, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
+                    {e.studio?.qaSheet && <a href={e.studio.qaSheet} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold" style={{ color: e.studio.viewer?.pass === false ? AMBER : ACCENT }}>QA sheet</a>}
                     {cleanOf(e) && <a href={cleanOf(e)!.url} download={studioFileName(brand.name, `${e.name || 'video'} no captions`, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Without captions</a>}
                     {canSendNow(e) && canSend && <button disabled={!!now} onClick={() => void sendOne(e, videos.length - i)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '6px 12px' }}>{now ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send to {brand.name}</button>}
                   </span>
@@ -338,5 +340,40 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         </ul>
       )}
     </section>
+  )
+}
+
+/** NOT GOOD ENOUGH? SAY WHY (lib/studio-learned; Seb's method, step 11): the
+ *  reason becomes one of the creator's rules, read by every later hook check,
+ *  shot plan and viewer check. */
+function RejectWhy({ editId, name, projectId, onDone }: { editId: string; name: string; projectId: string; onDone: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [why, setWhy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  async function send() {
+    if (busy || why.trim().length < 8) return
+    setBusy(true); setSaid(null)
+    try {
+      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reject', projectId, editId, name, reason: why }), signal: AbortSignal.timeout(30_000) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
+      setSaid(`Kept as one of your rules (${j.rules} in all). MVP follows it from the next check on.`)
+      setOpen(false); setWhy('')
+      await onDone()
+    } catch (e) { setSaid(e instanceof Error ? e.message : 'Not kept.') } finally { setBusy(false) }
+  }
+  return (
+    <div className="order-last text-[12.5px]">
+      {!open && <button onClick={() => setOpen(true)} className="underline" style={{ color: 'var(--text-3)' }}>Not good enough to post? Say why</button>}
+      {open && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={why} onChange={(ev) => setWhy(ev.target.value.slice(0, 400))} placeholder="e.g. The hook promises a secret and the body never says what it is." className="flex-1 min-w-[16rem] rounded-lg border bg-transparent px-2.5 py-1.5" style={{ borderColor: 'var(--border)' }} />
+          <button onClick={() => void send()} disabled={busy || why.trim().length < 8} className="rounded-lg px-3 py-1.5 font-semibold disabled:opacity-50" style={{ background: 'var(--accent)', color: '#fff' }}>Keep as a rule</button>
+          <button onClick={() => setOpen(false)} className="underline" style={{ color: 'var(--text-3)' }}>Cancel</button>
+        </div>
+      )}
+      {said && <p style={{ color: 'var(--text-3)' }}>{said}</p>}
+    </div>
   )
 }

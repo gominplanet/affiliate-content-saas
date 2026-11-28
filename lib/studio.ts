@@ -23,6 +23,8 @@ export interface StudioEdit {
     brandId: string; check: CutCheck | null; send: StudioSend | null; voiceover?: boolean
     /** Clip first (lib/studio-clips): a clip and its label (H1), or a video and its clips. */
     role?: 'clip' | 'combo' | null; part?: string | null; parts?: string[] | null
+    /** A shoot sheet variation: its QA sheet of stills and the viewer check (lib/studio-learned). */
+    variation?: boolean; qaSheet?: string | null; viewer?: { pass: boolean; problems: string[] } | null
   } | null
   /** What went on it, as the video server reported (lib/studio-render). */
   placed?: { music?: MusicPlaced | null } | null
