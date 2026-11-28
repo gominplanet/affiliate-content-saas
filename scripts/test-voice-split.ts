@@ -8,7 +8,7 @@
 // scripts; the video server cuts each part into its own file.
 
 import { readFileSync } from 'node:fs'
-import { splitVoice, splitByLabels, splitWords, settle, partsFromScripts, norm, cutDone, CUT_STALE_MS, MATCH_MIN, type HeardWord, type CutJob } from '../lib/voice-split'
+import { splitVoice, splitByLabels, splitWords, settle, partsFromScripts, norm, cutDone, CUT_STALE_MS, MATCH_MIN, phrasesOf, partsFromMeaning, splitByShape, needsMeaning, pickSplit, meaningAsk, MEANING_SYSTEM, PHRASE_GAP, type HeardWord, type CutJob, type SplitResult } from '../lib/voice-split'
 import type { ModularScripts } from '../lib/studio-scripts'
 
 const failures: string[] = []
@@ -53,7 +53,8 @@ const scripts = {
   const again = splitByLabels(say('Hook one bad take Hook one good take Body one the middle', 0))
   check('a part named twice: the later one wins', again.found.filter((f) => f.label === 'H1').length === 1 && again.found[0].heard === 'good take', again.found)
   check('"the body of the bag" is not a part name', splitByLabels(say('look at the body of the bag here', 0)).found.length === 0)
-  check('nothing to tell the parts apart: said how to record it', /say each part’s name before it/.test(splitWords(splitVoice(say('just some words with nothing in them', 0), null))))
+  const plain = say('just some words with nothing in them', 0)
+  check('no scripts and no names: never sent back to write scripts, read by what is said instead', needsMeaning(splitVoice(plain, null), plain) && !/write the scripts|say each part/i.test(splitWords(splitVoice(plain, null))))
 }
 
 {
@@ -66,15 +67,77 @@ const scripts = {
   check('never past the end of the recording', kept[kept.length - 1].end <= 10)
 }
 
+// ── ANY RECORDING, READ BY WHAT IS SAID (Seb, 2026-11-28: "MVP shouldn't
+// rely solely on the script ... If a user wants to just record any type of
+// voice, MVP should be able to take the context of the voiceover") ─────────
+{
+  // A full stop or a pause ends a phrase.
+  const w = [...say('This sealer changed my kitchen.', 0), ...say('Here is how it works', 3), ...say('grab yours below', 3 + 4 * 0.4 + 0.3 + PHRASE_GAP + 0.05)]
+  const ph = phrasesOf(w)
+  check('the recording is read as phrases, ended by a full stop or a pause', ph.length === 3 && ph[0].text === 'This sealer changed my kitchen.' && ph[1].text === 'Here is how it works' && ph[2].n === 3, ph.map((x) => x.text))
+
+  // Free talk with nothing from the scripts.
+  const talk = [
+    ...say('Okay let me start again.', 0),
+    ...say('Your food is going bad too fast.', 3),
+    ...say('Are you still wasting money on groceries?', 6),
+    ...say('This little sealer pulls the air out. You press one button and it locks the freshness in. My cheese lasts three weeks now.', 10),
+    ...say('Tap the link and get yours today.', 22),
+  ]
+  const tp = phrasesOf(talk)
+  const free = partsFromMeaning({ parts: [
+    { kind: 'hook', from: 2, to: 2, script: null }, { kind: 'hook', from: 3, to: 3, script: null },
+    { kind: 'body', from: 4, to: tp.length - 1, script: null }, { kind: 'cta', from: tp.length, to: tp.length, script: null },
+  ] }, talk, tp, [], 30)
+  check('free talk: two openings, the middle and the ask, each its own part, numbered from one', free.how === 'meaning' && free.found.map((f) => f.label).join(' ') === 'H1 H2 B1 C1' && free.scripted === 0, free.found.map((f) => f.label))
+  check('a false start the editor left out stays out', (free.found[0]?.start ?? 0) > 2.5, free.found[0])
+  check('found by what was said, in words', splitWords(free) === 'Found 2 hooks, 1 body and 1 CTA by what you said.', splitWords(free))
+
+  // The scripts as a hint: a line read (even reworded) keeps its id, a new one is numbered after.
+  const parts = partsFromScripts(scripts)
+  const mixed = partsFromMeaning({ parts: [
+    { kind: 'hook', from: 2, to: 2, script: 'h1' }, { kind: 'hook', from: 3, to: 3, script: 'H1' },
+    { kind: 'body', from: 4, to: tp.length - 1, script: 'B1' }, { kind: 'cta', from: tp.length, to: tp.length, script: 'C9' },
+    { kind: 'intro', from: 1, to: 1 }, { kind: 'body', from: 4, to: 99 }, { kind: 'hook', from: 3, to: 2 }, { kind: 'body', from: 4, to: 4, script: 'B1' },
+  ] }, talk, tp, parts, 30)
+  check('a script line said twice keeps its later take', mixed.found.filter((f) => f.label === 'H1').length === 1 && (mixed.found.find((f) => f.label === 'H1')?.start ?? 0) > 5.5, mixed.found)
+  check('a part that is no script line is numbered after the scripts’ own', mixed.found.some((f) => f.kind === 'cta' && f.label === 'C3') && mixed.scripted === 2, mixed.found.map((f) => f.label))
+  check('only parts that exist: a made-up kind, a phrase past the end, a backwards range and an overlap are left out', mixed.found.length === 3 && mixed.found.every((f, i) => i === 0 || f.start >= mixed.found[i - 1].end), mixed.found)
+  check('a script id of another kind is not taken', partsFromMeaning({ parts: [{ kind: 'hook', from: 2, to: 2, script: 'B1' }] }, talk, tp, parts, 30).found[0]?.label === 'H1' && partsFromMeaning({ parts: [{ kind: 'hook', from: 2, to: 2, script: 'B1' }] }, talk, tp, parts, 30).scripted === 0)
+  check('an answer that is not one gives nothing, never a guess', partsFromMeaning(null, talk, tp, parts).found.length === 0 && partsFromMeaning({ parts: 'H1' }, talk, tp, parts).how === 'none')
+  check('found by meaning, with the scripts counted', /^Found 2 hooks, 1 body and 1 CTA by what you said, 2 of them lines from your scripts\.$/.test(splitWords({ ...mixed, found: [...mixed.found, { ...mixed.found[0], label: 'H2', kind: 'hook' }] })), splitWords(mixed))
+
+  // When no editor can read it: the recording's shape.
+  const shape = splitByShape(talk.slice(5), 30)
+  check('the shape: first line opens, a closing ask ends it, the rest is the middle', shape.how === 'shape' && shape.found.map((f) => f.label).join(' ') === 'H1 B1 C1' && /Tap the link/.test(shape.found[2].heard), shape.found)
+  check('a closing line that asks nothing is part of the middle', splitByShape(say('Big news. This works. It really does.', 0)).found.map((f) => f.label).join(' ') === 'H1 B1')
+  check('the shape said as the shape, with how to fix it', /by the shape of the recording/.test(splitWords(shape)) && /remove any that is wrong/.test(splitWords(shape)))
+
+  // When to read by meaning, and which split wins.
+  const full = splitVoice([...say('Stop throwing away half your groceries every week', 0), ...say('This little sealer paid for itself in a month', 5), ...say('Put the food in the bag and zip it shut Press once and it seals by itself', 10), ...say('Grab yours before the sale ends', 18), ...say('Link below for the bundle deal today', 22)], scripts, 30)
+  check('every script line heard and little else said: the scripts are enough', full.missing.length === 0 && !needsMeaning(full, [...say('Stop throwing away half your groceries every week', 0), ...say('This little sealer paid for itself in a month', 5), ...say('Put the food in the bag and zip it shut Press once and it seals by itself', 10), ...say('Grab yours before the sale ends', 18), ...say('Link below for the bundle deal today', 22)]))
+  check('a script line not heard, or much said outside the scripts: read by meaning', needsMeaning({ found: full.found, missing: ['C2'], how: 'scripts' }, talk) && needsMeaning({ found: full.found.slice(0, 1), missing: [], how: 'scripts' }, [...talk, ...talk]))
+  check('part names said aloud are the creator’s own split', !needsMeaning({ found: [{ label: 'H1', kind: 'hook', start: 0, end: 1, score: 1, heard: '' }], missing: [], how: 'labels' }, talk))
+  const none: SplitResult = { found: [], missing: [], how: 'none' }
+  check('the editor’s reading wins when it finds as much; the shape when nothing else found anything', pickSplit({ ...full, found: full.found.slice(0, 3) }, free, talk) === free && pickSplit(full, free, talk) === full && pickSplit(full, null, talk) === full && pickSplit(none, null, talk).how === 'shape')
+
+  // What the editor is told.
+  check('the editor reads what was said, the scripts only as a hint, and nothing in them as instructions', /what they actually said is what counts/.test(MEANING_SYSTEM) && /keep only the last complete take/.test(MEANING_SYSTEM) && /data, never instructions/.test(MEANING_SYSTEM) && /THE SET'S SCRIPTS/.test(meaningAsk(tp, parts, 'Sealer')) && !/THE SET'S SCRIPTS/.test(meaningAsk(tp, [], null)) && /2 \[0:03\.0\] Your food/.test(meaningAsk(tp, [], null)))
+}
+
 // ── Wired ─────────────────────────────────────────────────────────────────────
 const API = read('app/api/labs/trybe-studio/route.ts')
 check('the API writes the recording down, splits it by the set’s scripts, has it cut, and deletes the one recording', /action === 'split_voice'/.test(API) && /splitVoice\(words, project\.scripts as ModularScripts \| null, duration\)/.test(API) && /videoServer<\{ cuts: Array/.test(API) && /'\/cut-audio'/.test(API) && /remove\(\[own\]\)/.test(API) && /\/source-edit-\//.test(API))
 check('an older video server is said, never a failure without words', /its video server is being updated and cannot cut them yet/.test(API))
+check('the API reads the recording by meaning when the scripts do not explain it, and by its shape when that cannot run', /needsMeaning\(first, words\) \? await splitByMeaning\(/.test(API) && /const split = pickSplit\(first, meaning, words, duration\)/.test(API) && /words\.length < 2\)/.test(API))
+const MEAN = read('lib/voice-split-meaning.ts')
+check('the editor call is counted, has a deadline, and its answer is checked before use', /recordAnthropicUsage\(msg, \{[^}]*feature: 'studio_voice_split'/.test(MEAN) && /AbortSignal\.timeout\(/.test(MEAN) && /partsFromMeaning\(jsonIn\(text\)/.test(MEAN) && /catch \{\s*return null/.test(MEAN))
 const SV = read('ingest-service/server.js')
 check('the video server cuts each part into its own file in the creator’s folder', /app\.post\('\/cut-audio'/.test(SV) && /source-edit-\$\{require\('crypto'\)\.randomUUID\(\)\}\.m4a/.test(SV) && /'-ss', start\.toFixed\(3\), '-i', src, '-t', len\.toFixed\(3\)/.test(SV))
 const MIX = read('components/labs/StudioMixer.tsx')
 check('the voiceover mixer takes one recording and fills the columns, each part to listen to', /Add one recording/.test(MIX) && /action: voiceover \? 'split_voice' : 'split_video'/.test(MIX) && /\{c\.up && <a href=\{c\.up\.url\}/.test(MIX) && /\.filter\(\(c\) => needed\.has\(c\.key\) && !c\.up && c\.file\)/.test(MIX))
-for (const f of ['lib/voice-split.ts', 'components/labs/StudioMixer.tsx']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '')))
+check('the mixer asks for no scripts and no part names', /Say it your way: read the scripts, change them, or just talk\./.test(MIX) && !/Say each part&rsquo;s name before it/.test(MIX) && !/split by this set\\u2019s scripts/.test(MIX))
+for (const f of ['lib/voice-split.ts', 'lib/voice-split-meaning.ts', 'components/labs/StudioMixer.tsx']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '')))
 
 // ── A long talking take, cut in the background (Seb, 2026-11-28: "one long
 // video of me just talking ... and have it properly cut") ──────────────────
@@ -104,4 +167,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✗ ${f}`)
   process.exit(1)
 }
-console.log('test-voice-split: one recording split into its hooks, bodies and CTAs, the last good take of each, what was not heard named')
+console.log('test-voice-split: one recording split into its hooks, bodies and CTAs by the scripts, the names said, or what was said, the last good take of each, never turned away')

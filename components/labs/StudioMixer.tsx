@@ -112,7 +112,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     const f = list?.[0]
     if (!f || splitting) return
     setSplitSaid(null)
-    if (!projectId) { setSplitSaid({ tone: 'bad', text: 'Pick the product first: the recording is split by this set\u2019s scripts.' }); return }
+    if (!projectId) { setSplitSaid({ tone: 'bad', text: 'Pick the product first, so the parts belong to this set.' }); return }
     if (voiceover && !f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) { setSplitSaid({ tone: 'bad', text: `${f.name} is not a sound or video file.` }); return }
     if (!voiceover && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { setSplitSaid({ tone: 'bad', text: `${f.name} is not a video file.` }); return }
     if (f.size > BULK_VIDEO_MAX_BYTES) { setSplitSaid({ tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }); return }
@@ -255,8 +255,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       {/* ONE FILE, EVERY PART (lib/voice-split): a voiceover recording, or a long talking take (Seb, 2026-11-28). */}
       <div className="rounded-2xl border p-3 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex-1 min-w-[16rem]">
-          <p className="text-[14px] font-bold">{voiceover ? 'Recorded every line in one go?' : 'Filmed every line in one long take?'}</p>
-          <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical.'} MVP finds each hook, body and CTA of your scripts in it, keeps the last good take of each, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}. No scripts? Say each part&rsquo;s name before it: &ldquo;Hook one&rdquo;, &ldquo;Body two&rdquo;, &ldquo;CTA one&rdquo;.</p>
+          <p className="text-[14px] font-bold">{voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
+          <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
         </div>
         <label className={`${btn} cursor-pointer`} style={{ border: '1px solid var(--border)', color: ACCENT }}>
           {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {voiceover ? 'Add one recording' : 'Add one video'}

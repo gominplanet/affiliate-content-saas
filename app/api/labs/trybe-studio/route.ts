@@ -22,7 +22,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
-import { splitVoice, splitWords, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { splitVoice, splitWords, needsMeaning, pickSplit, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
 import { videoServer, ownPath } from '@/lib/review-edit-server'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
@@ -137,9 +138,14 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const heardPath = ownPath(audio.data.url, g.userId)
     if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
     const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
-    if (words.length < 4) return NextResponse.json({ error: 'MVP heard almost nothing in that recording. Check that it is the one with your voice.' }, { status: 400 })
+    if (words.length < 2) return NextResponse.json({ error: 'MVP heard almost nothing in that recording. Check that it is the one with your voice.' }, { status: 400 })
     const duration = Number(audio.data.durationSeconds) || words[words.length - 1].end + 1
-    const split = splitVoice(words, project.scripts as ModularScripts | null, duration)
+    // The scripts and part names first; when they do not explain the
+    // recording, it is read by what is said (Seb, 2026-11-28: "MVP shouldn't
+    // rely solely on the script"), and by its shape when that cannot run.
+    const first = splitVoice(words, project.scripts as ModularScripts | null, duration)
+    const meaning = needsMeaning(first, words) ? await splitByMeaning({ words, scripts: project.scripts as ModularScripts | null, product: project.product, duration, who: { userId: g.userId, tier: g.tier } }) : null
+    const split = pickSplit(first, meaning, words, duration)
     if (!split.found.length) return NextResponse.json({ error: splitWords(split), split }, { status: 422 })
     const cuts = split.found.map((f) => ({ id: f.label, start: f.start, end: f.end }))
 
