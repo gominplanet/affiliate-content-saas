@@ -122,6 +122,13 @@ const LOOKS = {
   'outline': { font: 'Poppins ExtraBold', size: 98, fill: '#FFFFFF', edge: '#000000', edgeW: 9, shadow: 0, box: false, upper: false, words: 3, active: { color: null, pop: 112 }, power: null, spacing: 0, margin: 70 },
   'hype': { font: 'Anton', size: 128, fill: '#FFD400', edge: '#000000', edgeW: 10, shadow: 6, box: false, upper: true, words: 2, active: { color: '#FFFFFF', pop: 130 }, power: '#FF3B3B', spacing: 3 },
   'brand': { font: 'Poppins ExtraBold', size: 94, fill: null, edge: null, edgeW: 20, shadow: 0, box: true, upper: false, words: 3, active: { color: null, pop: 112 }, power: null, dim: true, spacing: 0, margin: 70 },
+  // A LOOK OF ITS OWN FOR EACH VARIATION (Seb, 2026-11-28, the Kerablend set):
+  // each video of a shoot sheet set gets its own font and caption colour.
+  'punch-magenta': { font: 'Anton', size: 112, fill: '#FFFFFF', edge: '#000000', edgeW: 8, shadow: 4, box: false, upper: true, words: 1, active: { color: '#FF2BD6', pop: 122 }, power: '#FF2BD6', spacing: 2 },
+  'karaoke-gold': { font: 'Space Grotesk', size: 92, fill: '#FFFFFF', edge: '#111111', edgeW: 7, shadow: 2, box: false, upper: false, words: 3, active: { color: '#FFC93C', pop: 104 }, power: null, spacing: 0, margin: 80 },
+  'boxes-violet': { font: 'Unbounded', size: 78, fill: '#FFFFFF', edge: '#6D28D9', edgeW: 18, shadow: 0, box: true, upper: true, words: 2, active: { color: '#FDE68A', pop: 86 }, power: null, spacing: 1, margin: 80 },
+  'fill-coral': { font: 'Archivo Black', size: 90, fill: '#FF6F61', edge: '#1A1A1A', edgeW: 8, shadow: 3, box: false, upper: true, words: 2, active: { color: '#FFFFFF', pop: 100 }, power: null, spacing: 1, margin: 80 },
+  'boxed-aqua': { font: 'Bebas Neue', size: 118, fill: '#062A30', edge: '#2EE6D6', edgeW: 20, shadow: 0, box: true, upper: true, words: 3, active: { color: '#FFFFFF', pop: 126 }, power: null, spacing: 3, margin: 80 },
 }
 const DEFAULT_BRAND = '#7C3AED' // MVP's violet, when the creator saved no brand colour
 

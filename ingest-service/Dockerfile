@@ -21,6 +21,11 @@ RUN apt-get update \
   && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf -o /usr/share/fonts/truetype/caption/Anton-Regular.ttf || echo "WARN: Anton font fetch failed; captions will use a fallback font") \
   # Poppins ExtraBold: the Outline and Brand caption looks (render-filters LOOKS).
   && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBold.ttf -o /usr/share/fonts/truetype/caption/Poppins-ExtraBold.ttf || echo "WARN: Poppins font fetch failed; Outline and Brand captions will use a fallback font") \
+  # The shoot sheet looks (render-filters LOOKS): one font per variation.
+  && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf -o /usr/share/fonts/truetype/caption/BebasNeue-Regular.ttf || echo "WARN: Bebas Neue font fetch failed") \
+  && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf -o /usr/share/fonts/truetype/caption/ArchivoBlack-Regular.ttf || echo "WARN: Archivo Black font fetch failed") \
+  && (curl -fSL "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" -o /usr/share/fonts/truetype/caption/SpaceGrotesk.ttf || echo "WARN: Space Grotesk font fetch failed") \
+  && (curl -fSL "https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf" -o /usr/share/fonts/truetype/caption/Unbounded.ttf || echo "WARN: Unbounded font fetch failed") \
   && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*
 

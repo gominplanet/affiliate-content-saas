@@ -29,7 +29,9 @@ export interface StudioEdit {
 }
 
 /** The finished file, or null. Pure. */
-export const outputOf = (e: Pick<StudioEdit, 'outputs'>) => (e.outputs ? Object.values(e.outputs)[0] ?? null : null)
+export const outputOf = (e: Pick<StudioEdit, 'outputs'>) => (e.outputs ? (e.outputs as Record<string, { url: string; seconds: number }>).vertical ?? Object.entries(e.outputs).find(([k]) => k !== 'vertical-clean')?.[1] ?? null : null)
+/** The same edit without captions (lib/variation), when it was made. */
+export const cleanOf = (e: Pick<StudioEdit, 'outputs'>) => (e.outputs ? (e.outputs as Record<string, { url: string; seconds: number }>)['vertical-clean'] ?? null : null)
 
 /** Where a studio video stands, in words, and its colour. Pure. */
 export function studioStage(e: StudioEdit, brandName = 'the brand'): { word: string; tone: StudioTone } {

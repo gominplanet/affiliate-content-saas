@@ -38,7 +38,8 @@ import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio
 import { recordUsage } from '@/lib/ai-usage'
 import { PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { readScripts } from '@/lib/studio-scripts'
-import { readPlan } from '@/lib/shoot-sheet'
+import { readPlan, readFacts, readKeptCheck, sheetLines } from '@/lib/shoot-sheet'
+import { lookFor } from '@/lib/variation'
 import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
 import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
@@ -380,7 +381,7 @@ export async function POST(request: Request) {
     // that needs a line not recorded, is said and not made.
     if (action === 'studio_mixes') {
       if (!studio?.projectId) return NextResponse.json({ error: 'Which video set?' }, { status: 400 })
-      const { data: proj } = await db.from('studio_projects').select('id, product, scripts, options').eq('id', studio.projectId).eq('user_id', g.userId).maybeSingle()
+      const { data: proj } = await db.from('studio_projects').select('id, product, brand_name, scripts, options').eq('id', studio.projectId).eq('user_id', g.userId).maybeSingle()
       if (!proj) return NextResponse.json({ error: 'That video set is not yours or is gone.' }, { status: 404 })
       const scripts = readScripts(proj.scripts)
       const opts = (proj.options && typeof proj.options === 'object' ? proj.options : {}) as Record<string, unknown>
@@ -431,12 +432,24 @@ export async function POST(request: Request) {
         const list = order.map((i) => bfiles[i])
         const clipsHere: CatalogClip[] = fromCatalog ? order.map((i) => catalog.clips[i]) : []
         const hook = scripts?.hooks.find((h) => h.id === x.m.hook)
+        // Each video's own look (lib/variation), and its lines where they sit on its voice.
+        const kk = plan.findIndex((m) => m.id === x.m.id)
+        const look = lookFor(kk < 0 ? k : kk)
+        const sl = scripts ? sheetLines(scripts) : []
+        const lineTimes = x.pieces.map((p, i) => {
+          const from = j.offsets[i] ?? 0, to = from + (p.end - p.start)
+          const l = sl.find((y) => y.id === p.line)
+          return { line: p.line, kind: l?.kind ?? 'body', at: from, end: Math.round(to * 1000) / 1000, say: l?.say ?? '', film: l?.film ?? '', words: words.filter((w) => w.start >= from - 0.001 && w.end <= to + 0.001) }
+        })
+        const pc = readKeptCheck(opts.pairs, scripts)
+        const vSettings = { ...settings, title: { ...settings.title, look: look.titleLook, color: look.titleColor } }
         rows.push({
           user_id: g.userId, name: `${prefix} ${x.m.id} ${x.m.hook} · ${x.m.body}${x.m.cta ? ` · ${x.m.cta}` : ''}`.slice(0, 120), status: 'queued', note: 'In line to be read',
           review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} voice`, bytes: j.bytes },
           broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0],
-          product: proj.product || null, settings,
-          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}) } },
+          product: proj.product || null, settings: vSettings,
+          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
+            k: kk < 0 ? k : kk, lineTimes, hookKind: pc?.hooks.find((h) => h.id === x.m.hook)?.kind ?? null, pairs: catalog.check?.pairs ?? [], offer: readFacts(opts.sheet)?.offer ?? '', brand: String(proj.brand_name || '').trim(), clean: vSettings.captions === true } },
           studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
         })
       })

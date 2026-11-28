@@ -34,6 +34,9 @@ import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
 import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
+import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
+import { planRoleShots } from '@/lib/variation-ai'
+import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -109,7 +112,14 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
   /** The set's shot catalog for this video's B-roll, in its order (lib/shot-catalog): its moments are the shots. */
   catalog?: CatalogClip[]
   /** What became of the claims the creator chose to cut. */
-  claimNotes?: string[] }
+  claimNotes?: string[]
+  /** Its place in the set's plan (its look, its music), its lines on the
+   *  finished voice, the hook's kind and the BEFORE and AFTER pairs, the
+   *  offer and the brand for the CTA frame, and whether a copy without
+   *  captions is wanted (lib/variation). */
+  k?: number; lineTimes?: LineTime[]; hookKind?: HookKind | null; pairs?: Array<{ before: string; after: string }>; offer?: string; brand?: string; clean?: boolean
+  /** The shots chosen line by line, laid end to end (lib/variation roleWindows). */
+  windows?: RoleWindow[]; picked?: 'editor' | 'order' }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -427,6 +437,7 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
  *  to its own stretches of B-roll, every moment of it, so the video server
  *  never fills from footage the set's other parts use. */
 function voicePlan(row: EditRow, words: Word[], spec: { segments: Segment[]; seconds: number }) {
+  if (row.info?.joined?.windows?.length) return row.info.joined.windows
   const starts = row.info?.broll?.starts ?? [0]
   const windows = voiceShotWindows({ placements: row.plan?.placements ?? [], lines: linesOf(words), shots: row.shots || [], starts, segments: spec.segments, seconds: spec.seconds })
   const ranges = row.info?.brollRanges
@@ -450,7 +461,15 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
   const cat = Array.isArray(j.catalog) && j.catalog.length ? catalogShots(j.catalog) : null
   const seen = cat ? { shots: cat.shots as Shot[], info: { duration: cat.duration, starts: cat.starts }, unseen: [] as number[] } : await lookAtBroll(db, row.id, broll, who)
   await set(db, row.id, { note: 'Matching your B-roll to each line' })
-  const placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
+  // SHOTS LINE BY LINE BY ROLE (lib/variation): the Film notes, the hook's
+  // "this", the reaction and the CTA frame, each scene once, end to end.
+  let joinedNow: Joined = j
+  let placements: Plan['placements'] = []
+  if (cat && Array.isArray(j.lineTimes) && j.lineTimes.length && Array.isArray(j.catalog)) {
+    const picks = await planRoleShots({ lines: j.lineTimes, clips: j.catalog, hookKind: j.hookKind ?? null, pairs: j.pairs ?? [], who })
+    const windows = roleWindows({ lines: j.lineTimes, picks: picks ?? [], clips: j.catalog, seconds: duration, hookKind: j.hookKind ?? null })
+    joinedNow = { ...j, windows, picked: picks ? 'editor' : 'order' }
+  } else placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
   const plan: Plan = { cuts: [], keys: [], placements, title: j.title || '', read: 'words' }
   const settings = cleanSettings(row.settings)
   if (!settings.title.text && plan.title) settings.title.text = plan.title
@@ -459,8 +478,9 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
   await set(db, row.id, {
     status: 'ready_to_make', attempts: 0,
     note: `Read: its voice is ${j.pieces.map((p) => p.line).join(', ')} from your one recording, joined line by line.${level}${j.claimNotes?.length ? ` ${j.claimNotes.join(' ')}` : ''} Over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'}${cat ? ' from the set\u2019s shot catalog' : ''}.`
-      + (placements.length ? ` MVP matched a shot to ${placements.length} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.'),
-    info: { voiceover: true, joined: j, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
+      + (joinedNow.windows ? (joinedNow.picked === 'editor' ? ` Shots chosen line by line from the catalog: ${joinedNow.windows.length} shots, each scene once.` : ' MVP could not choose the shots line by line this time, so the catalog\u2019s moments go in order.') : placements.length ? ` MVP matched a shot to ${placements.length} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.')
+      + (j.k != null ? ` Look: ${lookFor(j.k).says}.` : ''),
+    info: { voiceover: true, joined: joinedNow, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
     words, shots: seen.shots, plan, settings,
   })
 }
@@ -468,7 +488,7 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
 /** The music picked for a Video Builder set (studio_projects.options.music),
  *  when it is still one of this creator's accepted beds; or why it is not
  *  used; or null when the set has no music. */
-async function musicFor(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_id'>): Promise<{ url: string; label: string } | { missed: string; label: string } | null> {
+async function musicFor(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_id' | 'info'>): Promise<{ url: string; label: string } | { missed: string; label: string } | null> {
   if (!row.studio_project_id) return null
   const { data: proj, error } = await db.from('studio_projects').select('options').eq('id', row.studio_project_id).eq('user_id', row.user_id).maybeSingle()
   if (error) return { label: 'Music', missed: 'MVP could not read this set’s music choice, so this video was made without music. Press Make it again to try once more.' }
@@ -481,6 +501,15 @@ async function musicFor(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_i
   const bed = read.data && (read.data.user_id === row.user_id || read.data.shared === true) ? read.data : null
   if (!bed?.url) return { label, missed: 'The music picked for this set is gone, so this video was made without music. Pick music again, then press Make it again.' }
   if (bed.status !== 'accepted') return { label, missed: 'The music picked for this set is no longer accepted, so this video was made without music. Pick music again, then press Make it again.' }
+  // ONE TRACK PER VARIATION (Seb's method, step 9): a shoot sheet set's videos
+  // take turns through the creator's accepted tracks, starting at the set's own.
+  const k = row.info?.joined?.k
+  if (k != null && k > 0) {
+    const { data: mine } = await db.from('music_beds').select('id, url, label').eq('user_id', row.user_id).eq('status', 'accepted').order('created_at', { ascending: true }).limit(20)
+    const list = ((mine ?? []) as Array<{ id: string; url: string; label?: string | null }>).filter((b) => b.url)
+    const at = list.findIndex((b) => b.id === bed.id)
+    if (list.length > 1) { const b = list[((at < 0 ? 0 : at) + k) % list.length]; return { label: (b.label || label).slice(0, 120), url: String(b.url) } }
+  }
   return { label, url: String(bed.url) }
 }
 
@@ -568,7 +597,7 @@ async function titleImage(db: Db, row: EditRow, t: EditSettings['title']): Promi
  *  overwritten on each make. Null when it could not be drawn. */
 async function calloutImage(db: Db, row: EditRow, text: string, k: number, cl: CalloutLook, spot: Spot): Promise<{ url: string; widthPct: { wide: number; vertical: number } } | null> {
   try {
-    const { png, width } = await drawTitle(text, { look: cl.look, color: cl.color, size: cl.size, position: spot === 'center' ? 'top' : spot })
+    const { png, width } = await drawTitle(text, { look: cl.look, color: cl.color, size: cl.size, position: spot === 'center' || spot === 'safe-upper' ? 'top' : spot === 'safe-lower' ? 'bottom' : spot })
     const path = `${row.user_id}/edit-callout-${row.id}-${k}.png`
     const { error } = await db.storage.from(EDIT_BUCKET).upload(path, png, { contentType: 'image/png', upsert: true })
     if (error) return null
@@ -641,6 +670,24 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     calloutPics.push({ url: img.url, position: spec.calloutSpot, widthPct: img.widthPct, opacity: 1, startSec: c.from, endSec: c.to })
     calloutKs.push(c.k)
   }
+  // THE CTA FRAME (lib/variation): the sheet's offer from the CTA to the end,
+  // above the product inside the 4:5 area, and an end cue that names the brand.
+  const jn = row.info?.joined
+  if (jn && jn.k != null) {
+    const look = lookFor(jn.k)
+    const ctaAt = jn.lineTimes?.find((l) => l.kind === 'cta')?.at ?? null
+    const times = ctaTimes({ ctaAt, seconds: spec.seconds })
+    const cl = { ...settings.calloutLook, look: look.titleLook, color: look.titleColor }
+    const offerText = (jn.offer || '').trim()
+    if (offerText && times.offer) {
+      const img = await calloutImage(db, row, offerText, 90, { ...cl, size: 'large' }, 'safe-upper')
+      if (img) calloutPics.push({ url: img.url, position: 'safe-upper', widthPct: img.widthPct, opacity: 1, startSec: times.offer.from, endSec: times.offer.to })
+    }
+    if (jn.brand) {
+      const img = await calloutImage(db, row, endCue(jn.brand), 91, { ...cl, size: 'medium' }, 'safe-lower')
+      if (img) calloutPics.push({ url: img.url, position: 'safe-lower', widthPct: img.widthPct, opacity: 1, startSec: times.cue.from, endSec: times.cue.to })
+    }
+  }
   // THE SET'S MUSIC, under the voice (lib/studio-render): asked for here,
   // said as in only once the video server reports it mixed it.
   // A clip has none: the music goes under each whole video it is in.
@@ -666,6 +713,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}),
     // Made ready to be joined to the set's other clips (ingest-service clip-join).
     ...(clip ? { clip: true } : {}),
+    // A shoot sheet variation (lib/variation): its own caption look and grade, and the copy without captions.
+    ...(jn && jn.k != null ? { captionStyle: lookFor(jn.k).caption, grade: lookFor(jn.k).grade, ...(jn.clean ? { alsoClean: true } : {}) } : {}),
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
     segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
     formats: settings.formats, cropX: settings.cropX, words: spec.words,
@@ -847,7 +896,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}`,
     ...(placedNow ? { info: { ...info, placed: placedNow } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.

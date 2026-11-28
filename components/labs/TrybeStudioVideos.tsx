@@ -30,7 +30,7 @@ import { DEFAULT_SETTINGS, TITLE_LOOKS, TITLE_COLORS, cleanSettings, type EditSe
 import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
 import { requestTrybeApi, requestTrybePutFile } from '@/lib/extension-frame'
 import type { MyBrand } from '@/lib/trybe-mybrands'
-import { studioStage, canSendNow, needsConfirm, outputOf, studioFileName, allowanceWords, clipWord, byLabel, type StudioEdit, type StudioTone } from '@/lib/studio'
+import { studioStage, canSendNow, needsConfirm, outputOf, cleanOf, studioFileName, allowanceWords, clipWord, byLabel, type StudioEdit, type StudioTone } from '@/lib/studio'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -312,6 +312,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                   <span className="ml-auto inline-flex items-center gap-3">
                     {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
                     {out && <a href={out.url} download={studioFileName(brand.name, e.name, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
+                    {cleanOf(e) && <a href={cleanOf(e)!.url} download={studioFileName(brand.name, `${e.name || 'video'} no captions`, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Without captions</a>}
                     {canSendNow(e) && canSend && <button disabled={!!now} onClick={() => void sendOne(e, videos.length - i)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '6px 12px' }}>{now ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send to {brand.name}</button>}
                   </span>
                 </div>

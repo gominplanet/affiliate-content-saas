@@ -152,6 +152,11 @@ function placeAt(position, W, H, w, h) {
     case 'upper-right': return { x: W - w - mx, y: my }
     case 'top': return { x: Math.round((W - w) / 2), y: my }
     case 'center': return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2) }
+    // Inside the centred 4:5 area (Seb's method, step 7): the offer above the
+    // product, centred at 32% of the height; the end cue with its bottom at 84%,
+    // above the platform's buttons.
+    case 'safe-upper': return { x: Math.round((W - w) / 2), y: Math.max(Math.round(H * 0.265), Math.round(H * 0.32 - h / 2)) }
+    case 'safe-lower': return { x: Math.round((W - w) / 2), y: Math.min(Math.round(H * 0.845) - h, Math.round(H * 0.735)) }
     case 'lower-left': return { x: mx, y: H - h - my }
     case 'lower-right': return { x: W - w - mx, y: H - h - my }
     case 'bottom': default: return { x: Math.round((W - w) / 2), y: H - h - my }
@@ -409,7 +414,10 @@ function buildEditGraph(opts) {
     g.push(`[${v}][br]overlay=0:0:enable='${insertEnable(inserts)}':eof_action=pass:repeatlast=0[mb]`)
     v = 'mb'
   }
-  if (o.color) {
+  if (o.grade && GRADES[o.grade]) {
+    g.push(`[${v}]${GRADES[o.grade]}[mc]`)
+    v = 'mc'
+  } else if (o.color) {
     g.push(`[${v}]eq=contrast=1.06:saturation=1.18:brightness=0.01[mc]`)
     v = 'mc'
   }
@@ -632,4 +640,15 @@ function filmedAtFrom(tags) {
   return read(t['com.apple.quicktime.creationdate']) || read(t.creation_time) || null
 }
 
-module.exports = { voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+/** A colour grade per look (Seb's Kerablend variations: punch, natural,
+ *  film, warm, bright). Gentle: the product's own colour stays true. */
+const GRADES = {
+  punch: 'eq=contrast=1.10:saturation=1.25:brightness=0.01',
+  natural: 'eq=contrast=1.03:saturation=1.05',
+  film: 'eq=contrast=1.05:saturation=0.90:gamma=0.98,colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02',
+  warm: 'eq=contrast=1.04:saturation=1.10,colorbalance=rs=0.05:gs=0.01:bs=-0.05:rm=0.03:bm=-0.03',
+  bright: 'eq=contrast=1.02:saturation=1.12:brightness=0.04:gamma=1.03',
+}
+
+module.exports = {
+  GRADES, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

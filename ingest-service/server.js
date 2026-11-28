@@ -1680,14 +1680,16 @@ async function renderEditJob(body, report = () => {}) {
     let ass = null
     if (formats.includes('vertical') && Array.isArray(body.words) && body.words.length) {
       ass = path.join(dir, 'captions.ass')
-      fs.writeFileSync(ass, buildAss(body.words, {}))
+      // The caption look picked for this video (render-filters LOOKS), when one was.
+      fs.writeFileSync(ass, buildAss(body.words, { style: typeof body.captionStyle === 'string' ? body.captionStyle : undefined, brandColor: typeof body.captionColor === 'string' ? body.captionColor : undefined }))
     }
-    const built = buildEditGraph({
+    const graphArgs = {
       segments: body.segments, srcW: info.w, srcH: info.h, hasAudio: info.hasAudio, transfer: hdrFallback ? '' : info.transfer, formats, cropX: body.cropX,
-      inserts, brollSec, track, zooms: body.zooms, color: body.color === true, logo, title, pictures, ass, music, picture, channels: info.channels,
+      inserts, brollSec, track, zooms: body.zooms, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, music, picture, channels: info.channels,
       // A Video Builder clip (clip first): ready to be joined to others.
       stereo: clip, edgeFade: clip,
-    })
+    }
+    const built = buildEditGraph(graphArgs)
     fs.writeFileSync(path.join(dir, 'graph.txt'), built.graph)
     const outArgs = []
     const files = {}
@@ -1709,7 +1711,33 @@ async function renderEditJob(body, report = () => {}) {
       await uploadToSupabase(key, files[f])
       outputs[f] = { url: publicUrl(key), seconds: built.seconds }
     }
+    // QA ON THE FILE ITSELF (Seb's method, step 10): its loudness and true
+    // peak, measured on what was made, never assumed from the settings.
+    let qa = null
+    if (files.vertical && fs.existsSync(files.vertical)) {
+      try {
+        const VL = require('./voice-lines')
+        const m = VL.loudnormJson(await new Promise((resolve) => execFile('ffmpeg', ['-hide_banner', '-nostats', '-i', files.vertical, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], { maxBuffer: 1024 * 1024 * 8, timeout: 120_000 }, (_e, _o, se) => resolve(String(se || '')))))
+        if (m) qa = { lufs: Math.round(Number(m.input_i) * 10) / 10, truePeak: Math.round(Number(m.input_tp) * 10) / 10 }
+      } catch { /* not measured is said by MVP */ }
+    }
+    // THE SAME EDIT WITHOUT CAPTIONS (Seb's method, step 10): the titles, the
+    // offer and the end cue stay; only the captions are off.
+    if (body.alsoClean === true && ass && built.formats.includes('vertical')) {
+      report('make', 99)
+      const clean = buildEditGraph({ ...graphArgs, ass: null, formats: ['vertical'] })
+      fs.writeFileSync(path.join(dir, 'graph-clean.txt'), clean.graph)
+      const cleanFile = path.join(dir, 'out-vertical-clean.mp4')
+      const o = clean.outputs.vertical
+      await runFfmpegProgress([...inputs, '-filter_complex_script', path.join(dir, 'graph-clean.txt'), '-map', `[${o.v}]`, '-map', `[${o.a}]`,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-threads', EDIT_THREADS, '-x264-params', 'rc-lookahead=10:sync-lookahead=0',
+        '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', cleanFile], 45 * 60_000, 'edit without captions', clean.seconds, () => {})
+      const key = `${userId}/edit-${stamp}-vertical-clean.mp4`
+      await uploadToSupabase(key, cleanFile)
+      outputs['vertical-clean'] = { url: publicUrl(key), seconds: clean.seconds }
+    }
     return {
+      ...(qa ? { qa } : {}),
       outputs, seconds: built.seconds, formats: built.formats, inserts: built.inserts.length, zooms: built.zooms.length, master: `${built.master.w}x${built.master.h}`, hdr: built.hdr ? 'converted' : /arib|2084/.test(info.transfer) ? 'not converted' : 'no',
       // What was really done, so MVP never says music or B-roll that is not there.
       ...(body.music ? { music: built.music ? 'mixed' : musicSaid || 'left out' } : {}),

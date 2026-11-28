@@ -408,11 +408,11 @@ export function zoomsFor(keys: number[], lines: Line[], segs: Segment[]): Segmen
 export type Position = 'upper-left' | 'upper-right' | 'lower-left' | 'lower-right' | 'top' | 'bottom'
 export const POSITIONS: Position[] = ['upper-left', 'top', 'upper-right', 'lower-left', 'bottom', 'lower-right']
 /** A picture can also sit in the middle of the frame. */
-export type Spot = Position | 'center'
+export type Spot = Position | 'center' | 'safe-upper' | 'safe-lower'
 export const SPOTS: Spot[] = [...POSITIONS, 'center']
 export const POSITION_WORDS: Record<Spot, string> = {
   'upper-left': 'Top left', top: 'Top', 'upper-right': 'Top right',
-  'lower-left': 'Bottom left', bottom: 'Bottom', 'lower-right': 'Bottom right', center: 'Middle',
+  'lower-left': 'Bottom left', bottom: 'Bottom', 'lower-right': 'Bottom right', center: 'Middle', 'safe-upper': 'Above the product', 'safe-lower': 'Near the bottom',
 }
 export type Format = 'wide' | 'vertical'
 export const FORMAT_WORDS: Record<Format, string> = {

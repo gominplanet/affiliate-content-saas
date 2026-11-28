@@ -23,9 +23,9 @@ const read = (p: string) => readFileSync(p, 'utf8')
 const W3 = [{ startSec: 0.2, endSec: 0.6, text: 'costs' }, { startSec: 0.6, endSec: 1.0, text: '$40', hl: true }]
 const capOf = (a: string) => (a.match(/^Style: Cap,.*$/m) || [''])[0]
 
-check('the five looks Clip Factory offers are the five the server draws', JSON.stringify(Object.keys(LOOKS).sort()) === JSON.stringify(['bold-white', 'brand', 'hype', 'outline', 'yellow-pop']))
+check('the five looks Clip Factory offers are all drawn by the server (beside the shoot sheet variations\u2019 own five)', ['bold-white', 'brand', 'hype', 'outline', 'yellow-pop'].every((k) => k in LOOKS) && ['punch-magenta', 'karaoke-gold', 'boxes-violet', 'fill-coral', 'boxed-aqua'].every((k) => k in LOOKS) && Object.keys(LOOKS).length === 10)
 const caps = Object.keys(LOOKS).map((st) => capOf(buildAss(W3, { style: st, brandColor: '#0E7C66' })))
-check('each look draws its own caption style', new Set(caps).size === 5, caps)
+check('each look draws its own caption style', new Set(caps).size === Object.keys(LOOKS).length, caps)
 check('Bold white is the look every clip had, exactly; an unknown or missing style is Bold white',
   capOf(buildAss(W3)) === 'Style: Cap,Anton,108,&H00FFFFFF,&H000000FF,&H00000000,&H90000000,0,0,0,0,100,100,2,0,1,8,4,2,120,120,520,1'
   && buildAss(W3, { style: 'bold-white' }) === buildAss(W3) && buildAss(W3, { style: 'nope' }) === buildAss(W3))
