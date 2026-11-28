@@ -2002,6 +2002,50 @@ app.post('/join-voice', async (req, res) => {
   }
 })
 
+// POST /clip-intake: one B-roll clip made ready once (clip-intake.js):
+// upright 1080x1920, 30 fps, a keyframe every 10 frames, no B-frames, no
+// sound, normal colour; then its scene cuts, its shaky stretches (the camera
+// moving) and its hands-only stretches (a still camera, hands moving), and
+// stills to look at. The ready clip goes in the creator's folder, named
+// source-edit- like any take; MVP edits from it.
+//   body: { url, auth?, userId, stills? (up to 16) }
+//   200  { url, bytes, seconds, source: { w, h, transfer }, scenes, shaky, handsOnly, stills: [{ at, jpg }] }
+app.post('/clip-intake', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const url = String(req.body?.url || '').trim()
+  const userId = String(req.body?.userId || '').trim() || 'ingest'
+  const want = Math.max(1, Math.min(16, Math.round(Number(req.body?.stills) || 8)))
+  if (!/^https:\/\//i.test(url)) return res.status(400).json({ error: 'bad url' })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-'))
+  try {
+    await assertPublicHttpUrl(url)
+    const src = path.join(dir, 'clip')
+    await downloadLarge(url, src, 10 * 60_000, driveAuth(url, req.body?.auth))
+    const info = await ffprobeInfo(src)
+    if (!info || !info.w || !info.h) return res.status(422).json({ error: 'That clip has no picture MVP can read.' })
+    const CI = require('./clip-intake')
+    const out = path.join(dir, 'ready.mp4')
+    const r = await CI.intakeClip({ src, out, hdr: hdrChain(info.transfer) })
+    const stills = []
+    for (let i = 0; i < want; i++) {
+      const at = Math.round(((i + 0.5) * r.seconds / want) * 100) / 100
+      const jpg = path.join(dir, `s${i}.jpg`)
+      try {
+        await runFfmpeg(['-ss', at.toFixed(2), '-i', out, '-frames:v', '1', '-vf', 'scale=320:-2', '-q:v', '5', '-y', jpg], 30_000, 'a still')
+        stills.push({ at, jpg: fs.readFileSync(jpg).toString('base64') })
+      } catch { /* a still missed is a still missed */ }
+    }
+    const key = `${userId}/source-edit-${require('crypto').randomUUID()}.mp4`
+    await uploadToSupabase(key, out, 'video/mp4')
+    return res.json({ url: publicUrl(key), bytes: fs.statSync(out).size, seconds: r.seconds, source: { w: info.w, h: info.h, transfer: info.transfer || '' }, scenes: r.scenes, shaky: r.shaky, handsOnly: r.handsOnly, stills })
+  } catch (e) {
+    console.error('[clip-intake] failed', e && e.message)
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
 // POST /cut-video — one long talking take cut into its hooks, bodies and CTAs
 // (Seb, 2026-11-28: "one long video of me just talking, putting out all these
 // hooks and the body of the videos and the CTAs ... and have it properly

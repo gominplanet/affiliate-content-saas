@@ -39,6 +39,8 @@ import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
 import { findLineTakes, edgeAsk, withEdges, readTable, tableWords, type LineTable } from '@/lib/voice-lines'
+import { catalogAsk, readCatalogReply, readCatalog, checkWords, ROLE_WORDS, type CatalogClip } from '@/lib/shot-catalog'
+import { lookAtClip, checkCatalog } from '@/lib/shot-catalog-ai'
 import { BANNED_RULE } from '@/lib/scrub'
 
 export const maxDuration = 300
@@ -300,6 +302,83 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return NextResponse.json({ project: projectOut(data as ProjectRow), words: tableWords(table) })
   }
 
+  // THE SHOT CATALOG (lib/shot-catalog): each B-roll clip made ready once by
+  // the video server (1080x1920, 30 fps, a keyframe every 10 frames) and
+  // indexed (scene cuts, shake, hands only), then looked at: 8 stills, 16
+  // for a clip that matters. The creator's own upload is deleted once the
+  // ready clip is in their folder.
+  const was = (project.options && typeof project.options === 'object' ? project.options : {}) as Record<string, unknown>
+  const saveOptions = async (next: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+    const { data, error } = await db.from('studio_projects').update({ options: { ...was, ...next }, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `Not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), ...extra })
+  }
+  if (action === 'clip_intake') {
+    const url = typeof body.url === 'string' ? body.url : ''
+    const own = ownPath(url, g.userId)
+    if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That clip is not one of your uploads. Add it again.' }, { status: 400 })
+    const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : 'A clip'
+    const bytes = Number(body.bytes) || 0
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
+    const r = await videoServer<{ url: string; bytes: number; seconds: number; scenes: number[]; shaky: Array<[number, number]>; handsOnly: Array<[number, number]>; stills: Array<{ at: number; jpg: string }> }>('/clip-intake', { url, userId: g.userId, stills: 8 }, 280_000)
+    if (!r.ok) return NextResponse.json({ error: r.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not make ${name} ready: ${r.error}.` }, { status: 502 })
+    const readyPath = ownPath(r.data.url, g.userId)
+    if (!readyPath) return NextResponse.json({ error: 'The video server put the ready clip somewhere MVP does not expect.' }, { status: 502 })
+    const cat = readCatalog(was.catalog)
+    const same = cat.clips.find((c) => c.name === name && c.bytes === bytes)
+    const n = same?.n ?? Math.max(0, ...cat.clips.map((c) => c.n || 0)) + 1
+    const who = { userId: g.userId, tier: g.tier }
+    const base = { name, seconds: r.data.seconds, scenes: r.data.scenes, shaky: r.data.shaky, handsOnly: r.data.handsOnly, product: project.product }
+    let looked = r.data.stills.length
+    let read = readCatalogReply(await lookAtClip({ stills: r.data.stills, ask: catalogAsk({ ...base, stills: r.data.stills.map((s) => s.at) }), who }), { n, ...base })
+    // The clips that matter, looked at again more closely.
+    if (read.matters) {
+      const more = await videoServer<{ frames: Array<{ at: number; jpg: string }> }>('/probe', { url: r.data.url, frames: 16, width: 320 }, 150_000)
+      if (more.ok && Array.isArray(more.data.frames) && more.data.frames.length > looked) {
+        const again = readCatalogReply(await lookAtClip({ stills: more.data.frames, ask: catalogAsk({ ...base, stills: more.data.frames.map((s) => s.at) }), who }), { n, ...base })
+        if (again.moments.length) { read = { ...again, matters: true }; looked = more.data.frames.length }
+      }
+    }
+    if (!read.moments.length) looked = 0
+    const clip: CatalogClip = { n, name, bytes, url: r.data.url, path: readyPath, seconds: r.data.seconds, scenes: r.data.scenes, shaky: r.data.shaky, handsOnly: r.data.handsOnly, moments: read.moments, label: read.label, looked, at: now }
+    await db.storage.from(BUCKET).remove([own, ...(same && same.path !== readyPath ? [same.path] : [])]).catch(() => null)
+    const clips = [...cat.clips.filter((c) => c !== same), clip].sort((a, b) => a.n - b.n)
+    const roles = Array.from(new Set(clip.moments.flatMap((m) => m.roles))).filter((x) => x !== 'other').map((x) => ROLE_WORDS[x])
+    const words = clip.moments.length
+      ? `${name} is ready: ${clip.moments.length} ${clip.moments.length === 1 ? 'moment' : 'moments'}${roles.length ? ` (${roles.join(', ')})` : ''}, looked at in ${looked} stills.${clip.shaky.length ? ` The camera moves at ${clip.shaky.map(([a, b]) => `${a} to ${b} s`).join(', ')}: no shot starts there.` : ''}${clip.label ? ' Packaging text read from it.' : ''}`
+      : `${name} is ready, but MVP could not look at it this time, so it has no moments yet. Remove it and add it again.`
+    return saveOptions({ catalog: { clips, check: null } }, { words, tone: clip.moments.length ? 'ok' : 'warn' })
+  }
+  if (action === 'catalog_remove') {
+    const path = typeof body.path === 'string' ? body.path : ''
+    const cat = readCatalog(was.catalog)
+    const gone = cat.clips.find((c) => c.path === path)
+    if (!gone) return NextResponse.json({ error: 'That clip is not in this set.' }, { status: 404 })
+    if (gone.path.startsWith(`${g.userId}/`)) await db.storage.from(BUCKET).remove([gone.path]).catch(() => null)
+    return saveOptions({ catalog: { clips: cat.clips.filter((c) => c !== gone), check: null } })
+  }
+  // THE SET AS A WHOLE: BEFORE and AFTER paired, claims against the label,
+  // shots the sheet asks for that were never filmed.
+  if (action === 'catalog_check') {
+    const scripts = readScripts(project.scripts)
+    const cat = readCatalog(was.catalog)
+    if (!scripts || !cat.clips.length) return NextResponse.json({ error: 'Add the scripts and the B-roll first.' }, { status: 400 })
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
+    const check = await checkCatalog({ scripts, clips: cat.clips, who: { userId: g.userId, tier: g.tier } })
+    if (!check) return NextResponse.json({ error: 'MVP could not check the footage against the sheet this time. Try again.' }, { status: 502 })
+    return saveOptions({ catalog: { clips: cat.clips, check } }, { words: checkWords(check) })
+  }
+  // THE CREATOR'S DECISIONS: each claim the label contradicts, cut or kept.
+  if (action === 'decide') {
+    const claims = (body.claims && typeof body.claims === 'object' ? body.claims : {}) as Record<string, unknown>
+    const kept = ((was.decisions as { claims?: Record<string, string> } | null)?.claims ?? {})
+    const next: Record<string, 'cut' | 'keep'> = { ...kept } as Record<string, 'cut' | 'keep'>
+    for (const [k, v] of Object.entries(claims)) if (/^[HBC]\d{1,2}[a-n]?$/.test(k) && (v === 'cut' || v === 'keep')) next[k] = v
+    return saveOptions({ decisions: { ...((was.decisions as object) || {}), claims: next } })
+  }
+
   if (action === 'scripts') {
     // MODULAR SCRIPTS (lib/studio-scripts): from the brand's rules, checked
     // against them, and written again once when a rule is broken.
@@ -347,7 +426,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

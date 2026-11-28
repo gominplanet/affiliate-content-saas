@@ -158,13 +158,17 @@ export function mixPieces(mix: Mix, table: LineTable, k = 0, skip: string[] = []
     const t = l.takes[take]
     pieces.push({ line: id, take, start: t.start, end: t.end, gap: 0 })
   }
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i], next = pieces[i + 1]
-    if (!next) break
-    const kind = (id: string) => table.lines.find((x) => x.id === id)?.kind
-    p.gap = kind(p.line) === 'hook' ? GAP_AFTER_HOOK : kind(next.line) === 'cta' ? GAP_BEFORE_CTA : GAP_BODY
-  }
-  return { pieces, missing }
+  return { pieces: regap(pieces, table), missing }
+}
+
+/** The method's gaps put on the pieces: after the hook, between body lines,
+ *  before the CTA, none after the last. Pure. */
+export function regap(pieces: Piece[], table: LineTable): Piece[] {
+  const kind = (id: string) => table.lines.find((x) => x.id === id)?.kind
+  return pieces.map((p, i) => {
+    const next = pieces[i + 1]
+    return { ...p, gap: !next ? 0 : kind(p.line) === 'hook' ? GAP_AFTER_HOOK : kind(next.line) === 'cta' ? GAP_BEFORE_CTA : GAP_BODY }
+  })
 }
 
 /** The video's captions: each take's words moved onto the joined voice.
@@ -188,10 +192,12 @@ export function mixWords(pieces: Piece[], table: LineTable, offsets: number[]): 
 export function captionGate(pieces: Piece[], table: LineTable, offsets: number[], words: HeardWord[]): { ok: boolean; why: string } {
   for (const [i, p] of pieces.entries()) {
     const t = table.lines.find((l) => l.id === p.line)?.takes[p.take]
-    if (!t?.words.length) return { ok: false, why: `${p.line} has no words to caption.` }
+    // The take's words this piece keeps (a claim cut keeps fewer).
+    const kept = (t?.words ?? []).filter((w) => w.end > p.start + 0.001 && w.start < p.end - 0.001)
+    if (!kept.length) return { ok: false, why: `${p.line} has no words to caption.` }
     const from = offsets[i] ?? 0, to = from + (p.end - p.start)
     const mine = words.filter((w) => w.start >= from - 0.001 && w.end <= to + 0.001)
-    if (mine.length < t.words.length) return { ok: false, why: `${p.line}: ${t.words.length - mine.length} of its words fall outside its take.` }
+    if (mine.length < kept.length) return { ok: false, why: `${p.line}: ${kept.length - mine.length} of its words fall outside its take.` }
   }
   return { ok: true, why: '' }
 }

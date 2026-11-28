@@ -40,6 +40,7 @@ import { PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { readScripts } from '@/lib/studio-scripts'
 import { readPlan } from '@/lib/shoot-sheet'
 import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
+import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 
 /** How big a file in storage is, from its public address: its size, 0 when
@@ -389,13 +390,22 @@ export async function POST(request: Request) {
       if (!plan.length) return NextResponse.json({ error: 'Plan the videos first, in the Scripts step.' }, { status: 400 })
       const pick = Array.isArray(body.mixes) ? (body.mixes as unknown[]).map(String) : null
       const chosen = pick ? plan.filter((m) => pick.includes(m.id)) : plan
-      const laid = chosen.map((m, k) => ({ m, ...mixPieces(m, table, k) }))
+      // The claims the creator chose to cut (lib/shot-catalog), applied to each voice.
+      const catalog = readCatalog(opts.catalog)
+      const decisions = ((opts.decisions as { claims?: Record<string, string> } | null)?.claims) ?? {}
+      const laid = chosen.map((m, k) => {
+        const raw = mixPieces(m, table, k)
+        const fixed = applyClaims(raw.pieces, table, catalog.check?.claims ?? [], decisions)
+        return { m, missing: raw.missing, pieces: fixed.pieces, notes: fixed.notes }
+      })
       const waiting = laid.filter((x) => x.missing.length).map((x) => `${x.m.id} needs ${x.missing.join(', ')}`)
       const ready = laid.filter((x) => !x.missing.length && x.pieces.length >= 2)
       if (!ready.length) return NextResponse.json({ error: `No planned video has all its lines recorded yet: ${waiting.join('; ')}.` }, { status: 400 })
       if (allowance.left !== null && ready.length > allowance.left) return NextResponse.json({ error: allowanceFullWords(allowance), allowanceFull: true, allowance }, { status: 429 })
       // The set's B-roll: each video gets up to the most one video joins, taking turns.
-      const rawB = (Array.isArray(body.broll) ? body.broll : []).slice(0, 30)
+      // The set's ready clips from the shot catalog, when it has them.
+      const fromCatalog = !(Array.isArray(body.broll) && body.broll.length) && catalog.clips.length > 0
+      const rawB = (fromCatalog ? catalog.clips.map((c) => ({ url: c.url, name: c.name, bytes: 0 })) : Array.isArray(body.broll) ? body.broll : []).slice(0, 30)
       const bfiles: TakeFile[] = []
       for (const r of rawB) {
         const f = await file(r)
@@ -417,14 +427,16 @@ export async function POST(request: Request) {
         const words = mixWords(x.pieces, table, j.offsets)
         const gate = captionGate(x.pieces, table, j.offsets, words)
         if (!gate.ok) { failed.push(`${x.m.id}: ${gate.why}`); return }
-        const list = brollFor(k, bfiles.length, MAX_TAKE_FILES).map((i) => bfiles[i])
+        const order = brollFor(k, bfiles.length, MAX_TAKE_FILES)
+        const list = order.map((i) => bfiles[i])
+        const clipsHere: CatalogClip[] = fromCatalog ? order.map((i) => catalog.clips[i]) : []
         const hook = scripts?.hooks.find((h) => h.id === x.m.hook)
         rows.push({
           user_id: g.userId, name: `${prefix} ${x.m.id} ${x.m.hook} · ${x.m.body}${x.m.cta ? ` · ${x.m.cta}` : ''}`.slice(0, 120), status: 'queued', note: 'In line to be read',
           review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} voice`, bytes: j.bytes },
           broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0],
           product: proj.product || null, settings,
-          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '' } },
+          info: { voiceover: true, joined: { words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}) } },
           studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
         })
       })

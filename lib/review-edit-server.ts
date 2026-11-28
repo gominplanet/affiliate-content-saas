@@ -33,6 +33,7 @@ import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-ed
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
 import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
+import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -104,7 +105,11 @@ export function mixedShapes(files: { name?: string }[], parts: { width: number; 
   return `${name(0)} was filmed ${up(parts[0]) ? 'upright' : 'sideways'} and ${name(k)} ${up(parts[k]) ? 'upright' : 'sideways'}, so they cannot be one video. Add them as separate videos.`
 }
 /** A voice joined from one recording's takes (lib/voice-lines, ingest-service /join-voice). */
-export interface Joined { words: Word[]; seconds: number; lufs: number | null; truePeak: number | null; mix: { id: string; hook: string; body: string; cta: string | null }; pieces: Array<{ line: string; take: number }>; title?: string }
+export interface Joined { words: Word[]; seconds: number; lufs: number | null; truePeak: number | null; mix: { id: string; hook: string; body: string; cta: string | null }; pieces: Array<{ line: string; take: number }>; title?: string
+  /** The set's shot catalog for this video's B-roll, in its order (lib/shot-catalog): its moments are the shots. */
+  catalog?: CatalogClip[]
+  /** What became of the claims the creator chose to cut. */
+  claimNotes?: string[] }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -441,7 +446,9 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
   const duration = Math.round((Number(j.seconds) || 0) * 100) / 100
   if (!words.length || !(duration > 1)) return await fail('This video\u2019s joined voice has no words. Add the recording again in the Make step.')
   const lines = linesOf(words)
-  const seen = await lookAtBroll(db, row.id, broll, who)
+  // The set's catalog, looked at once for every video; else this video's own look.
+  const cat = Array.isArray(j.catalog) && j.catalog.length ? catalogShots(j.catalog) : null
+  const seen = cat ? { shots: cat.shots as Shot[], info: { duration: cat.duration, starts: cat.starts }, unseen: [] as number[] } : await lookAtBroll(db, row.id, broll, who)
   await set(db, row.id, { note: 'Matching your B-roll to each line' })
   const placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
   const plan: Plan = { cuts: [], keys: [], placements, title: j.title || '', read: 'words' }
@@ -451,7 +458,7 @@ async function readJoined(db: Db, row: EditRow, j: Joined, broll: Readable, who:
   const level = j.lufs != null ? ` Its voice came out at ${j.lufs} LUFS${j.truePeak != null ? `, peaks ${j.truePeak} dBTP` : ''}.` : ' The video server did not report the voice\u2019s level.'
   await set(db, row.id, {
     status: 'ready_to_make', attempts: 0,
-    note: `Read: its voice is ${j.pieces.map((p) => p.line).join(', ')} from your one recording, joined line by line.${level} Over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'}.`
+    note: `Read: its voice is ${j.pieces.map((p) => p.line).join(', ')} from your one recording, joined line by line.${level}${j.claimNotes?.length ? ` ${j.claimNotes.join(' ')}` : ''} Over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'}${cat ? ' from the set\u2019s shot catalog' : ''}.`
       + (placements.length ? ` MVP matched a shot to ${placements.length} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.'),
     info: { voiceover: true, joined: j, review: { duration, width: 1080, height: 1920, hasAudio: true }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
     words, shots: seen.shots, plan, settings,

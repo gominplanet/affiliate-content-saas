@@ -11,7 +11,6 @@
 // (lib/shoot-sheet) gets its own voice, joined line by line, over the B-roll.
 
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { Loader2, Mic, Film, X, AlertTriangle, Check, Wand2 } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { readVideoFacts } from '@/lib/video-file-facts'
@@ -19,6 +18,7 @@ import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { readTable, tableWords, mixPieces } from '@/lib/voice-lines'
 import { readPlan } from '@/lib/shoot-sheet'
+import { readCatalog, checkWords, claimFix, ROLE_WORDS } from '@/lib/shot-catalog'
 import { VOICE_NAME } from '@/lib/studio-render'
 import type { EditSettings } from '@/lib/review-edit'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
@@ -43,12 +43,20 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
   const [supabase] = useState(() => createBrowserClient())
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
-  const [broll, setBroll] = useState<File[]>([])
   const [made, setMade] = useState<{ videos: number; waiting: string[]; failed: string[] } | null>(null)
   const table = readTable(project.options?.lines)
   const plan = readPlan(project.options?.plan, project.scripts)
   const laid = useMemo(() => (table ? plan.map((m, k) => ({ m, ...mixPieces(m, table, k) })) : []), [table, plan])
   const ready = laid.filter((x) => !x.missing.length && x.pieces.length >= 2)
+  const catalog = readCatalog(project.options?.catalog)
+  const decisions = ((project.options?.decisions ?? null) as { claims?: Record<string, string> } | null)?.claims ?? {}
+  const call = async (body: Record<string, unknown>, ms: number) => {
+    const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId: project.id, ...body }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
+    if (j.project) onProject(j.project as BuilderProject)
+    return j
+  }
 
   async function addRecording(list: FileList | null) {
     const f = list?.[0]
@@ -73,39 +81,57 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
   }
 
   async function addBroll(list: FileList | null) {
-    const ok: File[] = []
-    const bad: string[] = []
-    for (const f of Array.from(list ?? [])) {
-      if (!f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { bad.push(`${f.name} is not a video.`); continue }
-      if (f.size > BULK_VIDEO_MAX_BYTES) { bad.push(`${f.name}: ${tooBigWords(f.size)}`); continue }
-      const facts = await readVideoFacts(f)
-      if (facts.width && facts.height && facts.width > facts.height) { bad.push(`${f.name} was filmed sideways. The Video Builder takes vertical 9:16 video only.`); continue }
-      ok.push(f)
-    }
-    setBroll((b) => [...b, ...ok.filter((f) => !b.some((x) => x.name === f.name && x.size === f.size))].slice(0, 30))
-    if (bad.length) setSaid({ tone: 'warn', text: bad.join(' ') })
+    const files = Array.from(list ?? [])
+    if (!files.length || busy) return
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setSaid({ tone: 'bad', text: 'Sign in again, then add the clips.' }); return }
+    setSaid(null)
+    const notes: string[] = []
+    let tone: 'ok' | 'warn' = 'ok'
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i]
+        if (!f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { notes.push(`${f.name} is not a video.`); tone = 'warn'; continue }
+        if (f.size > BULK_VIDEO_MAX_BYTES) { notes.push(`${f.name}: ${tooBigWords(f.size)}`); tone = 'warn'; continue }
+        const facts = await readVideoFacts(f)
+        if (facts.width && facts.height && facts.width > facts.height) { notes.push(`${f.name} was filmed sideways. The Video Builder takes vertical 9:16 video only.`); tone = 'warn'; continue }
+        setBusy(`Clip ${i + 1} of ${files.length}: uploading ${f.name}`)
+        const u = await uploadTake(supabase, user.id, f, (sent) => setBusy(`Clip ${i + 1} of ${files.length}: uploading ${f.name} (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
+        setBusy(`Clip ${i + 1} of ${files.length}: MVP is making ${f.name} ready and looking at it. Under a minute for a short clip.`)
+        const j = await call({ action: 'clip_intake', url: u.url, name: f.name, bytes: f.size }, 295_000)
+        if (j.words) notes.push(j.words)
+        if (j.tone === 'warn') tone = 'warn'
+      }
+      setSaid({ tone, text: notes.join(' ') || 'Added.' })
+    } catch (e) { setSaid({ tone: 'bad', text: [...notes, e instanceof Error ? e.message : 'The clip was not added.'].join(' ') }) } finally { setBusy(null) }
+  }
+
+  async function removeClip(path: string) {
+    if (busy) return
+    try { await call({ action: 'catalog_remove', path }, 30_000) } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'Not removed.' }) }
+  }
+
+  async function checkFootage() {
+    if (busy) return
+    setBusy('Checking the footage against the sheet: claims against the label, and every shot the sheet asks for.')
+    setSaid(null)
+    try { const j = await call({ action: 'catalog_check' }, 200_000); setSaid({ tone: 'ok', text: j.words || 'Checked.' }) } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'Not checked.' }) } finally { setBusy(null) }
+  }
+
+  async function decide(line: string, v: 'cut' | 'keep') {
+    try { await call({ action: 'decide', claims: { [line]: v } }, 30_000) } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'Not saved.' }) }
   }
 
   async function make() {
-    if (busy || !ready.length || !broll.length) return
+    if (busy || !ready.length || !catalog.clips.length) return
     if (trybeLeft !== null && ready.length > trybeLeft) { setSaid({ tone: 'bad', text: `You have ${trybeLeft} TRYBE ad edits left this month, and the plan has ${ready.length} videos ready.` }); return }
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { toast.error('Sign in again, then press Make.'); return }
     setSaid(null); setMade(null)
-    const ups: Array<{ url: string; name: string; bytes: number }> = []
     try {
-      for (let i = 0; i < broll.length; i++) {
-        const f = broll[i]
-        setBusy(`Uploading B-roll ${i + 1} of ${broll.length}: ${f.name}`)
-        const u = await uploadTake(supabase, user.id, f, (sent) => setBusy(`Uploading B-roll ${i + 1} of ${broll.length}: ${f.name} (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
-        ups.push({ url: u.url, name: f.name, bytes: f.size })
-      }
       setBusy(`Joining ${ready.length} ${ready.length === 1 ? 'voice' : 'voices'} line by line and sending the videos to MVP`)
-      const r = await fetch('/api/review-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(295_000), body: JSON.stringify({ action: 'studio_mixes', studio: { brandId: brand.id, projectId: project.id, voiceover: true }, settings, namePrefix, mixes: ready.map((x) => x.m.id), broll: ups }) })
+      const r = await fetch('/api/review-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(295_000), body: JSON.stringify({ action: 'studio_mixes', studio: { brandId: brand.id, projectId: project.id, voiceover: true }, settings, namePrefix, mixes: ready.map((x) => x.m.id) }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       setMade({ videos: Number(j.videos) || 0, waiting: Array.isArray(j.waiting) ? j.waiting : [], failed: Array.isArray(j.failed) ? j.failed : [] })
-      setBroll([])
       await onAdded()
     } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'Nothing was made.' }) } finally { setBusy(null) }
   }
@@ -121,7 +147,7 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
 
       <div className="flex flex-wrap items-center gap-2">
         <label className={`${btn} cursor-pointer`} style={{ background: table ? 'transparent' : ACCENT, color: table ? ACCENT : '#fff', border: table ? '1px solid var(--border)' : 'none' }}>
-          {busy && !broll.length ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} {table ? 'Add a new recording' : 'Add the recording'}
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} {table ? 'Add a new recording' : 'Add the recording'}
           <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" className="hidden" disabled={!!busy} onChange={(e) => { void addRecording(e.target.files); e.target.value = '' }} />
         </label>
         {busy && <span className="text-[12.5px]" style={soft}>{busy}</span>}
@@ -154,12 +180,48 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
                 <Film size={14} /> Add B-roll clips
                 <input type="file" multiple accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { void addBroll(e.target.files); e.target.value = '' }} />
               </label>
-              <span className="text-[12px]" style={soft}>Vertical clips. The whole picture of every video.</span>
+              <span className="text-[12px]" style={soft}>Vertical clips. Each is made ready once and looked at, never judged by its name.</span>
             </div>
-            {broll.length > 0 && (
-              <ul className="flex flex-wrap gap-1.5">
-                {broll.map((f, i) => <li key={`${f.name}:${f.size}`} className="rounded-full px-2.5 py-1 text-[12px] inline-flex items-center gap-1" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }}>{f.name}<button onClick={() => setBroll((b) => b.filter((_, j) => j !== i))} disabled={!!busy} aria-label={`Remove ${f.name}`}><X size={12} /></button></li>)}
+            {catalog.clips.length > 0 && (
+              <ul className="space-y-1.5">
+                {catalog.clips.map((c) => (
+                  <li key={c.path} className="text-[12.5px] rounded-lg p-2" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+                    <div className="flex items-start gap-2">
+                      <span className="font-bold" style={{ color: ACCENT }}>R{c.n}</span>
+                      <span className="flex-1"><b>{c.name}</b> <span style={soft}>{c.seconds}s{c.looked ? `, looked at in ${c.looked} stills` : ', not looked at yet'}{c.shaky.length ? `, camera moves at ${c.shaky.map(([a, b]) => `${a} to ${b}s`).join(', ')}` : ''}</span></span>
+                      <button onClick={() => void removeClip(c.path)} disabled={!!busy} aria-label={`Remove ${c.name}`}><X size={13} /></button>
+                    </div>
+                    {c.moments.map((m) => (
+                      <p key={m.id} className="ml-7" style={{ color: m.steady === 'no' ? AMBER : 'var(--text)' }}>{m.in} to {m.out}s: {m.roles.filter((r) => r !== 'other').map((r) => ROLE_WORDS[r]).join(', ') || 'Other'}. <span style={soft}>{m.what}{m.steady === 'no' ? ' (the camera moves: not used)' : m.steady === 'hands' ? ' (hands moving, camera still: usable)' : ''}{m.avoid ? ` Avoid: ${m.avoid}` : ''}</span></p>
+                    ))}
+                    {c.label && <p className="ml-7" style={soft}>Packaging text: &ldquo;{c.label.slice(0, 160)}{c.label.length > 160 ? '...' : ''}&rdquo;</p>}
+                  </li>
+                ))}
               </ul>
+            )}
+            {catalog.clips.length > 0 && (
+              <button onClick={() => void checkFootage()} disabled={!!busy} className={btn} style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{catalog.check ? 'Check the footage again' : 'Check the claims and the shots'}</button>
+            )}
+            {catalog.check && (
+              <div className="space-y-1.5 text-[12.5px]">
+                <p style={soft}>{checkWords(catalog.check)}</p>
+                {catalog.check.claims.map((c) => {
+                  const line = table.lines.find((l) => l.id === c.line)
+                  const fix = line?.takes[line.pick] ? claimFix(line.takes[line.pick], c.words) : null
+                  const how = !fix ? '' : fix.kind === 'skip' ? 'Cutting it leaves the whole line out.' : fix.kind === 'none' ? fix.why : 'It can be cut cleanly at a pause, so nothing has to be recorded again.'
+                  const v = decisions[c.line]
+                  return (
+                    <div key={c.line} className="rounded-lg p-2" style={{ background: 'rgba(180,83,9,0.08)' }}>
+                      <p><b>{c.line}</b> says &ldquo;{c.words}&rdquo;. {c.conflict}</p>
+                      <p style={soft}>{how} MVP recommends cutting it.</p>
+                      <div className="flex gap-2 mt-1">
+                        {(['cut', 'keep'] as const).map((k) => <button key={k} onClick={() => void decide(c.line, k)} className="rounded-lg px-2.5 py-1 text-[12px] font-semibold" style={v === k ? { background: ACCENT, color: '#fff' } : { border: '1px solid var(--border)' }}>{k === 'cut' ? 'Cut the words' : 'Keep them as the brand wrote them'}</button>)}
+                      </div>
+                    </div>
+                  )
+                })}
+                {catalog.check.missing.map((m) => <p key={m.line}><b>{m.line}</b> asks for &ldquo;{m.film}&rdquo;, which was not filmed. {m.standIn ? `${m.standIn} stands in: ${m.how}` : 'Nothing in the footage can stand in for it.'}</p>)}
+              </div>
             )}
           </div>
 
@@ -169,10 +231,11 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => void make()} disabled={!!busy || !ready.length || !broll.length} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
-              {busy && broll.length ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />} Make the {ready.length} {ready.length === 1 ? 'video' : 'videos'}
+            <button onClick={() => void make()} disabled={!!busy || !ready.length || !catalog.clips.length} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
+              <Wand2 size={15} /> Make the {ready.length} {ready.length === 1 ? 'video' : 'videos'}
             </button>
-            {!broll.length && <span className="text-[12.5px]" style={soft}>Add the B-roll first.</span>}
+            {!catalog.clips.length && <span className="text-[12.5px]" style={soft}>Add the B-roll first.</span>}
+            {catalog.check?.claims.some((c) => !decisions[c.line]) && <span className="text-[12.5px]" style={{ color: AMBER }}>Decide each claim above first, or it is kept as the brand wrote it.</span>}
           </div>
           {made && (
             <div className="text-[12.5px] space-y-0.5">
