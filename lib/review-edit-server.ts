@@ -37,7 +37,7 @@ import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
 import { planRoleShots } from '@/lib/variation-ai'
-import { readRules, rulesText, rulesKey, viewerWords, fixFor } from '@/lib/studio-learned'
+import { readRules, rulesText, rulesKey, viewerWords, nextFix, LOOK_ROUNDS, type MakeFix } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
 import { planAccents, type AccentPick } from '@/lib/accents'
 import { pickAccents } from '@/lib/accents-ai'
@@ -135,7 +135,7 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
   /** What is still open on it: a claim kept, a take not heard, the offer unchecked. */
   open?: string[]
   /** What a failed viewer check changed for the one make again (lib/studio-learned fixFor). */
-  fix?: { offerBig?: boolean; lower?: boolean; smaller?: boolean; remade?: boolean } }
+  fix?: MakeFix }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -994,13 +994,15 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
     const v = await watchAsViewer({ sheetUrl: qa.sheet, words: scripts, hook: info.joined.lineTimes?.find((l) => l.kind === 'hook')?.say ?? '', offer: info.joined.offer ?? '', rules: readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(userId)).maybeSingle()).data?.value), who: { userId, tier: 'pro' } })
     viewer = viewerWords(v)
     info.qa = { ...(qa || {}), viewer: v }
-    // FIXED AND MADE ONCE MORE (Seb's method, step 8: "it took three rounds of
-    // stills to get right"): what a make can fix (the offer bolder, the titles
-    // lower or smaller) is fixed and the video made again, once.
-    const fix = v && !v.pass && !info.joined.fix?.remade ? fixFor(v.problems) : null
-    if (fix) {
-      const again = { ...info, joined: { ...info.joined, fix: { ...fix, remade: true } } }
-      await set(db, id, { status: 'ready_to_make', attempts: 0, outputs, made_at: madeAt, info: again, note: `Made, then watched as a viewer: ${v!.problems.join('; ')}. MVP is fixing it (${[fix.offerBig ? 'the offer bolder' : '', fix.lower ? 'the titles lower' : '', fix.smaller ? 'the titles smaller' : ''].filter(Boolean).join(', ')}) and making it once more.` })
+    // FIXED AND MADE AGAIN, UP TO THREE LOOKS (Seb's method, step 8: "it took
+    // three rounds of stills to get right"): what a make can fix (the offer
+    // bolder, the titles lower or smaller) is fixed and the video made again,
+    // while rounds are left and each round has something new to fix.
+    const next = v && !v.pass ? nextFix(info.joined.fix, v.problems) : null
+    if (next) {
+      const again = { ...info, joined: { ...info.joined, fix: next.fix } }
+      const says = { offerBig: 'the offer bolder', lower: 'the titles lower', smaller: 'the titles smaller' }
+      await set(db, id, { status: 'ready_to_make', attempts: 0, outputs, made_at: madeAt, info: again, note: `Made, then watched as a viewer (look ${next.fix.rounds} of ${LOOK_ROUNDS}): ${v!.problems.join('; ')}. MVP is fixing it (${next.added.map((k) => says[k]).join(', ')}) and making it again.` })
       return true
     }
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'

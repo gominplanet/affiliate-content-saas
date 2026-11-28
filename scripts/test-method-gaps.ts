@@ -5,7 +5,7 @@
 // and the logo from where the catalog saw them, the circle drawn on the
 // problem area itself, a shot slowed to fill its line (never below 0.8x),
 // never two pieces of one take in a row, a failed viewer check fixed and made
-// once more, the finished file's own flash scan, each look's BEFORE and AFTER
+// again (up to three looks), the finished file's own flash scan, each look's BEFORE and AFTER
 // labels, a track made for each look and kept only when it holds no voice,
 // Whisper large-v3, the videos named by their hook, and one round of
 // questions before anything is made.
@@ -15,7 +15,7 @@ import { createRequire } from 'node:module'
 import { readBox, readCatalogReply, CATALOG_SYSTEM, type CatalogClip } from '../lib/shot-catalog'
 import { planAccents, SPOT_BANDS } from '../lib/accents'
 import { roleWindows, MIN_SPEED, VARIATION_LOOKS, LOOK_MUSIC, type LineTime } from '../lib/variation'
-import { fixFor } from '../lib/studio-learned'
+import { fixFor, nextFix, LOOK_ROUNDS } from '../lib/studio-learned'
 import { bedName, MOODS, STYLES, TEMPOS } from '../lib/music-bed'
 
 const require = createRequire(import.meta.url)
@@ -83,7 +83,13 @@ check('an offer hard to read is drawn bolder', JSON.stringify(fixFor(['The offer
 check('a title on a face moves the titles lower', fixFor(['The title covers her face'])?.lower === true)
 check('a title outside the frame is drawn a size smaller', fixFor(['The end cue runs outside the yellow frame'])?.smaller === true)
 check('a body that never answers its hook is said, never hidden by a remake', fixFor(['The body never answers the hook']) === null)
-check('the fix is made once, never in a loop, and said', /const fix = v && !v\.pass && !info\.joined\.fix\?\.remade \? fixFor\(v\.problems\) : null/.test(SRV) && /fix: \{ \.\.\.fix, remade: true \}/.test(SRV) && /MVP is fixing it \(/.test(SRV) && /making it once more/.test(SRV))
+const r1 = nextFix(undefined, ['The offer is too small to read'])
+const r2 = r1 && nextFix(r1.fix, ['The title covers her face'])
+check('three looks at most, like Seb’s three rounds of stills: the first make and two made again', LOOK_ROUNDS === 3 && r1?.fix.rounds === 1 && r2?.fix.rounds === 2 && nextFix(r2!.fix, ['The end cue runs outside the frame']) === null, [r1, r2])
+check('the fixes add up from round to round', !!r2?.fix.offerBig && !!r2.fix.lower && JSON.stringify(r2.added) === '["lower"]')
+check('a round with nothing new to fix stops: the same video made again would say the same', nextFix(r1!.fix, ['The offer still does not read']) === null)
+check('a video made once by the earlier code counts as one round', nextFix({ offerBig: true, remade: true }, ['The title covers the logo'])?.fix.rounds === 2)
+check('each round is made again by the make line and said', /const next = v && !v\.pass \? nextFix\(info\.joined\.fix, v\.problems\) : null/.test(SRV) && /status: 'ready_to_make', attempts: 0, outputs, made_at: madeAt, info: again/.test(SRV) && /look \$\{next\.fix\.rounds\} of \$\{LOOK_ROUNDS\}/.test(SRV) && /MVP is fixing it \(/.test(SRV))
 
 // ── The finished file's own flash scan ────────────────────────────────────────
 const scan = EF.flashScan('pts_time:1.000 x\npts_time:1.200 x\npts_time:3.000 x\npts_time:0.010 x\npts_time:9.990 x', 10)

@@ -70,6 +70,24 @@ export function fixFor(problems: string[]): { offerBig?: boolean; lower?: boolea
   return Object.keys(fix).length ? fix : null
 }
 
+/** Up to three looks at a video, like Seb's three rounds of stills: the
+ *  first make and at most two made again. */
+export const LOOK_ROUNDS = 3
+export type MakeFix = { offerBig?: boolean; lower?: boolean; smaller?: boolean; remade?: boolean; rounds?: number }
+
+/** The next round, or null: another make only while rounds are left and the
+ *  viewer's problems ask for a fix not already made (making the same video
+ *  again would only say the same thing). The fixes add up. Pure. */
+export function nextFix(had: MakeFix | undefined, problems: string[]): { fix: MakeFix; added: Array<'offerBig' | 'lower' | 'smaller'> } | null {
+  const done = had?.rounds ?? (had?.remade ? 1 : 0)
+  if (done >= LOOK_ROUNDS - 1) return null
+  const f = fixFor(problems)
+  if (!f) return null
+  const added = (['offerBig', 'lower', 'smaller'] as const).filter((k) => f[k] && !had?.[k])
+  if (!added.length) return null
+  return { fix: { ...(had ?? {}), ...f, remade: true, rounds: done + 1 }, added: [...added] }
+}
+
 /** The viewer check in words. Pure. */
 export function viewerWords(v: { pass: boolean; problems: string[] } | null): string {
   if (!v) return ' MVP could not watch it as a viewer this time.'
