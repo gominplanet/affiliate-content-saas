@@ -34,7 +34,7 @@ import { promptChange } from '@/lib/review-edit-plan'
 import { brollFilesLine, moveQueue, deleteRaw, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
-import { clipSettings, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
+import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
 import { recordUsage } from '@/lib/ai-usage'
 import { PRIMARY_FEATURE } from '@/lib/usage-cap'
 
@@ -374,7 +374,7 @@ export async function POST(request: Request) {
       if (!studio) return NextResponse.json({ error: 'Which TRYBE brand is this set for?' }, { status: 400 })
       const probe = await db.from('review_edits').select('studio_role, studio_part, studio_parts').limit(1)
       if (probe.error) return NextResponse.json({ error: /studio_role|studio_part/.test(probe.error.message) ? CLIP_SQL : probe.error.message, needsSql: /studio_role|studio_part/.test(probe.error.message) }, { status: 503 })
-      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown }>
+      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown }>
       const rawCombos = (Array.isArray(body.combos) ? body.combos : []).slice(0, 300) as Array<{ label?: unknown; parts?: unknown }>
       const labels = rawClips.map((c) => String(c.label || ''))
       if (!rawClips.length || labels.some((l) => !/^[HBC]\d{1,2}$/.test(l)) || new Set(labels).size !== labels.length) return NextResponse.json({ error: 'The clips of this set are not named H1, B1, C1 and so on.' }, { status: 400 })
@@ -399,7 +399,8 @@ export async function POST(request: Request) {
           user_id: g.userId, name: `${prefix} ${label}`.slice(0, 120), status: 'queued', note: 'In line to be read',
           review_src: review, broll_src: broll, product, settings: clipSettings(settings, partOf(label)),
           // Never one of the month's edits: the videos are.
-          info: { counted: true, ...(studio.voiceover ? { voiceover: true } : {}) },
+          // Its own stretch of the set's B-roll, when the set shares files (lib/studio-clips brollPlan).
+          info: { counted: true, ...(studio.voiceover ? { voiceover: true } : {}), ...(broll && cleanRanges(c.brollRanges, takeFiles(broll).length) ? { brollRanges: cleanRanges(c.brollRanges, takeFiles(broll).length) } : {}) },
           studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}),
           studio_role: 'clip', studio_part: label,
         })

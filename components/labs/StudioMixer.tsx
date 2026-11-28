@@ -30,7 +30,7 @@ import { readVideoFacts } from '@/lib/video-file-facts'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { mixCombos, mixCounts, MIX_WORDS, type MixMode } from '@/lib/studio-mix'
-import { neededClips, clipBroll, comboLabels } from '@/lib/studio-clips'
+import { neededClips, brollPlan, apartWords, comboLabels } from '@/lib/studio-clips'
 import type { EditSettings } from '@/lib/review-edit'
 import { VOICE_NAME } from '@/lib/studio-render'
 
@@ -87,7 +87,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   const [reading, setReading] = useState<Part | null>(null)
   const [mode, setMode] = useState<MixMode>('all')
   const [running, setRunning] = useState<string | null>(null)
-  const [result, setResult] = useState<{ added: number; clips: number; failed: string[]; skipped: number } | null>(null)
+  const [result, setResult] = useState<{ added: number; clips: number; failed: string[]; skipped: number; apart?: string } | null>(null)
   const stop = useRef(false)
   // ONE RECORDING, EVERY PART (lib/voice-split): uploading, then MVP listening.
   const [splitting, setSplitting] = useState<string | null>(null)
@@ -205,7 +205,9 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     const skipped = combos.length - list.length
     // 1. The clips the videos use (lib/studio-clips), and their B-roll, each file uploaded once.
     const need = neededClips(list)
-    const brollOf = need.map((c, k) => clipBroll(k, c.part, clips.broll.length, voiceover))
+    // No shot twice in one video: hooks, bodies and CTAs each their own B-roll (lib/studio-clips brollPlan).
+    const shared = brollPlan(need, clips.broll.map((c) => c.seconds), voiceover)
+    const brollOf = shared.clips.map((b) => b.files)
     const needed = new Set<string>()
     need.forEach((c, k) => { needed.add(clips[c.part][c.i].key); for (const r of brollOf[k]) needed.add(clips.broll[r].key) })
     const every = [...clips.hook, ...clips.body, ...clips.cta, ...clips.broll]
@@ -237,7 +239,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         body: JSON.stringify({
           action: 'studio_set', namePrefix: namePrefix || brand.name, settings,
           studio: { brandId: brand.id, ...(projectId ? { projectId } : {}), ...(voiceover ? { voiceover: true } : {}) },
-          clips: need.map((c, k) => ({ label: c.label, review: take([up.get(clips[c.part][c.i].key)!]), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}) })),
+          clips: need.map((c, k) => ({ label: c.label, review: take([up.get(clips[c.part][c.i].key)!]), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
           combos: list.map((cb) => ({ label: cb.label, parts: comboLabels(cb) })),
         }),
       })
@@ -246,7 +248,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       else failed.push(d.error || `MVP answered ${r.status}. Nothing was made: press Process again.`)
     } catch (e) { failed.push(`${e instanceof Error ? e.message : 'No answer from MVP'}. Nothing may have been made: reload this page before pressing Process again.`) }
     setRunning(null)
-    setResult({ added, clips: made, failed, skipped })
+    setResult({ added, clips: made, failed, skipped, apart: added ? apartWords(shared.apart) : '' })
     await onAdded()
   }
 
@@ -326,6 +328,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       {result && (
         <div className="text-[13px] space-y-1">
           <p style={{ color: result.added ? 'var(--text)' : RED }}>{result.added ? `${result.clips} ${result.clips === 1 ? 'clip is' : 'clips are'} in line to be edited, then ${result.added} ${result.added === 1 ? 'video is' : 'videos are'} put together from them. Each shows below as it goes` : 'Nothing was made'}{result.skipped ? `; ${result.skipped} not made, no TRYBE ad edits left` : ''}.</p>
+          {result.apart && <p className="text-[12.5px]" style={{ color: /too little/.test(result.apart) ? AMBER : 'var(--text-3)' }}>{result.apart}</p>}
           {result.failed.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: RED }}>{result.failed.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       )}

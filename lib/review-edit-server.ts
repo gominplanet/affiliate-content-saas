@@ -20,7 +20,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
-import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Shot, type Spot, type VideoKind, type Word } from '@/lib/review-edit'
+import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word } from '@/lib/review-edit'
 import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
@@ -31,7 +31,8 @@ import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
-import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, type MusicPlaced } from '@/lib/studio-render'
+import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
+import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -110,7 +111,11 @@ export interface EditRow {
     counted?: boolean
     /** A Video Builder voiceover (set when it was added): the takes are the
      *  voice, the B-roll is the whole picture (lib/studio-render). */
-    voiceover?: boolean } | null
+    voiceover?: boolean
+    /** A Video Builder clip's own stretch of each of its B-roll files, when
+     *  the set's parts share files (lib/studio-clips brollPlan): no other
+     *  part of its videos uses that footage. */
+    brollRanges?: BrollRange[] } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -264,7 +269,8 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
         .catch(() => [])
       : Promise.resolve([])
     const seen = src.broll ? await lookAtBroll(db, row.id, src.broll, who) : { shots: [] as Shot[], info: undefined, unseen: [] as number[] }
-    const shots: Shot[] = seen.shots
+    // Its own stretch of the set's B-roll, so no video shows a shot twice.
+    const shots: Shot[] = shotsInRanges(seen.shots, row.info?.brollRanges, seen.info?.starts ?? [0])
     const brollInfo = seen.info
     // B-roll files MVP could not take pictures of (several files only).
     const brollUnseen = seen.unseen
@@ -307,7 +313,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     await set(db, row.id, {
       status: 'ready_to_make', attempts: 0,
       note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}${shots.length ? `, ${plan.placements.length} B-roll ${plan.placements.length === 1 ? 'moment' : 'moments'}` : ''}. Waiting for its turn on the video server.${brollNote}`,
-      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), counted: true }, words, shots, plan, settings,
+      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), counted: true }, words, shots, plan, settings,
     })
     // ONE OF THE MONTH'S EDITED VIDEOS, counted once: the first time it is
     // read. Try again and Make it again never count it twice; removing it
@@ -383,9 +389,11 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   // lays them, and fills any line without one with the clips taking turns.
   const lines = linesOf(words)
   const seen = await lookAtBroll(db, row.id, src.broll, who)
+  // Its own stretch of the set's B-roll, so no video shows a shot twice.
+  const pool = shotsInRanges(seen.shots, row.info?.brollRanges, seen.info?.starts ?? [0])
   await set(db, row.id, { note: 'Deciding the cuts' })
   const plan = await planEdit({ words, lines, shots: [], product: row.product, kind: 'trybe', frames: [], who, script: null })
-  plan.placements = seen.shots.length ? await planVoiceShots({ lines, shots: seen.shots, product: row.product, who }).catch(() => []) : []
+  plan.placements = pool.length ? await planVoiceShots({ lines, shots: pool, product: row.product, who }).catch(() => []) : []
   const settings = cleanSettings(row.settings)
   if (!settings.title.text && plan.title) settings.title.text = plan.title
   const clips = takeFiles(row.broll_src).length
@@ -393,11 +401,25 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   await set(db, row.id, {
     status: 'ready_to_make', attempts: 0,
     note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}. Waiting for its turn on the video server. Voiceover${files.length > 1 ? ` from ${files.length} voice files joined in order` : ''}, over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'} that make the whole picture.`
-      + (matched ? ` MVP matched a shot to ${matched} of its ${lines.length} lines by what they say.` : seen.shots.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.'),
-    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), counted: true },
-    words, shots: seen.shots, plan, settings,
+      + (matched ? ` MVP matched a shot to ${matched} of its ${lines.length} lines by what they say.` : pool.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.')
+      + (row.info?.brollRanges ? ' Its B-roll is its own stretch of the set’s footage, so no shot repeats in its videos.' : ''),
+    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), counted: true },
+    words, shots: pool, plan, settings,
   })
   if (!row.info?.counted) recordUsage({ userId: row.user_id, tier: who.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
+}
+
+/** Where each matched shot lands in the finished voiceover; for a clip held
+ *  to its own stretches of B-roll, every moment of it, so the video server
+ *  never fills from footage the set's other parts use. */
+function voicePlan(row: EditRow, words: Word[], spec: { segments: Segment[]; seconds: number }) {
+  const starts = row.info?.broll?.starts ?? [0]
+  const windows = voiceShotWindows({ placements: row.plan?.placements ?? [], lines: linesOf(words), shots: row.shots || [], starts, segments: spec.segments, seconds: spec.seconds })
+  const ranges = row.info?.brollRanges
+  if (!ranges?.length) return windows
+  const total = row.info?.broll?.duration ?? 0
+  const lengths = ranges.map((_, k) => (k < starts.length ? (k + 1 < starts.length ? starts[k + 1] : total) - starts[k] : 0))
+  return rangeWindows({ windows, ranges, lengths, seconds: spec.seconds })
 }
 
 /** The music picked for a Video Builder set (studio_projects.options.music),
@@ -597,7 +619,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     // One file each, or the files the video server joins first.
     ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }),
     ...(broll ? (joined(broll) ? { brollParts: broll.parts } : { brollUrl: broll.url, brollAuth: broll.auth }) : {}),
-    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voiceShotWindows({ placements: row.plan.placements, lines: linesOf(words), shots: row.shots || [], starts: row.info.broll?.starts ?? [0], segments: spec.segments, seconds: spec.seconds }) } } : {}),
+    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voicePlan(row, words, spec) } } : {}),
     ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}),
     // Made ready to be joined to the set's other clips (ingest-service clip-join).
     ...(clip ? { clip: true } : {}),

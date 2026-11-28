@@ -8,6 +8,7 @@
 // one with it. Pure, so the words are tested (scripts/test-edit-studio.ts).
 
 import { outputWords, type Line, type Placement, type Segment, type Shot } from './review-edit'
+import type { BrollRange } from './studio-clips'
 
 /** The music on one video, as it stands. `asked` while it is being made;
  *  `in` once the server says it mixed it; `missed` with the reason when not. */
@@ -75,4 +76,99 @@ export function voiceShotWindows(o: { placements: Placement[]; lines: Line[]; sh
   }
   out.sort((a, b) => a.at - b.at)
   return out.filter((w, i) => i === 0 || w.at - out[i - 1].at >= 0.4)
+}
+
+// ── A VOICEOVER CLIP HELD TO ITS OWN STRETCH OF B-ROLL (lib/studio-clips
+// brollPlan, Seb 2026-11-28: "Fix the repeated gap shot too") ────────────────
+/** The video server counts in frames. */
+const FPS = 30
+const frame = (s: number) => Math.round(s * FPS) / FPS
+/** A filler shot runs this long at most. */
+export const FILL_SHOT = 3
+/** Nothing shorter than this is laid on its own: it would flash. */
+const FLASH = 0.5
+
+/** Every moment of the clip laid by MVP from its own stretches of B-roll:
+ *  the matched shots where they fit, the rest filled from the stretches in
+ *  turn, each carrying on where it stopped, frame exact and end to end, so
+ *  the video server never fills from footage the set's other parts use.
+ *  `lengths` is each file's length. Pure. */
+export function rangeWindows(o: { windows: ShotWindow[]; ranges: BrollRange[]; lengths: number[]; seconds: number }): ShotWindow[] {
+  const pieces = o.ranges
+    .map((r, clip) => ({ clip, from: frame(r.from), to: frame(Math.min(r.to, Number(o.lengths[clip]) > 0 ? Number(o.lengths[clip]) - 0.05 : r.to)) }))
+    .filter((p) => p.to - p.from >= FLASH)
+  const total = frame(o.seconds)
+  if (!pieces.length || !(total > 0)) return o.windows
+  const pieceOf = (w: { clip: number; from: number }) => pieces.findIndex((p) => p.clip === w.clip && w.from >= p.from - 0.01 && w.from < p.to - FLASH)
+  const planned = o.windows
+    .map((w) => ({ ...w, at: frame(w.at), from: frame(w.from) }))
+    .filter((w) => w.at < total - FLASH && pieceOf(w) >= 0)
+    .sort((a, b) => a.at - b.at)
+    .filter((w, i, all) => i === 0 || w.at - all[i - 1].at >= FLASH)
+  // The footage each matched shot still to come will show: a filler never takes it first.
+  const reserved = planned.map((w) => ({ k: pieceOf(w), a: w.from, b: frame(Math.min(w.from + w.len, pieces[pieceOf(w)].to)) }))
+  const cursor = pieces.map((p) => p.from)
+  /** Where filler footage from stretch k may run to from its cursor: up to
+   *  the next reserved footage or the stretch's end. The cursor is moved past
+   *  reserved footage, and back to the start once the stretch is used up. */
+  const room = (k: number): number => {
+    const p = pieces[k]
+    let wrapped = false
+    for (let g = 0; g < 2 * reserved.length + 4; g++) {
+      const c = cursor[k]
+      const inside = reserved.find((r) => r.k === k && c >= r.a - 0.001 && c < r.b - 0.001)
+      if (inside) { cursor[k] = inside.b; continue }
+      const stop = Math.min(p.to, ...reserved.filter((r) => r.k === k && r.a > c + 0.001).map((r) => r.a))
+      if (stop - c >= FLASH) return stop
+      if (stop < p.to) { cursor[k] = reserved.find((r) => r.k === k && r.a === stop)!.b; continue }
+      if (wrapped) break
+      cursor[k] = p.from
+      wrapped = true
+    }
+    return Math.min(p.to, cursor[k] + FLASH)
+  }
+  const out: ShotWindow[] = []
+  let turn = 0
+  const lastEnd = () => (out.length ? frame(out[out.length - 1].at + out[out.length - 1].len) : 0)
+  const fill = (to: number) => {
+    let guard = 0
+    while (to - lastEnd() > 0.001 && guard++ < 600) {
+      const pos = lastEnd()
+      const prev = out[out.length - 1]
+      // Too short to stand alone: the shot before runs on, when its footage allows.
+      if (prev && to - pos < FLASH) {
+        const k = pieceOf(prev)
+        const limit = k >= 0 ? Math.min(pieces[k].to, ...reserved.filter((r) => r.k === k && r.a >= prev.from + prev.len - 0.001).map((r) => r.a)) : 0
+        if (k >= 0 && frame(prev.from + prev.len + (to - pos)) <= limit + 0.001) { prev.len = frame(prev.len + (to - pos)); cursor[k] = Math.max(cursor[k], frame(prev.from + prev.len)); continue }
+      }
+      let k = turn++ % pieces.length
+      if (pieces.length > 1 && prev && pieceOf(prev) === k) k = turn++ % pieces.length
+      const stop = room(k)
+      let len = frame(Math.min(FILL_SHOT, to - pos, stop - cursor[k]))
+      // Never leave a flash behind: take the rest when it fits.
+      if (to - pos - len > 0 && to - pos - len < FLASH && frame(cursor[k] + (to - pos)) <= stop + 0.001) len = frame(to - pos)
+      if (len <= 0) break
+      out.push({ at: pos, clip: pieces[k].clip, from: cursor[k], len })
+      cursor[k] = frame(cursor[k] + len)
+    }
+  }
+  for (let i = 0; i < planned.length; i++) {
+    const w = planned[i]
+    if (w.at > lastEnd()) fill(w.at)
+    const start = lastEnd()
+    const until = i + 1 < planned.length ? planned[i + 1].at : total
+    const k = pieceOf(w)
+    const len = frame(Math.min(w.len, until - start, pieces[k].to - w.from))
+    const r = reserved[i]
+    // Laid now: its footage is free for fillers once the stretch comes round again.
+    r.a = r.b = -1
+    if (len < FLASH) continue
+    out.push({ at: start, clip: w.clip, from: w.from, len })
+    cursor[k] = Math.max(cursor[k], frame(w.from + len))
+  }
+  fill(total)
+  // The last shot runs a little past the end, so the server's own frame count never leaves a frame to fill.
+  const end = out[out.length - 1]
+  if (end) { const k = pieceOf(end); const most = Number(o.lengths[end.clip]) > 0 ? Number(o.lengths[end.clip]) - 0.05 : (k >= 0 ? pieces[k].to : end.from + end.len); end.len = frame(Math.min(end.len + 0.25, Math.max(end.len, most - end.from))) }
+  return out.map((w) => ({ at: Math.round(w.at * 1000) / 1000, clip: w.clip, from: Math.round(w.from * 1000) / 1000, len: Math.round(w.len * 1000) / 1000 }))
 }

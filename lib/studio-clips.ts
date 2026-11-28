@@ -58,6 +58,141 @@ export function clipBroll(k: number, part: ClipPart, brollCount: number, voiceov
   return [...list.slice(r), ...list.slice(0, r)]
 }
 
+// ── NO SHOT TWICE IN ONE VIDEO (Seb, 2026-11-28: "Fix the repeated gap shot
+// too") ──────────────────────────────────────────────────────────────────────
+// Every hook of a set is joined to every body and every CTA, and each clip is
+// made once. So the only way a video never shows the same footage twice is
+// for the hooks, the bodies and the CTAs to draw on different footage: two
+// hooks never meet in one video, so they may share, but a hook and a body
+// may not. With enough B-roll files each part gets its own files, spread
+// through the upload order; with fewer files than parts, each part gets its
+// own stretch of the footage, and a voiceover clip is laid second by second
+// from it (lib/studio-render rangeWindows). With too little of either the
+// parts share, and that is said.
+
+/** How much of the B-roll each part takes: the bodies carry the video. */
+export const BROLL_SHARE: Record<ClipPart, number> = { hook: 0.25, body: 0.55, cta: 0.2 }
+/** Talking to camera: the hook is the face, so only the bodies and CTAs share. */
+export const TALK_SHARE: Record<ClipPart, number> = { hook: 0, body: 0.7, cta: 0.3 }
+/** Seconds kept off a file's end, so a stretch never runs past its last frame. */
+export const RANGE_MARGIN = 0.15
+/** The shortest stretch of footage a part is given. */
+export const RANGE_MIN = 2
+
+/** A stretch of one B-roll file, in that file's own seconds. */
+export interface BrollRange { from: number; to: number }
+/** One clip's B-roll: which of the set's files, and (sharing files) which
+ *  stretch of each. */
+export interface ClipBroll { files: number[]; ranges?: BrollRange[] }
+/** How the parts were kept apart: by file, by stretch of footage, not at all
+ *  (too little B-roll), or no need (one part takes B-roll, or none). */
+export type BrollApart = 'files' | 'time' | 'shared' | 'one'
+
+/** Each clip's B-roll, the parts kept apart. `seconds` is each B-roll file's
+ *  length (null when unknown). Pure. */
+export function brollPlan(need: NeededClip[], seconds: Array<number | null | undefined>, voiceover: boolean): { clips: ClipBroll[]; apart: BrollApart } {
+  const n = seconds.length
+  const takes = (p: ClipPart) => voiceover || p !== 'hook'
+  const kinds = (['hook', 'body', 'cta'] as ClipPart[]).filter((p) => takes(p) && need.some((c) => c.part === p))
+  const old = (): ClipBroll[] => need.map((c, k) => ({ files: clipBroll(k, c.part, n, voiceover) }))
+  if (!n) return { clips: need.map(() => ({ files: [] })), apart: 'one' }
+  if (kinds.length <= 1) return { clips: old(), apart: 'one' }
+  const share = voiceover ? BROLL_SHARE : TALK_SHARE
+  // The place of each clip among the clips of its part, so each opens on its own file.
+  const nth = need.map((c, k) => need.slice(0, k).filter((d) => d.part === c.part).length)
+
+  if (n >= kinds.length) {
+    const quota: Record<ClipPart, number> = { hook: 0, body: 0, cta: 0 }
+    for (const p of kinds) if (p !== 'body') quota[p] = Math.max(1, Math.round(n * share[p]))
+    const others = () => kinds.reduce((t, p) => t + (p === 'body' ? 0 : quota[p]), 0)
+    while (others() > n - 1) {
+      const big = kinds.filter((p) => p !== 'body' && quota[p] > 1).sort((a, b) => quota[b] - quota[a])[0]
+      if (!big) break
+      quota[big]--
+    }
+    quota.body = n - others()
+    // Each file to the part furthest from its share, so every part's files
+    // come from across the upload order.
+    const pools: Record<ClipPart, number[]> = { hook: [], body: [], cta: [] }
+    const order: ClipPart[] = ['body', 'hook', 'cta']
+    for (let i = 0; i < n; i++) {
+      const p = order.filter((q) => kinds.includes(q) && pools[q].length < quota[q])
+        .sort((a, b) => (quota[b] - pools[b].length) / quota[b] - (quota[a] - pools[a].length) / quota[a] || order.indexOf(a) - order.indexOf(b))[0]
+      if (p) pools[p].push(i)
+    }
+    return {
+      apart: 'files',
+      clips: need.map((c, k) => {
+        if (!takes(c.part)) return { files: [] }
+        const pool = pools[c.part]
+        const list = brollFor(nth[k], pool.length).map((x) => pool[x])
+        const r = nth[k] % Math.max(1, list.length)
+        return { files: [...list.slice(r), ...list.slice(0, r)] }
+      }),
+    }
+  }
+
+  // Fewer files than parts: each part its own stretch of the footage.
+  if (seconds.some((s) => !(Number(s) > RANGE_MARGIN + 0.5))) return { clips: old(), apart: 'shared' }
+  const lens = seconds.map((s) => Number(s) - RANGE_MARGIN)
+  const offs = lens.map((_, i) => lens.slice(0, i).reduce((t, x) => t + x, 0))
+  const T = lens.reduce((t, x) => t + x, 0)
+  const weight = kinds.reduce((t, p) => t + share[p], 0)
+  const stretch: Partial<Record<ClipPart, { a: number; b: number }>> = {}
+  let at = 0
+  for (const p of kinds) { const len = (T * share[p]) / weight; stretch[p] = { a: at, b: at + len }; at += len }
+  if (kinds.some((p) => stretch[p]!.b - stretch[p]!.a < RANGE_MIN)) return { clips: old(), apart: 'shared' }
+  const r2 = (x: number) => Math.round(x * 100) / 100
+  const pieces = (p: ClipPart): ClipBroll => {
+    const s = stretch[p]!
+    const files: number[] = [], ranges: BrollRange[] = []
+    for (let i = 0; i < n; i++) {
+      const lo = Math.max(s.a, offs[i]), hi = Math.min(s.b, offs[i] + lens[i])
+      if (hi - lo >= 0.5) { files.push(i); ranges.push({ from: r2(lo - offs[i]), to: r2(hi - offs[i]) }) }
+    }
+    return { files, ranges }
+  }
+  return { apart: 'time', clips: need.map((c) => (takes(c.part) ? pieces(c.part) : { files: [] })) }
+}
+
+/** The stretches a clip was given, as MVP's server takes them from the
+ *  browser: one per B-roll file, each a real stretch, else none. Pure. */
+export function cleanRanges(raw: unknown, files: number): BrollRange[] | undefined {
+  if (!Array.isArray(raw) || raw.length !== files || !files) return undefined
+  const out: BrollRange[] = []
+  for (const x of raw) {
+    const from = Number((x as BrollRange)?.from), to = Number((x as BrollRange)?.to)
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 7200 || to - from < 0.5) return undefined
+    out.push({ from: Math.round(from * 100) / 100, to: Math.round(to * 100) / 100 })
+  }
+  return out
+}
+
+/** A clip held to stretches of its B-roll: only the shots inside them, cut
+ *  to fit. Shots are in the clip's joined B-roll seconds (`starts`, each
+ *  file's start). Pure. */
+export function shotsInRanges<S extends { start: number; end: number; clip?: number }>(shots: S[], ranges: BrollRange[] | undefined, starts: number[]): S[] {
+  if (!ranges?.length) return shots
+  const out: S[] = []
+  for (const s of shots) {
+    const k = Number.isInteger(s.clip) ? s.clip! : 0
+    const r = ranges[k]
+    if (!r) continue
+    const a = (starts[k] ?? 0) + r.from, b = (starts[k] ?? 0) + r.to
+    const lo = Math.max(s.start, a), hi = Math.min(s.end, b)
+    if (hi - lo >= 0.5) out.push({ ...s, start: Math.round(lo * 1000) / 1000, end: Math.round(hi * 1000) / 1000 })
+  }
+  return out
+}
+
+/** What the set's B-roll split means for its videos, said after Process. */
+export function apartWords(apart: BrollApart): string {
+  if (apart === 'files') return 'Hooks, bodies and CTAs each got their own B-roll files, so no video shows the same shot twice.'
+  if (apart === 'time') return 'Hooks, bodies and CTAs each got their own stretch of your B-roll, so no video shows the same shot twice.'
+  if (apart === 'shared') return 'There was too little B-roll to give hooks, bodies and CTAs their own, so a shot can show twice in one video. Add more B-roll clips to keep them apart.'
+  return ''
+}
+
 /** The options a clip is made with. The title is on the hook, where the
  *  video starts; a title on for the whole video is on every clip. Pure. */
 export function clipSettings(s: EditSettings, part: ClipPart): EditSettings {

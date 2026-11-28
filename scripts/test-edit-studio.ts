@@ -16,9 +16,10 @@ import { checkCut } from '../lib/trybe-edit'
 import { mixCombos, mixCounts, brollFor, mixLabel } from '../lib/studio-mix'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, sheetText, secondsOf, VIDEO_TYPES } from '../lib/studio-scripts'
 import { canUsePreview } from '../lib/labs-preview'
-import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, VOICE_NAME } from '../lib/studio-render'
+import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, VOICE_NAME } from '../lib/studio-render'
 import { voiceShotPlacements } from '../lib/review-edit-plan'
-import { neededClips, comboLabels, clipBroll, clipSettings, comboState, remakeOnClip, joinWords } from '../lib/studio-clips'
+import { neededClips, comboLabels, clipBroll, clipSettings, comboState, remakeOnClip, joinWords, brollPlan, cleanRanges, shotsInRanges, apartWords, RANGE_MARGIN, type NeededClip } from '../lib/studio-clips'
+import { MIX_MAX_FILES } from '../lib/studio-mix'
 import { musicCapFor, musicAllowanceWords, brandUseWords, MUSIC_TRACKS_MONTHLY_CAP } from '../lib/music-bed'
 import { DEFAULT_SETTINGS } from '../lib/review-edit'
 import { findBrandChat, brandLines, cleanLines, chatText, chatLinks, CHAT_MAX_LINKS } from '../lib/studio-chat'
@@ -190,8 +191,8 @@ check('a voiceover set gets the mixer in its voiceover mode, its own state', /<S
   check('voiceover: a voice memo or a video is a voice file', ['take.m4a', 'memo.mp3', 'v.wav', 'phone.mov'].every((n) => VOICE_NAME.test(n)) && !VOICE_NAME.test('notes.pdf'))
   for (const t of [musicAfterAccept({ label: 'a' }, false)?.missed || '', left?.missed || '', voiceoverWords({ shots: 2, clips: 1, of: 2 })]) check(`no dashes: ${t.slice(0, 30)}`, !/[\u2013\u2014]/.test(t))
   const RS = read('lib/review-edit-server.ts')
-  check('voiceover: read from its voice, no shape check; its B-roll is matched to the lines, not laid over a face', /if \(row\.info\?\.voiceover === true\) return await readVoiceover\(/.test(RS) && /async function readVoiceover\(/.test(RS) && /plan\.placements = seen\.shots\.length \? await planVoiceShots\(/.test(RS) && /info: \{ voiceover: true, review:/.test(RS))
-  check('voiceover: sent to its own address with its clips; nothing laid over it', /voiceover \? '\/render-voiceover' : '\/render-edit'/.test(RS) && /voiceover: \{ clips: joined\(src\.broll\) \? src\.broll\.parts : \[src\.broll\], plan: voiceShotWindows\(/.test(RS) && /hasBroll: !voiceover && !!row\.broll_src/.test(RS))
+  check('voiceover: read from its voice, no shape check; its B-roll is matched to the lines, not laid over a face', /if \(row\.info\?\.voiceover === true\) return await readVoiceover\(/.test(RS) && /async function readVoiceover\(/.test(RS) && /plan\.placements = pool\.length \? await planVoiceShots\(/.test(RS) && /info: \{ voiceover: true, review:/.test(RS))
+  check('voiceover: sent to its own address with its clips; nothing laid over it', /voiceover \? '\/render-voiceover' : '\/render-edit'/.test(RS) && /voiceover: \{ clips: joined\(src\.broll\) \? src\.broll\.parts : \[src\.broll\], plan: voicePlan\(row, words, spec\) \}/.test(RS) && /hasBroll: !voiceover && !!row\.broll_src/.test(RS))
   check('music: the set\'s accepted bed only, at 0.2, and the outcome saved', /async function musicFor\(/.test(RS) && /bed\.status !== 'accepted'/.test(RS) && /music: \{ url: music\.url, volume: 0\.2 \}/.test(RS) && /musicAfterAccept\(placed\.music, sent\.data\.music\)/.test(RS) && /musicAfterFinish\(info\.placed\?\.music, body\.music\)/.test(RS))
   const RT = read('app/api/review-edit/route.ts')
   check('voiceover: marked when added, refused without B-roll', /voiceover: \(body\.studio as \{ voiceover\?: unknown \}\)\.voiceover === true/.test(RT) && /studio\?\.voiceover && !broll/.test(RT) && /\.\.\.\(studio\.voiceover \? \{ info: \{ voiceover: true \} \} : \{\}\)/.test(RT))
@@ -304,9 +305,9 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   check('matched: a line that was cut out gets no shot', voiceShotWindows({ placements: [{ line: 2, shot: 2, why: '' }], lines, shots, starts: [0, 4], segments: [[0, 2.5], [6.5, 9]], seconds: 5 }).length === 0)
   check('matched: a shot turned off is left out', voiceShotWindows({ placements: [{ line: 1, shot: 1, why: '', off: true }], lines, shots, starts: [0], segments: [[0, 9]], seconds: 9 }).length === 0)
   const RS2 = read('lib/review-edit-server.ts')
-  check('matched: a voiceover looks at its B-roll and matches a shot to each line, and says how many', /const seen = await lookAtBroll\(db, row\.id, src\.broll, who\)/.test(RS2) && /plan\.placements = seen\.shots\.length \? await planVoiceShots\(/.test(RS2) && /MVP matched a shot to \$\{matched\} of its \$\{lines\.length\} lines by what they say/.test(RS2) && /so the clips take turns/.test(RS2))
+  check('matched: a voiceover looks at its B-roll and matches a shot to each line, and says how many', /const seen = await lookAtBroll\(db, row\.id, src\.broll, who\)/.test(RS2) && /plan\.placements = pool\.length \? await planVoiceShots\(/.test(RS2) && /MVP matched a shot to \$\{matched\} of its \$\{lines\.length\} lines by what they say/.test(RS2) && /so the clips take turns/.test(RS2))
   check('matched: talking takes and voiceovers look at B-roll the same way', (RS2.match(/await lookAtBroll\(/g) ?? []).length === 2)
-  check('matched: the shots go to the video server on the finished timeline', /plan: voiceShotWindows\(\{ placements: row\.plan\.placements/.test(RS2) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)/.test(read('ingest-service/server.js')))
+  check('matched: the shots go to the video server on the finished timeline', /const windows = voiceShotWindows\(\{ placements: row\.plan\?\.placements \?\? \[\]/.test(RS2) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)/.test(read('ingest-service/server.js')))
 }
 
 // Seb, 2026-11-28: H1, C2 and C3 refused with "MVP heard almost nothing" (a hook or CTA is a few words).
@@ -314,6 +315,76 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   const RS3 = read('lib/review-edit-server.ts')
   check('a clip is a few words: one word is enough for a clip, a whole take still needs more', /words\.length < \(row\.studio_role === 'clip' \? 1 : 8\)/.test(RS3) && /words\.length < \(clip \? 1 : 4\)/.test(RS3) && /spec\.seconds < \(row\.studio_role === 'clip' \? 0\.6 : 3\)/.test(RS3) && /MVP heard no words in \$\{row\.studio_part/.test(RS3))
   check('a video’s name says the brand once, even when the product name starts with it', /project\.product\.toLowerCase\(\)\.startsWith\(brand\.name\.toLowerCase\(\)\)/.test(read('components/labs/TrybeStudioVideos.tsx')))
+}
+
+// ── NO SHOT TWICE IN ONE VIDEO (Seb, 2026-11-28: "Fix the repeated gap shot too") ──
+{
+  const need: NeededClip[] = [
+    { part: 'hook', i: 0, label: 'H1' }, { part: 'hook', i: 1, label: 'H2' }, { part: 'hook', i: 2, label: 'H3' },
+    { part: 'body', i: 0, label: 'B1' }, { part: 'body', i: 1, label: 'B2' }, { part: 'cta', i: 0, label: 'C1' }, { part: 'cta', i: 1, label: 'C2' },
+  ]
+  const at = (plan: ReturnType<typeof brollPlan>, label: string) => plan.clips[need.findIndex((c) => c.label === label)]
+  // Every video: a hook, a body and a CTA. No two of its clips may share a file.
+  const apartInEvery = (plan: ReturnType<typeof brollPlan>) => ['H1', 'H2', 'H3'].every((h) => ['B1', 'B2'].every((b) => ['C1', 'C2'].every((c) => {
+    const [x, y, z] = [at(plan, h).files, at(plan, b).files, at(plan, c).files]
+    return !x.some((f) => y.includes(f) || z.includes(f)) && !y.some((f) => z.includes(f))
+  })))
+  const six = brollPlan(need, [6, 5, 7, 4, 8, 6], true)
+  check('voiceover, enough B-roll: hooks, bodies and CTAs each get their own files, so no video shows one twice', six.apart === 'files' && apartInEvery(six) && need.every((_, k) => six.clips[k].files.length > 0))
+  const count = (plan: ReturnType<typeof brollPlan>, label: string) => new Set(at(plan, label).files).size
+  check('the bodies, which carry the video, get the most B-roll', count(six, 'B1') >= count(six, 'H1') && count(six, 'B1') >= count(six, 'C1') && count(six, 'B1') === 3)
+  check('clips of the same part share their part’s files, each opening on a different one', at(six, 'H1').files[0] !== at(six, 'H2').files[0] && [...at(six, 'H1').files].sort().join() === [...at(six, 'H2').files].sort().join())
+  const three = brollPlan(need, [6, 5, 7], true)
+  check('three files for three parts: one each', three.apart === 'files' && apartInEvery(three) && ['H1', 'B1', 'C1'].every((l) => at(three, l).files.length === 1))
+  const twelve = brollPlan(need, Array(12).fill(5), true)
+  check('lots of B-roll: still apart, and never more files to a clip than the video server joins', twelve.apart === 'files' && apartInEvery(twelve) && twelve.clips.every((c) => c.files.length <= MIX_MAX_FILES))
+  const talk = brollPlan(need, [6, 5], false)
+  check('talking to camera: the hook is the face, the bodies and CTAs never share a file', talk.apart === 'files' && at(talk, 'H1').files.length === 0 && ['B1', 'B2'].every((b) => ['C1', 'C2'].every((c) => !at(talk, b).files.some((f) => at(talk, c).files.includes(f)))))
+  const noCta = brollPlan(need.filter((c) => c.part !== 'cta'), [6], false)
+  check('one part with B-roll needs nothing kept apart', noCta.apart === 'one' && apartWords(noCta.apart) === '')
+
+  // Fewer files than parts: each part its own stretch.
+  const one = brollPlan(need, [20], true)
+  const stretch = (l: string) => at(one, l).ranges![0]
+  check('one B-roll file: each part its own stretch of it, in order, never overlapping', one.apart === 'time' && ['H1', 'B1', 'C1'].every((l) => at(one, l).files.join() === '0' && at(one, l).ranges?.length === 1)
+    && stretch('H1').from === 0 && stretch('H1').to <= stretch('B1').from && stretch('B1').to <= stretch('C1').from && stretch('C1').to <= 20 - RANGE_MARGIN + 0.001 && stretch('H2').from === stretch('H1').from)
+  check('the bodies get the longest stretch', stretch('B1').to - stretch('B1').from > stretch('H1').to - stretch('H1').from && stretch('B1').to - stretch('B1').from > stretch('C1').to - stretch('C1').from)
+  const two = brollPlan(need, [8, 4], true)
+  const overlap = (a: string, b: string) => at(two, a).files.some((f, i) => { const j = at(two, b).files.indexOf(f); if (j < 0) return false; const r = at(two, a).ranges![i], q = at(two, b).ranges![j]; return r.from < q.to && q.from < r.to })
+  check('two files, three parts: stretches across both, no two parts on the same footage', two.apart === 'time' && !overlap('H1', 'B1') && !overlap('B1', 'C1') && !overlap('H1', 'C1') && two.clips.every((c) => c.files.length === c.ranges?.length))
+  check('too little B-roll to keep apart: shared, and said', brollPlan(need, [4], true).apart === 'shared' && brollPlan(need, [null], true).apart === 'shared' && /too little B-roll/.test(apartWords('shared')) && /no video shows the same shot twice/.test(apartWords('files')) && /own stretch/.test(apartWords('time')))
+
+  check('the stretches from the browser: one per file, each real, else none', cleanRanges([{ from: 0, to: 4.9 }], 1)?.[0].to === 4.9 && cleanRanges([{ from: 0, to: 4.9 }], 2) === undefined && cleanRanges([{ from: 3, to: 3.2 }], 1) === undefined && cleanRanges([{ from: -1, to: 3 }], 1) === undefined && cleanRanges('x', 1) === undefined)
+  const shots = [{ n: 1, start: 3, end: 8, what: 'a', clip: 0 }, { n: 2, start: 10, end: 11.5, what: 'b', clip: 1 }, { n: 3, start: 13, end: 15, what: 'c', clip: 1 }, { n: 4, start: 4.8, end: 5.1, what: 'd', clip: 0 }]
+  const kept = shotsInRanges(shots, [{ from: 0, to: 5 }, { from: 2, to: 6 }], [0, 10])
+  check('only the shots in the clip’s own stretches, cut to fit; a sliver is not a shot', kept.map((x) => x.n).join() === '1,3' && kept[0].end === 5 && kept[1].start === 13 && shotsInRanges(shots, undefined, [0, 10]).length === 4)
+
+  // Laid second by second from its own stretch, frame exact, end to end.
+  const lay = rangeWindows({ windows: [{ at: 2, clip: 0, from: 6, len: 2 }, { at: 3, clip: 0, from: 1, len: 2 }], ranges: [{ from: 5, to: 15 }], lengths: [20], seconds: 12 })
+  const frames = (x: number) => Math.abs(x * 30 - Math.round(x * 30)) < 0.01
+  const endToEnd = (ws: typeof lay) => ws.every((w, i) => i === 0 ? w.at === 0 : Math.abs(w.at - (ws[i - 1].at + ws[i - 1].len)) < 0.002)
+  check('a voiceover clip held to its stretch: every moment laid, end to end, frame exact', lay.length > 1 && endToEnd(lay) && lay.every((w) => frames(w.at) && frames(w.from) && frames(w.len)) && lay[lay.length - 1].at + lay[lay.length - 1].len >= 12)
+  check('only its own footage, ever', lay.every((w) => w.clip === 0 && w.from >= 5 - 0.001 && w.from + (w === lay[lay.length - 1] ? 0 : w.len) <= 15 + 0.001))
+  check('the matched shot stays where its line is; one from outside the stretch is dropped', lay.some((w) => w.at === 2 && w.from === 6) && !lay.some((w) => w.from === 1))
+  check('nothing flashes: no shot under half a second', lay.every((w) => w.len >= 0.5))
+  // The same footage is not shown again while some of the stretch is unused.
+  const firstPass: Array<[number, number]> = []
+  let used = 0
+  for (const w of lay) { if (used + w.len > 10 + 0.001) break; firstPass.push([w.from, w.from + w.len]); used += w.len }
+  check('the footage is used once through before any of it repeats', firstPass.every(([a, b], i) => firstPass.every(([c, d], j) => i === j || b <= c + 0.001 || d <= a + 0.001)))
+  const pair = rangeWindows({ windows: [], ranges: [{ from: 0, to: 6 }, { from: 1, to: 5 }], lengths: [8, 7], seconds: 14 })
+  check('two stretches take turns, never the same one twice in a row', endToEnd(pair) && pair.every((w, i) => i === 0 || w.clip !== pair[i - 1].clip) && pair.every((w) => (w.clip === 0 ? w.from >= 0 && w.from < 6 : w.from >= 1 && w.from < 5)))
+  check('no stretches: the windows as they were', rangeWindows({ windows: [{ at: 0, clip: 0, from: 1, len: 2 }], ranges: [], lengths: [], seconds: 5 }).length === 1)
+
+  // Wired.
+  const MIX3 = read('components/labs/StudioMixer.tsx')
+  check('the mixer shares the B-roll out by part, sends each clip its stretch, and says what it did', /const shared = brollPlan\(need, clips\.broll\.map\(\(c\) => c\.seconds\), voiceover\)/.test(MIX3) && /brollRanges: shared\.clips\[k\]\.ranges/.test(MIX3) && /apartWords\(shared\.apart\)/.test(MIX3) && /\{result\.apart && /.test(MIX3))
+  const RT3 = read('app/api/review-edit/route.ts')
+  check('each clip keeps its own stretch, checked', /brollRanges: cleanRanges\(c\.brollRanges, takeFiles\(broll\)\.length\)/.test(RT3))
+  const SRV3 = read('lib/review-edit-server.ts')
+  check('read with only its own shots, and the stretch kept when the read rewrites the clip', (SRV3.match(/shotsInRanges\(seen\.shots, row\.info\?\.brollRanges, seen\.info\?\.starts \?\? \[0\]\)/g) || []).length === 2 && (SRV3.match(/\.\.\.\(row\.info\?\.brollRanges \? \{ brollRanges: row\.info\.brollRanges \} : \{\}\)/g) || []).length === 2)
+  check('a voiceover clip with its own stretch is laid whole by MVP', /plan: voicePlan\(row, words, spec\)/.test(SRV3) && /return rangeWindows\(\{ windows, ranges, lengths, seconds: spec\.seconds \}\)/.test(SRV3))
+  check('no dashes in what the creator reads', !/[\u2013\u2014]/.test(read('lib/studio-clips.ts').replace(/\/\/.*$/gm, '')) && !/[\u2013\u2014]/.test(read('lib/studio-render.ts').replace(/\/\/.*$/gm, '')))
 }
 
 if (failures.length) {
