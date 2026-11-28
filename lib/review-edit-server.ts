@@ -34,9 +34,10 @@ import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
 import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
+import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
 import { planRoleShots } from '@/lib/variation-ai'
-import { readRules, rulesText, rulesKey, viewerWords } from '@/lib/studio-learned'
+import { readRules, rulesText, rulesKey, viewerWords, fixFor } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
 import { planAccents, type AccentPick } from '@/lib/accents'
 import { pickAccents } from '@/lib/accents-ai'
@@ -132,7 +133,9 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
   /** The words of its accents, picked by the editor (lib/accents). */
   accentPick?: AccentPick
   /** What is still open on it: a claim kept, a take not heard, the offer unchecked. */
-  open?: string[] }
+  open?: string[]
+  /** What a failed viewer check changed for the one make again (lib/studio-learned fixFor). */
+  fix?: { offerBig?: boolean; lower?: boolean; smaller?: boolean; remade?: boolean } }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -568,11 +571,20 @@ async function musicFor(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_i
   // ONE TRACK PER VARIATION (Seb's method, step 9): a shoot sheet set's videos
   // take turns through the creator's accepted tracks, starting at the set's own.
   const k = row.info?.joined?.k
+  // A track made for this video's look (Seb's method, step 9), when the set has one.
+  const perLook = ((proj?.options as { musicLooks?: Record<string, string> } | null)?.musicLooks ?? null)
+  if (k != null && perLook?.[lookFor(k).id]) {
+    // music_beds has no name column: a track is said by what it was made as.
+    const { data: own } = await db.from('music_beds').select('id, url, status, styles, moods, tempo').eq('id', perLook[lookFor(k).id]).eq('user_id', row.user_id).maybeSingle()
+    if (own?.url && own.status === 'accepted') return { label: `${bedName(own)} (made for the ${lookFor(k).id} look)`.slice(0, 120), url: String(own.url) }
+  }
   if (k != null && k > 0) {
-    const { data: mine } = await db.from('music_beds').select('id, url, label').eq('user_id', row.user_id).eq('status', 'accepted').order('created_at', { ascending: true }).limit(20)
-    const list = ((mine ?? []) as Array<{ id: string; url: string; label?: string | null }>).filter((b) => b.url)
+    // (A select naming a label column, which music_beds never had, failed and
+    // left every video on the set's own track while the rotation was promised.)
+    const { data: mine } = await db.from('music_beds').select('id, url, styles, moods, tempo').eq('user_id', row.user_id).eq('status', 'accepted').order('created_at', { ascending: true }).limit(20)
+    const list = ((mine ?? []) as Array<{ id: string; url: string; styles?: unknown; moods?: unknown; tempo?: unknown }>).filter((b) => b.url)
     const at = list.findIndex((b) => b.id === bed.id)
-    if (list.length > 1) { const b = list[((at < 0 ? 0 : at) + k) % list.length]; return { label: (b.label || label).slice(0, 120), url: String(b.url) } }
+    if (list.length > 1) { const b = list[((at < 0 ? 0 : at) + k) % list.length]; return { label: (b.id === bed.id ? label : bedName(b)).slice(0, 120), url: String(b.url) } }
   }
   return { label, url: String(bed.url) }
 }
@@ -724,7 +736,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   const shown = spec.pictures.filter((p): p is Extract<PictureTime, { from: number }> => 'from' in p)
   // The product's titles, each drawn; one that could not be drawn is said, not dropped.
   const callouts: CalloutTime[] = []
-  const calloutPics: { url: string; position: Spot; widthPct: { wide: number; vertical: number }; opacity: number; startSec: number; endSec: number }[] = []
+  const calloutPics: { url: string; position: Spot; widthPct: { wide: number; vertical: number }; opacity: number; startSec: number; endSec: number; xy?: { x: number; y: number } }[] = []
   const calloutKs: number[] = []
   for (const c of spec.callouts) {
     if (!('from' in c)) { callouts.push(c); continue }
@@ -745,16 +757,16 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     const offerText = (jn.offer || '').trim()
     // THE ACCENTS OF THIS LOOK (lib/accents): titles only at the punch moments,
     // the offer in the look's own way. A talking video's shapes stay off the face.
-    const accents = planAccents({ look: look.id, lines: jn.lineTimes ?? [], windows: jn.talking ? [] : jn.windows ?? [], clips: jn.catalog ?? [], pick: jn.accentPick ?? {}, offer: offerText, seconds: spec.seconds })
+    const accents = planAccents({ look: look.id, lines: jn.lineTimes ?? [], windows: jn.talking ? [] : jn.windows ?? [], clips: jn.catalog ?? [], pick: jn.accentPick ?? {}, offer: offerText, seconds: spec.seconds, talking: !!jn.talking, lower: !!jn.fix?.lower })
     let offerDrawn = false
     for (const [k, a] of accents.entries()) {
-      const d = await drawAccent(a, look)
+      const d = await drawAccent(a, look, { big: !!jn.fix?.offerBig, small: !!jn.fix?.smaller })
       if (!d) continue
       const path = `${row.user_id}/edit-accent-${row.id}-${k}.png`
       const { error: upErr } = await db.storage.from(EDIT_BUCKET).upload(path, d.png, { contentType: 'image/png', upsert: true })
       if (upErr) continue
       const share = Math.min(0.9, Math.max(0.12, (d.width / 1920) * 1.5))
-      calloutPics.push({ url: `${db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`, position: a.spot, widthPct: { wide: share / 1.5, vertical: share }, opacity: 1, startSec: a.from, endSec: a.to })
+      calloutPics.push({ url: `${db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`, position: a.spot, widthPct: { wide: share / 1.5, vertical: share }, opacity: 1, startSec: a.from, endSec: a.to, ...(a.xy ? { xy: a.xy } : {}) })
       if (a.kind === 'offer') offerDrawn = true
     }
     if (offerText && times.offer && !offerDrawn) {
@@ -787,7 +799,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     // One file each, or the files the video server joins first.
     ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }),
     ...(broll ? (joined(broll) ? { brollParts: broll.parts } : { brollUrl: broll.url, brollAuth: broll.auth }) : {}),
-    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voicePlan(row, words, spec) } } : {}),
+    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voicePlan(row, words, spec), ...(row.info?.joined?.k != null ? { labelStyle: lookFor(row.info.joined.k).id } : {}) } } : {}),
     ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2, ...(jn ? { fit: true } : {}) } } : {}),
     // A still at every title, the split screens and the CTA, for the QA sheet (lib/studio-learned).
     ...(jn && jn.k != null ? { qaStills: qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, calloutPics.map((c) => c.startSec), jn.windows ?? []) } : {}),
@@ -982,10 +994,19 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
     const v = await watchAsViewer({ sheetUrl: qa.sheet, words: scripts, hook: info.joined.lineTimes?.find((l) => l.kind === 'hook')?.say ?? '', offer: info.joined.offer ?? '', rules: readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(userId)).maybeSingle()).data?.value), who: { userId, tier: 'pro' } })
     viewer = viewerWords(v)
     info.qa = { ...(qa || {}), viewer: v }
+    // FIXED AND MADE ONCE MORE (Seb's method, step 8: "it took three rounds of
+    // stills to get right"): what a make can fix (the offer bolder, the titles
+    // lower or smaller) is fixed and the video made again, once.
+    const fix = v && !v.pass && !info.joined.fix?.remade ? fixFor(v.problems) : null
+    if (fix) {
+      const again = { ...info, joined: { ...info.joined, fix: { ...fix, remade: true } } }
+      await set(db, id, { status: 'ready_to_make', attempts: 0, outputs, made_at: madeAt, info: again, note: `Made, then watched as a viewer: ${v!.problems.join('; ')}. MVP is fixing it (${[fix.offerBig ? 'the offer bolder' : '', fix.lower ? 'the titles lower' : '', fix.smaller ? 'the titles smaller' : ''].filter(Boolean).join(', ')}) and making it once more.` })
+      return true
+    }
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.

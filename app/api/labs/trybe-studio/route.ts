@@ -411,6 +411,16 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return NextResponse.json({ ok: true, rules: rules.length, rule: rules[0]?.rule })
   }
 
+  // A TRACK FOR EACH LOOK (lib/variation LOOK_MUSIC): which of the creator's
+  // accepted tracks goes with which look of this set.
+  if (action === 'music_looks') {
+    const map = (body.map && typeof body.map === 'object' ? body.map : {}) as Record<string, unknown>
+    const kept = ((was.musicLooks as Record<string, string> | null) ?? {})
+    const next: Record<string, string> = { ...kept }
+    for (const [k, v] of Object.entries(map)) if (/^[a-z]{3,10}$/.test(k) && typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)) next[k] = v
+    return saveOptions({ musicLooks: next })
+  }
+
   // THE CREATOR'S DECISIONS: each claim the label contradicts, cut or kept.
   if (action === 'decide') {
     const claims = (body.claims && typeof body.claims === 'object' ? body.claims : {}) as Record<string, unknown>
@@ -467,7 +477,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

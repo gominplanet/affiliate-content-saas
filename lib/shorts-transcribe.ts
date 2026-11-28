@@ -54,6 +54,8 @@ async function transcribeOnce(mediaUrl: string, prompt: string): Promise<Transcr
         // words back into lines, so the LLM prompt stays compact.
         chunk_level: 'word',
         language: 'en',
+        // Whisper large-v3, the full model large-v3-turbo is made from.
+        version: '3',
         ...(prompt ? { prompt } : {}),
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

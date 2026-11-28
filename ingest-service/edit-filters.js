@@ -143,6 +143,13 @@ function masterSize(srcW, srcH, wantVertical) {
   return { w: 1080, h: 1920, upright: true }
 }
 
+/** Top-left of a w x h overlay centred on a point of the frame (0 to 1 each
+ *  way: the circle on the problem area, Seb's method step 7), kept inside it. Pure. */
+function centreAt(xy, W, H, w, h) {
+  const cx = Math.min(1, Math.max(0, Number(xy.x))) * W, cy = Math.min(1, Math.max(0, Number(xy.y))) * H
+  return { x: Math.round(Math.min(W - w, Math.max(0, cx - w / 2))), y: Math.round(Math.min(H - h, Math.max(0, cy - h / 2))) }
+}
+
 /** Top-left of a w x h overlay on a W x H frame, by name (server.js
  *  overlayXY's names). */
 function placeAt(position, W, H, w, h) {
@@ -321,7 +328,9 @@ function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
   const wins = (Array.isArray(plan) ? plan : [])
     .map((w) => ({ at: Math.round(Number(w && w.at) * FPS), clip: Math.floor(Number(w && w.clip)), from: Math.round(Number(w && w.from) * FPS), len: Math.round(Number(w && w.len) * FPS),
       // A split screen (Seb's method, step 6): this clip on top, another below.
-      split: w && w.split && Number.isFinite(Number(w.split.clip)) ? { clip: Math.floor(Number(w.split.clip)), from: Math.round(Number(w.split.from) * FPS) } : null }))
+      split: w && w.split && Number.isFinite(Number(w.split.clip)) ? { clip: Math.floor(Number(w.split.clip)), from: Math.round(Number(w.split.from) * FPS) } : null,
+      // Slowed to fill its line, never below 0.8x (Seb's method, step 6).
+      speed: w && Number(w.speed) >= 0.8 && Number(w.speed) < 1 ? Math.round(Number(w.speed) * 1000) / 1000 : 1 }))
     .filter((w) => Number.isFinite(w.at) && w.at >= 0 && w.at < total && Number.isInteger(w.clip) && usable[w.clip] >= CLIP_MIN && w.from >= 0 && w.from < usable[w.clip] - 2 && w.len > 0)
     .map((w) => (w.split && !(usable[w.split.clip] >= CLIP_MIN && w.split.from >= 0 && w.split.from < usable[w.split.clip] - 2) ? { ...w, split: null } : w))
     .sort((a, b) => a.at - b.at)
@@ -356,8 +365,8 @@ function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
   for (let k = 0; k < wins.length; k++) {
     const w = wins[k]
     const end = k + 1 < wins.length ? wins[k + 1].at : total
-    const take = Math.max(1, Math.min(end - w.at, w.len, usable[w.clip] - w.from, w.split ? usable[w.split.clip] - w.split.from : Infinity))
-    shots.push({ clip: w.clip, from: w.from, frames: take, ...(w.split ? { split: w.split } : {}) })
+    const take = Math.max(1, Math.min(end - w.at, w.len, Math.floor((usable[w.clip] - w.from) / (w.speed || 1)), w.split ? usable[w.split.clip] - w.split.from : Infinity))
+    shots.push({ clip: w.clip, from: w.from, frames: take, ...(w.split ? { split: w.split } : {}), ...(w.speed && w.speed < 1 ? { speed: w.speed } : {}) })
     // A filler from this clip later carries on after this shot, never repeats it.
     cursor.set(w.clip, Math.max(cursor.get(w.clip) || 0, w.from + take))
     if (w.at + take < end && !fill(w.at + take, end)) return null
@@ -487,7 +496,7 @@ function buildEditGraph(opts) {
       const pct = Math.min(0.9, Math.max(0.05, Number(spec.widthPct && spec.widthPct[f]) || (f === 'wide' ? 0.12 : 0.22)))
       const w = even(W * pct)
       const h = even(w * (spec.h > 0 && spec.w > 0 ? spec.h / spec.w : 1))
-      const { x, y } = placeAt(spec.position, W, H, w, h)
+      const { x, y } = spec.xy && Number.isFinite(Number(spec.xy.x)) && Number.isFinite(Number(spec.xy.y)) ? centreAt(spec.xy, W, H, w, h) : placeAt(spec.position, W, H, w, h)
       const sized = `${name}${f}s`
       // A see-through stamp (Seb, 2026-10-30: "a 50% transparency stamp"):
       // the picture's own transparency kept, times the opacity asked for.
@@ -654,6 +663,15 @@ function filmedAtFrom(tags) {
   return read(t['com.apple.quicktime.creationdate']) || read(t.creation_time) || null
 }
 
+/** The BEFORE and AFTER labels of each look. */
+const LABEL_STYLES = {
+  punch: { font: 'Anton', color: 'white', box: 'black@0.6' },
+  natural: { font: 'Space Grotesk', color: '0x111111', box: 'white@0.95' },
+  film: { font: 'Unbounded', color: '0x7CF9FF', box: 'black@0.55' },
+  warm: { font: 'Archivo Black', color: '0x111111', box: '0xFFD84D@1' },
+  bright: { font: 'Permanent Marker', color: 'white', box: null },
+}
+
 /** A SPLIT SCREEN SHOT (Seb's method, step 6: "a top-and-bottom split of the
  *  two same-angle clips on 'The difference shows up instantly'", the labels
  *  "just above and below the dividing line"): the two clips stacked, a thin
@@ -661,7 +679,9 @@ function filmedAtFrom(tags) {
 function splitShotArgs(o) {
   const half = Math.round(o.h / 2)
   const chain = (i, hdr) => `[${i}:v]setpts=PTS-STARTPTS,fps=${FPS},scale=${o.w}:${half}:force_original_aspect_ratio=increase,crop=${o.w}:${half},setsar=1${hdr ? `,${hdr}` : ''}[v${i}]`
-  const label = (t, y) => `drawtext=font='${o.font || 'Anton'}':text='${String(t).replace(/[^A-Za-z0-9 ]/g, '').slice(0, 24)}':fontsize=${Math.round(o.h / 30)}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=18:x=(w-text_w)/2:y=${y}`
+  // Each look's labels (Seb's Kerablend set: label tape, a sticker, hand written, neon).
+  const ls = LABEL_STYLES[o.labelStyle] || LABEL_STYLES.punch
+  const label = (t, y) => `drawtext=font='${ls.font}':text='${String(t).replace(/[^A-Za-z0-9 ]/g, '').slice(0, 24)}':fontsize=${Math.round(o.h / 30)}:fontcolor=${ls.color}${ls.box ? `:box=1:boxcolor=${ls.box}:boxborderw=18` : ':borderw=5:bordercolor=black@0.85'}:x=(w-text_w)/2:y=${y}`
   const [top, bottom] = o.labels || ['BEFORE', 'AFTER']
   const graph = `${chain(0, o.top.hdr)};${chain(1, o.bottom.hdr)};[v0][v1]vstack=inputs=2,drawbox=x=0:y=${half - 3}:w=iw:h=6:color=white@0.9:t=fill,${label(top, `${half}-text_h-44`)},${label(bottom, `${half}+44`)},format=yuv420p[v]`
   return ['-ss', String(o.top.from), '-i', o.top.file, '-ss', String(o.bottom.from), '-i', o.bottom.file, '-an', '-filter_complex', graph, '-map', '[v]', '-frames:v', String(o.frames),
@@ -679,6 +699,15 @@ function qaSheetArgs(file, times, out, fps = FPS) {
   return ['-i', file, '-vf', `select='${sel}',drawbox=x=0:y=285:w=1080:h=1350:color=yellow@0.9:t=8,scale=360:-2,tile=${cols}x${rows}:padding=8:color=white`, '-frames:v', '1', '-fps_mode', 'passthrough', '-q:v', '4', '-y', out]
 }
 
+/** THE FLASH SCAN (Seb's method, step 10: "a flash scan at every cut"): the
+ *  finished file's own cuts, from ffmpeg's scene log, and every shot between
+ *  two cuts shorter than 0.3 s. Pure. */
+function flashScan(log, seconds) {
+  const cuts = [...String(log || '').matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])).filter((t) => t > 0.05 && t < seconds - 0.05).sort((a, b) => a - b)
+  const flashes = cuts.filter((t, i) => i > 0 && t - cuts[i - 1] < 0.3).map((t) => Math.round(t * 100) / 100)
+  return { cuts: cuts.length, flashes }
+}
+
 /** A colour grade per look (Seb's Kerablend variations: punch, natural,
  *  film, warm, bright). Gentle: the product's own colour stays true. */
 const GRADES = {
@@ -690,4 +719,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, splitShotArgs, musicTempo, qaSheetArgs, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, splitShotArgs, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

@@ -9,9 +9,10 @@ import { drawTitle } from '@/lib/title-looks'
 import type { TitleColor, TitleLook } from '@/lib/review-edit'
 import { circleSvg, type Accent } from './accents'
 
-export async function drawAccent(a: Accent, look: { titleLook: TitleLook; titleColor: TitleColor }): Promise<{ png: Buffer; width: number } | null> {
+export async function drawAccent(a: Accent, look: { titleLook: TitleLook; titleColor: TitleColor }, o: { big?: boolean; small?: boolean } = {}): Promise<{ png: Buffer; width: number } | null> {
   const { default: sharp } = await import('sharp')
-  const title = (text: string, l: TitleLook, c: TitleColor, size: 'small' | 'medium' | 'large' = 'large') => drawTitle(text, { look: l, color: c, size, position: 'top' })
+  // A viewer check that found a title too big for the frame draws them a size smaller; one that found the offer hard to read, the offer bolder.
+  const title = (text: string, l: TitleLook, c: TitleColor, size: 'small' | 'medium' | 'large' = 'large') => drawTitle(text, { look: o.big && a.kind === 'offer' ? 'highlight' : l, color: o.big && a.kind === 'offer' ? 'yellow' : c, size: o.small && size === 'large' ? 'medium' : size, position: 'top' })
   try {
     if (a.kind === 'circle') {
       const png = await sharp(Buffer.from(circleSvg())).png().toBuffer()

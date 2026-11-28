@@ -178,8 +178,12 @@ export async function POST(req: Request) {
 
     const v = await checkVoices(url)
     recordUsage({ userId: g.userId, tier: g.tier, feature: 'music_bed_check', model: 'fal-whisper-clip', images: 1 })
+    // A TRACK FOR A LOOK (Seb's method, step 9: "any words mean reject it"): a
+    // track made for a shoot sheet look is accepted by itself when the voice
+    // check heard no voice in it, and rejected when it heard one.
+    const auto = body.autoAccept === true && v.check === 'clean'
     const row = { id, user_id: g.userId, model: ask.model, moods: ask.moods, tempo: ask.tempo, styles: ask.styles, seconds: ask.seconds, prompt, seed, storage_path: path, url,
-      voice_check: v.check, heard: v.heard, status: v.check === 'voices' ? 'rejected' : 'preview', error: v.error }
+      voice_check: v.check, heard: v.heard, status: v.check === 'voices' ? 'rejected' : auto ? 'accepted' : 'preview', error: v.error, ...(auto ? { accepted_at: new Date().toISOString() } : {}) }
     const { data, error } = await admin.from('music_beds').insert(row).select(COLS).single()
     if (error) return NextResponse.json({ error: `The track was made but not saved: ${error.message}` }, { status: 500 })
     return NextResponse.json({ bed: data })

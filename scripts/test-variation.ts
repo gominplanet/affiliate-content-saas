@@ -83,7 +83,7 @@ check('a grade replaces the plain colour, never both', /if \(o\.grade && GRADES\
 const SRV = read('lib/review-edit-server.ts')
 check('a variation’s shots are chosen line by line by role, laid end to end, and sent as its plan', /planRoleShots\(\{ lines: j\.lineTimes, clips: j\.catalog/.test(SRV) && /roleWindows\(\{ lines: j\.lineTimes, picks: picks \?\? \[\]/.test(SRV) && /if \(row\.info\?\.joined\?\.windows\?\.length\) return row\.info\.joined\.windows/.test(SRV))
 check('its look, its CTA frame and its copy without captions go with the make', /captionStyle: lookFor\(jn\.k\)\.caption, grade: lookFor\(jn\.k\)\.grade/.test(SRV) && /calloutImage\(db, row, offerText, 90,/.test(SRV) && /'safe-upper'/.test(SRV) && /calloutImage\(db, row, endCue\(jn\.brand\), 91/.test(SRV) && /jn\.clean \? \{ alsoClean: true \}/.test(SRV))
-check('QA is said on the finished video', /qaWords\(body\.qa as RenderQa \| undefined, \{ seconds: secs, flashCuts: flashes\(info\.joined\.windows \?\? \[\]\)/.test(SRV))
+check('QA is said on the finished video', /qaWords\(body\.qa as RenderQa \| undefined, \{ seconds: secs, flashCuts: [^\n]*flashes\(info\.joined\.windows \?\? \[\]\)/.test(SRV))
 check('one track per variation from the creator’s accepted music', /ONE TRACK PER VARIATION/.test(SRV) && /list\[\(\(at < 0 \? 0 : at\) \+ k\) % list\.length\]/.test(SRV))
 const RT = read('app/api/review-edit/route.ts')
 check('each planned video gets its look, its lines on its voice, its hook’s kind, the offer and the brand', /const look = lookFor\(kk < 0 \? k : kk\)/.test(RT) && /k: kk < 0 \? k : kk, lineTimes, hookKind:/.test(RT) && /offer: readFacts\(opts\.sheet\)\?\.offer/.test(RT) && /brand: String\(proj\.brand_name/.test(RT))

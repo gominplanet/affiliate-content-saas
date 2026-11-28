@@ -1304,7 +1304,7 @@ app.post('/dub', async (req, res) => {
 // pass (edit-filters.js): wide for Amazon and YouTube, vertical for TRYBE and
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
-const { splitShotArgs, musicTempo, qaSheetArgs } = require('./edit-filters')
+const { splitShotArgs, musicTempo, qaSheetArgs, flashScan } = require('./edit-filters')
 const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
@@ -1612,12 +1612,12 @@ async function renderEditJob(body, report = () => {}) {
         const cHdr = hdrFallback ? null : hdrChain(c.info && c.info.transfer)
         if (sh.split && clips[sh.split.clip]) {
           const b = clips[sh.split.clip]
-          await runFfmpeg(splitShotArgs({ top: { file: c.file, from: Math.round((sh.from / EDIT_FPS) * 1000) / 1000, hdr: cHdr }, bottom: { file: b.file, from: Math.round((sh.split.from / EDIT_FPS) * 1000) / 1000, hdr: hdrFallback ? null : hdrChain(b.info && b.info.transfer) }, frames: sh.frames, w: m.w, h: m.h, labels: Array.isArray(body.voiceover.splitLabels) ? body.voiceover.splitLabels : undefined, threads: EDIT_THREADS, out: piece }), 5 * 60_000, 'a split screen shot')
+          await runFfmpeg(splitShotArgs({ top: { file: c.file, from: Math.round((sh.from / EDIT_FPS) * 1000) / 1000, hdr: cHdr }, bottom: { file: b.file, from: Math.round((sh.split.from / EDIT_FPS) * 1000) / 1000, hdr: hdrFallback ? null : hdrChain(b.info && b.info.transfer) }, frames: sh.frames, w: m.w, h: m.h, labels: Array.isArray(body.voiceover.splitLabels) ? body.voiceover.splitLabels : undefined, labelStyle: typeof body.voiceover.labelStyle === 'string' ? body.voiceover.labelStyle : undefined, threads: EDIT_THREADS, out: piece }), 5 * 60_000, 'a split screen shot')
           list.push(`file '${piece}'`)
           continue
         }
         await runFfmpeg(['-ss', String(Math.round((sh.from / EDIT_FPS) * 1000) / 1000), '-i', c.file, '-an',
-          '-vf', `setpts=PTS-STARTPTS,fps=${EDIT_FPS},scale=${m.w}:${m.h}:force_original_aspect_ratio=increase,crop=${m.w}:${m.h},setsar=1${cHdr ? `,${cHdr}` : ''}`,
+          '-vf', `setpts=(PTS-STARTPTS)/${sh.speed || 1},fps=${EDIT_FPS},scale=${m.w}:${m.h}:force_original_aspect_ratio=increase,crop=${m.w}:${m.h},setsar=1${cHdr ? `,${cHdr}` : ''}`,
           '-frames:v', String(sh.frames),
           '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-x264-params', 'bframes=0:ref=1',
           '-threads', EDIT_THREADS, '-y', piece], 5 * 60_000, 'a B-roll shot')
@@ -1744,6 +1744,13 @@ async function renderEditJob(body, report = () => {}) {
       } catch { /* a sheet not made is said by MVP */ }
     }
     if (music && music.tempo) qa = { ...(qa || {}), musicTempo: music.tempo }
+    // THE FLASH SCAN on the finished file's own cuts.
+    if (body.qaStills && files.vertical) {
+      try {
+        const log = await new Promise((resolve) => execFile('ffmpeg', ['-hide_banner', '-nostats', '-i', files.vertical, '-vf', "select='gt(scene,0.3)',showinfo", '-an', '-f', 'null', '-'], { maxBuffer: 1024 * 1024 * 16, timeout: 180_000 }, (_e, _o, se) => resolve(String(se || ''))))
+        qa = { ...(qa || {}), flashScan: flashScan(log, built.seconds) }
+      } catch { /* not scanned is said by MVP */ }
+    }
     // THE SAME EDIT WITHOUT CAPTIONS (Seb's method, step 10): the titles, the
     // offer and the end cue stay; only the captions are off.
     if (body.alsoClean === true && ass && built.formats.includes('vertical')) {

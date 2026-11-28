@@ -68,6 +68,16 @@ export const STYLES: Choice[] = [
   { id: 'clean', label: 'Clean', words: 'clean modern background music, light piano and plucked strings' },
 ]
 
+/** A track named by what it was made as ("Hip hop, confident, medium"): the
+ *  music_beds table has no name column, so a track is said by its styles,
+ *  moods and tempo. Pure. */
+export function bedName(b: { styles?: unknown; moods?: unknown; tempo?: unknown }): string {
+  const pick = (list: Choice[], v: unknown) => (Array.isArray(v) ? v : []).map((id) => list.find((c) => c.id === id)?.label).filter(Boolean) as string[]
+  const styles = pick(STYLES, b.styles), moods = pick(MOODS, b.moods).map((m) => m.toLowerCase())
+  const tempo = TEMPOS.find((t) => t.id === b.tempo)?.label.toLowerCase()
+  return [styles.join(' and '), moods.join(' and '), tempo ? `${tempo} tempo` : ''].filter(Boolean).join(', ') || 'A music track'
+}
+
 /** Up to two moods and two styles, one tempo. */
 export const MAX_MOODS = 2
 export const MAX_STYLES = 2

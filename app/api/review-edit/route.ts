@@ -454,7 +454,8 @@ export async function POST(request: Request) {
         for (const p of x.pieces) { const l = table.lines.find((y) => y.id === p.line); if (l && l.takes.length > 1 && p.take !== l.pick) open.push(`${p.line} uses its other take, which you may not have heard`) }
         if (readFacts(opts.sheet)?.offer) open.push('the offer is not checked on a live page yet')
         rows.push({
-          user_id: g.userId, name: `${prefix} ${x.m.id} ${x.m.hook} · ${x.m.body}${x.m.cta ? ` · ${x.m.cta}` : ''}`.slice(0, 120), status: 'queued', note: 'In line to be read',
+          // Named like Seb's files (KB02 visible scalp before after): the plan's id and the hook's own words.
+          user_id: g.userId, name: `${prefix} ${x.m.id} ${(hook?.onScreen || hook?.say || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ').toLowerCase()} (${x.m.hook} ${x.m.body}${x.m.cta ? ` ${x.m.cta}` : ''})`.replace(/\s+/g, ' ').slice(0, 120), status: 'queued', note: 'In line to be read',
           review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} ${talking ? 'take' : 'voice'}`, bytes: j.bytes },
           broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0] ?? null,
           product: proj.product || null, settings: vSettings,

@@ -26,6 +26,7 @@ RUN apt-get update \
   && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf -o /usr/share/fonts/truetype/caption/ArchivoBlack-Regular.ttf || echo "WARN: Archivo Black font fetch failed") \
   && (curl -fSL "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" -o /usr/share/fonts/truetype/caption/SpaceGrotesk.ttf || echo "WARN: Space Grotesk font fetch failed") \
   && (curl -fSL "https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf" -o /usr/share/fonts/truetype/caption/Unbounded.ttf || echo "WARN: Unbounded font fetch failed") \
+  && (curl -fSL https://raw.githubusercontent.com/google/fonts/main/ofl/permanentmarker/PermanentMarker-Regular.ttf -o /usr/share/fonts/truetype/caption/PermanentMarker-Regular.ttf || echo "WARN: Permanent Marker font fetch failed") \
   && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*
 

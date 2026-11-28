@@ -21,6 +21,8 @@ import { readPlan } from '@/lib/shoot-sheet'
 import { readCatalog, checkWords, claimFix, ROLE_WORDS } from '@/lib/shot-catalog'
 import { VOICE_NAME } from '@/lib/studio-render'
 import type { EditSettings } from '@/lib/review-edit'
+import { lookFor, LOOK_MUSIC } from '@/lib/variation'
+import { readKeptCheck } from '@/lib/shoot-sheet'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
 
 const ACCENT = 'var(--accent)'
@@ -108,6 +110,32 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
       }
       setSaid({ tone, text: notes.join(' ') || 'Added.' })
     } catch (e) { setSaid({ tone: 'bad', text: [...notes, e instanceof Error ? e.message : 'The clip was not added.'].join(' ') }) } finally { setBusy(null) }
+  }
+
+  // A TRACK FOR EACH LOOK (lib/variation LOOK_MUSIC; Seb's method, step 9): one
+  // instrumental per variation, each in its own genre, made at the length of
+  // the longest video, kept when the voice check hears no voice in it.
+  const musicLooks = ((project.options?.musicLooks ?? null) as Record<string, string> | null) ?? {}
+  const looksUsed = Array.from(new Set(plan.map((_, k) => lookFor(k).id)))
+  const longest = Math.max(15, ...laid.map((x) => x.pieces.reduce((t, p) => t + (p.end - p.start) + p.gap, 0) + 3))
+  async function musicForLooks() {
+    if (busy) return
+    const map: Record<string, string> = {}
+    const notes: string[] = []
+    try {
+      for (const [i, id] of looksUsed.entries()) {
+        if (musicLooks[id]) continue
+        const m = LOOK_MUSIC[id]
+        setBusy(`Track ${i + 1} of ${looksUsed.length}: ${m.says}, about a minute`)
+        const r = await fetch('/api/music-bed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(170_000), body: JSON.stringify({ action: 'make', moods: m.moods, tempo: m.tempo, styles: m.styles, seconds: Math.min(45, Math.ceil(longest)), autoAccept: true }) })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) { notes.push(`${m.says}: ${j.error || `MVP answered ${r.status}`}`); if (r.status === 429) break; continue }
+        if (j.bed?.status === 'accepted') map[id] = j.bed.id
+        else notes.push(`${m.says}: the voice check heard a voice in it, so it was not used`)
+      }
+      if (Object.keys(map).length) await call({ action: 'music_looks', map }, 30_000)
+      setSaid({ tone: notes.length ? 'warn' : 'ok', text: `${Object.keys(map).length} ${Object.keys(map).length === 1 ? 'track' : 'tracks'} made, one per look, each checked for voices.${notes.length ? ` ${notes.join('. ')}.` : ''}` })
+    } catch (e) { setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'No track was made.' }) } finally { setBusy(null) }
   }
 
   async function removeClip(path: string) {
@@ -238,6 +266,27 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
             )}
           </div>
 
+          {/* ONE ROUND OF QUESTIONS (Seb's method, step 2e): only what is the creator's to decide, each with what MVP recommends. */}
+          <div className="rounded-xl border p-3 space-y-1.5 text-[12.5px]" style={{ borderColor: 'var(--border)' }} aria-label="Before MVP makes them">
+            <p className="text-[13px] font-semibold">Before MVP makes them</p>
+            {(() => {
+              const claims = catalog.check?.claims ?? []
+              const open = claims.filter((c) => !decisions[c.line])
+              const pc = readKeptCheck(project.options?.pairs, project.scripts)
+              const rejected = pc?.pairs.filter((p) => p.ok === false).length ?? 0
+              const tracks = looksUsed.filter((id) => musicLooks[id]).length
+              return (
+                <>
+                  <p><b>1. Claims:</b> {!catalog.check ? 'check the footage first (above), so MVP can read the label.' : claims.length ? `${claims.length - open.length} of ${claims.length} decided${open.length ? `: ${open.map((c) => c.line).join(', ')} still open, MVP recommends cutting` : ''}.` : 'none conflicts with the label.'}</p>
+                  <p className="flex flex-wrap items-center gap-2"><b>2. Music:</b> {tracks ? `${tracks} of ${looksUsed.length} looks have their own track.` : 'one track per look, each in its own genre (recommended), or the set\u2019s own music, or voice only.'}
+                    {tracks < looksUsed.length && <button onClick={() => void musicForLooks()} disabled={!!busy} className="rounded-lg px-2.5 py-1 text-[12px] font-semibold" style={{ border: '1px solid var(--border)', color: ACCENT }}>Make a track for each look</button>}
+                  </p>
+                  <p><b>3. Versions:</b> 1080x1920, {settings.captions ? 'each with captions and a copy without (recommended).' : 'without captions. Turn captions on in the options above to get both versions.'}</p>
+                  <p><b>4. The mix:</b> {plan.length} {plan.length === 1 ? 'video' : 'videos'}{rejected ? `, ${rejected} hook and body ${rejected === 1 ? 'pair' : 'pairs'} left out because the body never answers the hook` : ''}. Change it in the Scripts step.</p>
+                </>
+              )
+            })()}
+          </div>
           <div className="space-y-1">
             {laid.map((x) => (
               <p key={x.m.id} className="text-[12.5px]"><b>{x.m.id}</b>: {x.pieces.map((p) => p.line).join(', ')}{x.missing.length ? <span style={{ color: AMBER }}> (waiting for {x.missing.join(', ')})</span> : ''}</p>

@@ -40,6 +40,17 @@ export const VARIATION_LOOKS: VariationLook[] = [
   { id: 'warm', caption: 'fill-coral', font: 'Archivo Black', grade: 'warm', titleLook: 'marker', titleColor: 'red', says: 'Archivo Black, warm colour, coral captions' },
   { id: 'bright', caption: 'boxed-aqua', font: 'Bebas Neue', grade: 'bright', titleLook: 'bold', titleColor: 'blue', says: 'Bebas Neue, bright colour, boxed captions in aqua' },
 ]
+/** ONE TRACK PER VARIATION, EACH IN ITS OWN GENRE (Seb's method, step 9:
+ *  "R&B, electro-pop, boom-bap hip-hop, acoustic pop, funk"), as the music
+ *  maker's choices (lib/music-bed). */
+export const LOOK_MUSIC: Record<string, { moods: string[]; tempo: string; styles: string[]; says: string }> = {
+  punch: { moods: ['confident'], tempo: 'medium', styles: ['hiphop'], says: 'confident hip hop' },
+  natural: { moods: ['warm'], tempo: 'slow', styles: ['lofi'], says: 'slow warm lo-fi' },
+  film: { moods: ['upbeat'], tempo: 'fast', styles: ['electronic', 'pop'], says: 'fast electronic pop' },
+  warm: { moods: ['warm'], tempo: 'medium', styles: ['acoustic', 'pop'], says: 'warm acoustic pop' },
+  bright: { moods: ['playful'], tempo: 'fast', styles: ['funk'], says: 'playful funk' },
+}
+
 export const lookFor = (k: number): VariationLook => VARIATION_LOOKS[((k % VARIATION_LOOKS.length) + VARIATION_LOOKS.length) % VARIATION_LOOKS.length]
 
 // ── THE CTA FRAME ─────────────────────────────────────────────────────────────
@@ -62,9 +73,11 @@ export interface LineTime { line: string; kind: 'hook' | 'body' | 'cta'; at: num
 export interface RolePick { line: string; moments: string[] }
 /** One stretch of the finished video, from one moment of one clip (the
  *  video server's voiceover plan: at, clip, from, len). */
-export interface Window { at: number; clip: number; from: number; len: number; /** A split screen: this clip below the first (BEFORE above, AFTER below). */ split?: { clip: number; from: number } }
+export interface Window { at: number; clip: number; from: number; len: number; /** A split screen: this clip below the first (BEFORE above, AFTER below). */ split?: { clip: number; from: number }; /** Slowed to fill its line, never below 0.8x (Seb's method, step 6). */ speed?: number }
 
 export const SHOT_MIN = 1.5
+/** A shot is slowed down no lower than this. */
+export const MIN_SPEED = 0.8
 const FPS = 30
 const fr = (s: number) => Math.round(s * FPS) / FPS
 
@@ -158,7 +171,10 @@ export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: Ca
     const free = steadyIds.filter((id) => !used.has(id) && !reserved.has(id))
     const ok = (id: string, f: (m: Moment) => boolean) => { const p = placeOf(o.clips, id); return !!p && f(p.m) }
     if (prefer) return free.find((id) => ok(id, prefer)) ?? null
-    return free.find((id) => ok(id, fits)) ?? free[0] ?? null
+    // Never two pieces of the same take in a row while another clip has footage.
+    const lastClip = out.length ? out[out.length - 1].clip : -1
+    const other = (id: string) => placeOf(o.clips, id)?.clip !== lastClip
+    return free.find((id) => ok(id, fits) && other(id)) ?? free.find((id) => ok(id, fits)) ?? free.find(other) ?? free[0] ?? null
   }
   // When the footage runs out: what fits the line, shown longest ago, never a
   // moment a later line is still waiting for.
@@ -186,6 +202,13 @@ export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: Ca
       const left = fr(b - cursor)
       const share = queue.length ? Math.max(SHOT_MIN, fr(left / (queue.length + 1))) : left
       let len = fr(Math.min(room, share, left))
+      // SLOWED, NEVER BELOW 0.8x (Seb's method, step 6): a moment a little short
+      // for the rest of its line fills it slowed down, instead of a filler shot.
+      if (!queue.length && room < left && room >= left * MIN_SPEED && left - room < SHOT_MIN + 0.5) {
+        out.push({ at: cursor, clip: p.clip, from: fr(p.from), len: left, id, speed: Math.round((room / left) * 1000) / 1000 })
+        cursor = fr(cursor + left)
+        continue
+      }
       const rest = fr(left - len)
       if (rest > 0 && rest < SHOT_MIN) {
         if (room >= left) len = left
@@ -233,7 +256,7 @@ export function roleWindows(o: { lines: LineTime[]; picks: RolePick[]; clips: Ca
   // The last shot runs a little past the end, so the server's frame count never leaves a frame to fill.
   const end = out[out.length - 1]
   if (end) end.len = fr(end.len + 0.2)
-  return out.map((w) => ({ at: Math.round(w.at * 1000) / 1000, clip: w.clip, from: Math.round(w.from * 1000) / 1000, len: Math.round(w.len * 1000) / 1000, ...(w.split ? { split: { clip: w.split.clip, from: Math.round(w.split.from * 1000) / 1000 } } : {}) }))
+  return out.map((w) => ({ at: Math.round(w.at * 1000) / 1000, clip: w.clip, from: Math.round(w.from * 1000) / 1000, len: Math.round(w.len * 1000) / 1000, ...(w.split ? { split: { clip: w.split.clip, from: Math.round(w.split.from * 1000) / 1000 } } : {}), ...(w.speed && w.speed < 1 ? { speed: w.speed } : {}) }))
 }
 
 /** A Film note that asks for a split screen. */

@@ -55,6 +55,21 @@ export function readViewer(raw: Record<string, unknown> | null): { pass: boolean
   return { pass: raw.pass && !problems.length, problems }
 }
 
+/** What a make can fix from the viewer's problems: the offer bolder when it
+ *  does not read, the titles lower when one sits on a face or the logo, a
+ *  size smaller when one runs outside the frame. A problem no make fixes (the
+ *  body does not answer the hook) gives nothing: it is said, never hidden by
+ *  a remake. Pure. */
+export function fixFor(problems: string[]): { offerBig?: boolean; lower?: boolean; smaller?: boolean } | null {
+  const t = problems.join(' ').toLowerCase()
+  const fix = {
+    ...(/offer|read|small|legib|hard to see/.test(t) ? { offerBig: true } : {}),
+    ...(/face|logo|cover/.test(t) ? { lower: true } : {}),
+    ...(/outside|frame|cut off|edge/.test(t) ? { smaller: true } : {}),
+  }
+  return Object.keys(fix).length ? fix : null
+}
+
 /** The viewer check in words. Pure. */
 export function viewerWords(v: { pass: boolean; problems: string[] } | null): string {
   if (!v) return ' MVP could not watch it as a viewer this time.'

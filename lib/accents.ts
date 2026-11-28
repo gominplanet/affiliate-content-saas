@@ -17,7 +17,7 @@ import type { CatalogClip } from './shot-catalog'
 
 export type AccentKind = 'word' | 'highlight' | 'circle' | 'strike' | 'counter' | 'bar' | 'offer'
 export type OfferStyle = 'highlight' | 'comment' | 'counter' | 'paper' | 'rising'
-export interface Accent { kind: AccentKind; text: string; from: number; to: number; spot: 'safe-upper' | 'safe-lower' | 'center'; extra?: string; step?: number }
+export interface Accent { kind: AccentKind; text: string; from: number; to: number; spot: 'safe-upper' | 'safe-lower' | 'center'; extra?: string; step?: number; /** Centred on this point of the frame (the circle on the problem area). */ xy?: { x: number; y: number } }
 
 /** Each look's accents and the way its offer is shown. */
 export const LOOK_ACCENTS: Record<string, { offer: OfferStyle; uses: AccentKind[] }> = {
@@ -71,32 +71,50 @@ function wordAt(l: LineTime | undefined, on: string): number | null {
 export const offerPercent = (offer: string): number | null => { const m = /(\d{1,2})\s?%/.exec(offer || ''); return m ? Number(m[1]) : null }
 
 /** The accents of one video, timed and placed. Pure. */
-export function planAccents(o: { look: string; lines: LineTime[]; windows: Window[]; clips: CatalogClip[]; pick: AccentPick; offer: string; seconds: number }): Accent[] {
+/** The bands each spot covers, top to bottom (0 to 1 of the height). */
+export const SPOT_BANDS: Record<'safe-upper' | 'center' | 'safe-lower', [number, number]> = { 'safe-upper': [0.24, 0.42], center: [0.42, 0.58], 'safe-lower': [0.74, 0.85] }
+
+export function planAccents(o: { look: string; lines: LineTime[]; windows: Window[]; clips: CatalogClip[]; pick: AccentPick; offer: string; seconds: number; /** A talking video: its face lines keep their titles low, off the face. */ talking?: boolean; /** Titles moved down a band, after a viewer check found one on a face (lib/studio-learned). */ lower?: boolean }): Accent[] {
   const spec = LOOK_ACCENTS[o.look] ?? LOOK_ACCENTS.bright
   const out: Accent[] = []
   const r = (x: number) => Math.round(x * 100) / 100
   const hook = o.lines.find((l) => l.kind === 'hook')
   const cta = o.lines.find((l) => l.kind === 'cta')
-  const roleAt = (w: Window) => o.clips[w.clip]?.moments.find((m) => w.from >= m.in - 0.05 && w.from < m.out)?.roles ?? []
+  const momentAt = (w: Window) => o.clips[w.clip]?.moments.find((m) => w.from >= m.in - 0.05 && w.from < m.out)
+  const roleAt = (w: Window) => momentAt(w)?.roles ?? []
+  // NEVER ON A FACE OR THE LOGO (Seb's method, step 7): the first band of the
+  // 4:5 area clear of what the shot shows at that moment.
+  const order: Array<'safe-upper' | 'center' | 'safe-lower'> = o.lower ? ['safe-lower', 'center', 'safe-upper'] : ['safe-upper', 'center', 'safe-lower']
+  const clearAt = (t: number, pref: 'safe-upper' | 'center' | 'safe-lower' = 'safe-upper'): 'safe-upper' | 'center' | 'safe-lower' => {
+    const w = o.windows.find((x) => t >= x.at - 0.01 && t < x.at + x.len)
+    const b = w ? momentAt(w)?.boxes : undefined
+    if (!w && o.talking) return 'safe-lower'
+    const hits = (band: [number, number]) => [b?.face, b?.logo].some((x) => x && x[1] < band[1] && x[1] + x[3] > band[0])
+    const tryOrder = [pref, ...order.filter((s) => s !== pref)]
+    return tryOrder.find((s) => !hits(SPOT_BANDS[s])) ?? pref
+  }
   if (spec.uses.includes('word') && o.pick.word) {
     const t = wordAt(o.lines.find((l) => l.line === o.pick.word!.line), o.pick.word.on)
-    if (t != null) out.push({ kind: 'word', text: o.pick.word.text, from: r(t), to: r(Math.min(o.seconds, t + 1.4)), spot: 'safe-upper' })
+    if (t != null) out.push({ kind: 'word', text: o.pick.word.text, from: r(t), to: r(Math.min(o.seconds, t + 1.4)), spot: clearAt(t, order[0]) })
   }
-  if (spec.uses.includes('highlight') && o.pick.highlight && hook) out.push({ kind: 'highlight', text: o.pick.highlight.text, from: r(hook.at + 0.1), to: r(Math.max(hook.at + 1.2, hook.end)), spot: 'safe-upper' })
+  if (spec.uses.includes('highlight') && o.pick.highlight && hook) out.push({ kind: 'highlight', text: o.pick.highlight.text, from: r(hook.at + 0.1), to: r(Math.max(hook.at + 1.2, hook.end)), spot: clearAt(hook.at + 0.1, order[0]) })
   if (spec.uses.includes('strike') && o.pick.strike && hook) {
     const t = wordAt(hook, 'instead') ?? hook.at + 0.6
-    out.push({ kind: 'strike', text: o.pick.strike.old, from: r(Math.max(hook.at, t - 1)), to: r(t), spot: 'safe-upper' })
-    out.push({ kind: 'word', text: o.pick.strike.now, from: r(t), to: r(Math.min(o.seconds, Math.max(t + 0.9, hook.end))), spot: 'safe-upper' })
+    const sp = clearAt(Math.max(hook.at, t - 1), order[0])
+    out.push({ kind: 'strike', text: o.pick.strike.old, from: r(Math.max(hook.at, t - 1)), to: r(t), spot: sp })
+    out.push({ kind: 'word', text: o.pick.strike.now, from: r(t), to: r(Math.min(o.seconds, Math.max(t + 0.9, hook.end))), spot: sp })
   }
   if (spec.uses.includes('circle')) {
     const w = o.windows.find((x) => !x.split && roleAt(x).some((k) => k === 'before' || k === 'application_close'))
-    if (w) out.push({ kind: 'circle', text: '', from: r(w.at + 0.2), to: r(Math.min(w.at + w.len, w.at + 1.6)), spot: 'center' })
+    // On the problem area itself when the catalog knows where it is.
+    const sub = w ? momentAt(w)?.boxes?.subject : undefined
+    if (w) out.push({ kind: 'circle', text: '', from: r(w.at + 0.2), to: r(Math.min(w.at + w.len, w.at + 1.6)), spot: 'center', ...(sub ? { xy: { x: r(sub[0] + sub[2] / 2), y: r(sub[1] + sub[3] / 2) } } : {}) })
   }
   if (spec.uses.includes('bar')) {
     const steps: Array<[string, string[]]> = [['BEFORE', ['before']], ['ONE APPLICATION', ['application_close', 'application_mirror']], ['AFTER', ['after']]]
     steps.forEach(([label, roles], k) => {
       const w = o.windows.find((x) => roleAt(x).some((y) => roles.includes(y)))
-      if (w) out.push({ kind: 'bar', text: label, step: k, from: r(w.at), to: r(Math.min(o.seconds, w.at + w.len)), spot: 'safe-upper' })
+      if (w) out.push({ kind: 'bar', text: label, step: k, from: r(w.at), to: r(Math.min(o.seconds, w.at + w.len)), spot: clearAt(w.at, order[0]) })
     })
   }
   if (o.offer && cta) {
@@ -104,9 +122,10 @@ export function planAccents(o: { look: string; lines: LineTime[]; windows: Windo
     if (spec.offer === 'counter' && pct) {
       // A rolling counter to the offer's percentage, then the offer itself.
       const n = 6
-      for (let k = 1; k <= n; k++) out.push({ kind: 'counter', text: `${Math.round((pct * k) / n)}%`, from: r(cta.at + (k - 1) * 0.12), to: r(cta.at + k * 0.12), spot: 'safe-upper' })
-      out.push({ kind: 'offer', text: o.offer, extra: 'highlight', from: r(cta.at + n * 0.12), to: r(o.seconds), spot: 'safe-upper' })
-    } else out.push({ kind: 'offer', text: o.offer, extra: spec.offer === 'counter' ? 'highlight' : spec.offer, from: r(cta.at), to: r(o.seconds), spot: 'safe-upper' })
+      const sp = clearAt(cta.at, order[0])
+      for (let k = 1; k <= n; k++) out.push({ kind: 'counter', text: `${Math.round((pct * k) / n)}%`, from: r(cta.at + (k - 1) * 0.12), to: r(cta.at + k * 0.12), spot: sp })
+      out.push({ kind: 'offer', text: o.offer, extra: 'highlight', from: r(cta.at + n * 0.12), to: r(o.seconds), spot: sp })
+    } else out.push({ kind: 'offer', text: o.offer, extra: spec.offer === 'counter' ? 'highlight' : spec.offer, from: r(cta.at), to: r(o.seconds), spot: clearAt(cta.at, order[0]) })
   }
   return out.filter((a) => a.to - a.from >= 0.1)
 }
