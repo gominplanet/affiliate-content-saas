@@ -114,7 +114,9 @@ async function joinedMatches() {
   if (!ok) return
   const { joinFiles, ffprobeInfo } = require('./join-takes')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-join-'))
-  const mk = (name, color, fps) => { const f = path.join(dir, name); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=1080x1920:r=${fps}:d=2`, '-f', 'lavfi', '-i', 'sine=f=440:d=2', '-vf', 'drawbox=x=100:y=300:w=240:h=240:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-y', f]); return f }
+  // Small frames, the fastest setting, one thread: the build machine runs this beside other checks
+  // (a heavy encode there can run the build out of memory). The geometry scales with the frame.
+  const mk = (name, color, fps) => { const f = path.join(dir, name); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=270x480:r=${fps}:d=2`, '-f', 'lavfi', '-i', 'sine=f=440:d=2', '-vf', 'drawbox=x=25:y=75:w=60:h=60:color=white:t=fill', '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '1', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-y', f]); return f }
   const px = (args, x, y, pre = '') => [...execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-vf', `${pre ? `${pre},` : ''}scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])]
   const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 24)
   try {
@@ -127,7 +129,7 @@ async function joinedMatches() {
       const fromStill = spots.map(([t, x, y]) => { const pf = E.partFrame(shape, t); return px(['-ss', String(pf.at), '-i', files[pf.i]], x, y, pf.pre) })
       // joinFiles removes the files it joins: it joins copies, so the stills can read the originals again.
       const copies = files.map((f) => { const c = f.replace(/\.mp4$/, '-copy.mp4'); fs.copyFileSync(f, c); return c })
-      const joined = await joinFiles({ files: copies, dir, name: `take-${fpsB}`, what: 'take' })
+      const joined = await joinFiles({ files: copies, dir, name: `take-${fpsB}`, what: 'take', threads: '1' })
       check(`the test takes go the way they are meant to (${label})`, joined.remade === (fpsB !== 30), joined.remade)
       const fromVideo = spots.map(([t, x, y]) => px(['-ss', String(t), '-i', joined.file], x, y))
       check(`a still from a take in two files is the joined video’s frame (${label}): the box, the colour, the file`, spots.every((_, k) => near(fromStill[k], fromVideo[k])), { fromStill, fromVideo })
