@@ -493,10 +493,7 @@ function buildEditGraph(opts) {
     }
     const put = (spec, input, name, timed) => {
       if (!spec) return
-      const pct = Math.min(0.9, Math.max(0.05, Number(spec.widthPct && spec.widthPct[f]) || (f === 'wide' ? 0.12 : 0.22)))
-      const w = even(W * pct)
-      const h = even(w * (spec.h > 0 && spec.w > 0 ? spec.h / spec.w : 1))
-      const { x, y } = spec.xy && Number.isFinite(Number(spec.xy.x)) && Number.isFinite(Number(spec.xy.y)) ? centreAt(spec.xy, W, H, w, h) : placeAt(spec.position, W, H, w, h)
+      const { w, h, x, y } = pictureBox(spec, W, H, f)
       const sized = `${name}${f}s`
       // A see-through stamp (Seb, 2026-10-30: "a 50% transparency stamp"):
       // the picture's own transparency kept, times the opacity asked for.
@@ -677,15 +674,112 @@ const LABEL_STYLES = {
  *  "just above and below the dividing line"): the two clips stacked, a thin
  *  white line between, each label beside the line. The ffmpeg arguments. Pure. */
 function splitShotArgs(o) {
+  const graph = splitGraph(o)
+  return ['-ss', String(o.top.from), '-i', o.top.file, '-ss', String(o.bottom.from), '-i', o.bottom.file, '-an', '-filter_complex', graph, '-map', '[v]', '-frames:v', String(o.frames),
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-x264-params', 'bframes=0:ref=1', '-threads', String(o.threads || '2'), '-y', o.out]
+}
+
+/** The split screen's filter graph, from inputs 0 and 1 to [out]: used by
+ *  the shot the render cuts and by the still checked before it, so both are
+ *  the same picture. Pure. */
+function splitGraph(o, out = 'v', tail = ',format=yuv420p') {
   const half = Math.round(o.h / 2)
   const chain = (i, hdr) => `[${i}:v]setpts=PTS-STARTPTS,fps=${FPS},scale=${o.w}:${half}:force_original_aspect_ratio=increase,crop=${o.w}:${half},setsar=1${hdr ? `,${hdr}` : ''}[v${i}]`
   // Each look's labels (Seb's Kerablend set: label tape, a sticker, hand written, neon).
   const ls = LABEL_STYLES[o.labelStyle] || LABEL_STYLES.punch
   const label = (t, y) => `drawtext=font='${ls.font}':text='${String(t).replace(/[^A-Za-z0-9 ]/g, '').slice(0, 24)}':fontsize=${Math.round(o.h / 30)}:fontcolor=${ls.color}${ls.box ? `:box=1:boxcolor=${ls.box}:boxborderw=18` : ':borderw=5:bordercolor=black@0.85'}:x=(w-text_w)/2:y=${y}`
   const [top, bottom] = o.labels || ['BEFORE', 'AFTER']
-  const graph = `${chain(0, o.top.hdr)};${chain(1, o.bottom.hdr)};[v0][v1]vstack=inputs=2,drawbox=x=0:y=${half - 3}:w=iw:h=6:color=white@0.9:t=fill,${label(top, `${half}-text_h-44`)},${label(bottom, `${half}+44`)},format=yuv420p[v]`
-  return ['-ss', String(o.top.from), '-i', o.top.file, '-ss', String(o.bottom.from), '-i', o.bottom.file, '-an', '-filter_complex', graph, '-map', '[v]', '-frames:v', String(o.frames),
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-x264-params', 'bframes=0:ref=1', '-threads', String(o.threads || '2'), '-y', o.out]
+  return `${chain(0, o.top && o.top.hdr)};${chain(1, o.bottom && o.bottom.hdr)};[v0][v1]vstack=inputs=2,drawbox=x=0:y=${half - 3}:w=iw:h=6:color=white@0.9:t=fill,${label(top, `${half}-text_h-44`)},${label(bottom, `${half}+44`)}${tail}[${out}]`
+}
+
+/** Where a picture sits on a W x H frame and how big: the render's own sizing
+ *  (buildEditGraph), shared with the stills so a still shows the title where
+ *  the video will. Pure. */
+function pictureBox(spec, W, H, f = 'vertical') {
+  const pct = Math.min(0.9, Math.max(0.05, Number(spec.widthPct && spec.widthPct[f]) || (f === 'wide' ? 0.12 : 0.22)))
+  const w = even(W * pct)
+  const h = even(w * (spec.h > 0 && spec.w > 0 ? spec.h / spec.w : 1))
+  const { x, y } = spec.xy && Number.isFinite(Number(spec.xy.x)) && Number.isFinite(Number(spec.xy.y)) ? centreAt(spec.xy, W, H, w, h) : placeAt(spec.position, W, H, w, h)
+  return { w, h, x, y }
+}
+
+/** Whether a picture is on screen at t: a timed one between its times, an
+ *  untimed one the whole video (buildEditGraph's enable). Pure. */
+function shownAt(spec, t) {
+  const a = Number(spec && spec.startSec), b = Number(spec && spec.endSec)
+  return !(Number.isFinite(a) && Number.isFinite(b)) || (t >= r3(a) && t <= r3(b))
+}
+
+/** The push-in at t, as zoomExpr draws it. Pure. */
+function zoomAt(zooms, t) {
+  const on = Math.round(t * FPS) / FPS
+  return 1 + ZOOM_IN * (zooms || []).reduce((n, [a, b]) => n + (on >= a && on <= b ? Math.min(1, (on - a) / 1.5) * Math.min(1, (b - on) / 0.35) : 0), 0)
+}
+
+/** THE STILLS BEFORE THE RENDER (Seb's method, step 8: "Make a still at
+ *  every title and at the CTA, and look at them"): where each still's picture
+ *  comes from, frame exact, the way the render lays it. A voiceover: the shot
+ *  covering that frame (voiceoverPlanned, slowed shots included). A talking
+ *  video: the B-roll insert covering it, else the take at its source time.
+ *  Seconds. Pure. */
+function stillSources(o) {
+  return (o.times || []).map((t) => {
+    const tf = Math.round(Number(t) * FPS)
+    if (Array.isArray(o.shots) && o.shots.length) {
+      let start = 0
+      for (const [i, sh] of o.shots.entries()) {
+        if (tf < start + sh.frames || i === o.shots.length - 1) {
+          const off = Math.max(0, Math.min(sh.frames - 1, tf - start))
+          return { t, kind: 'clip', clip: sh.clip, from: r3((sh.from + off * (sh.speed || 1)) / FPS), ...(sh.split ? { split: { clip: sh.split.clip, from: r3((sh.split.from + off) / FPS) } } : {}) }
+        }
+        start += sh.frames
+      }
+    }
+    const ins = (o.inserts || []).find((x) => t >= x.at && t < x.at + x.len)
+    if (ins) return { t, kind: 'broll', from: r3(ins.from + (t - ins.at)) }
+    let acc = 0
+    const segs = o.snapped || []
+    for (const [i, s] of segs.entries()) {
+      const n = s.kb - s.ka
+      if (tf < acc + n || i === segs.length - 1) return { t, kind: 'main', from: r3((s.ka + Math.max(0, Math.min(n - 1, tf - acc))) / FPS) }
+      acc += n
+    }
+    return { t, kind: 'main', from: 0 }
+  })
+}
+
+/** One still as the render draws it, from input 0 (and 1 for a split
+ *  screen) then each picture shown at that moment: the picture at the frame
+ *  size, the push-in, the grade, the pictures, the logo and the title in the
+ *  render's order, the captions on top at that moment. To [s]. Pure. */
+function stillGraph(o) {
+  const W = o.W || 1080, H = o.H || 1920
+  const g = []
+  const hdr = o.hdr || []
+  if (o.split) g.push(splitGraph({ w: W, h: H, top: { hdr: hdr[0] }, bottom: { hdr: hdr[1] }, labels: o.split.labels, labelStyle: o.split.labelStyle }, 'p0', ''))
+  else g.push(`[0:v]setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1${hdr[0] ? `,${hdr[0]}` : ''}[p0]`)
+  let cur = 'p0'
+  const z = Number(o.zoom) > 1.001 ? Math.round(Number(o.zoom) * 10000) / 10000 : 0
+  if (z) { g.push(`[${cur}]crop=iw/${z}:ih/${z}:(iw-iw/${z})/2:(ih-ih/${z})/2,scale=${W}:${H}[pz]`); cur = 'pz' }
+  const look = o.grade && GRADES[o.grade] ? GRADES[o.grade] : o.color ? 'eq=contrast=1.06:saturation=1.18:brightness=0.01' : ''
+  if (look) { g.push(`[${cur}]${look}[pg]`); cur = 'pg' }
+  for (const [i, p] of (o.overlays || []).entries()) {
+    const op = Number(p.opacity)
+    const fade = Number.isFinite(op) && op > 0 && op < 1 ? `,format=rgba,colorchannelmixer=aa=${Math.round(op * 100) / 100}` : ''
+    g.push(`[${p.input}:v]scale=${p.w}:${p.h}${fade}[o${i}]`)
+    g.push(`[${cur}][o${i}]overlay=${p.x}:${p.y}[c${i}]`)
+    cur = `c${i}`
+  }
+  if (o.ass) { g.push(`[${cur}]setpts=PTS-STARTPTS+${r3(Number(o.t) || 0)}/TB,ass=${o.ass}[cs]`); cur = 'cs' }
+  g.push(`[${cur}]format=rgb24[s]`)
+  return g.join(';')
+}
+
+/** The stills as one sheet, the centred 4:5 area drawn on each, like the QA
+ *  sheet of the finished video (qaSheetArgs). Pure. */
+function stillsSheetArgs(pattern, n, out) {
+  const cols = Math.min(4, Math.max(1, n)), rows = Math.ceil(Math.max(1, n) / cols)
+  return ['-framerate', '1', '-i', pattern, '-vf', `drawbox=x=0:y=285:w=1080:h=1350:color=yellow@0.9:t=8,scale=360:-2,tile=${cols}x${rows}:padding=8:color=white`, '-frames:v', '1', '-q:v', '4', '-y', out]
 }
 
 /** THE QA SHEET (Seb's method, steps 8 and 10: "Make a still at every title
@@ -719,4 +813,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, splitShotArgs, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

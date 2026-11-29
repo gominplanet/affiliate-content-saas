@@ -88,6 +88,37 @@ export function nextFix(had: MakeFix | undefined, problems: string[]): { fix: Ma
   return { fix: { ...(had ?? {}), ...f, remade: true, rounds: done + 1 }, added: [...added] }
 }
 
+/** ONE ROUND OF STILLS BEFORE THE RENDER (Seb's method, step 8: "Make a
+ *  still at every title and at the CTA, and look at them"): the sheet the
+ *  video server made from the render's own pieces, what the viewer saw on it,
+ *  and what MVP fixed before the next round. */
+export interface StillRound { round: number; made: boolean; sheet?: string; at?: number[]; missed?: number[]; pass?: boolean | null; problems?: string[]; fixed?: Array<'offerBig' | 'lower' | 'smaller'>; why?: string }
+/** How long the stills may take before the render, all rounds together, and
+ *  the most one round (the sheet, then the look at it) is given: a look is
+ *  only started when a whole round still fits, so the make line keeps time
+ *  for the reads waiting behind it. */
+export const STILLS_BUDGET_MS = 120_000
+export const STILL_ROUND_MS = 60_000
+const FIX_WORDS = { offerBig: 'the offer bolder', lower: 'the titles lower', smaller: 'the titles smaller' } as const
+
+/** The stills before the render, in words: each look, what it found, what
+ *  was fixed. A round that could not be made or looked at says so, never
+ *  reads as a pass. Pure. */
+export function stillsWords(rounds: StillRound[] | undefined): string {
+  if (!rounds?.length) return ''
+  const first = rounds[0]
+  if (!first.made) return ` The stills could not be made before the render (${first.why || 'no sheet came back'}), so they were checked on the finished video instead.`
+  const says = rounds.map((r) => {
+    if (!r.made) return `look ${r.round}: not made (${r.why || 'no sheet came back'})`
+    const gap = r.missed?.length ? `, ${r.missed.length} ${r.missed.length === 1 ? 'still' : 'stills'} could not be made` : ''
+    if (r.pass === true) return `look ${r.round}: it works${gap}`
+    if (r.pass == null) return `look ${r.round}: MVP could not look at it${gap}`
+    return `look ${r.round}: ${(r.problems ?? []).join('; ') || 'it does not work yet'}${gap}, ${r.fixed?.length ? `fixed (${r.fixed.map((k) => FIX_WORDS[k]).join(', ')})` : 'nothing a make can fix'}`
+  })
+  const looked = rounds.filter((r) => r.made).length
+  return ` Stills checked before the render, ${looked} ${looked === 1 ? 'look' : 'looks'}: ${says.join('. ')}.`
+}
+
 /** The viewer check in words. Pure. */
 export function viewerWords(v: { pass: boolean; problems: string[] } | null): string {
   if (!v) return ' MVP could not watch it as a viewer this time.'

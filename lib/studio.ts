@@ -25,6 +25,8 @@ export interface StudioEdit {
     role?: 'clip' | 'combo' | null; part?: string | null; parts?: string[] | null
     /** A shoot sheet variation: its QA sheet of stills and the viewer check (lib/studio-learned). */
     variation?: boolean; qaSheet?: string | null; viewer?: { pass: boolean; problems: string[] } | null
+    /** The stills checked before the render, one per look (lib/studio-learned StillRound). */
+    stills?: Array<{ round: number; sheet: string | null; pass: boolean | null; made: boolean; fixed: string[] }>
   } | null
   /** What went on it, as the video server reported (lib/studio-render). */
   placed?: { music?: MusicPlaced | null } | null

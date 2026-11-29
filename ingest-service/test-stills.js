@@ -1,0 +1,85 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// THE STILLS BEFORE THE RENDER (Seb, 2026-11-29: "Check the stills before,
+// like my local editor does"). Each still is the frame the render will show
+// at that moment: the right shot at the right source time (slowed shots and
+// split screens included), every title sized and placed by the render's own
+// sizing, the push-in and the grade, the captions on top. Made with ffmpeg
+// here, so the picture is checked, not only the arguments.
+
+const { execFileSync, spawnSync } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const E = require('./edit-filters')
+
+const fails = []
+const check = (name, ok, detail) => { if (!ok) fails.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
+
+// ── Where each still's picture comes from ────────────────────────────────────
+const shots = [{ clip: 0, from: 0, frames: 90 }, { clip: 1, from: 30, frames: 60, speed: 0.9 }, { clip: 0, from: 150, frames: 60, split: { clip: 1, from: 200 } }]
+const vs = E.stillSources({ times: [1, 4, 6.5, 99], shots })
+check('a voiceover still is the shot covering that frame, at its source time', vs[0].kind === 'clip' && vs[0].clip === 0 && vs[0].from === 1, vs[0])
+check('a slowed shot is read at its slowed source time', vs[1].clip === 1 && vs[1].from === 1.9, vs[1])
+check('a split screen still reads both clips at the same moment', vs[2].clip === 0 && vs[2].from === 6.5 && vs[2].split && vs[2].split.clip === 1 && vs[2].split.from === 8.167, vs[2])
+check('a moment past the end holds the last frame, never black', vs[3].clip === 0 && vs[3].from === 6.967, vs[3])
+const snapped = E.snapSegments([[0, 2], [4, 6]])
+const ts = E.stillSources({ times: [0.5, 1.5, 3], snapped, inserts: [{ at: 1, len: 1, from: 5 }] })
+check('a talking still is the take at its source time, across the cuts', ts[0].kind === 'main' && ts[0].from === 0.5 && ts[2].kind === 'main' && ts[2].from === 5, ts)
+check('a talking still under a B-roll insert is the insert', ts[1].kind === 'broll' && ts[1].from === 5.5, ts[1])
+
+// ── The render's own sizing and timing ───────────────────────────────────────
+const spec = { input: 1, w: 400, h: 100, widthPct: { wide: 0.3, vertical: 0.5 }, position: 'safe-upper', startSec: 1, endSec: 3 }
+const box = E.pictureBox(spec, 1080, 1920, 'vertical')
+const g = E.buildEditGraph({ segments: [[0, 5]], srcW: 1080, srcH: 1920, hasAudio: true, formats: ['vertical'], pictures: [spec] }).graph
+check('a still places a title exactly where the render does', box.w === 540 && box.h === 136 && g.includes(`scale=${box.w}:${box.h}[pc0verticals]`) && g.includes(`overlay=${box.x}:${box.y}:enable='between(t,1,3)'`), { box, g: g.split(';\n').filter((x) => /pc0/.test(x)) })
+const pointed = E.pictureBox({ ...spec, xy: { x: 0.4, y: 0.6 } }, 1080, 1920)
+check('a picture with a point is centred on it, as in the render', pointed.x === Math.round(0.4 * 1080 - 270) && pointed.y === Math.round(0.6 * 1920 - 68), pointed)
+check('a timed picture is on screen between its times, an untimed one always', E.shownAt(spec, 1) && E.shownAt(spec, 3) && !E.shownAt(spec, 3.2) && E.shownAt({ url: 'x' }, 99))
+check('the push-in at a moment is the one the render draws', Math.abs(E.zoomAt([[2, 6]], 3.5) - (1 + E.ZOOM_IN)) < 1e-9 && E.zoomAt([[2, 6]], 1) === 1 && Math.abs(E.zoomAt([[2, 6]], 2.9) - (1 + E.ZOOM_IN * 0.6)) < 1e-9)
+check('the split screen still and the cut shot share one graph', E.splitShotArgs({ top: { file: 'a', from: 0 }, bottom: { file: 'b', from: 0 }, frames: 1, w: 1080, h: 1920, out: 'o' }).includes(E.splitGraph({ w: 1080, h: 1920, top: {}, bottom: {} })))
+const sg = E.stillGraph({ grade: 'punch', zoom: 1.06, overlays: [{ input: 1, w: 540, h: 136, x: 270, y: 509 }], ass: '/tmp/c.ass', t: 2.4 })
+check('a still: the picture, the push-in, the grade, the titles, the captions on top, in the render’s order', /\[0:v\]setpts=PTS-STARTPTS,scale=1080:1920/.test(sg) && sg.indexOf('crop=iw/1.06') < sg.indexOf(E.GRADES.punch) && sg.indexOf(E.GRADES.punch) < sg.indexOf('overlay=270:509') && sg.indexOf('overlay=270:509') < sg.indexOf('ass=/tmp/c.ass') && /setpts=PTS-STARTPTS\+2\.4\/TB,ass=/.test(sg), sg)
+check('a still with nothing on it is just the picture', !/overlay|ass=|crop=iw/.test(E.stillGraph({})))
+check('the sheet draws the 4:5 area on each still and tiles them', E.stillsSheetArgs('s%02d.png', 5, 'o.jpg').join(' ').includes('drawbox=x=0:y=285:w=1080:h=1350:color=yellow@0.9:t=8,scale=360:-2,tile=4x2'))
+
+// ── Made with ffmpeg ─────────────────────────────────────────────────────────
+const SV = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')
+check('the video server makes the stills from the render’s own pieces', /app\.post\('\/stills'/.test(SV) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)[^\n]*\n[^\n]*\n\s*sources = stillSources\(\{ times, shots \}\)/.test(SV) && /pictureBox\(p, 1080, 1920, 'vertical'\)/.test(SV) && /buildAss\(body\.words, \{ style: typeof body\.captionStyle/.test(SV))
+check('the stills read only their frames, seeked, never the whole clip', /inputs\.push\('-ss', String\(Math\.max\(0, at\)\), \.\.\.authArgs\(f\.auth\), '-i', f\.url\)/.test(SV) && !/\/stills[\s\S]{0,4000}downloadLarge\(/.test(SV.slice(SV.indexOf("app.post('/stills'"), SV.indexOf("app.post('/cut-audio'"))))
+check('a still that could not be made is said, not passed', /missed\.push\(s\.t\)/.test(SV) && /No still could be made from these clips/.test(SV))
+
+const ok = spawnSync('ffmpeg', ['-hide_banner', '-version']).status === 0
+if (ok) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-test-'))
+  try {
+    const a = path.join(dir, 'a.mp4'), b = path.join(dir, 'b.mp4'), red = path.join(dir, 'red.png'), ass = path.join(dir, 'c.ass')
+    // A: blue for 2 s then green; B: grey.
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=1080x1920:r=30:d=2', '-f', 'lavfi', '-i', 'color=c=green:s=1080x1920:r=30:d=2', '-filter_complex', '[0:v][1:v]concat=n=2:v=1[v]', '-map', '[v]', '-pix_fmt', 'yuv420p', '-y', a])
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=1080x1920:r=30:d=3', '-pix_fmt', 'yuv420p', '-y', b])
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=400x100', '-frames:v', '1', '-y', red])
+    fs.writeFileSync(ass, require('./render-filters').buildAss([{ start: 0, end: 5, text: 'Chances' }], {}))
+    const at = (file, x, y) => [...execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `crop=1:1:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])]
+    const still = (args, out) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-map', '[s]', '-frames:v', '1', '-y', out])
+    const s1 = path.join(dir, 'still00.png')
+    still(['-ss', '2.5', '-i', a, '-i', red, '-filter_complex', E.stillGraph({ overlays: [{ input: 1, ...box }], ass, t: 1.2 })], s1)
+    const p = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', s1])).streams[0]
+    check('a still is 1080x1920', p.width === 1080 && p.height === 1920, p)
+    const bg = at(s1, 1000, 1000), tt = at(s1, box.x + 20, box.y + 20)
+    check('the still shows the frame at that moment (green, after the cut)', bg[1] > 100 && bg[2] < 60, bg)
+    check('the title is drawn where the render puts it', tt[0] > 200 && tt[1] < 60 && tt[2] < 60, tt)
+    const s2 = path.join(dir, 'still01.png')
+    still(['-ss', '0.5', '-i', a, '-ss', '0.5', '-i', b, '-filter_complex', E.stillGraph({ split: { labelStyle: 'bright' } })], s2)
+    const top = at(s2, 540, 300), bot = at(s2, 540, 1600)
+    check('a split screen still: one clip above, the other below', top[2] > 150 && top[0] < 60 && Math.abs(bot[0] - bot[2]) < 20 && bot[0] > 80, [top, bot])
+    const sheet = path.join(dir, 'sheet.jpg')
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...E.stillsSheetArgs(path.join(dir, 'still%02d.png'), 2, sheet)])
+    const sp = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', sheet])).streams[0]
+    check('the two stills tiled into one sheet', sp.width >= 720 && sp.width < 760 && sp.height >= 640, sp)
+  } catch (e) {
+    fails.push(`ffmpeg run: ${String(e && e.message).slice(0, 400)}`)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+} else console.log('test-stills: ffmpeg not here, the picture checks were skipped')
+
+if (fails.length) { console.error(`test-stills: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
+console.log('test-stills: each still is the frame the render will show, titles where the render puts them, captions on top')

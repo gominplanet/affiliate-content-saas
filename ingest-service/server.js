@@ -1304,7 +1304,7 @@ app.post('/dub', async (req, res) => {
 // pass (edit-filters.js): wide for Amazon and YouTube, vertical for TRYBE and
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
-const { splitShotArgs, musicTempo, qaSheetArgs, flashScan } = require('./edit-filters')
+const { splitShotArgs, musicTempo, qaSheetArgs, flashScan, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, cleanZooms } = require('./edit-filters')
 const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
@@ -1953,6 +1953,105 @@ app.post('/assemble-edit', async (req, res) => {
 // part comes back as its own sound file in the creator's folder, named
 // source-edit- like any take, so the raw clean-up removes it in time.
 //   body: { url, auth?, userId, cuts: [{ id, start, end }] }  ->  { duration, cuts: [{ id, url, seconds, bytes }] }
+// THE STILLS BEFORE THE RENDER (Seb's method, step 8: "Make a still at every
+// title and at the CTA, and look at them. It took three rounds of stills to
+// get right"). Each still is the frame the render will show at that moment,
+// made from the same pieces the same way (stillSources, stillGraph): the shot
+// of the plan, the grade, every title on screen then, the captions. Only the
+// frames are read from the clips (seeked, not downloaded), so a round takes
+// seconds, not a render. Returns the sheet of them, the 4:5 area drawn.
+app.post('/stills', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const body = req.body || {}
+  const userId = String(body.userId || '').trim() || 'ingest'
+  const times = (Array.isArray(body.times) ? body.times : []).map(Number).filter((t) => Number.isFinite(t) && t >= 0).slice(0, 8)
+  if (!times.length) return res.status(400).json({ error: 'no moments' })
+  const duration = Number(body.duration)
+  const snapped = snapSegments(body.segments, Number.isFinite(duration) && duration > 0 ? duration : undefined)
+  if (!snapped) return res.status(400).json({ error: 'nothing to keep' })
+  const seconds = editSeconds(snapped)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-'))
+  try {
+    const tone = await canToneMap()
+    const vo = body.voiceover && typeof body.voiceover === 'object' ? body.voiceover : null
+    let clips = [], main = null, broll = null, sources
+    if (vo) {
+      const parts = takeParts(vo.clips)
+      if (!parts) return res.status(400).json({ error: 'no clips' })
+      for (const p of parts) await assertPublicHttpUrl(p.url)
+      const infos = await Promise.all(parts.map((p) => ffprobeInfo(p.url, p.auth)))
+      clips = parts.map((p, i) => ({ ...p, info: infos[i] }))
+      const usable = clips.map((c) => (c.info && c.info.w && c.info.duration ? Math.max(0, Math.floor(c.info.duration * EDIT_FPS) - 2) : 0))
+      const frames = snapped.reduce((n, s) => n + (s.kb - s.ka), 0)
+      const plan = Array.isArray(vo.plan) ? vo.plan.slice(0, 200) : []
+      const shots = plan.length ? voiceoverPlanned(frames, usable, plan, outputJoins(snapped)) : voiceoverShots(frames, usable, outputJoins(snapped))
+      if (!shots) return res.status(422).json({ error: 'None of the B-roll clips could be read.' })
+      sources = stillSources({ times, shots })
+    } else {
+      const mp = takeParts(null, String(body.mainUrl || '').trim(), body.mainAuth)
+      if (!mp) return res.status(422).json({ error: 'Stills are made from one take on camera; this one is in several files.' })
+      await assertPublicHttpUrl(mp[0].url)
+      main = { ...mp[0], info: await ffprobeInfo(mp[0].url, mp[0].auth) }
+      if (!main.info || !main.info.w) return res.status(422).json({ error: 'The take could not be read.' })
+      if (main.info.w > main.info.h) return res.status(422).json({ error: 'A sideways take is checked on the finished video instead.' })
+      const bp = takeParts(null, String(body.brollUrl || '').trim(), body.brollAuth)
+      if (bp) { await assertPublicHttpUrl(bp[0].url); broll = { ...bp[0], info: await ffprobeInfo(bp[0].url, bp[0].auth) } }
+      const inserts = broll && broll.info && broll.info.duration ? cleanInserts(body.inserts, seconds, broll.info.duration) : []
+      sources = stillSources({ times, snapped, inserts })
+    }
+    // The pictures in the render's order: the creator's, then the logo, then the title.
+    const specs = [...(Array.isArray(body.pictures) ? body.pictures : []).slice(0, EDIT_MAX_PICTURES), body.logo, body.title].filter((p) => p && /^https:\/\//i.test(String(p.url || '')) && times.some((t) => shownAt(p, t)))
+    const pics = []
+    for (const [i, p] of specs.entries()) {
+      const file = path.join(dir, `pic${i}.png`)
+      try {
+        await assertPublicHttpUrl(p.url)
+        await downloadToFile(p.url, file)
+        const wh = await ffprobeWH(file)
+        pics.push({ ...p, file, w: wh ? wh.w : 1, h: wh ? wh.h : 1 })
+      } catch { /* a picture that will not load is left off the still, and said */ }
+    }
+    let ass = null
+    if (Array.isArray(body.words) && body.words.length) {
+      ass = path.join(dir, 'captions.ass')
+      fs.writeFileSync(ass, buildAss(body.words, { style: typeof body.captionStyle === 'string' ? body.captionStyle : undefined, brandColor: typeof body.captionColor === 'string' ? body.captionColor : undefined }))
+    }
+    const zooms = cleanZooms(body.zooms, seconds)
+    const made = [], missed = []
+    for (const s of sources) {
+      const inputs = [], hdr = []
+      let split = null
+      const from = (f, at) => { inputs.push('-ss', String(Math.max(0, at)), ...authArgs(f.auth), '-i', f.url); hdr.push(tone ? hdrChain(f.info && f.info.transfer) : null) }
+      if (s.kind === 'clip') {
+        if (!clips[s.clip]) { missed.push(s.t); continue }
+        from(clips[s.clip], s.from)
+        if (s.split && clips[s.split.clip]) { from(clips[s.split.clip], s.split.from); split = { labels: Array.isArray(vo.splitLabels) ? vo.splitLabels : undefined, labelStyle: typeof vo.labelStyle === 'string' ? vo.labelStyle : undefined } }
+      } else if (s.kind === 'broll' && broll) from(broll, s.from)
+      else from(main, s.from)
+      const n = split ? 2 : 1
+      const on = pics.filter((p) => shownAt(p, s.t))
+      for (const p of on) inputs.push('-i', p.file)
+      const graph = stillGraph({ split, hdr, grade: typeof body.grade === 'string' ? body.grade : undefined, color: body.color === true, zoom: zoomAt(zooms, s.t), overlays: on.map((p, i) => ({ input: n + i, opacity: p.opacity, ...pictureBox(p, 1080, 1920, 'vertical') })), ass, t: s.t })
+      const out = path.join(dir, `still${String(made.length).padStart(2, '0')}.png`)
+      try {
+        await runFfmpeg([...inputs, '-filter_complex', graph, '-map', '[s]', '-frames:v', '1', '-y', out], 60_000, 'a still')
+        if (fs.existsSync(out)) made.push(s.t); else missed.push(s.t)
+      } catch { missed.push(s.t) }
+    }
+    if (!made.length) return res.status(502).json({ error: 'No still could be made from these clips.', missed })
+    const sheet = path.join(dir, 'stills.jpg')
+    await runFfmpeg(stillsSheetArgs(path.join(dir, 'still%02d.png'), made.length, sheet), 60_000, 'the stills sheet')
+    const key = `${userId}/edit-stills-${Date.now()}.jpg`
+    await uploadToSupabase(key, sheet, 'image/jpeg')
+    return res.json({ sheet: publicUrl(key), at: made, missed, pictures: { asked: specs.length, drawn: pics.length } })
+  } catch (e) {
+    console.error('[stills] failed', e && e.message)
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
 app.post('/cut-audio', async (req, res) => {
   if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
   const url = String(req.body?.url || '').trim()

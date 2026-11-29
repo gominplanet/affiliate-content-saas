@@ -59,7 +59,7 @@ check('the circle is drawn on the problem area itself', !!circle?.xy && Math.abs
 check('the video server centres a picture on a point, kept inside the frame', JSON.stringify(EF.centreAt({ x: 0.5, y: 0.5 }, 1080, 1920, 200, 100)) === '{"x":440,"y":910}' && JSON.stringify(EF.centreAt({ x: 0, y: 1 }, 1080, 1920, 200, 100)) === '{"x":0,"y":1820}')
 const EFS = read('ingest-service/edit-filters.js'), SRV = read('lib/review-edit-server.ts')
 check('a picture with a point is placed on it, else by its spot name', /spec\.xy && Number\.isFinite\(Number\(spec\.xy\.x\)\)[^\n]*centreAt\(spec\.xy, W, H, w, h\) : placeAt\(spec\.position/.test(EFS))
-check('the accents are sent with their point and the viewer check’s fixes', /\.\.\.\(a\.xy \? \{ xy: a\.xy \} : \{\}\)/.test(SRV) && /drawAccent\(a, look, \{ big: !!jn\.fix\?\.offerBig, small: !!jn\.fix\?\.smaller \}\)/.test(SRV) && /lower: !!jn\.fix\?\.lower/.test(SRV) && /talking: !!jn\.talking/.test(SRV))
+check('the accents are sent with their point and the viewer check’s fixes', /\.\.\.\(a\.xy \? \{ xy: a\.xy \} : \{\}\)/.test(SRV) && /drawAccent\(a, look, \{ big: !!fix\?\.offerBig, small: !!fix\?\.smaller \}\)/.test(SRV) && /lower: !!fix\?\.lower/.test(SRV) && /let fix: MakeFix \| undefined = jn\?\.fix/.test(SRV) && /talking: !!jn\.talking/.test(SRV))
 
 // ── Slowed to fill its line, never below 0.8x ─────────────────────────────────
 const two = [mk(1, 4, [{ id: 'R1.1', in: 0, out: 2.6, what: 'box on the counter', roles: ['beauty'], steady: 'yes' }]), mk(2, 8, [{ id: 'R2.1', in: 0, out: 3.2, what: 'tapping', roles: ['application_close'], steady: 'yes' }, { id: 'R2.2', in: 3.2, out: 6, what: 'after', roles: ['after'], steady: 'yes' }])]

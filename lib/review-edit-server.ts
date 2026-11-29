@@ -37,7 +37,7 @@ import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
 import { planRoleShots } from '@/lib/variation-ai'
-import { readRules, rulesText, rulesKey, viewerWords, nextFix, LOOK_ROUNDS, type MakeFix } from '@/lib/studio-learned'
+import { readRules, rulesText, rulesKey, viewerWords, nextFix, stillsWords, LOOK_ROUNDS, STILLS_BUDGET_MS, STILL_ROUND_MS, type MakeFix, type StillRound } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
 import { planAccents, type AccentPick } from '@/lib/accents'
 import { pickAccents } from '@/lib/accents-ai'
@@ -135,7 +135,9 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
   /** What is still open on it: a claim kept, a take not heard, the offer unchecked. */
   open?: string[]
   /** What a failed viewer check changed for the one make again (lib/studio-learned fixFor). */
-  fix?: MakeFix }
+  fix?: MakeFix
+  /** The stills checked before the render, one entry per look (lib/studio-learned). */
+  stills?: StillRound[] }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -749,35 +751,94 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   // THE CTA FRAME (lib/variation): the sheet's offer from the CTA to the end,
   // above the product inside the 4:5 area, and an end cue that names the brand.
   const jn = row.info?.joined
-  if (jn && jn.k != null) {
-    const look = lookFor(jn.k)
+  const look = jn && jn.k != null ? lookFor(jn.k) : null
+  /** The CTA frame and this look's accents, drawn with the fixes asked for. */
+  const framePics = async (fix: MakeFix | undefined): Promise<typeof calloutPics> => {
+    const out: typeof calloutPics = []
+    if (!jn || !look) return out
     const ctaAt = jn.lineTimes?.find((l) => l.kind === 'cta')?.at ?? null
     const times = ctaTimes({ ctaAt, seconds: spec.seconds })
     const cl = { ...settings.calloutLook, look: look.titleLook, color: look.titleColor }
     const offerText = (jn.offer || '').trim()
     // THE ACCENTS OF THIS LOOK (lib/accents): titles only at the punch moments,
     // the offer in the look's own way. A talking video's shapes stay off the face.
-    const accents = planAccents({ look: look.id, lines: jn.lineTimes ?? [], windows: jn.talking ? [] : jn.windows ?? [], clips: jn.catalog ?? [], pick: jn.accentPick ?? {}, offer: offerText, seconds: spec.seconds, talking: !!jn.talking, lower: !!jn.fix?.lower })
+    const accents = planAccents({ look: look.id, lines: jn.lineTimes ?? [], windows: jn.talking ? [] : jn.windows ?? [], clips: jn.catalog ?? [], pick: jn.accentPick ?? {}, offer: offerText, seconds: spec.seconds, talking: !!jn.talking, lower: !!fix?.lower })
     let offerDrawn = false
     for (const [k, a] of accents.entries()) {
-      const d = await drawAccent(a, look, { big: !!jn.fix?.offerBig, small: !!jn.fix?.smaller })
+      const d = await drawAccent(a, look, { big: !!fix?.offerBig, small: !!fix?.smaller })
       if (!d) continue
       const path = `${row.user_id}/edit-accent-${row.id}-${k}.png`
       const { error: upErr } = await db.storage.from(EDIT_BUCKET).upload(path, d.png, { contentType: 'image/png', upsert: true })
       if (upErr) continue
       const share = Math.min(0.9, Math.max(0.12, (d.width / 1920) * 1.5))
-      calloutPics.push({ url: `${db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`, position: a.spot, widthPct: { wide: share / 1.5, vertical: share }, opacity: 1, startSec: a.from, endSec: a.to, ...(a.xy ? { xy: a.xy } : {}) })
+      out.push({ url: `${db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`, position: a.spot, widthPct: { wide: share / 1.5, vertical: share }, opacity: 1, startSec: a.from, endSec: a.to, ...(a.xy ? { xy: a.xy } : {}) })
       if (a.kind === 'offer') offerDrawn = true
     }
     if (offerText && times.offer && !offerDrawn) {
-      const img = await calloutImage(db, row, offerText, 90, { ...cl, size: 'large' }, 'safe-upper')
-      if (img) calloutPics.push({ url: img.url, position: 'safe-upper', widthPct: img.widthPct, opacity: 1, startSec: times.offer.from, endSec: times.offer.to })
+      const img = await calloutImage(db, row, offerText, 90, { ...cl, size: 'large', ...(fix?.offerBig ? { look: 'highlight' as const, color: 'yellow' as const } : {}) }, fix?.lower ? 'safe-lower' : 'safe-upper')
+      if (img) out.push({ url: img.url, position: fix?.lower ? 'safe-lower' : 'safe-upper', widthPct: img.widthPct, opacity: 1, startSec: times.offer.from, endSec: times.offer.to })
     }
     if (jn.brand) {
-      const img = await calloutImage(db, row, endCue(jn.brand), 91, { ...cl, size: 'medium' }, 'safe-lower')
-      if (img) calloutPics.push({ url: img.url, position: 'safe-lower', widthPct: img.widthPct, opacity: 1, startSec: times.cue.from, endSec: times.cue.to })
+      const img = await calloutImage(db, row, endCue(jn.brand), 91, { ...cl, size: fix?.smaller ? 'small' : 'medium' }, 'safe-lower')
+      if (img) out.push({ url: img.url, position: 'safe-lower', widthPct: img.widthPct, opacity: 1, startSec: times.cue.from, endSec: times.cue.to })
+    }
+    return out
+  }
+  let fix: MakeFix | undefined = jn?.fix
+  let frame = await framePics(fix)
+  // What the render lays over the picture, shared by the stills so they show the same.
+  const logoSpec = spec.logo ? {
+    url: spec.logo.url, position: spec.logo.position, widthPct: LOGO_WIDTH[spec.logo.size], opacity: spec.logo.opacity,
+    // The first or the last seconds; on the whole video it has no timing.
+    ...(spec.logo.when === 'start' ? { startSec: 0, endSec: Math.min(spec.seconds, spec.logo.seconds) }
+      : spec.logo.when === 'end' ? { startSec: Math.max(0, spec.seconds - spec.logo.seconds), endSec: spec.seconds + 1 } : {}),
+  } : undefined
+  const titleSpec = title ? { url: title.url, position: settings.title.position, startSec: settings.title.seconds === 0 ? 0 : 0.3, endSec: titleTo, widthPct: title.widthPct } : undefined
+  const ownPictures = shown.map((p) => {
+    const pic = settings.pictures[p.k]
+    // On for the whole video: no timing, so it is there from the first frame to the last.
+    return { url: p.url, position: pic.position, widthPct: PICTURE_WIDTH[pic.size], opacity: pic.opacity, ...(pic.when === 'whole' ? {} : { startSec: p.from, endSec: p.to }) }
+  })
+  const voPlan = voiceover && src.broll ? voicePlan(row, words, spec) : null
+  const brollNow = !voiceover && spec.inserts.length ? src.broll : null
+  // THE STILLS BEFORE THE RENDER (Seb's method, step 8: "Make a still at every
+  // title and at the CTA, and look at them. It took three rounds of stills to
+  // get right"): the video server makes each still from the render's own
+  // pieces, MVP looks at them as a viewer, fixes what a make can fix (the
+  // offer bolder, the titles lower or smaller), draws them again and looks
+  // again, up to three looks. Only then is the video made, once.
+  const stills: StillRound[] = []
+  const canStill = !!jn && !!look && (voiceover ? !!src.broll : !!jn.talking && !joined(src.review) && !(brollNow && joined(brollNow)))
+  if (canStill && jn && look) {
+    const started = Date.now()
+    const rules = readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(row.user_id)).maybeSingle()).data?.value)
+    const said = words.map((w) => w.text).join(' ')
+    // Last make's sheets are replaced, so they do not pile up.
+    const oldSheets = (jn.stills ?? []).map((r) => (r.sheet ? ownPath(r.sheet, row.user_id) : null)).filter((x): x is string => !!x)
+    if (oldSheets.length) await db.storage.from(EDIT_BUCKET).remove(oldSheets)
+    const times = qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, [...calloutPics, ...frame].map((c) => c.startSec), jn.windows ?? [])
+    const base = {
+      userId: row.user_id, times, duration: row.info.review.duration, segments: spec.segments, words: spec.words, zooms: spec.zooms,
+      captionStyle: look.caption, grade: look.grade, color: settings.color, logo: logoSpec, title: titleSpec,
+      ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voPlan, labelStyle: look.id } }
+        : { mainUrl: (src.review as { url: string }).url, mainAuth: (src.review as { auth?: string }).auth, ...(brollNow && !joined(brollNow) ? { brollUrl: brollNow.url, brollAuth: brollNow.auth, inserts: spec.inserts } : {}) }),
+    }
+    for (let round = 1; round <= LOOK_ROUNDS; round++) {
+      if (round > 1 && Date.now() - started > STILLS_BUDGET_MS - STILL_ROUND_MS) { stills.push({ round, made: false, why: 'out of time for another look; the finished video is checked instead' }); break }
+      await set(db, row.id, { note: `Checking the stills before the render (look ${round} of ${LOOK_ROUNDS})` })
+      const r = await videoServer<{ sheet?: string; at?: number[]; missed?: number[] }>('/stills', { ...base, pictures: [...ownPictures, ...calloutPics, ...frame] }, STILL_ROUND_MS)
+      if (!r.ok || !r.data.sheet) { stills.push({ round, made: false, why: r.ok ? 'no sheet came back' : r.status === 404 ? 'the video server is being updated' : oneStop(r.error) }); break }
+      const v = await watchAsViewer({ sheetUrl: r.data.sheet, words: said, hook: jn.lineTimes?.find((l) => l.kind === 'hook')?.say ?? '', offer: jn.offer ?? '', rules, who: { userId: row.user_id, tier: 'pro' } })
+      const next = v && !v.pass ? nextFix(fix, v.problems) : null
+      stills.push({ round, made: true, sheet: r.data.sheet, at: r.data.at ?? [], missed: r.data.missed ?? [], pass: v ? v.pass : null, problems: v?.problems ?? [], ...(next ? { fixed: next.added } : {}) })
+      if (!next) break
+      fix = next.fix
+      frame = await framePics(fix)
     }
   }
+  calloutPics.push(...frame)
+  if (jn) info = { ...info, joined: { ...jn, fix, ...(canStill ? { stills } : {}) } }
+  if (stills.length) await set(db, row.id, { note: `Stills checked (${stills.filter((x) => x.made).length} ${stills.filter((x) => x.made).length === 1 ? 'look' : 'looks'}); being made on MVP’s video server` })
   // THE SET'S MUSIC, under the voice (lib/studio-render): asked for here,
   // said as in only once the video server reports it mixed it.
   // A clip has none: the music goes under each whole video it is in.
@@ -792,14 +853,14 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null,
   }
   await set(db, row.id, { info: { ...info, placed } })
-  const broll = !voiceover && spec.inserts.length ? src.broll : null
+  const broll = brollNow
   // A voiceover goes to its own address, so a server from before them
   // answers 404 (wait for the update) instead of failing on a sound file.
   const sent = await videoServer<{ accepted?: boolean; pictures?: number; music?: boolean }>(voiceover ? '/render-voiceover' : '/render-edit', {
     // One file each, or the files the video server joins first.
     ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }),
     ...(broll ? (joined(broll) ? { brollParts: broll.parts } : { brollUrl: broll.url, brollAuth: broll.auth }) : {}),
-    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voicePlan(row, words, spec), ...(row.info?.joined?.k != null ? { labelStyle: lookFor(row.info.joined.k).id } : {}) } } : {}),
+    ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voPlan, ...(row.info?.joined?.k != null ? { labelStyle: lookFor(row.info.joined.k).id } : {}) } } : {}),
     ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2, ...(jn ? { fit: true } : {}) } } : {}),
     // A still at every title, the split screens and the CTA, for the QA sheet (lib/studio-learned).
     ...(jn && jn.k != null ? { qaStills: qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, calloutPics.map((c) => c.startSec), jn.windows ?? []) } : {}),
@@ -810,18 +871,9 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
     segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
     formats: settings.formats, cropX: settings.cropX, words: spec.words,
-    logo: spec.logo ? {
-      url: spec.logo.url, position: spec.logo.position, widthPct: LOGO_WIDTH[spec.logo.size], opacity: spec.logo.opacity,
-      // The first or the last seconds; on the whole video it has no timing.
-      ...(spec.logo.when === 'start' ? { startSec: 0, endSec: Math.min(spec.seconds, spec.logo.seconds) }
-        : spec.logo.when === 'end' ? { startSec: Math.max(0, spec.seconds - spec.logo.seconds), endSec: spec.seconds + 1 } : {}),
-    } : undefined,
-    title: title ? { url: title.url, position: settings.title.position, startSec: settings.title.seconds === 0 ? 0 : 0.3, endSec: titleTo, widthPct: title.widthPct } : undefined,
-    pictures: shown.map((p) => {
-      const pic = settings.pictures[p.k]
-      // On for the whole video: no timing, so it is there from the first frame to the last.
-      return { url: p.url, position: pic.position, widthPct: PICTURE_WIDTH[pic.size], opacity: pic.opacity, ...(pic.when === 'whole' ? {} : { startSec: p.from, endSec: p.to }) }
-    }).concat(calloutPics),
+    logo: logoSpec,
+    title: titleSpec,
+    pictures: [...ownPictures, ...calloutPics],
   }, 60_000)
   // A video server from before music makes the video without it, and says nothing.
   if (sent.ok && placed.music?.asked) {
@@ -1008,7 +1060,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.

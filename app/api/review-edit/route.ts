@@ -149,7 +149,7 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       // Clip first (lib/studio-clips): a clip and its label, or a video and its clips.
       role: r.studio_role ?? null, part: r.studio_part ?? null, parts: r.studio_parts ?? null,
       // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
-      ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null } : {}),
+      ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null, stills: (r.info.joined.stills ?? []).map((x) => ({ round: x.round, sheet: x.sheet ?? null, pass: x.made ? x.pass ?? null : null, made: x.made, fixed: x.fixed ?? [] })) } : {}),
     } : null,
     onServer,
   }
