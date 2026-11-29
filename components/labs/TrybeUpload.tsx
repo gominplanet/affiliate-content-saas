@@ -37,6 +37,7 @@ import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
 import DropTrybePicker, { emptyChoice, choiceBlocker, type TrybeChoice } from '@/components/labs/DropTrybePicker'
 import TrybeBriefCheck from '@/components/labs/TrybeBriefCheck'
 import TrybeUploadTell from '@/components/labs/TrybeUploadTell'
+import DropThumb from '@/components/labs/DropThumb'
 import { chatFor } from '@/components/labs/TrybeMyBrands'
 import type { Conversation } from '@/components/labs/TrybeInbox'
 
@@ -343,7 +344,10 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
         const blocker = choiceBlocker(v.choice)
         const pct = v.size > 0 ? Math.min(100, Math.round((v.sent / v.size) * 100)) : 0
         return (
-          <div key={v.key} className={card} style={cardStyle}>
+          <div key={v.key} className={`${card} flex items-start gap-3`} style={cardStyle}>
+            {/* A PREVIEW TO PLAY, so the creator remembers which video this is while picking its brand and product (components/labs/DropThumb). From the file on this computer, so it is there before the upload finishes. */}
+            <DropThumb file={v.file} src={v.url} vertical={v.width === 0 || v.vertical} size="md" label={v.name} />
+            <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[13.5px] font-semibold truncate">{v.name}</p>
@@ -418,6 +422,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
                 )}
               </div>
             )}
+            </div>
           </div>
         )
       })}

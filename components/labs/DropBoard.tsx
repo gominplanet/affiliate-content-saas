@@ -914,7 +914,7 @@ export default function DropBoard() {
                       <figcaption className="text-[10.5px]" style={{ color: 'var(--text-2)' }}>{li.thumbnail_source === 'creator' ? 'Your own thumbnail' : 'Built in your look'}</figcaption>
                     </figure>
                   ) : (
-                    <DropThumb file={v.file} src={v.url} vertical={v.kind === 'vertical'} />
+                    <DropThumb file={v.file} src={v.url} vertical={v.kind === 'vertical'} label={v.name} />
                   )}
                   <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <div className="flex items-start gap-2">
