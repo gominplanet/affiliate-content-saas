@@ -15,14 +15,15 @@
 // Pure, so it is tested (scripts/test-trybe-daily.ts).
 
 import { readFilters } from './trybe-finder'
-import { cleanTerms, BROWSE_SORTS, PAY_TYPES, type BrowseSort, type PayType } from './trybe-outreach'
+import { cleanTerms, BROWSE_SORTS, PAY_TYPES, type BrowseSort, type PayType, parsePayTypes } from './trybe-outreach'
 import { bucketDollars } from './trybe-pick'
 import type { FinderFilters } from './trybe-finder'
 
 export interface DailySearch {
   categories: string[]
   keywords: string[]
-  payType: PayType
+  /** One pay kind, several joined with commas ("flat,percent"), or "any" (lib/trybe-outreach parsePayTypes). */
+  payType: string
   filters: FinderFilters
   sort: BrowseSort
   /** When it was saved, so the card can say so. */
@@ -33,7 +34,8 @@ export interface DailySearch {
 export function readDailySearch(v: unknown): DailySearch | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const o = v as Record<string, unknown>
-  const payType = (PAY_TYPES as readonly string[]).includes(String(o.payType)) ? o.payType as PayType : 'any'
+  // One kind or several ("flat,percent"), as Find brands sends it.
+  const payType = parsePayTypes(o.payType).join(',') || 'any'
   const sort = (BROWSE_SORTS as readonly string[]).includes(String(o.sort)) ? o.sort as BrowseSort : 'match'
   return {
     categories: cleanTerms(o.categories), keywords: cleanTerms(o.keywords),

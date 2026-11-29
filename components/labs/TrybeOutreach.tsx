@@ -54,6 +54,7 @@ import { collectTop100 } from '@/components/labs/trybe-collect'
 import TrybeWeek from '@/components/labs/TrybeWeek'
 import TrybeChanges, { fetchChanges, changesSummary, type ChangesRead } from '@/components/labs/TrybeChanges'
 import { readJoinedBrandIds } from '@/lib/trybe-joined'
+import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
 import TrybeDossier from '@/components/labs/TrybeDossier'
 import TrybeHome from '@/components/labs/TrybeHome'
@@ -76,7 +77,7 @@ import TrybeRetainers from '@/components/labs/TrybeRetainers'
 import TrybeIntroVideo from '@/components/labs/TrybeIntroVideo'
 import TrybeSampleGuard from '@/components/labs/TrybeSampleGuard'
 import { readScript, readBrandStats } from '@/lib/trybe-mybrands'
-import { FinderToolbar, FinderSidebar, panelFiltersOn, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
+import { FinderToolbar, FinderSidebar, FinderStanding, panelFiltersOn, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import TrybeCompare from '@/components/labs/TrybeCompare'
 import { COMPARE_MAX } from '@/lib/trybe-compare'
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
@@ -200,7 +201,9 @@ const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: st
   declined: { label: 'Declined or expired', color: RED, bg: 'rgba(220,38,38,0.10)' },
 }
 type LiveSort = 'match' | 'picks' | 'pay' | 'spend' | 'roomPay' | 'payouts' | 'creators' | 'fit' | 'newest' | 'adsPerCreator'
-type LivePay = 'any' | 'flat' | 'percent' | 'both' | 'adspend' | 'guaranteed'
+type PayKind = 'any' | 'flat' | 'percent' | 'both' | 'adspend' | 'perorder' | 'guaranteed'
+/** The pay filter: one kind, several joined with commas ("flat,percent"), or any. */
+type LivePay = string
 const SORTS: Array<{ id: LiveSort; label: string; says: string }> = [
   { id: 'match', label: 'Best match', says: 'Best matches first.' },
   { id: 'picks', label: 'Best bets', says: 'Best bets first, ranked by Your priorities: less competition, real ad spend (Meta ads, TRYBE\u2019s Top 100), pay, samples, and brands you already filmed on Amazon.' },
@@ -213,23 +216,27 @@ const SORTS: Array<{ id: LiveSort; label: string; says: string }> = [
   { id: 'newest', label: 'Newest', says: 'Newest on TRYBE first, by when MVP first saw each brand.' },
   { id: 'adsPerCreator', label: 'Most ads per creator', says: 'Most Meta ads running for each creator it has first: a big ad budget shared by few creators. While TRYBE gives no creator counts, for each creator review instead. Brands MVP has not counted Meta ads for come after, best rated first. Star brands runs this over all of TRYBE.' },
 ]
-const PAYS: Array<{ id: LivePay; label: string }> = [
+const PAYS: Array<{ id: PayKind; label: string }> = [
   { id: 'any', label: 'Any pay' },
   { id: 'flat', label: 'Flat fee' },
   { id: 'percent', label: '% of sales' },
   { id: 'both', label: '% plus a fee' },
   { id: 'adspend', label: '% of ad spend' },
+  { id: 'perorder', label: 'Per order' },
   { id: 'guaranteed', label: 'Guaranteed' },
 ]
-const PAY_WORD: Record<LivePay, string> = { any: 'anything', flat: 'a flat fee', percent: 'a % of sales', both: 'a fee and a % of sales together', adspend: 'a % of ad spend', guaranteed: 'a guaranteed retainer' }
-const PAY_SAYS: Record<LivePay, string> = {
+const PAY_WORD: Record<PayKind, string> = { any: 'anything', flat: 'a flat fee', percent: 'a % of sales', both: 'a fee and a % of sales together', adspend: 'a % of ad spend', perorder: 'a fee per order', guaranteed: 'a guaranteed retainer' }
+const PAY_SAYS: Record<PayKind, string> = {
   any: 'Every brand, whatever it pays.',
   flat: 'Brands that pay a set amount per video first.',
   percent: 'Brands that pay a commission on what your videos sell first.',
   both: 'Brands that pay a flat fee per video and a % of sales together.',
   adspend: 'Brands that pay a % of what they spend running your videos as ads.',
   guaranteed: 'Brands that pay a guaranteed retainer for a set number of videos.',
+  perorder: 'Brands that pay a set amount for each order your videos bring.',
 }
+/** The pay filter in words: "a flat fee or a % of sales". */
+const payWords = (v: LivePay) => String(v || 'any').split(',').map((k) => PAY_WORD[k as PayKind]).filter(Boolean).join(' or ') || PAY_WORD.any
 /** On the list in a way that means it is not picked again from the live list. */
 const TAKEN: Array<Brand['status']> = ['drafted', 'sending', 'sent', 'already', 'failed']
 /** Where a brand in Find brands stands on the creator's list, in words. */
@@ -692,7 +699,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // THE LIVE LIST (Seb, 2026-10-07): MVP's copy of TRYBE searched as the
   // filters change, no SCOUT and no website fetched.
   const [live, setLive] = useState<{ brands: LiveBrand[]; matched: number; capped: boolean; hiddenMine?: number; payUnknown?: number; payOther?: number
-    hiddenBy?: Partial<Record<FilterId, number>>; blankBy?: Partial<Record<FilterId, number>>; unknownBy?: Partial<Record<FilterId, number>>; amazonNotes?: string[]; amazonVideos?: number; rawKeys?: string[]; prioritiesSaved?: boolean; starsSaved?: boolean; crowdDays?: number | null; spendKnown?: { recent: number; lifetime: number; none: number } | null
+    tally?: { catalog: number | null; fit: number; collectedAt: string | null; joined: number | null; requested: number | null; passed: number | null; byStatus?: Record<string, number> } | null; hiddenBy?: Partial<Record<FilterId, number>>; blankBy?: Partial<Record<FilterId, number>>; unknownBy?: Partial<Record<FilterId, number>>; amazonNotes?: string[]; amazonVideos?: number; rawKeys?: string[]; prioritiesSaved?: boolean; starsSaved?: boolean; crowdDays?: number | null; spendKnown?: { recent: number; lifetime: number; none: number } | null
     readCounts?: { total: number; meta: number; web: number; google: number; popularityReady: boolean; creators?: number; rankedBy?: 'perCreator' | 'perReview' }; metaTodo?: Array<{ brand_id: string; name: string; page_id?: string | null; find_page?: boolean }>
     /** Any brand looked at has a creator count (TRYBE's list gave none, Seb's check 2026-10-21). */
     creatorsKnown?: boolean; mix?: { small: number; mid: number; big: number; unknown: number; says: string | null } | null
@@ -733,6 +740,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // not quietly a few of the N. Your niche stays (it is yours, and saved).
   const seeNew = useCallback(() => { setFilters({ ...NO_FILTERS, newOnly: true }); setNameQ(''); setPayType('any'); setSortBy('picks'); go('find') }, [go])
   const [payType, setPayType] = useState<LivePay>('any')
+  // THE BRANDS YOU JOINED ON TRYBE (SCOUT), for Standing's Joined; null until read or when SCOUT could not.
+  const [joinedIds, setJoinedIds] = useState<string[] | null>(null)
   const [picksHelp, setPicksHelp] = useState(false)
   const [liveLoading, setLiveLoading] = useState(false)
   const [liveError, setLiveError] = useState<string | null>(null)
@@ -1470,7 +1479,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     setLiveLoading(true)
     const t = setTimeout(async () => {
       try {
-        const d = await api({ action: 'browse', categories: cats, keywords: kws, limit: 60, includeMine: showMine, sort: sortBy, payType, filters, name: nameQ.trim(), ...(prioritiesEdited ? { priorities } : {}),
+        const d = await api({ action: 'browse', categories: cats, keywords: kws, limit: 60, includeMine: showMine, sort: sortBy, payType, filters, name: nameQ.trim(), ...(prioritiesEdited ? { priorities } : {}), joinedIds: joinedIds ?? [], joinedRead: !!joinedIds,
           ...(top100 ? { top100: { categories: top100.profile.categories, keywords: top100.profile.keywords, joined: top100.joined } } : {}) })
         if (id !== liveReq.current) return // a newer search has started
         setLive(liveOf(d))
@@ -1486,7 +1495,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       }
     }, 350)
     return () => clearTimeout(t)
-  }, [hasDirectory, catsKey, kwsKey, liveNonce, showMine, sortBy, payType, JSON.stringify(filters), nameQ.trim(), prioritiesEdited ? JSON.stringify(priorities) : '', top100 ? JSON.stringify(top100.profile) : '', !!top100Busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasDirectory, catsKey, kwsKey, liveNonce, showMine, sortBy, payType, JSON.stringify(filters), nameQ.trim(), prioritiesEdited ? JSON.stringify(priorities) : '', top100 ? JSON.stringify(top100.profile) : '', !!top100Busy, joinedIds ? joinedIds.length : -1]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** What the page keeps from a search's answer. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1497,7 +1506,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       // the spend note, the crowd window and the read counts were sent and
       // read but never copied, so none of them ever showed.
       crowdDays: d.crowdDays ?? null, spendKnown: d.spendKnown ?? null, mix: d.mix ?? null,
-      readCounts: d.readCounts, metaTodo: d.metaTodo, creatorsKnown: d.creatorsKnown, nameSearch: d.nameSearch ?? null, top100: d.top100 ?? null }
+      readCounts: d.readCounts, metaTodo: d.metaTodo, creatorsKnown: d.creatorsKnown, nameSearch: d.nameSearch ?? null, top100: d.top100 ?? null, tally: d.tally ?? null }
   }
 
   /** MY TOP 100: the TRYBE brands the creator works with (SCOUT), then their
@@ -1620,6 +1629,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       }
     })()
   }, [live, liveLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Read once a visit, when SCOUT can: Standing counts and filters Joined from it.
+  useEffect(() => {
+    if (!canMyBrands || joinedIds) return
+    let off = false
+    void readJoinedBrandIds().then((ids) => { if (!off && ids) setJoinedIds(ids) }).catch(() => { /* Joined stays not known */ })
+    return () => { off = true }
+  }, [canMyBrands]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** A priority changed: Best bets ranks by it at once, and it is saved a
    *  moment later. A save that failed is said; the ranking still uses it. */
@@ -2975,11 +2992,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               <FinderSidebar filters={filters} onFilters={setFilters} pay={payType} onPay={v => setPayType(v as LivePay)}
                 pays={PAYS.map(p => ({ ...p, label: p.id === 'any' ? 'Any way' : p.label, says: PAY_SAYS[p.id] }))}
                 sort={sortBy} onPreset={p => { if (p) { setFilters(p.filters); setSortBy(p.sort) } else setFilters(NO_FILTERS) }}
-                noCreators={live?.creatorsKnown === false} niches={cats} nicheOptions={catOptions} onNiches={setCats} />
+                noCreators={live?.creatorsKnown === false} niches={cats} nicheOptions={catOptions} onNiches={setCats}
+                hideCats={priorities.hideCats} onHideCats={(c) => changePriorities({ ...priorities, hideCats: c })} />
             </aside>
           )}
           <div className={`${card} min-w-0`} style={cardStyle}>
+            {/* Your ads, today vs yesterday (Oink's strip), over the brands. */}
+            {!preview && <TrybeAdsStrip canRead={canMyBrands} />}
             {layout && finderToolbar(true)}
+            {!top100 && <FinderStanding statuses={filters.statuses ?? []} onStatuses={(st) => setFilters({ ...filters, statuses: st })} tally={live?.tally} />}
             <div className="flex flex-wrap items-center gap-2 mb-1">
               {!layout && <p className="text-[14px] font-semibold">{preview ? '' : '3. '}Brands that match ({live ? live.matched.toLocaleString() : '...'}{live?.capped ? '+' : ''})</p>}
               {!layout && liveLoading && <Loader2 size={13} className="animate-spin" style={{ color: PURPLE }} />}
@@ -3217,7 +3238,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             {live && !live.brands.length && !liveLoading && (
               <p className="text-[13px]" style={soft}>
                 {payType !== 'any' && (live.payOther ?? 0) > 0
-                  ? <>No brand here pays {PAY_WORD[payType]} as far as TRYBE&rsquo;s list says. <button onClick={() => setPayType('any')} className="font-semibold underline" style={{ color: PURPLE }}>Show any pay</button></>
+                  ? <>No brand here pays {payWords(payType)} as far as TRYBE&rsquo;s list says. <button onClick={() => setPayType('any')} className="font-semibold underline" style={{ color: PURPLE }}>Show any pay</button></>
                   : filters.starred && !nameQ.trim() && !Object.values(live.hiddenBy || {}).some(n => (n ?? 0) > 0) ? 'No starred brands yet. Press the star on a brand to keep it here.'
                   : live.nameSearch ? (() => {
                     // A SEARCH BY NAME says what was looked at: MVP's copy,
@@ -3369,7 +3390,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             {live && payType !== 'any' && ((live.payUnknown ?? 0) + (live.payOther ?? 0)) > 0 && (
               <p className="text-[12px] mt-3" style={soft}>
                 {live.payUnknown ? `TRYBE's brand list does not say what ${live.payUnknown.toLocaleString()} of these brands pay, so they are listed after the ones that do. Open a brand on TRYBE to see its pay. ` : ''}
-                {live.payOther ? `${live.payOther.toLocaleString()} brand${live.payOther === 1 ? '' : 's'} paying ${payType === 'flat' ? 'only a % of sales' : payType === 'both' ? 'only one of the two' : payType === 'percent' ? 'only a flat fee' : 'another way'} ${live.payOther === 1 ? 'is' : 'are'} hidden. ` : ''}
+                {live.payOther ? `${live.payOther.toLocaleString()} brand${live.payOther === 1 ? '' : 's'} paying ${payType === 'flat' ? 'only a % of sales' : payType === 'both' ? 'only one of the two' : payType === 'percent' ? 'only a flat fee' : `other than ${payWords(payType)}`} ${live.payOther === 1 ? 'is' : 'are'} hidden. ` : ''}
                 <button onClick={() => setPayType('any')} className="font-semibold underline" style={{ color: PURPLE }}>Show any pay</button>
               </p>
             )}

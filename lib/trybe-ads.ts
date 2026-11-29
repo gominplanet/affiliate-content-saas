@@ -88,6 +88,42 @@ function totalsOf(o: Obj): AdTotals {
   return out
 }
 
+/** THE EARLIER WINDOW, from a longer one and the shorter one inside it (Seb,
+ *  2026-11-29, Oink's "Today vs Yesterday": "build all five"). Yesterday is
+ *  the last 2 days less today; last week is the last 14 days less this week.
+ *  Counts subtract; the hook rate, click rate and average watch are worked
+ *  back from the impressions, so they are close, not exact, and said so.
+ *  Null where TRYBE did not give what it takes. Pure. */
+export function priorTotals(longer: AdTotals, shorter: AdTotals): AdTotals {
+  const minus = (a: number | null, b: number | null) => (a != null && b != null ? Math.max(0, Math.round((a - b) * 100) / 100) : null)
+  const imp = minus(longer.impressions, shorter.impressions)
+  const back = (rl: number | null, rs: number | null) => {
+    if (rl == null || rs == null || longer.impressions == null || shorter.impressions == null || !imp) return null
+    return Math.max(0, Math.round(((rl * longer.impressions - rs * shorter.impressions) / imp) * 10) / 10)
+  }
+  const clicks = minus(longer.clicks, shorter.clicks)
+  return {
+    earned: minus(longer.earned, shorter.earned), liveAds: null, impressions: imp, clicks,
+    ctr: clicks != null && imp ? Math.round((clicks / imp) * 1000) / 10 : back(longer.ctr, shorter.ctr),
+    hookRate: back(longer.hookRate, shorter.hookRate), avgWatchSec: back(longer.avgWatchSec, shorter.avgWatchSec), avgWatchPct: back(longer.avgWatchPct, shorter.avgWatchPct),
+    spend: minus(longer.spend, shorter.spend),
+  }
+}
+
+/** How much a number moved, in percent of what it was before; null when
+ *  either side is missing or it was 0 before. Pure. */
+export function changePct(now: number | null, before: number | null): number | null {
+  if (now == null || before == null || before === 0) return null
+  return Math.round(((now - before) / before) * 1000) / 10
+}
+
+/** The comparisons the strip offers, and the TRYBE windows each one reads. */
+export const COMPARES = [
+  { id: 'day', label: 'Today vs yesterday', now: '1d', longer: '2d' },
+  { id: 'week', label: 'This week vs last', now: '7d', longer: '14d' },
+] as const
+export type CompareId = typeof COMPARES[number]['id']
+
 /** GET /backend/api/creator/v2/analytics?period=: the creator's totals. */
 export function readAdTotals(json: unknown): AdTotals {
   const root = rootOf(json)

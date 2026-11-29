@@ -19,13 +19,15 @@ const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 
-const PAY_WORDS: Record<PayType, string> = { any: '', flat: 'Pays per video', percent: 'Pays a % of sales', both: 'Pays per video and a %', adspend: 'Pays a % of ad spend', guaranteed: 'Guaranteed pay' }
+const PAY_WORDS: Record<PayType, string> = { any: '', flat: 'Pays per video', percent: 'Pays a % of sales', both: 'Pays per video and a %', adspend: 'Pays a % of ad spend', perorder: 'Pays per order', guaranteed: 'Guaranteed pay' }
 const SORT_WORDS: Partial<Record<BrowseSort, string>> = { picks: 'Best picks first', pay: 'Best pay first', spend: 'Most ad spend first', roomPay: 'Room and pay first', payouts: 'Biggest payouts first', creators: 'Fewest creators first', newest: 'Newest first', adsPerCreator: 'Most ads per creator first' }
 
 /** The search in words: what is searched, then each filter, then the order. Pure. */
 export function searchWords(s: Omit<DailySearch, 'savedAt'>): string[] {
   const out: string[] = [...s.keywords.map((k) => `"${k}"`), ...s.categories]
-  if (PAY_WORDS[s.payType]) out.push(PAY_WORDS[s.payType])
+  // One kind or several ("flat,percent"): any of them.
+  const pays = String(s.payType || '').split(',').map((k) => PAY_WORDS[k as PayType]).filter(Boolean)
+  if (pays.length) out.push(pays.join(' or '))
   for (const [k, w] of Object.entries(TOGGLE_WORDS)) if ((s.filters as unknown as Record<string, unknown>)[k]) out.push(w)
   for (const [k, w] of Object.entries(NUMBER_WORDS)) { const n = (s.filters as unknown as Record<string, unknown>)[k]; if (typeof n === 'number' && n > 0) out.push(w(n)) }
   if (s.filters.sells) out.push(`Sells: ${s.filters.sells}`)

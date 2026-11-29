@@ -46,6 +46,8 @@ export interface PickInput {
   payCapPer?: number | null
   /** It pays a guaranteed retainer. */
   guaranteed?: boolean
+  /** Videos approved in the last 30 days, when TRYBE's entry says (lib/trybe-finder readDirStats). */
+  videos30d?: number | null
   /** How crowded it is (lib/trybe-finder crowdOf). */
   crowd?: 'open' | 'filling' | 'crowded' | null
   /** It takes statics (photo ads), from its own words; null when it does not say. */
@@ -69,14 +71,18 @@ export interface PickInput {
 
 /** What a creator can say matters to them (Seb, 2026-10-14, after Rob's Oink
  *  Blue video: "build all 4"). Each part of the score belongs to one. */
-export type Factor = 'competition' | 'adSpend' | 'perVideo' | 'percent' | 'paysCreators' | 'samples' | 'newBrand' | 'amazon' | 'program' | 'statics' | 'easyToWork'
+export type Factor = 'competition' | 'adSpend' | 'perVideo' | 'guaranteed' | 'percent' | 'paysCreators' | 'samples' | 'quiet' | 'newBrand' | 'amazon' | 'program' | 'statics' | 'easyToWork'
 export const FACTORS: Array<{ id: Factor; label: string; says: string }> = [
   { id: 'competition', label: 'Less competition', says: 'Fewer creators and not on TikTok Shop means more of the budget for you. While TRYBE gives no creator counts, only TikTok Shop is weighed.' },
   { id: 'adSpend', label: 'Spends on ads', says: 'Meta ads running now and videos in TRYBE\u2019s Top 100.' },
-  { id: 'perVideo', label: 'Pay per video', says: 'A flat fee for each approved video.' },
+  { id: 'perVideo', label: 'Pay per video', says: 'What an approved video pays, from your results, members\u2019 or its terms.' },
+  // GUARANTEED PAY and LOW RECENT OUTPUT, each its own (Seb, 2026-11-29, Oink
+  // Blue's scoring settings: "build all five").
+  { id: 'guaranteed', label: 'Guaranteed pay', says: 'Paid on approval whether or not anything sells: a flat fee per video, or a retainer.' },
   { id: 'percent', label: '% of sales', says: 'A share of every sale your videos make.' },
   { id: 'paysCreators', label: 'Has paid creators', says: 'What TRYBE says creators have earned with it.' },
-  { id: 'samples', label: 'Sends samples', says: 'So you do not buy the product to film it.' },
+  { id: 'samples', label: 'Samples', says: 'How much a free sample counts. Whether it counts for or against a brand is set below.' },
+  { id: 'quiet', label: 'Low recent output', says: 'Few videos approved in the last 30 days: more room to stand out.' },
   { id: 'newBrand', label: 'New on TRYBE', says: 'Joined in the last month: few creators have found it yet.' },
   { id: 'amazon', label: 'On Amazon too', says: 'Videos you already made of its products, and its Creator Connections campaigns.' },
   { id: 'program', label: 'Looks after creators', says: 'Retainers, calls and briefs, from its own words.' },
@@ -91,26 +97,51 @@ export const FORMATS: Array<{ w: Weight; label: string; says: string }> = [
 ]
 /** Factors set in Your priorities' grid; statics is set by What you make. */
 export const GRID_FACTORS = FACTORS.filter((f) => f.id !== 'statics')
-/** 0: does not matter, 1: normal, 2: matters a lot. */
-export type Weight = 0 | 1 | 2
-export type Priorities = Record<Factor, Weight>
-export const DEFAULT_PRIORITIES: Priorities = { competition: 1, adSpend: 1, perVideo: 1, percent: 1, paysCreators: 1, samples: 1, newBrand: 1, amazon: 1, program: 1, statics: 0, easyToWork: 1 }
+/** A factor's weight, from 0 (left out) through 1 (normal) to 2 (counts
+ *  double). Your priorities sets it on a 0 to 100 slider (weightOfSlider);
+ *  a priorities object saved as Skip, Normal or A lot is 0, 1 or 2. */
+export type Weight = number
+/** Whether a brand that sends free product ranks higher, the same, or lower
+ *  (Oink's "A brand that sends free product is worth more, the same, less"). */
+export type SamplesWay = 'more' | 'same' | 'less'
+export const SAMPLES_WAYS: Array<{ way: SamplesWay; label: string; says: string }> = [
+  { way: 'more', label: 'More', says: 'I want samples' },
+  { way: 'same', label: 'The same', says: 'Does not matter' },
+  { way: 'less', label: 'Less', says: 'I would rather buy' },
+]
+/** hideCats: Categories you don't want (Oink's list of that name), kept with the priorities they rank by. */
+export type Priorities = Record<Factor, Weight> & { samplesWay: SamplesWay; hideCats: string[] }
+export const DEFAULT_PRIORITIES: Priorities = { competition: 1, adSpend: 1, perVideo: 1, guaranteed: 1, percent: 1, paysCreators: 1, samples: 1, quiet: 1, newBrand: 1, amazon: 1, program: 1, statics: 0, easyToWork: 1, samplesWay: 'more', hideCats: [] }
+
+/** The slider's 0 to 100 and the weight: 50 is normal, 100 counts double. Pure. */
+export const sliderOfWeight = (w: Weight): number => Math.round(Math.max(0, Math.min(2, w)) * 50)
+export const weightOfSlider = (v: number): Weight => Math.round(Math.max(0, Math.min(100, v)) * 2) / 100
 
 /** A saved priorities object, read safely: anything missing or odd is normal. Pure. */
 export function readPriorities(v: unknown): Priorities {
   const out: Priorities = { ...DEFAULT_PRIORITIES }
   if (v && typeof v === 'object' && !Array.isArray(v)) {
-    for (const f of FACTORS) { const w = (v as Record<string, unknown>)[f.id]; if (w === 0 || w === 1 || w === 2) out[f.id] = w }
+    const o = v as Record<string, unknown>
+    for (const f of FACTORS) { const w = o[f.id]; if (typeof w === 'number' && Number.isFinite(w) && w >= 0 && w <= 2) out[f.id] = Math.round(w * 100) / 100 }
+    if (o.samplesWay === 'more' || o.samplesWay === 'same' || o.samplesWay === 'less') out.samplesWay = o.samplesWay
+    if (Array.isArray(o.hideCats)) {
+      const seen = new Set<string>()
+      out.hideCats = o.hideCats.map((c) => String(c ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)).filter((c) => { const k = c.toLowerCase(); if (!c || seen.has(k)) return false; seen.add(k); return true }).slice(0, 80)
+    }
   }
   return out
 }
 
 /** The pick score with the creator's own priorities: each part times its
- *  weight. All normal gives the plain score. Pure. */
+ *  weight; samples count for a brand, not at all, or against it, as the
+ *  creator says. All normal gives the plain score. Pure. */
 export function weighScore(p: Pick, pr: Priorities): number {
   let n = 0
-  for (const [f, v] of Object.entries(p.parts) as Array<[Factor, number]>) n += v * (pr[f] ?? 1)
-  return n
+  for (const [f, v] of Object.entries(p.parts) as Array<[Factor, number]>) {
+    const way = f === 'samples' ? (pr.samplesWay === 'less' ? -1 : pr.samplesWay === 'same' ? 0 : 1) : 1
+    n += v * (pr[f] ?? 1) * way
+  }
+  return Math.round(n * 100) / 100
 }
 
 /** How a brand invests in its creators, from its own words (Lukas: the brands
@@ -223,14 +254,23 @@ export function pickScore(p: PickInput): Pick {
     else if (fee >= 20) { add('perVideo', 8); reasons.push({ text: said, tone: 'good' }) }
     else { add('perVideo', 3); reasons.push({ text: said, tone: 'info' }) }
   }
-  if (p.guaranteed) { add('perVideo', 6); reasons.push({ text: 'Guaranteed pay (a retainer)', tone: 'good' }) }
+  // GUARANTEED PAY: paid on approval whatever sells, a retainer or a flat fee in its terms.
+  if (p.guaranteed) { add('guaranteed', 6); reasons.push({ text: 'Guaranteed pay (a retainer)', tone: 'good' }) }
+  else if (typeof fee === 'number' && fee > 0 && p.perVideoBasis === 'terms') add('guaranteed', 4)
   // A CAP ON WHAT ONE VIDEO EARNS (Seb, 2026-11-18): the video that sells best
   // is the one that pays, and a cap takes that away.
   if (typeof p.payCapPer === 'number' && p.payCapPer > 0) { add('percent', -18); reasons.push({ text: `Caps what one video can earn at ${fmt(p.payCapPer)}: a video that sells well earns no more`, tone: 'bad' }) }
   // OPEN, FILLING, CROWDED adds to the creator count, which is already scored:
   // only a brand filling fast or crowded by output moves it.
   if (p.crowd === 'filling' && typeof c === 'number' && c < 40) { add('competition', -6); reasons.push({ text: 'Filling: creators are joining fast', tone: 'info' }) }
-  else if (p.crowd === 'crowded' && typeof c === 'number' && c < 150) { add('competition', -10); reasons.push({ text: 'Crowded: many videos in the last 30 days', tone: 'bad' }) }
+  // LOW RECENT OUTPUT (Oink's slider of that name): its own factor, from the
+  // videos approved in the last 30 days, or the crowd read when that is all there is.
+  const v30 = p.videos30d
+  if (typeof v30 === 'number' && Number.isFinite(v30) && v30 >= 0) {
+    if (v30 <= 5) { add('quiet', 8); reasons.push({ text: v30 === 0 ? 'No videos approved in the last 30 days: room to stand out' : `Only ${v30} video${v30 === 1 ? '' : 's'} approved in the last 30 days: room to stand out`, tone: 'good' }) }
+    else if (v30 <= 20) add('quiet', 4)
+    else if (v30 >= 200) { add('quiet', -10); reasons.push({ text: `${v30.toLocaleString()} videos approved in the last 30 days: hard to stand out`, tone: 'bad' }) }
+  } else if (p.crowd === 'crowded' && typeof c === 'number' && c < 150) { add('quiet', -10); reasons.push({ text: 'Crowded: many videos in the last 30 days', tone: 'bad' }) }
   if (p.samples === true) { add('samples', 6); reasons.push({ text: 'Sends samples', tone: 'good' }) }
   else if (p.samples === false) { add('samples', -4); reasons.push({ text: 'No samples: you buy the product to film it', tone: 'info' }) }
   if (typeof p.daysOnTrybe === 'number' && p.daysOnTrybe >= 0) {

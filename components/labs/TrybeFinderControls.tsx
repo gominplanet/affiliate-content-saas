@@ -7,12 +7,12 @@
 // The reading and filtering is on the server (lib/trybe-finder); this only
 // asks and shows, and says how many brands a filter hid or could not check.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Sparkles, Clock, ChevronDown, TrendingUp, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
-import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, verdictOf, VERDICT_WORDS, metaTrustWords, type Factor, type Priorities, type Weight, type MetaTrust } from '@/lib/trybe-pick'
+import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, VERDICT_WORDS, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
 import { reviewWords } from '@/lib/trybe-mybrands'
 import { retainerShort, retainerSource, type ClaimProof, type RetainerRead } from '@/lib/trybe-evidence'
-import { FILTER_WORDS, CROWD_WORDS, type FilterId, type FinderFilters, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead } from '@/lib/trybe-finder'
+import { FILTER_WORDS, CROWD_WORDS, type FilterId, type FinderFilters, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead, presetHidden, BRAND_STATUSES, type BrandStatus } from '@/lib/trybe-finder'
 import type { PayBasis } from '@/lib/trybe-pay'
 import { SELLS, SELLS_WORDS, type SellsRead } from '@/lib/trybe-sells'
 import { webRankWords, googleWords, adsPerCreatorWords, adsPerReviewWords, type Said } from '@/lib/brand-popularity'
@@ -33,10 +33,9 @@ export interface LiveAmazon {
 }
 export interface FilmedLive { asin: string; title: string | null; url: string; videos: string[] }
 
-export const NO_FILTERS: FinderFilters = { minPerVideo: null, maxCreators: null, maxVideos: null, paidCreators: false, samples: false, onAmazon: false, starred: false, openOnly: false, spending: false, newOnly: false, fastReview: false, sells: null, minSpend: null, tiktokShop: false, tierUp: false, minRating: null, approves: false, roomAndPay: false, retainer: false, filmed: false }
-export const filtersOn = (f: FinderFilters) => !!(f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed)
+export const NO_FILTERS: FinderFilters = { minPerVideo: null, maxCreators: null, maxVideos: null, paidCreators: false, samples: false, onAmazon: false, starred: false, openOnly: false, spending: false, newOnly: false, fastReview: false, sells: null, minSpend: null, tiktokShop: false, tierUp: false, minRating: null, approves: false, roomAndPay: false, retainer: false, filmed: false, noCap: false, statuses: [] }
+export const filtersOn = (f: FinderFilters) => !!(f.noCap || f.statuses?.length || f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed)
 
-const WEIGHTS: Array<{ w: Weight; label: string }> = [{ w: 0, label: 'Skip' }, { w: 1, label: 'Normal' }, { w: 2, label: 'A lot' }]
 
 /** One choice of a dropdown: its words, and what it does (the hover). */
 export interface PickOption { id: string; label: string; says?: string }
@@ -55,13 +54,13 @@ function Picker({ label, value, options, onChange, changed }: { label: string; v
   )
 }
 
-type ToggleKey = 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'tiktokShop' | 'tierUp' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed'
+type ToggleKey = 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'tiktokShop' | 'tierUp' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed' | 'noCap'
 type NumberKey = 'minPerVideo' | 'maxCreators' | 'maxVideos' | 'minSpend' | 'minRating'
 export const TOGGLE_WORDS: Record<ToggleKey, string> = {
   starred: 'Starred', onAmazon: 'On Amazon', openOnly: 'Open only', newOnly: 'New', spending: 'Spending on ads',
   fastReview: 'Decides fast', paidCreators: 'Has paid creators', samples: 'Sends samples',
   tiktokShop: 'On TikTok Shop', tierUp: 'Payout tier went up',
-  approves: 'Approves most videos', roomAndPay: 'Room and pays well', retainer: 'Offers retainers', filmed: 'Filmed on TikTok',
+  approves: 'Approves most videos', roomAndPay: 'Room and pays well', retainer: 'Offers retainers', filmed: 'Filmed on TikTok', noCap: 'No cap',
 }
 export const NUMBER_WORDS: Record<NumberKey, (n: number) => string> = {
   minPerVideo: (n) => `At least $${n.toLocaleString()} a video`,
@@ -129,7 +128,8 @@ export function FinderToolbar({ filters, onFilters, name, onName, sort, sorts, o
   const on: Array<{ key: string; text: string; off: () => void }> = []
   if (name) on.push({ key: 'name', text: `Name: \u201c${name}\u201d`, off: () => onName('') })
   if (sort !== sorts[0]?.id) { const s = sorts.find((x) => x.id === sort); if (s) on.push({ key: 'sort', text: `Sort: ${s.label}`, off: () => onSort(sorts[0].id) }) }
-  if (pay !== pays[0]?.id) { const p = pays.find((x) => x.id === pay); if (p) on.push({ key: 'pay', text: `Pay: ${p.label}`, off: () => onPay(pays[0].id) }) }
+  if (pay !== pays[0]?.id) { const words = pay.split(',').map((id) => pays.find((x) => x.id === id)?.label).filter(Boolean); if (words.length) on.push({ key: 'pay', text: `Pay: ${words.join(' or ')}`, off: () => onPay(pays[0].id) }) }
+  if (filters.statuses?.length) on.push({ key: 'statuses', text: `Standing: ${filters.statuses.map((x) => BRAND_STATUSES.find((b) => b.id === x)?.label).join(', ')}`, off: () => onFilters({ ...filters, statuses: [] }) })
   if (filters.sells) on.push({ key: 'sells', text: `Sells: ${SELLS_WORDS[filters.sells].label}`, off: () => onFilters({ ...filters, sells: null }) })
   for (const k of Object.keys(NUMBER_WORDS) as NumberKey[]) { const n = filters[k]; if (n) on.push({ key: k, text: NUMBER_WORDS[k](n), off: () => onFilters({ ...filters, [k]: null }) }) }
   for (const k of Object.keys(TOGGLE_WORDS) as ToggleKey[]) if (filters[k]) on.push({ key: k, text: TOGGLE_WORDS[k], off: () => onFilters({ ...filters, [k]: false }) })
@@ -173,6 +173,7 @@ export function FinderToolbar({ filters, onFilters, name, onName, sort, sorts, o
               {numberBox('minPerVideo', 'At least $', 'a video', 'Pays at least this much per approved video: from your results with it, members\u2019 results, or its flat fee and retainer. A brand with no dollar figure (a % of sales alone, or no pay on TRYBE) is left out.')}
               {numberBox('minSpend', 'Pays creators $', 'a month+', 'Pays TRYBE creators at least this much a month, estimated: its videos approved in the last 30 days times what it pays per approved video. No platform shows a brand\u2019s real ad budget, so this is the honest figure MVP can work out. A brand MVP cannot estimate is left out.')}
               {toggle('retainer', undefined, 'Offers a retainer, in its TRYBE pay terms or its own words to creators.')}
+              {toggle('noCap', undefined, 'Nothing caps what one video can earn. A brand whose pay MVP has not read is listed after the ones that pass.')}
               {toggle('paidCreators', undefined, 'TRYBE says it has paid creators.')}
               {toggle('tierUp', <TrendingUp size={12} />, 'TRYBE\u2019s payout tier for it went up in the last 30 days, in MVP\u2019s daily log of TRYBE: it is paying creators more.')}
             </>)}
@@ -276,22 +277,33 @@ export function FinderFilterNote({ hiddenBy, blankBy, unknownBy }: { hiddenBy?: 
   )
 }
 
-/** Your priorities: what matters to you, weighing Best bets. */
+/** Your priorities: what matters to you, weighing Best bets. Each factor on a
+ *  0 to 100 slider (Seb, 2026-11-29, Oink Blue's scoring settings: "build all
+ *  five"): 0 leaves it out, 50 is normal, 100 counts it double. The list ranks
+ *  again when a slider is let go, not on every step of the drag. */
 export function FinderPriorities({ priorities, onChange, note }: {
   priorities: Priorities
   onChange: (p: Priorities) => void
   note: { text: string; tone: 'ok' | 'warn' } | null
 }) {
   const [open, setOpen] = useState(false)
+  // The slider moves at once; the list ranks again when it is let go.
+  const [draft, setDraftState] = useState<Priorities>(priorities)
+  // The latest slider values, so letting go always commits what was dragged to.
+  const latest = useRef<Priorities>(priorities)
+  const setDraft = (f: (d: Priorities) => Priorities) => setDraftState((d) => { const n = f(d); latest.current = n; return n })
+  useEffect(() => { setDraftState(priorities); latest.current = priorities }, [priorities])
+  const commit = () => { const p = latest.current; if (JSON.stringify(p) !== JSON.stringify(priorities)) onChange(p) }
   const changed = GRID_FACTORS.filter((f) => priorities[f.id] !== DEFAULT_PRIORITIES[f.id])
   const format = FORMATS.find((x) => x.w === priorities.statics) ?? FORMATS[0]
+  const way = SAMPLES_WAYS.find((x) => x.way === priorities.samplesWay) ?? SAMPLES_WAYS[0]
   return (
     <div className="rounded-xl border mb-3" style={{ borderColor: 'var(--border-2)' }}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex flex-wrap items-center gap-2 px-3 py-2.5 text-left">
         <SlidersHorizontal size={14} style={{ color: PURPLE }} />
         <span className="text-[13px] font-bold">Your priorities</span>
         <span className="text-[12px]" style={soft}>
-          {[format.w ? `You make: ${format.label.toLowerCase()}` : '', ...changed.map((f) => `${f.label}: ${priorities[f.id] === 2 ? 'a lot' : 'skip'}`)].filter(Boolean).join(' · ') || 'All normal. Tell MVP what matters to you and Best bets ranks for you.'}
+          {[format.w ? `You make: ${format.label.toLowerCase()}` : '', ...changed.map((f) => `${f.label} ${sliderOfWeight(priorities[f.id])}`), priorities.samplesWay !== 'more' ? `A brand that sends samples: ${way.label.toLowerCase()}` : ''].filter(Boolean).join(' · ') || 'All normal. Tell MVP what matters to you and Best bets ranks for you.'}
         </span>
         <span className="ml-auto text-[12px] font-semibold underline" style={{ color: PURPLE }}>{open ? 'Done' : 'Change'}</span>
       </button>
@@ -312,27 +324,47 @@ export function FinderPriorities({ priorities, onChange, note }: {
               })}
             </div>
           </div>
-          {GRID_FACTORS.map((f) => (
-            <div key={f.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold leading-tight">{f.label}</p>
-                <p className="text-[11.5px] leading-snug" style={soft}>{f.says}</p>
-              </div>
-              <div className="flex shrink-0 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label={f.label}>
-                {WEIGHTS.map(({ w, label }) => {
-                  const on = priorities[f.id] === w
-                  return (
-                    <button key={w} onClick={() => onChange({ ...priorities, [f.id]: w } as Record<Factor, Weight>)} aria-pressed={on}
-                      className="text-[11.5px] font-semibold px-2 py-1"
-                      style={on ? (w === 0 ? { background: 'var(--text)', color: 'var(--bg)' } : { background: w === 2 ? GREEN : PURPLE, color: '#fff' }) : { color: 'var(--text-2)' }}>{label}</button>
-                  )
-                })}
-              </div>
+          {GRID_FACTORS.map((f) => {
+            const v = sliderOfWeight(draft[f.id])
+            return (
+              <label key={f.id} className="flex flex-col gap-1 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
+                <span className="flex items-baseline gap-2">
+                  <span className="flex-1 min-w-0 text-[13px] font-semibold leading-tight">{f.label}</span>
+                  <span className="text-[12.5px] font-bold tabular-nums" style={{ color: v === 0 ? 'var(--text-3)' : v > 50 ? GREEN : PURPLE }}>{v === 0 ? 'Off' : v}</span>
+                </span>
+                <span className="text-[11.5px] leading-snug" style={soft}>{f.says}</span>
+                <input type="range" min={0} max={100} step={5} value={v} aria-label={`${f.label}: 0 leaves it out, 50 is normal, 100 counts double`}
+                  onChange={(e) => setDraft((d) => ({ ...d, [f.id]: weightOfSlider(Number(e.target.value)) }))}
+                  onPointerUp={commit} onKeyUp={commit} onBlur={commit}
+                  className="w-full accent-[var(--accent)]" />
+              </label>
+            )
+          })}
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
+            <div className="flex-1 min-w-[12rem]">
+              <p className="text-[13px] font-semibold leading-tight">A brand that sends free product is worth...</p>
+              <p className="text-[11.5px] leading-snug" style={soft}>How samples move a brand, at the weight set on the Samples slider.</p>
             </div>
-          ))}
-          <p className="sm:col-span-2 text-[12px]" style={note?.tone === 'warn' ? { color: AMBER } : soft}>
-            {note ? note.text : 'Best bets ranks by these. A lot counts double, Skip leaves it out.'}
-          </p>
+            <div className="flex flex-wrap shrink-0 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="A brand that sends free product is worth">
+              {SAMPLES_WAYS.map((x) => {
+                const on = priorities.samplesWay === x.way
+                return (
+                  <button key={x.way} onClick={() => onChange({ ...priorities, samplesWay: x.way })} aria-pressed={on} title={x.says}
+                    className="text-[11.5px] font-semibold px-2 py-1 text-left leading-tight" style={on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>
+                    {x.label}<span className="block font-normal text-[10.5px] opacity-80">{x.says}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+            <p className="flex-1 text-[12px]" style={note?.tone === 'warn' ? { color: AMBER } : soft}>
+              {note ? note.text : 'Best bets ranks by these: 0 leaves a factor out, 50 is normal, 100 counts it double. It ranks again when you let go of a slider.'}
+            </p>
+            {(changed.length > 0 || priorities.samplesWay !== 'more') && (
+              <button onClick={() => onChange({ ...DEFAULT_PRIORITIES, statics: priorities.statics, hideCats: priorities.hideCats })} className="text-[12px] font-semibold underline" style={{ color: PURPLE }}>Back to normal</button>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -773,7 +805,83 @@ export function ReviewChip({ review }: { review: { reviewDays?: number | null; s
  *  lists, niche, pay, room, the brand, what it sells. Each is a plain tick or
  *  a number, never hidden in a panel, and the same chips with an x say what is
  *  on above the brands. On a phone the column opens from a Filters button. */
-export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPreset, noCreators = false, niches, nicheOptions, onNiches, extra }: {
+/** CATEGORIES YOU DON'T WANT (Seb, 2026-11-29, Oink Blue: "build all
+ *  five"): a brand in any category ticked here is hidden from Find brands and
+ *  counted in the note under the list. Nothing is hidden unless it is picked.
+ *  MVP's preset hides what is not a product you film (lib/trybe-finder HIDE_PRESET). */
+export function HideCategories({ options, hidden, onChange }: { options: string[]; hidden: string[]; onChange: (c: string[]) => void }) {
+  const [all, setAll] = useState(false)
+  const isOff = (c: string) => hidden.some((h) => h.toLowerCase() === c.toLowerCase())
+  const list = [...options.filter(isOff), ...options.filter((c) => !isOff(c))]
+  const shown = all ? list : list.slice(0, Math.max(12, hidden.length))
+  const preset = presetHidden(options)
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+        <button type="button" onClick={() => onChange(Array.from(new Set([...hidden, ...preset])))} disabled={!preset.length || preset.every(isOff)}
+          className="rounded-md border px-2 py-0.5 text-[12px] font-semibold disabled:opacity-40" style={{ borderColor: 'var(--border-2)' }}
+          title={`Hide what is not a product you film: ${preset.slice(0, 8).join(', ')}${preset.length > 8 ? '...' : ''}`}>Use MVP&rsquo;s preset</button>
+        <button type="button" onClick={() => onChange([])} disabled={!hidden.length} className="rounded-md border px-2 py-0.5 text-[12px] font-semibold disabled:opacity-40" style={{ borderColor: 'var(--border-2)' }}>Clear all</button>
+        <span className="text-[12px]" style={soft}>{hidden.length ? `${hidden.length} hidden` : 'nothing hidden'}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {shown.map((c) => {
+          const off = isOff(c)
+          return (
+            <button key={c} type="button" aria-pressed={off} onClick={() => onChange(off ? hidden.filter((h) => h.toLowerCase() !== c.toLowerCase()) : [...hidden, c])}
+              className="rounded-full border px-2 py-0.5 text-[12px] leading-tight" title={off ? `Hidden: press to show ${c} again` : `Hide ${c}`}
+              style={off ? { background: 'var(--text)', color: 'var(--bg)', borderColor: 'var(--text)', textDecoration: 'line-through' } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>{c}</button>
+          )
+        })}
+      </div>
+      {list.length > shown.length || all ? (
+        <button type="button" onClick={() => setAll((v) => !v)} className={`mt-1 text-[12.5px] font-semibold ${ON_TEXT}`}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>
+      ) : null}
+      <p className="text-[11.5px] mt-1" style={soft}>Saved with Your priorities. Changes apply at once.</p>
+    </div>
+  )
+}
+
+/** WHERE YOUR BRANDS STAND, AND THE LIST IN ONE LINE (Oink's tally and its
+ *  Untouched, Requested, Joined, Passed chips). With no chip picked the list
+ *  is the usual one: brands you have not messaged, written to or passed on.
+ *  A count MVP could not read is left out, never shown as 0. */
+export function FinderStanding({ statuses, onStatuses, tally }: {
+  statuses: BrandStatus[]
+  onStatuses: (s: BrandStatus[]) => void
+  tally: { catalog: number | null; fit: number; collectedAt: string | null; joined: number | null; requested: number | null; passed: number | null; byStatus?: Record<string, number> } | null | undefined
+}) {
+  const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago` }
+  const bits = tally ? [
+    tally.catalog != null ? `Catalogue ${tally.catalog.toLocaleString()}` : null,
+    `${tally.fit.toLocaleString()} fit your filters`,
+    tally.collectedAt ? `updated ${ago(tally.collectedAt)}` : null,
+    tally.joined != null ? `${tally.joined.toLocaleString()} joined` : null,
+    tally.requested != null ? `${tally.requested.toLocaleString()} requested` : null,
+    tally.passed != null ? `${tally.passed.toLocaleString()} passed` : null,
+  ].filter(Boolean) : []
+  return (
+    <div className="mb-2">
+      {bits.length > 0 && <p className="text-[12.5px] tabular-nums" style={{ color: 'var(--text-2)' }}>{bits.join(' \u00b7 ')}</p>}
+      <div className="flex flex-wrap items-center gap-1.5 mt-1.5" role="group" aria-label="Where the brand stands with you">
+        <span className="text-[11px] font-bold uppercase mr-1" style={{ color: 'var(--text-3)', letterSpacing: '0.08em' }}>Standing</span>
+        {BRAND_STATUSES.map((b) => {
+          const on = statuses.includes(b.id)
+          const n = tally?.byStatus?.[b.id]
+          return (
+            <button key={b.id} type="button" aria-pressed={on} title={b.says} onClick={() => onStatuses(on ? statuses.filter((x) => x !== b.id) : [...statuses, b.id])}
+              className="rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold" style={on ? { background: PURPLE, borderColor: PURPLE, color: '#fff' } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
+              {b.label}{typeof n === 'number' ? <span className="ml-1 font-normal opacity-80 tabular-nums">{n.toLocaleString()}</span> : null}
+            </button>
+          )
+        })}
+        {statuses.length > 0 && <button type="button" onClick={() => onStatuses([])} className="text-[12px] font-semibold underline ml-1" style={{ color: PURPLE }}>The usual list</button>}
+      </div>
+    </div>
+  )
+}
+
+export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPreset, noCreators = false, niches, nicheOptions, onNiches, extra, hideCats = [], onHideCats }: {
   filters: FinderFilters
   onFilters: (f: FinderFilters) => void
   pay: string
@@ -787,8 +895,27 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   onNiches: (n: string[]) => void
   /** Your priorities, at the foot of the column. */
   extra?: React.ReactNode
+  /** Categories you don't want (kept with Your priorities). */
+  hideCats?: string[]
+  onHideCats?: (c: string[]) => void
 }) {
   const [allNiches, setAllNiches] = useState(false)
+  // PAID BY ANY OF THESE (Oink's "Paid only by"): as many kinds as you tick.
+  const paySet = new Set(pay === pays[0]?.id ? [] : pay.split(','))
+  const payTicks = (
+    <div role="group" aria-label="Paid by any of these">
+      <p className="text-[12px] mb-0.5" style={soft}>Paid by any of these</p>
+      {pays.filter((o) => o.id !== pays[0]?.id).map((o) => {
+        const on = paySet.has(o.id)
+        return (
+          <label key={o.id} className={rowCls} title={o.says}>
+            <input type="checkbox" className={box} checked={on} onChange={() => { const n = new Set(paySet); if (on) n.delete(o.id); else n.add(o.id); onPay(pays.filter((x) => n.has(x.id)).map((x) => x.id).join(',') || pays[0].id) }} />
+            <span className={on ? 'font-semibold' : undefined}>{o.label}</span>
+          </label>
+        )
+      })}
+    </div>
+  )
   const preset = presetOf(filters, sort)
   const isOn = (n: string) => niches.some((o) => o.toLowerCase() === n.toLowerCase())
   const box = 'w-4 h-4 shrink-0 accent-[var(--accent)] cursor-pointer'
@@ -831,7 +958,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   const nicheList = [...nicheOptions.filter(isOn), ...nicheOptions.filter((n) => !isOn(n))]
   const NICHES_FIRST = 8
   const shownNiches = allNiches ? nicheList : nicheList.slice(0, Math.max(NICHES_FIRST, niches.length))
-  const payCount = (pay !== pays[0]?.id ? 1 : 0) + [filters.retainer, filters.minPerVideo, filters.minSpend, filters.paidCreators, filters.tierUp].filter(Boolean).length
+  const payCount = paySet.size + [filters.retainer, filters.minPerVideo, filters.minSpend, filters.paidCreators, filters.tierUp, filters.noCap].filter(Boolean).length
   const roomCount = [filters.openOnly, filters.newOnly, filters.roomAndPay, filters.maxCreators, filters.maxVideos].filter(Boolean).length
   const brandCount = [filters.minRating, filters.spending, filters.fastReview, filters.approves, filters.samples, filters.onAmazon, filters.filmed, filters.tiktokShop, filters.starred].filter(Boolean).length
   const anyOn = payCount + roomCount + brandCount + (filters.sells ? 1 : 0) > 0
@@ -863,9 +990,13 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
           ) : null}
         </div>
       ))}
+      {onHideCats && nicheOptions.length > 0 && section('Categories you don\u2019t want', hideCats.length, (
+        <HideCategories options={nicheOptions} hidden={hideCats} onChange={onHideCats} />
+      ))}
       {section('Pay', payCount, (<>
-        {radio('How it pays', pay, pays, onPay)}
+        {payTicks}
         <div className="mt-1.5">
+          {tick('noCap', 'Nothing caps what one video can earn. A brand whose pay MVP has not read is listed after the ones that pass.')}
           {tick('retainer', 'Brands that offer a retainer: in their pay terms on TRYBE, or in their own words to creators on TRYBE or their website. A brand that says nothing of one may still offer it in chat.')}
           {num('minPerVideo', 'At least $', 'a video', 'Pays at least this much per approved video: from your results with it, members’ results, or its flat fee and retainer. A brand with no dollar figure (a % of sales alone, or no pay on TRYBE) is left out.')}
           {num('minSpend', 'Pays creators $', 'a month+', 'Pays TRYBE creators at least this much a month, estimated: its videos approved in the last 30 days times what it pays per approved video. A brand MVP cannot estimate is left out.')}

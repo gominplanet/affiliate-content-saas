@@ -198,7 +198,7 @@ export function readPay(text: string | null | undefined): PayRead {
 
 export const BROWSE_SORTS = ['match', 'picks', 'pay', 'spend', 'roomPay', 'payouts', 'creators', 'fit', 'newest', 'adsPerCreator'] as const
 export type BrowseSort = typeof BROWSE_SORTS[number]
-export const PAY_TYPES = ['any', 'flat', 'percent', 'both', 'adspend', 'guaranteed'] as const
+export const PAY_TYPES = ['any', 'flat', 'percent', 'both', 'adspend', 'perorder', 'guaranteed'] as const
 export type PayType = typeof PAY_TYPES[number]
 
 /** Does this pay line pass the pay-type filter? 'both' passes either. */
@@ -207,9 +207,22 @@ export function payPasses(p: PayRead, want: PayType): boolean {
   // % of ad spend, and guaranteed pay (a retainer), are read term by term.
   if (want === 'adspend') return !!p.kinds?.includes('adSpend')
   if (want === 'guaranteed') return !!p.kinds?.includes('retainer')
+  if (want === 'perorder') return !!p.kinds?.includes('perOrder')
   // Both: a flat fee and a % of sales together (Oink's "GMV plus flat").
   if (want === 'both') return p.kind === 'both'
   return p.kind === 'both' || p.kind === want
+}
+
+/** PAID BY ANY OF THESE (Seb, 2026-11-29, Oink's "Paid only by" chips: tick
+ *  as many as you like). The pay filter as a list: "flat,percent" or an array;
+ *  'any' and kinds MVP does not know are left out. Empty is any pay. Pure. */
+export function parsePayTypes(v: unknown): PayType[] {
+  const list = Array.isArray(v) ? v.map(String) : String(v ?? '').split(',')
+  return Array.from(new Set(list.map((x) => x.trim()).filter((x): x is PayType => x !== 'any' && (PAY_TYPES as readonly string[]).includes(x))))
+}
+/** A brand passes when it pays any of the kinds asked. Pure. */
+export function payPassesAny(p: PayRead, wants: PayType[]): boolean {
+  return !wants.length || wants.some((w) => payPasses(p, w))
 }
 
 /** Highest pay first: the flat fee leads, then the percent, then brands that

@@ -26,10 +26,11 @@ const numbers = C.slice(C.indexOf('export const NUMBER_WORDS'), C.indexOf('expor
 // 2026-10-21: TRYBE score or more (Star brands). 18 since 2026-11-08:
 // Approves most videos and Room and pays well (the new TRYBE layout). 19
 // since 2026-11-09: Offers retainers.
-check('the finder still has all its filters (Filmed on TikTok the twentieth)', keys.length === 20, keys)
-const missing = keys.filter((k) => k !== 'sells' && !new RegExp(`\\b${k}:`).test(toggles) && !new RegExp(`\\b${k}:`).test(numbers))
+check('the finder still has all its filters (No cap the twenty first, Standing the twenty second)', keys.length === 22, keys)
+// Standing is a row of chips over the list (FinderStanding), with its own chip in the toolbar.
+const missing = keys.filter((k) => k !== 'sells' && k !== 'statuses' && !new RegExp(`\\b${k}:`).test(toggles) && !new RegExp(`\\b${k}:`).test(numbers))
 check('every filter has words for its chip', missing.length === 0, missing)
-const noControl = keys.filter((k) => k !== 'sells' && !new RegExp(`(toggle|numberBox)\\('${k}'`).test(C))
+const noControl = keys.filter((k) => k !== 'sells' && k !== 'statuses' && !new RegExp(`(toggle|numberBox)\\('${k}'`).test(C))
 check('every filter has its control in the panel', noControl.length === 0, noControl)
 
 // Nothing hides.

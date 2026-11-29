@@ -24,7 +24,7 @@ import { sellsOf, type SellsRead } from '@/lib/trybe-sells'
 import { outreachNiche } from '@/lib/outreach-niche'
 import { pickScore, creatorProgramOf, readTopCreatives, tallyTop, META_ADS_FRESH_MS, readPriorities, weighScore, staticsOf, bucketDollars, metaTrustOf, metaUsable } from '@/lib/trybe-pick'
 import { adsPerCreator, adsPerReview, STAR_MIN_REVIEWS } from '@/lib/brand-popularity'
-import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot } from '@/lib/trybe-finder'
+import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot, statusOf } from '@/lib/trybe-finder'
 import { payLines, payReadOf, estimatePay, payHighlight } from '@/lib/trybe-pay'
 import { readSavedParts, readPageFacts, withPageFacts } from '@/lib/trybe-score'
 import { readTopWords, firstHook, keepHooks, readHooksBody, hooksBlock, type TopHook } from '@/lib/trybe-hooks'
@@ -82,7 +82,7 @@ import {
   cleanTerms, prefsKey, FIT_SYSTEM, fitUserPrompt, parseFit,
   readPay, payPasses, payRank, BROWSE_SORTS, PAY_TYPES, type BrowseSort, type PayType,
   REPLY_SYSTEM, replyUserPrompt, replyBlanks, talksTerms, termsHit, termsHits, quoteHits, MIN_SEND_GAP_MS,
-  nextFreeAt, MAX_DAILY_CAP, readReplySteps, claimsUnticked, REPLY_STEPS } from '@/lib/trybe-outreach'
+  nextFreeAt, MAX_DAILY_CAP, readReplySteps, claimsUnticked, REPLY_STEPS, parsePayTypes, payPassesAny } from '@/lib/trybe-outreach'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -1999,7 +1999,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       if (!probe.error || !/does not exist|schema cache/i.test(probe.error.message)) { COLS = cols; break }
     }
     const sort: BrowseSort = top100 ? 'picks' : (BROWSE_SORTS as readonly string[]).includes(String(body.sort)) ? body.sort as BrowseSort : 'match'
-    let payType: PayType = (PAY_TYPES as readonly string[]).includes(String(body.payType)) ? body.payType as PayType : 'any'
+    // PAID BY ANY OF THESE (lib/trybe-outreach parsePayTypes): one kind or several.
+    let payTypes: PayType[] = parsePayTypes(body.payTypes ?? body.payType)
     let rows: Array<Record<string, any>> = [] // eslint-disable-line @typescript-eslint/no-explicit-any
     // No user given: nothing is left out, so a brand on the list still shows.
     // Best bets and Fewest creators rank a wider pool: the search keeps its
@@ -2013,7 +2014,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // change ranks at once; else the saved ones.
     const settings = await readSettings(admin, ownerId)
     const priorities = body.priorities != null ? readPriorities(body.priorities) : (settings.priorities ?? readPriorities(null))
-    const asked = readFilters(body.filters)
+    // CATEGORIES YOU DON'T WANT ride with the priorities they rank by (lib/trybe-pick).
+    const asked = { ...readFilters(body.filters), hideCats: priorities.hideCats }
     const starredIds = new Set(settings.starred ?? [])
     // A brand's name, or the starred brands, are looked up directly: the
     // niche and keywords do not narrow them.
@@ -2025,11 +2027,11 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // paused while it is searched (and said so), and a brand already
     // messaged, passed on or removed is shown with where it stands.
     const nameOnly = !top100 && nameQ.length >= 2 && !asked.starred
-    const pausedFilters = nameOnly && (anyFilterOn(asked) || payType !== 'any')
+    const pausedFilters = nameOnly && (anyFilterOn(asked) || payTypes.length > 0)
     // My top 100 has its own rules (proof of ad spend and samples, below):
     // the page's filters and pay type are not applied to it.
     const filters = nameOnly || top100 ? readFilters(null) : asked
-    if (nameOnly || top100) payType = 'any'
+    if (nameOnly || top100) payTypes = []
     const includeMine = nameOnly || (!top100 && body.includeMine === true)
     // BRANDS BY ID (Seb, 2026-10-16: "we should be able to see more details on
     // these brands here too"): What changed opens one brand with the same
@@ -2281,6 +2283,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       perVideoBasis: estBy.get(r.brand_id)?.basis ?? null,
       payCapPer: estBy.get(r.brand_id)?.maxPer ?? null,
       guaranteed: !!payBy.get(r.brand_id)?.kinds?.includes('retainer'),
+      videos30d: statsBy.get(r.brand_id)?.videos30d ?? null,
       crowd: crowdBy.get(r.brand_id)?.level ?? null,
       statics: staticsOf(r.raw, r.about),
       samples: statsBy.get(r.brand_id)?.samples ?? null,
@@ -2347,6 +2350,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         spending: spendingOf(x.r), isNew: newBy.get(x.r.brand_id), reviewDays: results.review.get(x.r.brand_id)?.reviewDays ?? null, sells: sellsBy.get(x.r.brand_id) ?? null, spend: spendBy.get(x.r.brand_id)?.dollars ?? null,
         tiktokShop: tiktokShopOf(x.r), tierUp: tierLog ? !!tierLog.get(x.r.brand_id)?.up : null,
         approval: results.approval.get(x.r.brand_id) ?? null, roomPay: roomPayBy.get(x.r.brand_id) ?? null, retainer: !!retainerBy.get(x.r.brand_id), filmed: filmedBy.has(x.r.brand_id),
+        categories: Array.isArray(x.r.categories) ? x.r.categories : [], capped: estBy.get(x.r.brand_id) ? !!estBy.get(x.r.brand_id)!.capped : null,
         // A rating counts with STAR_MIN_REVIEWS reviews or more (Seb, 2026-10-24).
         rating: (ratingOf(x.r)?.reviews ?? 0) >= STAR_MIN_REVIEWS ? ratingOf(x.r)?.stars ?? null : null }, filters)
       for (const f of c.failed) hiddenBy[f] = (hiddenBy[f] ?? 0) + 1
@@ -2361,13 +2365,13 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // ones that match (Seb, 2026-10-12, "this is confusing": TRYBE's list
     // gives no pay for most brands, so "% of sales" hid all 1,000 and the
     // page asked for a keyword).
-    const payUnknown = payType === 'any' ? 0 : matched.filter(x => x.pay.kind == null && !x.pay.kinds?.length).length
+    const payUnknown = !payTypes.length ? 0 : matched.filter(x => x.pay.kind == null && !x.pay.kinds?.length).length
     // Pay read but of another kind (a % of ad spend alone has no kind of
     // its own) is "other", never "not known".
     const payRead = (x: typeof matched[number]) => x.pay.kind != null || !!x.pay.kinds?.length
-    const payOther = payType === 'any' ? 0 : matched.filter(x => payRead(x) && !payPasses(x.pay, payType)).length
-    const ranked = matched.filter(x => payPasses(x.pay, payType) || (payType !== 'any' && !payRead(x)))
-    const payKnownFirst = (a: typeof ranked[number], b: typeof ranked[number]) => payType === 'any' ? 0 : Number(a.pay.kind == null) - Number(b.pay.kind == null)
+    const payOther = !payTypes.length ? 0 : matched.filter(x => payRead(x) && !payPassesAny(x.pay, payTypes)).length
+    const ranked = matched.filter(x => payPassesAny(x.pay, payTypes) || (payTypes.length > 0 && !payRead(x)))
+    const payKnownFirst = (a: typeof ranked[number], b: typeof ranked[number]) => !payTypes.length ? 0 : Number(a.pay.kind == null) - Number(b.pay.kind == null)
     // DONE BRANDS LEAVE THE LIST (Seb, 2026-10-07: "these should be gone, no?
     // I changed keywords ... and i'm still seeing these"). A brand already
     // messaged, written, or removed is left out unless asked for, and the
@@ -2448,7 +2452,12 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // Passed on (skipped) leaves the list too, like Oink's Pass, until undone.
     const DONE = ['drafted', 'sending', 'sent', 'already', 'failed', 'removed', 'skipped']
     const isDone = (id: string) => DONE.includes(String(mineBy.get(id)?.status || ''))
-    const hiddenMine = includeMine || top100 ? 0 : ranked.filter(x => isDone(x.r.brand_id)).length
+    // WHERE EACH BRAND STANDS WITH YOU (Oink's Untouched, Requested, Joined,
+    // Passed): your list, and the brands SCOUT read you joined on TRYBE.
+    const joinedSet = new Set(Array.isArray(body.joinedIds) ? (body.joinedIds as unknown[]).map(v => String(v || '').slice(0, 80)).filter(Boolean) : [])
+    const standing = (id: string) => statusOf(mineBy.get(id)?.status, joinedSet.has(id))
+    const byStatus = !!filters.statuses?.length && !top100
+    const hiddenMine = includeMine || top100 || byStatus ? 0 : ranked.filter(x => isDone(x.r.brand_id)).length
     // ── MY TOP 100: NEW TO THEM, PROVEN ON AD SPEND AND SAMPLES ────────────
     // (Seb, 2026-11-05: "we don't want to give a top 100 brand to a user and
     // have them complain that these brands are not good... or the samples
@@ -2542,7 +2551,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         toCount: toCount.slice(0, 300).map(x => ({ brand_id: String(x.r.brand_id), name: String(x.r.name || '') })),
       }
     }
-    const shown = top100Shown ?? (includeMine ? ranked : ranked.filter(x => !isDone(x.r.brand_id)))
+    const shown = top100Shown ?? (byStatus ? ranked.filter(x => filters.statuses!.includes(standing(x.r.brand_id))) : includeMine ? ranked : ranked.filter(x => !isDone(x.r.brand_id)))
     const top = shown.slice(0, want)
     // HOW OFTEN IT ANSWERS (Seb, 2026-11-08: "people are able to find brands
     // or contact brands ... a lot easier"): other members' requests to the
@@ -2617,7 +2626,27 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       payUnknown,
       payOther,
       sort,
-      payType,
+      payType: payTypes.join(',') || 'any',
+      // THE LIST IN ONE LINE (Oink's tally): TRYBE's catalogue, how many fit,
+      // how fresh MVP's copy is, and where your brands stand.
+      tally: await (async () => {
+        const [cat, col, req, pass] = await Promise.all([
+          admin.from('trybe_directory').select('brand_id', { count: 'exact', head: true }).is('left_at', null),
+          admin.from('trybe_directory_meta').select('value').eq('key', 'collected').maybeSingle(),
+          admin.from('trybe_brands').select('brand_id', { count: 'exact', head: true }).eq('user_id', ownerId).in('status', ['sent', 'sending']),
+          admin.from('trybe_brands').select('brand_id', { count: 'exact', head: true }).eq('user_id', ownerId).in('status', ['skipped', 'removed']),
+        ])
+        const at = (col.data?.value as { at?: string; complete?: boolean } | undefined)
+        return {
+          catalog: cat.error ? null : cat.count ?? null,
+          fit: ranked.length,
+          collectedAt: at?.complete && at.at ? at.at : null,
+          joined: body.joinedRead === true ? joinedSet.size : null,
+          requested: req.error ? null : req.count ?? null,
+          passed: pass.error ? null : pass.count ?? null,
+          byStatus: (() => { const n: Record<string, number> = { untouched: 0, requested: 0, joined: 0, passed: 0 }; for (const x of ranked) n[standing(x.r.brand_id)]++; return n })(),
+        }
+      })(),
       // More brands matched than were ranked: told from the search's own
       // count, since rows can be fewer after brands TRYBE dropped are left out.
       capped: !direct && !starPool && (rpc.error ? rows.length >= 800 : searched.got >= pool),
@@ -2681,6 +2710,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           first_seen_at: r.first_seen_at ?? null,
           products: productsFirst(r.site_products || [], kws).slice(0, 8), website_read: !!r.site_text,
           status: m?.status ?? null,
+          standing: standing(r.brand_id),
           // My top 100: why it is on the list, ad spend and samples, in words.
           proof: proofBy.get(r.brand_id) ?? null,
           // Looked up by name, and not seen on TRYBE's list at the last whole

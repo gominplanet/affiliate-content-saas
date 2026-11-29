@@ -545,6 +545,41 @@ export interface FinderFilters {
   /** You already filmed it on TikTok (Match my TikTok, lib/tiktok-match): sure
    *  and likely matches only. */
   filmed?: boolean
+  /** CATEGORIES YOU DON'T WANT (Oink's list of that name): a brand in any of
+   *  them is hidden and counted. Set from Your priorities, not the URL. */
+  hideCats?: string[]
+  /** NO CAP (Oink's "No cap"): nothing caps what one video can earn. */
+  noCap?: boolean
+  /** WHERE IT STANDS WITH YOU (Oink's Untouched, Requested, Joined, Passed):
+   *  when any is picked, only brands that stand there are listed. */
+  statuses?: BrandStatus[]
+}
+
+/** Where a brand stands with this creator. */
+export type BrandStatus = 'untouched' | 'requested' | 'joined' | 'passed'
+export const BRAND_STATUSES: Array<{ id: BrandStatus; label: string; says: string }> = [
+  { id: 'untouched', label: 'Untouched', says: 'Not messaged, joined or passed on yet.' },
+  { id: 'requested', label: 'Requested', says: 'You asked to join it on TRYBE, with or without a message, or MVP is sending that now.' },
+  { id: 'joined', label: 'Joined', says: 'You work with it on TRYBE, as SCOUT read your brands.' },
+  { id: 'passed', label: 'Passed', says: 'You passed on it or took it off your list.' },
+]
+
+/** Where a brand stands, from its row on the creator's list and the brands
+ *  SCOUT read they joined. Joined wins: a brand you work with is joined
+ *  whatever the list says. A message written but not sent is untouched. Pure. */
+export function statusOf(listStatus: string | null | undefined, joined: boolean): BrandStatus {
+  if (joined || listStatus === 'already') return 'joined'
+  if (listStatus === 'sent' || listStatus === 'sending') return 'requested'
+  if (listStatus === 'skipped' || listStatus === 'removed') return 'passed'
+  return 'untouched'
+}
+
+/** MVP's preset of Categories you don't want: brands that do not sell a
+ *  product you film (apps and software, courses and coaching, money,
+ *  services, books and media), picked from the categories on the list. Pure. */
+export const HIDE_PRESET = /\b(apps?|software|saas|courses?|coaching|mentor(ing)?|services?|financ(e|ial)|insurance|crypto|loans?|gambling|betting|dating|books?|media|education|e-?learning)\b/i
+export function presetHidden(options: string[]): string[] {
+  return options.filter((c) => HIDE_PRESET.test(c))
 }
 /** "Approves most videos": members' approval rate at or over this. */
 export const APPROVES_MIN = 0.6
@@ -602,6 +637,8 @@ export function readFilters(v: unknown): FinderFilters {
     tiktokShop: o.tiktokShop === true, tierUp: o.tierUp === true,
     minRating: (() => { const n = pos(o.minRating); return n == null ? null : Math.min(5, Math.round(n * 10) / 10) })(),
     approves: o.approves === true, roomAndPay: o.roomAndPay === true, retainer: o.retainer === true, filmed: o.filmed === true,
+    noCap: o.noCap === true,
+    statuses: Array.isArray(o.statuses) ? Array.from(new Set((o.statuses as unknown[]).filter((x): x is BrandStatus => x === 'untouched' || x === 'requested' || x === 'joined' || x === 'passed'))) : [],
   }
 }
 
@@ -637,8 +674,12 @@ export interface FilterRow {
   retainer?: boolean
   /** You filmed it on TikTok, as Match my TikTok matched it. */
   filmed?: boolean
+  /** Its categories on TRYBE, for Categories you don't want. */
+  categories?: string[]
+  /** Something caps what one video earns: true, false, or null when its pay is not read. */
+  capped?: boolean | null
 }
-export type FilterId = 'minPerVideo' | 'maxCreators' | 'maxVideos' | 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'sells' | 'minSpend' | 'tiktokShop' | 'tierUp' | 'minRating' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed'
+export type FilterId = 'minPerVideo' | 'maxCreators' | 'maxVideos' | 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'sells' | 'minSpend' | 'tiktokShop' | 'tierUp' | 'minRating' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed' | 'hideCats' | 'noCap'
 
 /** Where a brand stands with each filter that is on: passes, fails, or not
  *  known (TRYBE did not say). Pure.
@@ -687,6 +728,10 @@ export function filterCheck(r: FilterRow, f: FinderFilters): { pass: boolean; un
   // ALREADY FILMED ON TIKTOK: a brand Match my TikTok did not match is left
   // out and counted apart (a video it could not read may still show it).
   if (f.filmed && !r.filmed) { failed.push('filmed'); blank.push('filmed') }
+  // CATEGORIES YOU DON'T WANT: a brand in any of them is hidden; one with no category on TRYBE stays.
+  if (f.hideCats?.length) { const h = new Set(f.hideCats.map((c) => c.toLowerCase())); if ((r.categories ?? []).some((c) => h.has(String(c).toLowerCase()))) failed.push('hideCats') }
+  // NO CAP: a brand whose pay is not read is not known, listed after.
+  if (f.noCap) judge('noCap', r.capped == null ? null : !r.capped)
   return { pass: !failed.length, unknown, failed, blank }
 }
 
@@ -696,6 +741,7 @@ export const FILTER_WORDS: Record<FilterId, string> = {
   openOnly: 'how crowded', spending: 'ad spend', newOnly: 'new on TRYBE', fastReview: 'how fast it decides', sells: 'what it sells', minSpend: 'what it pays creators a month',
   tiktokShop: 'TikTok Shop', tierUp: 'payout tier', minRating: 'TRYBE rating',
   approves: 'how often it approves', roomAndPay: 'room and pay', retainer: 'retainers', filmed: 'filmed on TikTok',
+  hideCats: 'categories you hid', noCap: 'a cap on what a video earns',
 }
 
 // ── 4. YOUR STAGE: VOLUME FIRST, THEN DOUBLE DOWN ──────────────────────────
