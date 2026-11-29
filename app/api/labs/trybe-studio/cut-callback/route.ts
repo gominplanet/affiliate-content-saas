@@ -32,7 +32,10 @@ export async function POST(request: Request) {
   if (!was || was.userId !== job.userId) return NextResponse.json({ ok: false, error: 'unknown cut' }, { status: 404 })
   const now = new Date().toISOString()
   const next = cutDone(was, body, now)
-  await db.from('trybe_directory_meta').upsert({ key, value: next, updated_at: now })
+  // A save that did not land is not a delivery: answer 500 so the video server
+  // posts again, and keep the recording until the parts are on record.
+  const { error: saveError } = await db.from('trybe_directory_meta').upsert({ key, value: next, updated_at: now })
+  if (saveError) return NextResponse.json({ ok: false, error: `could not save the cut: ${saveError.message}` }, { status: 500 })
   if (was.own && was.own.startsWith(`${job.userId}/source-edit-`)) await db.storage.from('instagram-videos').remove([was.own]).catch(() => null)
   return NextResponse.json({ ok: true, state: next.state })
 }
