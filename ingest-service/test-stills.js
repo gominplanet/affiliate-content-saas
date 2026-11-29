@@ -99,5 +99,52 @@ if (ok) {
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 } else console.log('test-stills: ffmpeg not here, the picture checks were skipped')
 
-if (fails.length) { console.error(`test-stills: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
-console.log('test-stills: each still is the frame the render will show, titles where the render puts them, captions on top')
+// ── A take in several files: the still matches the joined video, whichever
+// way the render's join goes (join-takes joinFiles). Files that match are
+// joined as they are; when that join fails its check, or the files do not
+// match, each is made again inside the first file's frame. A file's
+// signature holds its width, height and rotation, so files that match all
+// have the first file's frame, and being made again inside it adds no
+// padding: the picture is the same either way. Proven here on the real join.
+const JT = fs.readFileSync(path.join(__dirname, 'join-takes.js'), 'utf8')
+check('files that match share the first file’s width, height and rotation', /sig: \[v\.codec_name, w, h, turn,/.test(JT))
+check('a file made again inside a frame of its own size is never padded', [[1080, 1920], [2160, 3840], [720, 1280], [1920, 1080], [3840, 2160], [1080, 1350], [1242, 2208]].every(([w, h]) => { const r = E.remakeSize(w, h); const sw = Math.min(r.w, Math.round(r.h * w / h)), sh = Math.min(r.h, Math.round(r.w * h / w)); return Math.abs(r.w - sw) <= 2 && Math.abs(r.h - sh) <= 2 }))
+
+async function joinedMatches() {
+  if (!ok) return
+  const { joinFiles, ffprobeInfo } = require('./join-takes')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-join-'))
+  const mk = (name, color, fps) => { const f = path.join(dir, name); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=1080x1920:r=${fps}:d=2`, '-f', 'lavfi', '-i', 'sine=f=440:d=2', '-vf', 'drawbox=x=100:y=300:w=240:h=240:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-y', f]); return f }
+  const px = (args, x, y, pre = '') => [...execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-vf', `${pre ? `${pre},` : ''}scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])]
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 24)
+  try {
+    for (const [label, fpsB] of [['joined as they are', 30], ['made again first', 25]]) {
+      const files = [mk(`a-${fpsB}.mp4`, 'blue', 30), mk(`b-${fpsB}.mp4`, 'red', fpsB)]
+      const infos = await Promise.all(files.map((f) => ffprobeInfo(f)))
+      const shape = E.takeShape(infos)
+      // The stills, from each file as the stills read them, before the files are joined.
+      const spots = [[1, 220, 420], [1, 700, 1200], [3, 220, 420], [3, 700, 1200], [2.1, 700, 1200]]
+      const fromStill = spots.map(([t, x, y]) => { const pf = E.partFrame(shape, t); return px(['-ss', String(pf.at), '-i', files[pf.i]], x, y, pf.pre) })
+      // joinFiles removes the files it joins: it joins copies, so the stills can read the originals again.
+      const copies = files.map((f) => { const c = f.replace(/\.mp4$/, '-copy.mp4'); fs.copyFileSync(f, c); return c })
+      const joined = await joinFiles({ files: copies, dir, name: `take-${fpsB}`, what: 'take' })
+      check(`the test takes go the way they are meant to (${label})`, joined.remade === (fpsB !== 30), joined.remade)
+      const fromVideo = spots.map(([t, x, y]) => px(['-ss', String(t), '-i', joined.file], x, y))
+      check(`a still from a take in two files is the joined video’s frame (${label}): the box, the colour, the file`, spots.every((_, k) => near(fromStill[k], fromVideo[k])), { fromStill, fromVideo })
+      // THE EDGE CASE: files that match, whose join as they are fails its
+      // check, are made again by the render while the stills read them as
+      // they are. Stills read as they are, against the take made again.
+      if (joined.remade) {
+        const asIs = spots.map(([t, x, y]) => { const pf = E.partFrame({ ...shape, size: null }, t); return px(['-ss', String(pf.at), '-i', files[pf.i]], x, y) })
+        check('a still read as the files are is the frame of the take made again: nothing moves, nothing is padded', spots.every((_, k) => near(asIs[k], fromVideo[k])), { asIs, fromVideo })
+      }
+    }
+  } catch (e) {
+    fails.push(`join run: ${String(e && e.message).slice(0, 400)}`)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+}
+
+joinedMatches().then(() => {
+  if (fails.length) { console.error(`test-stills: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
+  console.log('test-stills: each still is the frame the render will show, titles where the render puts them, captions on top')
+})
