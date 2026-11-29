@@ -16,7 +16,7 @@
 const { execFile } = require('child_process')
 const fs = require('fs')
 const path = require('path')
-const { clipsAudioGraph, clipList, musicChain, musicMix, FPS } = require('./edit-filters')
+const { clipsAudioGraph, clipList, musicChain, musicMix, smoothJoins, smoothChain, FPS } = require('./edit-filters')
 
 /** Every Video Builder clip's picture is written the same way, so clips join
  *  as they are (join-takes ffprobeInfo `sig` compares how each file was
@@ -52,15 +52,20 @@ function clipFrames(file) {
  * Answers { file, seconds, remade (the pictures had to be made again to
  * join), mixed (the music is in) }.
  */
-async function joinClips({ clips, music = null, work, threads = '2', onPct = () => {} }) {
+async function joinClips({ clips, music = null, work, threads = '2', smooth = false, onPct = () => {} }) {
   if (!Array.isArray(clips) || !clips.length) throw new Error('no clips to join')
   const frames = clips.map((c) => c.frames)
   const total = frames.reduce((a, b) => a + b, 0)
   const seconds = Math.round((total / FPS) * 1000) / 1000
   const picture = path.join(work, 'picture.mp4')
   const sameWay = clips.every((c) => c.info && c.info.sig && c.info.sig === clips[0].info.sig)
-  let remade = !sameWay
-  if (sameWay) {
+  // SMOOTH CUTS where one clip meets the next (edit-filters smoothChain): the
+  // pictures are made once more to blend them, so they are not joined as they are.
+  const at = []
+  frames.reduce((n, f, i) => { if (i > 0) at.push(n); return n + f }, 0)
+  const blends = smooth ? smoothJoins(at, total) : []
+  let remade = !sameWay || blends.length > 0
+  if (sameWay && !blends.length) {
     fs.writeFileSync(path.join(work, 'list.txt'), clipList(clips.map((c) => c.file), frames))
     try {
       await run(['-f', 'concat', '-safe', '0', '-i', path.join(work, 'list.txt'), '-map', '0:v:0', '-c', 'copy', '-y', picture], 5 * 60_000, 'joining the clips')
@@ -70,7 +75,8 @@ async function joinClips({ clips, music = null, work, threads = '2', onPct = () 
   }
   if (remade) {
     const each = clips.map((c, i) => `[${i}:v:0]setpts=PTS-STARTPTS,fps=${FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,trim=end_frame=${c.frames}[v${i}]`)
-    await run([...clips.flatMap((c) => ['-i', c.file]), '-filter_complex', `${each.join(';')};${clips.map((_, i) => `[v${i}]`).join('')}concat=n=${clips.length}:v=1:a=0[v]`,
+    const blend = smoothChain('vc', blends, 'v')
+    await run([...clips.flatMap((c) => ['-i', c.file]), '-filter_complex', `${each.join(';')};${clips.map((_, i) => `[v${i}]`).join('')}concat=n=${clips.length}:v=1:a=0${blend ? `[vc];${blend}` : '[v]'}`,
       '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-threads', String(threads), ...CLIP_VIDEO_ARGS, '-y', picture], 10 * 60_000, 'making the clips the same')
   }
   onPct(60)
@@ -85,7 +91,7 @@ async function joinClips({ clips, music = null, work, threads = '2', onPct = () 
     await run([...inputs, '-filter_complex', sound, '-map', '0:v:0', '-map', '[aj]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', out], 5 * 60_000, 'the sound')
   }
   onPct(95)
-  return { file: out, seconds, remade, mixed: !!(music && music.file) }
+  return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length }
 }
 
 module.exports = { CLIP_VIDEO_ARGS, clipFrames, joinClips }

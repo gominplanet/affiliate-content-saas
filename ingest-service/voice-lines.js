@@ -190,8 +190,13 @@ async function joinTalking({ src, pieces, out, hdr = null, dir, timeoutMs = 240_
   await ffmpegLog(['-i', joined, '-c:v', 'copy', '-af', `${second},aresample=48000`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', '-y', out], timeoutMs)
   const check = loudnormJson(await ffmpegLog(['-i', out, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], timeoutMs))
   const { offsets, seconds } = joinOffsets(pieces.map((p) => ({ ...p, gap: 0 })))
+  // WHERE EACH LINE STARTS, IN FRAMES, counted in the files as made (not
+  // from the asked lengths), so the render's smooth cuts land on the joins.
+  const counts = []
+  for (const f of files) counts.push(await new Promise((resolve) => require('child_process').execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', f], { timeout: 60_000 }, (err, out) => { const n = Number(String(out || '').trim()); resolve(!err && Number.isFinite(n) ? n : null) })))
+  const jumps = counts.every((n) => n != null) ? counts.slice(0, -1).reduce((acc, n) => [...acc, (acc.length ? acc[acc.length - 1] : 0) + n], []) : null
   for (const f of [...files, joined]) { try { fs.unlinkSync(f) } catch { /* ignore */ } }
-  return { offsets, seconds, lufs: check ? Math.round(Number(check.input_i) * 10) / 10 : null, truePeak: check ? Math.round(Number(check.input_tp) * 10) / 10 : null }
+  return { offsets, seconds, jumps, lufs: check ? Math.round(Number(check.input_i) * 10) / 10 : null, truePeak: check ? Math.round(Number(check.input_tp) * 10) / 10 : null }
 }
 
 module.exports = { joinTalking, pcmOf, windowDb, noiseFloor, refineTake, silencesIn, joinFilter, joinOffsets, loudnormJson, joinVoice, RATE, WIN, ABOVE_FLOOR_DB, KEEP_BEFORE, KEEP_AFTER, FADE_IN, FADE_OUT, VOICE_LUFS }

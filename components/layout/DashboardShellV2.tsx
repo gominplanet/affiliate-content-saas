@@ -672,6 +672,9 @@ export default function DashboardShellV2({
         // (Seb: "open to pro"); on its own switch (lib/labs-preview review_edit),
         // which the page and every route ask too.
         { href: '/review-editor', icon: <Clapperboard size={15} />, label: 'Review Editor', gate: canUsePreview('review_edit', effectiveTier), badge: 'New' },
+        // Dead Space: a talking head in, every mistake, retake and pause out
+        // (Seb, 2026-11-29). Labs first (lib/labs-preview dead_space), which the page asks too.
+        { href: '/dead-space', icon: <Scissors size={15} />, label: 'Dead Space', gate: canUsePreview('dead_space', effectiveTier), badge: 'Labs' },
         // Video Scripts: any product (a TikTok Shop or Amazon link, a page, a
         // screenshot) into five short scripts, scene by scene, by the same
         // agent as TRYBE's Brand scripts. Left Labs for Pro 2026-11-06 (Seb:

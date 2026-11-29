@@ -1305,7 +1305,7 @@ app.post('/dub', async (req, res) => {
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
 const { splitShotArgs, musicTempo, qaSheetArgs, flashScan, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, cleanZooms, takeShape, partFrame } = require('./edit-filters')
-const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
+const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, sameTakeJumps, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
 const { joinClips, clipFrames, CLIP_VIDEO_ARGS } = require('./clip-join')
@@ -1585,7 +1585,7 @@ async function renderEditJob(body, report = () => {}) {
     let track = null, inserts = [], brollSec = 0
     // THE VOICEOVER'S PICTURE: its B-roll clips taking turns over the cut
     // voice (voiceoverShots), each shot cut to its frames, then joined.
-    let picture = null
+    let picture = null, pictureJumps = []
     const vo = { shots: 0, clips: 0, of: voClips ? voClips.length : 0, matched: 0 }
     if (voiceover) {
       report('broll', 0)
@@ -1630,6 +1630,7 @@ async function renderEditJob(body, report = () => {}) {
       picture = next++
       vo.shots = shots.length
       vo.clips = new Set(shots.map((x) => x.clip)).size
+      pictureJumps = sameTakeJumps(shots)
     }
     if (!voiceover && brollParts && Array.isArray(body.inserts) && body.inserts.length) {
       report('broll', 0)
@@ -1696,6 +1697,8 @@ async function renderEditJob(body, report = () => {}) {
     const graphArgs = {
       segments: body.segments, srcW: info.w, srcH: info.h, hasAudio: info.hasAudio, transfer: hdrFallback ? '' : info.transfer, formats, cropX: body.cropX,
       inserts, brollSec, track, zooms: body.zooms, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, music, picture, channels: info.channels,
+      // Smooth cuts, when asked: the take's cuts and its joined lines, or a voiceover's jumps inside one clip.
+      smooth: body.smoothCuts === true, jumps: Array.isArray(body.jumps) ? body.jumps.map(Number).filter(Number.isFinite).slice(0, 400) : [], pictureJumps,
       // A Video Builder clip (clip first): ready to be joined to others.
       stereo: clip, edgeFade: clip,
     }
@@ -1769,6 +1772,8 @@ async function renderEditJob(body, report = () => {}) {
     return {
       ...(qa ? { qa } : {}),
       outputs, seconds: built.seconds, formats: built.formats, inserts: built.inserts.length, zooms: built.zooms.length, master: `${built.master.w}x${built.master.h}`, hdr: built.hdr ? 'converted' : /arib|2084/.test(info.transfer) ? 'not converted' : 'no',
+      // How many cuts were really blended (0 when smooth cuts were off or nothing jumped).
+      ...(body.smoothCuts === true ? { smoothed: built.smoothed } : {}),
       // What was really done, so MVP never says music or B-roll that is not there.
       ...(body.music ? { music: built.music ? 'mixed' : musicSaid || 'left out' } : {}),
       ...(voiceover ? { voiceover: vo } : {}),
@@ -1881,13 +1886,14 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       if (m.ok) music = { file: m.file, volume: it.music.volume }
       else musicSaid = `left out: ${m.why}`
     }
-    const { file: out, seconds, remade, mixed } = await joinClips({ clips: local, music, work, threads: EDIT_THREADS, onPct: (p) => report('make', p) })
+    const { file: out, seconds, remade, mixed, smoothed } = await joinClips({ clips: local, music, work, threads: EDIT_THREADS, smooth: it.smooth === true, onPct: (p) => report('make', p) })
     report('save', 0)
     const key = `${userId}/edit-${Date.now()}-${require('crypto').randomUUID().slice(0, 8)}-vertical.mp4`
     await uploadToSupabase(key, out)
     return {
       outputs: { vertical: { url: publicUrl(key), seconds } }, seconds, formats: ['vertical'],
       assembled: it.parts.length, joined: remade ? 'made the same first' : 'as they are',
+      ...(it.smooth === true ? { smoothed } : {}),
       ...(it.music ? { music: mixed ? 'mixed' : musicSaid || 'left out' } : {}),
     }
   } finally {
@@ -2241,7 +2247,7 @@ app.post('/join-video', async (req, res) => {
       const r = await VL.joinTalking({ src, pieces: m.pieces, out: file, hdr: hdrChain(info.transfer), dir })
       const key = `${userId}/source-edit-${require('crypto').randomUUID()}.mp4`
       await uploadToSupabase(key, file, 'video/mp4')
-      out.push({ id: m.id, url: publicUrl(key), seconds: r.seconds, bytes: fs.statSync(file).size, offsets: r.offsets, lufs: r.lufs, truePeak: r.truePeak })
+      out.push({ id: m.id, url: publicUrl(key), seconds: r.seconds, bytes: fs.statSync(file).size, offsets: r.offsets, ...(r.jumps ? { jumps: r.jumps } : {}), lufs: r.lufs, truePeak: r.truePeak })
     }
     return res.json({ mixes: out })
   } catch (e) {

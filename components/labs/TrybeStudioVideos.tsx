@@ -219,6 +219,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           <Toggle on={look.captions} onChange={(v) => set({ captions: v })} label="Captions" says="Word by word, from what is said." />
           <Toggle on={look.broll} onChange={(v) => set({ broll: v })} label="B-roll over the talk" says="When you add B-roll files with the takes." />
           <Toggle on={look.zooms} onChange={(v) => set({ zooms: v })} label="Zooms" says="Slow push-ins on the key lines." />
+          <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside the same take blends instead of jumping." />
           <Toggle on={look.color} onChange={(v) => set({ color: v })} label="Colour boost" says="A gentle lift to colour and contrast." />
           <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />
         </div>

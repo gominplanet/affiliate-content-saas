@@ -120,7 +120,7 @@ check('the card says whether MVP watched the start and end', /MVP watched how it
 const P = read('lib/review-edit-plan.ts')
 check('the plan is made by the strongest model, with a held answer shape', /const PLAN_MODEL = 'claude-opus-5-5'/.test(P) && /format: \{ type: 'json_schema', schema: PLAN_SCHEMA \}/.test(P) && /effort: 'medium'/.test(P))
 check('a failed or slow plan falls back to the words-only planner, and says so', /timeout: 110_000, maxRetries: 0/.test(P) && /model: WORDS_ONLY_MODEL/.test(P) && /read: 'words' \}/.test(P))
-check('both kinds of video are told where a video starts and ends', (P.match(/\n  EDGE_RULES,/g) || []).length === 2)
+check('every kind of video is told where a video starts and ends (a review, a TRYBE ad, Dead Space)', (P.match(/\n  EDGE_RULES,/g) || []).length === 3)
 check('the old "when unsure, keep it" is for inside the review only', /Inside the review, when unsure, keep it\./.test(P))
 const V = read('ingest-service/server.js')
 check('the video server takes pictures at chosen moments', /Array\.isArray\(req\.body\?\.at\)/.test(V) && /const times = chosen && chosen\.length \? chosen :/.test(V))

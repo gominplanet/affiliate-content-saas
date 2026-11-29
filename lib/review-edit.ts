@@ -35,10 +35,14 @@ export const END_TAIL = 0.5
  *  review, through Drop. A TRYBE ad is filmed upright and edited as an ad:
  *  tighter pauses, B-roll sooner and shorter, captions, a hook on screen, and
  *  no creator logo, because it runs as the brand's ad. */
-export type VideoKind = 'review' | 'trybe'
+export type VideoKind = 'review' | 'trybe' | 'deadspace'
 export const KIND_WORDS: Record<VideoKind, { name: string; line: string }> = {
   review: { name: 'Amazon and YouTube review', line: 'Filmed sideways. Edited as a review, wide, for Amazon and YouTube. Its Shorts, TikTok and Reels come from it later, through Drop.' },
   trybe: { name: 'TRYBE ad', line: 'Filmed upright. Edited as an ad: tight, a hook at the start, no logo. Vertical, for the TRYBE brand.' },
+  // DEAD SPACE (Seb, 2026-11-29: "someone uploads a talking head of literally
+  // word vomit, and MVP cuts all the dead space, all the mistakes. If someone
+  // goes over the same line, it'll take the last proper line").
+  deadspace: { name: 'Dead Space', line: 'A talking head, cleaned up: every mistake, restart and pause cut, and the last proper take of each line kept. Made in the shape you filmed it.' },
 }
 
 /** What a kind of video is, said with this creator's captions setting, so a
@@ -65,6 +69,8 @@ export interface Pace {
 export const PACE: Record<VideoKind, Pace> = {
   review: { padIn: 0.12, padOut: 0.2, maxPause: 0.4, brollNotBefore: 2.5, brollMax: 4, minSilence: 0.45, tailKeep: 0.2, headKeep: 0.12 },
   trybe: { padIn: 0.08, padOut: 0.14, maxPause: 0.25, brollNotBefore: 1.5, brollMax: 3, minSilence: 0.32, tailKeep: 0.13, headKeep: 0.08 },
+  // Dead Space: every pause the sound shows over 0.3 seconds is cut, a breath kept round each word.
+  deadspace: { padIn: 0.08, padOut: 0.14, maxPause: 0.25, brollNotBefore: 1.5, brollMax: 3, minSilence: 0.3, tailKeep: 0.13, headKeep: 0.08 },
 }
 
 export interface Word { start: number; end: number; text: string }
@@ -531,6 +537,10 @@ export interface EditSettings {
   callouts: string[]
   /** How the product titles look and where they sit: part of the look. */
   calloutLook: CalloutLook
+  /** SMOOTH CUTS (Seb, 2026-11-29): every cut that jumps inside the same take
+   *  dissolves over a sixth of a second instead of jumping (ingest-service
+   *  edit-filters smoothChain). On unless turned off. */
+  smoothCuts: boolean
 }
 
 export const DEFAULT_SETTINGS: EditSettings = {
@@ -546,6 +556,7 @@ export const DEFAULT_SETTINGS: EditSettings = {
   cropX: 0.5,
   callouts: [],
   calloutLook: { look: 'clean', color: 'white', size: 'small', spot: 'auto', seconds: 4 },
+  smoothCuts: true,
 }
 
 const isPos = (v: unknown): v is Position => typeof v === 'string' && (POSITIONS as string[]).includes(v)
@@ -576,7 +587,7 @@ function cleanPicture(raw: unknown, base?: Picture): Picture | null {
  *  Pure. */
 export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTINGS): EditSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const kind: VideoKind = r.kind === 'trybe' || r.kind === 'review' ? r.kind : base.kind ?? 'review'
+  const kind: VideoKind = r.kind === 'trybe' || r.kind === 'review' || r.kind === 'deadspace' ? r.kind : base.kind ?? 'review'
   const lr = r.logo && typeof r.logo === 'object' ? r.logo as Record<string, unknown> : null
   const logoUrl = lr && typeof lr.url === 'string' && /^https:\/\//.test(lr.url) ? lr.url : base.logo?.url ?? null
   const tr = r.title && typeof r.title === 'object' ? r.title as Record<string, unknown> : {}
@@ -599,7 +610,8 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
     : base !== DEFAULT_SETTINGS && base.calloutLook ? base.calloutLook : fromTitle
   return {
     kind,
-    formats: kind === 'trybe' ? ['vertical'] : ['wide'],
+    // Dead Space is made in the shape it was filmed: the video server's make picks it from the take (lib/review-edit-server).
+    formats: kind === 'trybe' || kind === 'deadspace' ? ['vertical'] : ['wide'],
     logo: logoUrl ? {
       url: logoUrl,
       position: isPos(lr?.position) ? lr!.position as Position : base.logo?.position ?? 'upper-left',
@@ -620,8 +632,38 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
     cropX: Math.max(0, Math.min(1, Number.isFinite(Number(r.cropX)) ? Number(r.cropX) : base.cropX)),
     callouts: cleanCallouts(Array.isArray(r.callouts) ? r.callouts : base.callouts ?? []),
     calloutLook,
+    // A look saved before smooth cuts existed has them on.
+    smoothCuts: typeof r.smoothCuts === 'boolean' ? r.smoothCuts : base.smoothCuts !== false,
   }
 }
+
+/** The shape a Dead Space video is made in: the shape it was filmed. Pure. */
+export function deadSpaceFormat(review: { width?: number; height?: number } | null | undefined): Format {
+  return review && Number(review.width) > Number(review.height) ? 'wide' : 'vertical'
+}
+
+/** What Dead Space took out, from the plan's cuts and the lengths before and
+ *  after. A restart or a line said again is counted where the last proper
+ *  take was kept. Pure. */
+export function deadSpaceReport(cuts: Array<{ kind: string; restored?: boolean; edge?: string }>, before: number, after: number): { retakes: number; mistakes: number; chatter: number; removedSec: number; words: string } {
+  const live = cuts.filter((c) => !c.restored)
+  const retakes = live.filter((c) => c.kind === 'restart' || c.kind === 'repeat').length
+  const mistakes = live.filter((c) => c.kind === 'mistake').length
+  const chatter = live.filter((c) => c.kind === 'chatter').length
+  const removedSec = Math.max(0, Math.round((before - after) * 10) / 10)
+  const parts = [
+    retakes ? `${retakes} ${retakes === 1 ? 'retake' : 'retakes'} cut, the last proper take kept` : '',
+    mistakes ? `${mistakes} ${mistakes === 1 ? 'mistake or filler word' : 'mistakes and filler words'}` : '',
+    chatter ? `${chatter} ${chatter === 1 ? 'stretch' : 'stretches'} not meant for the viewer` : '',
+  ].filter(Boolean)
+  const words = before > 0 && after > 0
+    ? `From ${clock(before)} to ${clock(after)}: ${removedSec} seconds of dead space, mistakes and retakes out${parts.length ? ` (${parts.join(', ')})` : ''}.`
+    : parts.length ? `${parts.join(', ')}.` : ''
+  return { retakes, mistakes, chatter, removedSec, words }
+}
+
+/** The smooth cuts a video got, said only when there were some. Pure. */
+export const smoothWords = (n: unknown): string => (Number(n) > 0 ? ` ${Number(n)} ${Number(n) === 1 ? 'cut' : 'cuts'} blended smooth.` : '')
 
 /** Everything the video server needs for one edit, worked out from the plan
  *  and the settings. Pure. */
@@ -639,7 +681,7 @@ export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots:
   const segments = o.keepAll ? snapSegments([[0, o.duration]]) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [])
   const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace) : []
   const zooms = o.settings.zooms ? zoomsFor(o.plan.keys, o.lines, segments) : []
-  const words = o.settings.captions && o.settings.kind === 'trybe' ? outputWords(o.words, segments) : []
+  const words = o.settings.captions && (o.settings.kind === 'trybe' || o.settings.kind === 'deadspace') ? outputWords(o.words, segments) : []
   // A TRYBE ad runs as the brand's ad: never the creator's logo on it.
   const logo = o.settings.kind === 'review' && o.settings.logo?.on ? o.settings.logo : null
   const seconds = editLength(segments)

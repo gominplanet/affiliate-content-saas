@@ -20,7 +20,7 @@ check('on for every account on every plan (Seb, 2026-11-09: "turn it on for ever
 
 // ── THE PLAN ──
 check('one job per area, in the order a creator works', MENU_V2.map((a) => a.label).join() === 'Find products,Make videos,Post videos,Social,Blog,Brand deals')
-check('making a video and posting it are apart', MENU_V2[1].rows.join() === 'Video Scripts,Scriptwriter,Review Editor,Thumbnails,Clip Factory,Amazon Live' && MENU_V2[2].rows.join() === 'Drop,Bulk Amazon upload,YouTube Co-Pilot,YouTube comments')
+check('making a video and posting it are apart', MENU_V2[1].rows.join() === 'Video Scripts,Scriptwriter,Review Editor,Dead Space,Thumbnails,Clip Factory,Amazon Live' && MENU_V2[2].rows.join() === 'Drop,Bulk Amazon upload,YouTube Co-Pilot,YouTube comments')
 check('the Deals Hub writes blog posts, so it sits in Blog', MENU_V2.find((a) => a.label === 'Blog')!.rows.includes('Deals Hub') && !MENU_V2.find((a) => a.label === 'Social')!.rows.includes('Deals Hub'))
 const named = MENU_V2.flatMap((a) => a.rows)
 check('no tool is named twice', new Set(named).size === named.length)

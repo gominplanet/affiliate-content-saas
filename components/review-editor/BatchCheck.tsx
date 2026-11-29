@@ -25,7 +25,7 @@ export const mixed = (v: BatchVideo) => new Set(v.a.map(shape).filter(Boolean)).
 
 type SetVideos = (f: (vs: BatchVideo[] | null) => BatchVideo[] | null) => void
 
-export default function BatchCheck({ videos, setVideos, pool, locked = false, status }: {
+export default function BatchCheck({ videos, setVideos, pool, locked = false, status, talkingOnly = false }: {
   videos: BatchVideo[]
   setVideos: SetVideos
   /** Every B-roll file of the batch, used or not. */
@@ -34,6 +34,8 @@ export default function BatchCheck({ videos, setVideos, pool, locked = false, st
   locked?: boolean
   /** What has happened to a video so far, shown on it (a batch being uploaded). */
   status?: (v: BatchVideo, i: number) => ReactNode
+  /** Dead Space: talking takes only, so no kind to choose, no B-roll and no product. */
+  talkingOnly?: boolean
 }) {
   const change = (i: number, patch: Partial<BatchVideo>) => setVideos((vs) => vs ? vs.map((v, k) => (k === i ? { ...v, ...patch } : v)) : vs)
   const move = (id: string, to: number | 'new' | 'none') => setVideos((vs) => (vs ? moveFile(vs, id, to, pool) : vs))
@@ -71,7 +73,7 @@ export default function BatchCheck({ videos, setVideos, pool, locked = false, st
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13.5px] font-bold">Video {i + 1} <span className="font-normal text-[12.5px]" style={soft}>{[secs ? clock(secs) : null, v.a.length > 1 ? `${v.a.length} files joined` : null].filter(Boolean).join(', ')}</span></p>
                 <div className="flex items-center gap-1.5">
-                  {(['review', 'trybe'] as VideoKind[]).map((k) => (
+                  {!talkingOnly && (['review', 'trybe'] as VideoKind[]).map((k) => (
                     <button key={k} type="button" onClick={() => change(i, { kind: k })} disabled={locked} aria-pressed={v.kind === k} className="rounded-full border px-2.5 py-0.5 text-[12px] font-semibold"
                       style={v.kind === k ? { background: PURPLE, borderColor: PURPLE, color: '#fff' } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>{KIND_WORDS[k].name}</button>
                   ))}
@@ -86,6 +88,7 @@ export default function BatchCheck({ videos, setVideos, pool, locked = false, st
               )}
               {v.a.length > 1 && v.apart == null && <p className="text-[12px] mt-1" style={soft}>Joined into one video in this order.</p>}
               {mixed(v) && <p className="text-[12px] mt-1 inline-flex items-start gap-1.5" style={{ color: '#B45309' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> One of these was filmed upright and one sideways, so they cannot be one video. Move one to another video.</p>}
+              {!talkingOnly && <>
               <p className="text-[11.5px] font-semibold uppercase tracking-wider mt-2" style={soft}>B-roll</p>
               {v.b.length
                 ? <ul className="mt-0.5 flex flex-col gap-1">{v.b.map((f) => fileLine(f, i, false))}</ul>
@@ -96,6 +99,7 @@ export default function BatchCheck({ videos, setVideos, pool, locked = false, st
                   className="mt-0.5 w-full rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }} />
               </label>
               <div className="mt-2"><CalloutPicker product={v.product} value={v.callouts ?? []} onChange={(callouts) => change(i, { callouts })} disabled={locked} /></div>
+              </>}
             </li>
           )
         })}

@@ -317,6 +317,7 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
             <Toggle on={s.broll} set={(v) => set({ ...s, broll: v })} label="B-roll over the talk" hint="Your B-roll shots where you talk about what they show." />
             <Toggle on={s.color} set={(v) => set({ ...s, color: v })} label="Colour boost" hint="A little more colour and contrast." />
             <Toggle on={s.zooms} set={(v) => set({ ...s, zooms: v })} label="Slow zooms" hint="A slow push in on your strongest points." />
+            <Toggle on={s.smoothCuts !== false} set={(v) => set({ ...s, smoothCuts: v })} label="Smooth cuts" hint="Each cut inside your take blends over a sixth of a second instead of jumping." />
             {kind !== 'review' && <Toggle on={s.captions} set={(v) => set({ ...s, captions: v })} label={kind === null ? 'Captions on TRYBE ads' : 'Captions'} hint="Word by word, the way ads are watched with the sound off." />}
           </div>
         </Group>

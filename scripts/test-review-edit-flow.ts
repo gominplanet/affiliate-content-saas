@@ -48,8 +48,8 @@ check('finished videos are named for the 30 day clean-up', /edit-\$\{stamp\}-\$\
 // ── A review and a TRYBE ad are different videos from the start ─────────────
 const E = read('lib/review-edit.ts')
 check('one video asks what it is for first', /What is this video for\?/.test(U) && /\(\['review', 'trybe'\] as VideoKind\[\]\)/.test(U) && /settings: look/.test(U))
-check('no wide and vertical choice: the kind decides the format', !/Make it<\/p>/.test(U) && /formats: kind === 'trybe' \? \['vertical'\] : \['wide'\]/.test(E))
-check('a TRYBE ad has its own brief: an ad, cut harder, opening on a hook', /const system = o\.kind === 'trybe' \? TRYBE_SYSTEM : PLAN_SYSTEM/.test(P) && /It is not a review/.test(P) && /filler/.test(P))
+check('no wide and vertical choice: the kind decides the format', !/Make it<\/p>/.test(U) && /formats: kind === 'trybe' \|\| kind === 'deadspace' \? \['vertical'\] : \['wide'\]/.test(E))
+check('a TRYBE ad has its own brief: an ad, cut harder, opening on a hook', /const system = o\.kind === 'trybe' \? TRYBE_SYSTEM : o\.kind === 'deadspace' \? DEADSPACE_SYSTEM : PLAN_SYSTEM/.test(P) && /It is not a review/.test(P) && /filler/.test(P))
 check('a take filmed the wrong way round for a review is said before any work', /This take was filmed upright\. An Amazon and YouTube review is filmed sideways/.test(W))
 check('a typed change cannot turn a review into an ad', /kind: o\.settings\.kind,/.test(P))
 check('Send to Drop says what comes next for each kind', /pick the TRYBE brand it is for/.test(U) && /make its Shorts, TikTok and Reels/.test(U))

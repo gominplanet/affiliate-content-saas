@@ -20,7 +20,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
-import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word } from '@/lib/review-edit'
+import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
 import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
@@ -137,7 +137,9 @@ export interface Joined { words: Word[]; seconds: number; lufs: number | null; t
   /** What a failed viewer check changed for the one make again (lib/studio-learned fixFor). */
   fix?: MakeFix
   /** The stills checked before the render, one entry per look (lib/studio-learned). */
-  stills?: StillRound[] }
+  stills?: StillRound[]
+  /** A talking take joined line by line: the frame where each line after the first starts (smooth cuts land there). */
+  jumps?: number[] }
 
 export interface EditRow {
   id: string; user_id: string; name: string | null; status: string; note: string | null
@@ -871,7 +873,10 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(jn && jn.k != null ? { captionStyle: lookFor(jn.k).caption, grade: lookFor(jn.k).grade, ...(jn.clean ? { alsoClean: true } : {}) } : {}),
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
     segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
-    formats: settings.formats, cropX: settings.cropX, words: spec.words,
+    // Dead Space is made in the shape it was filmed (lib/review-edit deadSpaceFormat).
+    formats: settings.kind === 'deadspace' ? [deadSpaceFormat(row.info.review)] : settings.formats, cropX: settings.cropX, words: spec.words,
+    // SMOOTH CUTS (lib/review-edit EditSettings.smoothCuts): the take's own cuts, and where a talking take's lines were joined.
+    smoothCuts: settings.smoothCuts !== false, ...(jn?.jumps?.length ? { jumps: jn.jumps } : {}),
     logo: logoSpec,
     title: titleSpec,
     pictures: [...ownPictures, ...calloutPics],
@@ -972,7 +977,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
   const clipUrls: string[] = []
   const clipIndex = new Map<string, number>()
-  const items: { job: string; parts: number[]; music?: { url: string; volume: number } }[] = []
+  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean }[] = []
   const sentIds: string[] = []
   for (const c of combos) {
     const mine = (c.studio_parts || []).map((id) => parts.get(id))
@@ -998,7 +1003,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
       return clipIndex.get(p.id)!
     })
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}) })
+    // SMOOTH CUTS where one talking clip meets the next; clips of B-roll under a voice meet as clean cuts.
+    const smooth = cleanSettings(c.settings).smoothCuts !== false && !(mine as PartRow[]).some((p) => p.info?.voiceover === true)
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return
@@ -1061,7 +1068,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.

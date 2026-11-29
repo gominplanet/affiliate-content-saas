@@ -179,6 +179,8 @@ export async function GET(request: Request) {
   // ONE VIDEO BUILDER SET'S VIDEOS (?project=, migration 477): one brand and product.
   const askedProject = new URL(request.url).searchParams.get('project')
   const forProject = askedProject && /^[0-9a-f-]{36}$/i.test(askedProject) ? askedProject : null
+  // DEAD SPACE'S VIDEOS (?kind=deadspace): only the talking heads cleaned up there.
+  const forDeadSpace = new URL(request.url).searchParams.get('kind') === 'deadspace'
   // The Review Editor's own list leaves out the Video Builder's videos put
   // together from clips: their cuts are their clips' (lib/studio-clips).
   const listQ = (hideCombos: boolean) => {
@@ -186,6 +188,7 @@ export async function GET(request: Request) {
     if (forBatch) q = q.eq('trybe_campaign_id', forBatch)
     if (forStudio) q = q.eq('studio_brand_id', forStudio)
     if (forProject) q = q.eq('studio_project_id', forProject)
+    if (forDeadSpace) q = q.eq('settings->>kind', 'deadspace')
     if (hideCombos) q = q.or('studio_role.is.null,studio_role.neq.combo')
     return q.order('created_at', { ascending: false }).limit(forBatch || forStudio ? 300 : 40)
   }
@@ -298,6 +301,8 @@ export async function POST(request: Request) {
     // added past what is left, said in words with when more come.
     // The look first: what kind of video it is says which allowance it uses.
     const settings = cleanSettings(body.settings)
+    // DEAD SPACE (lib/labs-preview dead_space): only for those its switch lets in.
+    if (settings.kind === 'deadspace' && !canUsePreview('dead_space', g.tier)) return NextResponse.json({ error: 'Dead Space is still being tested by the MVP team.', code: 'tier_not_allowed' }, { status: 403 })
     // A TRYBE AD FROM A BATCH (migration 468): the batch must be this
     // creator's own; its script is given, or found from what is said.
     let trybe: { campaignId: string; idx: number | null } | null = null
@@ -421,7 +426,7 @@ export async function POST(request: Request) {
         bfiles.push(f)
       }
       if (!bfiles.length && !talking) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add your B-roll clips.' }, { status: 400 })
-      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; lufs: number | null; truePeak: number | null }> }>(talking ? '/join-video' : '/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
+      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; jumps?: number[]; lufs: number | null; truePeak: number | null }> }>(talking ? '/join-video' : '/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
       if (!joined.ok) return NextResponse.json({ error: joined.status === 404 ? 'MVP\u2019s video server is being updated and cannot join the voices yet. Try again in a few minutes.' : `The video server could not join the voices: ${joined.error}.` }, { status: 502 })
       const prefix = String(body.namePrefix || '').trim().slice(0, 100) || 'Video'
       const rows: Record<string, unknown>[] = []
@@ -459,7 +464,7 @@ export async function POST(request: Request) {
           review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} ${talking ? 'take' : 'voice'}`, bytes: j.bytes },
           broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0] ?? null,
           product: proj.product || null, settings: vSettings,
-          info: { ...(talking ? {} : { voiceover: true }), joined: { ...(talking ? { talking: true } : {}), words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
+          info: { ...(talking ? {} : { voiceover: true }), joined: { ...(talking ? { talking: true, ...(Array.isArray(j.jumps) ? { jumps: j.jumps } : {}) } : {}), words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
             k: kk < 0 ? k : kk, lineTimes, hookKind: pc?.hooks.find((h) => h.id === x.m.hook)?.kind ?? null, pairs: catalog.check?.pairs ?? [], offer: readFacts(opts.sheet)?.offer ?? '', brand: String(proj.brand_name || '').trim(), clean: vSettings.captions === true, open } },
           studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
         })

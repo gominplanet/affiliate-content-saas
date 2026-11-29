@@ -221,6 +221,28 @@ const PLAN_SYSTEM = [
   'Reply with JSON only: {"start":1,"end":42,"setup":"...","walkoff":"...","endAt":0,"cuts":[{"from":3,"to":4,"kind":"restart","text":"","why":"..."},{"from":7,"to":7,"text":"it keeps the sun off and","kind":"restart","why":"..."}],"keys":[12,30],"placements":[{"shot":2,"line":9,"why":"..."}],"title":"...","product":"..."}. Line numbers are the numbers shown; "text" is only for part of one line, quoted word for word, and "" for whole lines. Lines before "start" and after "end" need no cut of their own.',
 ].join('\n')
 
+// DEAD SPACE (Seb, 2026-11-29: "someone uploads a talking head of literally
+// word vomit, and MVP cuts all the dead space, all the mistakes. If someone
+// goes over the same line, it'll take the last proper line instead of
+// multiple of the same line"). Not a review: any talking head, cleaned up the
+// way a professional editor would.
+const DEADSPACE_SYSTEM = [
+  'You clean up a talking head video. The creator pressed record and talked to the camera without stopping: it has false starts, mistakes, lines said over and over to get them right, filler and chatter. You see what they said, line by line, with the time of each line. Make the edit a professional editor makes: the same video, every line they meant to keep, nothing they did not.',
+  'Mark what to cut:',
+  '- restart: they began a sentence or a thought, stopped, and began it again. Cut every earlier try and keep the last complete one. When the false start and the retake are on the same line, give that line and quote the exact words to cut in "text".',
+  '- repeat: they said the same line or made the same point more than once to get it right, next to each other or minutes apart. Keep only the last proper try: the last one that is complete and said without a stumble. Cut every other try. When the last try is broken off or wrong, keep the last good one before it.',
+  '- mistake: they misspoke and corrected themselves ("no wait", "sorry", "let me say that again", "cut that"). Cut the wrong part and the correction words.',
+  '- chatter: talk that is not for the viewer ("is it recording?", "okay go", "one more time", counting down, talking to someone off camera, thinking out loud about what to say next).',
+  '- filler: "um", "uh", "you know", a "like" that is only filler, and an "okay so" or "so yeah" that opens a line. Quote them in "text" on their line, with kind "mistake".',
+  'Never cut something said once and said well, never cut for length, and keep their meaning and their order. When two tries say different things, not the same thing better, and both add something, keep both.',
+  EDGE_RULES,
+  'Also pick "keys": lines that land a strong point, about one every 20 to 30 seconds of video. The video slowly zooms in on each.',
+  'There is no B-roll: "placements" is [].',
+  'Suggest a short "title": 2 to 5 words naming what the video is about, never a year, no dashes. "product": "" unless they talk about a product they name.',
+  'Each "why" is one short plain sentence to the creator, like "You said this line three times; the last full try is kept."',
+  'Reply with JSON only: {"start":1,"end":42,"setup":"...","walkoff":"...","endAt":0,"cuts":[{"from":3,"to":4,"kind":"repeat","text":"","why":"..."},{"from":7,"to":7,"text":"um so","kind":"mistake","why":"..."}],"keys":[12,30],"placements":[],"title":"...","product":""}. Line numbers are the numbers shown; "text" is only for part of one line, quoted word for word, and "" for whole lines. Lines before "start" and after "end" need no cut of their own.',
+].join('\n')
+
 // A TRYBE ad is not a review (Seb, 2026-10-30: "It's an ad"): a brand runs it
 // as a paid ad, so it is cut harder and opens on a hook.
 /** How a scripted TRYBE take is planned (lib/trybe-edit). */
@@ -309,7 +331,7 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   const scripted = o.kind === 'trybe' && !!o.script
   const scriptPart = scripted ? `THE SCRIPT THEY WERE FILMING:\n${o.script}\n\n${SCRIPT_RULES}\n\n` : ''
   const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}WHAT THEY SAID:\n${said}${shots}`
-  const system = o.kind === 'trybe' ? TRYBE_SYSTEM : PLAN_SYSTEM
+  const system = o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM
   const model = scripted ? SCRIPT_MODEL : PLAN_MODEL
   const frames = (o.frames ?? []).filter((f) => f && typeof f.jpg === 'string' && f.jpg && Number.isFinite(f.at))
   try {

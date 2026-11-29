@@ -426,6 +426,15 @@ function buildEditGraph(opts) {
     ? `anullsrc=r=48000:cl=stereo,atrim=0:${seconds}[a0]`
     : `[0:a]asetpts=PTS-STARTPTS,aresample=48000,asetnsamples=n=${AUDIO_STEP}:p=0,aselect='${audioKeep(snapped)}',asetpts=N/SR/TB${joinFade(snapped) ? `,volume='${joinFade(snapped)}':eval=frame` : ''}[a0]`)
   let v = 'm0'
+  // SMOOTH CUTS: the take's own cuts and joined lines (jumps), or where a
+  // voiceover's B-roll jumps inside one clip (pictureJumps).
+  let smoothed = 0
+  if (o.smooth) {
+    const total = snapped.reduce((n, s) => n + (s.kb - s.ka), 0)
+    const ks = smoothJoins(voiceover ? (o.pictureJumps || []) : [...outputJoins(snapped), ...(o.jumps || [])], total)
+    const chain = smoothChain(v, ks, 'msm')
+    if (chain) { g.push(chain); v = 'msm'; smoothed = ks.length }
+  }
   if (zooms.length) {
     g.push(`[${v}]zoompan=z='${zoomExpr(zooms)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${m.w}x${m.h}:fps=${FPS}[mz]`)
     v = 'mz'
@@ -515,7 +524,7 @@ function buildEditGraph(opts) {
     }
     outputs[f] = { v: cur, a: alab[f] }
   }
-  return { graph: g.join(';\n'), outputs, seconds, inserts, zooms, master: m, formats, hdr: !!hdr && !voiceover, music: !!music, voiceover }
+  return { graph: g.join(';\n'), outputs, seconds, inserts, zooms, master: m, formats, hdr: !!hdr && !voiceover, music: !!music, voiceover, smoothed }
 }
 
 /** A creator's Google Drive token, only when the address is Google's Drive
@@ -748,6 +757,58 @@ function stillSources(o) {
   })
 }
 
+/** SMOOTH CUTS (Seb, 2026-11-29: "all of your editing through MVP should
+ *  have S cuts included, so it really blends in those cuts instead of having
+ *  like really jarring jump cuts"). At a cut that jumps inside the same take,
+ *  the last frames before it dissolve into the new ones over SMOOTH_FRAMES,
+ *  from a copy of the picture held back that many frames: the video stays
+ *  exactly as long and the sound is untouched. A cut to a different B-roll
+ *  shot is not a jump and stays a clean cut. */
+const SMOOTH_FRAMES = 5
+
+/** The cuts that are blended, as output frames: inside the video, each at
+ *  least two blends after the last one (the held back frames must all come
+ *  from before the cut). Pure. */
+function smoothJoins(joins, totalFrames, d = SMOOTH_FRAMES) {
+  const ks = [...new Set((joins || []).map((k) => Math.round(Number(k))))].filter((k) => Number.isFinite(k) && k >= 2 * d && k + d <= totalFrames).sort((a, b) => a - b)
+  const out = []
+  for (const k of ks) if (!out.length || k - out[out.length - 1] >= 2 * d) out.push(k)
+  return out
+}
+
+/** The blends, from [input] to [out]: one copy held back d frames per cut,
+ *  laid over the picture from the cut, fading from all of it to none over d
+ *  frames (timed by each frame's own time, which is exact). Null when there
+ *  is nothing to blend. Pure. */
+function smoothChain(input, joins, out, d = SMOOTH_FRAMES) {
+  if (!joins || !joins.length) return null
+  const g = [`[${input}]split=${joins.length + 1}[sm0]${joins.map((_, i) => `[sd${i}]`).join('')}`]
+  joins.forEach((_, i) => g.push(`[sd${i}]tpad=start=${d}:start_mode=clone[se${i}]`))
+  let cur = 'sm0'
+  joins.forEach((k, i) => {
+    const nx = i === joins.length - 1 ? out : `sm${i + 1}`
+    const K = `(T*${FPS}-${k - 1})/${d + 1}`
+    g.push(`[${cur}][se${i}]blend=all_expr='A*${K}+B*(1-${K})':shortest=1:enable='between(n,${k},${k + d - 1})'[${nx}]`)
+    cur = nx
+  })
+  return g.join(';')
+}
+
+/** Where a voiceover's picture jumps inside one B-roll clip: a shot that
+ *  follows a shot of the same clip from somewhere else in it. A cut to
+ *  another clip, or to the very next frame of the same one, is not a jump.
+ *  Output frames. Pure. */
+function sameTakeJumps(shots) {
+  const out = []
+  let at = 0
+  ;(shots || []).forEach((sh, i) => {
+    const p = shots[i - 1]
+    if (p && sh.clip === p.clip && !sh.split && !p.split && Math.abs(sh.from - (p.from + Math.round(p.frames * (p.speed || 1)))) > 1) out.push(at)
+    at += sh.frames
+  })
+  return out
+}
+
 /** A take in several files, as the render joins it (join-takes joinFiles):
  *  each file at its own length, one after another; as they are when they all
  *  match (joinAsIs), else each made again inside the first file's frame
@@ -829,4 +890,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
