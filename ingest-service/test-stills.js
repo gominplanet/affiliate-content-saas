@@ -28,6 +28,15 @@ const ts = E.stillSources({ times: [0.5, 1.5, 3], snapped, inserts: [{ at: 1, le
 check('a talking still is the take at its source time, across the cuts', ts[0].kind === 'main' && ts[0].from === 0.5 && ts[2].kind === 'main' && ts[2].from === 5, ts)
 check('a talking still under a B-roll insert is the insert', ts[1].kind === 'broll' && ts[1].from === 5.5, ts[1])
 
+// ── A take in several files ──────────────────────────────────────────────────
+const same = E.takeShape([{ duration: 3, sig: 'a', w: 1080, h: 1920 }, { duration: 4, sig: 'a', w: 1080, h: 1920 }])
+const mixed = E.takeShape([{ duration: 3, sig: 'a', w: 1080, h: 1920 }, { duration: 4, sig: 'b', w: 1080, h: 1080 }])
+check('files that match are joined as they are, files that do not are made inside the first one’s frame', same.size === null && JSON.stringify(same.lengths) === '[3,4]' && JSON.stringify(mixed.size) === JSON.stringify(E.remakeSize(1080, 1920)), [same, mixed])
+check('one file is never made again', E.takeShape([{ duration: 5, sig: 'a', w: 1080, h: 1920 }]).size === null)
+const p1 = E.partFrame(same, 1), p2 = E.partFrame(same, 5), p3 = E.partFrame(same, 99)
+check('a moment of the joined take is read from the file it is in, at its time in that file', p1.i === 0 && p1.at === 1 && p2.i === 1 && p2.at === 2 && p3.i === 1 && p3.at === 3.95 && p1.pre === '', [p1, p2, p3])
+check('a file the join makes again is scaled into the first file’s frame the same way', E.partFrame(mixed, 5).pre === 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1' && /files\.entries\(\)[\s\S]*scale=\$\{size\.w\}:\$\{size\.h\}:force_original_aspect_ratio=decrease,pad=\$\{size\.w\}:\$\{size\.h\}:\(ow-iw\)\/2:\(oh-ih\)\/2,setsar=1/.test(fs.readFileSync(path.join(__dirname, 'join-takes.js'), 'utf8')))
+
 // ── The render's own sizing and timing ───────────────────────────────────────
 const spec = { input: 1, w: 400, h: 100, widthPct: { wide: 0.3, vertical: 0.5 }, position: 'safe-upper', startSec: 1, endSec: 3 }
 const box = E.pictureBox(spec, 1080, 1920, 'vertical')
@@ -47,6 +56,7 @@ check('the sheet draws the 4:5 area on each still and tiles them', E.stillsSheet
 const SV = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')
 check('the video server makes the stills from the render’s own pieces', /app\.post\('\/stills'/.test(SV) && /voiceoverPlanned\(frames, usable, plan, outputJoins\(snapped\)\)[^\n]*\n[^\n]*\n\s*sources = stillSources\(\{ times, shots \}\)/.test(SV) && /pictureBox\(p, 1080, 1920, 'vertical'\)/.test(SV) && /buildAss\(body\.words, \{ style: typeof body\.captionStyle/.test(SV))
 check('the stills read only their frames, seeked, never the whole clip', /inputs\.push\('-ss', String\(Math\.max\(0, at\)\), \.\.\.authArgs\(f\.auth\), '-i', f\.url\)/.test(SV) && !/\/stills[\s\S]{0,4000}downloadLarge\(/.test(SV.slice(SV.indexOf("app.post('/stills'"), SV.indexOf("app.post('/cut-audio'"))))
+check('a take or its B-roll in several files is read file by file, as the render joins them', /takeParts\(body\.mainParts, String\(body\.mainUrl/.test(SV) && /takeParts\(body\.brollParts, String\(body\.brollUrl/.test(SV) && /const pf = partFrame\(take\.shape, at\); pre = pf\.pre; from\(take\.parts\[pf\.i\], pf\.at\)/.test(SV) && /stillGraph\(\{ split, hdr, pre,/.test(SV) && !/this one is in several files/.test(SV))
 check('a still that could not be made is said, not passed', /missed\.push\(s\.t\)/.test(SV) && /No still could be made from these clips/.test(SV))
 
 const ok = spawnSync('ffmpeg', ['-hide_banner', '-version']).status === 0
@@ -72,6 +82,14 @@ if (ok) {
     still(['-ss', '0.5', '-i', a, '-ss', '0.5', '-i', b, '-filter_complex', E.stillGraph({ split: { labelStyle: 'bright' } })], s2)
     const top = at(s2, 540, 300), bot = at(s2, 540, 1600)
     check('a split screen still: one clip above, the other below', top[2] > 150 && top[0] < 60 && Math.abs(bot[0] - bot[2]) < 20 && bot[0] > 80, [top, bot])
+    // A second file filmed square: the join pads it into the first file's frame, and so does its still.
+    const sq = path.join(dir, 'sq.mp4')
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=green:s=1080x1080:r=30:d=3', '-pix_fmt', 'yuv420p', '-y', sq])
+    const pf = E.partFrame(mixed, 4.5)
+    const s3 = path.join(dir, 'square.png')
+    still(['-ss', String(pf.at), '-i', sq, '-filter_complex', E.stillGraph({ pre: pf.pre })], s3)
+    const edge = at(s3, 540, 200), mid = at(s3, 540, 960)
+    check('a still from a file the join makes again shows it as the join does: padded, never stretched', pf.i === 1 && edge[0] < 30 && edge[1] < 30 && edge[2] < 30 && mid[1] > 100 && mid[0] < 60, [pf, edge, mid])
     const sheet = path.join(dir, 'sheet.jpg')
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...E.stillsSheetArgs(path.join(dir, 'still%02d.png'), 2, sheet)])
     const sp = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', sheet])).streams[0]

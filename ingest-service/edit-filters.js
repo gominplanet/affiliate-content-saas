@@ -748,6 +748,22 @@ function stillSources(o) {
   })
 }
 
+/** A take in several files, as the render joins it (join-takes joinFiles):
+ *  each file at its own length, one after another; as they are when they all
+ *  match (joinAsIs), else each made again inside the first file's frame
+ *  (remakeSize). Pure. */
+function takeShape(infos) {
+  return { lengths: infos.map((x) => Number(x && x.duration) || 0), size: infos.length > 1 && !joinAsIs(infos) ? remakeSize(infos[0].w, infos[0].h) : null }
+}
+
+/** A moment of the joined take read from the file it is in, at its time in
+ *  that file, and the scaling the join gives that file. Pure. */
+function partFrame(shape, t) {
+  const { i, at } = partAt(shape.lengths, t)
+  const s = shape.size
+  return { i, at, pre: s ? `scale=${s.w}:${s.h}:force_original_aspect_ratio=decrease,pad=${s.w}:${s.h}:(ow-iw)/2:(oh-ih)/2,setsar=1` : '' }
+}
+
 /** One still as the render draws it, from input 0 (and 1 for a split
  *  screen) then each picture shown at that moment: the picture at the frame
  *  size, the push-in, the grade, the pictures, the logo and the title in the
@@ -757,7 +773,7 @@ function stillGraph(o) {
   const g = []
   const hdr = o.hdr || []
   if (o.split) g.push(splitGraph({ w: W, h: H, top: { hdr: hdr[0] }, bottom: { hdr: hdr[1] }, labels: o.split.labels, labelStyle: o.split.labelStyle }, 'p0', ''))
-  else g.push(`[0:v]setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1${hdr[0] ? `,${hdr[0]}` : ''}[p0]`)
+  else g.push(`[0:v]setpts=PTS-STARTPTS,${o.pre ? `${o.pre},` : ''}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1${hdr[0] ? `,${hdr[0]}` : ''}[p0]`)
   let cur = 'p0'
   const z = Number(o.zoom) > 1.001 ? Math.round(Number(o.zoom) * 10000) / 10000 : 0
   if (z) { g.push(`[${cur}]crop=iw/${z}:ih/${z}:(iw-iw/${z})/2:(ih-ih/${z})/2,scale=${W}:${H}[pz]`); cur = 'pz' }
@@ -813,4 +829,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

@@ -808,7 +808,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   // offer bolder, the titles lower or smaller), draws them again and looks
   // again, up to three looks. Only then is the video made, once.
   const stills: StillRound[] = []
-  const canStill = !!jn && !!look && (voiceover ? !!src.broll : !!jn.talking && !joined(src.review) && !(brollNow && joined(brollNow)))
+  const canStill = !!jn && !!look && (voiceover ? !!src.broll : !!jn.talking)
   if (canStill && jn && look) {
     const started = Date.now()
     const rules = readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(row.user_id)).maybeSingle()).data?.value)
@@ -821,7 +821,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
       userId: row.user_id, times, duration: row.info.review.duration, segments: spec.segments, words: spec.words, zooms: spec.zooms,
       captionStyle: look.caption, grade: look.grade, color: settings.color, logo: logoSpec, title: titleSpec,
       ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voPlan, labelStyle: look.id } }
-        : { mainUrl: (src.review as { url: string }).url, mainAuth: (src.review as { auth?: string }).auth, ...(brollNow && !joined(brollNow) ? { brollUrl: brollNow.url, brollAuth: brollNow.auth, inserts: spec.inserts } : {}) }),
+        // One file each, or the files the render joins first: the same as the render is sent.
+        : { ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }), ...(brollNow ? { ...(joined(brollNow) ? { brollParts: brollNow.parts } : { brollUrl: brollNow.url, brollAuth: brollNow.auth }), inserts: spec.inserts } : {}) }),
     }
     for (let round = 1; round <= LOOK_ROUNDS; round++) {
       if (round > 1 && Date.now() - started > STILLS_BUDGET_MS - STILL_ROUND_MS) { stills.push({ round, made: false, why: 'out of time for another look; the finished video is checked instead' }); break }

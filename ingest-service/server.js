@@ -1304,7 +1304,7 @@ app.post('/dub', async (req, res) => {
 // pass (edit-filters.js): wide for Amazon and YouTube, vertical for TRYBE and
 // TikTok, or both from the same decode. The raw takes are only ever in this
 // job's own temp folder, removed when the job ends, whatever happened.
-const { splitShotArgs, musicTempo, qaSheetArgs, flashScan, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, cleanZooms } = require('./edit-filters')
+const { splitShotArgs, musicTempo, qaSheetArgs, flashScan, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, cleanZooms, takeShape, partFrame } = require('./edit-filters')
 const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
@@ -1988,15 +1988,23 @@ app.post('/stills', async (req, res) => {
       if (!shots) return res.status(422).json({ error: 'None of the B-roll clips could be read.' })
       sources = stillSources({ times, shots })
     } else {
-      const mp = takeParts(null, String(body.mainUrl || '').trim(), body.mainAuth)
-      if (!mp) return res.status(422).json({ error: 'Stills are made from one take on camera; this one is in several files.' })
-      await assertPublicHttpUrl(mp[0].url)
-      main = { ...mp[0], info: await ffprobeInfo(mp[0].url, mp[0].auth) }
-      if (!main.info || !main.info.w) return res.status(422).json({ error: 'The take could not be read.' })
-      if (main.info.w > main.info.h) return res.status(422).json({ error: 'A sideways take is checked on the finished video instead.' })
-      const bp = takeParts(null, String(body.brollUrl || '').trim(), body.brollAuth)
-      if (bp) { await assertPublicHttpUrl(bp[0].url); broll = { ...bp[0], info: await ffprobeInfo(bp[0].url, bp[0].auth) } }
-      const inserts = broll && broll.info && broll.info.duration ? cleanInserts(body.inserts, seconds, broll.info.duration) : []
+      // ONE TAKE OR SEVERAL FILES (takeShape, partFrame): a moment of the take
+      // is read from the file it is in, made as the render's join makes it.
+      const takeOf = async (parts, what) => {
+        for (const p of parts) await assertPublicHttpUrl(p.url)
+        const infos = await Promise.all(parts.map((p) => ffprobeInfo(p.url, p.auth)))
+        const bad = infos.findIndex((x) => !x || !x.w)
+        if (bad >= 0) throw Object.assign(new Error(`${parts.length > 1 ? `File ${bad + 1} of the ${parts.length} in the ${what}` : `The ${what}`} could not be read.`), { status: 422 })
+        const shape = takeShape(infos)
+        return { parts: parts.map((p, i) => ({ ...p, info: infos[i] })), shape, w: shape.size ? shape.size.w : infos[0].w, h: shape.size ? shape.size.h : infos[0].h, duration: shape.lengths.reduce((a, b) => a + b, 0) }
+      }
+      const mp = takeParts(body.mainParts, String(body.mainUrl || '').trim(), body.mainAuth)
+      if (!mp) return res.status(400).json({ error: 'no take' })
+      main = await takeOf(mp, 'take')
+      if (main.w > main.h) return res.status(422).json({ error: 'A sideways take is checked on the finished video instead.' })
+      const bp = takeParts(body.brollParts, String(body.brollUrl || '').trim(), body.brollAuth)
+      if (bp) broll = await takeOf(bp, 'B-roll')
+      const inserts = broll && broll.duration ? cleanInserts(body.inserts, seconds, broll.duration) : []
       sources = stillSources({ times, snapped, inserts })
     }
     // The pictures in the render's order: the creator's, then the logo, then the title.
@@ -2020,18 +2028,20 @@ app.post('/stills', async (req, res) => {
     const made = [], missed = []
     for (const s of sources) {
       const inputs = [], hdr = []
-      let split = null
+      let split = null, pre = ''
       const from = (f, at) => { inputs.push('-ss', String(Math.max(0, at)), ...authArgs(f.auth), '-i', f.url); hdr.push(tone ? hdrChain(f.info && f.info.transfer) : null) }
+      // A moment of a take in one or several files: from the file it is in.
+      const fromTake = (take, at) => { const pf = partFrame(take.shape, at); pre = pf.pre; from(take.parts[pf.i], pf.at) }
       if (s.kind === 'clip') {
         if (!clips[s.clip]) { missed.push(s.t); continue }
         from(clips[s.clip], s.from)
         if (s.split && clips[s.split.clip]) { from(clips[s.split.clip], s.split.from); split = { labels: Array.isArray(vo.splitLabels) ? vo.splitLabels : undefined, labelStyle: typeof vo.labelStyle === 'string' ? vo.labelStyle : undefined } }
-      } else if (s.kind === 'broll' && broll) from(broll, s.from)
-      else from(main, s.from)
+      } else if (s.kind === 'broll' && broll) fromTake(broll, s.from)
+      else fromTake(main, s.from)
       const n = split ? 2 : 1
       const on = pics.filter((p) => shownAt(p, s.t))
       for (const p of on) inputs.push('-i', p.file)
-      const graph = stillGraph({ split, hdr, grade: typeof body.grade === 'string' ? body.grade : undefined, color: body.color === true, zoom: zoomAt(zooms, s.t), overlays: on.map((p, i) => ({ input: n + i, opacity: p.opacity, ...pictureBox(p, 1080, 1920, 'vertical') })), ass, t: s.t })
+      const graph = stillGraph({ split, hdr, pre, grade: typeof body.grade === 'string' ? body.grade : undefined, color: body.color === true, zoom: zoomAt(zooms, s.t), overlays: on.map((p, i) => ({ input: n + i, opacity: p.opacity, ...pictureBox(p, 1080, 1920, 'vertical') })), ass, t: s.t })
       const out = path.join(dir, `still${String(made.length).padStart(2, '0')}.png`)
       try {
         await runFfmpeg([...inputs, '-filter_complex', graph, '-map', '[s]', '-frames:v', '1', '-y', out], 60_000, 'a still')
@@ -2046,7 +2056,7 @@ app.post('/stills', async (req, res) => {
     return res.json({ sheet: publicUrl(key), at: made, missed, pictures: { asked: specs.length, drawn: pics.length } })
   } catch (e) {
     console.error('[stills] failed', e && e.message)
-    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+    return res.status(e && e.status === 422 ? 422 : 502).json({ error: String((e && e.message) || e).slice(0, 300) })
   } finally {
     try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
   }
