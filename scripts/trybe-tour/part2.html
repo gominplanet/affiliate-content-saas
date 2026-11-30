@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from "All of that is free" to both plans): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from brand invites, through "All of that is free", to both plans and the last card): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
 <style>
@@ -107,7 +107,44 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     .tall .plan{width:900px;padding:28px 34px}
     .tall #endHead{font-size:58px !important}
     .tall #brChips{max-width:1000px !important}
+    #cmp{display:flex;gap:28px;align-items:stretch;justify-content:center}
+    .tall #cmp{flex-direction:column;align-items:center;gap:22px}
+    #cmp .plan li{font-size:26px}
+    .tall #cmpHead2{font-size:46px !important}
+    .tall #finHead{font-size:96px !important}
+    .tall #s0box{transform:scale(1.28);transform-origin:0 0}
   </style>
+
+  <!-- 0: what TRYBE MVP Free also does -->
+  <section class="scene" id="s0">
+    <div class="copy" id="s0copy">
+      <span class="eyebrow">TRYBE MVP Free</span>
+      <h1>Invites, intros and uploads, <em>handled.</em></h1>
+    </div>
+    <div class="box" id="s0box">
+      <div class="card" id="inv" style="left:0;right:0;top:40px;height:288px;padding:30px 32px">
+        <div style="display:flex;align-items:center;gap:18px">
+          <div class="tile" style="width:64px;height:64px;flex:none;font-size:24px;background:linear-gradient(135deg,#F59E9E,#E0607E)">Lu</div>
+          <div style="flex:1;min-width:0"><div class="name">Lumenly invited you</div><div class="small">Skincare · new on TRYBE</div></div>
+          <div id="invScore" style="display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0"><div class="score num" style="color:var(--ok)"><span id="invN">0</span></div><span class="chip ok">Strong pick</span></div>
+        </div>
+        <div class="bubble" id="invMsg" style="margin-top:20px;background:var(--greySoft);color:var(--text)">Loved your reviews. Would you try our new serum on camera?</div>
+        <div id="invAct" style="display:flex;gap:12px;margin-top:18px"><span class="chip teal">MVP&apos;s read</span><span class="chip ok">Answer it on TRYBE</span></div>
+      </div>
+      <div class="card" id="req" style="left:0;right:0;top:352px;height:176px;padding:28px 32px">
+        <div style="display:flex;align-items:center;gap:18px">
+          <div class="tile" style="width:58px;height:58px;flex:none;font-size:22px;background:linear-gradient(135deg,#FBBF24,#F97316)">Ze</div>
+          <div style="flex:1;min-width:0"><div class="name" style="font-size:26px">Request to Zestara</div><div class="small">In your own words</div></div>
+        </div>
+        <span class="chip teal" id="reqVid" style="margin-top:20px;opacity:0;font-size:19px;padding:10px 16px">&#9654; Intro video attached</span>
+      </div>
+      <div class="card" id="upl" style="left:0;right:0;top:552px;height:178px;padding:26px 32px">
+        <div style="display:flex;align-items:center;justify-content:space-between"><div class="name" style="font-size:26px">Upload to TRYBE</div><span class="chip ok" id="uplDone">&#10003; In review</span></div>
+        <div class="bar" style="margin-top:16px"><i id="uplBar" style="width:0%"></i></div>
+        <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap"><span class="chip ok" id="smp0">Mirabloom sample: delivered</span><span class="chip look" id="smp1">Cobaltine sample: on the way</span></div>
+      </div>
+    </div>
+  </section>
 
   <!-- 1: the bridge, from TRYBE MVP Free into TRYBE MVP Plus -->
   <section class="scene" id="s1">
@@ -198,6 +235,38 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
           <ul><li>Everything in TRYBE MVP Free</li><li>The Video Builder: 250 videos a month</li><li>25 sets of brand scripts a month</li></ul>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- 8: the comparison (Seb: "we know we're more expensive ... but we do so much more"), said only about what MVP does -->
+  <section class="scene" id="s8">
+    <div class="ctaWrap" style="gap:34px">
+      <div style="font:800 70px/1.05 var(--display);letter-spacing:-.035em;padding:0 40px;text-wrap:balance">
+        <div id="cmpHead1">Yes, we know.</div>
+        <div id="cmpHead2" style="color:var(--muted);font-size:54px;margin-top:8px">It&apos;s more than a <span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">brand finder.</span></div>
+      </div>
+      <div id="cmp">
+        <div class="card plan" id="cmpFinder" style="opacity:.0">
+          <span class="chip grey" style="align-self:flex-start;font-size:19px">A brand finder</span>
+          <ul><li>Finds you brands</li></ul>
+        </div>
+        <div class="card plan" id="cmpPlus" style="border:3px solid var(--accent)">
+          <span class="pill" style="align-self:flex-start">TRYBE MVP Plus</span>
+          <ul><li id="cmp0">Finds you brands</li><li id="cmp1">Writes your scripts</li><li id="cmp2">Cuts your videos</li><li id="cmp3">Sends them to the brand</li></ul>
+          <div id="cmpStamp" class="stamp" style="left:auto;right:-26px;top:-30px;transform:rotate(-7deg);color:var(--accentText);border-color:var(--accent);font-size:34px">Not even funny.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9: both, only on MVP -->
+  <section class="scene" id="s9">
+    <div class="ctaWrap" style="gap:34px">
+      <div class="ctaBig" id="finHead" style="font-size:118px">Both only on <span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">MVP.</span></div>
+      <div id="finPills" style="display:flex;gap:22px;flex-wrap:wrap;justify-content:center;padding:0 40px">
+        <span class="chip teal" id="finFree" style="font-size:30px;padding:16px 26px">TRYBE MVP Free: free</span>
+        <span class="chip teal" id="finPlus" style="font-size:30px;padding:16px 26px;background:var(--accent);color:#fff">TRYBE MVP Plus: $45 a month</span>
+      </div>
       <div class="ctaBtn" id="ctaBtn">trybemvp.com</div>
     </div>
   </section>
@@ -218,11 +287,17 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 // its clock (voice-full.mp3 time minus VOICE_FROM) needs no offset. It had
 // 0.5, which put every caption and moment half a second after its words.
 const OFF = 0
-// THE NAMES (Seb, 2026-11-30: "TRYBE MVP Free" and "TRYBE MVP Plus"): the
-// hand-over and the ending were voiced again, and the hand-over runs SHIFT
-// longer, so every moment from SHIFT_AT ("Pick a brand") on moves with it.
-const SHIFT_AT = 5.95, SHIFT = 0.82
-const sh = (x) => x + (x >= SHIFT_AT ? SHIFT : 0)
+// THE THIRD CUT (Seb, 2026-11-30: "has to reflect the new pricing and all of
+// the features", and "a little cheeky"). It opens on what TRYBE MVP Free also
+// does (brand invites, the intro video on every request, uploads and
+// samples), then the bridge, the Video Builder, both plans, the cheeky
+// comparison and one last card. Moments written on the first take's clock
+// move with the words: the bridge by BRIDGE, everything from SHIFT_AT ("Pick
+// a brand") on by SHIFT. The new scenes (0, 8, 9) and the plans are written
+// on this clock as they are (A).
+const SHIFT_AT = 5.95, SHIFT = 12.388, BRIDGE = 11.89
+const sh = (x) => x + (x >= SHIFT_AT ? SHIFT : x >= 0 ? BRIDGE : 0)
+const A = (x) => x + OFF
 const VOICE_FROM = 52.0, JOIN_AT = 52.5
 const OLD = [5.04, 6.68, 6.88, 10.56, 10.64, 13.44, 13.6, 15.56, 15.76, 18.8, 18.84, 20.56, 20.64, 22.96, 23.04, 26.88, 26.96, 30.8, 30.92, 33.2, 33.32, 35.6, 35.68, 39.84, 39.92, 42.8, 42.92, 44.88]
 const CLOCK = [5.973, 7.72, 7.76, 11.413, 11.467, 14.427, 14.533, 16.52, 16.56, 19.56, 19.6, 21.48, 21.52, 23.84, 23.92, 27.72, 27.76, 31.8, 31.84, 34.2, 34.24, 36.68, 36.72, 41.04, 41.12, 44.04, 44.08, 46.36]
@@ -233,9 +308,8 @@ const remap = (x) => {
 }
 const v = (x) => sh(remap(x)) + OFF
 const n = (x) => sh(x) + OFF
-// The ending, voiced again with both names at $45: its last words end at
-// 57.23 on this clock, then the same 3.43 s of music as before.
-const END = 60.7
+// The last words end at 81.16 on this clock, then 3.2 s of music.
+const END = 84.4
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -248,16 +322,21 @@ const tall = () => document.getElementById('stage').classList.contains('tall')
 
 // Seb's voice (ElevenLabs "Seb"), timed by ElevenLabs' transcriber, on this part's clock.
 const SUBS = [
-  [0.176, 1.445, 'All of that is free.'], [1.876, 4.247, 'And when you want MVP to make the videos too,'], [4.547, 6.328, 'there\u2019s TRYBE MVP Plus.'],
-  [6.793, 8.54, 'Pick a brand and a product.'], [8.58, 12.233, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [12.287, 15.247, 'then writes your hooks, bodies and calls to action.'],
-  [15.353, 17.34, 'Record them all in one take.'], [17.38, 20.38, 'MVP finds every hook, body and call to action,'], [20.42, 22.3, 'and cuts each one out for you.'],
-  [22.34, 24.66, 'Then it puts together every mix.'], [24.74, 28.54, 'Three hooks, three bodies and two endings make 18 videos,'], [28.58, 32.62, 'each with captions, B-roll that matches what you say, and music.'],
-  [32.66, 35.02, 'Every video is checked against the brand\u2019s rules,'], [35.06, 37.5, 'then sent to the brand in one press.'],
-  [37.54, 41.86, 'You get 250 videos a month, 25 sets of brand scripts,'], [41.94, 44.86, '150 suggested replies in your voice,'], [44.9, 46.95, 'and 200 requests a day.'],
-  [47.12, 48.93, 'Start with TRYBE MVP Free.'], [49.31, 52.87, 'Go further with TRYBE MVP Plus, $45 a month.'], [53.38, 57.23, 'Both only on MVP, at trybemvp.com'],
+  [0.176, 3.376, 'When a brand invites you, MVP shows you what they said,'], [3.516, 4.536, 'and how they score.'], [4.936, 7.346, 'Your intro video goes out with every request.'],
+  [7.686, 10.486, 'And you can upload to TRYBE and track every sample,'], [10.636, 11.626, 'right from MVP.'], [12.066, 13.306, 'All of that is free.'],
+  [13.686, 15.876, 'And when you want MVP to make the videos too,'], [16.116, 17.896, 'there\u2019s TRYBE MVP Plus.'],
+  [18.361, 20.108, 'Pick a brand and a product.'], [20.148, 23.801, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [23.855, 26.815, 'then writes your hooks, bodies and calls to action.'],
+  [26.921, 28.908, 'Record them all in one take.'], [28.948, 31.948, 'MVP finds every hook, body and call to action,'], [31.988, 33.868, 'and cuts each one out for you.'],
+  [33.908, 36.228, 'Then it puts together every mix.'], [36.308, 40.108, 'Three hooks, three bodies and two endings make 18 videos,'], [40.148, 44.188, 'each with captions, B-roll that matches what you say, and music.'],
+  [44.228, 46.588, 'Every video is checked against the brand\u2019s rules,'], [46.628, 49.068, 'then sent to the brand in one press.'], [49.108, 53.428, 'You get 250 videos a month, 25 sets of brand scripts,'],
+  [53.508, 56.428, '150 suggested replies in your voice,'], [56.468, 58.518, 'and 200 requests a day.'],
+  [58.688, 60.358, 'Start with TRYBE MVP Free.'], [60.788, 64.468, 'Go further with TRYBE MVP Plus, $45 a month.'], [64.958, 65.978, 'Yes, we know.'],
+  [66.318, 67.778, 'That\u2019s more than a brand finder.'], [68.188, 70.018, 'A brand finder finds you brands.'], [70.338, 72.728, 'MVP finds them, writes your scripts,'],
+  [72.908, 75.158, 'cuts your videos, and sends them to the brand.'], [75.588, 77.398, 'Honestly? It\u2019s not even funny.'], [77.818, 81.158, 'Both only on MVP, at trybemvp.com'],
 ]
-const SCENES = [[0, n(5.95)], [n(5.95), v(13.52)], [v(13.52), v(20.6)], [v(20.6), v(30.86)], [v(30.86), v(35.64)], [v(35.64), n(46.3)], [n(46.3), END + 1]]
-const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'One inbox', 'Brand scripts', 'Earnings']
+const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['s6', v(35.64), A(58.6)], ['s7', A(58.6), A(64.85)], ['s8', A(64.85), A(77.7)], ['s9', A(77.7), END + 1]]
+const SC = (id) => SCENES.find((x) => x[0] === id)
+const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'Your intro video', 'One inbox', 'Brand invites', 'Brand scripts', 'Uploads and samples', 'Earnings']
 
 // ── made up, as the note says ──
 const SRCS = [['Brand brief (PDF)', 'Read', 8.44], ['Rules: 6 do’s and don’ts', 'Read', 9.04], ['Messages from Lumenly', 'Read', 9.92]]
@@ -293,20 +372,33 @@ function render(t) {
   const T = tall()
   set($('b1'), .55, (T ? -260 : -200) + Math.sin(t / 9) * 80, (T ? 1100 : 300) + Math.cos(t / 11) * 60)
   set($('b2'), .5, (T ? 500 : 1300) + Math.cos(t / 10) * 90, (T ? -200 : -300) + Math.sin(t / 8) * 70)
-  SCENES.forEach(([a, b], i) => {
-    const el = $('s' + (i + 1))
+  SCENES.forEach(([id, a, b], i) => {
+    const el = $(id)
     const fin = i === 0 ? 1 : eo(prog(t, a - .15, a + .35)), fout = i === SCENES.length - 1 ? 1 : 1 - eio(prog(t, b - .05, b + .3))
     el.style.opacity = Math.min(fin, fout); el.style.visibility = fin * fout > 0.001 ? 'visible' : 'hidden'
   })
   for (const i of [2, 3, 4, 5, 6]) {
-    const s = SCENES[i - 1][0]; const c = document.querySelector(`#s${i} .copy`); const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
+    const s = SC('s' + i)[1]; const c = document.querySelector(`#s${i} .copy`); const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
     const bx = document.querySelector(`#s${i} .box`); const q = eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
   }
-  $('mark').style.opacity = Math.min(eo(prog(t, n(5.8), n(6.4))), 1 - eo(prog(t, SCENES[6][0], SCENES[6][0] + .4)))
+  $('mark').style.opacity = Math.min(eo(prog(t, n(5.8), n(6.4))), 1 - eo(prog(t, SC('s7')[1], SC('s7')[1] + .4)))
 
-  // 1: "All of that is free." then "when you want MVP to make the videos too, there's TRYBE MVP."
+  // 0: what TRYBE MVP Free also does (the opening lines)
+  { const c = pop(t, A(0.1), .6, 26); set($('s0copy'), c.o, 0, c.y)
+    const iv = pop(t, A(0.3), .5, 30); set($('inv'), iv.o, 0, iv.y)
+    const ib = pop(t, A(1.5), .45, 14); set($('invMsg'), ib.o, 0, ib.y)
+    const sc = back(prog(t, A(3.55), A(4.05))); $('invScore').style.opacity = clamp(prog(t, A(3.55), A(3.75))); $('invScore').style.transform = `scale(${.6 + .4 * clamp(sc, 0, 1.15)})`
+    $('invN').textContent = Math.round(84 * eo(prog(t, A(3.55), A(4.4))))
+    const ia = pop(t, A(4.2), .4, 10); set($('invAct'), ia.o, 0, ia.y)
+    const rq = pop(t, A(4.95), .5, 30); set($('req'), rq.o, 0, rq.y)
+    const vc = back(prog(t, A(5.9), A(6.4))); $('reqVid').style.opacity = clamp(prog(t, A(5.9), A(6.1))); $('reqVid').style.transform = `scale(${.6 + .4 * clamp(vc, 0, 1.15)})`
+    const up = pop(t, A(7.7), .5, 30); set($('upl'), up.o, 0, up.y)
+    $('uplBar').style.width = `${Math.round(100 * eio(prog(t, A(8.2), A(9.6))))}%`
+    const ur = pop(t, A(9.6), .35, 8); set($('uplDone'), ur.o, 0, ur.y)
+    const s1 = pop(t, A(9.9), .4, 12); set($('smp0'), s1.o, 0, s1.y); const s2 = pop(t, A(10.3), .4, 12); set($('smp1'), s2.o, 0, s2.y) }
+  // 1: "All of that is free." then "when you want MVP to make the videos too, there's TRYBE MVP Plus."
   { const a = pop(t, n(0.05), .45, 18); set($('brFree'), a.o, 0, a.y); const b = pop(t, n(0.15), .55, 26); set($('brSaid'), b.o, 0, b.y)
-    BR_CHIPS.forEach((_, i) => { const q = back(prog(t, n(0.55) + i * .09, n(0.9) + i * .09)); const e = $('bc' + i); e.style.opacity = clamp(prog(t, n(0.55) + i * .09, n(0.7) + i * .09)); e.style.transform = `scale(${.6 + .4 * clamp(q, 0, 1.12)})` })
+    BR_CHIPS.forEach((_, i) => { const q = back(prog(t, n(0.55) + i * .065, n(0.9) + i * .065)); const e = $('bc' + i); e.style.opacity = clamp(prog(t, n(0.55) + i * .065, n(0.7) + i * .065)); e.style.transform = `scale(${.6 + .4 * clamp(q, 0, 1.12)})` })
     const out = eio(prog(t, n(1.85), n(2.35))); const w1 = $('br1'); w1.style.opacity = 1 - out; w1.style.transform = `translateY(${-70 * out}px)`
     const q = pop(t, n(2.0), .55, 40); set($('brQ'), q.o, 0, q.y)
     const c = back(prog(t, n(4.6), n(5.15))); $('brBadge').style.opacity = clamp(prog(t, n(4.6), n(4.8))); $('brBadge').style.transform = `scale(${.6 + .4 * clamp(c, 0, 1.15)})` }
@@ -332,11 +424,21 @@ function render(t) {
   // 6
   TILES.forEach((tl, i) => { const q = pop(t, v(tl[3]), .45, 24); set($('tl' + i), q.o, 0, q.y); $('tn' + i).textContent = Math.round(tl[0] * eo(prog(t, v(tl[3]), v(tl[3]) + .9))) })
   // 7: both plans
-  { const h = pop(t, n(46.3), .5, 22); set($('endHead'), h.o, 0, h.y)
-    const f = pop(t, n(46.6), .5, 40); set($('planFree'), f.o, 0, f.y)
-    const m = pop(t, n(48.49), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, n(50.98), n(51.68)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
-    const c = back(prog(t, n(54.56), n(55.11))); $('ctaBtn').style.opacity = clamp(prog(t, n(54.56), n(54.76))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+  { const h = pop(t, A(58.65), .5, 22); set($('endHead'), h.o, 0, h.y)
+    const f = pop(t, A(58.95), .5, 40); set($('planFree'), f.o, 0, f.y)
+    const m = pop(t, A(60.8), .5, 40); set($('planMvp'), m.o, 0, m.y)
+    const pr = prog(t, A(63.33), A(64.03)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})` }
+  // 8: "Yes, we know." The comparison, said with a grin, and only about what MVP does.
+  { const h1 = pop(t, A(64.95), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
+    const h2 = pop(t, A(66.3), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
+    const ca = pop(t, A(68.2), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
+    const cb = pop(t, A(70.3), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
+    ;[70.5, 71.85, 72.9, 73.99].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
+    const st = back(prog(t, A(76.3), A(76.8))); $('cmpStamp').style.opacity = clamp(prog(t, A(76.3), A(76.5))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
+  // 9: both, only on MVP
+  { const h = pop(t, A(77.85), .5, 26); set($('finHead'), h.o, 0, h.y)
+    const p1 = pop(t, A(78.4), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(78.7), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
+    const c = back(prog(t, A(79.55), A(80.1))); $('ctaBtn').style.opacity = clamp(prog(t, A(79.55), A(79.75))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)
