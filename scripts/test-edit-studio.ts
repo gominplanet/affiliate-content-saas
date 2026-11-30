@@ -16,6 +16,7 @@ import { checkCut } from '../lib/trybe-edit'
 import { mixCombos, mixCounts, brollFor, mixLabel } from '../lib/studio-mix'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, sheetText, secondsOf, VIDEO_TYPES } from '../lib/studio-scripts'
 import { canUsePreview } from '../lib/labs-preview'
+import { videoBuilderOpen } from '../lib/trybe-plan'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, VOICE_NAME } from '../lib/studio-render'
 import { voiceShotPlacements } from '../lib/review-edit-plan'
 import { neededClips, comboLabels, clipBroll, clipSettings, comboState, remakeOnClip, joinWords, brollPlan, cleanRanges, shotsInRanges, apartWords, RANGE_MARGIN, type NeededClip } from '../lib/studio-clips'
@@ -129,7 +130,7 @@ const src = (id: string, text: string, readAt = '2026-11-20T00:00:00.000Z'): Rul
 
 // 5. Wired in
 const API = read('app/api/labs/trybe-studio/route.ts')
-check('the rules API is for the team first', /canUsePreview\('trybe_studio'/.test(API) && canUsePreview('trybe_studio', 'admin') && !canUsePreview('trybe_studio', 'pro'))
+check('the rules API is for Pro, the team and TRYBE MVP', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(API) && videoBuilderOpen('admin', null) && videoBuilderOpen('pro', null) && !videoBuilderOpen('trial', null))
 check('a link, a file, pasted words, TRYBE\'s brief and the chat are all sources', ["kind === 'trybe_brief'", "kind === 'link'", "kind === 'text'", "action === 'chat'", "action === 'file'"].every((x) => API.includes(x)))
 check('an uploaded file is read, then deleted', /readFileBytes\(bytes/.test(API) && /remove\(\[path\]\)/.test(API))
 check('reading the rules is costed and gated', /spendGate\(g\.userId, g\.tier\)/.test(API) && /feature: 'studio_rules'/.test(API))
@@ -156,7 +157,7 @@ const RULES = read('components/labs/TrybeStudioRules.tsx')
 check('the rules panel adds links, PDFs or pictures, pasted words and the chat', /Add a link/.test(RULES) && /Add a PDF or picture/.test(RULES) && /Paste words/.test(RULES) && /Add what they sent in chat/.test(RULES))
 check('TRYBE\'s brief is read again only when it changed', /kept\.hash !== hashText\(c\.brief\.trim\(\)\)/.test(RULES))
 check('questions from disagreeing sources go to the creator', /The sources disagree\. You decide:/.test(RULES))
-check('a tab under Videos, only where Labs opens it', /\{ label: 'Video Builder', icon: Wand2, tabs: \['studio'\] \}/.test(read('components/labs/TrybeNav.tsx')) && /\(studio \? !it\.noStudio : !it\.tabs\.includes\('studio'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /tab === 'studio' && \(studio \|\| paid\) && !lockedTab/.test(read('components/labs/TrybeOutreach.tsx')) && /studio=\{canUsePreview\('trybe_studio', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+check('a tab under Videos, only where Labs opens it', /\{ label: 'Video Builder', icon: Wand2, tabs: \['studio'\] \}/.test(read('components/labs/TrybeNav.tsx')) && /\(studio \? !it\.noStudio : !it\.tabs\.includes\('studio'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /tab === 'studio' && \(studio \|\| paid\) && !lockedTab/.test(read('components/labs/TrybeOutreach.tsx')) && /studio=\{videoBuilderOpen\(tier, null\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
 for (const f of ['components/labs/TrybeStudio.tsx', 'components/labs/TrybeStudioRules.tsx', 'components/labs/TrybeStudioVideos.tsx', 'lib/studio.ts']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
 const MIX = read('components/labs/StudioMixer.tsx')
 check('the mixer has four columns, vertical only', /title: 'Hooks'/.test(MIX) && /title: 'Bodies'/.test(MIX) && /title: 'CTAs'/.test(MIX) && /title: 'B-roll'/.test(MIX) && /filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(MIX))

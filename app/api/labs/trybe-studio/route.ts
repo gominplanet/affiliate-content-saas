@@ -14,7 +14,7 @@
 //   POST { action: 'save' }             brandId, sheet: the creator's edits
 //   POST { action: 'answer' }           brandId, idx, answer
 //
-// For the team first (lib/labs-preview trybe_studio).
+// For Pro, the team and TRYBE MVP (lib/trybe-plan videoBuilderOpen).
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -45,6 +45,7 @@ import { catalogAsk, readCatalogReply, readCatalog, checkWords, ROLE_WORDS, type
 import { lookAtClip, checkCatalog } from '@/lib/shot-catalog-ai'
 import { readRules, addRule, rulesText, rulesKey } from '@/lib/studio-learned'
 import { BANNED_RULE } from '@/lib/scrub'
+import { videoBuilderOpen } from '@/lib/trybe-plan'
 
 export const maxDuration = 300
 
@@ -73,7 +74,7 @@ async function gate() {
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   // TRYBE MVP includes the Video Builder (lib/trybe-plan).
-  if (!canUsePreview('trybe_studio', intg?.tier) && !(await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.' }, { status: 403 }) }
+  if (!videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 

@@ -9,7 +9,7 @@
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine } from '../lib/trybe-plan'
+import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen } from '../lib/trybe-plan'
 import { trybeAccess } from '../lib/labs-preview'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
@@ -59,8 +59,8 @@ async function main() {
   check('the TRYBE route reads the plan and gates TRYBE MVP by action and month', /trybeAccess\(intg\?\.tier, \{ trybePlan: await trybePlanFor\(admin, user\.id\) \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = PAID_CAPPED\[action\]/.test(R))
   check('requests from the creator’s own message on TRYBE MVP, as on Free', /if \(g\.access === 'free' \|\| g\.access === 'paid' \|\| body\.template === true\) \{/.test(R))
   const E = read('app/api/review-edit/route.ts'), S = read('lib/review-edit-server.ts')
-  check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!canUsePreview\('trybe_studio', g\.tier\) && !g\.trybePlan/.test(E) && /trybePlan \? \(kind === 'trybe' \? PAID_VIDEOS_MONTHLY : 0\)/.test(S))
-  check('its Video Builder, Drive takes and music routes let it in', /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /trybePlanOf\(ig\) \? PAID_MUSIC_MONTHLY/.test(read('app/api/music-bed/route.ts')))
+  check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!videoBuilderOpen\(g\.tier, g\.trybePlan\)/.test(E) && /trybePlan \? \(kind === 'trybe' \? PAID_VIDEOS_MONTHLY : 0\)/.test(S))
+  check('its Video Builder, Drive takes and music routes let it in', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /trybePlanOf\(ig\) \? PAID_MUSIC_MONTHLY/.test(read('app/api/music-bed/route.ts')))
   check('its AI ceiling is a month’s, never the free account’s one-off window', /if \(onTrybePlan\) ceiling = TRYBE_PLAN_AI_CEILING_USD\s*\n\s*if \(t === 'trial' && !onTrybePlan\) \{/.test(read('lib/ai-spend.ts')))
 
   // ── The pages ──
@@ -80,6 +80,19 @@ async function main() {
 
   // ── No dashes ──
   check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))
+
+  // ── The Video Builder: Pro, the team and TRYBE MVP (Seb, 2026-11-30: "Yes, open it to Pro") ──
+  check('Pro and the team use the Video Builder, as does a free account on TRYBE MVP; nobody else', videoBuilderOpen('pro', null) && videoBuilderOpen('admin', null) && videoBuilderOpen('trial', 'month') && videoBuilderOpen(null, 'year') && !videoBuilderOpen('trial', null) && !videoBuilderOpen('creator', null) && !videoBuilderOpen('studio', null) && !videoBuilderOpen('amazon', null) && !videoBuilderOpen(undefined, undefined))
+  {
+    const gates: [string, RegExp][] = [
+      ['app/api/labs/trybe-studio/route.ts', /if \(!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)\)/],
+      ['app/api/review-edit/route.ts', /if \(!videoBuilderOpen\(g\.tier, g\.trybePlan\)\)/],
+      ['app/api/music-bed/route.ts', /!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/],
+      ['app/(dashboard)/trybe/page.tsx', /studio=\{videoBuilderOpen\(tier, null\)\}/],
+    ]
+    for (const [f, re] of gates) check(`${f} lets in whoever videoBuilderOpen does`, re.test(read(f)) && !/canUsePreview\('trybe_studio'/.test(read(f)))
+    check('a refusal names both plans, never a test only the team is in', /The Video Builder comes with MVP Pro and TRYBE MVP\./.test(read('app/api/review-edit/route.ts')) && !/Video Builder is still being tested/.test(read('app/api/labs/trybe-studio/route.ts') + read('app/api/review-edit/route.ts')))
+  }
 
   if (failures.length) { console.error(`trybe plan: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
   console.log('trybe plan: $24 or $240, TRYBE opened further and nothing else, never a tier, Pro in place, on sale')

@@ -27,6 +27,7 @@ import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
 import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
   Play, Sparkles, ArrowRight,
@@ -397,61 +398,73 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
     note: 'Partner programs use your own Levanta, PartnerBoost, Walmart or Wayward account.',
   },
 ]
-/** TRYBE Free band — the loud, full-width statement that the TRYBE feature is
- *  free, placed right under the hero so the TRYBE crowd meets the free door
- *  first. Gated on TRYBE_FREE_LIVE; caps read from lib/trybe-free. Framed as
- *  the one free part of MVP, never as a plan beside Pro. */
-const TRYBE_BAND_CHIPS: { icon: React.ReactNode; t: string }[] = [
-  { icon: <Search size={15} />, t: 'Find brands that pay' },
-  { icon: <Send size={15} />, t: `Ask ${FREE_DAILY_SENDS} brands a day` },
-  { icon: <TrendingUp size={15} />, t: 'Top 100 winning hooks' },
-  { icon: <Play size={15} />, t: 'Attach your intro video' },
-]
+/** TRYBE band: the full-width TRYBE statement right under the hero, so the
+ *  TRYBE crowd meets the free door first and, while TRYBE MVP is on sale, the
+ *  paid plan beside it with the tour video (scripts/trybe-tour). Gated on
+ *  TRYBE_FREE_LIVE; caps and price read from lib/trybe-free and lib/trybe-plan.
+ *  TRYBE Free is framed as the one free part of MVP, never as a plan beside Pro. */
 function TrybeFreeBand() {
   if (!TRYBE_FREE_LIVE) return null
-  // trybe-free-band:start — sanctioned TRYBE Free copy; test-sales-page-facts
+  // The tour: TRYBE Free then TRYBE MVP while it is on sale; TRYBE Free alone otherwise.
+  const tour = TRYBE_PLAN_LIVE ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
+  // trybe-free-band:start - sanctioned TRYBE Free copy; test-sales-page-facts
   // strips this region before its no-free-trial sweep (TRYBE Free is the one
-  // free part of MVP, lib/trybe-free).
+  // free part of MVP, lib/trybe-free). TRYBE MVP (lib/trybe-plan) sits beside
+  // it while on sale (Seb, 2026-11-30: "the main one at mvpaffiliate.io to
+  // upsell the trybe features"), its price read from the plan.
   return (
-    <section className="px-6 lg:px-8 py-8 sm:py-12">
+    <section id="trybe" className="px-6 lg:px-8 py-10 sm:py-14">
       <div
         className="max-w-6xl mx-auto rounded-3xl border px-6 sm:px-10 py-9 sm:py-12 relative overflow-hidden"
         style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.14), rgba(45,212,191,0.10))', borderColor: 'rgba(0,128,128,0.35)' }}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center gap-7 lg:gap-12">
-          <div className="flex-1 min-w-0">
+        <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-9 lg:gap-10 items-center">
+          <div className="min-w-0">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-white" /> Free forever · No card needed
+              <span className="w-1.5 h-1.5 rounded-full bg-white" /> TRYBE on MVP · Free to start
             </span>
-            <h2 className="text-[31px] sm:text-[44px] font-extrabold tracking-[-0.035em] leading-[1.03] mt-4" style={{ color: 'var(--text)' }}>
-              Land brand deals on TRYBE.<br />
-              <span style={{ background: 'linear-gradient(120deg,#008080,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>Free, only on MVP.</span>
+            <h2 className="text-[31px] sm:text-[42px] font-extrabold tracking-[-0.035em] leading-[1.04] mt-4" style={{ color: 'var(--text)' }}>
+              Land brand deals on TRYBE.{' '}
+              <span style={{ background: 'linear-gradient(120deg,#008080,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{TRYBE_PLAN_LIVE ? 'Then let MVP make the videos.' : 'Free, only on MVP.'}</span>
             </h2>
             <p className="mt-3.5 text-[15.5px] sm:text-[16.5px] leading-relaxed max-w-2xl" style={{ color: 'var(--text-soft)' }}>
-              <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> finds the brands that pay, messages them in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video, and tracks every dollar. Write {FREE_SCRIPTS_MONTHLY} sets of brand scripts a month, all free.
+              <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video and tracks every dollar, free.
+              {TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month, all free.`}
             </p>
-            <div className="flex flex-wrap gap-2 mt-5">
-              {TRYBE_BAND_CHIPS.map(c => (
-                <span key={c.t} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)', color: 'var(--text)' }}>
-                  <span style={{ color: '#008080' }}>{c.icon}</span>{c.t}
-                </span>
-              ))}
+            <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
+              <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)' }}>
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>TRYBE Free</span>
+                <span className="text-[26px] font-extrabold leading-none" style={{ color: 'var(--text)' }}>Free</span>
+                <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>No card. Find brands, {FREE_DAILY_SENDS} requests a day, one inbox, earnings.</span>
+                <a href={TRYBE_FREE_SIGNUP} className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)', boxShadow: '0 10px 24px -10px rgba(0,128,128,0.55)' }}>
+                  Start free on MVP <ArrowRight size={15} />
+                </a>
+              </div>
+              {TRYBE_PLAN_LIVE && (
+                <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '2px solid #008080' }}>
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>{TRYBE_PLAN_NAME}</span>
+                  <span className="leading-none" style={{ color: 'var(--text)' }}><span className="text-[26px] font-extrabold">${TRYBE_PLAN_PRICE.month}</span><span className="text-[14px] font-bold" style={{ color: 'var(--text-soft)' }}> a month</span></span>
+                  <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month, {PAID_SCRIPTS_MONTHLY} sets of brand scripts, {PAID_DAILY_SENDS} requests a day.</span>
+                  <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #008080', color: 'var(--accent-text)' }}>
+                    See the {TRYBE_PLAN_NAME} plan <ArrowRight size={15} />
+                  </a>
+                </div>
+              )}
             </div>
+            <p className="mt-3.5 text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `On Pro? It already includes all of ${TRYBE_PLAN_NAME}.` : 'No card. Takes a minute.'} <a href="/trybe-free" className="font-semibold hover:opacity-70" style={{ color: 'var(--accent-text)' }}>See everything on the TRYBE page</a></p>
           </div>
-          <div className="flex flex-col items-start lg:items-center gap-2.5 flex-shrink-0">
-            <a
-              href={TRYBE_FREE_SIGNUP}
-              className="inline-flex items-center gap-2 rounded-full px-8 py-4 text-[16.5px] font-extrabold text-white transition-transform hover:-translate-y-0.5"
-              style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)', boxShadow: '0 12px 28px -8px rgba(0,128,128,0.55)' }}
-            >
-              Start free on MVP
-              <ArrowRight size={18} />
-            </a>
-            <a href="/trybe-free" className="text-[13.5px] font-semibold inline-flex items-center gap-1 hover:opacity-70" style={{ color: 'var(--accent-text)' }}>
-              See everything free <ArrowRight size={13} />
-            </a>
-            <span className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}>No card. Takes a minute.</span>
-          </div>
+          {/* The tour (scripts/trybe-tour): click to play, nothing loads until then. */}
+          <figure aria-label="A tour of TRYBE on MVP" className="m-0">
+            <div className="mx-auto max-w-[320px] sm:max-w-none rounded-[24px] overflow-hidden" style={{ border: '1px solid rgba(0,128,128,0.25)', boxShadow: '0 28px 56px -26px rgba(0,80,80,0.45)', background: 'var(--surface)' }}>
+              <video className="hidden sm:block w-full h-auto" controls playsInline preload="none" poster={`${tour}-wide.jpg`} width={1920} height={1080} aria-label="A tour of TRYBE on MVP">
+                <source src={`${tour}-wide.mp4`} type="video/mp4" />
+              </video>
+              <video className="sm:hidden w-full h-auto" controls playsInline preload="none" poster={`${tour}-tall.jpg`} width={1080} height={1920} aria-label="A tour of TRYBE on MVP">
+                <source src={`${tour}-tall.mp4`} type="video/mp4" />
+              </video>
+            </div>
+            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Two minute tour, sound on: TRYBE Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
+          </figure>
         </div>
       </div>
     </section>

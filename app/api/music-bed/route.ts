@@ -21,7 +21,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
-import { trybePlanOf, PAID_MUSIC_MONTHLY } from '@/lib/trybe-plan'
+import { trybePlanOf, videoBuilderOpen, PAID_MUSIC_MONTHLY } from '@/lib/trybe-plan'
 import { recordUsage } from '@/lib/ai-usage'
 import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voiceVerdict, musicCapFor, musicAllowanceWords, type VoiceCheck, type MusicAllowance } from '@/lib/music-bed'
 import { checkUsageCap } from '@/lib/usage-cap'
@@ -85,7 +85,7 @@ async function gate() {
   if (!user) return { error: NextResponse.json({ error: 'Sign in first.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   // TRYBE MVP has music for its Video Builder videos (lib/trybe-plan).
-  if (!canUsePreview('music_beds', intg?.tier) && !(await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
+  if (!canUsePreview('music_beds', intg?.tier) && !videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 

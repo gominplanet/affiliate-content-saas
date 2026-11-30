@@ -45,6 +45,7 @@ import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
 import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
+import { videoBuilderOpen } from '@/lib/trybe-plan'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -330,7 +331,7 @@ export async function POST(request: Request) {
     // against that brand's rules when it is made.
     let studio: { brandId: string; projectId: string | null; voiceover: boolean } | null = null
     if (body.studio && typeof body.studio === 'object' && !trybe) {
-      if (!canUsePreview('trybe_studio', g.tier) && !g.trybePlan) return NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.', code: 'tier_not_allowed' }, { status: 403 })
+      if (!videoBuilderOpen(g.tier, g.trybePlan)) return NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP.', code: 'tier_not_allowed' }, { status: 403 })
       const b = (body.studio as { brandId?: unknown }).brandId
       if (typeof b !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(b)) return NextResponse.json({ error: 'Which TRYBE brand is this video for?' }, { status: 400 })
       const pid = (body.studio as { projectId?: unknown }).projectId

@@ -21,6 +21,7 @@
 // Pure, so it is tested (scripts/test-trybe-plan.ts).
 
 import { FREE_ACTIONS } from '@/lib/trybe-free'
+import { normalizeTier } from '@/lib/tier'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP'
 export const TRYBE_PLAN_PRICE = { month: 24, year: 240 } as const
@@ -129,4 +130,15 @@ export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiv
   if (o.tier === 'pro') return `Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.`
   if (o.hasLiveSubscription) return 'Your account already has a plan, so a second one is not started. Manage it on the Billing page.'
   return null
+}
+
+/** WHO MAY USE THE VIDEO BUILDER (Seb, 2026-11-30: "Yes, open it to Pro"):
+ *  Pro and the MVP team, and a free account on TRYBE MVP. Pro includes all of
+ *  TRYBE MVP, so the pages can say so and moving up to Pro keeps the Builder.
+ *  Its videos count in the TRYBE allowance of each (lib/review-edit-server
+ *  editAllowance). Every gate reads this: the TRYBE page, the Video Builder's
+ *  API, its edits and its music. Pure. */
+export function videoBuilderOpen(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
+  const t = normalizeTier(tier)
+  return t === 'pro' || t === 'admin' || !!trybePlan
 }
