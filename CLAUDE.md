@@ -46,7 +46,8 @@ describing it.
 
 ## Facts to get right
 
-MVP sells exactly ONE plan: **Pro at $199/month** ($1,999/year). From
+MVP sells two plans: **Pro at $199/month** ($1,999/year), and **TRYBE MVP**
+(below). From
 March 15, 2027 (moved from January 1 on 2026-11-30) new members pay
 $299/month ($2,990/year); anyone who joined before keeps their price for as
 long as they stay subscribed. The date lives in lib/price-schedule
@@ -63,13 +64,13 @@ Since 2026-11-19 there is **TRYBE Free**: an account with no plan and no card,
 and a member still on the legacy Creator or Studio plan, gets TRYBE (find brands, requests from their own message, 20 a day, the inbox
 by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
-said as TRYBE Free, never as a plan beside Pro. **TRYBE MVP** (2026-11-30,
-lib/trybe-plan) is built but NOT on sale until `TRYBE_PLAN_LIVE` is true:
-$24/month or $240/year, no free week, TRYBE Free plus the Video Builder (250
-videos a month), 25 sets of brand scripts, 150 suggested replies and 200
-requests a day from the creator's own message (AI-written requests stay Pro).
-It is a plan on a free tier (integrations.trybe_plan), never a tier. Until it
-opens, do not quote it as a plan. There is no other free plan,
+said as TRYBE Free, never as a plan beside Pro. **TRYBE MVP** is on sale since
+2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): $24/month or $240/year, no
+free week, TRYBE Free plus the Video Builder (250 videos a month), 25 sets of
+brand scripts, 150 suggested replies and 200 requests a day from the
+creator's own message (AI-written requests stay Pro). It stays $24 when Pro's
+price changes. It is a plan on a free tier (integrations.trybe_plan), never a
+tier, and the only plan besides Pro. There is no other free plan,
 and no Amazon, Creator or Studio plan to quote. Those
 tier names still exist in `lib/tier.ts` for legacy accounts; never present
 them as plans in reports, comparisons, copy or answers.

@@ -3,8 +3,8 @@
 // TRYBE MVP (Seb, 2026-11-30: "$24 for the tribe feature per month and $240
 // per year", "250 a month", "No free week", requests "at its simplest"). A
 // paid plan on a free tier: TRYBE opens further, nothing else in MVP does, the
-// webhook never writes a tier for it, Pro replaces it in place, and nothing is
-// sold until TRYBE_PLAN_LIVE.
+// webhook never writes a tier for it, and Pro replaces it in place. On sale
+// since 2026-11-30 (TRYBE_PLAN_LIVE).
 
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
@@ -39,7 +39,7 @@ async function main() {
 
   // ── Checkout ──
   const base = { tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }
-  check('not on sale yet: only an admin can start it', TRYBE_PLAN_LIVE === false && /opens soon/.test(trybeCheckoutRefusal(base) || '') && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null)
+  check('on sale (Seb, 2026-11-30: "make it all public"): any free account can start it, a legacy Creator or Studio account too', TRYBE_PLAN_LIVE === true && trybeCheckoutRefusal(base) === null && trybeCheckoutRefusal({ ...base, tier: 'creator' }) === null && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null)
   check('never a second plan: already on it, on Pro, or any live subscription', /already on TRYBE MVP/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, onTrybePlan: true }) || '') && /Pro already includes/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, tier: 'pro' }) || '') && /second one is not started/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, hasLiveSubscription: true }) || ''))
   const CO = read('app/api/stripe/trybe-checkout/route.ts')
   check('the checkout: no free week, the price must charge what the page shows, the customer kept', !/trial_period_days/.test(CO) && /price\.unit_amount !== want \|\| interv !== interval/.test(CO) && /customerId \? \{ customer: customerId \} : \{ customer_email: user\.email \}/.test(CO) && /mvp_plan: 'trybe'/.test(CO) && /success_url: `\$\{appUrl\}\/trybe\?trybe_plan=1`/.test(CO))

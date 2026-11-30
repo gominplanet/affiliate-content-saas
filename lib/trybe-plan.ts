@@ -25,9 +25,10 @@ import { FREE_ACTIONS } from '@/lib/trybe-free'
 export const TRYBE_PLAN_NAME = 'TRYBE MVP'
 export const TRYBE_PLAN_PRICE = { month: 24, year: 240 } as const
 
-/** On sale to everyone. Until then only an admin can start its checkout, so
- *  the whole path can be tested on the live site first. */
-export const TRYBE_PLAN_LIVE = false
+/** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
+ *  admin could start its checkout, so the path was tested on the live site
+ *  first; the sales page shows the plan and the whole tour while it is on. */
+export const TRYBE_PLAN_LIVE = true
 
 /** The Stripe prices (created 2026-11-30 in the Gominplanet account as MVP
  *  AFFILIATE TRYBE and MVP AFFILIATE TRYBE ANNUAL). An env value wins, so a
