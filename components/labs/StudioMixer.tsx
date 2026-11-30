@@ -45,7 +45,9 @@ const VIDEO_NAME = /\.(mov|mp4|m4v|mts|m2ts|avi|mkv|webm|3gp)$/i
 type Part = 'hook' | 'body' | 'cta' | 'broll'
 /** A clip from this computer (file), or one already in MVP: a part cut from
  *  one recording (up), lib/voice-split. */
-interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string }
+interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string
+  /** Its words from the one recording, on its own clock, so MVP does not write it down again (lib/heard-words). */
+  heard?: Array<{ start: number; end: number; text: string }> }
 const PARTS: Array<{ id: Part; title: string; short: string; says: string; voice: string }> = [
   { id: 'hook', title: 'Hooks', short: 'H', says: 'The openings. Each one is tested against the others.', voice: 'Your voice for each opening: a voice memo, or a video whose sound is used.' },
   { id: 'body', title: 'Bodies', short: 'B', says: 'The middle: the product shown and talked about.', voice: 'Your voice for the middle, about the product.' },
@@ -105,12 +107,12 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   useEffect(() => () => { gone.current = true }, [])
 
   /** The parts, in their columns, each already in MVP. */
-  function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number }>, from: string, path: string) {
+  function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string) {
     const add: Record<Part, Clip[]> = { hook: [], body: [], cta: [], broll: [] }
     for (const p of parts) {
       if ((p.kind !== 'hook' && p.kind !== 'body' && p.kind !== 'cta') || !p.url) continue
       const name = `${p.label} from ${from}`.slice(0, 120)
-      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label })
+      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
     }
     // In the scripts' order (H1, H2, H3), so each column reads like the sheet.
     const byLine = (xs: Clip[]) => (xs.every((x) => x.label) ? [...xs].sort((a, b) => Number(a.label!.slice(1)) - Number(b.label!.slice(1))) : xs)
@@ -139,7 +141,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       setSplitting('MVP is listening and finding each hook, body and CTA. Usually under a minute.')
       const ask = (b: Record<string, unknown>, ms: number) => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
       const r = await ask({ action: voiceover ? 'split_voice' : 'split_video', url: u.url }, 290_000)
-      type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number }
+      type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
       const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[] }
       if (!r.ok || !d.parts) { setSplitSaid({ tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }); return }
       let parts: SplitPartOut[] = d.parts
@@ -267,7 +269,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         body: JSON.stringify({
           action: 'studio_set', namePrefix: namePrefix || brand.name, settings,
           studio: { brandId: brand.id, ...(projectId ? { projectId } : {}), ...(voiceover ? { voiceover: true } : {}) },
-          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), review: take([up.get(clips[c.part][c.i].key)!]), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
+          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), review: take([up.get(clips[c.part][c.i].key)!]), ...(clips[c.part][c.i].heard ? { heard: clips[c.part][c.i].heard } : {}), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
           combos: list.map((cb) => ({ label: cb.label, parts: [lineOf('hook', cb.h), lineOf('body', cb.b), ...(cb.c != null ? [lineOf('cta', cb.c)] : [])] })),
         }),
       })

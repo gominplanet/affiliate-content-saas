@@ -125,7 +125,7 @@ check('each read is counted and has a deadline; a failed pair read falls back to
 const SCR = read('components/labs/TrybeStudioScripts.tsx')
 check('the Scripts step offers the brand’s sheet, and shows the plan under the scripts', /The brand sent a shoot sheet/.test(SCR) && /<StudioSheet project=\{project\}/.test(SCR) && /<StudioPlan project=\{project\}/.test(SCR))
 const MIX = read('components/labs/StudioMixer.tsx')
-check('the Make step makes MVP’s plan, matching each line by its own id', /MVP&rsquo;s plan:/.test(MIX) && /mode === 'plan' \? planned\.made/.test(MIX) && /label: p\.label \}/.test(MIX) && /clips: need\.map\(\(c, k\) => \(\{ label: lineOf\(c\.part, c\.i\)/.test(MIX))
+check('the Make step makes MVP’s plan, matching each line by its own id', /MVP&rsquo;s plan:/.test(MIX) && /mode === 'plan' \? planned\.made/.test(MIX) && /label: p\.label( \}|, )/.test(MIX) && /clips: need\.map\(\(c, k\) => \(\{ label: lineOf\(c\.part, c\.i\)/.test(MIX))
 check('a planned video waiting for a line says which', /needs \$\{\[h < 0 \? m\.hook/.test(MIX))
 for (const f of ['lib/shoot-sheet.ts', 'lib/shoot-sheet-ai.ts', 'components/labs/StudioSheet.tsx', 'components/labs/StudioPlan.tsx']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
 

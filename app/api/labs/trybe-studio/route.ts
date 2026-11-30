@@ -24,6 +24,7 @@ import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
 import { splitVoice, splitWords, needsMeaning, pickSplit, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { wordsWithin } from '@/lib/heard-words'
 import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
 import { videoServer, ownPath } from '@/lib/review-edit-server'
@@ -165,7 +166,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
       const jobId = crypto.randomUUID()
       const job = makeRenderJob({ shortId: `cut-${jobId}`, userId: g.userId, reservationId: null })
       if (!job) return NextResponse.json({ error: 'MVP\u2019s video server is not set up for background work.' }, { status: 503 })
-      const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end }))
+      // Each part's own words ride with it, so its clip is never written down again (lib/heard-words).
+      const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end) }))
       const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split) }
       const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: state, updated_at: now })
       if (kept.error) return NextResponse.json({ error: `MVP found the parts but could not keep track of the cut: ${kept.error.message}` }, { status: 500 })
@@ -174,7 +176,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
         await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: { ...state, state: 'failed', error: sent.error }, updated_at: now })
         return NextResponse.json({ error: sent.status === 404 ? 'MVP found the parts, but its video server is being updated and cannot cut them yet. Try again in a few minutes.' : `MVP found the parts but the video server would not cut them: ${sent.error}.` }, { status: 502 })
       }
-      return NextResponse.json({ job: jobId, words: splitWords(split), how: split.how, missing: split.missing, parts })
+      return NextResponse.json({ job: jobId, words: splitWords(split), how: split.how, missing: split.missing, parts: parts.map((p) => ({ ...p, words: undefined })) })
     }
 
     const cut = await videoServer<{ cuts: Array<{ id: string; url: string; seconds: number; bytes: number }> }>('/cut-audio', { url, userId: g.userId, cuts }, 180_000)
@@ -184,7 +186,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const byId = new Map(cut.data.cuts.map((c) => [c.id, c]))
     return NextResponse.json({
       words: splitWords(split), how: split.how, missing: split.missing,
-      parts: split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, ...(byId.get(f.label) ? { url: byId.get(f.label)!.url, seconds: byId.get(f.label)!.seconds, bytes: byId.get(f.label)!.bytes } : {}) })).filter((p) => 'url' in p),
+      parts: split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(byId.get(f.label) ? { url: byId.get(f.label)!.url, seconds: byId.get(f.label)!.seconds, bytes: byId.get(f.label)!.bytes } : {}) })).filter((p) => 'url' in p),
     })
   }
 

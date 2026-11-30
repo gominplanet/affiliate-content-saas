@@ -541,6 +541,10 @@ export interface EditSettings {
    *  dissolves over a sixth of a second instead of jumping (ingest-service
    *  edit-filters smoothChain). On unless turned off. */
   smoothCuts: boolean
+  /** QUICK HOOKS AND CTAS (lib/labs-preview quick_clips): a Video Builder
+   *  set's hooks and CTAs cut from their words alone, no AI plan. Off unless
+   *  ticked, and only for those its Labs switch lets in. */
+  quickClips?: boolean
 }
 
 export const DEFAULT_SETTINGS: EditSettings = {
@@ -634,6 +638,7 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
     calloutLook,
     // A look saved before smooth cuts existed has them on.
     smoothCuts: typeof r.smoothCuts === 'boolean' ? r.smoothCuts : base.smoothCuts !== false,
+    ...((typeof r.quickClips === 'boolean' ? r.quickClips : base.quickClips === true) ? { quickClips: true } : {}),
   }
 }
 

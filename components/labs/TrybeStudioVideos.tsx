@@ -68,6 +68,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
 }) {
   const [edits, setEdits] = useState<StudioEdit[] | null>(null)
   const [allowance, setAllowance] = useState<Allowance | null>(null)
+  // Quick hooks and CTAs: only for those its Labs switch lets in (lib/labs-preview quick_clips).
+  const [canQuick, setCanQuick] = useState(false)
   const [look, setLook] = useState<EditSettings>({ ...DEFAULT_SETTINGS, kind: 'trybe', formats: ['vertical'], logo: null })
   const [err, setErr] = useState<string | null>(null)
   const [from, setFrom] = useState<'computer' | 'drive' | null>(null)
@@ -87,6 +89,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       setErr(null)
       setEdits((d.edits || []) as StudioEdit[])
       if (d.trybeAllowance) setAllowance(d.trybeAllowance)
+      setCanQuick(d.quickClips === true)
       // Your saved look's style (title look, colour, size) is kept, but not its
       // words or pictures: a disclosure like "Product provided in exchange for
       // review #ad" is for your own reviews, not a TRYBE ad the brand runs
@@ -220,6 +223,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           <Toggle on={look.broll} onChange={(v) => set({ broll: v })} label="B-roll over the talk" says="When you add B-roll files with the takes." />
           <Toggle on={look.zooms} onChange={(v) => set({ zooms: v })} label="Zooms" says="Slow push-ins on the key lines." />
           <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside the same take blends instead of jumping." />
+          {canQuick && <Toggle on={look.quickClips === true} onChange={(v) => set({ quickClips: v })} label="Quick hooks and CTAs (Labs)" says="Cut from their words alone, kept as said with the dead air out. Bodies keep MVP's plan." />}
           <Toggle on={look.color} onChange={(v) => set({ color: v })} label="Colour boost" says="A gentle lift to colour and contrast." />
           <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />
         </div>

@@ -15,7 +15,7 @@
 // Pure, so it is tested (scripts/test-edit-studio.ts).
 
 import { brollFor, type MixCombo } from './studio-mix'
-import type { EditSettings } from './review-edit'
+import type { EditSettings, Plan } from './review-edit'
 
 export type ClipPart = 'hook' | 'body' | 'cta'
 export const PART_LETTER: Record<ClipPart, string> = { hook: 'H', body: 'B', cta: 'C' }
@@ -241,3 +241,28 @@ export function joinWords<W extends { start: number; end: number }>(clips: { wor
 /** The SQL the clip-first Video Builder and the shared music library need
  *  (migration 478), said where it is missing. Safe to run twice. */
 export const CLIP_SQL = 'The faster Video Builder needs migration 478 (clip first, and the shared music library). Run it in the Supabase SQL editor, then press Process again.'
+
+// ── QUICK HOOKS AND CTAS (Seb, 2026-11-30: "Where can we save some money so
+// we can add more volume for users?"; lib/labs-preview quick_clips) ────────
+// A hook or CTA is a line or two said once. Ticked on a set, it is edited from
+// its words alone: kept as said, the dead air out (renderSpec), and no AI plan
+// (about 3 cents a clip). Bodies keep MVP's plan. A clip with B-roll to place
+// over the talk, or a hook whose title MVP is to write, keeps it too.
+
+/** Whether this clip is edited from its words alone. Pure. */
+export function quickPlanFor(o: { part: string | null | undefined; settings: Pick<EditSettings, 'quickClips' | 'title'>; allowed: boolean; shots: number }): boolean {
+  if (!o.allowed || o.settings.quickClips !== true) return false
+  const p = String(o.part || '').charAt(0)
+  if (p !== 'H' && p !== 'C') return false
+  if (o.shots > 0) return false
+  if (p === 'H' && o.settings.title.on && !o.settings.title.text.trim()) return false
+  return true
+}
+
+/** The quick plan: nothing cut but the dead air, no zooms, no title. Pure. */
+export function quickPlan(): Plan {
+  return { cuts: [], keys: [], placements: [], title: '', read: 'words' }
+}
+
+/** Said on a clip made the quick way, so it never reads as one MVP planned. */
+export const QUICK_NOTE = ' Quick edit (Labs): kept as you said it with the dead air out. MVP did not plan its cuts.'

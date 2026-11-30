@@ -92,7 +92,9 @@ export function nextFix(had: MakeFix | undefined, problems: string[]): { fix: Ma
  *  still at every title and at the CTA, and look at them"): the sheet the
  *  video server made from the render's own pieces, what the viewer saw on it,
  *  and what MVP fixed before the next round. */
-export interface StillRound { round: number; made: boolean; sheet?: string; at?: number[]; missed?: number[]; pass?: boolean | null; problems?: string[]; fixed?: Array<'offerBig' | 'lower' | 'smaller'>; why?: string }
+export interface StillRound { round: number; made: boolean; sheet?: string; at?: number[]; missed?: number[]; pass?: boolean | null; problems?: string[]; fixed?: Array<'offerBig' | 'lower' | 'smaller'>; why?: string
+  /** Not checked again: the video of the set (V2) whose stills, in this same look, passed (sharedLook). */
+  same?: string }
 /** How long the stills may take before the render, all rounds together, and
  *  the most one round (the sheet, then the look at it) is given: a look is
  *  only started when a whole round still fits, so the make line keeps time
@@ -101,12 +103,33 @@ export const STILLS_BUDGET_MS = 120_000
 export const STILL_ROUND_MS = 60_000
 const FIX_WORDS = { offerBig: 'the offer bolder', lower: 'the titles lower', smaller: 'the titles smaller' } as const
 
+/** ONE STILLS CHECK PER LOOK, NOT PER VIDEO (Seb, 2026-11-30: "Where can we
+ *  save some money so we can add more volume for users?"). The set's videos
+ *  in one look draw its titles, offer and CTA frame the same way, so once one
+ *  of them passed its stills, the others in that look are made with what it
+ *  settled on and not checked again. Each finished video is still watched as
+ *  a viewer and fixed and made again when it fails. A video already being
+ *  fixed, or a sibling that itself was not checked, never counts. Pure. */
+export interface LookSibling { mix?: string | null; look?: string | null; fix?: MakeFix | null; stills?: StillRound[] | null }
+export function sharedLook(siblings: LookSibling[], look: string | null | undefined): { from: string; fix: Pick<MakeFix, 'offerBig' | 'lower' | 'smaller'> } | null {
+  if (!look) return null
+  for (const s of siblings) {
+    if (s.look !== look || !s.stills?.length || s.stills.some((r) => r.same)) continue
+    const last = [...s.stills].reverse().find((r) => r.made)
+    if (!last || last.pass !== true) continue
+    const f = s.fix ?? {}
+    return { from: s.mix || 'another video in this set', fix: { ...(f.offerBig ? { offerBig: true } : {}), ...(f.lower ? { lower: true } : {}), ...(f.smaller ? { smaller: true } : {}) } }
+  }
+  return null
+}
+
 /** The stills before the render, in words: each look, what it found, what
  *  was fixed. A round that could not be made or looked at says so, never
- *  reads as a pass. Pure. */
+ *  reads as a pass; one taken from another video of the set says whose. Pure. */
 export function stillsWords(rounds: StillRound[] | undefined): string {
   if (!rounds?.length) return ''
   const first = rounds[0]
+  if (first.same) return ` Stills not checked again: ${first.same} has the same look and its stills passed, so this video was made the same way${first.fixed?.length ? ` (${first.fixed.map((k) => FIX_WORDS[k]).join(', ')})` : ''}. The finished video is still watched as a viewer.`
   if (!first.made) return ` The stills could not be made before the render (${first.why || 'no sheet came back'}), so they were checked on the finished video instead.`
   const says = rounds.map((r) => {
     if (!r.made) return `look ${r.round}: not made (${r.why || 'no sheet came back'})`

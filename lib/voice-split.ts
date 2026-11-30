@@ -313,7 +313,8 @@ export interface CutJob {
   userId: string; projectId: string; state: 'cutting' | 'done' | 'failed'; at: string
   /** The one recording in the creator's folder, deleted once cut. */
   own: string
-  parts: Array<{ label: string; kind: SplitKind; heard: string; start: number; end: number; url?: string; seconds?: number; bytes?: number }>
+  /** words: the part's own words on its own clock (lib/heard-words), so its clip is not written down again. */
+  parts: Array<{ label: string; kind: SplitKind; heard: string; start: number; end: number; words?: HeardWord[]; url?: string; seconds?: number; bytes?: number }>
   missing: string[]; words: string; error?: string
 }
 /** A cut not posted back in this long was lost (the server restarted). */

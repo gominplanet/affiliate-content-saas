@@ -44,6 +44,7 @@ import { lookFor } from '@/lib/variation'
 import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
 import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
+import { readHeard } from '@/lib/heard-words'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -246,6 +247,8 @@ export async function GET(request: Request) {
     defaults: lookRow ? cleanSettings(lookRow.settings) : last ? cleanSettings(last.settings) : DEFAULT_SETTINGS,
     lookSaved: !!lookRow, lookNeedsSql: lookMissing,
     pictures: await pictureLibrary(db, g.userId),
+    /** Quick hooks and CTAs, for those its Labs switch lets in (lib/studio-clips quickPlanFor). */
+    quickClips: canUsePreview('quick_clips', g.tier),
   })
 }
 
@@ -492,7 +495,7 @@ export async function POST(request: Request) {
       if (!studio) return NextResponse.json({ error: 'Which TRYBE brand is this set for?' }, { status: 400 })
       const probe = await db.from('review_edits').select('studio_role, studio_part, studio_parts').limit(1)
       if (probe.error) return NextResponse.json({ error: /studio_role|studio_part/.test(probe.error.message) ? CLIP_SQL : probe.error.message, needsSql: /studio_role|studio_part/.test(probe.error.message) }, { status: 503 })
-      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown }>
+      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown; heard?: unknown }>
       const rawCombos = (Array.isArray(body.combos) ? body.combos : []).slice(0, 300) as Array<{ label?: unknown; parts?: unknown }>
       const labels = rawClips.map((c) => String(c.label || ''))
       if (!rawClips.length || labels.some((l) => !/^[HBC]\d{1,2}$/.test(l)) || new Set(labels).size !== labels.length) return NextResponse.json({ error: 'The clips of this set are not named H1, B1, C1 and so on.' }, { status: 400 })
@@ -513,12 +516,16 @@ export async function POST(request: Request) {
         const broll = c.broll ? await src(c.broll) : null
         if (broll && 'error' in broll) return NextResponse.json({ error: `${label}, its B-roll: ${broll.error}` }, { status: 400 })
         if (studio.voiceover && !broll) return NextResponse.json({ error: `${label}: a voiceover clip needs B-roll, which is its picture.` }, { status: 400 })
+        // ONE TRANSCRIPT PER RECORDING (lib/heard-words): a part cut from one
+        // recording brings its own words, so it is not written down again.
+        // Only a clip that is that one file; checked against its length when read.
+        const heard = takeFiles(review).length === 1 ? readHeard(c.heard) : null
         clipRows.push({
           user_id: g.userId, name: `${prefix} ${label}`.slice(0, 120), status: 'queued', note: 'In line to be read',
           review_src: review, broll_src: broll, product, settings: clipSettings(settings, partOf(label)),
           // Never one of the month's edits: the videos are.
           // Its own stretch of the set's B-roll, when the set shares files (lib/studio-clips brollPlan).
-          info: { counted: true, ...(studio.voiceover ? { voiceover: true } : {}), ...(broll && cleanRanges(c.brollRanges, takeFiles(broll).length) ? { brollRanges: cleanRanges(c.brollRanges, takeFiles(broll).length) } : {}) },
+          info: { counted: true, ...(heard ? { heard } : {}), ...(studio.voiceover ? { voiceover: true } : {}), ...(broll && cleanRanges(c.brollRanges, takeFiles(broll).length) ? { brollRanges: cleanRanges(c.brollRanges, takeFiles(broll).length) } : {}) },
           studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}),
           studio_role: 'clip', studio_part: label,
         })

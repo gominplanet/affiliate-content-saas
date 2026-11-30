@@ -18,6 +18,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
+import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
 import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
@@ -33,12 +34,13 @@ import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/t
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
-import { shotsInRanges, type BrollRange } from '@/lib/studio-clips'
+import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, type BrollRange } from '@/lib/studio-clips'
+import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
 import { planRoleShots } from '@/lib/variation-ai'
-import { readRules, rulesText, rulesKey, viewerWords, nextFix, stillsWords, LOOK_ROUNDS, STILLS_BUDGET_MS, STILL_ROUND_MS, type MakeFix, type StillRound } from '@/lib/studio-learned'
+import { readRules, rulesText, rulesKey, viewerWords, nextFix, stillsWords, sharedLook, LOOK_ROUNDS, STILLS_BUDGET_MS, STILL_ROUND_MS, type MakeFix, type StillRound } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
 import { planAccents, type AccentPick } from '@/lib/accents'
 import { pickAccents } from '@/lib/accents-ai'
@@ -155,6 +157,10 @@ export interface EditRow {
      *  the set's parts share files (lib/studio-clips brollPlan): no other
      *  part of its videos uses that footage. */
     brollRanges?: BrollRange[]
+    /** A Video Builder clip cut from one recording: its words from that
+     *  recording's one transcript, on the clip's clock (lib/heard-words), so
+     *  it is not written down again. Checked against its length when read. */
+    heard?: HeardWord[]
     /** A Video Builder video whose voice MVP joined line by line from one
      *  recording (lib/voice-lines): its captions' words, already on the joined
      *  voice, and the level it came out at. Read without writing it down
@@ -253,6 +259,23 @@ async function set(db: Db, id: string, patch: Record<string, unknown>) {
   await db.from('review_edits').update({ ...patch, updated_at: now() }).eq('id', id)
 }
 
+/** The set's other videos with a look and stills (sharedLook): only the
+ *  parts of their rows it needs, newest first. */
+async function lookSiblings(db: Db, row: EditRow): Promise<Array<{ mix: string | null; look: string | null; fix: MakeFix | null; stills: StillRound[] | null }>> {
+  const { data, error } = await db.from('review_edits')
+    .select('id, k:info->joined->k, mix:info->joined->mix->id, fix:info->joined->fix, stills:info->joined->stills')
+    .eq('user_id', row.user_id).eq('studio_project_id', row.studio_project_id).neq('id', row.id)
+    .order('updated_at', { ascending: false }).limit(80)
+  if (error || !Array.isArray(data)) return []
+  return (data as Array<{ k: unknown; mix: unknown; fix: unknown; stills: unknown }>)
+    .filter((r) => typeof r.k === 'number' && Array.isArray(r.stills))
+    .map((r) => ({ mix: typeof r.mix === 'string' ? r.mix : null, look: lookFor(r.k as number).id, fix: (r.fix && typeof r.fix === 'object' ? r.fix : null) as MakeFix | null, stills: r.stills as StillRound[] }))
+}
+
+/** Said on a clip whose words came from its recording's one transcript, so
+ *  a clip written down again never looks the same (lib/heard-words). */
+export const HEARD_NOTE = ' Its words came from the one recording it was cut from, so it was not written down again.'
+
 /** Look at the takes, write the review down, see the B-roll, make the plan.
  *  Claims the row first, so two ticks never read the same video. */
 export async function readTakes(db: Db, row: EditRow): Promise<void> {
@@ -293,9 +316,12 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     // The sound, and where it is quiet (the dead air, lib/review-edit PACE).
     const audio = await videoServer<{ url: string; silences?: [number, number][] }>('/stream-audio', { ...src.review, userId: row.user_id, silences: true }, 295_000)
     if (!audio.ok) return await fail(many && audio.status === 400 ? updating : `MVP could not take the sound from your review take: ${oneStop(audio.error)}.`)
-    const cues = await transcribeToCues(audio.data.url)
-    // What it cost, every time it is written down (Whisper, lib/ai-usage).
-    recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
+    // A clip cut from one recording brings its words from that recording's
+    // one transcript (lib/heard-words): not written down, or paid for, again.
+    const known = row.studio_role === 'clip' ? readHeard(row.info?.heard, probe.data.duration) : null
+    const cues = known ?? await transcribeToCues(audio.data.url)
+    // What it cost, every time it is written down (Whisper, lib/ai-usage); never when it was not.
+    if (!known) recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
     const audioPath = ownPath(audio.data.url, row.user_id)
     if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
     // Words stretched over a walk-in or a walk-off are put back to their size.
@@ -346,7 +372,9 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
       if (script && (script.status === 'draft' || script.status === 'approved')) await db.from('trybe_campaign_scripts').update({ status: 'shot', updated_at: now() }).eq('campaign_id', tb.campaign.id).eq('idx', script.idx)
     }
     await set(db, row.id, { note: 'Deciding the cuts' })
-    const plan = await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null })
+    // QUICK HOOKS AND CTAS (lib/studio-clips quickPlanFor, Labs): from the words alone.
+    const quick = row.studio_role === 'clip' && quickPlanFor({ part: row.studio_part, settings: cleanSettings(row.settings), allowed: canUsePreview('quick_clips', who.tier), shots: shots.length })
+    const plan = quick ? quickPlan() : await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null })
     if (check && !check.fits) plan.placements = plan.placements.map((p) => ({ ...p, off: true }))
     const settings = cleanSettings(row.settings)
     if (!settings.title.text && plan.title) settings.title.text = plan.title
@@ -354,13 +382,14 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
       + (row.broll_src && !brollInfo ? ' MVP could not open your B-roll take, so this one has none.' : '')
       + (check && !check.fits ? ' The B-roll looks like a different product, so it was left out: see below.' : '') + sideNote + scriptNote
       // SAID EITHER WAY, so a plan made without the pictures never looks like one made with them.
-      + (plan.read === 'pictures' ? ' MVP watched how it starts and ends.' : ' MVP could not watch how it starts and ends this time, so it cut from your words alone.')
+      + (quick ? QUICK_NOTE : plan.read === 'pictures' ? ' MVP watched how it starts and ends.' : ' MVP could not watch how it starts and ends this time, so it cut from your words alone.')
       // WHICH B-ROLL FILES WENT IN, and why any did not.
       + brollFilesLine(takeFiles(row.broll_src).map((f) => f.name || ''), shots, plan, brollUnseen)
+      + (known ? HEARD_NOTE : '')
     await set(db, row.id, {
       status: 'ready_to_make', attempts: 0,
       note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}${shots.length ? `, ${plan.placements.length} B-roll ${plan.placements.length === 1 ? 'moment' : 'moments'}` : ''}. Waiting for its turn on the video server.${brollNote}`,
-      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), counted: true }, words, shots, plan, settings,
+      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), counted: true }, words, shots, plan, settings,
     })
     // ONE OF THE MONTH'S EDITED VIDEOS, counted once: the first time it is
     // read. Try again and Make it again never count it twice; removing it
@@ -422,8 +451,10 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   const audio = await videoServer<{ url: string; durationSeconds?: number; silences?: [number, number][] }>('/stream-audio', { ...src.review, userId: row.user_id, silences: true }, 295_000)
   if (!audio.ok) return await fail(`MVP could not hear your voiceover: ${oneStop(audio.error)}.`)
   const duration = Math.round((Number(audio.data.durationSeconds) || 0) * 100) / 100
-  const cues = await transcribeToCues(audio.data.url)
-  recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
+  // A clip cut from one recording brings its words (lib/heard-words): not written down again.
+  const known = row.studio_role === 'clip' ? readHeard(row.info?.heard, duration || null) : null
+  const cues = known ?? await transcribeToCues(audio.data.url)
+  if (!known) recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
   const audioPath = ownPath(audio.data.url, row.user_id)
   if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
   const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
@@ -440,7 +471,8 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   // Its own stretch of the set's B-roll, so no video shows a shot twice.
   const pool = shotsInRanges(seen.shots, row.info?.brollRanges, seen.info?.starts ?? [0])
   await set(db, row.id, { note: 'Deciding the cuts' })
-  const plan = await planEdit({ words, lines, shots: [], product: row.product, kind: 'trybe', frames: [], who, script: null })
+  const quick = clip && quickPlanFor({ part: row.studio_part, settings: cleanSettings(row.settings), allowed: canUsePreview('quick_clips', who.tier), shots: 0 })
+  const plan = quick ? quickPlan() : await planEdit({ words, lines, shots: [], product: row.product, kind: 'trybe', frames: [], who, script: null })
   plan.placements = pool.length ? await planVoiceShots({ lines, shots: pool, product: row.product, who }).catch(() => []) : []
   const settings = cleanSettings(row.settings)
   if (!settings.title.text && plan.title) settings.title.text = plan.title
@@ -450,8 +482,9 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
     status: 'ready_to_make', attempts: 0,
     note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}. Waiting for its turn on the video server. Voiceover${files.length > 1 ? ` from ${files.length} voice files joined in order` : ''}, over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'} that make the whole picture.`
       + (matched ? ` MVP matched a shot to ${matched} of its ${lines.length} lines by what they say.` : pool.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.')
-      + (row.info?.brollRanges ? ' Its B-roll is its own stretch of the set’s footage, so no shot repeats in its videos.' : ''),
-    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), counted: true },
+      + (row.info?.brollRanges ? ' Its B-roll is its own stretch of the set’s footage, so no shot repeats in its videos.' : '')
+      + (known ? HEARD_NOTE : '') + (quick ? QUICK_NOTE : ''),
+    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), counted: true },
     words, shots: pool, plan, settings,
   })
   if (!row.info?.counted) recordUsage({ userId: row.user_id, tier: who.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
@@ -815,7 +848,16 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   // again, up to three looks. Only then is the video made, once.
   const stills: StillRound[] = []
   const canStill = !!jn && !!look && (voiceover ? !!src.broll : !!jn.talking)
-  if (canStill && jn && look) {
+  // ONE CHECK PER LOOK (lib/studio-learned sharedLook): a first make in a set
+  // where another video in this look already passed its stills is made the
+  // way that one settled, and not checked again. Said on the video.
+  const shared = canStill && jn && look && !jn.fix && row.studio_project_id ? await lookSiblings(db, row).then((sib) => sharedLook(sib, look.id)).catch(() => null) : null
+  if (shared && jn) {
+    fix = Object.keys(shared.fix).length ? { ...shared.fix } : undefined
+    frame = await framePics(fix)
+    const fixed = (['offerBig', 'lower', 'smaller'] as const).filter((k) => shared.fix[k])
+    stills.push({ round: 1, made: false, same: shared.from, ...(fixed.length ? { fixed } : {}) })
+  } else if (canStill && jn && look) {
     const started = Date.now()
     const rules = readRules((await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(row.user_id)).maybeSingle()).data?.value)
     const said = words.map((w) => w.text).join(' ')
@@ -845,7 +887,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   }
   calloutPics.push(...frame)
   if (jn) info = { ...info, joined: { ...jn, fix, ...(canStill ? { stills } : {}) } }
-  if (stills.length) await set(db, row.id, { note: `Stills checked (${stills.filter((x) => x.made).length} ${stills.filter((x) => x.made).length === 1 ? 'look' : 'looks'}); being made on MVP’s video server` })
+  if (shared) await set(db, row.id, { note: `Stills as ${shared.from}, same look; being made on MVP’s video server` })
+  else if (stills.length) await set(db, row.id, { note: `Stills checked (${stills.filter((x) => x.made).length} ${stills.filter((x) => x.made).length === 1 ? 'look' : 'looks'}); being made on MVP’s video server` })
   // THE SET'S MUSIC, under the voice (lib/studio-render): asked for here,
   // said as in only once the video server reports it mixed it.
   // A clip has none: the music goes under each whole video it is in.
