@@ -32,7 +32,7 @@ export function keepTrybeFacts(brandId: string | null | undefined, json: unknown
   try { facts = liveFactsOf(json) } catch { return }
   if (facts.creators == null && facts.score == null && !facts.parts && facts.rating == null && !facts.earnings) return
   kept.add(brandId)
-  // A refusal (TRYBE Free, signed out) is not tried again this visit; a
+  // A refusal (TRYBE MVP Free, signed out) is not tried again this visit; a
   // server that failed is.
   void fetch('/api/labs/trybe', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

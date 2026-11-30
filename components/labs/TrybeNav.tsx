@@ -111,7 +111,7 @@ export function groupOf(tab: Tab, layout = false): string {
   return (groups.find((g) => g.items.some((it) => it.tabs.includes(tab))) ?? groups[0]).id
 }
 
-/** `locked`: a tab that is Pro on this plan (TRYBE Free), drawn with a lock. */
+/** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
 export default function TrybeNav({ tab, queue, unread, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
   const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio'))) }))

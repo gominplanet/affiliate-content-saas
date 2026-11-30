@@ -1,8 +1,8 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// POST /api/stripe/trybe-checkout: starts TRYBE MVP (lib/trybe-plan), at
+// POST /api/stripe/trybe-checkout: starts TRYBE MVP Plus (lib/trybe-plan), at
 // TRYBE_PLAN_PRICE ($45 a month or $450 a year), no free week. Its own route, so Pro's checkout is not
-// touched. Refused for an account already on TRYBE MVP, on Pro, or with any
+// touched. Refused for an account already on TRYBE MVP Plus, on Pro, or with any
 // live plan (no second subscription is ever started), and, until the plan is
 // on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The Stripe price must
 // charge what the page shows, or nothing starts and the team is told.
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   const priceId = trybePriceIds()[interval]
   if (!isValidPriceId(priceId)) {
     void alertOps(`${TRYBE_PLAN_NAME} price misconfigured, checkout blocked`, `The ${interval} price resolved to "${String(priceId).slice(0, 12)}". Set STRIPE_PRICE_TRYBE${interval === 'year' ? '_ANNUAL' : ''} to a price_ id.`)
-    return NextResponse.json({ error: 'Billing for TRYBE MVP is unavailable for a moment. The team has been told.' }, { status: 503 })
+    return NextResponse.json({ error: 'Billing for TRYBE MVP Plus is unavailable for a moment. The team has been told.' }, { status: 503 })
   }
   // THE PRICE MUST CHARGE WHAT THE PAGE SHOWS.
   const want = TRYBE_PLAN_PRICE[interval] * 100

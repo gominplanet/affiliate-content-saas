@@ -115,11 +115,11 @@ const split = strip(SPLIT)
 // support ticket, and the refund is read from lib/guarantee, never typed.
 {
   for (const [name, src] of [['landing', landing], ['pricing', pricing]] as const) {
-    // TRYBE Free (2026-11-19, lib/trybe-free) is the one free part, said in its
+    // TRYBE MVP Free (2026-11-19, lib/trybe-free) is the one free part, said in its
     // own block; outside it there is no trial and no free plan.
-    // Strip the sanctioned TRYBE Free copy before the sweep: the pricing page's
-    // inline {TRYBE_FREE_LIVE && ( ... )} block, and the homepage's TRYBE Free
-    // band (bracketed by // trybe-free-band:start/end markers). TRYBE Free is
+    // Strip the sanctioned TRYBE MVP Free copy before the sweep: the pricing page's
+    // inline {TRYBE_FREE_LIVE && ( ... )} block, and the homepage's TRYBE MVP Free
+    // band (bracketed by // trybe-free-band:start/end markers). TRYBE MVP Free is
     // the one free part of MVP (lib/trybe-free) and is allowed to say "free" and
     // "no card"; everywhere else there is still no trial for new signups. This
     // runs on the RAW source because strip() drops the // marker lines, so the

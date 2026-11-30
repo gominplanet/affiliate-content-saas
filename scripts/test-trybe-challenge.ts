@@ -101,7 +101,7 @@ check('not a list reads as none', readChallenges(null).length === 0 && readChall
 // Wired in.
 const route = read('app/api/labs/trybe/route.ts')
 check('the route reads and saves challenges, checked, and names migration 471 when it is missing', /action === 'challenges'/.test(route) && /challenges: list/.test(route) && /readChallenges\(data\?\.challenges\)/.test(route) && /migration 471/.test(route))
-check('TRYBE Free has it too', FREE_ACTIONS.has('challenges'))
+check('TRYBE MVP Free has it too', FREE_ACTIONS.has('challenges'))
 check('migration 471 adds the column, safe to run twice', existsSync('supabase/migrations/471_trybe_challenges.sql') && /add column if not exists challenges jsonb/.test(read('supabase/migrations/471_trybe_challenges.sql')))
 const ui = read('components/labs/TrybeChallenges.tsx')
 check('the card reads each brand through SCOUT with enough pages for the target', /readBrandSubs\(c\.brandId, pagesFor\(c\.target\)\)/.test(ui) && /export async function readBrandSubs\(brandId: string, pages = SUB_PAGES\)/.test(read('components/labs/TrybeMyBrands.tsx')))

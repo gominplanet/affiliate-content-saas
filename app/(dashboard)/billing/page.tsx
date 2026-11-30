@@ -47,7 +47,7 @@ export default function BillingPage() {
   // Members who joined before a price change keep their old price, so the
   // new-member price in lib/tier is never shown as theirs.
   const [paying, setPaying] = useState<{ amountUsd: number; interval: 'month' | 'year'; lockedIn?: boolean } | null>(null)
-  // TRYBE MVP (lib/trybe-plan): the paid TRYBE plan, from plan-status.
+  // TRYBE MVP Plus (lib/trybe-plan): the paid TRYBE plan, from plan-status.
   const [trybePlan, setTrybePlan] = useState<'month' | 'year' | null>(null)
 
   const load = useCallback(async () => {
@@ -338,7 +338,7 @@ export default function BillingPage() {
       ) : (
         <div className="max-w-xl flex flex-col gap-5">
 
-          {/* TRYBE MVP (lib/trybe-plan): what this member pays for, how to
+          {/* TRYBE MVP Plus (lib/trybe-plan): what this member pays for, how to
               manage it, and that Pro replaces it with the difference charged. */}
           {trybePlan && (
             <div className="rounded-2xl p-5 border" style={{ borderColor: 'rgb(var(--brand-rgb) / .30)', background: 'rgb(var(--brand-rgb) / .05)' }}>

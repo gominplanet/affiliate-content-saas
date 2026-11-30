@@ -388,7 +388,7 @@ export default async function PricingPage({
         )}
       </div>
 
-      {/* TRYBE FREE (lib/trybe-free; Seb, 2026-11-19 "ok go live"): the one
+      {/* TRYBE MVP FREE (lib/trybe-free; Seb, 2026-11-19 "ok go live"): the one
           free part of MVP, said under the plan, never as a second plan card. */}
       {TRYBE_FREE_LIVE && (
         <div className="mt-10 w-full max-w-3xl rounded-2xl border border-[#7C3AED]/25 bg-[#7C3AED]/5 px-5 py-4 text-center">

@@ -94,7 +94,7 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 <body>
 <div id="stage" class="wide">
   <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
-  <div class="mark" id="mark"><div class="logo">MVP</div><div class="pill">TRYBE MVP</div></div>
+  <div class="mark" id="mark"><div class="logo">MVP</div><div class="pill">TRYBE MVP Plus</div></div>
   <div class="note">Example brands and numbers, for illustration</div>
 
   <style>
@@ -109,16 +109,16 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     .tall #brChips{max-width:1000px !important}
   </style>
 
-  <!-- 1: the bridge, from TRYBE Free into TRYBE MVP -->
+  <!-- 1: the bridge, from TRYBE MVP Free into TRYBE MVP Plus -->
   <section class="scene" id="s1">
     <div class="ctaWrap" id="br1">
-      <span class="pill" id="brFree" style="height:50px;line-height:50px;font-size:20px;padding:0 24px">TRYBE Free</span>
+      <span class="pill" id="brFree" style="height:50px;line-height:50px;font-size:20px;padding:0 24px">TRYBE MVP Free</span>
       <div class="ctaBig" id="brSaid" style="font-size:112px">All of that is <span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">free.</span></div>
       <div id="brChips" style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:1240px;padding:0 40px"></div>
     </div>
     <div class="ctaWrap" id="br2">
       <div class="ctaBig" id="brQ" style="font-size:100px;max-width:1500px;text-wrap:balance;padding:0 40px">Want MVP to make the videos too?</div>
-      <div id="brBadge" style="display:inline-flex;align-items:center;gap:16px;border-radius:999px;padding:22px 40px;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff;font:800 54px var(--display);box-shadow:0 20px 50px -18px rgba(0,128,128,.6)">TRYBE MVP</div>
+      <div id="brBadge" style="display:inline-flex;align-items:center;gap:16px;border-radius:999px;padding:22px 40px;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff;font:800 54px var(--display);box-shadow:0 20px 50px -18px rgba(0,128,128,.6)">TRYBE MVP Plus</div>
     </div>
   </section>
 
@@ -186,16 +186,16 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
       <div id="endHead" style="font:800 66px/1.05 var(--display);letter-spacing:-.035em;padding:0 40px">Two ways in, <span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">only on MVP.</span></div>
       <div id="plans">
         <div class="card plan" id="planFree">
-          <span class="pill" style="align-self:flex-start">TRYBE Free</span>
+          <span class="pill" style="align-self:flex-start">TRYBE MVP Free</span>
           <div><span style="font:800 76px/1 var(--display);letter-spacing:-.03em">Free</span></div>
           <div class="small" style="font-size:20px">No card needed</div>
           <ul><li>Every brand scored, Today&apos;s Hunt, Top 100</li><li>Requests in your own words</li><li>One inbox and your earnings</li></ul>
         </div>
         <div class="card plan" id="planMvp" style="border:3px solid var(--accent)">
-          <span class="pill" style="align-self:flex-start">TRYBE MVP</span>
+          <span class="pill" style="align-self:flex-start">TRYBE MVP Plus</span>
           <div><span class="num" id="mvpPrice" style="display:inline-block;font:800 76px/1 var(--display);letter-spacing:-.03em">$45</span><span style="font:700 28px var(--sans);color:var(--muted)"> a month</span></div>
           <div class="small" style="font-size:20px">or $450 a year</div>
-          <ul><li>Everything in TRYBE Free</li><li>The Video Builder: 250 videos a month</li><li>25 sets of brand scripts a month</li></ul>
+          <ul><li>Everything in TRYBE MVP Free</li><li>The Video Builder: 250 videos a month</li><li>25 sets of brand scripts a month</li></ul>
         </div>
       </div>
       <div class="ctaBtn" id="ctaBtn">trybemvp.com</div>
@@ -213,7 +213,16 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 // video.html?mode=full at JOIN_AT. Its Video Builder scenes were first timed
 // to another take: OLD is where their captions were, CLOCK where they are
 // now, so every moment moves with the words. n() is a time on the new clock.
-const OFF = 0.5
+// IN STEP WITH THE VOICE (2026-11-30). This part starts at 52.5 s of the
+// video, where the voice is at 52.0 s (it runs 0.5 s behind the picture), so
+// its clock (voice-full.mp3 time minus VOICE_FROM) needs no offset. It had
+// 0.5, which put every caption and moment half a second after its words.
+const OFF = 0
+// THE NAMES (Seb, 2026-11-30: "TRYBE MVP Free" and "TRYBE MVP Plus"): the
+// hand-over and the ending were voiced again, and the hand-over runs SHIFT
+// longer, so every moment from SHIFT_AT ("Pick a brand") on moves with it.
+const SHIFT_AT = 5.95, SHIFT = 0.82
+const sh = (x) => x + (x >= SHIFT_AT ? SHIFT : 0)
 const VOICE_FROM = 52.0, JOIN_AT = 52.5
 const OLD = [5.04, 6.68, 6.88, 10.56, 10.64, 13.44, 13.6, 15.56, 15.76, 18.8, 18.84, 20.56, 20.64, 22.96, 23.04, 26.88, 26.96, 30.8, 30.92, 33.2, 33.32, 35.6, 35.68, 39.84, 39.92, 42.8, 42.92, 44.88]
 const CLOCK = [5.973, 7.72, 7.76, 11.413, 11.467, 14.427, 14.533, 16.52, 16.56, 19.56, 19.6, 21.48, 21.52, 23.84, 23.92, 27.72, 27.76, 31.8, 31.84, 34.2, 34.24, 36.68, 36.72, 41.04, 41.12, 44.04, 44.08, 46.36]
@@ -222,12 +231,11 @@ const remap = (x) => {
   for (let i = 1; i < OLD.length; i++) if (x <= OLD[i]) { const k = (x - OLD[i - 1]) / Math.max(1e-6, OLD[i] - OLD[i - 1]); return CLOCK[i - 1] + k * (CLOCK[i] - CLOCK[i - 1]) }
   return CLOCK[CLOCK.length - 1] + (x - OLD[OLD.length - 1])
 }
-const v = (x) => remap(x) + OFF
-const n = (x) => x + OFF
-// The ending was voiced again at $45 (Seb, 2026-11-30, Michelle's price):
-// from 'Start with TRYBE Free.' on, voice-full.mp3 is that new take, so the
-// last three lines run about half a second later and the tour 0.6 s longer.
-const END = 58.9
+const v = (x) => sh(remap(x)) + OFF
+const n = (x) => sh(x) + OFF
+// The ending, voiced again with both names at $45: its last words end at
+// 57.23 on this clock, then the same 3.43 s of music as before.
+const END = 60.7
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -240,13 +248,13 @@ const tall = () => document.getElementById('stage').classList.contains('tall')
 
 // Seb's voice (ElevenLabs "Seb"), timed by ElevenLabs' transcriber, on this part's clock.
 const SUBS = [
-  [0.24, 1.867, 'All of that is free.'], [1.893, 4.427, 'And when you want MVP to make the videos too,'], [4.453, 5.947, 'there\u2019s TRYBE MVP.'],
-  [5.973, 7.72, 'Pick a brand and a product.'], [7.76, 11.413, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [11.467, 14.427, 'then writes your hooks, bodies and calls to action.'],
-  [14.533, 16.52, 'Record them all in one take.'], [16.56, 19.56, 'MVP finds every hook, body and call to action,'], [19.6, 21.48, 'and cuts each one out for you.'],
-  [21.52, 23.84, 'Then it puts together every mix.'], [23.92, 27.72, 'Three hooks, three bodies and two endings make 18 videos,'], [27.76, 31.8, 'each with captions, B-roll that matches what you say, and music.'],
-  [31.84, 34.2, 'Every video is checked against the brand\u2019s rules,'], [34.24, 36.68, 'then sent to the brand in one press.'],
-  [36.72, 41.04, 'You get 250 videos a month, 25 sets of brand scripts,'], [41.12, 44.04, '150 suggested replies in your voice,'], [44.08, 46.36, 'and 200 requests a day.'],
-  [46.3, 47.61, 'Start with TRYBE Free.'], [47.93, 51.23, 'Go further with TRYBE MVP, $45 a month.'], [51.77, 55.47, 'Both only on MVP, at trybemvp.com'],
+  [0.176, 1.445, 'All of that is free.'], [1.876, 4.247, 'And when you want MVP to make the videos too,'], [4.547, 6.328, 'there\u2019s TRYBE MVP Plus.'],
+  [6.793, 8.54, 'Pick a brand and a product.'], [8.58, 12.233, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [12.287, 15.247, 'then writes your hooks, bodies and calls to action.'],
+  [15.353, 17.34, 'Record them all in one take.'], [17.38, 20.38, 'MVP finds every hook, body and call to action,'], [20.42, 22.3, 'and cuts each one out for you.'],
+  [22.34, 24.66, 'Then it puts together every mix.'], [24.74, 28.54, 'Three hooks, three bodies and two endings make 18 videos,'], [28.58, 32.62, 'each with captions, B-roll that matches what you say, and music.'],
+  [32.66, 35.02, 'Every video is checked against the brand\u2019s rules,'], [35.06, 37.5, 'then sent to the brand in one press.'],
+  [37.54, 41.86, 'You get 250 videos a month, 25 sets of brand scripts,'], [41.94, 44.86, '150 suggested replies in your voice,'], [44.9, 46.95, 'and 200 requests a day.'],
+  [47.12, 48.93, 'Start with TRYBE MVP Free.'], [49.31, 52.87, 'Go further with TRYBE MVP Plus, $45 a month.'], [53.38, 57.23, 'Both only on MVP, at trybemvp.com'],
 ]
 const SCENES = [[0, n(5.95)], [n(5.95), v(13.52)], [v(13.52), v(20.6)], [v(20.6), v(30.86)], [v(30.86), v(35.64)], [v(35.64), n(46.3)], [n(46.3), END + 1]]
 const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'One inbox', 'Brand scripts', 'Earnings']
@@ -326,9 +334,9 @@ function render(t) {
   // 7: both plans
   { const h = pop(t, n(46.3), .5, 22); set($('endHead'), h.o, 0, h.y)
     const f = pop(t, n(46.6), .5, 40); set($('planFree'), f.o, 0, f.y)
-    const m = pop(t, n(48.0), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, n(50.15), n(50.85)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
-    const c = back(prog(t, n(53.6), n(54.15))); $('ctaBtn').style.opacity = clamp(prog(t, n(53.6), n(53.8))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+    const m = pop(t, n(48.49), .5, 40); set($('planMvp'), m.o, 0, m.y)
+    const pr = prog(t, n(50.98), n(51.68)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
+    const c = back(prog(t, n(54.56), n(55.11))); $('ctaBtn').style.opacity = clamp(prog(t, n(54.56), n(54.76))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)

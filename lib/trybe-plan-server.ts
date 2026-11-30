@@ -1,8 +1,8 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// The account's TRYBE MVP plan, read on the server (lib/trybe-plan). A
+// The account's TRYBE MVP Plus plan, read on the server (lib/trybe-plan). A
 // database without the plan's columns yet, or a read that fails, reads as no
-// plan: TRYBE Free, never a paid plan granted by mistake.
+// plan: TRYBE MVP Free, never a paid plan granted by mistake.
 
 import { trybePlanOf } from '@/lib/trybe-plan'
 

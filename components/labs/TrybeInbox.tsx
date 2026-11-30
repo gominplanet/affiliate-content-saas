@@ -232,9 +232,9 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
   /** MVP's TRYBE brand list (id, name, website), to tell which brand a chat
    *  is with when the chat itself does not say. */
   directory?: Array<{ id: string; name: string; website?: string | null }>
-  /** TRYBE Free (lib/trybe-free): replies by hand, no suggestion or summary. */
+  /** TRYBE MVP Free (lib/trybe-free): replies by hand, no suggestion or summary. */
   free?: boolean
-  /** TRYBE MVP (lib/trybe-plan): on a free-shaped page, suggested replies open. */
+  /** TRYBE MVP Plus (lib/trybe-plan): on a free-shaped page, suggested replies open. */
   canSuggest?: boolean
 }) {
   const [convos, setConvos] = useState<Conversation[] | null>(null)

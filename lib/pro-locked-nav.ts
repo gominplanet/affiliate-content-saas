@@ -102,13 +102,13 @@ export function lockedPageAt(groups: LockableGroup[], pathname: string): LockedP
  *  does (its menu line), then what Pro is. */
 export function proLockedBody(page: LockedPage, tier: string): string {
   const line = featureLine(page.href) ?? featureLine(page.rowHref)
-  // TRYBE Free: no plan to move from, and TRYBE stays theirs either way.
+  // TRYBE MVP Free: no plan to move from, and TRYBE stays theirs either way.
   if (tier === 'trial') return `${line ? `${line} ` : ''}Pro is the full MVP membership: every tool in this menu, open. TRYBE stays free either way.`
   const plan = tier === 'studio' ? 'Studio' : 'Creator'
   return `${line ? `${line} ` : ''}Pro is the full MVP membership: every tool in this menu, open. Moving from ${plan} to Pro keeps everything you have made in MVP.`
 }
 
-/** TRYBE FREE'S MENU (Seb, 2026-11-20: "anything else that they would click
+/** TRYBE MVP FREE'S MENU (Seb, 2026-11-20: "anything else that they would click
  *  on the left ... should ask them to go pro. It should just give them a
  *  preview of that page, but just they can't do anything"). Every row a
  *  member can see, locked, but the ones `open` keeps (TRYBE and the account's
@@ -124,12 +124,12 @@ export function lockAllBut<I extends LockableItem, G extends LockableGroup<I>>(g
   }))
 }
 
-/** The pages TRYBE Free opens: TRYBE, the area hubs that list the tools,
+/** The pages TRYBE MVP Free opens: TRYBE, the area hubs that list the tools,
  *  and the account's own pages (Billing must stay open, or the way to Pro
  *  is locked too). */
 export const FREE_OPEN_PATHS: readonly string[] = ['/trybe', '/trybe-outreach', '/area', '/billing', '/settings', '/help', '/support', '/usage']
 
-/** Whether TRYBE Free opens this page. Pure. */
+/** Whether TRYBE MVP Free opens this page. Pure. */
 export function freeOpenPath(path: string): boolean {
   const p = pathOf(path)
   return FREE_OPEN_PATHS.some((r) => p === r || p.startsWith(`${r}/`))

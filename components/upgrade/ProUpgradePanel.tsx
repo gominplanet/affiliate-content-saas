@@ -11,7 +11,7 @@ import { FREE_WEEK_SENTENCE } from '@/lib/guarantee'
 
 const ACCENT = '#7C3AED'
 
-/** `trybeFree`: a TRYBE Free account (lib/trybe-free): the card checkout to
+/** `trybeFree`: a TRYBE MVP Free account (lib/trybe-free): the card checkout to
  *  start Pro, what the free week is, and the way back to TRYBE. */
 export default function ProUpgradePanel({ feature, body, trybeFree = false }: { feature: string; body: string; trybeFree?: boolean }) {
   return (

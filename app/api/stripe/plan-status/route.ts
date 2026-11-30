@@ -37,7 +37,7 @@ export async function GET() {
     const { data: ig } = await (supabase as any)
       .from('integrations').select('stripe_customer_id').eq('user_id', user.id).maybeSingle()
     const customerId: string | null = ig?.stripe_customer_id ?? null
-    // TRYBE MVP (lib/trybe-plan): the paid TRYBE plan on a free tier.
+    // TRYBE MVP Plus (lib/trybe-plan): the paid TRYBE plan on a free tier.
     const trybePlan = await trybePlanFor(createAdminClient(), user.id)
     if (!customerId) return NextResponse.json({ pendingDowngrade: null, paying: null, freeWeekOffered: true, trybePlan })
 

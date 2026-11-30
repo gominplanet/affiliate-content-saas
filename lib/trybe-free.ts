@@ -1,6 +1,6 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// TRYBE FREE (Seb, 2026-11-19: "open only the trybe feature for all users for
+// TRYBE MVP FREE (Seb, 2026-11-19: "open only the trybe feature for all users for
 // free ... a great way to acquire new people who may want to look into the
 // paid features"; then: "the search brand, definitely super important to be
 // able to search and request ... create their own outreach setup and then
@@ -28,18 +28,18 @@
 /** On for every account with no paid plan (Seb, 2026-11-19: "ok go live"). */
 export const TRYBE_FREE_LIVE = true
 
-/** Where a TRYBE Free sign-up lands, and the sign-up that makes one (no card). */
+/** Where a TRYBE MVP Free sign-up lands, and the sign-up that makes one (no card). */
 export const TRYBE_FREE_LANDING = '/trybe'
 export const TRYBE_FREE_SIGNUP = '/signup?for=trybe'
 
-/** Who gets TRYBE Free: an account with no plan, and members still on the
+/** Who gets TRYBE MVP Free: an account with no plan, and members still on the
  *  legacy Creator and Studio plans (Seb, 2026-11-19: "give them free trybe
  *  too"), so a plan that pays never gets less TRYBE than no plan. */
 export const TRYBE_FREE_TIERS: readonly string[] = ['trial', 'creator', 'studio']
 
-/** Requests SCOUT sends a day on TRYBE Free (Pro: 200). */
+/** Requests SCOUT sends a day on TRYBE MVP Free (Pro: 200). */
 export const FREE_DAILY_SENDS = 20
-/** Sets of brand scripts a calendar month on TRYBE Free. */
+/** Sets of brand scripts a calendar month on TRYBE MVP Free. */
 export const FREE_SCRIPTS_MONTHLY = 3
 /** Briefs MVP reads for those scripts a calendar month. */
 export const FREE_BRIEF_READS_MONTHLY = 10
@@ -61,10 +61,10 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
   return `${base}${TRYBE_SALES_PAGE}${q ? `?${q}` : ''}`
 }
 
-/** The tabs open on TRYBE Free; the others show what Pro adds. */
+/** The tabs open on TRYBE MVP Free; the others show what Pro adds. */
 export const FREE_TABS: readonly string[] = ['home', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
 
-/** The server actions TRYBE Free may call (POST). The GET that loads the
+/** The server actions TRYBE MVP Free may call (POST). The GET that loads the
  *  page is allowed too. Everything else answers that it is on Pro. */
 export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // Find brands and the brand pages
@@ -82,7 +82,7 @@ export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   'brand_scripts', 'top_scripts', 'hook_library', 'top_lines', 'top_scripts_seen', 'top_script_save', 'buyer_resolve', 'message_links_get',
 ])
 
-/** The AI actions TRYBE Free may call a few times a month, counted from the
+/** The AI actions TRYBE MVP Free may call a few times a month, counted from the
  *  AI use MVP records under `feature` this calendar month. */
 export const FREE_CAPPED: Record<string, { feature: string; monthly: number; words: string }> = {
   video_plan: { feature: 'trybe_video_plan', monthly: FREE_SCRIPTS_MONTHLY, words: 'sets of brand scripts' },
@@ -91,10 +91,10 @@ export const FREE_CAPPED: Record<string, { feature: string; monthly: number; wor
 
 export type FreeVerdict = { ok: true } | { ok: false; error: string }
 
-/** Whether TRYBE Free may run this action, before any count. Pure. */
+/** Whether TRYBE MVP Free may run this action, before any count. Pure. */
 export function freeAllows(action: string): FreeVerdict {
   if (FREE_ACTIONS.has(action)) return { ok: true }
-  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. TRYBE Free has Find brands, your own requests, the Inbox, Upload, Earnings, the Top 100 and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` }
+  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. TRYBE MVP Free has Find brands, your own requests, the Inbox, Upload, Earnings, the Top 100 and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` }
 }
 
 const PRO_ONLY_WORDS: Record<string, string> = {
@@ -121,10 +121,10 @@ export function freeLeftWords(left: number, monthly: number, words: string): str
     : `Your ${monthly} free ${words} for this month are used. They come back on the 1st, or Pro writes as many as you need.`
 }
 
-/** WHAT TRYBE FREE INCLUDES, SAID UP FRONT on Brand scripts (Seb,
+/** WHAT TRYBE MVP FREE INCLUDES, SAID UP FRONT on Brand scripts (Seb,
  *  2026-11-25: "we need to make sure free users understand that 3 scripts a
  *  month is included and only 3"). Pure. */
-export function freeScriptsTitle(monthly: number, plan = 'TRYBE Free'): string {
+export function freeScriptsTitle(monthly: number, plan = 'TRYBE MVP Free'): string {
   return `${plan} includes ${monthly} sets of brand scripts a month, and only ${monthly}`
 }
 
@@ -142,7 +142,7 @@ export function freeScriptsLine(left: number | null, monthly: number, perSet: nu
 const BRAND_TOKEN = /\{\{\s*brand(?:\s*name)?\s*\}\}|\{\s*brand(?:\s*name)?\s*\}|\[\s*brand(?:\s*name)?\s*\]/gi
 const GREETING = /^(hi|hello|hey|dear)\b[^\n]{0,40}$/i
 
-/** A REQUEST FROM THE CREATOR'S OWN MESSAGE, no AI (TRYBE Free): {brand},
+/** A REQUEST FROM THE CREATOR'S OWN MESSAGE, no AI (TRYBE MVP Free): {brand},
  *  [Brand] or {{brand name}} become the brand's name; otherwise a short
  *  greeting line becomes "Hi <brand> team!", or one is put first. The rest is
  *  the creator's words, as they wrote them. Pure. */
@@ -159,7 +159,7 @@ export function templateRequest(core: string, brand: string): string {
   return `Hi ${name} team!\n\n${text}`
 }
 
-/** THE UPLOAD NOTE ON TRYBE FREE: one short message for the brand's chat,
+/** THE UPLOAD NOTE ON TRYBE MVP FREE: one short message for the brand's chat,
  *  from what was uploaded, no AI. The creator edits it before sending. Pure. */
 export function uploadNoteTemplate(o: { brand: string; count: number; products: string[] }): string {
   const what = o.products.length ? ` for ${o.products.slice(0, 2).join(' and ')}` : ''

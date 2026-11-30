@@ -59,7 +59,7 @@ check('the cards and the table in Find brands show it, with the reasons on hover
 check('the card and the brand page share one colour, apart from the gold and the blue', /export const TEST = \{ color: '#059669'/.test(read('components/labs/trybe-ui.tsx')) && /background: TEST\.soft, border: `1px solid \$\{TEST\.line\}`/.test(D))
 const R = read('app/api/labs/trybe/route.ts')
 check('the server keeps only numbers that can be TRYBE’s', /if \(action === 'live_facts'\) \{/.test(R) && /const score = int\(body\.score, 100\)/.test(R) && /from\('trybe_directory'\)\.update\(patch\)\.eq\('brand_id', brandId\)/.test(R))
-check('TRYBE Free does not write the shared copy', !/'live_facts'/.test(read('lib/trybe-free.ts')))
+check('TRYBE MVP Free does not write the shared copy', !/'live_facts'/.test(read('lib/trybe-free.ts')))
 
 if (failures.length) {
   console.error(`test-trybe-test-call: ${failures.length} failed`)

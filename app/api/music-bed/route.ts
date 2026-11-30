@@ -46,7 +46,7 @@ type Db = any
 async function allowanceOf(admin: Db, userId: string, tier: string | null): Promise<MusicAllowance> {
   const { data: ig } = await admin.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
-  // TRYBE MVP: its own number of new tracks; the shared library is open on top.
+  // TRYBE MVP Plus: its own number of new tracks; the shared library is open on top.
   const cap = normalizeTier(tier) === 'trial' && trybePlanOf(ig) ? PAID_MUSIC_MONTHLY : musicCapFor(normalizeTier(tier))
   const limit = cap === null ? null : introCap(cap, subscribedAt)
   const c = await checkUsageCap(admin, userId, ['music_bed'], limit, (ig?.subscription_period_start as string | null) ?? null, (ig?.subscription_period_end as string | null) ?? null)
@@ -84,7 +84,7 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in first.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  // TRYBE MVP has music for its Video Builder videos (lib/trybe-plan).
+  // TRYBE MVP Plus has music for its Video Builder videos (lib/trybe-plan).
   if (!canUsePreview('music_beds', intg?.tier) && !videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }

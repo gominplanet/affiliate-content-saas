@@ -18,12 +18,12 @@ import { videoBuilderOpen } from '@/lib/trybe-plan'
 export default function TrybeOutreachPage() {
   const tier = useEffectiveTier()
 
-  // An admin viewing as Free sees TRYBE Free before it is live (lib/trybe-free).
+  // An admin viewing as Free sees TRYBE MVP Free before it is live (lib/trybe-free).
   const access = tier !== null ? trybeAccess(tier, { adminPreview: getViewAsTier() !== null }) : null
   if (access === 'full') return <TrybeOutreach v2={canUsePreview('trybe_v2', tier)} layout={canUsePreview('trybe_layout', tier)} topBoard={canUsePreview('trybe_top_board', tier)} trybeEdit={canUsePreview('trybe_edit', tier)} studio={videoBuilderOpen(tier, null)} />
   // The Amazon plan: Find brands to browse, the rest shown as Pro (Seb, 2026-10-14).
   if (access === 'preview') return <TrybeOutreach preview />
-  // TRYBE FREE (Seb, 2026-11-19): the same TRYBE as Pro, with what costs AI
+  // TRYBE MVP FREE (Seb, 2026-11-19): the same TRYBE as Pro, with what costs AI
   // or saves the most time shown as Pro (lib/trybe-free).
   if (access === 'free') return <TrybeOutreach free v2={previewOpenToPro('trybe_v2')} layout={previewOpenToPro('trybe_layout')} topBoard={previewOpenToPro('trybe_top_board')} />
   // Not on this plan: say so, never a silent bounce.

@@ -599,13 +599,13 @@ function sentShows(r: { b: { name: string; status: string }; reply: string; rq?:
   return r.reply !== 'replied' && (WENT as string[]).includes(r.b.status)
 }
 
-/** `free`: TRYBE Free (lib/trybe-free): the tabs in FREE_TABS open, the rest shown as Pro. */
+/** `free`: TRYBE MVP Free (lib/trybe-free): the tabs in FREE_TABS open, the rest shown as Pro. */
 export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean } = {}) {
-  // What TRYBE Free has left this month, from the server (null on Pro).
+  // What TRYBE MVP Free has left this month, from the server (null on Pro).
   const [freeInfo, setFreeInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; sendsPerDay: number } | null>(null)
-  // TRYBE MVP (lib/trybe-plan): the paid plan on a free-shaped page, said by
+  // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
   // the server. Its Video Builder opens, suggested replies open, and its own
-  // numbers show; everything else is as on TRYBE Free.
+  // numbers show; everything else is as on TRYBE MVP Free.
   const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number } | null>(null)
   const paid = free && !!paidInfo
   /** A tab that is Pro on this plan. */
@@ -1306,7 +1306,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       const chunk = ids.slice(i, i + 4)
       try {
         // Your own messages to brands, so the first message writes the way you do.
-        // TRYBE Free: your own message, as written (lib/trybe-free); asked for
+        // TRYBE MVP Free: your own message, as written (lib/trybe-free); asked for
         // by name too, so an admin viewing as Free sees what a free member gets.
         const d = await api({ action: 'draft', brandIds: chunk, voice: readVoice(), ...(free ? { template: true } : {}) })
         for (const r of (d.results || []) as Array<{ brandId: string; ok: boolean; error?: string }>) { if (r.ok) { ok++; okIds.push(r.brandId) } else { failed++; if (r.error) reasons.push(r.error) } }
@@ -2615,22 +2615,22 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         )
       })()}
 
-      {/* TRYBE MVP: what the plan has, and what Pro adds (lib/trybe-plan). */}
+      {/* TRYBE MVP Plus: what the plan has, and what Pro adds (lib/trybe-plan). */}
       {paid && paidInfo && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month), {paidInfo.scriptsMonthly} sets of brand scripts a month{paidInfo.scriptsLeft != null ? ` (${paidInfo.scriptsLeft} left)` : ''}, {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month), {paidInfo.scriptsMonthly} sets of brand scripts a month{paidInfo.scriptsLeft != null ? ` (${paidInfo.scriptsLeft} left)` : ''}, {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
         </section>
       )}
 
-      {/* TRYBE FREE: what is open, and what Pro adds (lib/trybe-free). */}
+      {/* TRYBE MVP FREE: what is open, and what Pro adds (lib/trybe-free). */}
       {free && !paid && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
-            <p className="text-[15px] font-bold">TRYBE Free</p>
+            <p className="text-[15px] font-bold">TRYBE MVP Free</p>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands, see the Top 100, request brands with your own message ({FREE_DAILY_SENDS} a day), answer your inbox, upload your videos, track your earnings and write {FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. It all runs through SCOUT, our free Chrome extension. Pro writes each brand its own message, finds 20 new brands for you every day, suggests your replies and writes as many scripts as you need.</p>
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
@@ -2850,7 +2850,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {lockedTab && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} is on the Pro plan</p>
-          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month, brand scripts and suggested replies.` : free ? `On TRYBE Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
+          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month, brand scripts and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <a href={free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
             <button onClick={() => go('find')} className="rounded-lg px-4 py-2 text-[13px] font-semibold border" style={{ borderColor: 'var(--border-2)' }}>Back to Find brands</button>
@@ -2981,7 +2981,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         {free && (
           <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Daily brands, on Pro">
             <Lock size={16} style={{ color: PURPLE }} />
-            <p className="text-[13px] flex-1 min-w-[14rem]"><b>20 new brands a day, found and written for you, is on Pro.</b> <span style={{ color: 'var(--text-2)' }}>On TRYBE Free you search, tick the brands you like and send them your own message.</span></p>
+            <p className="text-[13px] flex-1 min-w-[14rem]"><b>20 new brands a day, found and written for you, is on Pro.</b> <span style={{ color: 'var(--text-2)' }}>On TRYBE MVP Free you search, tick the brands you like and send them your own message.</span></p>
             <a href="/billing?plan=pro" className="text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>
           </section>
         )}
@@ -3017,8 +3017,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <p className="text-[13px] mt-2 whitespace-pre-wrap line-clamp-3" style={soft}>{core}</p>
           ) : (<>
             <p className="text-[12px] mt-1 mb-2" style={soft}>What every brand reads, in your words. MVP sends it nearly word for word: it adds a short hello to each brand by name on top, puts the brand&rsquo;s name where yours mentions a brand, and ends with your sign-off. Say who you are, what you make, and where to see your work (your links).</p>
-            {/* TRYBE FREE: the message goes as written (lib/trybe-free templateRequest). */}
-            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On TRYBE Free each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it. Pro rewrites it for each brand from its website.</p>}
+            {/* TRYBE MVP FREE: the message goes as written (lib/trybe-free templateRequest). */}
+            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On TRYBE MVP Free each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it. Pro rewrites it for each brand from its website.</p>}
             <textarea value={core} onChange={e => setCore(e.target.value)} rows={8} placeholder={STARTER}
               className="w-full rounded-lg border p-3 text-[13px] whitespace-pre-wrap" style={{ borderColor: 'var(--border)', background: 'var(--bg, transparent)' }} />
             <div className="flex flex-wrap items-center gap-2 mt-2">

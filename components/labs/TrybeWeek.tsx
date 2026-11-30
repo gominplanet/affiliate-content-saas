@@ -54,7 +54,7 @@ const DAY = 86_400_000
 const ago = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / DAY)) : 0)
 
 export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false }: {
-  /** TRYBE Free (lib/trybe-free): the planner PDF is shown as Pro. */
+  /** TRYBE MVP Free (lib/trybe-free): the planner PDF is shown as Pro. */
   free?: boolean
   /** Brands MVP knows the creator works with or asked (accepted first). */
   knownBrands: Array<{ id: string; name: string }>

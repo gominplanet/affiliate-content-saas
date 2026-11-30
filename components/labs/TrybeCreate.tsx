@@ -33,9 +33,9 @@ const GREEN = '#16A34A'
 const AMBER = '#B45309'
 
 export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind, start, onStarted, free = null }: {
-  /** TRYBE Free (lib/trybe-free): sets of quick scripts left this month
+  /** TRYBE MVP Free (lib/trybe-free): sets of quick scripts left this month
    *  (null while not counted), the month's allowance, and a call after each set. */
-  free?: { left: number | null; monthly: number; onUsed: () => void; /** 'TRYBE MVP' on the paid plan (lib/trybe-plan). */ plan?: string } | null
+  free?: { left: number | null; monthly: number; onUsed: () => void; /** 'TRYBE MVP Plus' on the paid plan (lib/trybe-plan). */ plan?: string } | null
   /** Film and edit inside a batch (labs-preview trybe_edit). */
   canEdit?: boolean
   canRead: boolean; isAdmin: boolean; onFind: () => void
@@ -166,12 +166,12 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
 
 
-  // WHAT TRYBE FREE INCLUDES, AT THE TOP (Seb, 2026-11-25: "we need to make
+  // WHAT TRYBE MVP FREE INCLUDES, AT THE TOP (Seb, 2026-11-25: "we need to make
   // sure free users understand that 3 scripts a month is included and only
   // 3"). Said before a brand is picked, with what is left when MVP could
   // count it, and on every view of this page.
   const freeBanner = () => free ? (
-        <section className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE Free">
+        <section className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
             <p className="text-[14.5px] font-bold">{freeScriptsTitle(free.monthly, free.plan)}</p>
@@ -360,7 +360,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
           <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
           <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
           <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
-          {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords : freeLeftWords)(free.left, free.monthly, 'sets of brand scripts') : `TRYBE Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+          {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords : freeLeftWords)(free.left, free.monthly, 'sets of brand scripts') : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
           <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
           {free && free.left === 0 && <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>}
         </section>

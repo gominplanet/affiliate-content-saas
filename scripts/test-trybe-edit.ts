@@ -75,7 +75,7 @@ check('a product never said is worth a look', never.items.some((i) => i.tone ===
 check('no delay in the brief means no delay check', !checkCut({ words: said('NOBL', 1), seconds: 40, campaign: { ...campaign, rules: { ...campaign.rules, productDelaySec: 0 } } }).items.some((i) => /before the|first said/.test(i.text)))
 
 // 4. The allowance
-check('TRYBE ads have their own 250 a month, as many as TRYBE MVP gives; reviews keep 100', TRYBE_EDITS_MONTHLY_CAP === 250 && TRYBE_EDITS_MONTHLY_CAP === PAID_VIDEOS_MONTHLY && trybeEditCapFor('pro') === 250 && trybeEditCapFor('admin') === null && REVIEW_EDITS_MONTHLY_CAP === 100)
+check('TRYBE ads have their own 250 a month, as many as TRYBE MVP Plus gives; reviews keep 100', TRYBE_EDITS_MONTHLY_CAP === 250 && TRYBE_EDITS_MONTHLY_CAP === PAID_VIDEOS_MONTHLY && trybeEditCapFor('pro') === 250 && trybeEditCapFor('admin') === null && REVIEW_EDITS_MONTHLY_CAP === 100)
 check('a TRYBE ad is counted under its own name', PRIMARY_FEATURE.trybeEdit.join() === 'review_edit_trybe' && PRIMARY_FEATURE.reviewEdit.join() === 'review_edit_video')
 const S = read('lib/review-edit-server.ts')
 check('the counter uses the video’s kind', /feature: kindNow === 'trybe' \? PRIMARY_FEATURE\.trybeEdit\[0\] : PRIMARY_FEATURE\.reviewEdit\[0\], model: 'counter'/.test(S))

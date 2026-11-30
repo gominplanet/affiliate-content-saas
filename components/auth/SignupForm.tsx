@@ -61,7 +61,7 @@ export default function SignupForm() {
   // AN INVITED TEAM MEMBER is joining someone else's account, not starting a
   // trial: the trial pitch told them about free designs they are not getting.
   const invited = !!nextPath && nextPath.startsWith('/agency/accept/')
-  // TRYBE FREE (lib/trybe-free; Seb, 2026-11-19 "ok go live"): /signup?for=trybe
+  // TRYBE MVP FREE (lib/trybe-free; Seb, 2026-11-19 "ok go live"): /signup?for=trybe
   // makes an account with no card, confirmed by email, that lands in TRYBE.
   const [trybeFree, setTrybeFree] = useState(false)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
@@ -187,7 +187,7 @@ export default function SignupForm() {
       email,
       password,
       options: {
-        // signup_for: a TRYBE Free account is sent back to TRYBE, not to Billing
+        // signup_for: a TRYBE MVP Free account is sent back to TRYBE, not to Billing
         // (app/(dashboard)/layout.tsx).
         data: { full_name: fullName, ...(trybeFree ? { signup_for: 'trybe' } : {}) },
         captchaToken: token ?? undefined,
@@ -219,7 +219,7 @@ export default function SignupForm() {
       // email and a bad audience looked identical. This is the step that tells
       // those two apart, tagged with the door they came through.
       // An invited team member is not a lead from the ads.
-      if (!invited) trackMeta('Lead', { content_name: trybeFree ? 'TRYBE Free signup' : path === 'amazon' ? 'Amazon signup' : 'Creator signup', content_category: trybeFree ? 'trybe' : path ?? 'creator' })
+      if (!invited) trackMeta('Lead', { content_name: trybeFree ? 'TRYBE MVP Free signup' : path === 'amazon' ? 'Amazon signup' : 'Creator signup', content_category: trybeFree ? 'trybe' : path ?? 'creator' })
       setSuccess(true)
     }
   }
@@ -335,7 +335,7 @@ export default function SignupForm() {
         <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] text-center mt-1">
           {invited
             ? 'No credit card needed to join a team'
-            : trybeFree ? 'No credit card needed for TRYBE Free'
+            : trybeFree ? 'No credit card needed for TRYBE MVP Free'
             : annual ? 'Secure checkout by Stripe · Cancel anytime' : 'Secure checkout by Stripe · $0 today · Cancel anytime'}
         </p>
       </form>

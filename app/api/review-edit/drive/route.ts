@@ -28,7 +28,7 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  // TRYBE MVP brings takes from Drive into its Video Builder (lib/trybe-plan).
+  // TRYBE MVP Plus brings takes from Drive into its Video Builder (lib/trybe-plan).
   if (!canUsePreview('review_edit', intg?.tier) && !(await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 }) }
   return { userId: user.id }
 }

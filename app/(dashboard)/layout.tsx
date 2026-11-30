@@ -68,7 +68,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // left half way), so every page but Billing and Settings sends it to start
   // Pro. Accounts made before keep their free month. A team member joins free
   // and works on the owner's account, so they are never sent to pay.
-  // TRYBE FREE (Seb, 2026-11-20): an account with no plan is never bounced. It
+  // TRYBE MVP FREE (Seb, 2026-11-20): an account with no plan is never bounced. It
   // keeps TRYBE, and every other page opens as a locked preview with the way
   // to Pro (components/layout/DashboardShellV2 freeLocks). A team member works
   // on the owner's account, so it is never locked as a free one.
@@ -76,10 +76,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const freeLocks = TRYBE_FREE_LIVE && normalizeTier(tier) === 'trial' && ownsAccount
   if (!TRYBE_FREE_LIVE && normalizeTier(tier) === 'trial' && signedUpWithoutTrial(user.created_at) && ownsAccount) {
     const pathname = (await headers()).get('x-pathname') || ''
-    // TRYBE FREE (lib/trybe-free): once live, TRYBE is open without a plan.
+    // TRYBE MVP FREE (lib/trybe-free): once live, TRYBE is open without a plan.
     const open = ['/billing', '/settings', '/help', ...(TRYBE_FREE_LIVE ? ['/trybe'] : [])].some((r) => pathname === r || pathname.startsWith(r + '/'))
     // An unread path never redirects: a loop on Billing would lock them out.
-    // A TRYBE Free sign-up (signup_for, components/auth/SignupForm) goes back to
+    // A TRYBE MVP Free sign-up (signup_for, components/auth/SignupForm) goes back to
     // TRYBE; any other account without a plan is asked to start Pro.
     const forTrybe = TRYBE_FREE_LIVE && (user.user_metadata as { signup_for?: string } | null)?.signup_for === 'trybe'
     if (pathname && !open) redirect(forTrybe ? '/trybe' : '/billing?plan=pro&start=1')

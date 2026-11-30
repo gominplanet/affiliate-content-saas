@@ -1,6 +1,6 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// TRYBE MVP, THE PAID TRYBE PLAN (Seb, 2026-11-30: "$24 for the tribe feature
+// TRYBE MVP Plus, THE PAID TRYBE PLAN (Seb, 2026-11-30: "$24 for the tribe feature
 // per month and $240 per year"; "250 a month"; "No free week"; "people that
 // are just paying the $24 from Tribe a month, let's keep the core message at
 // its simplest with just kind of like, hey, naming the brand").
@@ -10,7 +10,7 @@
 // months' price, as before). Nobody had subscribed at $24 or $240, and those
 // two prices are still recognised below, so no account could lose its plan.
 //
-// Everything in TRYBE Free (lib/trybe-free), and:
+// Everything in TRYBE MVP Free (lib/trybe-free), and:
 //   - the Video Builder, PAID_VIDEOS_MONTHLY videos a month;
 //   - PAID_SCRIPTS_MONTHLY sets of brand scripts a month (Free has 3);
 //   - PAID_REPLIES_MONTHLY suggested replies a month;
@@ -22,13 +22,13 @@
 // MVP can open by mistake; TRYBE reads the plan from integrations.trybe_plan
 // (migration in the commit that added this file). Its Stripe subscription
 // sits in stripe_subscription_id like any plan's, so Pro's checkout moves a
-// TRYBE MVP member to Pro in place, charging the difference, never twice.
+// TRYBE MVP Plus member to Pro in place, charging the difference, never twice.
 // Pure, so it is tested (scripts/test-trybe-plan.ts).
 
 import { FREE_ACTIONS } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
 
-export const TRYBE_PLAN_NAME = 'TRYBE MVP'
+export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
 export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
 
 /** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
@@ -38,7 +38,7 @@ export const TRYBE_PLAN_LIVE = true
 
 /** The Stripe prices, on the products MVP AFFILIATE TRYBE and MVP AFFILIATE
  *  TRYBE ANNUAL in the Gominplanet account: $45 a month and $450 a year
- *  (created 2026-11-30, "TRYBE MVP $45 a month" and "TRYBE MVP $450 a
+ *  (created 2026-11-30, "TRYBE MVP Plus $45 a month" and "TRYBE MVP Plus $450 a
  *  year"). An env value wins, so a price can be replaced without a deploy;
  *  checkout refuses a price that does not charge what the page shows. Price
  *  ids are not secrets. */
@@ -50,13 +50,13 @@ export function trybePriceIds(): { month: string; year: string } {
 }
 
 /** The first prices, $24 a month and $240 a year (2026-11-30, never bought).
- *  Still read as TRYBE MVP, so a subscription on one keeps its plan. */
+ *  Still read as TRYBE MVP Plus, so a subscription on one keeps its plan. */
 export const TRYBE_LEGACY_PRICES: Readonly<Record<string, 'month' | 'year'>> = {
   price_1UhVd92KmjmdOzcfzUojVoxv: 'month',
   price_1UhVdG2KmjmdOzcfF1rSYDHg: 'year',
 }
 
-/** Which TRYBE MVP price this is, or null for any other price. */
+/** Which TRYBE MVP Plus price this is, or null for any other price. */
 export function trybeIntervalOfPrice(priceId: string | null | undefined): 'month' | 'year' | null {
   if (!priceId) return null
   const ids = trybePriceIds()
@@ -74,10 +74,10 @@ export const PAID_MUSIC_MONTHLY = 10
  *  every allowance costs (about $17). Never shown in dollars. */
 export const TRYBE_PLAN_AI_CEILING_USD = 35
 
-/** The server actions TRYBE MVP adds to TRYBE Free's. */
+/** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */
 export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply'])
 
-/** The AI actions TRYBE MVP may call a number of times a calendar month,
+/** The AI actions TRYBE MVP Plus may call a number of times a calendar month,
  *  counted from the AI use MVP records under `feature`. */
 export const PAID_CAPPED: Record<string, { feature: string; monthly: number; words: string }> = {
   video_plan: { feature: 'trybe_video_plan', monthly: PAID_SCRIPTS_MONTHLY, words: 'sets of brand scripts' },
@@ -88,7 +88,7 @@ export const PAID_CAPPED: Record<string, { feature: string; monthly: number; wor
 /** The statuses that keep the plan open: paid, or a payment being retried. */
 const OPEN = new Set(['active', 'trialing', 'past_due'])
 
-/** The account's TRYBE MVP plan from its integrations row: 'month', 'year',
+/** The account's TRYBE MVP Plus plan from its integrations row: 'month', 'year',
  *  or null. A row from before the migration (no columns) reads as none. Pure. */
 export function trybePlanOf(row: Record<string, unknown> | null | undefined): 'month' | 'year' | null {
   if (!row) return null
@@ -99,7 +99,7 @@ export function trybePlanOf(row: Record<string, unknown> | null | undefined): 'm
 
 export type PaidVerdict = { ok: true } | { ok: false; error: string }
 
-/** Whether TRYBE MVP may run this action, before any count. Pure. */
+/** Whether TRYBE MVP Plus may run this action, before any count. Pure. */
 export function paidAllows(action: string): PaidVerdict {
   if (FREE_ACTIONS.has(action) || PAID_EXTRA_ACTIONS.has(action)) return { ok: true }
   return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. ${TRYBE_PLAN_NAME} has Find brands, your own requests, the Inbox with suggested replies, the Video Builder, brand scripts, Upload, Earnings and the Top 100.` }
@@ -115,7 +115,7 @@ const PRO_ONLY_WORDS: Record<string, string> = {
   daily_refresh: 'The daily brands',
 }
 
-/** What is left of a TRYBE MVP allowance, in words. Pure. */
+/** What is left of a TRYBE MVP Plus allowance, in words. Pure. */
 export function paidLeftWords(left: number, monthly: number, words: string): string {
   return left > 0
     ? `${left} of ${monthly} ${words} left this month.`
@@ -129,18 +129,18 @@ export function trybePlanLine(interval: 'month' | 'year'): string {
     : `${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month`
 }
 
-/** What TRYBE MVP includes, said the same on every page. */
+/** What TRYBE MVP Plus includes, said the same on every page. */
 export const TRYBE_PLAN_INCLUDES: readonly string[] = [
-  'Everything in TRYBE Free',
+  'Everything in TRYBE MVP Free',
   `The Video Builder: ${PAID_VIDEOS_MONTHLY} finished videos a month`,
   `${PAID_SCRIPTS_MONTHLY} sets of brand scripts a month (hooks, bodies and CTAs)`,
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,
 ]
 
-/** Why a checkout for TRYBE MVP cannot start, or null when it can. Pure. */
+/** Why a checkout for TRYBE MVP Plus cannot start, or null when it can. Pure. */
 export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiveSubscription: boolean; onTrybePlan: boolean }): string | null {
-  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return `${TRYBE_PLAN_NAME} opens soon. TRYBE Free is open now.`
+  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return `${TRYBE_PLAN_NAME} opens soon. TRYBE MVP Free is open now.`
   if (o.onTrybePlan) return `You are already on ${TRYBE_PLAN_NAME}. Manage it on the Billing page.`
   if (o.tier === 'pro') return `Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.`
   if (o.hasLiveSubscription) return 'Your account already has a plan, so a second one is not started. Manage it on the Billing page.'
@@ -148,8 +148,8 @@ export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiv
 }
 
 /** WHO MAY USE THE VIDEO BUILDER (Seb, 2026-11-30: "Yes, open it to Pro"):
- *  Pro and the MVP team, and a free account on TRYBE MVP. Pro includes all of
- *  TRYBE MVP, so the pages can say so and moving up to Pro keeps the Builder.
+ *  Pro and the MVP team, and a free account on TRYBE MVP Plus. Pro includes all of
+ *  TRYBE MVP Plus, so the pages can say so and moving up to Pro keeps the Builder.
  *  Its videos count in the TRYBE allowance of each (lib/review-edit-server
  *  editAllowance). Every gate reads this: the TRYBE page, the Video Builder's
  *  API, its edits and its music. Pure. */

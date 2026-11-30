@@ -181,7 +181,7 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   let since: string | undefined
   let trialOver = false
   let trialOverMessage: string | undefined
-  // TRYBE MVP (lib/trybe-plan): a paid plan on a free tier. Its ceiling is a
+  // TRYBE MVP Plus (lib/trybe-plan): a paid plan on a free tier. Its ceiling is a
   // calendar month's, above what full use of its allowances costs, never the
   // free account's one-off window.
   const onTrybePlan = t === 'trial' && (await trybePlanFor(createAdminClient(), userId)) != null
@@ -248,7 +248,7 @@ export function spendUpgradeFor(tier: unknown): { tier: Tier; label: string; lim
  * Fails open (returns null) on any telemetry error — never hard-blocks on a
  * read failure. Keep the gate AFTER auth but BEFORE the model call.
  */
-/** `counted`: an allowance the caller already counted, TRYBE Free's few sets
+/** `counted`: an allowance the caller already counted, TRYBE MVP Free's few sets
  *  of brand scripts a month (lib/trybe-free FREE_CAPPED). An account with no
  *  plan reads as an ended trial, which would refuse them; only the platform-wide
  *  daily backstop applies to it. */

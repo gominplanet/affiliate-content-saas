@@ -13,7 +13,7 @@
 // their brands and numbers are made up, and neither loads until played.
 
 import { readFileSync, statSync, existsSync } from 'node:fs'
-import { TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '../lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '../lib/trybe-plan'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -32,7 +32,7 @@ check('in the hero beside the headline, above the Top 100 strip and what is free
 check('the whole tour (with TRYBE MVP and its price) only where the plan card shows; TRYBE Free alone everywhere else', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /const tour = showPlan \? `\$\{TOUR\}-full` : TOUR/.test(P) && /const TOUR = '\/videos\/trybe-free-tour'/.test(P))
 check('wide on larger screens, upright on phones, each with its poster', /className="hidden sm:block[^"]*"[^>]*poster=\{`\$\{tour\}-wide\.jpg`\}/.test(sec) && /className="sm:hidden[^"]*"[^>]*poster=\{`\$\{tour\}-tall\.jpg`\}/.test(sec) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(sec) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(sec) && !/\$\{TOUR\}/.test(sec))
 check('nothing loads until played, both play inline with controls', (sec.match(/preload="none"/g) || []).length === 2 && (sec.match(/controls playsInline/g) || []).length === 2 && !/autoPlay/.test(sec))
-check('the words around it name the paid plan only with it, and no price', /\{showPlan \? 'Two minute tour' : 'One minute tour'\}, sound on\./.test(sec) && /\{showPlan \? ` TRYBE Free, then \$\{TRYBE_PLAN_NAME\}\.` : ''\}/.test(sec) && !/\$\d/.test(sec))
+check('the words around it name the paid plan only with it, and no price', /\{showPlan \? 'Two minute tour' : 'One minute tour'\}, sound on\./.test(sec) && /\{showPlan \? ` TRYBE MVP Free, then \$\{TRYBE_PLAN_NAME\}\.` : ''\}/.test(sec) && !/\$\d/.test(sec))
 
 // ── the homepage band: the same tour, TRYBE Free and TRYBE MVP side by side ──
 // (Seb, 2026-11-30: "the main one at mvpaffiliate.io to upsell the trybe features")
@@ -70,13 +70,13 @@ const said = subs2.replace(/\\u2019/g, '’')
 const full = H.match(/const VOICE_FULL = \[([^\]]*)\]/)
 const fullAnchors = full ? full[1].split(',').map(Number) : []
 check('one voiceover for both plans, and its music bed, kept with the tour', existsSync('scripts/trybe-tour/voice-full.mp3') && existsSync('scripts/trybe-tour/music.mp3'))
-check('never "part two": the free part hands straight over', !/part two|part 2/i.test(said) && !/Part 2|Part two/.test(H2.slice(H2.indexOf('<body>'))) && said.includes("[0.24, 1.867, 'All of that is free.'], [1.893, 4.427, 'And when you want MVP to make the videos too,'], [4.453, 5.947, 'there’s TRYBE MVP.'],"), said.slice(0, 200))
+check('never "part two": the free part hands straight over', !/part two|part 2/i.test(said) && !/Part 2|Part two/.test(H2.slice(H2.indexOf('<body>'))) && said.includes("[0.176, 1.445, 'All of that is free.'], [1.876, 4.247, 'And when you want MVP to make the videos too,'], [4.547, 6.328, 'there’s TRYBE MVP Plus.'],"), said.slice(0, 200))
 check('the free part on the one voice’s clock, cut just before the hand-over', fullAnchors.length === 48 && fullAnchors.slice(0, 42).every((x, i) => i === 0 || x >= fullAnchors[i - 1]) && fullAnchors[41] === 52.2 && fullAnchors[42] > 53.0 && /const END = MODE === 'full' \? 53\.0 :/.test(H))
-check('the paid part picks up the same voice where the free part fades out', /const VOICE_FROM = 52\.0, JOIN_AT = 52\.5/.test(H2) && /const END = 58\.9/.test(H2) && /const v = \(x\) => remap\(x\) \+ OFF/.test(H2))
+check('the paid part picks up the same voice where the free part fades out', /const VOICE_FROM = 52\.0, JOIN_AT = 52\.5/.test(H2) && /const END = 60\.7/.test(H2) && /const OFF = 0\n/.test(H2) && /const n = \(x\) => sh\(x\) \+ OFF/.test(H2) && /const v = \(x\) => sh\(remap\(x\)\) \+ OFF/.test(H2))
 check('the hand-over names every free feature, then asks the paid question', H2.includes("const BR_CHIPS = ['Every brand scored', 'Today\\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'One inbox', 'Brand scripts', 'Earnings']") && />Want MVP to make the videos too\?</.test(H2))
 check('says its brands and numbers are made up, on every frame', /<div class="note">Example brands and numbers, for illustration<\/div>/.test(H2) && !/<img/i.test(H2))
-check('says what the plan really gives (lib/trybe-plan)', said.includes(`You get ${PAID_VIDEOS_MONTHLY} videos a month, ${PAID_SCRIPTS_MONTHLY} sets of brand scripts,`) && said.includes(`${PAID_REPLIES_MONTHLY} suggested replies in your voice,`) && said.includes(`and ${PAID_DAILY_SENDS} requests a day.`) && said.includes(`Go further with TRYBE MVP, $${TRYBE_PLAN_PRICE.month} a month.`), said.slice(0, 120))
-check('ends on both plans, each as it really is', said.includes("'Start with TRYBE Free.'") && said.includes("'Both only on MVP, at trybemvp.com'") && H2.includes(`>$${TRYBE_PLAN_PRICE.month}</span>`) && H2.includes(`or $${TRYBE_PLAN_PRICE.year} a year`) && H2.includes(`<li>The Video Builder: ${PAID_VIDEOS_MONTHLY} videos a month</li>`) && H2.includes(`<li>${PAID_SCRIPTS_MONTHLY} sets of brand scripts a month</li>`) && H2.includes('No card needed') && H2.includes(`[${PAID_VIDEOS_MONTHLY}, 'videos a month'`) && H2.includes(`[${PAID_DAILY_SENDS}, 'requests a day'`))
+check('says what the plan really gives (lib/trybe-plan)', said.includes(`You get ${PAID_VIDEOS_MONTHLY} videos a month, ${PAID_SCRIPTS_MONTHLY} sets of brand scripts,`) && said.includes(`${PAID_REPLIES_MONTHLY} suggested replies in your voice,`) && said.includes(`and ${PAID_DAILY_SENDS} requests a day.`) && said.includes(`Go further with ${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month.`), said.slice(0, 120))
+check('ends on both plans, each as it really is', said.includes("'Start with TRYBE MVP Free.'") && said.includes("'Both only on MVP, at trybemvp.com'") && H2.includes(`>$${TRYBE_PLAN_PRICE.month}</span>`) && H2.includes(`or $${TRYBE_PLAN_PRICE.year} a year`) && H2.includes(`<li>The Video Builder: ${PAID_VIDEOS_MONTHLY} videos a month</li>`) && H2.includes(`<li>${PAID_SCRIPTS_MONTHLY} sets of brand scripts a month</li>`) && H2.includes('No card needed') && H2.includes(`[${PAID_VIDEOS_MONTHLY}, 'videos a month'`) && H2.includes(`[${PAID_DAILY_SENDS}, 'requests a day'`))
 check('claims only what MVP does: "only on MVP", never "no other app"', /Two ways in, <span[^>]*>only on MVP\.<\/span>/.test(H2) && !/no other|nobody else|only app/i.test(H2))
 check('captions with no dash, TRYBE written as TRYBE', said.length > 400 && !DASH.test(said) && !/Tribe/.test(said) && !DASH.test(H2.slice(H2.indexOf('<body>'), H2.indexOf('<script>'))))
 check('in Seb’s voice', /ElevenLabs "Seb"/.test(H2))

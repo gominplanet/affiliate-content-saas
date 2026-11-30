@@ -1,6 +1,6 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// TRYBE Free (Seb, 2026-11-19: "the search brand, definitely super important
+// TRYBE MVP Free (Seb, 2026-11-19: "the search brand, definitely super important
 // to be able to search and request ... Send their automatic message, not
 // necessarily AI message", and upload, earnings, the Top 100 and brand
 // scripts, "I know it costs AI, but let's see how we can manage that").
@@ -16,9 +16,9 @@ const read = (p: string) => readFileSync(p, 'utf8')
 
 // 1. Who gets it
 // LIVE (Seb, 2026-11-19: "ok go live")
-check('live: an account with no plan gets TRYBE Free', (TRYBE_FREE_LIVE as boolean) === true && trybeAccess('trial') === 'free' && trybeAccess(null) === 'free')
-check('the legacy Creator and Studio plans get TRYBE Free too (Seb: "give them free trybe too")', trybeAccess('creator') === 'free' && trybeAccess('studio') === 'free')
-check('an admin viewing as Free sees TRYBE Free', trybeAccess('trial', { adminPreview: true }) === 'free')
+check('live: an account with no plan gets TRYBE MVP Free', (TRYBE_FREE_LIVE as boolean) === true && trybeAccess('trial') === 'free' && trybeAccess(null) === 'free')
+check('the legacy Creator and Studio plans get TRYBE MVP Free too (Seb: "give them free trybe too")', trybeAccess('creator') === 'free' && trybeAccess('studio') === 'free')
+check('an admin viewing as Free sees TRYBE MVP Free', trybeAccess('trial', { adminPreview: true }) === 'free')
 check('Pro keeps all of it, the Amazon plan its preview', trybeAccess('pro') === 'full' && trybeAccess('admin') === 'full' && trybeAccess('amazon') === 'preview' && trybeAccess('amazon', { adminPreview: true }) === 'preview')
 
 // 2. What is open
@@ -27,7 +27,7 @@ for (const t of ['stars', 'filmed', 'working', 'changes']) check(`the ${t} tab s
 for (const a of ['browse', 'adopt', 'draft', 'claim', 'result', 'settings', 'top_board', 'my_stats', 'upload_note', 'video_plan']) check(`${a} is allowed`, freeAllows(a).ok)
 for (const a of ['match', 'suggest_reply', 'kickoff', 'followup', 'message_links', 'top100_profile', 'intro_script', 'daily_refresh', 'directory_refresh', 'meta_ads']) check(`${a} is Pro`, !freeAllows(a).ok && !FREE_ACTIONS.has(a))
 const no = freeAllows('suggest_reply')
-check('a Pro action says what it is and what Free has', !no.ok && /^A reply written in your voice is part of MVP Pro\. TRYBE Free has Find brands, your own requests/.test(no.error))
+check('a Pro action says what it is and what Free has', !no.ok && /^A reply written in your voice is part of MVP Pro\. TRYBE MVP Free has Find brands, your own requests/.test(no.error))
 check('scripts and brief reads are counted a month', FREE_CAPPED.video_plan.feature === 'trybe_video_plan' && FREE_CAPPED.video_plan.monthly === FREE_SCRIPTS_MONTHLY && FREE_CAPPED.brief_read.feature === 'trybe_brief_read')
 check('20 requests a day, 3 sets of scripts a month', FREE_DAILY_SENDS === 20 && FREE_SCRIPTS_MONTHLY === 3)
 check('the month counts from the 1st, UTC', monthStartUtc(Date.parse('2026-11-19T15:00:00Z')) === '2026-11-01T00:00:00.000Z')
@@ -55,19 +55,19 @@ check('samples and alerts are open to Free', /trybeAccess\(intg\?\.tier\) !== 'f
 const O = read('components/labs/TrybeOutreach.tsx')
 check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && t === 'studio'\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
 check('no daily find and no fit check on Free', /if \(preview \|\| free \|\| loading/.test(O) && /if \(free\) return \{ fit, no, failed \}/.test(O) && /\{!preview && !free && \(\n          <TrybeDailyBrands/.test(O))
-check('the banner says what Free has and what Pro adds', /<p className="text-\[15px\] font-bold">TRYBE Free<\/p>/.test(O) && /href="\/billing\?plan=pro"/.test(O))
+check('the banner says what Free has and what Pro adds', /<p className="text-\[15px\] font-bold">TRYBE MVP Free<\/p>/.test(O) && /href="\/billing\?plan=pro"/.test(O))
 check('the inbox answers by hand on Free', /free=\{free\}( canSuggest=\{paid\})? \/>\}/.test(O) && /\{!free && <TrybeBrandLinks/.test(read('components/labs/TrybeInbox.tsx')) && /Suggested replies are on Pro/.test(read('components/labs/TrybeInbox.tsx')))
 // Seb, 2026-11-25: "we need to make sure free users understand that 3
 // scripts a month is included and only 3".
-check('Brand scripts says up front: 3 a month, and only 3', freeScriptsTitle(3) === 'TRYBE Free includes 3 sets of brand scripts a month, and only 3')
+check('Brand scripts says up front: 3 a month, and only 3', freeScriptsTitle(3) === 'TRYBE MVP Free includes 3 sets of brand scripts a month, and only 3')
 check('what is left, what a set is, and that unused sets do not carry over', /^2 of 3 left this month\. Each set is 10 shooting scripts for one product, and writing one uses 1 of your 3\./.test(freeScriptsLine(2, 3, 10)) && /do not carry over/.test(freeScriptsLine(2, 3, 10)) && /fresh 3 on the 1st/.test(freeScriptsLine(2, 3, 10)))
 check('used up says so, and when they come back', /^You have used all 3 this month\. Your next 3 come on the 1st\./.test(freeScriptsLine(0, 3, 10)))
 check('not counted (View as Free) still says the limit, never a number it does not have', !/left this month/.test(freeScriptsLine(null, 3, 10)) && /uses 1 of your 3/.test(freeScriptsLine(null, 3, 10)))
 check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsLine(2, 3, 10), freeScriptsLine(0, 3, 10), freeScriptsLine(null, 3, 10)].some((w) => /[\u2013\u2014]| - /.test(w)))
 {
   const C = read('components/labs/TrybeCreate.tsx')
-  check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE Free"/.test(C))
-  check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE Free: \$\{free\.monthly\} sets a month\.`/.test(C))
+  check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE MVP Free"/.test(C))
+  check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
 check('Make videos says the scripts left, and a batch is Pro', /\(free\.plan \? paidLeftWords : freeLeftWords\)\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))
@@ -100,18 +100,18 @@ check('the locked page is a preview nothing on can be pressed, under the way to 
 const PP = read('components/upgrade/ProUpgradePanel.tsx')
 check('the panel goes to the card checkout, says the free week, and leads back to TRYBE', /href=\{trybeFree \? '\/billing\?plan=pro' : '\/billing'\}/.test(PP) && /\{trybeFree \? 'Go Pro' : 'Upgrade to Pro'\}/.test(PP) && /FREE_WEEK_SENTENCE/.test(PP) && /Back to TRYBE, free/.test(PP))
 // SCOUT FIRST (Seb, 2026-11-20: "Scout is necessary to run Tribe, even on the free account")
-check('without SCOUT, TRYBE opens on a start card with the Chrome Web Store button and four steps', /\{!preview && access === 'no-scout' && \(\(\) => \{/.test(O) && /TRYBE in MVP runs through SCOUT, our free Chrome extension/.test(O) && /Add SCOUT from the Chrome Web Store/.test(O) && /I added SCOUT: reload this page/.test(O) && O.indexOf("access === 'no-scout' && (() => {") < O.indexOf('TRYBE FREE: what is open'))
+check('without SCOUT, TRYBE opens on a start card with the Chrome Web Store button and four steps', /\{!preview && access === 'no-scout' && \(\(\) => \{/.test(O) && /TRYBE in MVP runs through SCOUT, our free Chrome extension/.test(O) && /Add SCOUT from the Chrome Web Store/.test(O) && /I added SCOUT: reload this page/.test(O) && O.indexOf("access === 'no-scout' && (() => {") < O.indexOf('TRYBE MVP FREE: what is open'))
 check('a phone or another browser is told where SCOUT works', /SCOUT works on a computer, in Google Chrome\./.test(O) && /SCOUT is a Google Chrome extension\./.test(O))
 check('the free sign-up, its email step and the pricing line say SCOUT comes next', /where MVP shows you how to add SCOUT/.test(read('components/auth/SignupForm.tsx')) && /The first step there is adding SCOUT/.test(read('components/auth/SignupForm.tsx')) && /through SCOUT, our free extension/.test(read('app/pricing/page.tsx')))
 const S = read('components/auth/SignupForm.tsx')
 check('the no-card sign-up is /signup?for=trybe and lands in TRYBE', TRYBE_FREE_SIGNUP === '/signup?for=trybe' && TRYBE_FREE_LANDING === '/trybe' && /\(sp\.get\('for'\) \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'trybe'/.test(S) && /if \(!joiningTeam && !forTrybe\) setPaidTier/.test(S) && /\?\? \(forTrybe \? TRYBE_FREE_LANDING : null\)/.test(S))
-check('it says no card, and never shows the Pro free week steps', /'Start TRYBE free'/.test(S) && /No credit card needed for TRYBE Free/.test(S) && /!invited && !annual && !trybeFree && \(/.test(S) && /signup_for: 'trybe'/.test(S))
+check('it says no card, and never shows the Pro free week steps', /'Start TRYBE free'/.test(S) && /No credit card needed for TRYBE MVP Free/.test(S) && /!invited && !annual && !trybeFree && \(/.test(S) && /signup_for: 'trybe'/.test(S))
 check('the free scripts get past the trial spend gate, the daily backstop still applies', /if \(opts\.counted\) return null/.test(read('lib/ai-spend.ts')) && read('lib/ai-spend.ts').indexOf('globalDailyCeilingUsd()') < read('lib/ai-spend.ts').indexOf('if (opts.counted) return null') && (R.match(/spendGate\(userId, tier, \{ counted: g\.access === 'free' \|\| g\.access === 'paid' \}\)/g) || []).length === 2)
 check('Match my TikTok stays Pro on the server too', /trybeAccess\(me\?\.tier\) === 'free'\) return/.test(read('app/api/labs/tiktok-library/route.ts')))
 check('the pricing page says TRYBE is free, under the plan, with the no-card sign-up', /Only here for TRYBE\? TRYBE is free\./.test(read('app/pricing/page.tsx')) && /href=\{TRYBE_FREE_SIGNUP\}/.test(read('app/pricing/page.tsx')))
 check('Billing tells an account without a plan that TRYBE is free', /TRYBE is free without a plan: <a href="\/trybe"/.test(read('app/(dashboard)/billing/page.tsx')))
 
-check('the Top 100 board answers TRYBE Free, as the page shows it', /canUsePreview\('trybe_top_board', tier\) && g\.access !== 'free'/.test(readFileSync('app/api/labs/trybe/route.ts', 'utf8')) && FREE_ACTIONS.has('top_board'))
+check('the Top 100 board answers TRYBE MVP Free, as the page shows it', /canUsePreview\('trybe_top_board', tier\) && g\.access !== 'free'/.test(readFileSync('app/api/labs/trybe/route.ts', 'utf8')) && FREE_ACTIONS.has('top_board'))
 
 // ── trybemvp.com opens the TRYBE sales page ──────────────────────────────────
 check('trybemvp.com and www open the TRYBE sales page, ad tags kept', trybeDomainTarget('trybemvp.com', '') === 'https://www.mvpaffiliate.io/trybe-free' && trybeDomainTarget('WWW.trybemvp.com:443', '?utm_source=tiktok&x=1', 'https://www.mvpaffiliate.io/') === 'https://www.mvpaffiliate.io/trybe-free?utm_source=tiktok&x=1' && TRYBE_SALES_PAGE === '/trybe-free')

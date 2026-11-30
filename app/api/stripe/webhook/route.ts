@@ -290,7 +290,7 @@ export async function POST(request: NextRequest) {
     if (session.mode === 'payment') {
       return NextResponse.json({ received: true, ignored: 'unrecognized_payment' })
     }
-    // ── TRYBE MVP (lib/trybe-plan) ──────────────────────────────────────────
+    // ── TRYBE MVP Plus (lib/trybe-plan) ──────────────────────────────────────────
     // A paid plan on a free tier: the subscription and the plan are written,
     // the tier never is, so nothing outside TRYBE opens. Written only once the
     // plan's columns exist; before that, Stripe retries and the team is told.
@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ received: true, unmatched: true })
       }
       if (!(await trybePlanColumns(admin))) {
-        return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP needs its SQL: the trybe_plan columns)', { message: 'integrations.trybe_plan does not exist yet' })
+        return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP Plus needs its SQL: the trybe_plan columns)', { message: 'integrations.trybe_plan does not exist yet' })
       }
       let tSub: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
       try { tSub = session.subscription ? await stripe.subscriptions.retrieve(session.subscription) : null } catch { /* the subscription event writes it too */ }
@@ -318,7 +318,7 @@ export async function POST(request: NextRequest) {
         trybe_plan: trybeInterval,
         trybe_plan_status: tStatus,
       }, { onConflict: 'user_id' })
-      if (tErr) return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP)', tErr)
+      if (tErr) return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP Plus)', tErr)
       if (!(typeof session.amount_total === 'number' && session.amount_total <= 0)) await sendMetaEvent({
         eventName: 'Purchase',
         eventId: purchaseEventId(session.id),
@@ -445,12 +445,12 @@ export async function POST(request: NextRequest) {
       metadata?: { user_id?: string; tier?: Tier }
     }
     const priceId = sub.items.data[0]?.price.id
-    // TRYBE MVP (lib/trybe-plan): the plan and the subscription, never a tier.
+    // TRYBE MVP Plus (lib/trybe-plan): the plan and the subscription, never a tier.
     const subTrybe = trybeIntervalOfPrice(priceId)
     if (subTrybe) {
       let tUser = sub.metadata?.user_id || null
       if (!tUser) tUser = await findUserIdByEmail(admin, await stripeCustomerEmail(stripe, sub.customer))
-      if (!(await trybePlanColumns(admin))) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP needs its SQL: the trybe_plan columns)`, { message: 'integrations.trybe_plan does not exist yet' })
+      if (!(await trybePlanColumns(admin))) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP Plus needs its SQL: the trybe_plan columns)`, { message: 'integrations.trybe_plan does not exist yet' })
       const tPeriod = periodOf(sub as never)
       const tFields = {
         stripe_customer_id: sub.customer,
@@ -463,11 +463,11 @@ export async function POST(request: NextRequest) {
       if (tUser) {
         if (!(await isStaleSubEvent(admin, stripe, tUser, sub.id, sub.created ?? null))) {
           const { error } = await (admin as any).from('integrations').upsert({ user_id: tUser, ...tFields }, { onConflict: 'user_id' }) // eslint-disable-line @typescript-eslint/no-explicit-any
-          if (error) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP)`, error)
+          if (error) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP Plus)`, error)
         }
       } else if (!(await isStaleSubEventByCustomer(admin, stripe, sub.customer, sub.id, sub.created ?? null))) {
         const { error } = await (admin as any).from('integrations').update(tFields).eq('stripe_customer_id', sub.customer) // eslint-disable-line @typescript-eslint/no-explicit-any
-        if (error) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP)`, error)
+        if (error) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP Plus)`, error)
       }
       return NextResponse.json({ received: true, trybePlan: subTrybe })
     }
@@ -542,7 +542,7 @@ export async function POST(request: NextRequest) {
           const { error } = await admin.from('integrations').upsert({ user_id: userId, ...fields }, { onConflict: 'user_id' })
           if (error) return releaseAndRetry(admin, event.id, event.type, error)
           await recordSubscribedAt(admin, sub, { userId })
-          // MOVED FROM TRYBE MVP TO A PLAN (lib/trybe-plan): the same
+          // MOVED FROM TRYBE MVP Plus TO A PLAN (lib/trybe-plan): the same
           // subscription now bills Pro, so the TRYBE plan is closed.
           if (settled && (await trybePlanColumns(admin))) await (admin as any).from('integrations').update({ trybe_plan: null, trybe_plan_status: null }).eq('user_id', userId).eq('stripe_subscription_id', sub.id)
         }
@@ -569,11 +569,11 @@ export async function POST(request: NextRequest) {
     // Stripe ended because every payment failed says so on the member's screen;
     // one the member cancelled does not.
     const endedStatus = sub.cancellation_details?.reason === 'payment_failed' ? ENDED_UNPAID : 'canceled'
-    // A TRYBE MVP plan on this subscription ends with it (lib/trybe-plan).
+    // A TRYBE MVP Plus plan on this subscription ends with it (lib/trybe-plan).
     if (await trybePlanColumns(admin)) {
       const { error: tErr } = await (admin as any).from('integrations').update({ trybe_plan: null, trybe_plan_status: endedStatus }) // eslint-disable-line @typescript-eslint/no-explicit-any
         .eq('stripe_customer_id', sub.customer).eq('stripe_subscription_id', sub.id)
-      if (tErr) return releaseAndRetry(admin, event.id, 'customer.subscription.deleted (TRYBE MVP)', tErr)
+      if (tErr) return releaseAndRetry(admin, event.id, 'customer.subscription.deleted (TRYBE MVP Plus)', tErr)
     }
     // Downgrade to the free Trial when subscription cancelled.
     //

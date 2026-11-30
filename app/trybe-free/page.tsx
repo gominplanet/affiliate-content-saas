@@ -39,7 +39,7 @@ export const revalidate = 600 // the ?preview=mvp view renders per request
 export const metadata: Metadata = {
   title: 'TRYBE on MVP Affiliate: start free, let MVP make the videos',
   description:
-    "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP adds the Video Builder.",
+    "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP Plus adds the Video Builder.",
 }
 
 // ── Warm cream palette with a single teal accent. Shared with /features. ──
@@ -55,7 +55,7 @@ const C = {
 } as const
 const DISPLAY = { fontFamily: 'var(--font-jakarta), var(--font-sans), system-ui, sans-serif' } as const
 /** The tour, wide and upright, each with its poster (public/videos): TOUR is
- *  TRYBE Free alone, `${TOUR}-full` is TRYBE Free then TRYBE MVP. */
+ *  TRYBE MVP Free alone, `${TOUR}-full` is TRYBE MVP Free then TRYBE MVP Plus. */
 const TOUR = '/videos/trybe-free-tour'
 
 function Nav() {
@@ -102,7 +102,7 @@ const STEPS = [
   { n: '03', t: 'Film and get paid', d: 'Upload your finished videos to TRYBE from MVP, keep every conversation in one inbox, and track your approvals and earnings.' },
 ]
 
-/** THE VIDEO BUILDER, step by step (TRYBE MVP). Each step is what the
+/** THE VIDEO BUILDER, step by step (TRYBE MVP Plus). Each step is what the
  *  Video Builder really does (components/labs/TrybeStudio). */
 const BUILDER = [
   { icon: <FileText size={20} />, t: 'The brand’s rules, read', d: 'Pick a brand and a product. MVP reads its brief, its rules and its messages to you, so every video follows them.' },
@@ -124,22 +124,22 @@ const EYEBROW = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full tex
 const H2 = 'text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5'
 const gradText = { background: C.grad, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' } as const
 
-/** TRYBE Free and, while it is on sale (or in the team's ?preview=mvp),
- *  TRYBE MVP (lib/trybe-plan). Everything said about either is read from
+/** TRYBE MVP Free and, while it is on sale (or in the team's ?preview=mvp),
+ *  TRYBE MVP Plus (lib/trybe-plan). Everything said about either is read from
  *  lib/trybe-free and lib/trybe-plan. */
 export default async function TrybeFreePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams
   const showPlan = TRYBE_PLAN_LIVE || sp.preview === 'mvp'
   // THE TOP 100 STRIP (lib/trybe-strip): numbers only, never a name.
   const strip = await readTopStrip()
-  // THE TOUR: TRYBE Free alone, or with TRYBE MVP after it where the plan shows.
+  // THE TOUR: TRYBE MVP Free alone, or with TRYBE MVP Plus after it where the plan shows.
   const tour = showPlan ? `${TOUR}-full` : TOUR
   const FAQ: Array<{ q: string; a: string }> = [
     { q: 'Is TRYBE part of MVP?', a: 'No. TRYBE is its own marketplace for brand deals. MVP works with your own TRYBE account through the free SCOUT Chrome extension, and adds everything on this page on top.' },
     { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. No card, and it stays free.` },
     ...(showPlan ? [
       { q: `What does ${TRYBE_PLAN_NAME} add?`, a: `${TRYBE_PLAN_INCLUDES.join('. ')}.` },
-      { q: `Is there a free week on ${TRYBE_PLAN_NAME}?`, a: `No. TRYBE Free is the way to try MVP on TRYBE. ${TRYBE_PLAN_NAME} is charged when you start it, $${TRYBE_PLAN_PRICE.month} a month or $${TRYBE_PLAN_PRICE.year} a year, and you can cancel any time on your Billing page.` },
+      { q: `Is there a free week on ${TRYBE_PLAN_NAME}?`, a: `No. TRYBE MVP Free is the way to try MVP on TRYBE. ${TRYBE_PLAN_NAME} is charged when you start it, $${TRYBE_PLAN_PRICE.month} a month or $${TRYBE_PLAN_PRICE.year} a year, and you can cancel any time on your Billing page.` },
       { q: `I am on Pro. Do I need ${TRYBE_PLAN_NAME}?`, a: `No. Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.` },
       { q: `Can I move from ${TRYBE_PLAN_NAME} to Pro later?`, a: `Yes. Pro replaces ${TRYBE_PLAN_NAME} on the same subscription and charges only the difference.` },
     ] : []),
@@ -169,7 +169,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
                 ? <a href="#plans" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>See {TRYBE_PLAN_NAME}, ${TRYBE_PLAN_PRICE.month} a month</a>
                 : <a href="#whats-free" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>See what is included</a>}
             </div>
-            <p className="mt-5 text-[14px] inline-flex items-center gap-1.5" style={{ color: C.faint }}><ShieldCheck size={14} /> No card for TRYBE Free.{showPlan ? ` ${TRYBE_PLAN_NAME}: cancel any time.` : ' Move up to Pro whenever you want.'}</p>
+            <p className="mt-5 text-[14px] inline-flex items-center gap-1.5" style={{ color: C.faint }}><ShieldCheck size={14} /> No card for TRYBE MVP Free.{showPlan ? ` ${TRYBE_PLAN_NAME}: cancel any time.` : ' Move up to Pro whenever you want.'}</p>
             <div className="flex flex-wrap gap-2 justify-center lg:justify-start mt-7">
               {CHIPS.map(c => (
                 <span key={c.t} className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-bold" style={{ background: C.card, border: '1px solid rgba(0,128,128,0.22)', color: C.text }}>
@@ -181,9 +181,9 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
           {/* THE TOUR, IN THE HERO (Seb, 2026-11-30: "add the video to the trybe
               sales page"; "I want both videos in the same video"): animated, in
               Seb's own voice, captions in the picture, made-up brands and
-              numbers said as such. TRYBE Free first, then TRYBE MVP; the whole
+              numbers said as such. TRYBE MVP Free first, then TRYBE MVP Plus; the whole
               of it only where the plan shows (on sale, or the team's preview),
-              since it names the plan's price; everywhere else TRYBE Free alone.
+              since it names the plan's price; everywhere else TRYBE MVP Free alone.
               Wide on larger screens, upright on phones; nothing loads until played. */}
           <figure aria-label="A tour of TRYBE on MVP" className="m-0">
             <div className="mx-auto max-w-[340px] sm:max-w-none rounded-[28px] overflow-hidden" style={{ boxShadow: '0 2px 6px rgba(28,25,23,0.06), 0 30px 60px -24px rgba(0,80,80,0.35)', border: `1px solid ${C.border}`, background: C.card }}>
@@ -195,7 +195,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               </video>
             </div>
             <figcaption className="mt-3 text-center text-[13.5px] inline-flex w-full items-center justify-center gap-1.5" style={{ color: C.soft }}>
-              <Play size={13} style={{ color: C.accentText }} /> {showPlan ? 'Two minute tour' : 'One minute tour'}, sound on.{showPlan ? ` TRYBE Free, then ${TRYBE_PLAN_NAME}.` : ''}
+              <Play size={13} style={{ color: C.accentText }} /> {showPlan ? 'Two minute tour' : 'One minute tour'}, sound on.{showPlan ? ` TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : ''}
             </figcaption>
           </figure>
         </div>
@@ -207,7 +207,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
       <section id="whats-free" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ backgroundColor: C.band, borderTop: `1px solid ${C.borderSoft}`, borderBottom: `1px solid ${C.borderSoft}` }}>
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto">
-            <span className={EYEBROW} style={{ backgroundColor: C.accentSoft, color: C.accentText }}>TRYBE Free</span>
+            <span className={EYEBROW} style={{ backgroundColor: C.accentSoft, color: C.accentText }}>TRYBE MVP Free</span>
             <h2 className={H2} style={{ ...DISPLAY, color: C.text }}>The whole brand-deal workflow, for free</h2>
             <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>Finding good brands and keeping up with the inbox is the hard part. MVP does the heavy lifting on TRYBE, and this part costs nothing.</p>
           </div>
@@ -223,14 +223,14 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
         </div>
       </section>
 
-      {/* TRYBE MVP: MVP makes the videos too. */}
+      {/* TRYBE MVP Plus: MVP makes the videos too. */}
       {showPlan && (
         <section id="video-builder" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ background: C.bg }}>
           <div className="max-w-6xl mx-auto">
             <div className="text-center max-w-2xl mx-auto">
               <span className={`${EYEBROW} text-white`} style={{ background: C.grad }}>{TRYBE_PLAN_NAME}</span>
               <h2 className={H2} style={{ ...DISPLAY, color: C.text }}>When you want MVP to <span style={gradText}>make the videos too</span></h2>
-              <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>Everything in TRYBE Free, plus the Video Builder: from the brand&apos;s brief to finished videos in the brand&apos;s inbox.</p>
+              <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>Everything in TRYBE MVP Free, plus the Video Builder: from the brand&apos;s brief to finished videos in the brand&apos;s inbox.</p>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-11">
               {BUILDER.map((s, i) => (
@@ -260,7 +260,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             </div>
             <div className="mt-8 flex flex-col items-center gap-2">
               <TrybePlanButton accent={C.accent} />
-              <p className="text-[13px]" style={{ color: C.faint }}>No free week: TRYBE Free is the way to try it. Cancel any time.</p>
+              <p className="text-[13px]" style={{ color: C.faint }}>No free week: TRYBE MVP Free is the way to try it. Cancel any time.</p>
             </div>
           </div>
         </section>
@@ -272,13 +272,13 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
           <div className="text-center max-w-2xl mx-auto">
             <span className={EYEBROW} style={{ backgroundColor: C.accentSoft, color: C.accentText }}>{showPlan ? 'Pick your way in' : 'The one free part of MVP'}</span>
             <h2 className={H2} style={{ ...DISPLAY, color: C.text }}>Start free. Grow into the rest.</h2>
-            <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>{showPlan ? `TRYBE Free finds and asks the brands. ${TRYBE_PLAN_NAME} makes the videos. Pro is the whole machine.` : 'TRYBE is the free way in. When you want MVP to do even more of the work, Pro is the whole machine.'}</p>
+            <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>{showPlan ? `TRYBE MVP Free finds and asks the brands. ${TRYBE_PLAN_NAME} makes the videos. Pro is the whole machine.` : 'TRYBE is the free way in. When you want MVP to do even more of the work, Pro is the whole machine.'}</p>
           </div>
           <div className={`grid gap-5 mt-11 items-stretch ${showPlan ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div className="rounded-3xl p-8 flex flex-col" style={{ background: C.card, boxShadow: C.cardShadow, border: showPlan ? `1px solid ${C.border}` : `2px solid ${C.accent}` }}>
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl grid place-items-center text-white" style={{ background: C.grad }}><Handshake size={18} /></span>
-                <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>TRYBE Free</span>
+                <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>TRYBE MVP Free</span>
               </div>
               <h3 className="text-[34px] font-extrabold tracking-tight mt-4 leading-none" style={{ ...DISPLAY, color: C.text }}>Free</h3>
               <p className="text-[14px] mt-2" style={{ color: C.soft }}>No card. It stays free.</p>
@@ -289,7 +289,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               </ul>
               <a href={TRYBE_FREE_SIGNUP} className="mt-7 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15.5px] font-bold" style={{ border: `1.5px solid ${C.accent}`, color: C.accentText }}>Start free on MVP <ArrowRight size={16} /></a>
             </div>
-            {/* TRYBE MVP: the paid TRYBE plan, between Free and Pro. */}
+            {/* TRYBE MVP Plus: the paid TRYBE plan, between Free and Pro. */}
             {showPlan && (
               <div id="trybe-mvp" className="rounded-3xl p-8 flex flex-col relative" style={{ background: C.card, boxShadow: '0 1px 3px rgba(28,25,23,0.05), 0 28px 50px -22px rgba(0,100,100,0.40)', border: `2px solid ${C.accent}` }}>
                 <span className="absolute -top-3.5 left-8 rounded-full px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-[0.12em] text-white" style={{ background: C.grad }}>MVP makes the videos</span>
@@ -315,7 +315,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
                 <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.soft }}>Pro</span>
               </div>
               <h3 className="text-[22px] font-extrabold tracking-tight mt-4" style={{ ...DISPLAY, color: C.text }}>The whole of MVP</h3>
-              <p className="text-[14px] mt-2" style={{ color: C.soft }}>{showPlan ? `Everything in ${TRYBE_PLAN_NAME}, plus:` : 'When you want more done for you:'}</p>
+              <p className="text-[14px] mt-2" style={{ color: C.soft }}>{showPlan ? `Everything in ${TRYBE_PLAN_NAME}, and also:` : 'When you want more done for you:'}</p>
               <ul className="mt-5 grid gap-3 flex-1 content-start">
                 {PRO_ADDS.map(t => (
                   <li key={t} className="flex gap-2.5 text-[15px]" style={{ color: C.muted }}><Check size={18} className="flex-none mt-0.5" style={{ color: C.faint }} /><span>{t}</span></li>
@@ -375,7 +375,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
           <a href={TRYBE_FREE_SIGNUP} className="inline-flex items-center gap-2 rounded-full px-9 py-4 text-[18px] font-bold text-white transition-transform hover:-translate-y-px" style={{ backgroundColor: C.accent, boxShadow: C.glow }}>Start free on MVP <ArrowRight size={18} /></a>
           {showPlan && <a href="#trybe-mvp" className="inline-flex items-center gap-2 rounded-full px-9 py-4 text-[18px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>Get {TRYBE_PLAN_NAME}</a>}
         </div>
-        <p className="mt-6 text-[14px]" style={{ color: C.faint }}>No card for TRYBE Free. Takes a minute.</p>
+        <p className="mt-6 text-[14px]" style={{ color: C.faint }}>No card for TRYBE MVP Free. Takes a minute.</p>
       </section>
 
       <footer className="py-10 text-center text-[13.5px]" style={{ borderTop: `1px solid ${C.borderSoft}`, color: C.faint, background: C.bg }}>

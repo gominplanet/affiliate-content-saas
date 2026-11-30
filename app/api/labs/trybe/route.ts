@@ -137,8 +137,8 @@ async function gate() {
   const admin = createAdminClient() as Db
   const { data: intg } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   // Pro: everything. Amazon plan: the Find brands preview, checked per
-  // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS). TRYBE MVP
-  // (lib/trybe-plan): TRYBE Free and more, read from the account.
+  // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS). TRYBE MVP Plus
+  // (lib/trybe-plan): TRYBE MVP Free and more, read from the account.
   const access = trybeAccess(intg?.tier, { trybePlan: await trybePlanFor(admin, user.id) })
   if (access === 'none') {
     return { error: NextResponse.json({ error: 'TRYBE is part of the Pro plan.' }, { status: 403 }) }
@@ -194,7 +194,7 @@ async function usedToday(admin: Db, ownerId: string): Promise<number> {
   return (await capRows(admin, ownerId)).filter(r => countsTowardCap(r, now)).length
 }
 
-/** What is left of a TRYBE Free monthly allowance (lib/trybe-free FREE_CAPPED):
+/** What is left of a TRYBE MVP Free monthly allowance (lib/trybe-free FREE_CAPPED):
  *  the AI use MVP recorded under `feature` this calendar month. Null when it
  *  could not be counted, so the caller says so rather than guessing either way. */
 async function freeLeft(admin: Db, userId: string, feature: string, monthly: number): Promise<number | null> {
@@ -228,7 +228,7 @@ export async function GET() {
   if ('error' in g) return g.error
   const { admin, ownerId, supabase } = g
   const [settings, used, rows] = await Promise.all([
-    // TRYBE Free sends FREE_DAILY_SENDS a day (lib/trybe-free).
+    // TRYBE MVP Free sends FREE_DAILY_SENDS a day (lib/trybe-free).
     readSettings(admin, ownerId).then((s) => (g.access === 'free' ? { ...s, dailyCap: FREE_DAILY_SENDS } : s)),
     usedToday(admin, ownerId),
     // EVERY ROW, not the first 1,000: older sent brands dropped off the page
@@ -241,8 +241,8 @@ export async function GET() {
   // Only the brands still to send or that failed: a sent brand is history.
   const left = await leftTrybe(admin, rows.rows.filter(r => r.status === 'failed' || r.status === 'drafted').map(r => String(r.brand_id))).catch(() => new Map<string, string>())
   const brands = rows.rows.map(r => ({ ...r, worked_with: worked.has(brandKey(String(r.name || ''))), left_trybe_at: left.get(String(r.brand_id)) ?? null }))
-  // TRYBE FREE: what is left of this month's brand scripts, said on Make videos.
-  // TRYBE MVP: what is left this month, the same shape as Free's, and the replies.
+  // TRYBE MVP FREE: what is left of this month's brand scripts, said on Make videos.
+  // TRYBE MVP Plus: what is left this month, the same shape as Free's, and the replies.
   const paid = g.access === 'paid' ? {
     scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, PAID_SCRIPTS_MONTHLY), scriptsMonthly: PAID_SCRIPTS_MONTHLY,
     repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, PAID_REPLIES_MONTHLY), repliesMonthly: PAID_REPLIES_MONTHLY,
@@ -736,9 +736,9 @@ export async function POST(request: Request) {
   if (g.access === 'preview' && !TRYBE_PREVIEW_ACTIONS.has(action)) {
     return NextResponse.json({ error: 'This part of TRYBE is on the Pro plan.', pro: true }, { status: 403 })
   }
-  // TRYBE FREE (lib/trybe-free): the actions it may call, and the AI ones
+  // TRYBE MVP FREE (lib/trybe-free): the actions it may call, and the AI ones
   // it may call a few times a month, counted before anything is spent.
-  // TRYBE MVP (lib/trybe-plan): Free's actions and suggested replies, the
+  // TRYBE MVP Plus (lib/trybe-plan): Free's actions and suggested replies, the
   // AI ones counted against the month before anything is spent.
   if (g.access === 'paid') {
     const v = paidAllows(action)
@@ -1107,7 +1107,7 @@ export async function POST(request: Request) {
     // saves every day, with where this creator stands with each brand. Fit is
     // MVP's own pick, read by the page through 'browse' by ids, the same as
     // Find brands. Open to Pro (lib/labs-preview).
-    // TRYBE Free has the Top 100 (lib/trybe-free FREE_ACTIONS): the page showed
+    // TRYBE MVP Free has the Top 100 (lib/trybe-free FREE_ACTIONS): the page showed
     // the board and this answered "part of MVP Pro" (found 2026-11-22).
     if (!canUsePreview('trybe_top_board', tier) && g.access !== 'free' && g.access !== 'paid') return NextResponse.json({ error: 'The Top 100 board is part of MVP Pro.', code: 'tier_not_allowed' }, { status: 403 })
     const shared = await topBoardShared(admin)
@@ -1615,7 +1615,7 @@ export async function POST(request: Request) {
     const count = Math.max(1, Math.min(20, Number(body.count) || 1))
     const products = (Array.isArray(body.products) ? body.products : []).filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).map((x: string) => x.trim().slice(0, 160)).slice(0, 6)
     if (!brandName) return NextResponse.json({ error: 'Which brand is it for?' }, { status: 400 })
-    // TRYBE Free: a short note from what was uploaded, no AI (lib/trybe-free).
+    // TRYBE MVP Free: a short note from what was uploaded, no AI (lib/trybe-free).
     if (g.access === 'free' || g.access === 'paid') return NextResponse.json({ ok: true, text: uploadNoteTemplate({ brand: brandName, count, products }), voiced: false, template: true })
     const spend = await spendGate(userId, tier)
     if (spend) return spend
@@ -3169,7 +3169,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // written", with no reason).
     const coreHits = termsHits(settings.coreMessage)
     if (coreHits.length) return NextResponse.json({ error: `Your core message says ${quoteHits(coreHits)}, which reads as talk about pay or rates. TRYBE brands set the pay, so no request was written. Take ${coreHits.length === 1 ? 'that part' : 'those parts'} out of your core message, press Save message, and write again.` }, { status: 400 })
-    // YOUR OWN MESSAGE, NO AI (TRYBE Free; Seb, 2026-11-19: "send their
+    // YOUR OWN MESSAGE, NO AI (TRYBE MVP Free; Seb, 2026-11-19: "send their
     // automatic message, not necessarily AI message"): the core message with
     // the brand's name in it (lib/trybe-free templateRequest), and the line
     // about a video you already filmed of it. Saved exactly as the AI one is.

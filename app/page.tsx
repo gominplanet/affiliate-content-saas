@@ -158,7 +158,7 @@ export default function LandingPreview() {
       <Hero />
       {/* The platform logo row (PlatformBar) now renders inside <Hero />, so the
           "which one are you?" fork and the old standalone strip are both gone. */}
-      {/* TRYBE Free (lib/trybe-free; Seb, 2026-11-19): the one free part of MVP,
+      {/* TRYBE MVP Free (lib/trybe-free; Seb, 2026-11-19): the one free part of MVP,
           said loud and high so the TRYBE crowd sees the free door first. */}
       <TrybeFreeBand />
       <OldWayNewWay />
@@ -399,17 +399,17 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
   },
 ]
 /** TRYBE band: the full-width TRYBE statement right under the hero, so the
- *  TRYBE crowd meets the free door first and, while TRYBE MVP is on sale, the
+ *  TRYBE crowd meets the free door first and, while TRYBE MVP Plus is on sale, the
  *  paid plan beside it with the tour video (scripts/trybe-tour). Gated on
  *  TRYBE_FREE_LIVE; caps and price read from lib/trybe-free and lib/trybe-plan.
- *  TRYBE Free is framed as the one free part of MVP, never as a plan beside Pro. */
+ *  TRYBE MVP Free is framed as the one free part of MVP, never as a plan beside Pro. */
 function TrybeFreeBand() {
   if (!TRYBE_FREE_LIVE) return null
-  // The tour: TRYBE Free then TRYBE MVP while it is on sale; TRYBE Free alone otherwise.
+  // The tour: TRYBE MVP Free then TRYBE MVP Plus while it is on sale; TRYBE MVP Free alone otherwise.
   const tour = TRYBE_PLAN_LIVE ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
-  // trybe-free-band:start - sanctioned TRYBE Free copy; test-sales-page-facts
-  // strips this region before its no-free-trial sweep (TRYBE Free is the one
-  // free part of MVP, lib/trybe-free). TRYBE MVP (lib/trybe-plan) sits beside
+  // trybe-free-band:start - sanctioned TRYBE MVP Free copy; test-sales-page-facts
+  // strips this region before its no-free-trial sweep (TRYBE MVP Free is the one
+  // free part of MVP, lib/trybe-free). TRYBE MVP Plus (lib/trybe-plan) sits beside
   // it while on sale (Seb, 2026-11-30: "the main one at mvpaffiliate.io to
   // upsell the trybe features"), its price read from the plan.
   return (
@@ -433,7 +433,7 @@ function TrybeFreeBand() {
             </p>
             <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
               <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)' }}>
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>TRYBE Free</span>
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>TRYBE MVP Free</span>
                 <span className="text-[26px] font-extrabold leading-none" style={{ color: 'var(--text)' }}>Free</span>
                 <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>No card. Find brands, {FREE_DAILY_SENDS} requests a day, one inbox, earnings.</span>
                 <a href={TRYBE_FREE_SIGNUP} className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)', boxShadow: '0 10px 24px -10px rgba(0,128,128,0.55)' }}>
@@ -463,7 +463,7 @@ function TrybeFreeBand() {
                 <source src={`${tour}-tall.mp4`} type="video/mp4" />
               </video>
             </div>
-            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Two minute tour, sound on: TRYBE Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
+            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Two minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
           </figure>
         </div>
       </div>
@@ -1515,7 +1515,7 @@ const NAV_ANCHORS = [
   { label: 'Tour', href: '/tour' },
   // The free TRYBE feature's own landing page (/trybe-free). Surfaced in the
   // nav so the one free door into MVP is one click from anywhere on the site.
-  { label: 'TRYBE Free', href: '/trybe-free' },
+  { label: 'TRYBE MVP Free', href: '/trybe-free' },
   { label: 'Pricing', href: '/pricing' },
   // The free Amazon Influencer guide. A lead magnet earns its place in the nav
   // ahead of the FAQ: it is the one link here that asks for nothing.
@@ -1948,7 +1948,7 @@ function Footer() {
             title="Product"
             links={[
               { label: 'Roles', href: '#roles' },
-              { label: 'TRYBE Free', href: '/trybe-free' },
+              { label: 'TRYBE MVP Free', href: '/trybe-free' },
               { label: 'TRYBE brand deals', href: '#trybe' },
               { label: 'Workflow', href: '#how-it-works' },
               { label: 'Videos', href: '#videos' },

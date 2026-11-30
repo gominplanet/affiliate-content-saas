@@ -129,7 +129,7 @@ const publicPaths = [
   // boundaries: /join/amazon and any later /join/creator are whitelisted by
   // this one entry.
   '/features',
-  // TRYBE Free landing page (lib/trybe-free): a dedicated page that promotes
+  // TRYBE MVP Free landing page (lib/trybe-free): a dedicated page that promotes
   // the free TRYBE feature to logged-out visitors and sends them to the no-card
   // sign-up (/signup?for=trybe). Reached from ads, so a 307 to /login would
   // spend the click on a bounce. Caught by scripts/test-public-routes too.

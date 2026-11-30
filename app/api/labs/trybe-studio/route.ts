@@ -14,7 +14,7 @@
 //   POST { action: 'save' }             brandId, sheet: the creator's edits
 //   POST { action: 'answer' }           brandId, idx, answer
 //
-// For Pro, the team and TRYBE MVP (lib/trybe-plan videoBuilderOpen).
+// For Pro, the team and TRYBE MVP Plus (lib/trybe-plan videoBuilderOpen).
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -73,8 +73,8 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  // TRYBE MVP includes the Video Builder (lib/trybe-plan).
-  if (!videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP.' }, { status: 403 }) }
+  // TRYBE MVP Plus includes the Video Builder (lib/trybe-plan).
+  if (!videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 

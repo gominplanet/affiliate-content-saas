@@ -227,7 +227,7 @@ export async function gatherToday(sb: Sb, ownerId: string, tier: unknown, now: D
 
     // TRYBE INVITES (Seb, 2026-11-30): the brands that invited the creator, as
     // SCOUT last read TRYBE's brand list (lib/trybe-alerts.ts), only while
-    // recent, and saying when. TRYBE Free has them too. Before migration 480
+    // recent, and saying when. TRYBE MVP Free has them too. Before migration 480
     // there is simply no item: not set up is not a failure of the Today list.
     (canUsePreview('trybe_outreach', tier) || trybeAccess(tier) === 'free') && read('TRYBE invites', async () => {
       const r = await sb.from('trybe_outreach_settings').select('invites_count, invites_names, invites_checked_at').eq('user_id', ownerId).maybeSingle()

@@ -1,7 +1,7 @@
 'use client'
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// GET TRYBE MVP (lib/trybe-plan): monthly or yearly, then Stripe Checkout.
+// GET TRYBE MVP Plus (lib/trybe-plan): monthly or yearly, then Stripe Checkout.
 // Signed out, it sends the creator to the free sign-up first. A refusal from
 // the server (already on a plan, not on sale yet) is shown as it was said.
 

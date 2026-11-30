@@ -640,7 +640,7 @@ export async function editAllowance(db: Db, userId: string, tier: unknown, kind:
   const { data: ig } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const t = normalizeTier(tier)
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
-  // TRYBE MVP (lib/trybe-plan): its Video Builder videos, and no review edits
+  // TRYBE MVP Plus (lib/trybe-plan): its Video Builder videos, and no review edits
   // (the review editor is Pro). No free week, so no quarter.
   const trybePlan = t === 'trial' ? trybePlanOf(ig) : null
   const limit = t === 'admin' ? null : trybePlan ? (kind === 'trybe' ? PAID_VIDEOS_MONTHLY : 0) : introCap(kind === 'trybe' ? trybeEditCapFor(t) : reviewEditCapFor(t), subscribedAt)

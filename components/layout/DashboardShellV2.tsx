@@ -365,7 +365,7 @@ interface DashboardShellV2Props {
   /** The look to draw (lib/look): the new one, for every account. The
    *  server hands it over, so the first paint is already right. */
   look?: Look
-  /** TRYBE Free (lib/trybe-free): an account with no plan, not a team member.
+  /** TRYBE MVP Free (lib/trybe-free): an account with no plan, not a team member.
    *  Every page but TRYBE and its own account pages opens as a locked preview. */
   freeLocks?: boolean
   children: React.ReactNode
@@ -489,11 +489,11 @@ export default function DashboardShellV2({
   // the REAL tier so the admin tools + the view-as dropdown never vanish while
   // previewing (you'd have no way back).
   const effectiveTier: Tier = isAdmin && viewAs !== 'admin' ? viewAs : (tier as Tier)
-  // TRYBE's level for the menu row; an admin viewing as Free sees TRYBE Free (lib/trybe-free).
+  // TRYBE's level for the menu row; an admin viewing as Free sees TRYBE MVP Free (lib/trybe-free).
   const trybeAcc = trybeAccess(effectiveTier, { adminPreview: isAdmin })
   // Unread TRYBE messages on the TRYBE Outreach item (upgrade 4).
   const trybeUnread = useTrybeAlerts(canUsePreview('trybe_outreach', effectiveTier), pathname)
-  // Brands that invited the creator on TRYBE (Seb, 2026-11-30), TRYBE Free and TRYBE MVP too.
+  // Brands that invited the creator on TRYBE (Seb, 2026-11-30), TRYBE MVP Free and TRYBE MVP Plus too.
   const trybeInvites = useTrybeInvites(trybeAcc === 'full' || trybeAcc === 'free' || trybeAcc === 'paid', pathname)
 
   // Paid = any non-trial plan (Creator, Studio, Pro, admin). Not a feature
@@ -901,7 +901,7 @@ export default function DashboardShellV2({
   // rows Pro opens and their plan does not are listed where Pro has them, with
   // a lock, and open the Pro upgrade panel (proLocked below). Labs and Admin
   // are staff rows, never offered.
-  // TRYBE FREE (Seb, 2026-11-20): an account with no plan sees every row, and
+  // TRYBE MVP FREE (Seb, 2026-11-20): an account with no plan sees every row, and
   // everything but TRYBE and its own account pages is locked, a preview with
   // the way to Pro. An admin viewing as Free sees the same.
   const freeView = TRYBE_FREE_LIVE && (freeLocks || (isAdmin && effectiveTier === 'trial'))
