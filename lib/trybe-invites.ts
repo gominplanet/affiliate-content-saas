@@ -60,3 +60,26 @@ export function acceptRate(states: RequestState[]): number | null {
   if (!answered.length) return null
   return Math.round(100 * answered.filter(s => s === 'accepted').length / answered.length)
 }
+
+/** Every page of TRYBE's brand list, read for the brands that invited the
+ *  creator (the dashboard's own check, lib/trybe-alerts). `ask` is SCOUT's
+ *  request (lib/extension-frame requestTrybeApi). Says how far it got: a read
+ *  that stopped early is never "no invites". */
+export async function readInvitePages(
+  ask: (method: 'GET', path: string) => Promise<{ ok: boolean; status?: number; json?: unknown; error?: string }>,
+  opts: { maxPages?: number; stop?: () => boolean } = {},
+): Promise<{ invites: BrandFlags[]; pages: number; complete: boolean; stopped: string | null }> {
+  const invites: BrandFlags[] = []
+  let pages = 0, total: number | null = null
+  for (let p = 1; p <= (opts.maxPages ?? 150); p++) {
+    if (opts.stop?.()) return { invites, pages, complete: false, stopped: 'Stopped.' }
+    const r = await ask('GET', `/backend/api/discovery/brands?limit=75&page=${p}`).catch(() => ({ ok: false, error: 'SCOUT did not answer.' } as { ok: boolean; status?: number; error?: string }))
+    if (!r.ok) return { invites, pages, complete: false, stopped: r.error || `TRYBE answered ${r.status ?? 'nothing'}` }
+    const page = readDiscoveryPage((r as { json?: unknown }).json)
+    pages = p
+    total = page.totalPages ?? total
+    for (const f of page.flags) if (f.pendingInvite && !invites.some(x => x.brandId === f.brandId)) invites.push(f)
+    if (!page.listed || (total && p >= total)) return { invites, pages, complete: true, stopped: null }
+  }
+  return { invites, pages, complete: false, stopped: 'TRYBE listed more pages than MVP reads.' }
+}

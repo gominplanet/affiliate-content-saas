@@ -243,7 +243,7 @@ export async function GET(request: Request) {
     edits: rows.map((r: EditRow) => view(r, server, asinOf(r), turns[r.id] ?? null)),
     /** The month's edited videos (100 a month on Pro, 25 in the first week). */
     allowance: await editAllowance(db, g.userId, g.tier),
-    /** TRYBE ads, on their own (200 a month on Pro, 50 in the first week). */
+    /** TRYBE ads, on their own (250 a month on Pro, 62 in the first week). */
     trybeAllowance: await editAllowance(db, g.userId, g.tier, 'trybe'),
     defaults: lookRow ? cleanSettings(lookRow.settings) : last ? cleanSettings(last.settings) : DEFAULT_SETTINGS,
     lookSaved: !!lookRow, lookNeedsSql: lookMissing,

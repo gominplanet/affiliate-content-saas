@@ -72,6 +72,8 @@ import ScoutQuietSync from '@/components/scout/ScoutQuietSync'
 import InstagramTagReader from '@/components/scout/InstagramTagReader'
 import BillingAlert from '@/components/layout/BillingAlert'
 import { useTrybeAlerts } from './useTrybeAlerts'
+import { useTrybeInvites } from './useTrybeInvites'
+import { trybeBadge } from '@/lib/trybe-alerts'
 // TRYBE referral link (direct, so it never depends on the Passport short domain).
 import SiteSwitcherChip from './SiteSwitcherChip'
 import { HelpDeskButton } from '@/components/HelpDeskSidebar'
@@ -491,6 +493,8 @@ export default function DashboardShellV2({
   const trybeAcc = trybeAccess(effectiveTier, { adminPreview: isAdmin })
   // Unread TRYBE messages on the TRYBE Outreach item (upgrade 4).
   const trybeUnread = useTrybeAlerts(canUsePreview('trybe_outreach', effectiveTier), pathname)
+  // Brands that invited the creator on TRYBE (Seb, 2026-11-30), TRYBE Free and TRYBE MVP too.
+  const trybeInvites = useTrybeInvites(trybeAcc === 'full' || trybeAcc === 'free' || trybeAcc === 'paid', pathname)
 
   // Paid = any non-trial plan (Creator, Studio, Pro, admin). Not a feature
   // gate on its own — used for generic paid-vs-trial UI copy.
@@ -656,7 +660,7 @@ export default function DashboardShellV2({
         // 2026-10-08: "unlock TRYBE for pro users and drop it inside of FIND
         // PRODUCTS").
         // The Amazon plan sees it too, as a preview: Find brands to browse.
-        { href: '/trybe', icon: <Handshake size={15} />, label: 'TRYBE', gate: trybeAcc !== 'none', badge: trybeUnread > 0 ? trybeUnread : trybeAcc === 'preview' ? 'Preview' : trybeAcc === 'free' ? 'Free' : 'New' },
+        { href: '/trybe', icon: <Handshake size={15} />, label: 'TRYBE', gate: trybeAcc !== 'none', badge: trybeBadge(trybeUnread, trybeInvites) ?? (trybeAcc === 'preview' ? 'Preview' : trybeAcc === 'free' ? 'Free' : 'New') },
       ],
     },
     {

@@ -41,7 +41,8 @@ import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
-import { reportTrybeInbox, inboxSnapshot } from '@/lib/trybe-alerts'
+import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot } from '@/lib/trybe-alerts'
+import { readInviteDetails, type InviteDetailsRead } from '@/lib/trybe-invite-detail'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
 import TrybeLink from '@/components/labs/TrybeLink'
@@ -204,6 +205,7 @@ interface LiveBrand {
   review_rating?: number | null; review_count?: number | null
 }
 const REQUESTS_KEY = 'mvp.trybe.requests'
+const INVITE_DETAILS_KEY = 'mvp.trybe.inviteDetails'
 interface RequestsRead { at: number; complete: boolean; pages: number; flags: Record<string, BrandFlags>; invites: BrandFlags[] }
 const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: string }> = {
   accepted: { label: 'Accepted', color: GREEN, bg: 'rgba(22,163,74,0.12)' },
@@ -1022,6 +1024,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setRequestsFailed(null)
       const read: RequestsRead = { at: Date.now(), complete, pages, flags, invites: invites.slice(0, 50) }
       setRequests(read)
+      // The menu badge and the Today list follow (lib/trybe-alerts, Seb 2026-11-30).
+      void reportTrybeInvites(invitesSnapshot(invites), complete)
       if (stopped) setRequestsNote(`MVP read ${pages} page${pages === 1 ? '' : 's'} of TRYBE's brands, then stopped (${stopped}). Only brands it saw are tagged.`)
       else try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(read)) } catch { /* this browser only */ }
     } finally { requestsBusy.current = false; setRequestsPage(null) }
@@ -1030,6 +1034,29 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // (review 2026-10-24: opened directly, This week had no order); the home
   // leads with the brands that invited you (Seb, 2026-11-30, TrybeInvites).
   useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week' || tab === 'home') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
+  // WHAT EACH INVITING BRAND SAID (Seb, 2026-11-30, lib/trybe-invite-detail):
+  // read through SCOUT once the invites are known, kept three hours in this
+  // browser, read again when a new brand invites.
+  const [inviteDetails, setInviteDetails] = useState<InviteDetailsRead | null>(null)
+  const [inviteDetailsBusy, setInviteDetailsBusy] = useState(false)
+  const inviteIds = (requests?.invites || []).map(f => f.brandId).join(',')
+  const readInvites = useCallback(async (force = false) => {
+    const list = requests?.invites || []
+    if (!list.length) return
+    if (!force) {
+      try {
+        const c = JSON.parse(localStorage.getItem(INVITE_DETAILS_KEY) || 'null') as InviteDetailsRead | null
+        if (c && Date.now() - c.at < 3 * 3600_000 && list.slice(0, 10).every(f => c.byBrand[f.brandId])) { setInviteDetails(c); return }
+      } catch { /* read again below */ }
+    }
+    setInviteDetailsBusy(true)
+    try {
+      const d = await readInviteDetails(list, requestTrybeApi)
+      setInviteDetails(d)
+      try { localStorage.setItem(INVITE_DETAILS_KEY, JSON.stringify(d)) } catch { /* this browser only */ }
+    } finally { setInviteDetailsBusy(false) }
+  }, [inviteIds]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (canRequests && !preview && inviteIds) void readInvites() }, [canRequests, preview, inviteIds, readInvites])
   // REPLY ALERTS (upgrade 4): every fresh read of the inbox is noted on MVP,
   // so the menu count and the Today list show it on other pages.
   const [alertsError, setAlertsError] = useState<string | null>(null)
@@ -2790,6 +2817,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
         // The brands that invited you, first (Seb, 2026-11-30: "When a brand requests or invites you").
         invites={!preview && canRequests && <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
+          details={inviteDetails} detailsBusy={inviteDetailsBusy} onReadDetails={() => void readInvites(true)} team={isAdmin}
           onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)} />} />}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}

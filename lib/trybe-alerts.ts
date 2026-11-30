@@ -86,3 +86,58 @@ export async function reportTrybeInbox(convos: Array<{ name: string; unread: num
     return { ok: false, error: 'MVP did not answer' }
   }
 }
+
+// ── TRYBE INVITES (Seb, 2026-11-30: "number 2", the invite badge) ──────────
+// The brands that invited the creator, as SCOUT last read TRYBE's brand list
+// (lib/trybe-invites hasPendingInvite), noted on MVP the same way as the
+// inbox, so the menu and the Today list show them on every page. The TRYBE
+// page notes each read; the dashboard reads the list itself at most every six
+// hours for a creator who uses TRYBE in this browser (a whole read is about 80
+// pages, so far less often than the inbox).
+
+export interface InvitesSnapshot { invites: number; names: string[] }
+/** Fired on window with the snapshot, so the menu follows straight away. */
+export const TRYBE_INVITES_EVENT = 'mvp:trybe-invites'
+/** When this browser last read TRYBE's list for invites. */
+export const TRYBE_INVITES_CHECK_KEY = 'mvp.trybe.invitesCheck'
+/** How often the dashboard reads TRYBE's list for invites, at most. */
+export const TRYBE_INVITES_CHECK_MS = 6 * 3600_000
+
+/** How many brands invited the creator, and which. Pure. */
+export function invitesSnapshot(invites: Array<{ name: string }>): InvitesSnapshot {
+  return { invites: invites.length, names: invites.map(i => String(i.name || '').slice(0, 80)).filter(Boolean).slice(0, 10) }
+}
+
+/** The TRYBE menu item's badge: unread chats as a number, invites in words,
+ *  both when both. Null when there is neither. Pure. */
+export function trybeBadge(unread: number, invites: number): number | string | null {
+  const inv = invites > 0 ? `${invites} invite${invites === 1 ? '' : 's'}` : ''
+  if (unread > 0 && inv) return `${unread} + ${inv}`
+  if (inv) return inv
+  return unread > 0 ? unread : null
+}
+
+let lastInvites: { key: string; at: number } | null = null
+
+/** Tell MVP which brands invited the creator now. Only a whole read, or one
+ *  that found invites, is sent: a read that stopped early with none found is
+ *  not "no invites". Says what happened, as reportTrybeInbox does. */
+export async function reportTrybeInvites(snap: InvitesSnapshot, complete: boolean): Promise<{ ok: true; skipped?: boolean } | { ok: false; error: string }> {
+  if (typeof window === 'undefined') return { ok: true, skipped: true }
+  if (!complete && snap.invites === 0) return { ok: true, skipped: true }
+  try { localStorage.setItem(TRYBE_INVITES_CHECK_KEY, String(Date.now())) } catch { /* this browser only */ }
+  try { window.dispatchEvent(new CustomEvent(TRYBE_INVITES_EVENT, { detail: snap })) } catch { /* old browser */ }
+  const key = `${snap.invites}|${snap.names.join('|')}`
+  if (lastInvites && lastInvites.key === key && Date.now() - lastInvites.at < 10 * 60_000) return { ok: true, skipped: true }
+  lastInvites = { key, at: Date.now() }
+  try {
+    const r = await fetch('/api/labs/trybe/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'invites', ...snap }), signal: AbortSignal.timeout(20_000) })
+    if (r.ok) return { ok: true }
+    lastInvites = null
+    const d = await r.json().catch(() => ({}))
+    return { ok: false, error: d.error || `MVP answered ${r.status}` }
+  } catch {
+    lastInvites = null
+    return { ok: false, error: 'MVP did not answer' }
+  }
+}

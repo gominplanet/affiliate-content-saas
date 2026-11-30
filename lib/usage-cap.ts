@@ -73,9 +73,11 @@ export function reviewEditCapFor(tier: string): number | null {
 /** TRYBE ads the editor edits per billing period, on their own (Seb,
  *  2026-11-16: "go with 200 trybe edits a month to start"). Measured that day
  *  at about $0.18 of AI each (Whisper as booked $0.10, the plan $0.07), so
- *  200 is about $36, less once the plan works from the script. A quarter in
- *  the first 7 days, 50 (lib/intro-allowance). Admin unlimited. */
-export const TRYBE_EDITS_MONTHLY_CAP = 200
+ *  200 is about $36, less once the plan works from the script. Raised to 250
+ *  (Seb, 2026-11-30: "upgrade Pro to 250") so Pro holds all of TRYBE MVP's
+ *  Video Builder (lib/trybe-plan PAID_VIDEOS_MONTHLY), about $45. A quarter
+ *  in the first 7 days, 62 (lib/intro-allowance). Admin unlimited. */
+export const TRYBE_EDITS_MONTHLY_CAP = 250
 export function trybeEditCapFor(tier: string): number | null {
   return tier === 'admin' ? null : TRYBE_EDITS_MONTHLY_CAP
 }

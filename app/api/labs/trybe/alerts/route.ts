@@ -2,12 +2,17 @@
 //
 // /api/labs/trybe/alerts — the TRYBE reply alert (lib/trybe-alerts.ts).
 //
-// GET   { unread, names, checkedAt }   for the menu count. `unread` is null
-//                                      when no current count is known.
+// GET   { unread, names, checkedAt,      for the menu count. `unread` is null
+//         invites, inviteNames,        when no current count is known, and
+//         invitesCheckedAt }           `invites` likewise.
 // POST  { unread, names }              what SCOUT just read from the inbox.
+// POST  { kind: 'invites', invites,    the brands that invited the creator, as
+//         names }                      SCOUT just read TRYBE's brand list.
 //
 // Needs migration 420 (inbox_unread, inbox_unread_names, inbox_checked_at on
-// trybe_outreach_settings). Before it, GET says so instead of a zero.
+// trybe_outreach_settings) and, for invites, 480 (invites_count,
+// invites_names, invites_checked_at). Before them, GET says so instead of a
+// zero, and the inbox count never waits on the invites columns.
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -43,13 +48,32 @@ export async function GET() {
   if (error) return NextResponse.json({ unread: null, names: [], checkedAt: null, error: missing(error.message) ? 'TRYBE reply alerts need migration 420 in Supabase first.' : error.message }, { status: missing(error.message) ? 200 : 500 })
   const checkedAt = (data?.inbox_checked_at as string | null) ?? null
   const unread = freshUnread({ unread: data?.inbox_unread ?? null, checkedAt })
-  return NextResponse.json({ unread, names: unread ? (data?.inbox_unread_names || []) : [], checkedAt })
+  // Invites on their own read: before migration 480 the inbox count still shows.
+  const inv = await g.admin.from('trybe_outreach_settings').select('invites_count, invites_names, invites_checked_at').eq('user_id', g.ownerId).maybeSingle()
+  const invitesCheckedAt = inv.error ? null : ((inv.data?.invites_checked_at as string | null) ?? null)
+  const invites = inv.error ? null : freshUnread({ unread: inv.data?.invites_count ?? null, checkedAt: invitesCheckedAt })
+  return NextResponse.json({
+    unread, names: unread ? (data?.inbox_unread_names || []) : [], checkedAt,
+    invites, inviteNames: invites ? (inv.data?.invites_names || []) : [], invitesCheckedAt,
+    ...(inv.error ? { invitesError: missing(inv.error.message) ? 'TRYBE invite alerts need migration 480 in Supabase first.' : inv.error.message } : {}),
+  })
 }
 
 export async function POST(request: Request) {
   const g = await gate()
   if ('error' in g) return g.error
   const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  if (body.kind === 'invites') {
+    const k = Number(body.invites)
+    if (!Number.isFinite(k) || k < 0) return NextResponse.json({ error: 'invites must be a number' }, { status: 400 })
+    const inviteNames = (Array.isArray(body.names) ? body.names : []).filter((x): x is string => typeof x === 'string').map(x => x.slice(0, 80)).slice(0, 10)
+    const at = new Date().toISOString()
+    const { error } = await g.admin.from('trybe_outreach_settings').upsert({
+      user_id: g.ownerId, invites_count: Math.min(9999, Math.round(k)), invites_names: inviteNames, invites_checked_at: at,
+    }, { onConflict: 'user_id' })
+    if (error) return NextResponse.json({ error: missing(error.message) ? 'TRYBE invite alerts need migration 480 in Supabase first.' : error.message }, { status: 500 })
+    return NextResponse.json({ ok: true, checkedAt: at })
+  }
   const n = Number(body.unread)
   if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: 'unread must be a number' }, { status: 400 })
   const names = (Array.isArray(body.names) ? body.names : []).filter((x): x is string => typeof x === 'string').map(x => x.slice(0, 80)).slice(0, 10)

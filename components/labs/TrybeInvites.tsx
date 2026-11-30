@@ -13,10 +13,17 @@
 // What it shows is what happened: a read still going says so, a failed read
 // says so (never "no invites"), no invites says when it was checked, and a
 // read that stopped early says there may be more.
+//
+// WHAT THE BRAND SAID (Seb, 2026-11-30: "number 1"): each brand's own message
+// and what TRYBE says it pays, read through SCOUT (lib/trybe-invite-detail).
+// A message MVP could not find says so and points to TRYBE, never a blank. The
+// team sees every address MVP tried and what it answered, to pin down where
+// TRYBE keeps invites.
 
 import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import type { BrandFlags } from '@/lib/trybe-invites'
+import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
 
 const GREEN = '#16A34A'
 const AMBER = '#B45309'
@@ -30,7 +37,7 @@ export const INVITES_SHOWN = 12
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onReadAgain }: {
+export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false }: {
   /** The latest read of TRYBE's brand list, or null before the first. */
   read: InvitesRead | null
   /** Why the latest read failed, or null. */
@@ -45,6 +52,14 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   onScripts: (brandId: string, name: string) => void
   /** Read TRYBE's list again. */
   onReadAgain: () => void
+  /** What each brand said (lib/trybe-invite-detail), or null before the read. */
+  details?: InviteDetailsRead | null
+  /** The brands' words are being read now. */
+  detailsBusy?: boolean
+  /** Read the brands' words again. */
+  onReadDetails?: () => void
+  /** The MVP team: show every address tried and what it answered. */
+  team?: boolean
 }) {
   const again = (
     <button type="button" onClick={onReadAgain} disabled={!!reading} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: 'var(--accent-text)' }}>
@@ -94,6 +109,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
               <span className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
                 <TrybeLink brandId={f.brandId} name={name} scout={scout} label="Answer it on TRYBE" />
               </span>
+              <InviteWords name={name} d={details?.byBrand[f.brandId]} busy={detailsBusy} read={!!details} />
             </li>
           )
         })}
@@ -102,6 +118,41 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
       <p className="text-[11.5px] mt-2.5 inline-flex flex-wrap items-center gap-1.5" style={soft}>
         Checked {timeOf(read.at)}.{!read.complete && ' MVP read part of TRYBE’s brand list, so there may be more.'}{failed && ` The latest check failed (${failed}).`} {again}
       </p>
+      {team && details && (
+        <details className="mt-2 text-[11.5px]" style={soft}>
+          <summary className="cursor-pointer font-semibold">Where MVP looked for the brands&rsquo; messages (team only)</summary>
+          <ul className="mt-1.5 grid gap-1">
+            {details.tried.map((t, i) => (
+              <li key={i} className="break-all">
+                <b style={{ color: t.result === 'found' ? GREEN : t.result === 'nothing' ? 'var(--text)' : AMBER }}>{t.result === 'found' ? 'Found' : t.result === 'nothing' ? 'No message' : t.result === 'refused' ? 'Refused' : 'Failed'}</b>{' '}
+                <code>{t.path}</code>: {t.note}{t.keys.length ? `. Fields: ${t.keys.join(', ')}` : ''}
+              </li>
+            ))}
+            {!details.tried.length && <li>Nothing was tried.</li>}
+          </ul>
+          {onReadDetails && <button type="button" onClick={onReadDetails} disabled={detailsBusy} className="mt-1.5 font-semibold underline disabled:opacity-50" style={{ color: 'var(--accent-text)' }}>Look again</button>}
+        </details>
+      )}
     </section>
+  )
+}
+
+/** What one brand said, what it pays, or why there is nothing to show. */
+function InviteWords({ name, d, busy, read }: { name: string; d?: InviteDetailsRead['byBrand'][string]; busy: boolean; read: boolean }) {
+  if (!d) {
+    if (busy) return <p className="basis-full text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={11} className="animate-spin" /> Reading what {name} said</p>
+    // Only the first brands are looked up one by one (INVITE_DETAIL_MAX).
+    return read ? <p className="basis-full text-[12px]" style={soft}>Open it on TRYBE to read what {name} said.</p> : null
+  }
+  return (
+    <div className="basis-full grid gap-1">
+      {d.pay && <p className="text-[12px]" style={soft}>On TRYBE, {name} pays <b style={{ color: 'var(--text)' }}>{d.pay}</b>.</p>}
+      {d.message
+        ? <blockquote className="text-[13px] rounded-lg px-3 py-2 m-0" style={{ background: 'var(--surface-2, rgba(0,0,0,0.03))', color: 'var(--text)', borderLeft: `3px solid ${GREEN}` }}>
+            <span className="block text-[11px] font-bold uppercase mb-0.5" style={{ ...soft, letterSpacing: '0.06em' }}>Message from {name}{d.sentAt && Number.isFinite(Date.parse(d.sentAt)) ? `, ${new Date(d.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>
+            {d.message}
+          </blockquote>
+        : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: Answer it on TRYBE opens it.</p>}
+    </div>
   )
 }

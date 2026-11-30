@@ -12,7 +12,7 @@
 
 import { getDeadChannels, AUTO_SKIP_PREFIX, AUTO_FAILED_PREFIX, RESOLVED_PREFIX } from '@/lib/channel-health'
 import { HELD_FOR_PAID_PROMOTION } from '@/lib/launch-batch'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
 import { REFRESH_AFTER_DAYS } from '@/lib/post-refresh'
 import { listDealPosts } from '@/lib/deal-aftercare-server'
 import { freshUnread, whoWrote, checkedAgo } from '@/lib/trybe-alerts'
@@ -25,7 +25,7 @@ export type TodayKind =
   | 'reconnect' | 'liftoff_blocked' | 'liftoff_held' | 'liftoff_launch' | 'liftoff_amazon'
   | 'failed_posts' | 'held_posts' | 'encore' | 'pin_comments' | 'failed_comments'
   | 'cc_matches' | 'price_alerts' | 'ended_deals' | 'refresh_due' | 'trybe_replies'
-  | 'cc_upload' | 'trybe_new'
+  | 'cc_upload' | 'trybe_new' | 'trybe_invites'
 
 export type TodayItem = {
   kind: TodayKind
@@ -54,6 +54,8 @@ const RANK: Record<TodayKind, number> = {
   cc_upload: 76,
   // A brand waiting on an answer is money on the table, and it goes cold.
   trybe_replies: 74,
+  // A brand that asked first is the warmest lead there is (Seb, 2026-11-30).
+  trybe_invites: 75,
   // New brands are the easiest to get into: worth a look the day they land.
   trybe_new: 62,
   encore: 70,
@@ -221,6 +223,22 @@ export async function gatherToday(sb: Sb, ownerId: string, tier: unknown, now: D
       items.push(item('trybe_replies', 'money', n, `${plural(n, 'TRYBE chat with new messages', 'TRYBE chats with new messages')}`,
         `${names.length ? `From ${whoWrote(names)}. ` : ''}Checked ${checkedAgo(at, now.getTime())}. Suggest a reply writes the answer for you.`,
         '/trybe?tab=inbox', 'Open inbox'))
+    }),
+
+    // TRYBE INVITES (Seb, 2026-11-30): the brands that invited the creator, as
+    // SCOUT last read TRYBE's brand list (lib/trybe-alerts.ts), only while
+    // recent, and saying when. TRYBE Free has them too. Before migration 480
+    // there is simply no item: not set up is not a failure of the Today list.
+    (canUsePreview('trybe_outreach', tier) || trybeAccess(tier) === 'free') && read('TRYBE invites', async () => {
+      const r = await sb.from('trybe_outreach_settings').select('invites_count, invites_names, invites_checked_at').eq('user_id', ownerId).maybeSingle()
+      if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) return; throw new Error(r.error.message) }
+      const at = (r.data?.invites_checked_at as string | null) ?? null
+      const n = freshUnread({ unread: r.data?.invites_count ?? null, checkedAt: at }, now.getTime())
+      if (!n || !at) return
+      const names = Array.isArray(r.data?.invites_names) ? (r.data.invites_names as string[]) : []
+      items.push(item('trybe_invites', 'money', n, `${plural(n, 'brand invited you', 'brands invited you')} on TRYBE`,
+        `${names.length ? `${whoWrote(names)}. ` : ''}Checked ${checkedAgo(at, now.getTime())}. See MVP's read of each and what they said, then answer on TRYBE.`,
+        '/trybe', 'See the invites'))
     }),
 
     // NEW BRANDS ON TRYBE (Huntr's "Today's Hunt", Seb 2026-10-14): new on

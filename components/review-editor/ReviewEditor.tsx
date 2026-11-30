@@ -472,7 +472,7 @@ export default function ReviewEditor() {
   const [lookSaved, setLookSaved] = useState(false)
   /** The month's edited videos (100 a month on Pro, 25 in the first week). */
   const [allowance, setAllowance] = useState<{ used: number; limit: number | null; left: number | null; resetLabel: string; introNote: string | null } | null>(null)
-  /** TRYBE ads edited, their own allowance (200 a month on Pro, 50 in the first week). */
+  /** TRYBE ads edited, their own allowance (250 a month on Pro, 62 in the first week). */
   const [trybeAllowance, setTrybeAllowance] = useState<{ used: number; limit: number | null; left: number | null; resetLabel: string; introNote: string | null } | null>(null)
   const [lookNeedsSql, setLookNeedsSql] = useState(false)
   const [lookOpen, setLookOpen] = useState(false)
