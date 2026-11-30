@@ -46,6 +46,7 @@ import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
 import { videoBuilderOpen } from '@/lib/trybe-plan'
+import { spendGate } from '@/lib/ai-spend'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -341,6 +342,11 @@ export async function POST(request: Request) {
     }
     const allowance = await editAllowance(db, g.userId, g.tier, settings.kind)
     if (allowance.left !== null && allowance.left <= 0) return NextResponse.json({ error: allowanceFullWords(allowance), allowanceFull: true, allowance }, { status: 429 })
+    // THE MONTH'S AI LIMIT (Seb, 2026-11-30: "add the $35 cap to both"): the
+    // plan's monthly ceiling (lib/ai-spend, $35 on TRYBE MVP Plus, Pro's own
+    // on Pro) stops new videos too, not only scripts and replies.
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
     // A take picked in Google Drive is checked with Google first: MVP can
     // open it, and it is a video. An upload must be in this creator's folder.
     let token: string | null = null
@@ -641,6 +647,9 @@ export async function POST(request: Request) {
   }
 
   if (action === 'make' || action === 'retry') {
+    // Made again costs AI again: the month's limit applies (lib/ai-spend).
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
     if (row.raw_deleted_at && hasUpload(row)) return NextResponse.json({ error: 'The raw takes for this video were deleted, so it cannot be made again. Add them again.' }, { status: 409 })
     // Working on it, unless that step has gone on far too long: then it is
     // stuck (a restart lost it), and the creator may start it again.
@@ -657,6 +666,8 @@ export async function POST(request: Request) {
   // video read before MVP watched how takes start and end. Not counted as
   // another video: it was counted the first time it was read.
   if (action === 'reread') {
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
     if (row.raw_deleted_at && hasUpload(row)) return NextResponse.json({ error: 'The raw takes for this video were deleted, so it cannot be cut again. Add them again.' }, { status: 409 })
     const stuck = Date.now() - Date.parse(row.updated_at) > STUCK_AFTER_MS
     if (['reading', 'making'].includes(row.status) && !stuck) return NextResponse.json({ error: 'MVP is working on this one right now.' }, { status: 409 })

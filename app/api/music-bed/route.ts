@@ -27,6 +27,7 @@ import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voi
 import { checkUsageCap } from '@/lib/usage-cap'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
+import { spendGate } from '@/lib/ai-spend'
 
 export const maxDuration = 300
 
@@ -138,6 +139,9 @@ export async function POST(req: Request) {
     // THE MONTH'S NEW TRACKS: none made past what is left, said with when more come.
     const allowance = await allowanceOf(admin, g.userId, g.tier)
     if (allowance.left !== null && allowance.left <= 0) return NextResponse.json({ error: musicAllowanceWords(allowance), allowanceFull: true, allowance }, { status: 429 })
+    // THE MONTH'S AI LIMIT (Seb, 2026-11-30): $35 on TRYBE MVP Plus, Pro's own on Pro.
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
     // The table first, so a missing migration costs nothing.
     const probe = await admin.from('music_beds').select('id').limit(1)
     if (probe.error) return NextResponse.json({ error: tableMissing(probe.error.message) ? MISSING_WORDS : probe.error.message }, { status: 500 })

@@ -64,12 +64,19 @@ const GATED: Array<[string, RegExp]> = [
   ['app/api/blog/tiktok-post/video-meta/route.ts', /await generateDirectCaption\(/],
   ['app/api/instagram/post-direct-video/video-meta/route.ts', /await generateDirectCaption\(/],
   ['app/api/launch/items/[id]/title/route.ts', /await generate(Amazon|Product)TitleOptions\(/],
+  // The Video Builder's videos and its music (Seb, 2026-11-30: "add the $35 cap to both").
+  ['app/api/review-edit/route.ts', /await db\.from\('review_edits'\)\.insert\(/],
+  ['app/api/music-bed/route.ts', /await fal\.subscribe\(model\.id/],
 ]
 for (const [file, paid] of GATED) {
   const s = read(file)
   const gate = s.search(/await spendGate\(/)
   const call = s.search(paid)
   check(`${file}: spend gate before the paid call`, gate > 0 && call > 0 && gate < call)
+}
+{
+  const RE = read('app/api/review-edit/route.ts')
+  check('a video made again or cut again checks the month\'s limit too', /if \(action === 'make' \|\| action === 'retry'\) \{\n[^\n]*\n\s*const spend = await spendGate\(g\.userId, g\.tier\)/.test(RE) && /if \(action === 'reread'\) \{\n\s*const spend = await spendGate\(g\.userId, g\.tier\)/.test(RE))
 }
 const HERO = read('lib/blog-hero.ts')
 check('the rebuild-thumbnail button checks the ceiling before generating',
