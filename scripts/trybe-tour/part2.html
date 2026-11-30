@@ -1,0 +1,292 @@
+<!doctype html>
+<!-- © 2026 Gominplanet / MVP Affiliate. THE TOUR, PART 2 (TRYBE MVP): every moment drawn from the time alone, timed to voice-part2.mp3. Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
+<style>
+:root{
+  --bg:#FBF7F2; --band:#F6EDE4; --card:#FFFFFF; --text:#1C1917; --muted:#57534E; --soft:#78716C; --faint:#A8A29E;
+  --line:rgba(28,25,23,0.09); --accent:#008080; --accentText:#0C6E6B; --accentSoft:rgba(0,128,128,0.10);
+  --ok:#15803D; --okSoft:rgba(22,163,74,0.13); --amber:#B45309; --amberSoft:rgba(217,119,6,0.13); --red:#B91C1C; --greySoft:rgba(28,25,23,0.07);
+  --display:'Plus Jakarta Sans', Inter, system-ui, sans-serif; --sans:Inter, system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);overflow:hidden}
+#stage{position:relative;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.wide#stage{width:1920px;height:1080px}
+.tall#stage{width:1080px;height:1920px}
+.blob{position:absolute;border-radius:50%;opacity:.55;filter:blur(80px);will-change:transform}
+#b1{width:900px;height:900px;background:radial-gradient(circle,#BFEDE6 0%,rgba(191,237,230,0) 70%)}
+#b2{width:800px;height:800px;background:radial-gradient(circle,#F6D9C4 0%,rgba(246,217,196,0) 70%)}
+.mark{position:absolute;display:flex;align-items:center;gap:14px;z-index:5}
+.wide .mark{left:72px;top:56px}
+.tall .mark{left:64px;top:72px}
+.logo{height:44px;padding:0 16px;border-radius:14px;background:var(--text);color:#fff;font:800 22px/44px var(--display);letter-spacing:.02em}
+.pill{height:36px;padding:0 16px;border-radius:999px;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff;font:800 15px/36px var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.scene{position:absolute;inset:0;opacity:0}
+.copy{position:absolute}
+.wide .copy{left:96px;top:300px;width:700px}
+.tall .copy{left:72px;right:72px;top:210px}
+.eyebrow{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font:800 17px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+h1{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:1.03;margin-top:26px;color:var(--text);text-wrap:balance}
+.wide h1{font-size:76px}
+.tall h1{font-size:78px}
+h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.box{position:absolute}
+.wide .box{left:880px;top:150px;width:930px;height:780px}
+.tall .box{left:60px;top:470px;width:740px;height:890px;transform-origin:0 0}
+.card{position:absolute;background:var(--card);border-radius:28px;box-shadow:0 1px 3px rgba(28,25,23,.06),0 24px 60px -24px rgba(28,25,23,.30);border:1px solid var(--line)}
+.tile{border-radius:16px;display:grid;place-items:center;color:#fff;font:800 26px var(--display)}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;font:700 17px/1 var(--sans);white-space:nowrap}
+.ok{background:var(--okSoft);color:var(--ok)} .look{background:var(--amberSoft);color:var(--amber)} .grey{background:var(--greySoft);color:var(--muted)} .teal{background:var(--accentSoft);color:var(--accentText)}
+.small{font:500 17px/1.3 var(--sans);color:var(--soft)}
+.name{font:800 28px/1.1 var(--display);letter-spacing:-.02em}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:999px;background:var(--greySoft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#2DD4BF,#008080)}
+.subs{position:absolute;left:0;right:0;display:flex;justify-content:center;z-index:8;pointer-events:none}
+.wide .subs{bottom:52px}
+.tall .subs{bottom:120px}
+.subs span{max-width:86%;text-align:center;background:rgba(28,25,23,.86);color:#fff;border-radius:18px;font:700 38px/1.25 var(--sans);padding:14px 26px;letter-spacing:-.01em}
+.tall .subs span{font-size:44px}
+.note{position:absolute;z-index:8;font:500 17px var(--sans);color:var(--soft)}
+.wide .note{right:72px;top:66px}
+.tall .note{left:0;right:0;text-align:center;bottom:52px}
+/* scene 1 feed */
+.feedhead{position:absolute;left:36px;top:30px;display:flex;align-items:center;gap:12px;font:800 22px var(--display)}
+.dot{width:12px;height:12px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 6px rgba(22,163,74,.15)}
+.fcard{position:absolute;left:36px;right:36px;height:104px;border-radius:22px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 24px}
+.fcard .tile{width:70px;height:70px;flex:none}
+.fcard .mid{flex:1;min-width:0}
+.fcard .bar{margin-top:12px;height:9px}
+.full{font:800 15px var(--sans);color:var(--red);letter-spacing:.08em;text-transform:uppercase}
+.ring{position:absolute}
+/* scene 2 */
+.factor{display:flex;flex-direction:column;gap:8px}
+.factor b{font:600 19px var(--sans);color:var(--muted);white-space:nowrap}
+.verdict{font:800 30px var(--display);border-radius:20px;padding:18px 26px;display:inline-flex;align-items:center;gap:12px}
+/* list rows */
+.row{position:absolute;left:30px;right:30px;height:104px;border-radius:20px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 22px}
+.row .tile{width:60px;height:60px;flex:none;font-size:22px}
+.score{font:800 34px var(--display);letter-spacing:-.02em}
+.blurbar{display:block;height:16px;width:180px;border-radius:999px;filter:blur(3px)}
+/* deck */
+.dcard{position:absolute;border-radius:32px;background:#fff;border:1px solid var(--line);box-shadow:0 30px 70px -30px rgba(28,25,23,.35);padding:34px}
+.stamp{position:absolute;left:50%;top:84%;font:800 46px var(--display);border:5px solid;border-radius:18px;padding:8px 22px;transform:translate(-50%,-50%) rotate(-8deg);background:rgba(255,255,255,.92)}
+.btn{position:absolute;width:104px;height:104px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:0 12px 30px -12px rgba(28,25,23,.35);display:grid;place-items:center;font:800 18px var(--sans)}
+.btn svg{width:42px;height:42px}
+.btnlabel{position:absolute;font:700 17px var(--sans);color:var(--muted);text-align:center;width:140px}
+/* chat */
+.bubble{border-radius:22px;padding:18px 22px;font:500 21px/1.45 var(--sans)}
+.thread{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.thread .tile{width:52px;height:52px;font-size:20px;flex:none}
+.unread{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
+.sline{font:500 20px/1.4 var(--sans);color:var(--text)}
+.sline b{display:inline-block;width:70px;font:800 15px var(--sans);letter-spacing:.1em;color:var(--accentText);text-transform:uppercase}
+/* cta */
+.ctaWrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:30px}
+.ctaBig{font:800 150px/1 var(--display);letter-spacing:-.045em}
+.tall .ctaBig{font-size:150px}
+.ctaLine{font:700 52px var(--display);color:var(--muted);letter-spacing:-.02em}
+.ctaBtn{margin-top:18px;background:var(--accent);color:#fff;border-radius:999px;padding:30px 56px;font:800 44px var(--sans);box-shadow:0 20px 50px -18px rgba(0,128,128,.6)}
+.ctaList{font:600 26px var(--sans);color:var(--soft);max-width:1300px}
+.tall .ctaList{max-width:900px}
+</style></head>
+<body>
+<div id="stage" class="wide">
+  <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
+  <div class="mark" id="mark"><div class="logo">MVP</div><div class="pill">TRYBE MVP</div></div>
+  <div class="note">Example brands and numbers, for illustration</div>
+
+  <!-- 1: part two -->
+  <section class="scene" id="s1">
+    <div class="ctaWrap">
+      <span class="eyebrow" id="p2eye" style="font-size:22px;padding:14px 24px">Part 2</span>
+      <div class="ctaBig" id="p2q" style="font-size:104px;max-width:1500px;text-wrap:balance">Want MVP to make the videos too?</div>
+      <div id="p2badge" style="display:inline-flex;align-items:center;gap:16px;border-radius:999px;padding:22px 40px;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff;font:800 54px var(--display);box-shadow:0 20px 50px -18px rgba(0,128,128,.6)">TRYBE MVP</div>
+    </div>
+  </section>
+
+  <!-- 2: rules and scripts -->
+  <section class="scene" id="s2">
+    <div class="copy"><span class="eyebrow">Video Builder</span><h1>The brand's rules read. <em>Your scripts written.</em></h1></div>
+    <div class="box"><div class="card" style="inset:0;padding:32px">
+      <div style="display:flex;align-items:center;gap:18px">
+        <div class="tile" style="width:72px;height:72px;background:linear-gradient(135deg,#F59E9E,#E0607E)">L</div>
+        <div style="flex:1"><div class="name">Lumenly</div><div class="small" style="margin-top:4px">Skincare brand on TRYBE</div></div>
+        <span class="chip teal" id="prod" style="font-size:19px">Glow Serum</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:24px" id="srcs"></div>
+      <div style="font:800 21px var(--display);margin-top:26px" id="scriptsHead">Your scripts</div>
+      <div id="cols" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px"></div>
+    </div></div>
+  </section>
+
+  <!-- 3: one take, cut -->
+  <section class="scene" id="s3">
+    <div class="copy"><span class="eyebrow">One take</span><h1>Say it all once. <em>MVP cuts every part.</em></h1></div>
+    <div class="box"><div class="card" style="inset:0;padding:32px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:800 24px var(--display)">Your recording</div><div class="small num">2:14</div></div>
+      <div id="wave" style="position:relative;height:150px;margin-top:62px"></div>
+      <div id="bins" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px"></div>
+    </div></div>
+  </section>
+
+  <!-- 4: every mix -->
+  <section class="scene" id="s4">
+    <div class="copy"><span class="eyebrow">Every mix</span><h1>Every hook with every body <em>and ending.</em></h1></div>
+    <div class="box"><div class="card" style="inset:0;padding:30px">
+      <div id="eq" style="display:flex;align-items:center;justify-content:center;gap:18px;font:800 40px var(--display)"></div>
+      <div id="grid" style="display:grid;gap:14px;margin-top:26px"></div>
+    </div></div>
+  </section>
+
+  <!-- 5: checked and sent -->
+  <section class="scene" id="s5">
+    <div class="copy"><span class="eyebrow">Checked and sent</span><h1>Checked against the brand's rules. <em>Sent in one press.</em></h1></div>
+    <div class="box"><div class="card" style="inset:0;padding:32px">
+      <div style="display:flex;gap:28px;align-items:flex-start">
+        <div id="phone" style="flex:none;width:200px;height:356px;border-radius:26px;background:linear-gradient(170deg,#F7C1C9,#E0607E);position:relative;overflow:hidden">
+          <div style="position:absolute;left:14px;right:14px;bottom:60px;background:rgba(28,25,23,.78);color:#fff;border-radius:10px;padding:8px 10px;font:700 15px/1.3 var(--sans);text-align:center">Two weeks in, my skin feels smooth</div>
+          <div style="position:absolute;left:14px;top:14px" class="chip" ><span style="background:#fff;color:var(--text);border-radius:999px;padding:6px 10px;font:700 13px var(--sans)">V7 · H2 B1 C2</span></div>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="font:800 22px var(--display)">Lumenly's rules</div>
+          <div id="checks" style="display:flex;flex-direction:column;gap:14px;margin-top:16px"></div>
+        </div>
+      </div>
+      <div id="sendBtn" style="margin-top:30px;border-radius:20px;padding:22px;text-align:center;font:800 28px var(--sans);color:#fff;background:var(--accent)">Send to Lumenly</div>
+    </div></div>
+  </section>
+
+  <!-- 6: every month -->
+  <section class="scene" id="s6">
+    <div class="copy"><span class="eyebrow">Every month</span><h1>Made for creators who <em>post a lot.</em></h1></div>
+    <div class="box"><div id="tiles" style="position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:22px"></div></div>
+  </section>
+
+  <!-- 7: CTA -->
+  <section class="scene" id="s7">
+    <div class="ctaWrap">
+      <div class="ctaBig" id="ctaBig"><span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">TRYBE</span> MVP</div>
+      <div class="ctaLine" id="ctaPrice"><b style="color:var(--text)">$24 a month</b> or $240 a year</div>
+      <div class="ctaLine" id="ctaLine" style="font-size:44px">Only on MVP.</div>
+      <div class="ctaBtn" id="ctaBtn">Get it at trybemvp.com</div>
+      <div class="ctaList" id="ctaList">Everything in TRYBE Free · Video Builder · Brand scripts · Suggested replies · Requests in your words</div>
+    </div>
+  </section>
+
+  <div class="subs"><span id="sub"></span></div>
+</div>
+
+<script>
+const OFF = 0.5
+const v = (x) => x + OFF
+const END = 52.0
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const prog = (t, a, b) => clamp((t - a) / (b - a))
+const eo = (x) => 1 - Math.pow(1 - x, 3)
+const eio = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+const back = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2) }
+const $ = (id) => document.getElementById(id)
+const set = (el, o, tx = 0, ty = 0, sc = 1, rot = 0) => { el.style.opacity = o; el.style.transform = `translate(${tx}px,${ty}px) scale(${sc}) rotate(${rot}deg)` }
+const pop = (t, at, dur = .45, dist = 30) => { const p = eo(prog(t, at, at + dur)); return { o: p, y: (1 - p) * dist } }
+const tall = () => document.getElementById('stage').classList.contains('tall')
+
+// Seb's voice (ElevenLabs "Seb"), timed by ElevenLabs' transcriber.
+const SUBS = [
+  [0, 0.56, 'Part two.'], [0.76, 2.88, 'Want MVP to make the videos too?'], [3.28, 4.64, 'That’s TRYBE MVP.'],
+  [5.04, 6.68, 'Pick a brand and a product.'], [6.88, 10.56, 'MVP reads the brand’s brief, its rules and its messages,'], [10.64, 13.44, 'then writes your hooks, bodies and calls to action.'],
+  [13.6, 15.56, 'Record them all in one take.'], [15.76, 18.8, 'MVP finds every hook, body and call to action,'], [18.84, 20.56, 'and cuts each one out for you.'],
+  [20.64, 22.96, 'Then it puts together every mix.'], [23.04, 26.88, 'Three hooks, three bodies and two endings make 18 videos,'], [26.96, 30.8, 'each with captions, B-roll that matches what you say, and music.'],
+  [30.92, 33.2, 'Every video is checked against the brand’s rules,'], [33.32, 35.6, 'then sent to the brand in one press.'],
+  [35.68, 39.84, 'You get 250 videos a month, 25 sets of brand scripts,'], [39.92, 42.8, '150 suggested replies in your voice,'], [42.92, 44.88, 'and 200 requests a day.'],
+  [45.0, 46.24, 'TRYBE MVP.'], [46.32, 47.68, '$24 a month.'], [47.88, 49.2, 'Only on MVP.'],
+]
+const SCENES = [[0, v(4.84)], [v(4.84), v(13.52)], [v(13.52), v(20.6)], [v(20.6), v(30.86)], [v(30.86), v(35.64)], [v(35.64), v(44.94)], [v(44.94), END + 1]]
+
+// ── made up, as the note says ──
+const SRCS = [['Brand brief (PDF)', 'Read', 8.44], ['Rules: 6 do’s and don’ts', 'Read', 9.04], ['Messages from Lumenly', 'Read', 9.92]]
+const COLS = [['Hooks', ['H1', 'H2', 'H3'], ['I almost skipped this serum', 'My skin at 7am vs 7pm', 'Nobody told me this'], 11.4], ['Bodies', ['B1', 'B2', 'B3'], ['Two weeks in, smooth by lunch', 'Three drops, that is it', 'The texture, up close'], 11.84], ['CTAs', ['C1', 'C2'], ['Tap the orange cart', 'Try it, link below'], 12.48]]
+const PARTS = [['H1', 'hook', .02, .1], ['H2', 'hook', .12, .2], ['H3', 'hook', .22, .3], ['B1', 'body', .33, .48], ['B2', 'body', .5, .64], ['B3', 'body', .66, .8], ['C1', 'cta', .83, .9], ['C2', 'cta', .92, .99]]
+const KIND = { hook: ['#F59E0B', 'rgba(245,158,11,.22)'], body: ['#008080', 'rgba(0,128,128,.20)'], cta: ['#7C3AED', 'rgba(124,58,237,.18)'] }
+const CHECKS = [['Shows the texture in the first 3 seconds', 31.8], ['No medical claims', 32.3], ['Says Lumenly the way they spell it', 32.8], ['Under 45 seconds', 33.2]]
+const TILES = [[250, 'videos a month', 'Video Builder', 36.08], [25, 'sets of brand scripts', 'Hooks, bodies, CTAs', 38.16], [150, 'suggested replies', 'In your voice', 39.92], [200, 'requests a day', 'In your own words', 43.12]]
+const HUES = [340, 20, 200, 160, 270, 45]
+
+function build() {
+  const T = tall()
+  $('srcs').innerHTML = SRCS.map((s, i) => `<div id="src${i}" style="display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:16px;padding:14px 18px"><span style="width:34px;height:34px;border-radius:10px;background:var(--accentSoft);color:var(--accentText);display:grid;place-items:center;font:800 18px var(--sans)">✓</span><div style="flex:1;font:600 20px var(--sans)">${s[0]}</div><span class="chip ok">${s[1]}</span></div>`).join('')
+  $('cols').innerHTML = COLS.map((c, k) => `<div><div class="small" style="font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:14px;margin-bottom:8px">${c[0]}</div>${c[1].map((l, j) => `<div id="sc${k}_${j}" style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px"><b style="font:800 15px var(--sans);color:${KIND[['hook', 'body', 'cta'][k]][0]}">${l}</b><span style="font:500 15px/1.3 var(--sans);color:var(--muted)">${c[2][j]}</span></div>`).join('')}</div>`).join('')
+  // waveform
+  const n = T ? 70 : 90
+  let bars = ''
+  for (let i = 0; i < n; i++) { const h = 18 + Math.abs(Math.sin(i * 1.7) * 60 + Math.sin(i * .37) * 40) % 110; bars += `<i style="position:absolute;bottom:${(150 - h) / 2}px;left:${(i / n) * 100}%;width:${70 / n}%;height:${h}px;border-radius:4px;background:rgba(28,25,23,.18)"></i>` }
+  $('wave').innerHTML = bars + PARTS.map((p, i) => `<div id="seg${i}" style="position:absolute;top:-8px;bottom:-8px;left:${p[2] * 100}%;width:${(p[3] - p[2]) * 100}%;border-radius:12px;background:${KIND[p[1]][1]};border:2px solid ${KIND[p[1]][0]};opacity:0"><span style="position:absolute;top:-34px;left:50%;transform:translateX(-50%);font:800 17px var(--sans);color:${KIND[p[1]][0]}">${p[0]}</span></div>`).join('')
+  $('bins').innerHTML = [['Hooks', 'hook'], ['Bodies', 'body'], ['CTAs', 'cta']].map(([t, k]) => `<div style="background:var(--bg);border-radius:18px;padding:14px;min-height:${T ? 300 : 250}px"><div class="small" style="font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:14px">${t}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">${PARTS.filter((p) => p[1] === k).map((p) => `<div id="clip${p[0]}" style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;border:2px solid ${KIND[k][0]}"><b style="font:800 17px var(--sans);color:${KIND[k][0]}">${p[0]}</b><span class="small num" style="font-size:15px">0:0${3 + (p[0].charCodeAt(1) % 5)}</span></div>`).join('')}</div></div>`).join('')
+  // equation and grid
+  $('eq').innerHTML = `<span id="e1">3 <small style="font:700 22px var(--sans);color:var(--soft)">hooks</small></span><span id="ex1" style="color:var(--faint)">×</span><span id="e2">3 <small style="font:700 22px var(--sans);color:var(--soft)">bodies</small></span><span id="ex2" style="color:var(--faint)">×</span><span id="e3">2 <small style="font:700 22px var(--sans);color:var(--soft)">endings</small></span><span id="ex3" style="color:var(--faint)">=</span><span id="e4" style="color:var(--accentText)"><span id="eN">0</span> <small style="font:700 22px var(--sans);color:var(--accentText)">videos</small></span>`
+  const cols = 6
+  $('grid').style.gridTemplateColumns = `repeat(${cols}, 1fr)`
+  const th = T ? 200 : 150
+  $('grid').innerHTML = Array.from({ length: 18 }, (_, i) => { const h = HUES[i % 6]; return `<div id="g${i}" style="position:relative;height:${th}px;border-radius:14px;overflow:hidden;background:linear-gradient(170deg,hsl(${h} 70% 86%),hsl(${(h + 30) % 360} 55% 66%))"><span style="position:absolute;left:6px;top:6px;background:#fff;border-radius:999px;padding:3px 7px;font:800 11px var(--sans)">V${i + 1}</span><span class="cap" style="position:absolute;left:8px;right:8px;bottom:22px;height:12px;border-radius:4px;background:rgba(28,25,23,.75)"></span><span class="br" style="position:absolute;left:0;top:34%;height:22%;width:100%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 14px,rgba(255,255,255,0) 14px 28px)"></span><span class="mu" style="position:absolute;right:6px;top:6px;font:800 15px var(--sans);color:#fff">♪</span></div>` }).join('')
+  $('checks').innerHTML = CHECKS.map((c, i) => `<div id="ck${i}" style="display:flex;align-items:center;gap:12px;font:600 20px/1.3 var(--sans)"><span style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--okSoft);color:var(--ok);display:grid;place-items:center;font:800 16px var(--sans)">✓</span>${c[0]}</div>`).join('')
+  $('tiles').innerHTML = TILES.map((t, i) => `<div class="card" id="tl${i}" style="position:relative;padding:30px;display:flex;flex-direction:column;justify-content:space-between"><span class="chip teal" style="align-self:flex-start">${t[2]}</span><div><div class="num" id="tn${i}" style="font:800 ${T ? 92 : 88}px/1 var(--display);letter-spacing:-.03em">0</div><div style="font:700 26px/1.2 var(--sans);color:var(--muted);margin-top:8px">${t[1]}</div></div></div>`).join('')
+}
+
+function render(t) {
+  const T = tall()
+  set($('b1'), .55, (T ? -260 : -200) + Math.sin(t / 9) * 80, (T ? 1100 : 300) + Math.cos(t / 11) * 60)
+  set($('b2'), .5, (T ? 500 : 1300) + Math.cos(t / 10) * 90, (T ? -200 : -300) + Math.sin(t / 8) * 70)
+  SCENES.forEach(([a, b], i) => {
+    const el = $('s' + (i + 1))
+    const fin = i === 0 ? 1 : eo(prog(t, a - .15, a + .35)), fout = i === SCENES.length - 1 ? 1 : 1 - eio(prog(t, b - .05, b + .3))
+    el.style.opacity = Math.min(fin, fout); el.style.visibility = fin * fout > 0.001 ? 'visible' : 'hidden'
+  })
+  for (const i of [2, 3, 4, 5, 6]) {
+    const s = SCENES[i - 1][0]; const c = document.querySelector(`#s${i} .copy`); const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
+    const bx = document.querySelector(`#s${i} .box`); const q = eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
+  }
+  $('mark').style.opacity = Math.min(eo(prog(t, v(4.6), v(5.2))), 1 - eo(prog(t, SCENES[6][0], SCENES[6][0] + .4)))
+
+  // 1
+  { const a = pop(t, .1, .5, 20); set($('p2eye'), a.o, 0, a.y); const b = pop(t, v(.7), .6, 30); set($('p2q'), b.o, 0, b.y)
+    const c = back(prog(t, v(3.25), v(3.8))); $('p2badge').style.opacity = clamp(prog(t, v(3.25), v(3.45))); $('p2badge').style.transform = `scale(${.6 + .4 * clamp(c, 0, 1.15)})` }
+  // 2
+  { const p = back(prog(t, v(5.6), v(6.1))); $('prod').style.opacity = clamp(prog(t, v(5.6), v(5.8))); $('prod').style.transform = `scale(${.6 + .4 * clamp(p, 0, 1.15)})`
+    SRCS.forEach((s, i) => { const q = pop(t, v(s[2]), .45, 20); set($('src' + i), q.o, 0, q.y) })
+    $('scriptsHead').style.opacity = clamp(prog(t, v(10.7), v(11.1)))
+    COLS.forEach((c, k) => c[1].forEach((_, j) => { const q = pop(t, v(c[3]) + j * .12, .4, 16); set($(`sc${k}_${j}`), q.o, 0, q.y) })) }
+  // 3
+  { PARTS.forEach((p, i) => { const at = v(16.2) + i * .32; const q = eo(prog(t, at, at + .3)); $('seg' + i).style.opacity = q })
+    PARTS.forEach((p, i) => { const at = v(19.0) + i * .14; const q = eo(prog(t, at, at + .45)); const e = $('clip' + p[0]); e.style.opacity = q; e.style.transform = `translateY(${(1 - q) * -60}px)` }) }
+  // 4
+  { [['e1', 23.04], ['ex1', 23.5], ['e2', 23.84], ['ex2', 24.3], ['e3', 24.72], ['ex3', 25.3], ['e4', 25.8]].forEach(([id, at]) => { const q = pop(t, v(at), .35, 14); set($(id), q.o, 0, q.y) })
+    $('eN').textContent = Math.round(18 * eo(prog(t, v(25.8), v(26.8))))
+    for (let i = 0; i < 18; i++) { const at = v(25.8) + i * .06; const q = back(prog(t, at, at + .35)); const g = $('g' + i); g.style.opacity = clamp(prog(t, at, at + .15)); g.style.transform = `scale(${.5 + .5 * clamp(q, 0, 1.1)})`
+      g.querySelector('.cap').style.opacity = clamp(prog(t, v(27.36) + i * .03, v(27.6) + i * .03)); g.querySelector('.br').style.opacity = clamp(prog(t, v(28.16) + i * .03, v(28.4) + i * .03)); g.querySelector('.mu').style.opacity = clamp(prog(t, v(30.0) + i * .03, v(30.2) + i * .03)) } }
+  // 5
+  { CHECKS.forEach((c, i) => { const q = pop(t, v(c[1]), .4, 14); set($('ck' + i), q.o, 0, q.y) })
+    const b = $('sendBtn'); const press = prog(t, v(34.6), v(34.95)); const done = t >= v(34.9)
+    b.style.transform = `scale(${press > 0 && press < 1 ? 1 - .06 * Math.sin(press * Math.PI) : 1})`
+    b.textContent = done ? '✓ Sent to Lumenly on TRYBE' : 'Send to Lumenly'; b.style.background = done ? '#15803D' : 'var(--accent)'
+    b.style.opacity = clamp(prog(t, v(33.3), v(33.6))) }
+  // 6
+  TILES.forEach((tl, i) => { const q = pop(t, v(tl[3]), .45, 24); set($('tl' + i), q.o, 0, q.y); $('tn' + i).textContent = Math.round(tl[0] * eo(prog(t, v(tl[3]), v(tl[3]) + .9))) })
+  // 7
+  { const s = SCENES[6][0]
+    const a = back(prog(t, s + .05, s + .6)); $('ctaBig').style.opacity = clamp(prog(t, s, s + .3)); $('ctaBig').style.transform = `scale(${.85 + .15 * clamp(a, 0, 1.1)})`
+    const p = pop(t, v(46.3), .45, 20); set($('ctaPrice'), p.o, 0, p.y)
+    const l = pop(t, v(47.85), .45, 20); set($('ctaLine'), l.o, 0, l.y)
+    const c = back(prog(t, v(48.4), v(48.95))); $('ctaBtn').style.opacity = clamp(prog(t, v(48.4), v(48.6))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})`
+    const d = pop(t, v(49.2), .6, 16); set($('ctaList'), d.o, 0, d.y) }
+  // captions
+  const vt = t - OFF
+  const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)
+  const sub = $('sub'); sub.textContent = cur ? cur[2] : ''; sub.style.visibility = cur ? 'visible' : 'hidden'
+}
+
+window.setup = (shape) => { document.getElementById('stage').className = shape; build(); render(0) }
+window.render = render
+window.END = END
+</script>
+</body></html>

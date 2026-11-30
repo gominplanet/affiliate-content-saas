@@ -163,6 +163,24 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               <source src={`${TOUR}-tall.mp4`} type="video/mp4" />
             </video>
           </div>
+          {/* PART 2, THE PAID PLAN (Seb, 2026-11-30: "a part 2 ... where we
+              talk about the paid version"): the Video Builder, the allowances
+              and the price. Only where the plan card shows: on sale, or the
+              team's preview. */}
+          {showPlan && (
+            <div className="mt-14">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold uppercase tracking-[0.14em] text-white" style={{ background: C.grad }}>Part 2</span>
+              <h3 className="text-[26px] sm:text-[34px] font-extrabold tracking-[-0.03em] leading-[1.08] mt-4" style={{ ...DISPLAY, color: C.text }}>{TRYBE_PLAN_NAME}: MVP makes the videos too</h3>
+              <div className="mt-7 mx-auto max-w-[380px] sm:max-w-none rounded-3xl overflow-hidden" style={{ boxShadow: C.cardShadow, border: `1px solid ${C.border}`, background: C.card }}>
+                <video className="hidden sm:block w-full h-auto" controls playsInline preload="none" poster={`${TOUR}-part2-wide.jpg`} width={1920} height={1080} aria-label={`${TRYBE_PLAN_NAME}, part 2 of the tour`}>
+                  <source src={`${TOUR}-part2-wide.mp4`} type="video/mp4" />
+                </video>
+                <video className="sm:hidden w-full h-auto" controls playsInline preload="none" poster={`${TOUR}-part2-tall.jpg`} width={1080} height={1920} aria-label={`${TRYBE_PLAN_NAME}, part 2 of the tour`}>
+                  <source src={`${TOUR}-part2-tall.mp4`} type="video/mp4" />
+                </video>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
