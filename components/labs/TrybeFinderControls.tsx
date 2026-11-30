@@ -900,6 +900,10 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   onHideCats?: (c: string[]) => void
 }) {
   const [allNiches, setAllNiches] = useState(false)
+  const preset = presetOf(filters, sort)
+  const isOn = (n: string) => niches.some((o) => o.toLowerCase() === n.toLowerCase())
+  const box = 'w-4 h-4 shrink-0 accent-[var(--accent)] cursor-pointer'
+  const rowCls = 'flex items-center gap-2 py-[5px] text-[13.5px] leading-tight cursor-pointer rounded-md hover:bg-[color:var(--surface-2)] -mx-1.5 px-1.5'
   // PAID BY ANY OF THESE (Oink's "Paid only by"): as many kinds as you tick.
   const paySet = new Set(pay === pays[0]?.id ? [] : pay.split(','))
   const payTicks = (
@@ -916,10 +920,6 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
       })}
     </div>
   )
-  const preset = presetOf(filters, sort)
-  const isOn = (n: string) => niches.some((o) => o.toLowerCase() === n.toLowerCase())
-  const box = 'w-4 h-4 shrink-0 accent-[var(--accent)] cursor-pointer'
-  const rowCls = 'flex items-center gap-2 py-[5px] text-[13.5px] leading-tight cursor-pointer rounded-md hover:bg-[color:var(--surface-2)] -mx-1.5 px-1.5'
   const tick = (k: ToggleKey, title?: string) => (
     <label key={k} className={rowCls} title={title}>
       <input type="checkbox" className={box} checked={!!filters[k]} onChange={() => onFilters({ ...filters, [k]: !filters[k] })} />
