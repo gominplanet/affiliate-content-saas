@@ -82,6 +82,6 @@ async function main() {
   check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))
 
   if (failures.length) { console.error(`trybe plan: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-  console.log('trybe plan: $24 or $240, TRYBE opened further and nothing else, never a tier, Pro in place, not sold until it opens')
+  console.log('trybe plan: $24 or $240, TRYBE opened further and nothing else, never a tier, Pro in place, on sale')
 }
 void main()
