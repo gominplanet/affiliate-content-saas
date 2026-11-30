@@ -21,6 +21,9 @@ import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
+import TopStrip from '@/components/trybe/TopStrip'
+import { readTopStrip } from '@/lib/trybe-strip-server'
+import { stripDay } from '@/lib/trybe-strip'
 import NextImage from 'next/image'
 import {
   Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet,
@@ -105,6 +108,8 @@ const PRO_ADDS = [
 export default async function TrybeFreePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams
   const showPlan = TRYBE_PLAN_LIVE || sp.preview === 'mvp'
+  // THE TOP 100 STRIP (lib/trybe-strip): numbers only, never a name.
+  const strip = await readTopStrip()
   return (
     <div style={{ backgroundColor: C.bg, color: C.text }} className="min-h-screen antialiased font-[family-name:var(--font-sans)]">
       <Nav />
@@ -136,6 +141,8 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </header>
+
+      <TopStrip items={strip.items} day={stripDay(strip.date)} />
 
       {/* What you get, free */}
       <section id="whats-free" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ backgroundColor: C.band, borderTop: `1px solid ${C.borderSoft}`, borderBottom: `1px solid ${C.borderSoft}` }}>
