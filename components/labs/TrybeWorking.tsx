@@ -28,6 +28,7 @@ import { topCreators } from '@/lib/trybe-creators'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
+import TrybeTemplates from '@/components/labs/TrybeTemplates'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
@@ -158,6 +159,8 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
   return (
     <div className="space-y-7">
+      {/* WHY THE TOP 100 WINS: the templates every script writer uses (lib/trybe-templates). */}
+      <TrybeTemplates />
       {playing && <ExamplePlayer entry={playing} isAdmin={isAdmin} onClose={() => setPlaying(null)} />}
       <div className="flex flex-wrap items-center gap-2">
         <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">

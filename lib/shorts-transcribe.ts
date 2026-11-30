@@ -41,7 +41,17 @@ export async function transcribeToCues(mediaUrl: string, opts: { prompt?: string
   return transcribeOnce(mediaUrl, '')
 }
 
-async function transcribeOnce(mediaUrl: string, prompt: string): Promise<TranscriptCue[]> {
+/** The same listen, but a failure THROWS instead of reading as silence
+ *  (2026-11-30): a Top 100 video whose listen fell over was saved as "MVP
+ *  heard no words in it" and never heard again. [] here means Whisper really
+ *  heard nothing. */
+export async function transcribeToCuesStrict(mediaUrl: string): Promise<TranscriptCue[]> {
+  if (!mediaUrl) return []
+  if (!process.env.FAL_KEY) throw new Error('transcription is not set up (no fal key)')
+  return transcribeOnce(mediaUrl, '', true)
+}
+
+async function transcribeOnce(mediaUrl: string, prompt: string, strict = false): Promise<TranscriptCue[]> {
   try {
     const result = await fal.subscribe(WHISPER_MODEL, {
       input: {
@@ -78,7 +88,8 @@ async function transcribeOnce(mediaUrl: string, prompt: string): Promise<Transcr
       cues.push({ start, end, text })
     }
     return cues.sort((a, b) => a.start - b.start)
-  } catch {
+  } catch (e) {
+    if (strict) throw e instanceof Error ? e : new Error('the transcription did not finish')
     return []
   }
 }

@@ -11,7 +11,7 @@
 //
 // Server only.
 
-import { transcribeToCues } from '@/lib/shorts-transcribe'
+import { transcribeToCuesStrict } from '@/lib/shorts-transcribe'
 import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
 import { cleanScript } from '@/lib/trybe-scripts'
 
@@ -21,7 +21,7 @@ export const LISTEN_FEATURE = 'trybe_top100_listen'
 export const LISTEN_MODEL = 'fal-ai/whisper'
 
 export type HearResult =
-  | { heard: 1 }
+  | { heard: 1; partial?: boolean }
   | { heard: 0; already: true }
   | { heard: 0; why: string }
   | { heard: 0; error: string }
@@ -51,7 +51,7 @@ export async function listensToday(sb: Db): Promise<number> {
   } catch { return Number.POSITIVE_INFINITY }
 }
 
-export async function hearTopVideo(sb: Db, row: { submission_id: string; video_url: string | null; state: string }): Promise<HearResult> {
+export async function hearTopVideo(sb: Db, row: { submission_id: string; video_url: string | null; state: string; seconds?: number | null }): Promise<HearResult> {
   const now = new Date().toISOString()
   const id = row.submission_id
   if (row.state === 'ready') return { heard: 0, already: true }
@@ -63,16 +63,20 @@ export async function hearTopVideo(sb: Db, row: { submission_id: string; video_u
   try {
     await assertPublicHttpUrl(url)
     await countListen(sb)
-    const cues = await transcribeToCues(url)
+    const cues = await transcribeToCuesStrict(url)
     const cleaned = cleanScript(cues.map((c) => c.text).join(' '))
     if (!cleaned.ok) {
       await sb.from('trybe_top_scripts').update({ state: 'none', source: 'none', detail: `MVP listened to it and heard ${cleaned.why}.`, updated_at: now }).eq('submission_id', id)
       return { heard: 0, why: cleaned.why }
     }
+    // A PREVIEW, SAID AS ONE: TRYBE's link can be a clip of the first seconds
+    // (lib/trybe-working). The words are kept, and the winning templates
+    // leave such a script out (lib/trybe-templates).
+    const partial = heardOnlyPart(cues, row.seconds)
     await sb.from('trybe_top_scripts').update({
-      script: cleaned.script, hook: cleaned.hook, source: 'transcribed', state: 'ready', detail: null, updated_at: now,
+      script: cleaned.script, hook: cleaned.hook, source: 'transcribed', state: 'ready', detail: partial, updated_at: now,
     }).eq('submission_id', id)
-    return { heard: 1 }
+    return { heard: 1, ...(partial ? { partial: true } : {}) }
   } catch (e) {
     const why = e instanceof Error ? e.message : 'the transcription did not finish'
     // LEFT WAITING, NOT MARKED DONE. A transcription that fell over is not
@@ -80,4 +84,13 @@ export async function hearTopVideo(sb: Db, row: { submission_id: string; video_u
     await sb.from('trybe_top_scripts').update({ detail: `MVP could not listen to it: ${why}`.slice(0, 400), updated_at: now }).eq('submission_id', id)
     return { heard: 0, error: why }
   }
+}
+
+/** "MVP heard only the first 9 of 41 seconds..." when the words stop well
+ *  before the video does (TRYBE gave a preview), else null. Pure. */
+export function heardOnlyPart(cues: Array<{ end: number }>, seconds: number | null | undefined): string | null {
+  const len = Number(seconds) || 0
+  if (len < 20 || !cues.length) return null
+  const last = Math.max(...cues.map((c) => Number(c.end) || 0))
+  return last < len * 0.6 ? `MVP heard only the first ${Math.round(last)} of ${Math.round(len)} seconds: TRYBE gave a preview of this one.` : null
 }

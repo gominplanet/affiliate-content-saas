@@ -60,7 +60,7 @@ check('a count it cannot read stops it rather than letting it spend', /if \(erro
 check('it listens only to fresh files, best placed first, and never retries a failure on its own',
   /\.gte\('updated_at', new Date\(Date\.now\(\) - FRESH_MS\)/.test(CRON) && /order\('best_rank', \{ ascending: true/.test(CRON)
     && /!\/\^MVP could not listen to it\/\.test/.test(CRON))
-check('a listen is counted before it is paid for', HEAR.indexOf('await countListen(sb)') < HEAR.indexOf('await transcribeToCues(url)'))
+check('a listen is counted before it is paid for', HEAR.indexOf('await countListen(sb)') > 0 && HEAR.indexOf('await countListen(sb)') < HEAR.indexOf('await transcribeToCuesStrict(url)'))
 check('a video that already has words is never paid for again', /row\.state === 'ready'[\s\S]{0,80}already: true/.test(HEAR))
 check('a video with no file is written off with a reason, not queued for ever', /state: 'none', detail: 'TRYBE gave no video file for this one\.'/.test(HEAR))
 {
@@ -126,7 +126,7 @@ check('a worse day never demotes a video', bestRank(71, 3) === 3 && bestRank(3, 
 check('the video plan reads the Top 100 words and picks examples for the brand',
   /\.from\('trybe_top_scripts'\)\.select\('brand_id,brand_name,best_rank,category,script,state(?:,video_url)?'\)\.eq\('state', 'ready'\)/.test(R)
     && /pickExamples\(/.test(R) && /\$\{examplesText \? `\\n\\n\$\{examplesText\}` : ''\}/.test(R))
-check('and says how many it used, on both answers', (R.match(/fromTop100: examples\.length, fromRanked: examples\.filter\(\(x\) => x\.best_rank != null\)\.length/g) || []).length === 2)
+check('and says how many it used, on both answers', (R.match(/fromTop100: examples\.length, (fromTemplates, templatesOffered: templatesRead\?\.templates\.length \?\? 0, )?fromRanked: examples\.filter\(\(x\) => x\.best_rank != null\)\.length/g) || []).length === 2)
 check('the page says it on the plan, Top 100 ads apart from brand page videos', /winning ad\$\{ranked === 1 \? '' : 's'\} from TRYBE’s Top 100/.test(V) && /top video\$\{fromPages === 1 \? '' : 's'\} from brands’ own TRYBE pages/.test(V))
 check('a video from a brand page is never called a Top 100 ad', /'a top video on its brand’s TRYBE page'/.test(read('lib/trybe-scripts.ts')))
 {

@@ -33,6 +33,7 @@ import {
   PRODUCT_SCRIPT_SYSTEM, linkKind, storeOf, factsBlock, cleanReviews, reviewsBlock, reviewCorpus,
   parseProductScripts, tiktokReviewsFrom, type ProductFacts, type ReadReport,
 } from '@/lib/product-scripts'
+import { readTemplates, templatesBlock, onTemplates, type TemplatesRead } from '@/lib/trybe-templates'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -138,6 +139,11 @@ export async function POST(req: NextRequest) {
   } catch { examples = []; hooks = [] }
   const examplesText = examplesBlock(examples, '')
   const hooksText = hooksBlock(hooks, '', 8)
+  // WINNING TEMPLATES (lib/trybe-templates; Seb, 2026-11-30): a few of the
+  // scripts written on the skeletons the Top 100 shares, named in "frame".
+  let templatesRead: TemplatesRead | null = null
+  try { const { data: tv } = await admin.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle(); templatesRead = readTemplates(tv?.value ?? null) } catch { templatesRead = null }
+  const templatesText = templatesBlock(templatesRead, { need: 3, what: 'videos', field: 'frame' })
 
   const text = [
     `PRODUCT:\n${factsBlock(facts)}`,
@@ -146,6 +152,7 @@ export async function POST(req: NextRequest) {
     notes ? `CREATOR NOTES (what the creator wants worked in):\n${notes}` : '',
     examplesText,
     hooksText,
+    templatesText,
   ].filter(Boolean).join('\n\n')
 
   try {
@@ -164,6 +171,7 @@ export async function POST(req: NextRequest) {
     const out = (msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join('')
     const scripts = parseProductScripts(out, reviewCorpus(reviews))
     if (!scripts) return NextResponse.json({ error: 'The scripts came back in a shape MVP could not read. Try again.' }, { status: 502 })
+    const fromTemplates = onTemplates(scripts.videos as unknown as Array<Record<string, unknown>>, templatesRead, 'frame')
     // BUILT ON A WINNER: the named top video, checked against those given.
     scripts.videos = linkInspired(scripts.videos, examples, 0)
     const reviewsWhy = typeof body.reviewsWhy === 'string' && ['no-scout', 'old-scout', 'scout-failed', 'none-shown'].includes(body.reviewsWhy) ? body.reviewsWhy as ReadReport['reviewsWhy'] : null
@@ -173,7 +181,7 @@ export async function POST(req: NextRequest) {
       reviews: reviews.onPage.length, critical: reviews.critical.length, customersSay: !!reviews.customersSay,
       reviewsWhy: link.kind === 'amazon' && !reviews.onPage.length && !reviews.critical.length ? (reviewsWhy || 'scout-failed') : null,
       criticalWhy: reviews.criticalWhy ?? null,
-      screenshot: !!img, examples: examples.length, hooks: hooks.length, builtOn: scripts.videos.filter((v) => v.inspired).length,
+      screenshot: !!img, examples: examples.length, hooks: hooks.length, builtOn: scripts.videos.filter((v) => v.inspired).length, fromTemplates,
     }
     return NextResponse.json({ ok: true, scripts, read, store: facts.store })
   } catch (e) {

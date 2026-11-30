@@ -45,6 +45,8 @@ import { activeKeys, activeRows, activeBy, rankActive, categoryCounts, latestTie
 import { GALLERY_KEY, readCardsBody, readAdCard, mergeGallery, type Gallery, type MetaAd, brandsWithAds, GALLERY_MAX, ownAd, HOOKS_KEY, withHooks, type AdHooks, brandAdsForPlan, brandAdsBlock, type PlanAd, competitorAdsForPlan, competitorAdsBlock } from '@/lib/trybe-adsgallery'
 import { hearMetaAds } from '@/lib/meta-ad-hear'
 import { transcriptionConfigured } from '@/lib/shorts-transcribe'
+import { hearTopVideo, listensToday } from '@/lib/trybe-top-hear'
+import { templatesSystem, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, TEMPLATES_READ_MAX, TEMPLATES_MIN_SCRIPTS, type TemplateSource, type TemplatesRead } from '@/lib/trybe-templates'
 import {
   cleanScript, toTranscribe, coverageWords, openingOf, bestRank, whyNoWords, noWordsSentence, pickExamples, examplesBlock, type TopScript,
 } from '@/lib/trybe-scripts'
@@ -96,6 +98,14 @@ export const maxDuration = 300
 const MODEL = 'claude-sonnet-4-6'
 // Judging fit is a short yes or no per brand: the small model, a few at a time.
 const FIT_MODEL = 'claude-haiku-4-5-20251001'
+/** Reads the whole Top 100 for its winning templates once a day: the strongest model, cents a day. */
+const TEMPLATE_MODEL = 'claude-opus-5-5'
+/** EVERY TOP 100 VIDEO HEARD (Seb, 2026-11-30): listens on the team's Refresh
+ *  everything, a few at a time, each video once. The day's cap counts the
+ *  two-hourly job's listens too (lib/trybe-top-hear listensToday). */
+const TOP_LISTEN_DAILY = 160
+const TOP_LISTEN_PER_CALL = 8
+const TOP_LISTEN_AT_ONCE = 4
 /** My top 100 reads the creator's work with the strongest model, once a press. */
 const TOP100_MODEL = 'claude-opus-5-5'
 const RESEARCH_TTL_MS = 14 * 24 * 3600_000
@@ -612,6 +622,14 @@ async function topBoardShared(admin: Db): Promise<TopBoardOut | { error: string 
 }
 
 /** The hooks winning on TRYBE, as last kept (lib/trybe-hooks). */
+/** Today's winning templates (lib/trybe-templates), or null when none are fresh. */
+async function readTemplatesMeta(admin: Db): Promise<TemplatesRead | null> {
+  try {
+    const { data } = await admin.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle()
+    return readTemplates(data?.value ?? null)
+  } catch { return null }
+}
+
 async function readTopHookList(admin: Db): Promise<{ at: string; hooks: TopHook[] } | null> {
   const { data } = await admin.from('trybe_directory_meta').select('value').eq('key', 'top100_hooks').maybeSingle()
   const v = data?.value as { at?: string; hooks?: TopHook[] } | null
@@ -1795,6 +1813,10 @@ export async function POST(request: Request) {
       examples = pickExamples([...(mine ?? []), ...(ex ?? [])] as Array<Pick<TopScript, 'brand_id' | 'brand_name' | 'best_rank' | 'category' | 'script' | 'state' | 'video_url'>>, { id: lookupId || null, name: String(row.name || ''), categories: Array.isArray(row.categories) ? row.categories as string[] : [] }, 6)
     } catch { examples = [] }
     const examplesText = examplesBlock(examples, String(row.name || ''))
+    // WINNING TEMPLATES (Seb, 2026-11-30: "have MVP create at least a few
+    // iterations of these"): at least 3 of the 10 written on them, named in "frame".
+    const templatesRead = await readTemplatesMeta(admin)
+    const templatesText = templatesBlock(templatesRead, { need: 3, what: 'videos', field: 'frame' })
     // THE BRAND'S OWN META ADS (Seb, 2026-11-06: "let's really use all the
     // information that we have now"): the ads it keeps paying for, longest
     // running first, with what MVP heard each video say; and the products it
@@ -1871,7 +1893,7 @@ export async function POST(request: Request) {
     try {
       const userContent = [
           ...(shot ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: `image/${shot[1]}` as 'image/jpeg' | 'image/png' | 'image/webp', data: shot[2] } }] : []),
-          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE):\n${briefText}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
+          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE):\n${briefText}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${templatesText ? `\n\n${templatesText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
       ]
       const msg = await createAnthropicClient().messages.create({
         // Room for ten scripts, their B-roll (2026-10-22) and why each hook
@@ -1883,6 +1905,8 @@ export async function POST(request: Request) {
       try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_video_plan', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       const answer = (msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')
       const parsed = parseVideoPlan(answer, reviewCorpus(buyerReviews))
+      // How many videos stand on this week's winning templates, said in the answer.
+      const fromTemplates = onTemplates((parsed?.videos || []) as unknown as Array<Record<string, unknown>>, templatesRead, 'frame')
       if (!parsed) return NextResponse.json({ error: 'The plan came back in a shape MVP could not read. Try again.' }, { status: 502 })
       // EVERY VIDEO FOLLOWS THE CONTEXT: each one checked (the names it must
       // use, where it is filmed), and the ones that missed rewritten once. What
@@ -1929,7 +1953,7 @@ export async function POST(request: Request) {
           if (smUp) kept = false
         } catch { kept = false }
         const ideaId = await keepIdea({ ...plan, onSale, products: products.slice(0, 15) })
-        return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: kept || !!ideaId, ideaId, onList: true, fromWinners: winners.length, fromTop100: examples.length, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
+        return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: kept || !!ideaId, ideaId, onList: true, fromWinners: winners.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
       }
       // KEPT FOR EVERY BRAND (migration 429): a brand joined on TRYBE directly
       // has no row on the MVP list, and its ideas used to be lost.
@@ -1943,7 +1967,7 @@ export async function POST(request: Request) {
           if (upErr) saved = false
         } catch { saved = false }
       }
-      return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: saved || ideasKept, ideaId, onList: !!own || ideasKept, fromWinners: winners.length, fromTop100: examples.length, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
+      return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: saved || ideasKept, ideaId, onList: !!own || ideasKept, fromWinners: winners.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? `MVP could not plan the videos: ${e.message}` : 'MVP could not plan the videos.' }, { status: 502 })
     }
@@ -3940,6 +3964,79 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       none: rows.filter((r) => r.state === 'none').length,
       waiting: rows.filter((r) => r.state === 'waiting').length,
     })
+  }
+
+  // EVERY TOP 100 VIDEO HEARD (Seb, 2026-11-30: "load every top 100 video
+  // every day when I click on refresh everything ... listen to every video,
+  // transcribe all the scripts"). MVP's server listens to the Top 100 videos
+  // it has no words for, best placed first, a few at a time; the page asks
+  // again until none are left. Each is heard once (its words never change);
+  // one whose listen just fell over waits half an hour before it is tried again.
+  if (action === 'top100_listen') {
+    if (tier !== 'admin') return NextResponse.json({ error: 'Listening to the Top 100 is for the MVP team.' }, { status: 403 })
+    if (!transcriptionConfigured()) return NextResponse.json({ error: 'Listening is not set up on this server (no fal key).' }, { status: 503 })
+    const since = new Date(Date.now() - 2 * 86_400_000).toISOString()
+    const waitingQ = () => admin.from('trybe_top_scripts').select('submission_id', { count: 'exact', head: true }).eq('state', 'waiting').not('best_rank', 'is', null).ilike('video_url', 'https://%').gte('updated_at', since)
+    const done = await listensToday(admin)
+    const room = Math.min(TOP_LISTEN_PER_CALL, TOP_LISTEN_DAILY - done)
+    if (room <= 0) {
+      const { count } = await waitingQ()
+      return NextResponse.json({ ok: true, tried: 0, heard: 0, nothing: 0, failed: 0, partial: 0, left: count ?? null,
+        capped: Number.isFinite(done) ? `The day's ${TOP_LISTEN_DAILY} listens are done; the rest are heard tomorrow.` : 'MVP could not read today\u2019s count of listens, so it listened to none.' })
+    }
+    const { data: rows, error } = await admin.from('trybe_top_scripts').select('submission_id, video_url, state, seconds, detail, updated_at')
+      .eq('state', 'waiting').not('best_rank', 'is', null).ilike('video_url', 'https://%').gte('updated_at', since)
+      .order('best_rank', { ascending: true }).limit(room * 4)
+    if (error) return NextResponse.json({ error: /does not exist|schema cache/i.test(error.message) ? 'The Top 100 scripts table is not set up yet (migration 442).' : error.message }, { status: 500 })
+    const justFailed = (r: { detail: string | null; updated_at: string }) => /^MVP could not listen to it/.test(r.detail || '') && Date.now() - Date.parse(r.updated_at) < 30 * 60_000
+    const list = ((rows || []) as Array<{ submission_id: string; video_url: string | null; state: string; seconds: number | null; detail: string | null; updated_at: string }>).filter((r) => !justFailed(r)).slice(0, room)
+    let heard = 0, nothing = 0, failed = 0, partial = 0
+    const reasons: string[] = []
+    for (let i = 0; i < list.length; i += TOP_LISTEN_AT_ONCE) {
+      const outs = await Promise.all(list.slice(i, i + TOP_LISTEN_AT_ONCE).map((r) => hearTopVideo(admin, r).catch((e) => ({ heard: 0 as const, error: e instanceof Error ? e.message : 'no answer' }))))
+      for (const o of outs) {
+        if (o.heard === 1) { heard++; if ('partial' in o && o.partial) partial++ }
+        else if ('error' in o) { failed++; reasons.push(String(o.error).slice(0, 120)) }
+        else nothing++
+      }
+    }
+    const { count } = await waitingQ()
+    return NextResponse.json({ ok: true, tried: list.length, heard, nothing, failed, partial, left: count ?? null, ...(reasons.length ? { reasons: reasons.slice(0, 3) } : {}) })
+  }
+
+  // WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 video MVP has
+  // the whole words of, read together, and the skeletons they share written
+  // up as winning templates, kept for every script writer. The team's.
+  if (action === 'top100_templates') {
+    if (tier !== 'admin') return NextResponse.json({ error: 'Working out the winning templates is for the MVP team.' }, { status: 403 })
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
+    const { data, error } = await admin.from('trybe_top_scripts').select('submission_id, brand_name, category, best_rank, seconds, script, detail')
+      .eq('state', 'ready').not('best_rank', 'is', null).gte('updated_at', since).order('best_rank', { ascending: true }).limit(TEMPLATES_READ_MAX * 2)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const rows = ((data || []) as Array<TemplateSource & { detail: string | null }>)
+      .filter((r) => typeof r.script === 'string' && r.script.trim().length >= 60 && !/^MVP heard only/.test(r.detail || ''))
+      .slice(0, TEMPLATES_READ_MAX)
+    if (rows.length < TEMPLATES_MIN_SCRIPTS) return NextResponse.json({ error: `Only ${rows.length} of the Top 100 videos seen in the last 3 days have their whole words in. MVP needs ${TEMPLATES_MIN_SCRIPTS} to see a pattern: listen to more first.`, scripts: rows.length }, { status: 422 })
+    try {
+      const msg = await createAnthropicClient().messages.create({ model: TEMPLATE_MODEL, max_tokens: 6000, system: templatesSystem(), messages: [{ role: 'user', content: templatesInput(rows) }] })
+      try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_top100_templates', model: TEMPLATE_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
+      const read = parseTemplates((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), rows)
+      if (!read) return NextResponse.json({ error: 'MVP read the Top 100 but could not make out any templates. Try again.' }, { status: 502 })
+      const now = new Date().toISOString()
+      await admin.from('trybe_directory_meta').upsert({ key: 'top100_templates', value: read, updated_at: now })
+      // One copy a day, to see what changes.
+      await admin.from('trybe_directory_meta').upsert({ key: `top100_templates:${now.slice(0, 10)}`, value: read, updated_at: now })
+      return NextResponse.json({ ok: true, scripts: read.scripts, templates: read.templates.length, names: read.templates.map((t) => t.name) })
+    } catch (e) {
+      return NextResponse.json({ error: `MVP could not read the Top 100: ${e instanceof Error ? e.message.slice(0, 160) : 'no answer'}` }, { status: 502 })
+    }
+  }
+
+  // Today's winning templates, for the screens that show them.
+  if (action === 'top100_templates_read') {
+    const { data } = await admin.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle()
+    const v = data?.value as TemplatesRead | null
+    return NextResponse.json({ templates: v && Array.isArray(v.templates) ? v : null, fresh: !!readTemplates(v ?? null) })
   }
 
   if (action === 'top_scripts_seen') {

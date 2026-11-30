@@ -19,6 +19,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { readTemplates, templatesBlock, type TemplatesRead } from '@/lib/trybe-templates'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
@@ -449,8 +450,13 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (spend) return spend
     const system = scriptsSystem({ type, ...counts, bannedRule: BANNED_RULE })
     const brandName = project.brand_name || row.brand_name || 'the brand'
+    // WINNING TEMPLATES (lib/trybe-templates; Seb, 2026-11-30: "a few
+    // iterations of these"): up to 3 bodies on the Top 100's skeletons.
+    let templatesRead: TemplatesRead | null = null
+    try { const { data: tv } = await db.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle(); templatesRead = readTemplates(tv?.value ?? null) } catch { templatesRead = null }
+    const templates = templatesBlock(templatesRead, { need: Math.min(3, counts.bodies), what: 'bodies', field: 'template' })
     const ask = async (fix?: string[]) => {
-      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, fix }) }] }, { signal: AbortSignal.timeout(170_000) })
+      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix }) }] }, { signal: AbortSignal.timeout(170_000) })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_scripts', model: SCRIPT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       return parseScripts((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), type)
     }

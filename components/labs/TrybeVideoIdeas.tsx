@@ -12,6 +12,7 @@
 // or failed read says which it is.
 
 import TrybeTopHooks from '@/components/labs/TrybeTopHooks'
+import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybeBrandDocs from '@/components/labs/TrybeBrandDocs'
 import TrybeFilmIt, { type FilmScript } from '@/components/labs/TrybeFilmIt'
 import WhyThisHook from '@/components/labs/WhyThisHook'
@@ -363,7 +364,10 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       const rivals = Number(d.fromCompetitors) || 0
       const fromRivals = rivals ? `Studied ${rivals} competing brand${rivals === 1 ? '' : 's'}' longest running Meta ads in its category.` : ''
       const fromListing = d.fromAmazonListing ? 'Read its Amazon listing.' : ''
-      const from = [briefSaid, fromWin, fromTop, fromMeta, fromRivals, fromTrybe, fromListing].filter(Boolean).join(' ')
+      // THE WINNING TEMPLATES (lib/trybe-templates), said the same way: how many stand on one.
+      const tpl = Number(d.fromTemplates) || 0
+      const fromTpl = tpl ? `${tpl} written on this week\u2019s winning Top 100 templates.` : Number(d.templatesOffered) ? 'None named a winning Top 100 template this time.' : ''
+      const from = [briefSaid, fromWin, fromTop, fromTpl, fromMeta, fromRivals, fromTrybe, fromListing].filter(Boolean).join(' ')
       // A plan that did not save says so: every brand's plans are kept now
       // (migration 429), so "not on your list" was never the reason.
       if (!d.saved) setPlanNote({ tone: 'warn', text: `${from ? `${from} ` : ''}These scripts are shown but could not be saved, so they will be gone next visit. Copy or print what you want to keep.` })
@@ -445,6 +449,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       </div>
 
       <TrybeTopHooks />
+      <TrybeTemplates />
 
       {winOpen && (
         <div className="mt-2 rounded-lg border px-3 py-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>

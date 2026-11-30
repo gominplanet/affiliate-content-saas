@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   if (room <= 0) return NextResponse.json({ ok: true, heard: 0, why: Number.isFinite(done) ? `The daily ${DAILY_CAP} are done.` : 'MVP could not read today’s count, so it listened to none.' })
 
   const { data, error } = await sb.from('trybe_top_scripts')
-    .select('submission_id, video_url, state, detail, best_rank')
+    .select('submission_id, video_url, state, detail, best_rank, seconds')
     .eq('state', 'waiting').ilike('video_url', 'https://%')
     .gte('updated_at', new Date(Date.now() - FRESH_MS).toISOString())
     .order('best_rank', { ascending: true, nullsFirst: false })
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
     // Before migration 442 there is nothing to listen to: said, not thrown.
     return NextResponse.json({ ok: false, error: error.message }, { status: /does not exist|schema cache/i.test(error.message) ? 200 : 500 })
   }
-  const rows = ((data || []) as Array<{ submission_id: string; video_url: string | null; state: string; detail: string | null }>)
+  const rows = ((data || []) as Array<{ submission_id: string; video_url: string | null; state: string; detail: string | null; seconds: number | null }>)
     .filter((r) => !/^MVP could not listen to it/.test(r.detail || ''))
     .slice(0, room)
 

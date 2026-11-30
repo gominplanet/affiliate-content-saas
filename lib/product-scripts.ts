@@ -264,6 +264,8 @@ export interface ReadReport {
   hooks: number
   /** How many videos are built on a named top TRYBE video. */
   builtOn?: number
+  /** How many scripts stand on the Top 100 winning templates (lib/trybe-templates). */
+  fromTemplates?: number
 }
 
 export function readWords(r: ReadReport, scoutMin: string): string {

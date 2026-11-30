@@ -476,7 +476,7 @@ const TILES: Tile[] = [
 ]
 
 /** A step of the daily refresh, and how it went. */
-interface DailyStep { id: 'trybe' | 'list' | 'top100' | 'products' | 'sites' | 'meta'; label: string; state: 'waiting' | 'running' | 'done' | 'warn' | 'failed' | 'skipped'; text: string }
+interface DailyStep { id: 'trybe' | 'list' | 'top100' | 'listen' | 'templates' | 'products' | 'sites' | 'meta'; label: string; state: 'waiting' | 'running' | 'done' | 'warn' | 'failed' | 'skipped'; text: string }
 /** The daily refresh counts Meta ads for every brand, this many at a time
  *  (about 10 seconds a brand), asking the server for the next ones between. */
 const DAILY_META_CHUNK = 200
@@ -1885,6 +1885,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     const steps: DailyStep[] = [
       { id: 'trybe', label: 'TRYBE ready', state: 'waiting', text: '' },
       { id: 'top100', label: 'TRYBE\u2019s Top 100', state: 'waiting', text: '' },
+      { id: 'listen', label: 'Every Top 100 video heard', state: 'waiting', text: '' },
+      { id: 'templates', label: 'Why the Top 100 wins', state: 'waiting', text: '' },
       { id: 'list', label: 'TRYBE\u2019s brand list', state: 'waiting', text: '' },
       { id: 'products', label: 'Products on TRYBE', state: 'waiting', text: '' },
       { id: 'sites', label: 'Websites, how known, TikTok, pay lines', state: 'waiting', text: '' },
@@ -1912,7 +1914,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       // Meta's Ad Library) do not need TRYBE, so they still run.
       if (!ready.ok) step('trybe', 'failed', ready.text)
       else step('trybe', 'done', ready.text)
-      if (dailyStop.current) { stopRest(['top100', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
+      if (dailyStop.current) { stopRest(['top100', 'listen', 'templates', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
       // RESUMED, NOT REDONE (Seb, 2026-10-21: "if I stop it, can it resume
       // where it was the next time I run it again?"): the Top 100 and the
       // list are skipped when read in the last 12 hours, and Meta ads pick up
@@ -1932,6 +1934,41 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         step('top100', 'running', 'Reading TRYBE\u2019s Top 100 per brand...')
         const t = await readTop100(false, true)
         step('top100', !t || !c.ok ? (t ? 'warn' : 'failed') : t.tone === 'ok' && c.report.tone === 'ok' ? 'done' : t.tone === 'bad' ? 'failed' : 'warn', `${t?.text || 'SCOUT cannot read TRYBE\u2019s Top 100 here (update SCOUT).'} ${filedWords}`)
+      }
+      // 1b. EVERY TOP 100 VIDEO HEARD (Seb, 2026-11-30: "listen to every
+      // video, listen to all the script, transcribe all the scripts"): MVP's
+      // server listens to each Top 100 video it has no words for, a few at a
+      // time, until none are left or Stop. TRYBE is not needed for it: the
+      // videos were filed above (or on an earlier day).
+      if (dailyStop.current) { stopRest(['listen', 'templates', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
+      {
+        step('listen', 'running', 'Listening to the Top 100 videos MVP has no words for yet...')
+        let heard = 0, nothing = 0, failed = 0, partial = 0, left: number | null = null, why = ''
+        for (let round = 0; round < 40 && !dailyStop.current; round++) {
+          const r = await api({ action: 'top100_listen' }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
+          if (r.error) { why = String(r.error); break }
+          heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0
+          left = typeof r.left === 'number' ? r.left : left
+          if (r.capped) { why = String(r.capped); break }
+          step('listen', 'running', `Listening to the Top 100: ${heard} heard so far${left != null ? `, ${left} still to hear` : ''}...`)
+          // Done, or no progress (every one left just failed): stop asking.
+          if (!r.tried || (r.heard || 0) + (r.nothing || 0) === 0 || left === 0) break
+        }
+        const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', failed ? `${failed} could not be heard (tried again next time)` : ''].filter(Boolean).join(', ')
+        const text = heard + nothing + failed === 0
+          ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
+          : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}`
+        step('listen', why && heard === 0 && left ? 'failed' : failed || left ? 'warn' : 'done', text)
+      }
+      // 1c. WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 script
+      // MVP has, read together, and the winning templates every script
+      // writer uses written up again.
+      if (dailyStop.current) { stopRest(['templates', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
+      {
+        step('templates', 'running', 'Reading every Top 100 script for the skeletons they share...')
+        const r = await api({ action: 'top100_templates' }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
+        if (r.error) step('templates', 'failed', `Not worked out: ${r.error}`)
+        else step('templates', 'done', `${r.templates} winning templates from ${r.scripts} Top 100 scripts${Array.isArray(r.names) && r.names.length ? `: ${r.names.slice(0, 4).join(', ')}${r.names.length > 4 ? ', and more' : ''}` : ''}. Every script writer uses them now.`)
       }
       if (dailyStop.current) { stopRest(['list', 'products', 'sites', 'meta'], 'Stopped.'); return }
       // 2. Every brand on TRYBE, collected again. Refused for the sign-in: the
