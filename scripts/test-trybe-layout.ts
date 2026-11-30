@@ -22,18 +22,21 @@ check('open to every Pro account (Seb, 2026-11-09: "push it live"), and to no pl
 
 // ── THE MENU ──
 const shape = GROUPS_V3.map((g) => `${g.label}: ${g.items.map((it) => `${it.label}[${it.tabs.join(',')}]`).join(' ')}`)
-check('five jobs in the order a creator works', GROUPS_V3.map((g) => g.label).join() === 'Home,Find brands,Messages,Videos,Earnings')
+// WHAT'S WORKING, A JOB OF ITS OWN, between Find brands and Messages (Seb, 2026-11-30).
+check('six jobs in the order a creator works', GROUPS_V3.map((g) => g.label).join() === 'Home,Find brands,What\u2019s working,Messages,Videos,Earnings')
 check('Home holds what is happening', shape[0] === 'Home: Today[home] This week[week] What changed[changes]')
 check('Find brands holds the searching, the Top 100 board, and the brands you already filmed', shape[1] === 'Find brands: Find brands[find] Star brands[stars] Top 100[top100] Match my TikTok[filmed]')
-check('Messages holds every word to and from a brand', shape[2] === 'Messages: Inbox[inbox] Ready to send[queue] Sent[sent]')
-// The Video Builder (Seb, 2026-11-26) sits between the scripts and the upload; the menu shows it only where Labs opens it.
-check('Videos holds a video from script to approval', shape[3] === 'Videos: Brand scripts[create] Video Builder[studio] Upload[upload] Submissions[submissions] What’s working[working]')
-check('Earnings holds what came of it', shape[4] === 'Earnings: Earnings[analytics] By brand[brands]')
+check('What\u2019s working is its own job', shape[2] === 'What\u2019s working: What\u2019s working[working]')
+check('Messages holds every word to and from a brand', shape[3] === 'Messages: Inbox[inbox] Ready to send[queue] Sent[sent]')
+// VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
+// Video Builder's place only where Labs has not opened it, so every account can still write scripts.
+check('Videos holds the Video Builder, the upload and the submissions', shape[4] === 'Videos: Video Builder[studio] Brand scripts[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items[1].noStudio === true && GROUPS_V3[4].items.filter((it) => it.noStudio).length === 1)
+check('Earnings holds what came of it', shape[5] === 'Earnings: Earnings[analytics] By brand[brands]')
 const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
-check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[2].items[0].count === 'unread' && GROUPS_V3[2].items[1].count === 'queue')
-check('a page opens its own job', groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
+check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')
+check('a page opens its own job', groupOf('working', true) === 'working' && groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
 check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Brand scripts' && pageLabelV3('brands') === 'By brand')
 check('short hints, no dashes', GROUPS_V3.every((g) => g.hint.length <= 20 && !/[–—]/.test(g.hint)))
 
@@ -94,4 +97,4 @@ check('no dashes in the column', !/[–—]/.test(side.replace(/\/\*[\s\S]*?\*\/
 }
 
 if (fails.length) { console.error(`✗ ${fails.length} TRYBE layout check(s) failed:\n  ${fails.join('\n  ')}`); process.exit(1) }
-console.log('✓ TRYBE layout: five jobs in the order a creator works, and Find brands with every filter in one column')
+console.log('✓ TRYBE layout: six jobs in the order a creator works, and Find brands with every filter in one column')

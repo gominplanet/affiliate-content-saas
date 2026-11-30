@@ -15,7 +15,7 @@
 import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
-type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' }
+type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; items: Item[] }
 const GROUPS: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }] },
@@ -72,17 +72,26 @@ export const GROUPS_V3: Group[] = [
     // MATCH MY TIKTOK (Seb, 2026-11-09): the TRYBE brands you already filmed.
     { label: 'Match my TikTok', icon: ScanSearch, tabs: ['filmed'] },
   ] },
+  // WHAT'S WORKING, A JOB OF ITS OWN (Seb, 2026-11-30: "What's working should
+  // be in the top menu ... between find brands and messages").
+  { id: 'working', label: 'What\u2019s working', icon: Lightbulb, hint: 'What wins on TRYBE', items: [
+    { label: 'What\u2019s working', icon: Lightbulb, tabs: ['working'] },
+  ] },
   { id: 'messages', label: 'Messages', icon: MessageCircle, hint: 'Replies, requests', items: [
     { label: 'Inbox', icon: Inbox, tabs: ['inbox'], count: 'unread' },
     { label: 'Ready to send', icon: Send, tabs: ['queue'], count: 'queue' },
     { label: 'Sent', icon: Check, tabs: ['sent'] },
   ] },
-  { id: 'videos', label: 'Videos', icon: Clapperboard, hint: 'Script to approval', items: [
-    { label: 'Brand scripts', icon: Clapperboard, tabs: ['create'] },
+  // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). The Video
+  // Builder takes a video from brand and product through the rules, the
+  // scripts, filming and the edit to sending it. Brand scripts shows in its
+  // place only where the Video Builder is not open yet (labs-preview
+  // trybe_studio), so every account can still write scripts.
+  { id: 'videos', label: 'Videos', icon: Clapperboard, hint: 'Build, upload, track', items: [
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
+    { label: 'Brand scripts', icon: Clapperboard, tabs: ['create'], noStudio: true },
     { label: 'Upload', icon: UploadCloud, tabs: ['upload'] },
     { label: 'Submissions', icon: ListChecks, tabs: ['submissions'] },
-    { label: 'What\u2019s working', icon: Lightbulb, tabs: ['working'] },
   ] },
   { id: 'earnings', label: 'Earnings', icon: BarChart3, hint: 'Pay, by brand', items: [
     { label: 'Earnings', icon: BarChart3, tabs: ['analytics'] },
@@ -105,7 +114,7 @@ export function groupOf(tab: Tab, layout = false): string {
 /** `locked`: a tab that is Pro on this plan (TRYBE Free), drawn with a lock. */
 export default function TrybeNav({ tab, queue, unread, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
-  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio || !it.tabs.includes('studio'))) }))
+  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio'))) }))
   const open = groupOf(tab, layout)
   const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
@@ -113,7 +122,7 @@ export default function TrybeNav({ tab, queue, unread, go, layout = false, topBo
   return (
     <nav aria-label="TRYBE" className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
       {/* The four jobs. */}
-      <div className={layout ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-1.5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1' : 'grid grid-cols-2 md:grid-cols-4 gap-1.5 p-1.5'}>
+      <div className={layout ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1.5' : 'grid grid-cols-2 md:grid-cols-4 gap-1.5 p-1.5'}>
         {groups.map((g) => {
           const on = g.id === open
           const waiting = g.items.reduce((n, it) => n + countOf(it), 0)
