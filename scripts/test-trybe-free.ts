@@ -46,17 +46,17 @@ check('the upload note names the videos and asks if anything should change', not
 // 4. The server enforces it
 const R = read('app/api/labs/trybe/route.ts')
 check('the free gate runs before any action, and counts AI before it is spent', /if \(g\.access === 'free'\) \{\n    const v = freeAllows\(action\)/.test(R) && /const left = await freeLeft\(admin, userId, capped\.feature, capped\.monthly\)/.test(R) && /if \(left === null\) return NextResponse\.json\(\{ error: `MVP could not count your free/.test(R))
-check('a free request is the creator’s own message, written before any AI or spend', R.indexOf("if (g.access === 'free' || body.template === true) {") > 0 && R.indexOf("if (g.access === 'free' || body.template === true) {") > R.indexOf("if (action === 'draft') {") && R.indexOf("if (g.access === 'free' || body.template === true) {") < R.indexOf('const spend = await spendGate(userId, tier)', R.indexOf("if (action === 'draft') {")) && /let text = templateRequest\(settings\.coreMessage, String\(r\.name \|\| ''\)\)/.test(R))
+check('a free request is the creator’s own message, written before any AI or spend', R.indexOf("if (g.access === 'free' || g.access === 'paid' || body.template === true) {") > 0 && R.indexOf("if (g.access === 'free' || g.access === 'paid' || body.template === true) {") > R.indexOf("if (action === 'draft') {") && R.indexOf("if (g.access === 'free' || g.access === 'paid' || body.template === true) {") < R.indexOf('const spend = await spendGate(userId, tier)', R.indexOf("if (action === 'draft') {")) && /let text = templateRequest\(settings\.coreMessage, String\(r\.name \|\| ''\)\)/.test(R))
 check('a free send is capped at the free number a day', /const settings = g\.access === 'free' \? \{ \.\.\.base, dailyCap: FREE_DAILY_SENDS \} : base/.test(R) && /dailyCap: FREE_DAILY_SENDS \} : s\)\)/.test(R))
-check('the free upload note is the template', /if \(g\.access === 'free'\) return NextResponse\.json\(\{ ok: true, text: uploadNoteTemplate/.test(R))
+check('the free upload note is the template', /if \(g\.access === 'free' \|\| g\.access === 'paid'\) return NextResponse\.json\(\{ ok: true, text: uploadNoteTemplate/.test(R))
 check('samples and alerts are open to Free', /trybeAccess\(intg\?\.tier\) !== 'free'/.test(read('app/api/labs/trybe/samples/route.ts')) && /trybeAccess\(intg\?\.tier\) !== 'free'/.test(read('app/api/labs/trybe/alerts/route.ts')))
 
 // 5. The page mirrors it
 const O = read('components/labs/TrybeOutreach.tsx')
-check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
+check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && t === 'studio'\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
 check('no daily find and no fit check on Free', /if \(preview \|\| free \|\| loading/.test(O) && /if \(free\) return \{ fit, no, failed \}/.test(O) && /\{!preview && !free && \(\n          <TrybeDailyBrands/.test(O))
 check('the banner says what Free has and what Pro adds', /<p className="text-\[15px\] font-bold">TRYBE Free<\/p>/.test(O) && /href="\/billing\?plan=pro"/.test(O))
-check('the inbox answers by hand on Free', /free=\{free\} \/>\}/.test(O) && /\{!free && <TrybeBrandLinks/.test(read('components/labs/TrybeInbox.tsx')) && /Suggested replies are on Pro/.test(read('components/labs/TrybeInbox.tsx')))
+check('the inbox answers by hand on Free', /free=\{free\}( canSuggest=\{paid\})? \/>\}/.test(O) && /\{!free && <TrybeBrandLinks/.test(read('components/labs/TrybeInbox.tsx')) && /Suggested replies are on Pro/.test(read('components/labs/TrybeInbox.tsx')))
 // Seb, 2026-11-25: "we need to make sure free users understand that 3
 // scripts a month is included and only 3".
 check('Brand scripts says up front: 3 a month, and only 3', freeScriptsTitle(3) === 'TRYBE Free includes 3 sets of brand scripts a month, and only 3')
@@ -69,7 +69,7 @@ check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsL
   check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE Free"/.test(C))
   check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
-check('Make videos says the scripts left, and a batch is Pro', /freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
+check('Make videos says the scripts left, and a batch is Pro', /\(free\.plan \? paidLeftWords : freeLeftWords\)\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))
 check('the page asks for your own message on Free, so View as Free shows the real thing', /\.\.\.\(free \? \{ template: true \} : \{\}\)/.test(O))
 check('the page and the menu show it', /if \(access === 'free'\) return <TrybeOutreach free/.test(read('app/(dashboard)/trybe/page.tsx')) && /trybeAcc === 'free' \? 'Free'/.test(read('components/layout/DashboardShellV2.tsx')))
@@ -106,7 +106,7 @@ check('the free sign-up, its email step and the pricing line say SCOUT comes nex
 const S = read('components/auth/SignupForm.tsx')
 check('the no-card sign-up is /signup?for=trybe and lands in TRYBE', TRYBE_FREE_SIGNUP === '/signup?for=trybe' && TRYBE_FREE_LANDING === '/trybe' && /\(sp\.get\('for'\) \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'trybe'/.test(S) && /if \(!joiningTeam && !forTrybe\) setPaidTier/.test(S) && /\?\? \(forTrybe \? TRYBE_FREE_LANDING : null\)/.test(S))
 check('it says no card, and never shows the Pro free week steps', /'Start TRYBE free'/.test(S) && /No credit card needed for TRYBE Free/.test(S) && /!invited && !annual && !trybeFree && \(/.test(S) && /signup_for: 'trybe'/.test(S))
-check('the free scripts get past the trial spend gate, the daily backstop still applies', /if \(opts\.counted\) return null/.test(read('lib/ai-spend.ts')) && read('lib/ai-spend.ts').indexOf('globalDailyCeilingUsd()') < read('lib/ai-spend.ts').indexOf('if (opts.counted) return null') && (R.match(/spendGate\(userId, tier, \{ counted: g\.access === 'free' \}\)/g) || []).length === 2)
+check('the free scripts get past the trial spend gate, the daily backstop still applies', /if \(opts\.counted\) return null/.test(read('lib/ai-spend.ts')) && read('lib/ai-spend.ts').indexOf('globalDailyCeilingUsd()') < read('lib/ai-spend.ts').indexOf('if (opts.counted) return null') && (R.match(/spendGate\(userId, tier, \{ counted: g\.access === 'free' \|\| g\.access === 'paid' \}\)/g) || []).length === 2)
 check('Match my TikTok stays Pro on the server too', /trybeAccess\(me\?\.tier\) === 'free'\) return/.test(read('app/api/labs/tiktok-library/route.ts')))
 check('the pricing page says TRYBE is free, under the plan, with the no-card sign-up', /Only here for TRYBE\? TRYBE is free\./.test(read('app/pricing/page.tsx')) && /href=\{TRYBE_FREE_SIGNUP\}/.test(read('app/pricing/page.tsx')))
 check('Billing tells an account without a plan that TRYBE is free', /TRYBE is free without a plan: <a href="\/trybe"/.test(read('app/(dashboard)/billing/page.tsx')))

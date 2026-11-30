@@ -25,6 +25,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe, isLockedInPrice } from '@/lib/stripe'
 import type { Tier } from '@/lib/tier'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 
 export async function GET() {
   try {
@@ -36,7 +37,9 @@ export async function GET() {
     const { data: ig } = await (supabase as any)
       .from('integrations').select('stripe_customer_id').eq('user_id', user.id).maybeSingle()
     const customerId: string | null = ig?.stripe_customer_id ?? null
-    if (!customerId) return NextResponse.json({ pendingDowngrade: null, paying: null, freeWeekOffered: true })
+    // TRYBE MVP (lib/trybe-plan): the paid TRYBE plan on a free tier.
+    const trybePlan = await trybePlanFor(createAdminClient(), user.id)
+    if (!customerId) return NextResponse.json({ pendingDowngrade: null, paying: null, freeWeekOffered: true, trybePlan })
 
     const stripe = getStripe()
     const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 })
@@ -61,7 +64,7 @@ export async function GET() {
         if (row && row.free_week === false && row.stripe_subscription_id === live.id) freeWeekRefused = row.reason || 'This card or email already had a free week.'
       } catch { /* the note is extra; the billing page works without it */ }
     }
-    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, freeWeekOffered: false })
+    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, freeWeekOffered: false, trybePlan })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const schedId = typeof live.schedule === 'string' ? live.schedule : (live.schedule as any).id

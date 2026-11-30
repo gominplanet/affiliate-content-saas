@@ -11,6 +11,7 @@ import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, type Tier } from '
 import { effectiveTier, getViewAsTier, setViewAsTier, VIEW_AS_TIERS, viewAsLabel } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
+import { trybePlanLine, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 
 export default function BillingPage() {
   const supabase = createBrowserClient()
@@ -46,6 +47,8 @@ export default function BillingPage() {
   // Members who joined before a price change keep their old price, so the
   // new-member price in lib/tier is never shown as theirs.
   const [paying, setPaying] = useState<{ amountUsd: number; interval: 'month' | 'year'; lockedIn?: boolean } | null>(null)
+  // TRYBE MVP (lib/trybe-plan): the paid TRYBE plan, from plan-status.
+  const [trybePlan, setTrybePlan] = useState<'month' | 'year' | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -102,6 +105,7 @@ export default function BillingPage() {
         const ps = await fetch('/api/stripe/plan-status').then(r => (r.ok ? r.json() : null))
         setPendingDowngrade(ps?.pendingDowngrade ?? null)
         setPaying(ps?.paying ?? null)
+        setTrybePlan(ps?.trybePlan === 'month' || ps?.trybePlan === 'year' ? ps.trybePlan : null)
         setFreeWeek(ps?.freeWeek ?? null)
         setFreeWeekOffered(typeof ps?.freeWeekOffered === 'boolean' ? ps.freeWeekOffered : null)
         setFreeWeekRefused(ps?.freeWeekRefused ?? null)
@@ -333,6 +337,23 @@ export default function BillingPage() {
         </div>
       ) : (
         <div className="max-w-xl flex flex-col gap-5">
+
+          {/* TRYBE MVP (lib/trybe-plan): what this member pays for, how to
+              manage it, and that Pro replaces it with the difference charged. */}
+          {trybePlan && (
+            <div className="rounded-2xl p-5 border" style={{ borderColor: 'rgb(var(--brand-rgb) / .30)', background: 'rgb(var(--brand-rgb) / .05)' }}>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED] mb-1">Your plan</p>
+              <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{trybePlanLine(trybePlan)}</p>
+              <ul className="mt-2 text-[13px] text-[#3a3a3c] dark:text-[#ebebf0] list-disc pl-5 space-y-0.5">
+                {TRYBE_PLAN_INCLUDES.map((x) => <li key={x}>{x}</li>)}
+              </ul>
+              <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. Going Pro moves this same subscription to Pro and charges only the difference for the rest of this {trybePlan === 'year' ? 'year' : 'month'}.</p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>
+                <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: '#7C3AED' }}>Open TRYBE</a>
+              </div>
+            </div>
+          )}
 
           {/* Admin tier preview switcher.
               Real DB tier is admin → show a prominent card with a tier picker so

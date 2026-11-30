@@ -19,13 +19,15 @@
  */
 import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES } from '@/lib/trybe-plan'
+import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import NextImage from 'next/image'
 import {
   Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet,
   ArrowRight, Check, Handshake, ShieldCheck, Sparkles,
 } from 'lucide-react'
 
-export const revalidate = 600
+export const revalidate = 600 // the ?preview=mvp view renders per request
 
 export const metadata: Metadata = {
   title: 'TRYBE Free: brand deals, free on MVP Affiliate',
@@ -98,7 +100,11 @@ const PRO_ADDS = [
   'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
-export default function TrybeFreePage() {
+/** TRYBE MVP (lib/trybe-plan) shows here once it is on sale, or with
+ *  ?preview=mvp so the team sees the page before it is. */
+export default async function TrybeFreePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams
+  const showPlan = TRYBE_PLAN_LIVE || sp.preview === 'mvp'
   return (
     <div style={{ backgroundColor: C.bg, color: C.text }} className="min-h-screen antialiased font-[family-name:var(--font-sans)]">
       <Nav />
@@ -179,7 +185,7 @@ export default function TrybeFreePage() {
             <h2 className="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5" style={{ ...DISPLAY, color: C.text }}>Start free. Grow into the rest.</h2>
             <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>TRYBE is the free way in. When you want MVP to do even more of the work, Pro is the whole machine.</p>
           </div>
-          <div className="grid md:grid-cols-2 gap-5 mt-11">
+          <div className={`grid gap-5 mt-11 ${showPlan ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div className="rounded-3xl p-8" style={{ background: C.card, boxShadow: C.cardShadow, border: `2px solid ${C.accent}` }}>
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl grid place-items-center text-white" style={{ background: C.grad }}><Handshake size={18} /></span>
@@ -192,6 +198,25 @@ export default function TrybeFreePage() {
                 ))}
               </ul>
             </div>
+            {/* TRYBE MVP: the paid TRYBE plan, between Free and Pro. */}
+            {showPlan && (
+              <div id="trybe-mvp" className="rounded-3xl p-8 flex flex-col" style={{ background: C.card, boxShadow: C.cardShadow, border: `1px solid ${C.border}` }}>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl grid place-items-center text-white" style={{ background: C.grad }}><Clapperboard size={18} /></span>
+                  <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>{TRYBE_PLAN_NAME}</span>
+                </div>
+                <h3 className="text-[22px] font-extrabold tracking-tight mt-4" style={{ ...DISPLAY, color: C.text }}>${TRYBE_PLAN_PRICE.month} a month</h3>
+                <p className="text-[14px] mt-1" style={{ color: C.soft }}>or ${TRYBE_PLAN_PRICE.year} a year. Cancel any time.</p>
+                <ul className="mt-5 grid gap-3 flex-1">
+                  {TRYBE_PLAN_INCLUDES.map(t => (
+                    <li key={t} className="flex gap-2.5 text-[15px]" style={{ color: C.text }}><Check size={18} className="flex-none mt-0.5" style={{ color: C.accentText }} /><span>{t}</span></li>
+                  ))}
+                </ul>
+                <div className="mt-6">
+                  {TRYBE_PLAN_LIVE ? <TrybePlanButton accent={C.accent} /> : <><TrybePlanButton accent={C.accent} /><p className="text-[12.5px] mt-2" style={{ color: C.faint }}>Preview: on sale to the MVP team only until it opens.</p></>}
+                </div>
+              </div>
+            )}
             <div className="rounded-3xl p-8" style={{ background: C.card, boxShadow: C.cardShadow }}>
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl grid place-items-center" style={{ background: C.accentSoft, color: C.accentText }}><Sparkles size={18} /></span>

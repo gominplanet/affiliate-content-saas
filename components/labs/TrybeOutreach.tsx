@@ -36,6 +36,7 @@ import TrybeTikTokMatch from '@/components/labs/TrybeTikTokMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
+import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
@@ -599,8 +600,13 @@ function sentShows(r: { b: { name: string; status: string }; reply: string; rq?:
 export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean } = {}) {
   // What TRYBE Free has left this month, from the server (null on Pro).
   const [freeInfo, setFreeInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; sendsPerDay: number } | null>(null)
+  // TRYBE MVP (lib/trybe-plan): the paid plan on a free-shaped page, said by
+  // the server. Its Video Builder opens, suggested replies open, and its own
+  // numbers show; everything else is as on TRYBE Free.
+  const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number } | null>(null)
+  const paid = free && !!paidInfo
   /** A tab that is Pro on this plan. */
-  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t)), [preview, free])
+  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && t === 'studio')), [preview, free, paid])
   // THE NEW TRYBE (Seb, 2026-11-06): team only first (labs-preview
   // 'trybe_v2'), so members keep the page they know until it is opened to them.
   const [dossierOf, setDossierOf] = useState<{ id: string; name: string } | null>(null)
@@ -825,6 +831,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setSavedCap(d.settings?.dailyCap ?? 20)
       setUsed(d.usedToday ?? 0)
       setFreeInfo(d.free ?? null)
+      setPaidInfo(d.access === 'paid' && d.paid ? d.paid : null)
       setFreeAt(d.nextFreeAt ?? null)
       const c = d.settings?.categories || [], k = d.settings?.keywords || []
       setSavedKey(prefsKey(c, k))
@@ -2579,8 +2586,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         )
       })()}
 
+      {/* TRYBE MVP: what the plan has, and what Pro adds (lib/trybe-plan). */}
+      {paid && paidInfo && (
+        <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+          <div className="flex-1 min-w-[16rem]">
+            <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month), {paidInfo.scriptsMonthly} sets of brand scripts a month{paidInfo.scriptsLeft != null ? ` (${paidInfo.scriptsLeft} left)` : ''}, {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+          </div>
+          <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
+        </section>
+      )}
+
       {/* TRYBE FREE: what is open, and what Pro adds (lib/trybe-free). */}
-      {free && (
+      {free && !paid && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">TRYBE Free</p>
@@ -2712,7 +2730,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} go={go} layout={layout} topBoard={topBoard} studio={studio} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} go={go} layout={layout} topBoard={topBoard} studio={studio || paid} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -2769,9 +2787,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
         hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />} />}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
-        free={free ? { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() } : null} />}
+        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
-      {tab === 'studio' && studio && !lockedTab && <TrybeStudio canRead={canMyBrands} />}
+      {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} />}
       {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}
 
       {tab === 'filmed' && !lockedTab && (
@@ -2799,7 +2817,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {lockedTab && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} is on the Pro plan</p>
-          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {free ? `On TRYBE Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
+          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month, brand scripts and suggested replies.` : free ? `On TRYBE Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <a href={free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
             <button onClick={() => go('find')} className="rounded-lg px-4 py-2 text-[13px] font-semibold border" style={{ borderColor: 'var(--border-2)' }}>Back to Find brands</button>
@@ -3587,7 +3605,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {tab === 'inbox' && <TrybeInbox scoutVersion={scoutVersion} allowed={access === 'granted'} openRequest={openChat} onOpened={() => setOpenChat(null)} onConvos={onInboxConvos}
-        directory={inboxDirectory} free={free} />}
+        directory={inboxDirectory} free={free} canSuggest={paid} />}
 
       {tab === 'analytics' && canMyBrands && <TrybeAds canRead={canMyBrands} isAdmin={isAdmin} onPlan={() => go('week')} />}
       {tab === 'submissions' && canMyBrands && <TrybeSubmissions canRead={canMyBrands} isAdmin={isAdmin} />}

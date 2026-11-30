@@ -27,6 +27,7 @@
 import { NextResponse, after } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { canUsePreview } from '@/lib/labs-preview'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS, type Plan, type Word } from '@/lib/review-edit'
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
@@ -82,8 +83,11 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('review_edit', intg?.tier)) return { error: NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 }) }
-  return { userId: user.id, tier: String(intg?.tier || '') }
+  // TRYBE MVP (lib/trybe-plan) comes in for the Video Builder only: the
+  // review editor and Dead Space stay Pro (checked where a video is added).
+  const trybePlan = canUsePreview('review_edit', intg?.tier) ? null : await trybePlanFor(supabase, user.id)
+  if (!canUsePreview('review_edit', intg?.tier) && !trybePlan) return { error: NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 }) }
+  return { userId: user.id, tier: String(intg?.tier || ''), trybePlan }
 }
 
 /** What the page shows for one video: never the whole transcript. server:
@@ -301,6 +305,9 @@ export async function POST(request: Request) {
     // added past what is left, said in words with when more come.
     // The look first: what kind of video it is says which allowance it uses.
     const settings = cleanSettings(body.settings)
+    // TRYBE MVP (lib/trybe-plan): the Video Builder only. The review editor,
+    // a batch's edits and Dead Space are Pro.
+    if (g.trybePlan && !canUsePreview('review_edit', g.tier) && !(body.studio && typeof body.studio === 'object' && !body.trybe)) return NextResponse.json({ error: 'The Review Editor comes with MVP Pro. TRYBE MVP makes your TRYBE videos in the Video Builder.', code: 'tier_not_allowed' }, { status: 403 })
     // DEAD SPACE (lib/labs-preview dead_space): only for those its switch lets in.
     if (settings.kind === 'deadspace' && !canUsePreview('dead_space', g.tier)) return NextResponse.json({ error: 'Dead Space is still being tested by the MVP team.', code: 'tier_not_allowed' }, { status: 403 })
     // A TRYBE AD FROM A BATCH (migration 468): the batch must be this
@@ -320,7 +327,7 @@ export async function POST(request: Request) {
     // against that brand's rules when it is made.
     let studio: { brandId: string; projectId: string | null; voiceover: boolean } | null = null
     if (body.studio && typeof body.studio === 'object' && !trybe) {
-      if (!canUsePreview('trybe_studio', g.tier)) return NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.', code: 'tier_not_allowed' }, { status: 403 })
+      if (!canUsePreview('trybe_studio', g.tier) && !g.trybePlan) return NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.', code: 'tier_not_allowed' }, { status: 403 })
       const b = (body.studio as { brandId?: unknown }).brandId
       if (typeof b !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(b)) return NextResponse.json({ error: 'Which TRYBE brand is this video for?' }, { status: 400 })
       const pid = (body.studio as { projectId?: unknown }).projectId

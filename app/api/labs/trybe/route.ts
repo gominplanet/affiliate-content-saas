@@ -59,6 +59,8 @@ import { readSampleCatalogs, refreshCatalogs } from '@/lib/trybe-catalog-refresh
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
+import { paidAllows, paidLeftWords, PAID_CAPPED, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
@@ -135,8 +137,9 @@ async function gate() {
   const admin = createAdminClient() as Db
   const { data: intg } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   // Pro: everything. Amazon plan: the Find brands preview, checked per
-  // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS).
-  const access = trybeAccess(intg?.tier)
+  // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS). TRYBE MVP
+  // (lib/trybe-plan): TRYBE Free and more, read from the account.
+  const access = trybeAccess(intg?.tier, { trybePlan: await trybePlanFor(admin, user.id) })
   if (access === 'none') {
     return { error: NextResponse.json({ error: 'TRYBE is part of the Pro plan.' }, { status: 403 }) }
   }
@@ -239,8 +242,14 @@ export async function GET() {
   const left = await leftTrybe(admin, rows.rows.filter(r => r.status === 'failed' || r.status === 'drafted').map(r => String(r.brand_id))).catch(() => new Map<string, string>())
   const brands = rows.rows.map(r => ({ ...r, worked_with: worked.has(brandKey(String(r.name || ''))), left_trybe_at: left.get(String(r.brand_id)) ?? null }))
   // TRYBE FREE: what is left of this month's brand scripts, said on Make videos.
+  // TRYBE MVP: what is left this month, the same shape as Free's, and the replies.
+  const paid = g.access === 'paid' ? {
+    scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, PAID_SCRIPTS_MONTHLY), scriptsMonthly: PAID_SCRIPTS_MONTHLY,
+    repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, PAID_REPLIES_MONTHLY), repliesMonthly: PAID_REPLIES_MONTHLY,
+    sendsPerDay: PAID_DAILY_SENDS,
+  } : null
   const free = g.access === 'free' ? { scriptsLeft: await freeLeft(admin, g.userId, FREE_CAPPED.video_plan.feature, FREE_SCRIPTS_MONTHLY), scriptsMonthly: FREE_SCRIPTS_MONTHLY, sendsPerDay: FREE_DAILY_SENDS } : null
-  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : MAX_DAILY_CAP, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free })
+  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : MAX_DAILY_CAP, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
 }
 
 /** A brand's products with the ones naming a keyword first, so a search for
@@ -729,6 +738,18 @@ export async function POST(request: Request) {
   }
   // TRYBE FREE (lib/trybe-free): the actions it may call, and the AI ones
   // it may call a few times a month, counted before anything is spent.
+  // TRYBE MVP (lib/trybe-plan): Free's actions and suggested replies, the
+  // AI ones counted against the month before anything is spent.
+  if (g.access === 'paid') {
+    const v = paidAllows(action)
+    if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
+    const capped = PAID_CAPPED[action]
+    if (capped) {
+      const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
+      if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
+      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words), pro: true, freeCap: action }, { status: 403 })
+    }
+  }
   if (g.access === 'free') {
     const v = freeAllows(action)
     if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
@@ -1088,7 +1109,7 @@ export async function POST(request: Request) {
     // Find brands. Open to Pro (lib/labs-preview).
     // TRYBE Free has the Top 100 (lib/trybe-free FREE_ACTIONS): the page showed
     // the board and this answered "part of MVP Pro" (found 2026-11-22).
-    if (!canUsePreview('trybe_top_board', tier) && g.access !== 'free') return NextResponse.json({ error: 'The Top 100 board is part of MVP Pro.', code: 'tier_not_allowed' }, { status: 403 })
+    if (!canUsePreview('trybe_top_board', tier) && g.access !== 'free' && g.access !== 'paid') return NextResponse.json({ error: 'The Top 100 board is part of MVP Pro.', code: 'tier_not_allowed' }, { status: 403 })
     const shared = await topBoardShared(admin)
     if ('error' in shared) return NextResponse.json({ error: shared.error }, { status: 500 })
     const ids = shared.board.brands.filter(b => shared.info[b.id]).map(b => b.id)
@@ -1595,7 +1616,7 @@ export async function POST(request: Request) {
     const products = (Array.isArray(body.products) ? body.products : []).filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).map((x: string) => x.trim().slice(0, 160)).slice(0, 6)
     if (!brandName) return NextResponse.json({ error: 'Which brand is it for?' }, { status: 400 })
     // TRYBE Free: a short note from what was uploaded, no AI (lib/trybe-free).
-    if (g.access === 'free') return NextResponse.json({ ok: true, text: uploadNoteTemplate({ brand: brandName, count, products }), voiced: false, template: true })
+    if (g.access === 'free' || g.access === 'paid') return NextResponse.json({ ok: true, text: uploadNoteTemplate({ brand: brandName, count, products }), voiced: false, template: true })
     const spend = await spendGate(userId, tier)
     if (spend) return spend
     const creator = await writerFacts(admin, ownerId)
@@ -1729,7 +1750,7 @@ export async function POST(request: Request) {
       || (sample ? { name: String(sample.brand_name), website: givenSite, categories: [], about: null, pay_text: null, site_summary: null, site_products: [String(sample.product), ...givenProducts] } : null)
       || (givenName ? { name: givenName, website: givenSite, categories: [], about: null, pay_text: null, site_summary: null, site_products: givenProducts } : null)
     if (!row) return NextResponse.json({ error: 'MVP could not tell which brand this is. Open the brand on TRYBE once with SCOUT on, then try again.' }, { status: 404 })
-    const spend = await spendGate(userId, tier, { counted: g.access === 'free' })
+    const spend = await spendGate(userId, tier, { counted: g.access === 'free' || g.access === 'paid' })
     if (spend) return spend
     // COPY WHAT WINS: the words of the brand's own best videos on TRYBE.
     const winners = winnersForPlan(body.winners)
@@ -3152,7 +3173,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // automatic message, not necessarily AI message"): the core message with
     // the brand's name in it (lib/trybe-free templateRequest), and the line
     // about a video you already filmed of it. Saved exactly as the AI one is.
-    if (g.access === 'free' || body.template === true) {
+    if (g.access === 'free' || g.access === 'paid' || body.template === true) {
       const { data: trows } = await admin.from('trybe_brands').select('brand_id, name, status').eq('user_id', ownerId).in('brand_id', ids)
       const filmedT = await filmedVideos(admin, ownerId, ids).catch(() => new Map<string, { url: string; product: string | null }>())
       const results: Array<{ brandId: string; ok: boolean; error?: string; template?: boolean }> = []
@@ -3733,7 +3754,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       const img = /^image\/(png|jpeg|gif|webp)/i.exec(ct)?.[0]?.toLowerCase()
         || (head.startsWith('\x89PNG') ? 'image/png' : head.startsWith('\xff\xd8') ? 'image/jpeg' : null)
       if (isPdf || img) {
-        const spend = await spendGate(userId, tier, { counted: g.access === 'free' })
+        const spend = await spendGate(userId, tier, { counted: g.access === 'free' || g.access === 'paid' })
         if (spend) return spend
         try {
           const source = { type: 'base64' as const, media_type: (isPdf ? 'application/pdf' : img) as 'application/pdf', data: bytes.toString('base64') }

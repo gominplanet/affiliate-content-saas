@@ -20,6 +20,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
 import { splitVoice, splitWords, needsMeaning, pickSplit, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
@@ -70,7 +71,8 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('trybe_studio', intg?.tier)) return { error: NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.' }, { status: 403 }) }
+  // TRYBE MVP includes the Video Builder (lib/trybe-plan).
+  if (!canUsePreview('trybe_studio', intg?.tier) && !(await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder is still being tested by the MVP team.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 

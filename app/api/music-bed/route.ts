@@ -20,6 +20,8 @@ import { fal } from '@fal-ai/client'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { trybePlanOf, PAID_MUSIC_MONTHLY } from '@/lib/trybe-plan'
 import { recordUsage } from '@/lib/ai-usage'
 import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voiceVerdict, musicCapFor, musicAllowanceWords, type VoiceCheck, type MusicAllowance } from '@/lib/music-bed'
 import { checkUsageCap } from '@/lib/usage-cap'
@@ -44,7 +46,8 @@ type Db = any
 async function allowanceOf(admin: Db, userId: string, tier: string | null): Promise<MusicAllowance> {
   const { data: ig } = await admin.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
-  const cap = musicCapFor(normalizeTier(tier))
+  // TRYBE MVP: its own number of new tracks; the shared library is open on top.
+  const cap = normalizeTier(tier) === 'trial' && trybePlanOf(ig) ? PAID_MUSIC_MONTHLY : musicCapFor(normalizeTier(tier))
   const limit = cap === null ? null : introCap(cap, subscribedAt)
   const c = await checkUsageCap(admin, userId, ['music_bed'], limit, (ig?.subscription_period_start as string | null) ?? null, (ig?.subscription_period_end as string | null) ?? null)
   const used = c?.used ?? 0
@@ -81,7 +84,8 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in first.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('music_beds', intg?.tier)) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
+  // TRYBE MVP has music for its Video Builder videos (lib/trybe-plan).
+  if (!canUsePreview('music_beds', intg?.tier) && !(await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 

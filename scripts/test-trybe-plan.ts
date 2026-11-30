@@ -1,0 +1,87 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// TRYBE MVP (Seb, 2026-11-30: "$24 for the tribe feature per month and $240
+// per year", "250 a month", "No free week", requests "at its simplest"). A
+// paid plan on a free tier: TRYBE opens further, nothing else in MVP does, the
+// webhook never writes a tier for it, Pro replaces it in place, and nothing is
+// sold until TRYBE_PLAN_LIVE.
+
+import * as React from 'react'
+import { readFileSync } from 'node:fs'
+import { renderToString } from 'react-dom/server'
+import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine } from '../lib/trybe-plan'
+import { trybeAccess } from '../lib/labs-preview'
+
+;(globalThis as unknown as { React: typeof React }).React = React
+
+const failures: string[] = []
+const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
+const read = (p: string) => readFileSync(p, 'utf8')
+
+async function main() {
+  // ── The plan ──
+  check('$24 a month, $240 a year, and what it includes', TRYBE_PLAN_PRICE.month === 24 && TRYBE_PLAN_PRICE.year === 240 && trybePlanLine('month') === 'TRYBE MVP, $24 a month' && trybePlanLine('year') === 'TRYBE MVP, $240 a year')
+  check('250 Video Builder videos, 25 sets of scripts, 150 replies, 200 requests a day, 10 new tracks', PAID_VIDEOS_MONTHLY === 250 && PAID_SCRIPTS_MONTHLY === 25 && PAID_REPLIES_MONTHLY === 150 && PAID_DAILY_SENDS === 200 && PAID_MUSIC_MONTHLY === 10 && TRYBE_PLAN_INCLUDES.some((x) => /250 finished videos a month/.test(x)))
+  check('a monthly circuit breaker above full use, never shown in dollars', TRYBE_PLAN_AI_CEILING_USD === 35)
+  check('the prices Seb’s Stripe holds, and an env value wins', trybePriceIds().month === 'price_1UhVd92KmjmdOzcfzUojVoxv' && trybePriceIds().year === 'price_1UhVdG2KmjmdOzcfF1rSYDHg' && trybeIntervalOfPrice('price_1UhVdG2KmjmdOzcfF1rSYDHg') === 'year' && trybeIntervalOfPrice('price_other') === null && trybeIntervalOfPrice(null) === null)
+  process.env.STRIPE_PRICE_TRYBE = 'price_env_month'
+  check('an env price replaces the monthly one', trybeIntervalOfPrice('price_env_month') === 'month' && trybeIntervalOfPrice('price_1UhVd92KmjmdOzcfzUojVoxv') === null)
+  delete process.env.STRIPE_PRICE_TRYBE
+
+  // ── On the account ──
+  check('on while paid or a payment is retried; off when canceled, unknown or before the SQL', trybePlanOf({ trybe_plan: 'month', trybe_plan_status: 'active' }) === 'month' && trybePlanOf({ trybe_plan: 'year', trybe_plan_status: 'past_due' }) === 'year'
+    && trybePlanOf({ trybe_plan: 'month', trybe_plan_status: 'canceled' }) === null && trybePlanOf({ trybe_plan: 'pro', trybe_plan_status: 'active' }) === null && trybePlanOf({ tier: 'trial' }) === null && trybePlanOf(null) === null)
+  check('a free account with the plan is TRYBE MVP; Pro stays full; no plan stays Free', trybeAccess('trial', { trybePlan: 'month' }) === 'paid' && trybeAccess('creator', { trybePlan: 'year' }) === 'paid' && trybeAccess('pro', { trybePlan: 'month' }) === 'full' && trybeAccess('trial') === 'free' && trybeAccess('amazon', { trybePlan: 'month' }) === 'preview')
+
+  // ── What it may do ──
+  check('Free’s actions and suggested replies; AI-written requests stay Pro', paidAllows('browse').ok && paidAllows('draft').ok && paidAllows('suggest_reply').ok && paidAllows('video_plan').ok && !paidAllows('kickoff').ok && !paidAllows('match').ok && !paidAllows('daily_refresh').ok && /part of MVP Pro/.test((paidAllows('kickoff') as { error: string }).error))
+  check('scripts, briefs and replies are counted against the month', PAID_CAPPED.video_plan.monthly === 25 && PAID_CAPPED.suggest_reply.feature === 'trybe_outreach_reply' && PAID_CAPPED.brief_read.monthly === 50)
+
+  // ── Checkout ──
+  const base = { tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }
+  check('not on sale yet: only an admin can start it', TRYBE_PLAN_LIVE === false && /opens soon/.test(trybeCheckoutRefusal(base) || '') && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null)
+  check('never a second plan: already on it, on Pro, or any live subscription', /already on TRYBE MVP/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, onTrybePlan: true }) || '') && /Pro already includes/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, tier: 'pro' }) || '') && /second one is not started/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, hasLiveSubscription: true }) || ''))
+  const CO = read('app/api/stripe/trybe-checkout/route.ts')
+  check('the checkout: no free week, the price must charge what the page shows, the customer kept', !/trial_period_days/.test(CO) && /price\.unit_amount !== want \|\| interv !== interval/.test(CO) && /customerId \? \{ customer: customerId \} : \{ customer_email: user\.email \}/.test(CO) && /mvp_plan: 'trybe'/.test(CO) && /success_url: `\$\{appUrl\}\/trybe\?trybe_plan=1`/.test(CO))
+
+  // ── The webhook ──
+  const W = read('app/api/stripe/webhook/route.ts')
+  const tBlock = W.slice(W.indexOf('const trybeInterval = trybeIntervalOfPrice(priceId)'), W.indexOf('const tier: Tier | undefined = (priceId && PRICE_TO_TIER[priceId])'))
+  check('a TRYBE MVP purchase writes the plan and the subscription, never a tier', tBlock.length > 200 && /trybe_plan: trybeInterval/.test(tBlock) && !/\btier:/.test(tBlock.replace(/custom: \{ tier: 'trybe'/, '')) && /stripe_subscription_id: session\.subscription/.test(tBlock))
+  check('before its SQL, the purchase is retried and the team told, never lost', /if \(!\(await trybePlanColumns\(admin\)\)\) \{\s*return releaseAndRetry/.test(tBlock))
+  const sBlock = W.slice(W.indexOf('const subTrybe = trybeIntervalOfPrice(priceId)'), W.indexOf('// Prefer the env price→tier map; fall back to the tier we stamped on the'))
+  check('its subscription events keep the plan current, stale ones ignored, never a tier', /trybe_plan: subTrybe/.test(sBlock) && /isStaleSubEvent\(admin, stripe, tUser/.test(sBlock) && !/\btier\b/.test(sBlock.replace(/PRICE_TO_TIER/g, '')))
+  check('moved to Pro in place: the TRYBE plan on that subscription closes', (W.match(/if \(settled && \(await trybePlanColumns\(admin\)\)\) await \(admin as any\)\.from\('integrations'\)\.update\(\{ trybe_plan: null, trybe_plan_status: null \}\)/g) || []).length === 2)
+  check('ended: the plan on that subscription ends with it', /update\(\{ trybe_plan: null, trybe_plan_status: endedStatus \}\)[^\n]*\n\s*\.eq\('stripe_customer_id', sub\.customer\)\.eq\('stripe_subscription_id', sub\.id\)/.test(W))
+
+  // ── The server opens TRYBE further, and only TRYBE ──
+  const R = read('app/api/labs/trybe/route.ts')
+  check('the TRYBE route reads the plan and gates TRYBE MVP by action and month', /trybeAccess\(intg\?\.tier, \{ trybePlan: await trybePlanFor\(admin, user\.id\) \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = PAID_CAPPED\[action\]/.test(R))
+  check('requests from the creator’s own message on TRYBE MVP, as on Free', /if \(g\.access === 'free' \|\| g\.access === 'paid' \|\| body\.template === true\) \{/.test(R))
+  const E = read('app/api/review-edit/route.ts'), S = read('lib/review-edit-server.ts')
+  check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!canUsePreview\('trybe_studio', g\.tier\) && !g\.trybePlan/.test(E) && /trybePlan \? \(kind === 'trybe' \? PAID_VIDEOS_MONTHLY : 0\)/.test(S))
+  check('its Video Builder, Drive takes and music routes let it in', /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /trybePlanOf\(ig\) \? PAID_MUSIC_MONTHLY/.test(read('app/api/music-bed/route.ts')))
+  check('its AI ceiling is a month’s, never the free account’s one-off window', /if \(onTrybePlan\) ceiling = TRYBE_PLAN_AI_CEILING_USD\s*\n\s*if \(t === 'trial' && !onTrybePlan\) \{/.test(read('lib/ai-spend.ts')))
+
+  // ── The pages ──
+  const O = read('components/labs/TrybeOutreach.tsx')
+  check('TRYBE says TRYBE MVP, opens its Video Builder and replies, and shows its own numbers', /setPaidInfo\(d\.access === 'paid' && d\.paid \? d\.paid : null\)/.test(O) && /!\(paid && t === 'studio'\)/.test(O) && /canSuggest=\{paid\}/.test(O) && /plan: TRYBE_PLAN_NAME/.test(O) && /\{free && !paid && \(/.test(O))
+  check('Billing shows the plan, its manage button, and that Pro replaces it with the difference', /trybePlanLine\(trybePlan\)/.test(read('app/(dashboard)/billing/page.tsx')) && /charges only the difference/.test(read('app/(dashboard)/billing/page.tsx')) && /trybePlan \}\)/.test(read('app/api/stripe/plan-status/route.ts')))
+  const P = read('app/trybe-free/page.tsx')
+  check('the sales page shows TRYBE MVP once on sale, or to the team with ?preview=mvp', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /\{showPlan && \(/.test(P))
+  const M = read('supabase/migrations/479_trybe_mvp_plan.sql')
+  check('the SQL is safe to run twice', /add column if not exists trybe_plan text/.test(M) && /add column if not exists trybe_plan_status text/.test(M) && /create index if not exists/.test(M))
+
+  // ── Drawn ──
+  const btnMod = await import('../components/trybe/TrybePlanButton')
+  // tsx hands a new folder's default export back wrapped once more.
+  const TrybePlanButton = ((btnMod.default as unknown as { default?: unknown }).default ?? btnMod.default) as typeof btnMod.default
+  try { const html = renderToString(React.createElement(TrybePlanButton, {})); check('the button draws both prices', /\$24 a month/.test(html) && /\$240 a year/.test(html) && /Get (<!-- -->)?TRYBE MVP/.test(html)) } catch (e) { failures.push(`the button threw: ${e instanceof Error ? e.message : String(e)}`) }
+
+  // ── No dashes ──
+  check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))
+
+  if (failures.length) { console.error(`trybe plan: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
+  console.log('trybe plan: $24 or $240, TRYBE opened further and nothing else, never a tier, Pro in place, not sold until it opens')
+}
+void main()

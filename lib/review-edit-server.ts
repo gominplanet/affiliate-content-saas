@@ -26,6 +26,7 @@ import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
 import { checkUsageCap, PRIMARY_FEATURE, reviewEditCapFor, trybeEditCapFor } from '@/lib/usage-cap'
+import { trybePlanOf, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
@@ -606,7 +607,10 @@ export async function editAllowance(db: Db, userId: string, tier: unknown, kind:
   const { data: ig } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const t = normalizeTier(tier)
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
-  const limit = t === 'admin' ? null : introCap(kind === 'trybe' ? trybeEditCapFor(t) : reviewEditCapFor(t), subscribedAt)
+  // TRYBE MVP (lib/trybe-plan): its Video Builder videos, and no review edits
+  // (the review editor is Pro). No free week, so no quarter.
+  const trybePlan = t === 'trial' ? trybePlanOf(ig) : null
+  const limit = t === 'admin' ? null : trybePlan ? (kind === 'trybe' ? PAID_VIDEOS_MONTHLY : 0) : introCap(kind === 'trybe' ? trybeEditCapFor(t) : reviewEditCapFor(t), subscribedAt)
   const cap = await checkUsageCap(db, userId, kind === 'trybe' ? PRIMARY_FEATURE.trybeEdit : PRIMARY_FEATURE.reviewEdit, limit, (ig?.subscription_period_start as string | null) ?? null, (ig?.subscription_period_end as string | null) ?? null)
   let pendingQ = db.from('review_edits').select('id', { count: 'exact', head: true })
     .eq('user_id', userId).in('status', ['queued', 'reading']).is('info->counted', null)

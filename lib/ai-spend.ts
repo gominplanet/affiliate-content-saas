@@ -25,6 +25,8 @@ import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signed
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { introCap } from '@/lib/intro-allowance'
 import { getOwnerUserId } from '@/lib/agency'
+import { TRYBE_PLAN_AI_CEILING_USD } from '@/lib/trybe-plan'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 
 /** First instant of the current calendar month, UTC, as an ISO string. */
 function startOfMonthUtcIso(): string {
@@ -179,7 +181,12 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   let since: string | undefined
   let trialOver = false
   let trialOverMessage: string | undefined
-  if (t === 'trial') {
+  // TRYBE MVP (lib/trybe-plan): a paid plan on a free tier. Its ceiling is a
+  // calendar month's, above what full use of its allowances costs, never the
+  // free account's one-off window.
+  const onTrybePlan = t === 'trial' && (await trybePlanFor(createAdminClient(), userId)) != null
+  if (onTrybePlan) ceiling = TRYBE_PLAN_AI_CEILING_USD
+  if (t === 'trial' && !onTrybePlan) {
     const signupISO = await accountSignupISO(userId)
     // A team member joins free and works on the owner's Pro account. With no
     // trial for accounts made since NO_TRIAL_FROM, their own free window is

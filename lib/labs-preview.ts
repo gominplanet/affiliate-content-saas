@@ -214,14 +214,18 @@ export function previewOpenToPro(feature: PreviewFeature): boolean {
 // (messages, scripts, briefs, replies, fit checks) and nothing SCOUT sends or
 // writes to the shared copy of TRYBE. Enforced on the server by action.
 
-export type TrybeAccess = 'full' | 'preview' | 'free' | 'none'
+export type TrybeAccess = 'full' | 'preview' | 'free' | 'paid' | 'none'
 
 /** `adminPreview`: an admin viewing as Free sees TRYBE Free before it is
- *  live (the page only; the server reads the real plan). */
-export function trybeAccess(rawTier: unknown, opts: { adminPreview?: boolean } = {}): TrybeAccess {
+ *  live (the page only; the server reads the real plan). `trybePlan`: the
+ *  account's TRYBE MVP plan (lib/trybe-plan), read on the server. */
+export function trybeAccess(rawTier: unknown, opts: { adminPreview?: boolean; trybePlan?: 'month' | 'year' | null } = {}): TrybeAccess {
   if (canUsePreview('trybe_outreach', rawTier)) return 'full'
   const t = normalizeTier(rawTier)
   if (t === 'amazon') return 'preview'
+  // TRYBE MVP (lib/trybe-plan): TRYBE Free and more, on an account whose
+  // tier stays a free one.
+  if (TRYBE_FREE_TIERS.includes(t) && opts.trybePlan) return 'paid'
   // TRYBE FREE (lib/trybe-free): an account with no paid plan, and the
   // legacy Creator and Studio plans.
   if (TRYBE_FREE_TIERS.includes(t) && (TRYBE_FREE_LIVE || opts.adminPreview)) return 'free'

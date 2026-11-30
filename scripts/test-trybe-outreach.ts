@@ -82,7 +82,7 @@ check('unconfirmed is shown apart from sent', UI.includes('Not confirmed') && UI
 check('a draft written without the website says so', UI.includes('Website not read'))
 const ROUTE = readFileSync('app/api/labs/trybe/route.ts', 'utf8')
 check('the cap is enforced on the server at claim', /action === 'claim'[\s\S]*used >= settings\.dailyCap/.test(ROUTE))
-check('only Pro, and the Amazon plan\'s preview, reach it', ROUTE.includes('trybeAccess(intg?.tier)') && /if \(access === 'none'\)/.test(ROUTE))
+check('only Pro, and the Amazon plan\'s preview, reach it', (ROUTE.includes('trybeAccess(intg?.tier)') || ROUTE.includes('trybeAccess(intg?.tier, { trybePlan: await trybePlanFor(admin, user.id) })')) && /if \(access === 'none'\)/.test(ROUTE))
 const BG = readFileSync('extension/background.js', 'utf8')
 // 1.53.2: sent means TRYBE took the request; it is then looked for in the
 // creator's sent requests (the send itself is run below, against a fake TRYBE).
