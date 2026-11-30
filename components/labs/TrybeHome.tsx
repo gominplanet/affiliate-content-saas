@@ -49,7 +49,7 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null }: {
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null }: {
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
@@ -57,6 +57,9 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   stage?: React.ReactNode
   /** TODAY'S HUNT (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today, under your stage. */
   hunt?: React.ReactNode
+  /** BRANDS THAT INVITED YOU (components/labs/TrybeInvites; Seb, 2026-11-30):
+   *  the warmest leads, first on the creator's own home. */
+  invites?: React.ReactNode
   /** Open a TRYBE tab. */
   go: (tab: 'find' | 'queue' | 'inbox' | 'week' | 'changes' | 'stars' | 'sent' | 'analytics') => void
   unread: number
@@ -132,6 +135,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
   return (
     <div className="flex flex-col gap-8">
+      {/* ── BRANDS THAT INVITED YOU: the warmest leads, before anything else ── */}
+      {mine && invites ? <div className="-mb-3">{invites}</div> : null}
       {/* ── THE WEEK, IN ONE LINE ─────────────────────────────────────────── */}
       <div className="rounded-[22px] p-6 sm:p-7 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02) 60%), var(--surface)', border: '1px solid var(--border)' }}>
         <div className="flex items-start justify-between gap-4 flex-wrap">

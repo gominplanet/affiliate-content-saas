@@ -60,6 +60,7 @@ import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
 import TrybeDossier from '@/components/labs/TrybeDossier'
 import TrybeHome from '@/components/labs/TrybeHome'
+import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
@@ -1026,8 +1027,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     } finally { requestsBusy.current = false; setRequestsPage(null) }
   }, [])
   // Sent reads them; This week also needs them for "accepted brands first"
-  // (review 2026-10-24: opened directly, This week had no order).
-  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
+  // (review 2026-10-24: opened directly, This week had no order); the home
+  // leads with the brands that invited you (Seb, 2026-11-30, TrybeInvites).
+  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week' || tab === 'home') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
   // REPLY ALERTS (upgrade 4): every fresh read of the inbox is noted on MVP,
   // so the menu count and the Today list show it on other pages.
   const [alertsError, setAlertsError] = useState<string | null>(null)
@@ -2785,7 +2787,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Then any brand challenge you are chasing (Seb, 2026-11-20).
         stage={!preview && <><TrybeStage canRead={canMyBrands} onGo={go} /><TrybeChallenges canRead={canMyBrands} /></>}
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
-        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />} />}
+        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
+        // The brands that invited you, first (Seb, 2026-11-30: "When a brand requests or invites you").
+        invites={!preview && canRequests && <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
+          onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)} />} />}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
