@@ -3314,7 +3314,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 whereOf={(b) => liveWhere(b as LiveBrand)} />
             ) : v2 && listView === 'deck' ? (
               // FOR YOU (Huntr's, Seb 2026-11-30): this search, one brand at a time.
-              <TrybeForYou brands={live?.brands || []} picked={livePick} busy={busy || preview} niche={[...cats, ...kws].slice(0, 4).join(', ')}
+              <TrybeForYou brands={live?.brands || []} picked={livePick} niche={[...cats, ...kws].slice(0, 4).join(', ')}
+                locked={preview ? 'This is a preview: picking, starring and passing open with your own TRYBE on MVP.' : null}
+                onWrite={() => void draftPicked()}
+                writeWait={!busy ? null : running ? 'Send all is running. Writing unlocks when it finishes.' : `Busy: ${finding?.stage || 'working'}${finding?.total ? ` (${finding.done ?? 0} of ${finding.total})` : ''}. Writing unlocks when this finishes; your picks are kept.`}
                 onRequest={(id) => setLivePick(p => new Set(p).add(id))}
                 onUnrequest={(id) => setLivePick(p => { const n = new Set(p); n.delete(id); return n })}
                 onStar={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? star({ ...x, starred: !!b.starred }) : false }}

@@ -89,6 +89,9 @@ async function main() {
   check('a view of Find brands; Request ticks the brand for Write messages; star and pass say when they failed', /\(\['table', 'cards', 'deck'\] as const\)/.test(O) && /listView === 'deck' \? \(/.test(O) && /onRequest=\{\(id\) => setLivePick\(p => new Set\(p\)\.add\(id\)\)\}/.test(O) && /async function star\(b: LiveBrand\): Promise<boolean>/.test(O) && /async function pass\(b: LiveBrand\): Promise<boolean>/.test(O) && /the save failed\. It is still here/.test(FY))
   check('the deck is set when the search loads, so a pass moves to the next card and Undo goes back', /const ids = useMemo\(\(\) => deckOf\(brands\)\.map\(\(b\) => b\.brand_id\), \[allKey\]\)/.test(FY) && /const undo = useCallback/.test(FY) && /ArrowRight/.test(FY))
 
+  check('never locked by work in the background: only the preview locks the deck, buttons, swipes and keys alike', !/disabled=\{busy\}/.test(FY) && (FY.match(/disabled=\{!!locked\}/g) || []).length === 3 && /if \(locked\) \{ setNote\(\{ text: locked, tone: 'bad' \}\); return \}/.test(FY) && /locked=\{preview \? '/.test(O) && !/<TrybeForYou[^>]*busy=/.test(O))
+  check('the picks lead to Write messages under the card; it says what it waits for and keeps the picks', /onWrite=\{\(\) => void draftPicked\(\)\}/.test(O) && /Write messages for \{picked\.size\} picked/.test(FY) && /disabled=\{!!writeWait \|\| !!locked\}/.test(FY) && /your picks are kept/.test(O) && /Press Write messages below/.test(FY))
+
   // ── Drawn, as the page draws them ────────────────────────────────────────────
   const draws = (name: string, el: Parameters<typeof renderToString>[0], expect?: RegExp) => {
     try { const html = renderToString(el); if (expect && !expect.test(html)) failures.push(`${name}: drew, but without ${expect}`) } catch (e) { failures.push(`${name} threw: ${e instanceof Error ? e.message : String(e)}`) }
@@ -105,8 +108,10 @@ async function main() {
   const brand = { brand_id: 'b1', name: 'Glowly', website: 'https://glowly.example', categories: ['Beauty'], about: 'Serums.', products: ['Serum'], status: null, standing: 'untouched', pick: 48, pick_read: 4, pick_reasons: [{ text: 'Matches your niches', tone: 'good' as const }], pay_text: '$50 per video', momentum: up }
   const noop = () => {}
   const yes = async () => true
-  draws('For you with a brand', h(TrybeForYou, { brands: [brand], picked: new Set<string>(), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, busy: false, niche: 'Beauty' }), /Strong pick, apply now/)
-  draws('For you with nothing left', h(TrybeForYou, { brands: [{ ...brand, status: 'sent' }], picked: new Set<string>(), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, busy: false, niche: '' }), /No brands left in this search/)
+  draws('For you with a brand', h(TrybeForYou, { brands: [brand], picked: new Set<string>(), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, niche: 'Beauty' }), /Strong pick, apply now/)
+  draws('For you, two picked, writing waits', h(TrybeForYou, { brands: [brand], picked: new Set<string>(['b1', 'b2']), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, onWrite: noop, writeWait: 'Busy: collecting TRYBE (2 of 9). Writing unlocks when this finishes; your picks are kept.', niche: 'Beauty' }), /Write messages for <!-- -->2<!-- --> picked[\s\S]*Busy: collecting TRYBE/)
+  draws('For you in the preview', h(TrybeForYou, { brands: [brand], picked: new Set<string>(), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, locked: 'This is a preview.', niche: '' }), /This is a preview\./)
+  draws('For you with nothing left', h(TrybeForYou, { brands: [{ ...brand, status: 'sent' }], picked: new Set<string>(), onRequest: noop, onUnrequest: noop, onStar: yes, onPass: yes, onUnpass: yes, niche: '' }), /No brands left in this search/)
   draws('core brands, SCOUT not allowed', h(TrybeCoreBrands, { canRead: false }), /Allow SCOUT on TRYBE/)
   draws('core brands, reading', h(TrybeCoreBrands, { canRead: true }), /Reading what your brands paid you/)
   draws('Today’s Hunt, before it loads', h(TrybeBestNew, { today: true, scoutOpens: false }), /Today’s Hunt/)

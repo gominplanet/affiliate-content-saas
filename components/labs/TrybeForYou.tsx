@@ -5,13 +5,21 @@
 // number 6"). Find brands' own search, matched to your niches and ranked as
 // you sorted it, shown as one card at a time, good on a phone: swipe right
 // (or press Request) to pick it for your requests, left to pass, up to star.
-// Request ticks the brand exactly as its box in the list does, so Write
-// messages above writes them all at once, from your message or MVP's. Each
-// press says what it did; one that failed says so and the card stays.
+// Request ticks the brand exactly as its box in the list does, and Write
+// messages under the card writes them all at once, from your message or
+// MVP's. Each press says what it did; one that failed says so and the card
+// stays.
+//
+// NEVER LOCKED BY WORK IN THE BACKGROUND (Seb, 2026-11-30: "I can swipe left
+// or right or up but can never request?"): the buttons were off whenever MVP
+// was collecting TRYBE's list or sending, while a swipe still worked. A pick,
+// a star or a pass never clashes with that work, so only the browse-only
+// preview locks the deck, buttons, swipes and keys alike, and says why. Only
+// writing the messages waits, and says what for.
 // Pure decisions in lib/trybe-foryou (tested in scripts/test-trybe-huntr-six.ts).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { X, Star, Send, Undo2, ExternalLink } from 'lucide-react'
+import { X, Star, Send, Undo2, ExternalLink, PenLine } from 'lucide-react'
 import { BrandMark, VerdictChip, PayChip, RoomPayChip, MomentumChip, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import { deckOf, swipeOf, SWIPE_PX, type DeckMove } from '@/lib/trybe-foryou'
@@ -31,7 +39,7 @@ export interface DeckBrand {
   pay_est?: LivePayEst | null; pay_text: string | null; room_pay?: RoomPayRead | null; crowd?: CrowdRead | null; momentum?: AdMomentum | null
 }
 
-export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, busy, niche }: {
+export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, locked = null, onWrite, writeWait = null, niche }: {
   brands: DeckBrand[]
   /** The brands ticked for Write messages. */
   picked: Set<string>
@@ -41,7 +49,12 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
   onStar: (b: DeckBrand) => Promise<boolean>
   onPass: (b: DeckBrand) => Promise<boolean>
   onUnpass: (b: DeckBrand) => Promise<boolean>
-  busy: boolean
+  /** Why the deck cannot be used at all (the browse-only preview), or null. */
+  locked?: string | null
+  /** Write the messages for every brand picked. */
+  onWrite?: () => void
+  /** Why writing must wait (MVP is collecting TRYBE's list or sending), or null. */
+  writeWait?: string | null
   /** The niches this search is for, in words. */
   niche: string
 }) {
@@ -64,11 +77,12 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
   const card = deck[at] ?? null
   const act = useCallback(async (move: DeckMove) => {
     if (!card || working.current) return
+    if (locked) { setNote({ text: locked, tone: 'bad' }); return }
     working.current = true
     try {
       if (move === 'request') {
         onRequest(card.brand_id)
-        setNote({ text: `${card.name} picked for your requests. Press Write messages above when you are done.`, tone: 'ok' })
+        setNote({ text: `${card.name} picked for your requests. Press Write messages below when you are done.`, tone: 'ok' })
       } else if (move === 'star') {
         const ok = card.starred ? true : await onStar(card)
         if (!ok) { setNote({ text: `${card.name} was not starred: the save failed. It is still here.`, tone: 'bad' }); return }
@@ -81,11 +95,11 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       setDone((d) => [...d, { id: card.brand_id, move }])
       setAt((i) => i + 1)
     } finally { working.current = false }
-  }, [card, onRequest, onStar, onPass])
+  }, [card, locked, onRequest, onStar, onPass])
 
   const undo = useCallback(async () => {
     const last = done[done.length - 1]
-    if (!last || working.current) return
+    if (!last || working.current || locked) return
     const b = deck.find((x) => x.brand_id === last.id)
     if (!b) return
     working.current = true
@@ -97,7 +111,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       setAt((i) => Math.max(0, i - 1))
       setNote({ text: `${b.name} is back.`, tone: 'ok' })
     } finally { working.current = false }
-  }, [done, deck, onUnrequest, onStar, onUnpass])
+  }, [done, deck, locked, onUnrequest, onStar, onUnpass])
 
   // Arrow keys: right requests, left passes, up stars.
   useEffect(() => {
@@ -122,12 +136,12 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <p className="text-[13px] font-semibold flex-1">For you{niche ? `: ${niche}` : ''}</p>
         <span className="text-[12px] tabular-nums" style={soft}>{Math.min(at + 1, deck.length)} of {deck.length}{asked ? `, ${asked} picked` : ''}</span>
-        <button type="button" onClick={() => void undo()} disabled={!done.length || busy} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-40" style={{ color: PURPLE }}><Undo2 size={13} /> Undo</button>
+        <button type="button" onClick={() => void undo()} disabled={!done.length || !!locked} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-40" style={{ color: PURPLE }}><Undo2 size={13} /> Undo</button>
       </div>
       {!card ? (
         <div className="rounded-2xl border p-5 text-center" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-semibold">That is every brand in this search.</p>
-          <p className="text-[13px] mt-1" style={soft}>{asked ? `${asked} picked for your requests: press Write messages above to write them.` : 'Change the search for more, or undo the last one.'}</p>
+          <p className="text-[13px] mt-1" style={soft}>{asked ? `${asked} picked for your requests: press Write messages below to write them.` : 'Change the search for more, or undo the last one.'}</p>
         </div>
       ) : (
         <div
@@ -165,13 +179,23 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       )}
       {card && (
         <div className="grid grid-cols-3 gap-2 mt-3">
-          <button type="button" onClick={() => void act('pass')} disabled={busy} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: RED }} aria-label={`Pass on ${card.name}`}><X size={15} /> Pass</button>
-          <button type="button" onClick={() => void act('star')} disabled={busy} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: AMBER }} aria-label={`Star ${card.name}`}><Star size={15} /> {card.starred ? 'Starred' : 'Star'}</button>
-          <button type="button" onClick={() => void act('request')} disabled={busy} className="rounded-xl py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
+          <button type="button" onClick={() => void act('pass')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: RED }} aria-label={`Pass on ${card.name}`}><X size={15} /> Pass</button>
+          <button type="button" onClick={() => void act('star')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: AMBER }} aria-label={`Star ${card.name}`}><Star size={15} /> {card.starred ? 'Starred' : 'Star'}</button>
+          <button type="button" onClick={() => void act('request')} disabled={!!locked} className="rounded-xl py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
+        </div>
+      )}
+      {/* THE NEXT STEP, RIGHT UNDER THE BUTTONS (Seb, 2026-11-30: "we should have the count and the write message button right there lower so they don't have to look for it"): the brands picked are written to in one go. */}
+      {onWrite && picked.size > 0 && (
+        <div className="mt-3 rounded-xl border p-3 text-center" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <button type="button" onClick={onWrite} disabled={!!writeWait || !!locked} className="w-full rounded-xl py-2.5 text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: GREEN, color: '#fff' }}>
+            <PenLine size={15} /> Write messages for {picked.size} picked
+          </button>
+          <p className="text-[12px] mt-1.5" style={{ color: writeWait ? AMBER : 'var(--text-soft)' }}>{writeWait || 'Each is written from your message and lands in your queue, where you check it before it is sent.'}</p>
         </div>
       )}
       <p className="text-[11.5px] mt-2 text-center" style={soft}>Swipe right to request, left to pass, up to star. On a computer, the arrow keys do the same. A swipe needs {SWIPE_PX} pixels.</p>
       {note && <p className="text-[12.5px] mt-2 text-center" style={{ color: note.tone === 'bad' ? RED : 'var(--text-2)' }}>{note.text}</p>}
+      {locked && !note && <p className="text-[12.5px] mt-2 text-center" style={{ color: AMBER }}>{locked}</p>}
     </section>
   )
 }
