@@ -109,7 +109,7 @@ export function newBuyerPriceId(tier: string, interval: BillingInterval): string
   return list?.[0] ?? null
 }
 
-/** Is this a price someone joined on before the January 1 change (any plan,
+/** Is this a price someone joined on before the March 15 change (any plan,
  *  monthly or yearly)? Those members keep that price level for good. */
 export function isLockedInPrice(priceId: string | null | undefined): boolean {
   if (!priceId) return false
@@ -121,7 +121,7 @@ export function isLockedInPrice(priceId: string | null | undefined): boolean {
 
 /**
  * The price a member moving to `tier` is put on. Seb, 2026-10-05: whoever joins
- * before January 1 keeps $99 or $199 "whatever tier they take", so a member
+ * before March 15 keeps $99 or $199 "whatever tier they take", so a member
  * still on a pre-change price who switches between Amazon and Pro after the
  * change lands on the OLD price of the new plan, not the new-member one.
  * Everyone else gets what a new buyer pays.
@@ -175,7 +175,7 @@ export function hasAnnual(tier: string): boolean {
 }
 
 /** The price a NEW buyer is charged. The first id in the list. */
-// Getters, so the January 1 change takes effect in a server that was already
+// Getters, so the March 15 change takes effect in a server that was already
 // running (lib/price-schedule).
 export const PRICE_IDS = {
   get creator(): string { return newBuyerPriceId('creator', 'month') ?? '' },

@@ -1,9 +1,9 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// THE PRICE CHANGE OF JANUARY 1, AND THE LOCK FOR EVERYONE WHO JOINS BEFORE.
+// THE PRICE CHANGE OF MARCH 15, AND THE LOCK FOR EVERYONE WHO JOINS BEFORE.
 //
 // Seb, 2026-10-05: new members pay Amazon $159 and Pro $299 a month ($1,590
-// and $2,990 a year) from January 1. Anyone who joins before then keeps $99
+// and $2,990 a year) from March 15 (it was January 1 until 2026-11-30). Anyone who joins before then keeps $99
 // or $199 for as long as they stay subscribed, whatever MVP adds, and on
 // whichever of the two plans they move to.
 //
@@ -13,10 +13,14 @@
 // overrides it ('off' postpones, 'on' starts early) for the day Seb changes his
 // mind. Pure: no server-only imports, so client components read it too.
 
-/** Midnight at the start of January 1, Pacific time (PST, UTC-8). The last
- *  US midnight, so nobody in the US loses the old price before their own
- *  January 1 begins. Seb, 2026-10-16: moved from November 1 to January 1. */
-export const PRICE_CHANGE_AT = '2027-01-01T08:00:00.000Z'
+/** Midnight at the start of March 15, Pacific time (PDT, UTC-7: the clocks
+ *  go forward on March 14). The last US midnight, so nobody in the US loses
+ *  the old price before their own March 15 begins. Seb, 2026-10-16: moved
+ *  from November 1 to January 1; 2026-11-30: "Pro should go to $299 for new
+ *  sign ups on March 15th 2027.. till then keep it at $199". */
+export const PRICE_CHANGE_AT = '2027-03-15T07:00:00.000Z'
+/** The day in words, for the pages: no year, as every page says it. */
+export const PRICE_CHANGE_DAY = 'March 15'
 
 export type PricedTier = 'amazon' | 'pro'
 export type PriceInterval = 'month' | 'year'

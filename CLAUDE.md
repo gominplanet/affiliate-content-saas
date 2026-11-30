@@ -47,8 +47,10 @@ describing it.
 ## Facts to get right
 
 MVP sells exactly ONE plan: **Pro at $199/month** ($1,999/year). From
-January 1, 2027 new members pay $299/month ($2,990/year); anyone who joined
-before keeps their price for as long as they stay subscribed.
+March 15, 2027 (moved from January 1 on 2026-11-30) new members pay
+$299/month ($2,990/year); anyone who joined before keeps their price for as
+long as they stay subscribed. The date lives in lib/price-schedule
+(PRICE_CHANGE_AT, and PRICE_CHANGE_DAY for the pages).
 
 Since 2026-10-19 the **monthly** plan starts with **7 days free**: the card is
 taken at signup, nothing is charged until day 8, and cancelling before then

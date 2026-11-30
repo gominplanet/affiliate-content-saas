@@ -18,7 +18,7 @@
  * below and in app/pricing/page.tsx. If you change one, change all three.
  */
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive } from '@/lib/price-schedule'
+import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { TIERS } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
@@ -114,7 +114,7 @@ const LIGHT_VARS: React.CSSProperties = {
 }
 
 
-// Re-rendered every 10 minutes so the January 1 price change shows without a deploy.
+// Re-rendered every 10 minutes so the March 15 price change shows without a deploy.
 export const revalidate = 600
 
 export default function LandingPreview() {
@@ -599,7 +599,7 @@ function PricingSection() {
         style={{ background: 'radial-gradient(circle, rgba(0,128,128,0.22) 0%, rgba(45,212,191,0.10) 45%, transparent 70%)' }}
       />
       <div className="max-w-6xl mx-auto relative">
-        {/* Prices go up for new members on January 1; the lock and countdown. */}
+        {/* Prices go up for new members on March 15; the lock and countdown. */}
         {!newPricesLive() && <PriceLockCountdown tone="light" className="mb-10" />}
         <div className="text-center max-w-3xl mx-auto mb-10">
           <span
@@ -881,7 +881,7 @@ function PricingCard({ tier }: { tier: PricingTier }) {
           <div className="mt-auto pt-4" style={{ borderTop: '1px solid var(--border)' }}>
             {tier.regularPrice > tier.price && (
               <p className="text-[12px] mb-0.5" style={{ color: 'var(--text-faint)' }}>
-                <span className="line-through">${tier.regularPrice}/month</span> from January 1
+                <span className="line-through">${tier.regularPrice}/month</span> from {PRICE_CHANGE_DAY}
               </p>
             )}
             <div className="flex items-baseline gap-1.5">

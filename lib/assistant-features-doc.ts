@@ -36,7 +36,7 @@ import {
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from './launch-batch'
 import { FREE_WEEK_SENTENCE, SUPPORT_EMAIL, LEGACY_REFUND_DAYS } from './guarantee'
 import { INTRO_DAYS } from './intro-allowance'
-import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive } from './price-schedule'
+import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive, PRICE_CHANGE_DAY } from './price-schedule'
 
 // The member newsletter is retired (lib/feature-flags NEWSLETTER_FOR_MEMBERS),
 // so the assistant is told that instead of how to use it, and never offers it.
@@ -1078,7 +1078,7 @@ function plansBlock(): string {
       ] : []),
     ].filter(Boolean)
     // A legacy plan is never priced here. Its new-member price is one nobody
-    // can pay (the Amazon plan's moves on January 1 although no one can join
+    // can pay (the Amazon plan's moves on March 15 although no one can join
     // it), and the member asking already pays whatever their Billing page says.
     if (legacy) return `### ${t.label} (legacy plan, existing members only)\n${rows.join('\n')}`
     const price = t.price === 0 ? 'free' : `$${t.price}/mo`
@@ -1093,11 +1093,11 @@ function plansBlock(): string {
     .filter((k) => !SELLABLE_TIERS.includes(k))
     .map((k) => describe(k, true)).join('\n\n')
 
-  // The price, read from the schedule so it turns over on January 1 by itself.
+  // The price, read from the schedule so it turns over on March 15 by itself.
   const money = (n: number) => `$${n.toLocaleString('en-US')}`
   const priceLine = newPricesLive()
-    ? `- Price: ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year for new members. Members who joined before January 1 keep the price they joined at for as long as they stay subscribed.`
-    : `- Price: ${money(PRICES_BEFORE.pro.month)} a month or ${money(PRICES_BEFORE.pro.year)} a year today. From January 1 new members pay ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year. Anyone who joins before then keeps the price they joined at for as long as they stay subscribed.`
+    ? `- Price: ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year for new members. Members who joined before ${PRICE_CHANGE_DAY} keep the price they joined at for as long as they stay subscribed.`
+    : `- Price: ${money(PRICES_BEFORE.pro.month)} a month or ${money(PRICES_BEFORE.pro.year)} a year today. From ${PRICE_CHANGE_DAY} new members pay ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year. Anyone who joins before then keeps the price they joined at for as long as they stay subscribed.`
 
   return `Every number below is read from the product's own plan configuration, so
 it is current. If a user's screen disagrees with a number here, the screen is

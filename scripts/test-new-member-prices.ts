@@ -5,7 +5,7 @@
 // NOT SHOW.
 //
 // Seb, 2026-10-05: new members pay Amazon $159 and Pro $299 ($1,590 and $2,990
-// a year) from January 1. Join before and you keep $99 or $199 for as long as
+// a year) from March 15 (first January 1). Join before and you keep $99 or $199 for as long as
 // you stay subscribed, whatever MVP adds, "whatever tier they take". The sales
 // pages count down to it and explain the lock.
 //
@@ -32,13 +32,17 @@ async function main() {
   const ST = await import('../lib/stripe')
   const { shownPriceCents, PRICE_MISMATCH_ERROR } = await import('../lib/price-guard')
 
-  const BEFORE = Date.parse('2027-01-01T07:59:59Z') // 11:59:59 pm Dec 31, Pacific
-  const AFTER = Date.parse('2027-01-01T08:00:00Z')  // midnight Jan 1, Pacific
+  // MARCH 15 (Seb, 2026-11-30: "Pro should go to $299 for new sign ups on March 15th 2027"), first January 1.
+  const BEFORE = Date.parse('2027-03-15T06:59:59Z') // 11:59:59 pm March 14, Pacific (PDT)
+  const AFTER = Date.parse('2027-03-15T07:00:00Z')  // midnight March 15, Pacific (PDT)
   const realNow = Date.now
   const at = <T>(t: number, f: () => T): T => { Date.now = () => t; try { return f() } finally { Date.now = realNow } }
 
   // ── the schedule ──────────────────────────────────────────────────────────
-  check('the change is midnight January 1, Pacific', S.PRICE_CHANGE_AT === '2027-01-01T08:00:00.000Z')
+  check('the change is midnight March 15, Pacific, and the pages say March 15 with no year', S.PRICE_CHANGE_AT === '2027-03-15T07:00:00.000Z' && S.PRICE_CHANGE_DAY === 'March 15')
+  const pages = ['app/page.tsx', 'app/partner/page.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx', 'components/landing/PriceLockCountdown.tsx', 'lib/assistant-features-doc.ts'].map((f) => require('node:fs').readFileSync(f, 'utf8') as string)
+  check('every page names the day from the schedule, and none still says January 1', pages.every((p) => /PRICE_CHANGE_DAY/.test(p) && !/January 1/.test(p)))
+  check('the day before it, still the old prices', !S.newPricesLive(Date.parse('2027-01-02T12:00:00Z')) && S.livePrice('pro', 'month', Date.parse('2027-01-02T12:00:00Z')) === 199)
   check('the prices: $99/$199 before, $159/$299 after, yearly $999/$1,999 then $1,590/$2,990',
     S.PRICES_BEFORE.amazon.month === 99 && S.PRICES_BEFORE.pro.month === 199 && S.PRICES_BEFORE.amazon.year === 999 && S.PRICES_BEFORE.pro.year === 1999
     && S.NEW_MEMBER_PRICES.amazon.month === 159 && S.NEW_MEMBER_PRICES.pro.month === 299 && S.NEW_MEMBER_PRICES.amazon.year === 1590 && S.NEW_MEMBER_PRICES.pro.year === 2990)
@@ -127,5 +131,5 @@ main().then(() => {
     for (const f of failures) console.error(`   • ${f}`)
     process.exit(1)
   }
-  console.log('✓ new-member-prices: $99/$199 until January 1, then $159/$299 by date; early members keep their price on either plan; the sales pages count down; checkout never charges a price the page did not show')
+  console.log('✓ new-member-prices: $99/$199 until March 15, then $159/$299 by date; early members keep their price on either plan; the sales pages count down; checkout never charges a price the page did not show')
 })

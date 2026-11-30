@@ -9,7 +9,7 @@
 // in-dashboard tool group, and a public /amazon page would collide with it.
 
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive } from '@/lib/price-schedule'
+import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import NextImage from 'next/image'
@@ -101,7 +101,7 @@ const OTHER_TIERS = SELLABLE_TIERS
   .filter((t) => t !== 'amazon' && OTHER_BLURBS[t])
   .map((t) => ({ name: TIERS[t].label, price: `$${TIERS[t].price}`, blurb: OTHER_BLURBS[t] as string }))
 
-// Re-rendered every 10 minutes so the January 1 price change shows without a deploy.
+// Re-rendered every 10 minutes so the March 15 price change shows without a deploy.
 export const revalidate = 600
 
 export default function AmazonInfluencerPage() {
@@ -169,10 +169,10 @@ export default function AmazonInfluencerPage() {
           </div>
           <p className="mt-4 text-sm text-[#86868b] dark:text-[#8e8e93]">
             {freeWeekUnderButton(AMZ.price)}{' '}
-            {AMZ_SAVING > 0 && <><span className="line-through">${AMZ.regularPrice}</span> from January 1 · save ${AMZ_SAVING} a month for as long as you stay</>}
+            {AMZ_SAVING > 0 && <><span className="line-through">${AMZ.regularPrice}</span> from {PRICE_CHANGE_DAY} · save ${AMZ_SAVING} a month for as long as you stay</>}
           </p>
           {SALES_PAUSED && <p className="mt-4 text-sm text-[#ff9500]">{SALES_PAUSED_MESSAGE}</p>}
-          {/* Prices go up for new members on January 1; the lock and countdown. */}
+          {/* Prices go up for new members on March 15; the lock and countdown. */}
           {!newPricesLive() && <PriceLockCountdown className="mt-8 text-left" />}
         </div>
       </section>

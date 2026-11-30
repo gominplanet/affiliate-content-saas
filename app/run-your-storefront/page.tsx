@@ -30,7 +30,7 @@
 // because of it.
 
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive } from '@/lib/price-schedule'
+import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
 import NextImage from 'next/image'
 import {
@@ -181,7 +181,7 @@ const FAQ: { q: string; a: string }[] = [
   },
 ]
 
-// Re-rendered every 10 minutes so the January 1 price change shows without a deploy.
+// Re-rendered every 10 minutes so the March 15 price change shows without a deploy.
 export const revalidate = 600
 
 export default function RunYourStorefrontPage() {
@@ -215,7 +215,7 @@ export default function RunYourStorefrontPage() {
             <Cta />
             <CtaSubtext />
           </div>
-          {/* Prices go up for new members on January 1; the lock and countdown. */}
+          {/* Prices go up for new members on March 15; the lock and countdown. */}
           {!newPricesLive() && <PriceLockCountdown tone="light" className="mt-10 text-left" />}
         </div>
       </section>
@@ -364,7 +364,7 @@ export default function RunYourStorefrontPage() {
           </div>
           <div className="mt-9 grid sm:grid-cols-3 gap-3 text-left">
             {[
-              { icon: <Wand2 size={15} />, t: `$${TIERS.amazon.price} a month`, b: TIERS.amazon.regularPrice > TIERS.amazon.price ? `New members pay $${TIERS.amazon.regularPrice} from January 1. Join before and yours is locked for as long as you stay.` : 'Locked for as long as you stay.' },
+              { icon: <Wand2 size={15} />, t: `$${TIERS.amazon.price} a month`, b: TIERS.amazon.regularPrice > TIERS.amazon.price ? `New members pay $${TIERS.amazon.regularPrice} from ${PRICE_CHANGE_DAY}. Join before and yours is locked for as long as you stay.` : 'Locked for as long as you stay.' },
               { icon: <LayoutTemplate size={15} />, t: 'No blog needed', b: 'Built for the storefront and the socials around it. No WordPress.' },
               { icon: <ShieldCheck size={15} />, t: FREE_WEEK_SHORT, b: `On the monthly plan your card is not charged until day ${FREE_WEEK_DAYS + 1}. Cancel before then and you pay nothing.` },
             ].map((f) => (

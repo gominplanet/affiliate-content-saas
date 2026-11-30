@@ -4,7 +4,7 @@
 //
 // THE PRICE LOCK, ON THE SALES PAGES.
 //
-// Seb, 2026-10-05: prices go up for new members on January 1, and 2026-10-07:
+// Seb, 2026-10-05: prices go up for new members on March 15, and 2026-10-07:
 // present today's price as founding member pricing, salesy but not sleazy. Anyone who joins
 // before keeps $99 (Amazon) or $199 (Pro) for as long as they stay subscribed,
 // whatever MVP adds, on either plan. This says so, with a live countdown to the
@@ -20,7 +20,7 @@
 
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { PRICES_BEFORE, NEW_MEMBER_PRICES, timeUntilPriceChange } from '@/lib/price-schedule'
+import { PRICES_BEFORE, NEW_MEMBER_PRICES, timeUntilPriceChange, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { FREE_WEEK_LABEL } from '@/lib/guarantee'
 
 // THE OFFER, IN NUMBERS. Today's price next to the January price and the
@@ -70,17 +70,17 @@ export default function PriceLockCountdown({ tone = 'auto', className = '' }: { 
   ]
 
   return (
-    <section aria-label="Founding member pricing until January 1" className={`w-full max-w-3xl mx-auto rounded-2xl border p-5 sm:p-6 shadow-sm ${box} ${className}`}>
+    <section aria-label={`Founding member pricing until ${PRICE_CHANGE_DAY}`} className={`w-full max-w-3xl mx-auto rounded-2xl border p-5 sm:p-6 shadow-sm ${box} ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-start gap-5">
         <div className="flex-1 min-w-0">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9D6BFF]">
             <Lock size={12} /> Founding member pricing
           </p>
           <h2 className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight" style={{ textWrap: 'balance' }}>
-            Lock in today&apos;s price before January 1
+            Lock in today&apos;s price before {PRICE_CHANGE_DAY}
           </h2>
           <p className={`mt-2 text-sm leading-relaxed ${soft}`}>
-            On January 1, MVP moves to its full price. Join before then and today&apos;s price is
+            On {PRICE_CHANGE_DAY}, MVP moves to its full price. Join before then and today&apos;s price is
             {' '}<strong className={strong}>locked for as long as you stay subscribed</strong>.
             Every feature we add is included at that price.
           </p>
@@ -105,14 +105,14 @@ export default function PriceLockCountdown({ tone = 'auto', className = '' }: { 
         <p className="mt-1 flex items-baseline gap-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
           <span className={`text-2xl font-bold ${strong}`}>${pro.now}</span>
           <span className={`text-sm ${soft}`}>a month</span>
-          <span className={`ml-auto text-sm line-through ${soft}`} aria-label={`${pro.later} dollars from January 1`}>${pro.later}</span>
+          <span className={`ml-auto text-sm line-through ${soft}`} aria-label={`${pro.later} dollars from ${PRICE_CHANGE_DAY}`}>${pro.later}</span>
         </p>
         <p className="mt-1 text-[12.5px] font-medium text-[#10B981]">You save ${proSaved} every month</p>
       </div>
 
       <p className={`mt-4 text-[12px] leading-relaxed ${soft}`}>
         No catch: {FREE_WEEK_LABEL}, and you can cancel anytime. The lock lasts while your membership is
-        active, so if you cancel and come back after January 1, you join at the price of the day. From January 1,
+        active, so if you cancel and come back after {PRICE_CHANGE_DAY}, you join at the price of the day. From {PRICE_CHANGE_DAY},
         new members pay ${NEW_MEMBER_PRICES.pro.month} a month for Pro.
       </p>
     </section>

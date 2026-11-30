@@ -267,7 +267,7 @@ export default async function PricingPage({
         )
       })()}
 
-      {/* Prices go up for new members on January 1; the lock and countdown. */}
+      {/* Prices go up for new members on March 15; the lock and countdown. */}
       {!newPricesLive() && <PriceLockCountdown className="mb-8" />}
 
       <div id="plans" className={`grid gap-5 w-full mx-auto scroll-mt-8 items-start ${PLAN_GRID[plans.length] ?? PLAN_GRID[4]}`}>

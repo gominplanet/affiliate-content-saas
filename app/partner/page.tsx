@@ -20,7 +20,7 @@ import { Newsreader } from 'next/font/google'
 import { ArrowRight, Mail } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
-import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive } from '@/lib/price-schedule'
+import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 
 const serif = Newsreader({ subsets: ['latin'], style: ['normal', 'italic'], weight: ['400', '500', '600'], display: 'swap', variable: '--font-letter' })
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 }
 
-// Checked hourly, so the price paragraph turns over on January 1 by itself.
+// Checked hourly, so the price paragraph turns over on March 15 by itself.
 export const revalidate = 3600
 
 const C = {
@@ -231,7 +231,7 @@ export default function PartnerLetter() {
                 <p style={{ margin: '6px 0 0', fontSize: 34, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                   ${proNow}<span style={{ fontSize: 15, fontWeight: 600, color: C.soft }}> a month</span>
                 </p>
-                {!later && <p style={{ margin: '4px 0 0', fontSize: 13, color: C.soft }}>Goes up to ${NEW_MEMBER_PRICES.pro.month} on January 1</p>}
+                {!later && <p style={{ margin: '4px 0 0', fontSize: 13, color: C.soft }}>Goes up to ${NEW_MEMBER_PRICES.pro.month} on {PRICE_CHANGE_DAY}</p>}
               </div>
               <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 16, padding: '18px 20px' }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.soft }}>Free on monthly</p>
@@ -244,7 +244,7 @@ export default function PartnerLetter() {
             <p className="pl-letter" style={{ margin: '18px 0 0' }}>
               {later
                 ? <>One plan, {TIERS.pro.label}, at ${proNow} a month.</>
-                : <>One plan, {TIERS.pro.label}. It goes up to ${NEW_MEMBER_PRICES.pro.month} a month on January 1. Anyone who joins before that keeps ${proNow} for as long as they stay subscribed, so there is a real reason to move now.</>}
+                : <>One plan, {TIERS.pro.label}. It goes up to ${NEW_MEMBER_PRICES.pro.month} a month on {PRICE_CHANGE_DAY}. Anyone who joins before that keeps ${proNow} for as long as they stay subscribed, so there is a real reason to move now.</>}
               {' '}Every member gets the whole product from the first day. On the monthly plan the first {FREE_WEEK_DAYS} days are free: the card is taken at signup and charged on day {FREE_WEEK_DAYS + 1} unless they cancel. The yearly plan is charged when they join.
             </p>
           </div>

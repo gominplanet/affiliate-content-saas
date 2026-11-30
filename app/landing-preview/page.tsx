@@ -13,7 +13,7 @@
 //
 // THE MODEL (Seb, confirmed): ONE plan, Pro. A card is required; the first 7
 // days are free (not charged until day 8, cancel before then and pay nothing).
-// Then $199/month, rising to $299/month for new members on January 1, 2027.
+// Then $199/month, rising to $299/month for new members on March 15, 2027.
 // There is no free-forever tier and no Amazon plan here. Prices and the change
 // date are read from TIERS / price-schedule at render time, never typed.
 import { TIERS } from '@/lib/tier'
@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import NextImage from 'next/image'
 
-// Re-rendered every 10 minutes so the January 1 price change shows without a deploy.
+// Re-rendered every 10 minutes so the March 15 price change shows without a deploy.
 export const revalidate = 600
 
 // Public (see middleware) but kept out of search while it is a staging page.
