@@ -134,6 +134,9 @@ const publicPaths = [
   // sign-up (/signup?for=trybe). Reached from ads, so a 307 to /login would
   // spend the click on a bounce. Caught by scripts/test-public-routes too.
   '/trybe-free',
+  // The sales pages' videos (public/videos): an .mp4 is not in the matcher's
+  // static list, so without this a logged-out visitor's play is sent to /login.
+  '/videos',
   '/amazon-influencer',
   // The paid-ads landing page. The same mistake as /amazon-influencer above
   // would be more expensive here: every click is bought, and a 307 to /login

@@ -50,6 +50,8 @@ const C = {
   ok: '#16A34A',
 } as const
 const DISPLAY = { fontFamily: 'var(--font-jakarta), var(--font-sans), system-ui, sans-serif' } as const
+/** The one minute tour, wide and upright, each with its poster (public/videos). */
+const TOUR = '/videos/trybe-free-tour'
 
 function Nav() {
   return (
@@ -143,6 +145,26 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
       </header>
 
       <TopStrip items={strip.items} day={stripDay(strip.date)} />
+
+      {/* THE ONE MINUTE TOUR (Seb, 2026-11-30: "an AI built video to show the
+          features"): animated, with a voiceover and captions in the picture,
+          made-up brands and numbers said as such. Only what TRYBE Free has.
+          Wide on larger screens, upright on phones; neither loads until played. */}
+      <section aria-label="A one minute tour of TRYBE on MVP" className="px-5 sm:px-8 lg:px-12 py-16 sm:py-20" style={{ background: C.bg }}>
+        <div className="max-w-5xl mx-auto text-center">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold uppercase tracking-[0.14em]" style={{ backgroundColor: C.accentSoft, color: C.accentText }}>One minute, sound on</span>
+          <h2 className="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5" style={{ ...DISPLAY, color: C.text }}>See what MVP adds to TRYBE</h2>
+          <p className="mt-4 text-[17px] sm:text-[19px] leading-relaxed max-w-2xl mx-auto" style={{ color: C.muted }}>Every brand scored, Today&apos;s Hunt, ad momentum, your For You deck and the Top 100, then requests, one inbox and your earnings.</p>
+          <div className="mt-9 mx-auto max-w-[380px] sm:max-w-none rounded-3xl overflow-hidden" style={{ boxShadow: C.cardShadow, border: `1px solid ${C.border}`, background: C.card }}>
+            <video className="hidden sm:block w-full h-auto" controls playsInline preload="none" poster={`${TOUR}-wide.jpg`} width={1920} height={1080} aria-label="TRYBE on MVP, a one minute tour">
+              <source src={`${TOUR}-wide.mp4`} type="video/mp4" />
+            </video>
+            <video className="sm:hidden w-full h-auto" controls playsInline preload="none" poster={`${TOUR}-tall.jpg`} width={1080} height={1920} aria-label="TRYBE on MVP, a one minute tour">
+              <source src={`${TOUR}-tall.mp4`} type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
 
       {/* What you get, free */}
       <section id="whats-free" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ backgroundColor: C.band, borderTop: `1px solid ${C.borderSoft}`, borderBottom: `1px solid ${C.borderSoft}` }}>
