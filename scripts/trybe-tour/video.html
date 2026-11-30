@@ -235,12 +235,21 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 // new take moves every moment with its words. Empty: the first voice.
 // Seb's own voice (ElevenLabs "Seb"), each caption's start and end on its clock.
 const VOICE = [0, 2.32, 2.36, 4.32, 4.64, 6.8, 7.2, 11.12, 11.16, 13.92, 13.96, 15.6, 15.76, 17.16, 17.36, 18.96, 19.12, 20.28, 20.48, 23.68, 24.08, 27.2, 27.28, 28.88, 29.2, 32.04, 32.24, 35.44, 35.68, 38.8, 38.88, 40.92, 41.12, 43.04, 43.2, 44.88, 44.92, 48.0, 48.08, 49.44, 49.48, 51.36, 51.76, 52.88, 53.0, 54.8, 54.88, 57.2]
+// THE WHOLE TOUR (video.html?mode=full; Seb, 2026-11-30: "I want the whole
+// video to be able to talk about both options ... almost seamlessly"): this
+// part on the clock of the one voiceover for both plans (voice-full.mp3), up
+// to "which brands pay you every month". The video then fades into
+// part2.html at 52.5 s, as TRYBE Free's ending is never reached; its three
+// captions are placed past the cut.
+const VOICE_FULL = [0, 2.24, 2.28, 4.56, 4.64, 7.2, 7.24, 11.2, 11.24, 14.0, 14.12, 16.08, 16.24, 17.76, 17.92, 19.6, 19.72, 20.96, 21.08, 24.56, 24.64, 27.52, 27.64, 29.6, 29.68, 32.56, 32.76, 36.08, 36.16, 39.12, 39.24, 41.52, 41.6, 43.52, 43.68, 45.36, 45.44, 48.48, 48.64, 49.88, 49.92, 52.2, 53.5, 54.0, 54.1, 54.5, 54.6, 55.0]
+const MODE = new URLSearchParams(location.search).get('mode') || ''
+const CLOCK = MODE === 'full' ? VOICE_FULL : VOICE
 const OLD = []
 const remap = (x) => {
-  if (!VOICE.length) return x
-  if (x <= OLD[0]) return VOICE[0] + (x - OLD[0])
-  for (let i = 1; i < OLD.length; i++) if (x <= OLD[i]) { const k = (x - OLD[i - 1]) / Math.max(1e-6, OLD[i] - OLD[i - 1]); return VOICE[i - 1] + k * (VOICE[i] - VOICE[i - 1]) }
-  return VOICE[VOICE.length - 1] + (x - OLD[OLD.length - 1])
+  if (!CLOCK.length) return x
+  if (x <= OLD[0]) return CLOCK[0] + (x - OLD[0])
+  for (let i = 1; i < OLD.length; i++) if (x <= OLD[i]) { const k = (x - OLD[i - 1]) / Math.max(1e-6, OLD[i] - OLD[i - 1]); return CLOCK[i - 1] + k * (CLOCK[i] - CLOCK[i - 1]) }
+  return CLOCK[CLOCK.length - 1] + (x - OLD[OLD.length - 1])
 }
 const OFF = 0.5
 const v = (x) => remap(x) + OFF
@@ -271,7 +280,7 @@ const SUBS = [
 // The old clock's anchors: each caption's start and end, in order.
 for (const s of SUBS) OLD.push(s[0], s[1])
 /** The end: the last word, then a held CTA (2.78 s, as on the first voice). */
-const END = Math.round((v(62.72) + 2.28) * 10) / 10
+const END = MODE === 'full' ? 53.0 : Math.round((v(62.72) + 2.28) * 10) / 10
 const SCENES = [[0, v(7.72)], [v(7.72), v(22.36)], [v(22.36), v(26.30)], [v(26.30), v(31.82)], [v(31.82), v(39.0)], [v(39.0), v(45.0)], [v(45.0), v(52.5)], [v(52.5), v(56.46)], [v(56.46), END + 1]]
 
 // ── data, all made up ──

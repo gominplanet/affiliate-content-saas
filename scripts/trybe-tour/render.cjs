@@ -11,12 +11,19 @@
 //
 // To make it again:
 //   node scripts/trybe-tour/stills.cjs wide <outDir> 6.5,20.5   (stills to check a change)
-//   node scripts/trybe-tour/render.cjs wide <outDir>            (and tall; add part2.html for part 2,
-//                                                                with voice-part2.mp3 below)
+// TRYBE Free alone (public/videos/trybe-free-tour-*):
+//   node scripts/trybe-tour/render.cjs wide <outDir>            (and tall), then voice.mp3 under it:
 //   ffmpeg -i <outDir>/silent-wide.mp4 -i scripts/trybe-tour/voice.mp3 \
 //     -filter_complex "[1:a]adelay=500|500,loudnorm=I=-16:TP=-1.5:LRA=11,apad[a]" -map 0:v -map "[a]" \
 //     -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart \
 //     public/videos/trybe-free-tour-wide.mp4
+// The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
+//   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (58.3 s)
+//   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
+//   under the voice (sidechaincompress threshold 0.05, ratio 3), faded in 1.2 s and out
+//   3 s, the mix at -16 LUFS; the picture: the two parts joined with a 0.4 s fade at
+//   52.5 s (xfade offset 52.5), 110.8 s in all.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
 const { chromium } = require('playwright')
@@ -25,9 +32,10 @@ const path = require('path')
 const os = require('os')
 const shape = process.argv[2] === 'tall' ? 'tall' : 'wide'
 const out = process.argv[3] || os.tmpdir()
-/** The page: video.html (part 1) or part2.html. */
+/** The page: video.html (TRYBE Free alone), video.html?mode=full (the whole
+ *  tour's first part) or part2.html (its second part). */
 const file = process.argv[4] || 'video.html'
-const name = file === 'video.html' ? `silent-${shape}.mp4` : `silent-${path.basename(file, '.html')}-${shape}.mp4`
+const name = file === 'video.html' ? `silent-${shape}.mp4` : `silent-${file.replace(/\.html/, '').replace(/[^a-z0-9]+/gi, '-')}-${shape}.mp4`
 const FPS = 30
 ;(async () => {
   const browser = await chromium.launch()

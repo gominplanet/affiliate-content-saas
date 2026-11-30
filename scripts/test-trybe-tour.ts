@@ -2,7 +2,7 @@
 //
 // THE TOUR on the TRYBE sales page (Seb, 2026-11-30: "an AI built video to
 // show the features"; "Animated, with voiceover"; "Can we use my voice from
-// 11 Labs?"; "a part 2 ... where we talk about the paid version"). Made from
+// 11 Labs?"; "I wanted a one video"). Made from
 // scripts/trybe-tour (the animations, their renderer and Seb's ElevenLabs
 // voice), wide for the page and upright for phones and ads.
 //
@@ -51,16 +51,25 @@ const anchors = voice ? voice[1].split(',').map(Number) : []
 check('part 1 is timed to Seb’s voice: a start and end for every caption, in order', existsSync('scripts/trybe-tour/voice.mp3') && anchors.length === 48 && anchors.every((x, i) => i === 0 || x >= anchors[i - 1]) && /ElevenLabs "Seb"/.test(H), anchors.length)
 check('every moment follows the voice, captions included', /const v = \(x\) => remap\(x\) \+ OFF/.test(H) && /vt >= remap\(s\[0\]\) - \.05 && vt <= remap\(s\[1\]\) \+ \.15/.test(H) && H.indexOf('for (const s of SUBS) OLD.push') < H.indexOf('const SCENES = '))
 
-// ── part 2: TRYBE MVP ───────────────────────────────────────────────────────
+// ── the whole tour: one voice, TRYBE Free into TRYBE MVP ────────────────────
+// (Seb, 2026-11-30: "I don't want the voice to say part two. I wanted a one
+// video ... talk about both options ... almost seamlessly"; "add some music")
 const H2 = read('scripts/trybe-tour/part2.html')
 const subs2 = H2.slice(H2.indexOf('const SUBS = ['), H2.indexOf(']\n', H2.indexOf('const SUBS = [')))
 const said = subs2.replace(/\\u2019/g, '’')
-check('part 2 says its brands and numbers are made up, on every frame', /<div class="note">Example brands and numbers, for illustration<\/div>/.test(H2) && !/<img/i.test(H2))
-check('part 2 says what the plan really gives (lib/trybe-plan)', said.includes(`You get ${PAID_VIDEOS_MONTHLY} videos a month, ${PAID_SCRIPTS_MONTHLY} sets of brand scripts,`) && said.includes(`${PAID_REPLIES_MONTHLY} suggested replies in your voice,`) && said.includes(`and ${PAID_DAILY_SENDS} requests a day.`) && said.includes(`$${TRYBE_PLAN_PRICE.month} a month.`), said.slice(0, 120))
-check('part 2 on screen: the price both ways, and the same numbers', H2.includes(`$${TRYBE_PLAN_PRICE.month} a month</b> or $${TRYBE_PLAN_PRICE.year} a year`) && H2.includes(`[${PAID_VIDEOS_MONTHLY}, 'videos a month'`) && H2.includes(`[${PAID_SCRIPTS_MONTHLY}, 'sets of brand scripts'`) && H2.includes(`[${PAID_REPLIES_MONTHLY}, 'suggested replies'`) && H2.includes(`[${PAID_DAILY_SENDS}, 'requests a day'`))
-check('part 2 claims only what MVP does: "Only on MVP", never "no other app"', /Only on MVP\./.test(said) && !/no other|nobody else|only app/i.test(H2))
-check('part 2 captions with no dash, TRYBE written as TRYBE', said.length > 400 && !DASH.test(said) && !/Tribe/.test(said))
-check('part 2 is timed to Seb’s voice', existsSync('scripts/trybe-tour/voice-part2.mp3') && /ElevenLabs "Seb"/.test(H2) && /const END = 52\.0/.test(H2))
+const full = H.match(/const VOICE_FULL = \[([^\]]*)\]/)
+const fullAnchors = full ? full[1].split(',').map(Number) : []
+check('one voiceover for both plans, and its music bed, kept with the tour', existsSync('scripts/trybe-tour/voice-full.mp3') && existsSync('scripts/trybe-tour/music.mp3'))
+check('never "part two": the free part hands straight over', !/part two|part 2/i.test(said) && !/Part 2|Part two/.test(H2.slice(H2.indexOf('<body>'))) && said.includes("[0.24, 1.867, 'All of that is free.'], [1.893, 4.427, 'And when you want MVP to make the videos too,'], [4.453, 5.947, 'there’s TRYBE MVP.'],"), said.slice(0, 200))
+check('the free part on the one voice’s clock, cut just before the hand-over', fullAnchors.length === 48 && fullAnchors.slice(0, 42).every((x, i) => i === 0 || x >= fullAnchors[i - 1]) && fullAnchors[41] === 52.2 && fullAnchors[42] > 53.0 && /const END = MODE === 'full' \? 53\.0 :/.test(H))
+check('the paid part picks up the same voice where the free part fades out', /const VOICE_FROM = 52\.0, JOIN_AT = 52\.5/.test(H2) && /const END = 58\.3/.test(H2) && /const v = \(x\) => remap\(x\) \+ OFF/.test(H2))
+check('the hand-over names every free feature, then asks the paid question', H2.includes("const BR_CHIPS = ['Every brand scored', 'Today\\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'One inbox', 'Brand scripts', 'Earnings']") && />Want MVP to make the videos too\?</.test(H2))
+check('says its brands and numbers are made up, on every frame', /<div class="note">Example brands and numbers, for illustration<\/div>/.test(H2) && !/<img/i.test(H2))
+check('says what the plan really gives (lib/trybe-plan)', said.includes(`You get ${PAID_VIDEOS_MONTHLY} videos a month, ${PAID_SCRIPTS_MONTHLY} sets of brand scripts,`) && said.includes(`${PAID_REPLIES_MONTHLY} suggested replies in your voice,`) && said.includes(`and ${PAID_DAILY_SENDS} requests a day.`) && said.includes(`Go further with TRYBE MVP, $${TRYBE_PLAN_PRICE.month} a month.`), said.slice(0, 120))
+check('ends on both plans, each as it really is', said.includes("'Start with TRYBE Free.'") && said.includes("'Both only on MVP, at trybemvp.com'") && H2.includes(`>$${TRYBE_PLAN_PRICE.month}</span>`) && H2.includes(`or $${TRYBE_PLAN_PRICE.year} a year`) && H2.includes(`<li>The Video Builder: ${PAID_VIDEOS_MONTHLY} videos a month</li>`) && H2.includes(`<li>${PAID_SCRIPTS_MONTHLY} sets of brand scripts a month</li>`) && H2.includes('No card needed') && H2.includes(`[${PAID_VIDEOS_MONTHLY}, 'videos a month'`) && H2.includes(`[${PAID_DAILY_SENDS}, 'requests a day'`))
+check('claims only what MVP does: "only on MVP", never "no other app"', /Two ways in, <span[^>]*>only on MVP\.<\/span>/.test(H2) && !/no other|nobody else|only app/i.test(H2))
+check('captions with no dash, TRYBE written as TRYBE', said.length > 400 && !DASH.test(said) && !/Tribe/.test(said) && !DASH.test(H2.slice(H2.indexOf('<body>'), H2.indexOf('<script>'))))
+check('in Seb’s voice', /ElevenLabs "Seb"/.test(H2))
 
 if (failures.length) { console.error(`trybe tour: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('trybe tour: TRYBE Free alone in public, then TRYBE MVP after it where the plan shows, in Seb\u2019s voice, made-up brands said as such')
