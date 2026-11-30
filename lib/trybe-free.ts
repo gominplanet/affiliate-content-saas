@@ -44,6 +44,23 @@ export const FREE_SCRIPTS_MONTHLY = 3
 /** Briefs MVP reads for those scripts a calendar month. */
 export const FREE_BRIEF_READS_MONTHLY = 10
 
+/** TRYBE'S OWN DOMAIN (Seb, 2026-11-30: "I just purchased trybemvp.com ...
+ *  That domain will forward any users that go into it onto a specific sales
+ *  page for Tribe MVP"). Every address on it opens the TRYBE sales page on
+ *  MVP, with its ad tags kept, so it works whether the registrar forwards it
+ *  or it is pointed at MVP itself. */
+export const TRYBE_DOMAINS: readonly string[] = ['trybemvp.com', 'www.trybemvp.com']
+export const TRYBE_SALES_PAGE = '/trybe-free'
+
+/** Where a visit to TRYBE's own domain goes, or null for any other host. Pure. */
+export function trybeDomainTarget(host: string, search: string, appUrl = 'https://www.mvpaffiliate.io'): string | null {
+  const h = String(host || '').toLowerCase().split(':')[0]
+  if (!TRYBE_DOMAINS.includes(h)) return null
+  const base = String(appUrl || 'https://www.mvpaffiliate.io').trim().replace(/\/+$/, '')
+  const q = String(search || '').replace(/^\?/, '')
+  return `${base}${TRYBE_SALES_PAGE}${q ? `?${q}` : ''}`
+}
+
 /** The tabs open on TRYBE Free; the others show what Pro adds. */
 export const FREE_TABS: readonly string[] = ['home', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
 

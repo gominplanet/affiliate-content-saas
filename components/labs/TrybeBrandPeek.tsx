@@ -51,7 +51,7 @@ interface PeekBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
   pay_text: string | null; trybe_score: number | null; total_creators: number | null
   products: string[]; status: PeekStatus | null
-  pick?: number; pick_reasons?: PickReason[]; pick_read?: number
+  pick?: number; pick_reasons?: PickReason[]; pick_read?: number; standing?: string
   amazon?: LiveAmazon | null; stats?: DirStats | null
   pay_basis?: 'sales' | 'adSpend' | null
   pay_est?: LivePayEst | null; crowd?: CrowdRead | null; room_pay?: RoomPayRead | null; is_new?: boolean; statics?: boolean | null
@@ -129,7 +129,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
     <div className={box} style={{ ...boxStyle, ...payBasisCard(payBasisOf(brand.pay_basis)) }} title={payBasisTitle(payBasisOf(brand.pay_basis))}>
       <div className="flex flex-wrap items-center gap-1.5">
         <NewChip on={brand.is_new} />
-        <VerdictChip score={brand.pick} read={brand.pick_read} />
+        <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} />
         <RoomPayChip roomPay={brand.room_pay} crowd={brand.crowd} />
         <PayChip est={brand.pay_est} payText={brand.pay_text} />
         <ReviewChip review={brand.review} />

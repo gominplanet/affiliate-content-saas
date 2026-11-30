@@ -6,6 +6,11 @@
 // Best bets with your priorities, five at a time. The same search as Find
 // brands (action 'browse', New only, Best bets), so the two never disagree.
 // A failed read says so, never "no new brands".
+//
+// TODAY'S HUNT (Seb, 2026-11-30, from Huntr: "let's do number 4"): the same
+// card for the last 24 hours, on TRYBE's home, with when MVP last read
+// TRYBE's whole list, so a quiet day reads as a quiet day and an old read as
+// an old read.
 
 import { useEffect, useState } from 'react'
 import { Loader2, Sparkles, AlertTriangle, ChevronDown } from 'lucide-react'
@@ -20,9 +25,20 @@ import type { PickReason } from '@/lib/trybe-pick'
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
 
-interface NewBrand { brand_id: string; name: string; pick?: number; pick_read?: number; pick_reasons?: PickReason[]; crowd?: CrowdRead | null; room_pay?: RoomPayRead | null; pay_est?: LivePayEst | null; pay_text?: string | null; pay_basis?: 'sales' | 'adSpend' | null; categories?: string[] }
+interface NewBrand { brand_id: string; name: string; pick?: number; pick_read?: number; standing?: string; pick_reasons?: PickReason[]; crowd?: CrowdRead | null; room_pay?: RoomPayRead | null; pay_est?: LivePayEst | null; pay_text?: string | null; pay_basis?: 'sales' | 'adSpend' | null; categories?: string[] }
 
-export default function TrybeBestNew({ scoutOpens, onSeeAll, actions }: { scoutOpens: boolean; onSeeAll?: () => void; actions?: PeekActions }) {
+/** Today's Hunt: joined TRYBE in the last day; else the last two weeks. */
+export const HUNT_HOURS = 24
+
+const ago = (iso: string | null) => {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return null
+  const h = Math.round((Date.now() - Date.parse(iso)) / 3_600_000)
+  return h < 1 ? 'less than an hour ago' : h < 36 ? `${h} hour${h === 1 ? '' : 's'} ago` : `${Math.round(h / 24)} days ago`
+}
+
+export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = false }: { scoutOpens: boolean; onSeeAll?: () => void; actions?: PeekActions; today?: boolean }) {
+  const [hunt, setHunt] = useState(today)
+  const [collectedAt, setCollectedAt] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   // A press anywhere on a row opens the brand's page (Seb, 2026-11-06).
   const onOpen = useBrandOpen()
@@ -32,30 +48,40 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions }: { scoutO
 
   useEffect(() => {
     let gone = false
+    setList(null); setError(null)
     ;(async () => {
       try {
         const r = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
-          body: JSON.stringify({ action: 'browse', categories: [], keywords: [], sort: 'picks', limit: 5, filters: { newOnly: true } }) })
+          body: JSON.stringify({ action: 'browse', categories: [], keywords: [], sort: 'picks', limit: 5, filters: hunt ? { newOnly: true, newHours: HUNT_HOURS } : { newOnly: true } }) })
         const d = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`)
-        if (!gone) { setList((d.brands || []) as NewBrand[]); setTotal(Number(d.matched) || 0) }
+        if (!gone) { setList((d.brands || []) as NewBrand[]); setTotal(Number(d.matched) || 0); setCollectedAt(typeof d.tally?.collectedAt === 'string' ? d.tally.collectedAt : null) }
       } catch (e) { if (!gone) setError(e instanceof Error ? e.message : 'MVP could not read the new brands.') }
     })()
     return () => { gone = true }
-  }, [])
+  }, [hunt])
 
   const soft = { color: 'var(--text-soft)' }
   return (
-    <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Best new brands">
+    <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label={hunt ? 'Today\u2019s Hunt' : 'Best new brands'}>
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <Sparkles size={15} style={{ color: PURPLE }} />
-        <p className="text-[14px] font-bold flex-1 min-w-[12rem]">Best new brands on TRYBE</p>
-        {onSeeAll && total > 0 && <button onClick={onSeeAll} className="text-[12.5px] font-semibold underline" style={{ color: PURPLE }}>See all {total.toLocaleString()} new</button>}
+        <p className="text-[14px] font-bold flex-1 min-w-[12rem]">{hunt ? 'Today\u2019s Hunt' : 'Best new brands on TRYBE'}</p>
+        <span className="inline-flex rounded-lg border overflow-hidden text-[12px] font-semibold" style={{ borderColor: 'var(--border)' }} role="group" aria-label="How new">
+          {([[true, 'Today'], [false, 'Last 2 weeks']] as const).map(([on, label]) => (
+            <button key={label} type="button" onClick={() => setHunt(on)} aria-pressed={hunt === on} className="px-2.5 py-1" style={hunt === on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-soft)' }}>{label}</button>
+          ))}
+        </span>
+        {onSeeAll && total > 0 && !hunt && <button onClick={onSeeAll} className="text-[12.5px] font-semibold underline" style={{ color: PURPLE }}>See all {total.toLocaleString()} new</button>}
       </div>
-      <p className="text-[12px] mb-2" style={soft}>New in the last weeks, ranked by Best bets with Your priorities. Getting in early is how you become a brand&rsquo;s top creator.</p>
+      <p className="text-[12px] mb-2" style={soft}>{hunt
+        ? <>The best brands that joined TRYBE in the last {HUNT_HOURS} hours, ranked by Best bets with Your priorities and your niches.{ago(collectedAt) ? ` MVP last read TRYBE\u2019s whole list ${ago(collectedAt)}.` : ''}</>
+        : <>New in the last weeks, ranked by Best bets with Your priorities. Getting in early is how you become a brand&rsquo;s top creator.</>}</p>
       {error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {error}</p>}
       {!error && !list && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Ranking the new brands...</p>}
-      {list && list.length === 0 && <p className="text-[12.5px]" style={soft}>No new brands on TRYBE that you have not already messaged. MVP checks again with every read of TRYBE&rsquo;s list.</p>}
+      {list && list.length === 0 && (hunt
+        ? <p className="text-[12.5px]" style={soft}>No brand joined TRYBE in the last {HUNT_HOURS} hours that you have not already messaged{ago(collectedAt) ? `, as of MVP\u2019s last read of TRYBE\u2019s whole list ${ago(collectedAt)}` : ''}. <button type="button" onClick={() => setHunt(false)} className="font-semibold underline" style={{ color: PURPLE }}>See the last 2 weeks</button></p>
+        : <p className="text-[12.5px]" style={soft}>No new brands on TRYBE that you have not already messaged. MVP checks again with every read of TRYBE&rsquo;s list.</p>)}
       {list && list.length > 0 && (
         <ol className="divide-y" style={{ borderColor: 'var(--border)' }}>
           {list.map((b, i) => {
@@ -64,7 +90,7 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions }: { scoutO
               <li key={b.brand_id} className={`py-2 flex flex-wrap items-center gap-x-2 gap-y-1${onOpen ? ' cursor-pointer transition-colors hover:bg-[rgb(var(--brand-rgb)/0.05)]' : ''}`} title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: 'var(--border)', ...(payBasisOf(b.pay_basis) ? { ...payBasisCard(payBasisOf(b.pay_basis)), borderRadius: 10, paddingLeft: 8, paddingRight: 8 } : {}) }} onClick={onOpen?.(b.brand_id, b.name)}>
                 <span className="text-[12px] font-bold tabular-nums w-4" style={soft}>{i + 1}</span>
                 <BrandName id={b.brand_id} name={b.name} className="text-[13.5px] font-semibold" />
-                <VerdictChip score={b.pick} read={b.pick_read} />
+                <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} />
                 <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} />
                 <PayChip est={b.pay_est} payText={b.pay_text} />
                 <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />

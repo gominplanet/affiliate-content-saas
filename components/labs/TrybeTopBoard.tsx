@@ -45,6 +45,7 @@ interface Fit { word: FitWord; reasons: PickReason[]; niche: boolean }
 const STATUS_WORDS: Record<string, string> = { drafted: 'In Ready to send', sending: 'Sending', sent: 'You asked', already: 'You asked', failed: 'Send failed', skipped: 'You passed', removed: 'You removed it', not_fit: 'Not a fit', new: 'On your list' }
 const FIT_LOOK: Record<FitWord, { bg: string; fg: string; bar: string }> = {
   strong: { bg: 'rgb(22 163 74 / 0.12)', fg: GREEN, bar: GREEN },
+  good: { bg: 'rgb(22 163 74 / 0.08)', fg: GREEN, bar: '#4ADE80' },
   look: { bg: 'rgb(180 83 9 / 0.12)', fg: AMBER, bar: '#D97706' },
   skip: { bg: 'var(--surface-2)', fg: 'var(--text-3)', bar: '#94A3B8' },
   unknown: { bg: 'var(--surface-2)', fg: 'var(--text-3)', bar: '#94A3B8' },

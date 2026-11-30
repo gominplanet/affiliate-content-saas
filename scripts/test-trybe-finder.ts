@@ -53,7 +53,7 @@ check('every point is booked to a factor, and all normal is the plain score', we
 check('"A lot" counts a factor twice, "Skip" leaves it out', weighScore(p, { ...DEFAULT_PRIORITIES, amazon: 2 }) === p.score + (p.parts.amazon ?? 0) && weighScore(p, { ...DEFAULT_PRIORITIES, perVideo: 0 }) === p.score - (p.parts.perVideo ?? 0))
 check('Amazon videos you already made are a reason, said in words', p.reasons.some(r => /You already have 2 Amazon videos/.test(r.text)) && p.reasons.some(r => /Creator Connections, up to 15%/.test(r.text)))
 check('saved priorities are read safely: odd values are normal', JSON.stringify(readPriorities({ amazon: 2, perVideo: 7, junk: 1 })) === JSON.stringify({ ...DEFAULT_PRIORITIES, amazon: 2 }))
-check('every factor has words for the creator', FACTORS.length === 13 && ['guaranteed', 'quiet'].every((id) => FACTORS.some((f) => f.id === id)) && FACTORS.every(f => f.label && f.says && !/[–—]/.test(f.says)))
+check('every factor has words for the creator', FACTORS.length === 15 && ['guaranteed', 'quiet', 'niche', 'momentum'].every((id) => FACTORS.some((f) => f.id === id)) && FACTORS.every(f => f.label && f.says && !/[–—]/.test(f.says)))
 const plain = pickScore({ totalCreators: 3, metaAds: null, top100Hits: null, tiktokShop: null })
 check('an older brand with no new numbers scores as before', plain.score === 35 && plain.read === 1)
 
@@ -109,7 +109,7 @@ check('Find brands shows the stage, filters, priorities, Amazon and star and pas
 check('no Amazon videos synced is said, with where to sync them', /MVP has none of your Amazon videos yet/.test(ui) && /href="\/earnings"/.test(ui))
 // YOUR STAGE ON THE HOME (Seb, 2026-11-20: "should not be inside of my outreach
 // setup. It should be in the home of Tribe ... really prominent")
-check('the stage card is on the TRYBE home, under the week, not in the outreach setup', /stage=\{!preview && <><TrybeStage canRead=\{canMyBrands\} onGo=\{go\} \/><TrybeChallenges canRead=\{canMyBrands\} \/><\/>\} \/>\}/.test(ui) && (ui.match(/<TrybeStage /g) || []).length === 1 && (() => { const h = read('components/labs/TrybeHome.tsx'); return h.indexOf('{stage}') > h.indexOf('THE WEEK, IN ONE LINE') && h.indexOf('{stage}') < h.indexOf('WHAT NEEDS YOU ──') })())
+check('the stage card is on the TRYBE home, under the week, not in the outreach setup', /stage=\{!preview && <><TrybeStage canRead=\{canMyBrands\} onGo=\{go\} \/><TrybeChallenges canRead=\{canMyBrands\} \/><\/>\}/.test(ui) && (ui.match(/<TrybeStage /g) || []).length === 1 && (() => { const h = read('components/labs/TrybeHome.tsx'); return h.indexOf('{stage}') > h.indexOf('THE WEEK, IN ONE LINE') && h.indexOf('{stage}') < h.indexOf('WHAT NEEDS YOU ──') })())
 const stage = read('components/labs/TrybeStage.tsx')
 check('a failed read of your numbers says the stage is not known', /your stage is not known/.test(stage))
 

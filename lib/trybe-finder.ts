@@ -518,6 +518,9 @@ export interface FinderFilters {
   spending?: boolean
   /** NEW on TRYBE only (isNewBrand). */
   newOnly?: boolean
+  /** TODAY'S HUNT (Huntr's, Seb 2026-11-30): new only within this many hours
+   *  (isNewWithin), not the usual weeks. Null for the usual. */
+  newHours?: number | null
   /** Decides videos within FAST_REVIEW_DAYS (members' review speed). */
   fastReview?: boolean
   /** What it sells (lib/trybe-sells): one kind, or any. */
@@ -638,6 +641,7 @@ export function readFilters(v: unknown): FinderFilters {
     minRating: (() => { const n = pos(o.minRating); return n == null ? null : Math.min(5, Math.round(n * 10) / 10) })(),
     approves: o.approves === true, roomAndPay: o.roomAndPay === true, retainer: o.retainer === true, filmed: o.filmed === true,
     noCap: o.noCap === true,
+    newHours: (() => { const n = pos(o.newHours); return n == null ? null : Math.max(1, Math.min(336, Math.round(n))) })(),
     statuses: Array.isArray(o.statuses) ? Array.from(new Set((o.statuses as unknown[]).filter((x): x is BrandStatus => x === 'untouched' || x === 'requested' || x === 'joined' || x === 'passed'))) : [],
   }
 }
@@ -827,6 +831,19 @@ export function isNewBrand(input: { joinedAt: string | null | undefined; firstSe
   const e = input.firstEver ? Date.parse(input.firstEver) : NaN
   if (!Number.isFinite(f) || !Number.isFinite(e)) return false
   return f - e > 2 * DAY && input.now - f <= 14 * DAY
+}
+
+/** NEW WITHIN A NUMBER OF HOURS, for Today's Hunt: TRYBE says it joined in
+ *  that time, or MVP first saw it in that time after its first ever
+ *  collection (two days in). Pure. */
+export function isNewWithin(input: { joinedAt: string | null | undefined; firstSeen: string | null | undefined; firstEver: string | null | undefined; now: number }, hours: number): boolean {
+  const H = 3_600_000, DAY = 86_400_000
+  const j = input.joinedAt ? Date.parse(input.joinedAt) : NaN
+  if (Number.isFinite(j)) return input.now >= j && input.now - j <= hours * H
+  const f = input.firstSeen ? Date.parse(input.firstSeen) : NaN
+  const e = input.firstEver ? Date.parse(input.firstEver) : NaN
+  if (!Number.isFinite(f) || !Number.isFinite(e)) return false
+  return f - e > 2 * DAY && input.now - f <= hours * H
 }
 
 // ── A MIX OF BIG AND SMALL (Keighly Hart's $15K month, Seb 2026-10-14: "a

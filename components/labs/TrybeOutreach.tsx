@@ -46,6 +46,7 @@ import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type Requ
 import TrybeLink from '@/components/labs/TrybeLink'
 import { SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
 import { META_ADS_FRESH_MS, TOP100_FRESH_MS, type PickReason, type MetaTrust } from '@/lib/trybe-pick'
+import type { AdMomentum } from '@/lib/trybe-momentum'
 import { type AfterState } from '@/lib/trybe-playbook'
 import TrybeAfterAccept, { type AfterBrand } from '@/components/labs/TrybeAfterAccept'
 import TrybeMyBrands from '@/components/labs/TrybeMyBrands'
@@ -58,6 +59,9 @@ import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
 import TrybeDossier from '@/components/labs/TrybeDossier'
 import TrybeHome from '@/components/labs/TrybeHome'
+import TrybeBestNew from '@/components/labs/TrybeBestNew'
+import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
+import TrybeForYou from '@/components/labs/TrybeForYou'
 import TrybeNav, { pageLabelV3 } from '@/components/labs/TrybeNav'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
 import TrybeBrandTable from '@/components/labs/TrybeBrandTable'
@@ -77,7 +81,7 @@ import TrybeRetainers from '@/components/labs/TrybeRetainers'
 import TrybeIntroVideo from '@/components/labs/TrybeIntroVideo'
 import TrybeSampleGuard from '@/components/labs/TrybeSampleGuard'
 import { readScript, readBrandStats } from '@/lib/trybe-mybrands'
-import { FinderToolbar, FinderSidebar, FinderStanding, panelFiltersOn, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
+import { FinderToolbar, FinderSidebar, FinderStanding, panelFiltersOn, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, MomentumChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import TrybeCompare from '@/components/labs/TrybeCompare'
 import { COMPARE_MAX } from '@/lib/trybe-compare'
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
@@ -162,6 +166,10 @@ interface LiveBrand {
   fit_stale?: boolean
   /** Cole's picks (lib/trybe-pick): the score, why, and how many signals were read. */
   pick?: number; pick_reasons?: PickReason[]; pick_read?: number
+  /** Where it stands with you: untouched, requested, joined or passed. */
+  standing?: string
+  /** More or fewer Meta ads than before, and how long its ads ran (lib/trybe-momentum). */
+  momentum?: AdMomentum | null
   meta_ads?: number | null; meta_ads_checked_at?: string | null
   /** The brand on Amazon, TRYBE's own numbers, and the creator's star. */
   amazon?: LiveAmazon | null; stats?: DirStats | null; starred?: boolean
@@ -599,8 +607,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [scriptsFor, setScriptsFor] = useState<{ id: string; name: string; product?: string | null } | null>(null)
   const openDossier = useCallback((id: string, name: string) => setDossierOf({ id, name }), [])
   // Find brands as a table or as cards (the new TRYBE), kept for the next visit.
-  const [listView, setListView] = useState<'table' | 'cards'>('table')
-  useEffect(() => { try { if (localStorage.getItem('mvp.trybe.listView') === 'cards') setListView('cards') } catch { /* the table */ } }, [])
+  const [listView, setListView] = useState<'table' | 'cards' | 'deck'>('table')
+  useEffect(() => { try { const v = localStorage.getItem('mvp.trybe.listView'); if (v === 'cards' || v === 'deck') setListView(v) } catch { /* the table */ } }, [])
   // The new look (lib/look, behind Labs): the shared header card.
   const teal = useLook() === 'teal'
   const [brands, setBrands] = useState<Brand[]>([])
@@ -1650,25 +1658,27 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     }, 700)
   }
 
-  /** Star a brand, or unstar it. */
-  async function star(b: LiveBrand) {
+  /** Star a brand, or unstar it. True when it was saved. */
+  async function star(b: LiveBrand): Promise<boolean> {
     const on = !b.starred
     setLive(l => l && { ...l, brands: l.brands.map(x => x.brand_id === b.brand_id ? { ...x, starred: on } : x) })
-    try { await api({ action: 'star', brandId: b.brand_id, on }) } catch (e) {
+    try { await api({ action: 'star', brandId: b.brand_id, on }); return true } catch (e) {
       setLive(l => l && { ...l, brands: l.brands.map(x => x.brand_id === b.brand_id ? { ...x, starred: !on } : x) })
       toast.error(`Not ${on ? 'starred' : 'unstarred'}: ${e instanceof Error ? e.message : 'the save failed'}`)
+      return false
     }
   }
 
   /** Pass on a brand from the live list (Oink's Pass), or undo it. */
-  async function pass(b: LiveBrand) {
+  async function pass(b: LiveBrand): Promise<boolean> {
     const undo = b.status === 'skipped'
     try {
       const d = await api({ action: undo ? 'unskip' : 'pass', brandId: b.brand_id })
       setLive(l => l && { ...l, brands: l.brands.map(x => x.brand_id === b.brand_id ? { ...x, status: d.status } : x) })
       setLivePick(p => { const n = new Set(p); n.delete(b.brand_id); return n })
       toast.success(undo ? `${b.name} is back on the list` : `Passed on ${b.name}. It leaves the list next time it loads.`)
-    } catch (e) { toast.error(`${undo ? 'Not brought back' : 'Not passed'}: ${e instanceof Error ? e.message : 'the save failed'}`) }
+      return true
+    } catch (e) { toast.error(`${undo ? 'Not brought back' : 'Not passed'}: ${e instanceof Error ? e.message : 'the save failed'}`); return false }
   }
 
   /** Draft the brands ticked in the live list into Ready to send. */
@@ -2755,7 +2765,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         yours={(changes?.changes || []).filter(c => c.yours).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at))}
         // Your stage: volume first, then double down on winners (Seb, 2026-10-14), on the home.
         // Then any brand challenge you are chasing (Seb, 2026-11-20).
-        stage={!preview && <><TrybeStage canRead={canMyBrands} onGo={go} /><TrybeChallenges canRead={canMyBrands} /></>} />}
+        stage={!preview && <><TrybeStage canRead={canMyBrands} onGo={go} /><TrybeChallenges canRead={canMyBrands} /></>}
+        // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
+        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />} />}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() } : null} />}
 
@@ -3269,10 +3281,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 {/* THE SWEET SPOT, SAID (Seb, 2026-11-18): what the gold means. */}
                 <span className="text-[12px] inline-flex items-center gap-1.5" style={soft}><span className="inline-block w-3 h-3 rounded-sm" style={{ background: SWEET.soft, boxShadow: `inset 3px 0 0 ${SWEET.color}` }} aria-hidden /> Gold: under 500 creators and $10K+ paid out to creators</span>
                 <div role="tablist" aria-label="Show brands as" className="inline-flex rounded-xl p-1 gap-1" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
-                  {(['table', 'cards'] as const).map(v => (
+                  {(['table', 'cards', 'deck'] as const).map(v => (
                     <button key={v} type="button" role="tab" aria-selected={listView === v} onClick={() => { setListView(v); try { localStorage.setItem('mvp.trybe.listView', v) } catch { /* this visit only */ } }}
                       className="rounded-lg px-3 py-1 text-[12.5px] font-semibold" style={listView === v ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--text-2)' }}>
-                      {v === 'table' ? 'Table' : 'Cards'}
+                      {v === 'table' ? 'Table' : v === 'cards' ? 'Cards' : 'For you'}
                     </button>
                   ))}
                 </div>
@@ -3282,6 +3294,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview}
                 onPick={(id, yes) => setLivePick(p => { const n = new Set(p); if (yes) n.add(id); else n.delete(id); return n })}
                 whereOf={(b) => liveWhere(b as LiveBrand)} />
+            ) : v2 && listView === 'deck' ? (
+              // FOR YOU (Huntr's, Seb 2026-11-30): this search, one brand at a time.
+              <TrybeForYou brands={live?.brands || []} picked={livePick} busy={busy || preview} niche={[...cats, ...kws].slice(0, 4).join(', ')}
+                onRequest={(id) => setLivePick(p => new Set(p).add(id))}
+                onUnrequest={(id) => setLivePick(p => { const n = new Set(p); n.delete(id); return n })}
+                onStar={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? star({ ...x, starred: !!b.starred }) : false }}
+                onPass={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? pass({ ...x, status: null }) : false }}
+                onUnpass={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? pass({ ...x, status: 'skipped' }) : false }} />
             ) : (
             <div className="space-y-2">
               {(live?.brands || []).map(b => {
@@ -3321,7 +3341,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       )}
                       <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         <NewChip on={b.is_new} />
-                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} />}
+                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} />}
                         <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} windowDays={live?.crowdDays} />
                         <PayChip est={b.pay_est} payText={b.pay_text} />
                         <SpendChip spend={b.spend} />
@@ -3329,6 +3349,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         <TikTokShopChip on={b.tiktok_shop} />
                         <RatingChip stars={b.review_rating} reviews={b.review_count} />
                         <AdsChip count={b.meta_ads} fresh={b.meta_fresh} trust={b.meta_trust} top100={b.top100_hits} />
+                        <MomentumChip m={b.momentum} />
                         <PopularityChips b={b} perCreator={sortBy === 'adsPerCreator'} />
                         <ReviewChip review={b.review} />
                         <ApprovalChip rate={b.approval} />
@@ -3345,7 +3366,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       <BrandProof evidence={b.evidence} retainer={b.retainer} />
                       {sortBy === 'picks' && (
                         <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} />
+                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} untouched={b.standing === 'untouched'} />
                           {(b.pick_reasons || []).slice(0, 6).map(r => (
                             <span key={r.text} className="text-[11px] rounded-md px-2 py-0.5" style={r.tone === 'good' ? { background: 'rgba(22,163,74,0.10)', color: GREEN } : r.tone === 'bad' ? { background: 'rgba(220,38,38,0.08)', color: RED } : { background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-soft)' }}>{r.text}</span>
                           ))}
@@ -3584,6 +3605,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             : 'Analytics is read from your own TRYBE through SCOUT. Allow SCOUT on TRYBE at the top of this page, and your numbers show here.'}
         </p>
       )}
+      {/* Your core brands (Huntr's, Seb 2026-11-30): the brands that pay you every month, against your goal. */}
+      {tab === 'brands' && <TrybeCoreBrands canRead={canMyBrands} />}
       {tab === 'brands' && canMyBrands && <TrybeRetainers canRead={canMyBrands} scoutOpens={scoutOpens} />}
       {tab === 'brands' && (
         <TrybeMyBrands canRead={canMyBrands} canSend={canInbox} convos={inbox ? inbox.convos : null} me={inbox?.me || []} myName={inbox?.myName || ''}

@@ -6,7 +6,7 @@
 // scripts, "I know it costs AI, but let's see how we can manage that").
 
 import { readFileSync } from 'node:fs'
-import { templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP } from '../lib/trybe-free'
+import { templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
 import { trybeAccess } from '../lib/labs-preview'
 import { lockAllBut, freeOpenPath, proLockedBody, lockedPageAt } from '../lib/pro-locked-nav'
 
@@ -112,6 +112,11 @@ check('the pricing page says TRYBE is free, under the plan, with the no-card sig
 check('Billing tells an account without a plan that TRYBE is free', /TRYBE is free without a plan: <a href="\/trybe"/.test(read('app/(dashboard)/billing/page.tsx')))
 
 check('the Top 100 board answers TRYBE Free, as the page shows it', /canUsePreview\('trybe_top_board', tier\) && g\.access !== 'free'/.test(readFileSync('app/api/labs/trybe/route.ts', 'utf8')) && FREE_ACTIONS.has('top_board'))
+
+// ── trybemvp.com opens the TRYBE sales page ──────────────────────────────────
+check('trybemvp.com and www open the TRYBE sales page, ad tags kept', trybeDomainTarget('trybemvp.com', '') === 'https://www.mvpaffiliate.io/trybe-free' && trybeDomainTarget('WWW.trybemvp.com:443', '?utm_source=tiktok&x=1', 'https://www.mvpaffiliate.io/') === 'https://www.mvpaffiliate.io/trybe-free?utm_source=tiktok&x=1' && TRYBE_SALES_PAGE === '/trybe-free')
+check('any other host is left alone', trybeDomainTarget('www.mvpaffiliate.io', '') === null && trybeDomainTarget('mvpl.ink', '') === null && trybeDomainTarget('nottrybemvp.com', '') === null)
+check('the middleware sends it before the sign-in check', (() => { const m = readFileSync('middleware.ts', 'utf8'); const a = m.indexOf('trybeDomainTarget(request.headers.get'), b = m.indexOf('createMiddlewareClient(request)'); return a > 0 && a < b && /NextResponse\.redirect\(to, 307\)/.test(m) })())
 
 if (failures.length) {
   console.error(`test-trybe-free: ${failures.length} failed`)

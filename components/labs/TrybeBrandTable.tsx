@@ -16,6 +16,8 @@ import { retainerSource } from '@/lib/trybe-evidence'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import { GRADE, AppChip, SWEET, SweetChip, TestChip, PAY_BASIS, payBasisOf, payBasisTitle } from '@/components/labs/trybe-ui'
 import { testCallOf } from '@/lib/trybe-test-call'
+import { verdictOf, verdictLine, VERDICT_FROM } from '@/lib/trybe-pick'
+import { trendWords } from '@/lib/trybe-momentum'
 import { sweetSpot, sweetWords } from '@/lib/trybe-daily'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -234,13 +236,18 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                         {isApp && !where ? <AppChip /> : where ? <span style={{ color: 'var(--accent-text, var(--accent))', fontWeight: 600 }}>{where}</span> : b.is_new ? <span style={{ color: 'var(--hot, #C2410C)', fontWeight: 600 }}>New on TRYBE</span> : (b.categories || []).slice(0, 2).join(', ')}
                       </span>
                       <span className="mt-1 flex items-center gap-1.5" title={COLS[1].title}>
-                        {typeof b.pick === 'number' ? (
-                          <>
-                            <span className="w-10 h-1.5 rounded-full overflow-hidden inline-block" style={{ background: 'var(--surface-2)' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(6, Math.min(100, b.pick))}%`, background: b.pick >= 70 ? GRADE.strong.color : b.pick >= 45 ? GRADE.fair.color : GRADE.weak.color }} /></span>
-                            <span className="text-[11.5px] font-bold" style={{ color: 'var(--text)', ...hl('pick') }}>{Math.round(b.pick)}</span>
-                            <span className="text-[10.5px]" style={muted}>MVP pick</span>
-                          </>
-                        ) : <Unknown>MVP pick not read</Unknown>}
+                        {typeof b.pick === 'number' ? (() => {
+                          // THE VERDICT IN WORDS (Huntr's five), coloured by it.
+                          const v = verdictOf(b.pick, b.pick_read ?? 0)
+                          const color = v === 'strong' || v === 'good' ? GRADE.strong.color : v === 'look' ? GRADE.fair.color : GRADE.weak.color
+                          return (
+                            <>
+                              <span className="w-10 h-1.5 rounded-full overflow-hidden inline-block" style={{ background: 'var(--surface-2)' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(6, Math.min(100, b.pick))}%`, background: color }} /></span>
+                              <span className="text-[11.5px] font-bold" style={{ color: 'var(--text)', ...hl('pick') }}>{Math.round(b.pick)}</span>
+                              <span className="text-[10.5px] font-semibold" style={{ color: v === 'unknown' ? 'var(--text-3)' : color }} title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `${VERDICT_FROM.strong}+ strong pick, ${VERDICT_FROM.good}+ good fit, ${VERDICT_FROM.look}+ worth a look, under ${VERDICT_FROM.look} skip it.`}>{verdictLine(v, b.standing === 'untouched')}</span>
+                            </>
+                          )
+                        })() : <Unknown>MVP pick not read</Unknown>}
                       </span>
                     </div>
                   </div>

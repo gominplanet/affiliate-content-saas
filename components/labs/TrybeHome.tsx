@@ -49,12 +49,14 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null }: {
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null }: {
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
    *  prominent so people know what to double down on"). */
   stage?: React.ReactNode
+  /** TODAY'S HUNT (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today, under your stage. */
+  hunt?: React.ReactNode
   /** Open a TRYBE tab. */
   go: (tab: 'find' | 'queue' | 'inbox' | 'week' | 'changes' | 'stars' | 'sent' | 'analytics') => void
   unread: number
@@ -160,6 +162,9 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── YOUR STAGE: what to double down on ──────────────────────────── */}
       {stage}
+
+      {/* ── TODAY'S HUNT: the best brands that joined TRYBE today ─────────── */}
+      {mine && hunt}
 
       {/* ── WHAT NEEDS YOU ────────────────────────────────────────────────── */}
       {mine && <Section title="What needs you today">

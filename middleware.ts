@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@/lib/supabase/middleware'
 import { isPathBlockedForVa } from '@/lib/agency-routes'
 import { isLinkDomainPage, previewCode } from '@/lib/link-trust'
+import { trybeDomainTarget } from '@/lib/trybe-free'
 
 const publicPaths = [
   '/login', '/signup', '/reset-password',
@@ -250,6 +251,15 @@ export async function middleware(request: NextRequest) {
       rootUrl.pathname = '/link-domain'
       return NextResponse.rewrite(rootUrl)
     }
+  }
+
+  // ── TRYBE's own domain (trybemvp.com) ────────────────────────────────────
+  // Every address on it opens the TRYBE sales page on MVP (lib/trybe-free),
+  // before the sign-in check, so a logged-out visitor from an ad lands on the
+  // page and not on /login. Temporary, so the page it goes to can change.
+  {
+    const to = trybeDomainTarget(request.headers.get('host') || '', request.nextUrl.search, process.env.NEXT_PUBLIC_APP_URL)
+    if (to) return NextResponse.redirect(to, 307)
   }
 
   const { supabase, response } = createMiddlewareClient(request)

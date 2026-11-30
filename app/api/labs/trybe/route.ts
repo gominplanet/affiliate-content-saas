@@ -24,7 +24,7 @@ import { sellsOf, type SellsRead } from '@/lib/trybe-sells'
 import { outreachNiche } from '@/lib/outreach-niche'
 import { pickScore, creatorProgramOf, readTopCreatives, tallyTop, META_ADS_FRESH_MS, readPriorities, weighScore, staticsOf, bucketDollars, metaTrustOf, metaUsable } from '@/lib/trybe-pick'
 import { adsPerCreator, adsPerReview, STAR_MIN_REVIEWS } from '@/lib/brand-popularity'
-import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot, statusOf } from '@/lib/trybe-finder'
+import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, isNewWithin, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot, statusOf } from '@/lib/trybe-finder'
 import { payLines, payReadOf, estimatePay, payHighlight } from '@/lib/trybe-pay'
 import { readSavedParts, readPageFacts, withPageFacts } from '@/lib/trybe-score'
 import { readTopWords, firstHook, keepHooks, readHooksBody, hooksBlock, type TopHook } from '@/lib/trybe-hooks'
@@ -71,6 +71,7 @@ const brandKeyOf = (n: string | null | undefined) => brandKey(n)
 import { researchBrandSite } from '@/lib/trybe-research'
 import { mergeDirectory, directorySearchText, nicheScore, readCategories, siteSearchText, programOf } from '@/lib/trybe-directory'
 import { samplePool, replyPool, metaSeries, timelineOf, dossierProducts } from '@/lib/trybe-dossier'
+import { AD_READS_PREFIX, MOMENTUM_MAX_DAYS, addAdRead, readAdReads, readsFromChanges, momentumOf, type AdRead } from '@/lib/trybe-momentum'
 import { evidenceOf, retainerOf } from '@/lib/trybe-evidence'
 import { dailySeries, windowTotals, adsMovers, payMoves, payIndex, type ChangeRow } from '@/lib/trybe-home'
 import { TOP100, adSpendProof, samplesProof, sampleSignsByBrand, activityCounts, activityDigest, cleanProfile, pushesOf, readTop100Ask, readCatalogSamples, CATALOG_KEEP_DAYS, CATALOG_READS_MAX, CATALOG_REFRESH_CHUNK, type Activity, type CatalogSamples } from '@/lib/trybe-top100'
@@ -609,6 +610,46 @@ async function readTopHookList(admin: Db): Promise<{ at: string; hooks: TopHook[
 }
 
 /** When MVP first collected TRYBE's list (the oldest first sighting). */
+// AD MOMENTUM'S SHARED HALF (lib/trybe-momentum): the brands' own ads in the
+// Meta ads gallery, and the Meta ad changes in the log, read once every ten
+// minutes per server, since every member's search uses the same.
+let momentumCache: { at: number; ads: Map<string, Array<{ started: string | null; readAt: string }>>; changes: Map<string, AdRead[]> } | null = null
+async function momentumShared(admin: Db) {
+  if (momentumCache && Date.now() - momentumCache.at < 10 * 60_000) return momentumCache
+  const ads = new Map<string, Array<{ started: string | null; readAt: string }>>()
+  const changes = new Map<string, AdRead[]>()
+  try {
+    const { data: gRow } = await admin.from('trybe_directory_meta').select('value').eq('key', GALLERY_KEY).maybeSingle()
+    const g = (gRow?.value || null) as Gallery | null
+    for (const a of (Array.isArray(g?.ads) ? g!.ads : []).filter(a => ownAd(a, a.brand))) {
+      const l = ads.get(a.brandId) || []
+      l.push({ started: a.started ?? null, readAt: a.readAt })
+      ads.set(a.brandId, l)
+    }
+  } catch { /* no gallery: how long ads ran is not known */ }
+  try {
+    const since = new Date(Date.now() - (MOMENTUM_MAX_DAYS + 7) * 86_400_000).toISOString()
+    const { rows } = await allRows<{ brand_id: string; before: string | null; after: string | null; at: string }>(() => admin.from('trybe_directory_changes').select('brand_id, before, after, at').eq('kind', 'ads').gte('at', since).order('at', { ascending: true }).order('brand_id', { ascending: true }), 20000)
+    const by = new Map<string, Array<{ before: string | null; after: string | null; at: string }>>()
+    for (const c of rows) { const l = by.get(c.brand_id) || []; l.push(c); by.set(c.brand_id, l) }
+    for (const [id, l] of by) changes.set(id, readsFromChanges(l))
+  } catch { /* no log: the kept reads alone */ }
+  momentumCache = { at: Date.now(), ads, changes }
+  return momentumCache
+}
+
+/** Each brand's kept Meta ad reads (lib/trybe-momentum), 200 keys a query. */
+async function adReadsOf(admin: Db, ids: string[]): Promise<Map<string, AdRead[]>> {
+  const out = new Map<string, AdRead[]>()
+  const parts: string[][] = []
+  for (let i = 0; i < ids.length; i += 200) parts.push(ids.slice(i, i + 200))
+  await Promise.all(parts.map(async (part) => {
+    const { data } = await admin.from('trybe_directory_meta').select('key, value').in('key', part.map(id => `${AD_READS_PREFIX}${id}`))
+    for (const m of (data || []) as Array<{ key: string; value: unknown }>) out.set(m.key.slice(AD_READS_PREFIX.length), readAdReads(m.value))
+  }))
+  return out
+}
+
 let firstEverCache: string | null | undefined
 async function firstCollected(admin: Db): Promise<string | null> {
   if (firstEverCache !== undefined) return firstEverCache
@@ -1498,6 +1539,13 @@ export async function POST(request: Request) {
         await admin.from('trybe_directory').update({ meta_ads_own: own, meta_ads_sample: sample }).eq('brand_id', id)
       }
       if (wrote) {
+        // AD MOMENTUM (lib/trybe-momentum): every read is kept, with the count
+        // MVP had before it, so more or fewer ads than a month ago can be said.
+        try {
+          const key = `${AD_READS_PREFIX}${id}`
+          const { data: had } = await admin.from('trybe_directory_meta').select('value').eq('key', key).maybeSingle()
+          await admin.from('trybe_directory_meta').upsert({ key, value: addAdRead(had?.value, { at: now, n }, before?.meta_ads_checked_at ? { n: typeof before.meta_ads === 'number' ? before.meta_ads : null, at: before.meta_ads_checked_at as string } : null), updated_at: now })
+        } catch { /* the count is saved either way */ }
         // Only against a count read before: a first read is not "more ads".
         const was = before?.meta_ads_checked_at ? (before.meta_ads as number | null) : undefined
         if (was !== undefined && adsChange(was, n)) await logChanges(admin, [{ brand_id: id, kind: 'ads', before: String(was ?? 0), after: String(n) }])
@@ -2170,7 +2218,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // directly, so a new brand outside the search's best matches is not
     // missed (TRYBE's own join date is checked on each one below).
     if (filters.newOnly) {
-      let q = admin.from('trybe_directory').select(COLS).gte('first_seen_at', new Date(Date.now() - 14 * 86_400_000).toISOString())
+      // Today's Hunt asks for hours, not weeks (filters.newHours).
+      let q = admin.from('trybe_directory').select(COLS).gte('first_seen_at', new Date(Date.now() - (filters.newHours ? filters.newHours * 3_600_000 : 14 * 86_400_000)).toISOString())
       if (since) q = q.gte('last_seen_at', since)
       const { data: fresh } = await q.limit(600)
       const have = new Set(rows.map(r => r.brand_id))
@@ -2231,7 +2280,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const base = await crowdBaseline(admin, now)
     // NEW: TRYBE's join date, or MVP's first sighting after its first collection.
     const firstEver = await firstCollected(admin)
-    const newBy = new Map(rows.map(r => [r.brand_id as string, isNewBrand({ joinedAt: statsBy.get(r.brand_id)?.joinedAt, firstSeen: r.first_seen_at, firstEver, now: Date.now() })]))
+    const newBy = new Map(rows.map(r => { const at = { joinedAt: statsBy.get(r.brand_id)?.joinedAt, firstSeen: r.first_seen_at, firstEver, now: Date.now() }; return [r.brand_id as string, filters.newHours ? isNewWithin(at, filters.newHours) : isNewBrand(at)] }))
     // SPENDING ON ADS: Meta ads running, or videos in TRYBE's Top 100. Not
     // read for a brand (no Meta count, Top 100 never read) is not known.
     // Spending on ads (lib/trybe-finder spendingOf): the Top 100 can only say
@@ -2268,7 +2317,29 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     }))
     // Top 100 read at all (any brand stamped): a brand not in it then reads 0.
     const topRead = rows.some(r => r.top100_checked_at)
+    // YOUR NICHES INSIDE BEST BETS (Seb, 2026-11-30, from Huntr): this
+    // search's niches, else the ones in Your setup, so the same brand scores
+    // differently for different creators. A brand MVP has nothing it sells
+    // for is not marked down for it.
+    const searchNiche = cats.length + kws.length > 0
+    const nicheCats = searchNiche ? cats : settings.categories, nicheKws = searchNiche ? kws : settings.keywords
+    const nicheOf = (r: Record<string, any>): number | null => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (!nicheCats.length && !nicheKws.length) return null
+      if (!(r.categories || []).length && !r.about && !r.site_text && !(r.site_products || []).length) return null
+      return nicheScore({ name: r.name, categories: r.categories || [], about: r.about, siteText: r.site_text, products: r.site_products || [] }, nicheCats, nicheKws)
+    }
+    // AD MOMENTUM (Seb, 2026-11-30, from Huntr; lib/trybe-momentum): its Meta
+    // ad reads over time against the count now, and how long its own ads ran.
+    const shared = await momentumShared(admin)
+    const keptReads = await adReadsOf(admin, rows.map(r => r.brand_id as string)).catch(() => new Map<string, AdRead[]>())
+    const momentumBy = new Map(rows.map(r => {
+      const fresh = typeof r.meta_ads === 'number' && r.meta_ads_checked_at && Date.now() - Date.parse(r.meta_ads_checked_at) < 4 * META_ADS_FRESH_MS
+      const reads = [...(shared.changes.get(r.brand_id) || []), ...(keptReads.get(r.brand_id) || [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+      return [r.brand_id as string, momentumOf(reads, { n: fresh ? metaUsable(r) : null, at: fresh ? r.meta_ads_checked_at : null }, shared.ads.get(r.brand_id) || [])]
+    }))
     const pickOf = (r: Record<string, any>) => pickScore({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      niche: nicheOf(r),
+      momentum: momentumBy.get(r.brand_id) ?? null,
       totalCreators: typeof r.total_creators === 'number' ? r.total_creators : null,
       // A count that is not the brand's (a common-word name) is not read.
       metaAds: typeof r.meta_ads === 'number' && r.meta_ads_checked_at && Date.now() - Date.parse(r.meta_ads_checked_at) < 4 * META_ADS_FRESH_MS ? metaUsable(r) : null,
@@ -2720,6 +2791,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           // Judged for an earlier search: said so, never shown as this one's verdict.
           fit_stale: !!m && m.fit_prefs != null && !current(r.brand_id) && (m.status === 'not_fit' || m.fit_score != null),
           pick: weighScore(pick, priorities), pick_reasons: pick.reasons, pick_read: pick.read,
+          // Ad momentum (lib/trybe-momentum): more or fewer Meta ads than before, how long its ads ran.
+          momentum: momentumBy.get(r.brand_id) ?? null,
           stats: statsBy.has(r.brand_id) ? statsWith(r.brand_id) : null,
           starred: starredIds.has(r.brand_id),
           amazon: (() => { const a = amazonBy.get(r.brand_id); return a ? amazonLive(a) : null })(),

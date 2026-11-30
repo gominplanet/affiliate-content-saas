@@ -16,6 +16,7 @@
 // (scripts/test-trybe-playbook).
 
 import { brandKey } from '@/lib/brand-normalize'
+import { momentumPoints, trendWords, longWords, type AdMomentum } from '@/lib/trybe-momentum'
 
 export type Tone = 'good' | 'bad' | 'info'
 export interface PickReason { text: string; tone: Tone }
@@ -67,14 +68,26 @@ export interface PickInput {
   /** Its creators' star rating on TRYBE, and how many rated it. */
   rating?: number | null
   ratingCount?: number | null
+  /** YOUR NICHES INSIDE BEST BETS (Seb, 2026-11-30, from Huntr): how well
+   *  what it sells matches the creator's niches and keywords (lib/trybe-
+   *  directory nicheScore), so one brand scores differently for different
+   *  creators. Null when the creator set no niches, or MVP has nothing it
+   *  sells to match against. */
+  niche?: number | null
+  /** AD MOMENTUM (lib/trybe-momentum): more Meta ads than before or fewer,
+   *  and how long its ads have run. */
+  momentum?: AdMomentum | null
 }
 
 /** What a creator can say matters to them (Seb, 2026-10-14, after Rob's Oink
  *  Blue video: "build all 4"). Each part of the score belongs to one. */
-export type Factor = 'competition' | 'adSpend' | 'perVideo' | 'guaranteed' | 'percent' | 'paysCreators' | 'samples' | 'quiet' | 'newBrand' | 'amazon' | 'program' | 'statics' | 'easyToWork'
+export type Factor = 'niche' | 'competition' | 'adSpend' | 'momentum' | 'perVideo' | 'guaranteed' | 'percent' | 'paysCreators' | 'samples' | 'quiet' | 'newBrand' | 'amazon' | 'program' | 'statics' | 'easyToWork'
 export const FACTORS: Array<{ id: Factor; label: string; says: string }> = [
+  // YOUR NICHES and AD MOMENTUM, each its own (Seb, 2026-11-30, from Huntr).
+  { id: 'niche', label: 'Your niches', says: 'How well what it sells matches your niches and keywords: from this search, or Your setup when the search has none.' },
   { id: 'competition', label: 'Less competition', says: 'Fewer creators and not on TikTok Shop means more of the budget for you. While TRYBE gives no creator counts, only TikTok Shop is weighed.' },
   { id: 'adSpend', label: 'Spends on ads', says: 'Meta ads running now and videos in TRYBE\u2019s Top 100.' },
+  { id: 'momentum', label: 'Ad momentum', says: 'Running more Meta ads than a month ago, and ads that have run 30 days or more: an ad that lasts is selling.' },
   { id: 'perVideo', label: 'Pay per video', says: 'What an approved video pays, from your results, members\u2019 or its terms.' },
   // GUARANTEED PAY and LOW RECENT OUTPUT, each its own (Seb, 2026-11-29, Oink
   // Blue's scoring settings: "build all five").
@@ -111,7 +124,7 @@ export const SAMPLES_WAYS: Array<{ way: SamplesWay; label: string; says: string 
 ]
 /** hideCats: Categories you don't want (Oink's list of that name), kept with the priorities they rank by. */
 export type Priorities = Record<Factor, Weight> & { samplesWay: SamplesWay; hideCats: string[] }
-export const DEFAULT_PRIORITIES: Priorities = { competition: 1, adSpend: 1, perVideo: 1, guaranteed: 1, percent: 1, paysCreators: 1, samples: 1, quiet: 1, newBrand: 1, amazon: 1, program: 1, statics: 0, easyToWork: 1, samplesWay: 'more', hideCats: [] }
+export const DEFAULT_PRIORITIES: Priorities = { niche: 1, momentum: 1, competition: 1, adSpend: 1, perVideo: 1, guaranteed: 1, percent: 1, paysCreators: 1, samples: 1, quiet: 1, newBrand: 1, amazon: 1, program: 1, statics: 0, easyToWork: 1, samplesWay: 'more', hideCats: [] }
 
 /** The slider's 0 to 100 and the weight: 50 is normal, 100 counts double. Pure. */
 export const sliderOfWeight = (w: Weight): number => Math.round(Math.max(0, Math.min(2, w)) * 50)
@@ -326,6 +339,23 @@ export function pickScore(p: PickInput): Pick {
     if (p.tiktokHandle) reasons.push({ text: 'On TikTok, no TikTok Shop found on its website', tone: 'info' })
     else { add('competition', 8); reasons.push({ text: 'Not on TikTok (from its website): less competition', tone: 'good' }) }
   }
+  // YOUR NICHES: a close match counts most; a brand outside them is marked
+  // down, never hidden here (the search decides what is listed).
+  if (typeof p.niche === 'number' && Number.isFinite(p.niche)) {
+    read++
+    if (p.niche >= 40) { add('niche', 20); reasons.push({ text: 'A close match for your niches', tone: 'good' }) }
+    else if (p.niche >= 15) { add('niche', 12); reasons.push({ text: 'Matches your niches', tone: 'good' }) }
+    else if (p.niche > 0) { add('niche', 4); reasons.push({ text: 'Touches your niches', tone: 'info' }) }
+    else { add('niche', -15); reasons.push({ text: 'Outside your niches', tone: 'bad' }) }
+  }
+  // AD MOMENTUM: more ads than a month ago, or ads that have run for months.
+  if (p.momentum) {
+    const pts = momentumPoints(p.momentum)
+    if (pts) add('momentum', pts)
+    const t = trendWords(p.momentum), l = longWords(p.momentum)
+    if (t && t.tone !== 'info') reasons.push(t)
+    if (l && l.tone === 'good') reasons.push(l)
+  }
   const score = Object.values(parts).reduce((n: number, v) => n + (v ?? 0), 0)
   return { score, reasons, read, parts }
 }
@@ -489,15 +519,27 @@ export function metaTrustWords(t: MetaTrust, p: { name: string; count: number; o
 
 // ── THE VERDICT (Huntr's strong pick / worth a look / skip; Seb 2026-10-14) ──
 
-export type Verdict = 'strong' | 'look' | 'skip' | 'unknown'
-export const VERDICT_WORDS: Record<Verdict, string> = { strong: 'Strong pick', look: 'Worth a look', skip: 'Skip', unknown: 'Too little read' }
+// A PLAIN VERDICT ON EVERY BRAND (Seb, 2026-11-30, Huntr's five: "Strong
+// pick, apply now", "Good fit", "Worth a look", "Skip it", "Limited data so
+// far").
+export type Verdict = 'strong' | 'good' | 'look' | 'skip' | 'unknown'
+export const VERDICT_WORDS: Record<Verdict, string> = { strong: 'Strong pick', good: 'Good fit', look: 'Worth a look', skip: 'Skip it', unknown: 'Limited data so far' }
+/** Where each verdict starts, in Best bet points. */
+export const VERDICT_FROM = { strong: 40, good: 25, look: 12 } as const
 
 /** One word for the Best bet score, weighed by your priorities. With fewer
  *  than two signals read it says so instead of judging: a brand MVP knows
  *  little about is not a "skip". Pure. */
 export function verdictOf(score: number, read: number): Verdict {
   if (read < 2) return 'unknown'
-  if (score >= 40) return 'strong'
-  if (score >= 12) return 'look'
+  if (score >= VERDICT_FROM.strong) return 'strong'
+  if (score >= VERDICT_FROM.good) return 'good'
+  if (score >= VERDICT_FROM.look) return 'look'
   return 'skip'
+}
+
+/** The verdict as the creator reads it: a strong pick they have not
+ *  requested or joined yet says to apply now. Pure. */
+export function verdictLine(v: Verdict, untouched: boolean): string {
+  return v === 'strong' && untouched ? 'Strong pick, apply now' : VERDICT_WORDS[v]
 }

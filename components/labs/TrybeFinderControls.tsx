@@ -8,9 +8,10 @@
 // asks and shows, and says how many brands a filter hid or could not check.
 
 import { useEffect, useRef, useState } from 'react'
-import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Sparkles, Clock, ChevronDown, TrendingUp, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
-import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, VERDICT_WORDS, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
+import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Sparkles, Clock, ChevronDown, TrendingUp, TrendingDown, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
+import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, verdictLine, VERDICT_FROM, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
 import { reviewWords } from '@/lib/trybe-mybrands'
+import { trendWords, longWords, LONG_AD_DAYS, type AdMomentum } from '@/lib/trybe-momentum'
 import { retainerShort, retainerSource, type ClaimProof, type RetainerRead } from '@/lib/trybe-evidence'
 import { FILTER_WORDS, CROWD_WORDS, type FilterId, type FinderFilters, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead, presetHidden, BRAND_STATUSES, type BrandStatus } from '@/lib/trybe-finder'
 import type { PayBasis } from '@/lib/trybe-pay'
@@ -773,19 +774,22 @@ export function FinderPresets({ filters, sort, onPick, noCreators = false }: { f
 
 const VERDICT_STYLE = {
   strong: { background: 'rgba(22,163,74,0.14)', color: GREEN },
+  good: { background: 'rgba(22,163,74,0.07)', color: GREEN },
   look: { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE },
   skip: { background: 'var(--surface-2)', color: 'var(--text-3)' },
   unknown: { background: 'var(--surface-2)', color: 'var(--text-3)' },
 } as const
 
-/** Strong pick, Worth a look, Skip, or Too little read: the Best bet score in a word. */
-export function VerdictChip({ score, read }: { score: number | undefined; read: number | undefined }) {
+/** A PLAIN VERDICT ON EVERY BRAND (Huntr's five): Strong pick (apply now,
+ *  when you have not asked it yet), Good fit, Worth a look, Skip it, or
+ *  Limited data so far: the Best bet score in words. */
+export function VerdictChip({ score, read, untouched = false }: { score: number | undefined; read: number | undefined; untouched?: boolean }) {
   if (score == null) return null
   const v = verdictOf(score, read ?? 0)
   return (
     <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE[v]}
-      title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `Best bet ${score}, weighed by Your priorities. 40 and up is a strong pick, under 12 a skip.`}>
-      {VERDICT_WORDS[v]}{v !== 'unknown' ? ` · ${score}` : ''}
+      title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `Best bet ${score}, weighed by Your priorities and your niches. ${VERDICT_FROM.strong} and up is a strong pick, ${VERDICT_FROM.good} a good fit, ${VERDICT_FROM.look} worth a look, under ${VERDICT_FROM.look} a skip.`}>
+      {verdictLine(v, untouched)}{v !== 'unknown' ? ` · ${score}` : ''}
     </span>
   )
 }
@@ -1037,6 +1041,36 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
  *  missing as far as information"). Both showed only under two sorts. A count
  *  that is not the brand's own is said by PopularityChips, never shown here as
  *  a number; one older than four weeks is not shown at all. */
+/** AD MOMENTUM (Huntr's, lib/trybe-momentum): more Meta ads than about a
+ *  month ago, or fewer, and the longest any of its own ads has run. Nothing
+ *  when MVP has no earlier read to compare with and read none of its ads. */
+export function momentumShort(m: AdMomentum | null | undefined): { text: string; tone: 'good' | 'bad' | 'info'; up: boolean | null } | null {
+  if (!m) return null
+  if (m.trend && m.from != null && m.to != null) {
+    if (m.trend === 'rising') return { text: `More ads: ${m.from} to ${m.to}`, tone: 'good', up: true }
+    if (m.trend === 'started') return { text: `Started ads: ${m.to} now`, tone: 'good', up: true }
+    if (m.trend === 'falling') return { text: `Fewer ads: ${m.from} to ${m.to}`, tone: 'bad', up: false }
+    if (m.trend === 'stopped') return { text: 'Stopped its ads', tone: 'bad', up: false }
+  }
+  if (m.longestDays != null && m.longestDays >= LONG_AD_DAYS) return { text: `An ad running ${m.longestDays} days`, tone: 'good', up: null }
+  if (m.trend === 'steady' && m.to) return { text: `Ads steady at ${m.to}`, tone: 'info', up: null }
+  return null
+}
+
+export function MomentumChip({ m }: { m: AdMomentum | null | undefined }) {
+  const short = momentumShort(m)
+  if (!short || !m) return null
+  const day = (at: string | null) => (at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '')
+  const t = trendWords(m), l = longWords(m)
+  const title = [t?.text, m.fromAt && m.toAt ? `Counted on ${day(m.fromAt)} and ${day(m.toAt)}.` : null, l?.text, m.adsRead ? `From ${m.adsRead} of its own ad${m.adsRead === 1 ? '' : 's'} in MVP\u2019s Meta ads gallery.` : null].filter(Boolean).join(' ')
+  const style = short.tone === 'good' ? { background: 'rgba(22,163,74,0.12)', color: GREEN } : short.tone === 'bad' ? { background: 'rgba(220,38,38,0.08)', color: '#B91C1C' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }
+  return (
+    <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 inline-flex items-center gap-1 cursor-help" style={style} title={title}>
+      {short.up === true ? <TrendingUp size={11} /> : short.up === false ? <TrendingDown size={11} /> : <Megaphone size={11} />}{short.text}
+    </span>
+  )
+}
+
 export function AdsChip({ count, fresh, trust, top100 }: { count: number | null | undefined; fresh: boolean | undefined; trust: MetaTrust | null | undefined; top100: number | null | undefined }) {
   const own = typeof count === 'number' && fresh && (!trust || trust === 'own' || trust === 'unchecked')
   const ads = own ? (count as number) : null

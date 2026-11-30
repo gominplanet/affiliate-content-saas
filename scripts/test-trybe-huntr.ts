@@ -52,8 +52,8 @@ check('the lists: Untapped, New on TRYBE, Big spenders, Fast deciders, Pays $25+
 
 // ── 3. The best new brands ──
 const R = read('app/api/labs/trybe/route.ts')
-check('new brands are looked up directly, so none outside the search is missed', /if \(filters\.newOnly\) \{\s*let q = admin\.from\('trybe_directory'\)\.select\(COLS\)\.gte\('first_seen_at'/.test(R))
-check('What changed opens with the best new brands, ranked by Best bets', /<TrybeBestNew scoutOpens=\{scoutOpens\}/.test(read('components/labs/TrybeChanges.tsx')) && /sort: 'picks', limit: 5, filters: \{ newOnly: true \}/.test(read('components/labs/TrybeBestNew.tsx')))
+check('new brands are looked up directly, so none outside the search is missed', /if \(filters\.newOnly\) \{[\s\S]{0,120}let q = admin\.from\('trybe_directory'\)\.select\(COLS\)\.gte\('first_seen_at'/.test(R))
+check('What changed opens with the best new brands, ranked by Best bets', /<TrybeBestNew scoutOpens=\{scoutOpens\}/.test(read('components/labs/TrybeChanges.tsx')) && /sort: 'picks', limit: 5, filters: hunt \? \{ newOnly: true, newHours: HUNT_HOURS \} : \{ newOnly: true \}/.test(read('components/labs/TrybeBestNew.tsx')))
 check('the Today list says how many new brands landed', /item\('trybe_new'/.test(read('lib/today-list.ts')))
 
 // ── 4. Hooks winning on TRYBE ──
@@ -67,7 +67,7 @@ check('Make videos learns the style and never names another brand', !/Glow/.test
 check('every video plan reads them, and only an admin\'s read is kept', /\$\{hooksText \? `\\n\\n\$\{hooksText\}` : ''\}/.test(R) && /if \(action === 'top100_hooks'\) \{[\s\S]{0,300}if \(tier !== 'admin'\)/.test(R))
 
 // ── 5. The verdict ──
-check('Strong pick, Worth a look, Skip, and too little read is not a skip', verdictOf(45, 3) === 'strong' && verdictOf(20, 3) === 'look' && verdictOf(5, 3) === 'skip' && verdictOf(-30, 1) === 'unknown' && VERDICT_WORDS.unknown === 'Too little read')
+check('Strong pick, Good fit, Worth a look, Skip it, and limited data is not a skip (five since 2026-11-30)', verdictOf(45, 3) === 'strong' && verdictOf(30, 3) === 'good' && verdictOf(20, 3) === 'look' && verdictOf(5, 3) === 'skip' && verdictOf(-30, 1) === 'unknown' && VERDICT_WORDS.unknown === 'Limited data so far')
 
 // ── Keighly: Road to 500 ──
 const mb = (name: string, submitted: number | null): MyBrand => ({ id: name, name, logo: null, earnings: 0, submitted, approved: 0, pending: 0, rejected: 0, enrolledAt: null, programs: [] })

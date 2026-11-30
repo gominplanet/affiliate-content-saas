@@ -233,7 +233,7 @@ export const askedOf = (status: string | null | undefined) => !!status && (ASKED
 /** Statuses that take a brand off "worth contacting" for you. */
 const DONE = ['drafted', 'sending', 'sent', 'already', 'skipped', 'removed', 'not_fit']
 
-export type FitWord = 'strong' | 'look' | 'skip' | 'unknown'
+export type FitWord = 'strong' | 'good' | 'look' | 'skip' | 'unknown'
 
 /** Rising this week: new to the Top 100, back after a gap, or up 10 places or more. */
 export const risingOf = (b: BoardBrand) => inTop(b.today) && (b.kind === 'new' || b.back || (b.kind === 'up' && (b.move ?? 0) >= 10))
@@ -242,12 +242,12 @@ export const risingOf = (b: BoardBrand) => inTop(b.today) && (b.kind === 'new' |
  *  picks first, then brands in your niche, then the biggest moves. A brand
  *  whose fit is not read yet is left out, never guessed. */
 export function worthContacting(board: Board, fitOf: (id: string) => FitWord | null, statusOf: (id: string) => string | null, n = 5, nicheOf?: (id: string) => boolean): BoardBrand[] {
-  const rankFit = (f: FitWord | null) => (f === 'strong' ? 0 : f === 'look' ? 1 : 2)
+  const rankFit = (f: FitWord | null) => (f === 'strong' ? 0 : f === 'good' ? 1 : f === 'look' ? 2 : 3)
   const niche = (id: string) => (nicheOf && nicheOf(id) ? 0 : 1)
   const lift = (b: BoardBrand) => (b.kind === 'new' || b.back ? 40 : b.move ?? 0)
   return board.brands
     .filter((b) => risingOf(b) && !DONE.includes(statusOf(b.id) || ''))
-    .filter((b) => { const f = fitOf(b.id); return f === 'strong' || f === 'look' })
+    .filter((b) => { const f = fitOf(b.id); return f === 'strong' || f === 'good' || f === 'look' })
     .sort((a, b) => rankFit(fitOf(a.id)) - rankFit(fitOf(b.id)) || niche(a.id) - niche(b.id) || lift(b) - lift(a) || (a.today ?? 999) - (b.today ?? 999))
     .slice(0, n)
 }
