@@ -65,11 +65,12 @@ and a member still on the legacy Creator or Studio plan, gets TRYBE (find brands
 by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
 said as TRYBE Free, never as a plan beside Pro. **TRYBE MVP** is on sale since
-2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): $24/month or $240/year, no
+2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): **$45/month or $450/year**
+(raised from $24/$240 the same day, before anyone bought it), no
 free week, TRYBE Free plus the Video Builder (250 videos a month), 25 sets of
 brand scripts, 150 suggested replies and 200 requests a day from the
-creator's own message (AI-written requests stay Pro). It stays $24 when Pro's
-price changes. It is a plan on a free tier (integrations.trybe_plan), never a
+creator's own message (AI-written requests stay Pro). It stays $45 when Pro's
+price changes. Pro includes all of TRYBE MVP (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,
 and no Amazon, Creator or Studio plan to quote. Those
 tier names still exist in `lib/tier.ts` for legacy accounts; never present

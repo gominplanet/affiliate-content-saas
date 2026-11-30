@@ -5,6 +5,11 @@
 // are just paying the $24 from Tribe a month, let's keep the core message at
 // its simplest with just kind of like, hey, naming the brand").
 //
+// $45 A MONTH, $450 A YEAR (Seb, 2026-11-30: "My wife, Michelle, decided that
+// we should sell it at $45 a month for Tribe MVP, not 24"; the year at ten
+// months' price, as before). Nobody had subscribed at $24 or $240, and those
+// two prices are still recognised below, so no account could lose its plan.
+//
 // Everything in TRYBE Free (lib/trybe-free), and:
 //   - the Video Builder, PAID_VIDEOS_MONTHLY videos a month;
 //   - PAID_SCRIPTS_MONTHLY sets of brand scripts a month (Free has 3);
@@ -24,28 +29,38 @@ import { FREE_ACTIONS } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP'
-export const TRYBE_PLAN_PRICE = { month: 24, year: 240 } as const
+export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
 
 /** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
  *  admin could start its checkout, so the path was tested on the live site
  *  first; the sales page shows the plan and the whole tour while it is on. */
 export const TRYBE_PLAN_LIVE = true
 
-/** The Stripe prices (created 2026-11-30 in the Gominplanet account as MVP
- *  AFFILIATE TRYBE and MVP AFFILIATE TRYBE ANNUAL). An env value wins, so a
- *  price can be replaced without a deploy. Price ids are not secrets. */
+/** The Stripe prices, on the products MVP AFFILIATE TRYBE and MVP AFFILIATE
+ *  TRYBE ANNUAL in the Gominplanet account: $45 a month and $450 a year
+ *  (created 2026-11-30, "TRYBE MVP $45 a month" and "TRYBE MVP $450 a
+ *  year"). An env value wins, so a price can be replaced without a deploy;
+ *  checkout refuses a price that does not charge what the page shows. Price
+ *  ids are not secrets. */
 export function trybePriceIds(): { month: string; year: string } {
   return {
-    month: (process.env.STRIPE_PRICE_TRYBE || 'price_1UhVd92KmjmdOzcfzUojVoxv').trim(),
-    year: (process.env.STRIPE_PRICE_TRYBE_ANNUAL || 'price_1UhVdG2KmjmdOzcfF1rSYDHg').trim(),
+    month: (process.env.STRIPE_PRICE_TRYBE || 'price_1Uhcg12KmjmdOzcfnzxzBYmu').trim(),
+    year: (process.env.STRIPE_PRICE_TRYBE_ANNUAL || 'price_1Uhcg42KmjmdOzcfQPeV0kvz').trim(),
   }
+}
+
+/** The first prices, $24 a month and $240 a year (2026-11-30, never bought).
+ *  Still read as TRYBE MVP, so a subscription on one keeps its plan. */
+export const TRYBE_LEGACY_PRICES: Readonly<Record<string, 'month' | 'year'>> = {
+  price_1UhVd92KmjmdOzcfzUojVoxv: 'month',
+  price_1UhVdG2KmjmdOzcfF1rSYDHg: 'year',
 }
 
 /** Which TRYBE MVP price this is, or null for any other price. */
 export function trybeIntervalOfPrice(priceId: string | null | undefined): 'month' | 'year' | null {
   if (!priceId) return null
   const ids = trybePriceIds()
-  return priceId === ids.month ? 'month' : priceId === ids.year ? 'year' : null
+  return priceId === ids.month ? 'month' : priceId === ids.year ? 'year' : TRYBE_LEGACY_PRICES[priceId] ?? null
 }
 
 export const PAID_VIDEOS_MONTHLY = 250

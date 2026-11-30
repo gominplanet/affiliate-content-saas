@@ -19,11 +19,12 @@
 //     public/videos/trybe-free-tour-wide.mp4
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
-//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (58.3 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (58.9 s)
 //   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
 //   under the voice (sidechaincompress threshold 0.05, ratio 3), faded in 1.2 s and out
 //   3 s, the mix at -16 LUFS; the picture: the two parts joined with a 0.4 s fade at
-//   52.5 s (xfade offset 52.5), 110.8 s in all.
+//   52.5 s (xfade offset 52.5), 111.4 s in all. Its ending ('Start with TRYBE Free.'
+//   on) was voiced again at $45 on 2026-11-30 and joined at 98.30 s of voice-full.mp3.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
 const { chromium } = require('playwright')

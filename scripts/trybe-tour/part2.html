@@ -193,8 +193,8 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
         </div>
         <div class="card plan" id="planMvp" style="border:3px solid var(--accent)">
           <span class="pill" style="align-self:flex-start">TRYBE MVP</span>
-          <div><span class="num" id="mvpPrice" style="display:inline-block;font:800 76px/1 var(--display);letter-spacing:-.03em">$24</span><span style="font:700 28px var(--sans);color:var(--muted)"> a month</span></div>
-          <div class="small" style="font-size:20px">or $240 a year</div>
+          <div><span class="num" id="mvpPrice" style="display:inline-block;font:800 76px/1 var(--display);letter-spacing:-.03em">$45</span><span style="font:700 28px var(--sans);color:var(--muted)"> a month</span></div>
+          <div class="small" style="font-size:20px">or $450 a year</div>
           <ul><li>Everything in TRYBE Free</li><li>The Video Builder: 250 videos a month</li><li>25 sets of brand scripts a month</li></ul>
         </div>
       </div>
@@ -224,7 +224,10 @@ const remap = (x) => {
 }
 const v = (x) => remap(x) + OFF
 const n = (x) => x + OFF
-const END = 58.3
+// The ending was voiced again at $45 (Seb, 2026-11-30, Michelle's price):
+// from 'Start with TRYBE Free.' on, voice-full.mp3 is that new take, so the
+// last three lines run about half a second later and the tour 0.6 s longer.
+const END = 58.9
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -243,7 +246,7 @@ const SUBS = [
   [21.52, 23.84, 'Then it puts together every mix.'], [23.92, 27.72, 'Three hooks, three bodies and two endings make 18 videos,'], [27.76, 31.8, 'each with captions, B-roll that matches what you say, and music.'],
   [31.84, 34.2, 'Every video is checked against the brand\u2019s rules,'], [34.24, 36.68, 'then sent to the brand in one press.'],
   [36.72, 41.04, 'You get 250 videos a month, 25 sets of brand scripts,'], [41.12, 44.04, '150 suggested replies in your voice,'], [44.08, 46.36, 'and 200 requests a day.'],
-  [46.4, 47.92, 'Start with TRYBE Free.'], [48.0, 51.32, 'Go further with TRYBE MVP, $24 a month.'], [51.36, 55.2, 'Both only on MVP, at trybemvp.com'],
+  [46.3, 47.61, 'Start with TRYBE Free.'], [47.93, 51.23, 'Go further with TRYBE MVP, $45 a month.'], [51.77, 55.47, 'Both only on MVP, at trybemvp.com'],
 ]
 const SCENES = [[0, n(5.95)], [n(5.95), v(13.52)], [v(13.52), v(20.6)], [v(20.6), v(30.86)], [v(30.86), v(35.64)], [v(35.64), n(46.3)], [n(46.3), END + 1]]
 const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'One inbox', 'Brand scripts', 'Earnings']
@@ -323,9 +326,9 @@ function render(t) {
   // 7: both plans
   { const h = pop(t, n(46.3), .5, 22); set($('endHead'), h.o, 0, h.y)
     const f = pop(t, n(46.6), .5, 40); set($('planFree'), f.o, 0, f.y)
-    const m = pop(t, n(48.1), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, n(50.0), n(50.7)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
-    const c = back(prog(t, n(53.3), n(53.85))); $('ctaBtn').style.opacity = clamp(prog(t, n(53.3), n(53.5))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+    const m = pop(t, n(48.0), .5, 40); set($('planMvp'), m.o, 0, m.y)
+    const pr = prog(t, n(50.15), n(50.85)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
+    const c = back(prog(t, n(53.6), n(54.15))); $('ctaBtn').style.opacity = clamp(prog(t, n(53.6), n(53.8))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)

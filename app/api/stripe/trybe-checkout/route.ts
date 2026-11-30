@@ -1,7 +1,7 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// POST /api/stripe/trybe-checkout: starts TRYBE MVP (lib/trybe-plan), $24 a
-// month or $240 a year, no free week. Its own route, so Pro's checkout is not
+// POST /api/stripe/trybe-checkout: starts TRYBE MVP (lib/trybe-plan), at
+// TRYBE_PLAN_PRICE ($45 a month or $450 a year), no free week. Its own route, so Pro's checkout is not
 // touched. Refused for an account already on TRYBE MVP, on Pro, or with any
 // live plan (no second subscription is ever started), and, until the plan is
 // on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The Stripe price must

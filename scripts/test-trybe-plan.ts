@@ -1,7 +1,7 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// TRYBE MVP (Seb, 2026-11-30: "$24 for the tribe feature per month and $240
-// per year", "250 a month", "No free week", requests "at its simplest"). A
+// TRYBE MVP (Seb, 2026-11-30: first "$24 for the tribe feature per month and
+// $240 per year", then $45 and $450, Michelle's call, "250 a month", "No free week", requests "at its simplest"). A
 // paid plan on a free tier: TRYBE opens further, nothing else in MVP does, the
 // webhook never writes a tier for it, and Pro replaces it in place. On sale
 // since 2026-11-30 (TRYBE_PLAN_LIVE).
@@ -20,12 +20,13 @@ const read = (p: string) => readFileSync(p, 'utf8')
 
 async function main() {
   // ── The plan ──
-  check('$24 a month, $240 a year, and what it includes', TRYBE_PLAN_PRICE.month === 24 && TRYBE_PLAN_PRICE.year === 240 && trybePlanLine('month') === 'TRYBE MVP, $24 a month' && trybePlanLine('year') === 'TRYBE MVP, $240 a year')
+  check('$45 a month, $450 a year, and what it includes', TRYBE_PLAN_PRICE.month === 45 && TRYBE_PLAN_PRICE.year === 450 && trybePlanLine('month') === 'TRYBE MVP, $45 a month' && trybePlanLine('year') === 'TRYBE MVP, $450 a year')
   check('250 Video Builder videos, 25 sets of scripts, 150 replies, 200 requests a day, 10 new tracks', PAID_VIDEOS_MONTHLY === 250 && PAID_SCRIPTS_MONTHLY === 25 && PAID_REPLIES_MONTHLY === 150 && PAID_DAILY_SENDS === 200 && PAID_MUSIC_MONTHLY === 10 && TRYBE_PLAN_INCLUDES.some((x) => /250 finished videos a month/.test(x)))
   check('a monthly circuit breaker above full use, never shown in dollars', TRYBE_PLAN_AI_CEILING_USD === 35)
-  check('the prices Seb’s Stripe holds, and an env value wins', trybePriceIds().month === 'price_1UhVd92KmjmdOzcfzUojVoxv' && trybePriceIds().year === 'price_1UhVdG2KmjmdOzcfF1rSYDHg' && trybeIntervalOfPrice('price_1UhVdG2KmjmdOzcfF1rSYDHg') === 'year' && trybeIntervalOfPrice('price_other') === null && trybeIntervalOfPrice(null) === null)
+  check('the prices Seb’s Stripe holds, and an env value wins', trybePriceIds().month === 'price_1Uhcg12KmjmdOzcfnzxzBYmu' && trybePriceIds().year === 'price_1Uhcg42KmjmdOzcfQPeV0kvz' && trybeIntervalOfPrice('price_1Uhcg42KmjmdOzcfQPeV0kvz') === 'year' && trybeIntervalOfPrice('price_other') === null && trybeIntervalOfPrice(null) === null)
+  check('the first $24 and $240 prices still read as TRYBE MVP, so no subscription loses its plan', trybeIntervalOfPrice('price_1UhVd92KmjmdOzcfzUojVoxv') === 'month' && trybeIntervalOfPrice('price_1UhVdG2KmjmdOzcfF1rSYDHg') === 'year')
   process.env.STRIPE_PRICE_TRYBE = 'price_env_month'
-  check('an env price replaces the monthly one', trybeIntervalOfPrice('price_env_month') === 'month' && trybeIntervalOfPrice('price_1UhVd92KmjmdOzcfzUojVoxv') === null)
+  check('an env price replaces the monthly one', trybeIntervalOfPrice('price_env_month') === 'month' && trybeIntervalOfPrice('price_1Uhcg12KmjmdOzcfnzxzBYmu') === null)
   delete process.env.STRIPE_PRICE_TRYBE
 
   // ── On the account ──
@@ -76,7 +77,7 @@ async function main() {
   const btnMod = await import('../components/trybe/TrybePlanButton')
   // tsx hands a new folder's default export back wrapped once more.
   const TrybePlanButton = ((btnMod.default as unknown as { default?: unknown }).default ?? btnMod.default) as typeof btnMod.default
-  try { const html = renderToString(React.createElement(TrybePlanButton, {})); check('the button draws both prices', /\$24 a month/.test(html) && /\$240 a year/.test(html) && /Get (<!-- -->)?TRYBE MVP/.test(html)) } catch (e) { failures.push(`the button threw: ${e instanceof Error ? e.message : String(e)}`) }
+  try { const html = renderToString(React.createElement(TrybePlanButton, {})); check('the button draws both prices', /\$45 a month/.test(html) && /\$450 a year/.test(html) && /Get (<!-- -->)?TRYBE MVP/.test(html)) } catch (e) { failures.push(`the button threw: ${e instanceof Error ? e.message : String(e)}`) }
 
   // ── No dashes ──
   check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))
@@ -95,6 +96,6 @@ async function main() {
   }
 
   if (failures.length) { console.error(`trybe plan: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-  console.log('trybe plan: $24 or $240, TRYBE opened further and nothing else, never a tier, Pro in place, on sale')
+  console.log('trybe plan: $45 or $450, TRYBE opened further and nothing else, never a tier, Pro in place, on sale')
 }
 void main()
