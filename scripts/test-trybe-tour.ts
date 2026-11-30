@@ -6,9 +6,10 @@
 // scripts/trybe-tour (the animations, their renderer and Seb's ElevenLabs
 // voice), wide for the page and upright for phones and ads.
 //
-// Part 1 shows only what TRYBE Free has and is public. Part 2 is TRYBE MVP:
-// it shows only where the plan card shows (on sale, or the team's preview),
-// says only what the plan really gives, read from lib/trybe-plan. Both say
+// Part 1 shows only what TRYBE Free has and is public on its own. Part 2 is
+// TRYBE MVP and comes after it in one video (Seb: "I want both videos in the
+// same video"), shown only where the plan card shows (on sale, or the team's
+// preview); it says only what the plan really gives, read from lib/trybe-plan. Both say
 // their brands and numbers are made up, and neither loads until played.
 
 import { readFileSync, statSync, existsSync } from 'node:fs'
@@ -19,21 +20,19 @@ const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failur
 const read = (p: string) => readFileSync(p, 'utf8')
 const DASH = /[\u2013\u2014]| - /
 
-const FILES = ['', '-part2'].flatMap((p) => ['wide.mp4', 'tall.mp4', 'wide.jpg', 'tall.jpg'].map((f) => `public/videos/trybe-free-tour${p}-${f}`))
+const FILES = ['', '-full'].flatMap((p) => ['wide.mp4', 'tall.mp4', 'wide.jpg', 'tall.jpg'].map((f) => `public/videos/trybe-free-tour${p}-${f}`))
 for (const f of FILES) check(`${f} is there`, existsSync(f))
-for (const f of FILES.filter((x) => x.endsWith('.mp4') && existsSync(x))) check(`${f} stays small enough to serve (under 15 MB)`, statSync(f).size < 15 * 1024 * 1024, statSync(f).size)
+for (const f of FILES.filter((x) => x.endsWith('.mp4') && existsSync(x))) check(`${f} stays small enough to serve (under 20 MB)`, statSync(f).size < 20 * 1024 * 1024, statSync(f).size)
 
-// ── the page ────────────────────────────────────────────────────────────────
+// ── the page: one video, TRYBE Free alone or the whole tour ─────────────────
 const P = read('app/trybe-free/page.tsx')
-const at = P.indexOf('THE ONE MINUTE TOUR')
-const whole = P.slice(at, P.indexOf('</section>', at))
-const part1 = whole.slice(0, whole.indexOf('PART 2, THE PAID PLAN'))
-const part2 = whole.slice(whole.indexOf('{showPlan && ('))
-check('on the page under the Top 100 strip, before what is free', P.indexOf('<TopStrip') < at && at < P.indexOf('What you get, free'))
-check('part 1: wide on larger screens, upright on phones, each with its poster', /className="hidden sm:block[^"]*"[^>]*poster=\{`\$\{TOUR\}-wide\.jpg`\}/.test(part1) && /className="sm:hidden[^"]*"[^>]*poster=\{`\$\{TOUR\}-tall\.jpg`\}/.test(part1) && /src=\{`\$\{TOUR\}-wide\.mp4`\}/.test(part1) && /src=\{`\$\{TOUR\}-tall\.mp4`\}/.test(part1) && /const TOUR = '\/videos\/trybe-free-tour'/.test(P))
-check('part 1 says nothing of a plan or price not on sale', !/\$\d|TRYBE MVP|TRYBE_PLAN|Video Builder/.test(part1))
-check('part 2 only where the plan card shows: on sale, or the preview', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && part2.startsWith('{showPlan && (') && /src=\{`\$\{TOUR\}-part2-wide\.mp4`\}/.test(part2) && /src=\{`\$\{TOUR\}-part2-tall\.mp4`\}/.test(part2) && /poster=\{`\$\{TOUR\}-part2-wide\.jpg`\}/.test(part2) && /poster=\{`\$\{TOUR\}-part2-tall\.jpg`\}/.test(part2))
-check('nothing loads until played, all play inline with controls', (whole.match(/preload="none"/g) || []).length === 4 && (whole.match(/controls playsInline/g) || []).length === 4 && !/autoPlay/.test(whole))
+const at = P.indexOf('THE TOUR (Seb, 2026-11-30')
+const sec = P.slice(at, P.indexOf('</section>', at))
+check('on the page under the Top 100 strip, before what is free', at > 0 && P.indexOf('<TopStrip') < at && at < P.indexOf('What you get, free'))
+check('the whole tour (with TRYBE MVP and its price) only where the plan card shows; TRYBE Free alone everywhere else', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /const tour = showPlan \? `\$\{TOUR\}-full` : TOUR/.test(P) && /const TOUR = '\/videos\/trybe-free-tour'/.test(P))
+check('wide on larger screens, upright on phones, each with its poster', /className="hidden sm:block[^"]*"[^>]*poster=\{`\$\{tour\}-wide\.jpg`\}/.test(sec) && /className="sm:hidden[^"]*"[^>]*poster=\{`\$\{tour\}-tall\.jpg`\}/.test(sec) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(sec) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(sec) && !/\$\{TOUR\}/.test(sec))
+check('nothing loads until played, both play inline with controls', (sec.match(/preload="none"/g) || []).length === 2 && (sec.match(/controls playsInline/g) || []).length === 2 && !/autoPlay/.test(sec))
+check('the words around it name the paid plan only with it, and no price', /\{showPlan \? 'Two minutes' : 'One minute'\}, sound on/.test(sec) && /\{showPlan \? ` Then \$\{TRYBE_PLAN_NAME\}, where MVP makes the videos too\.` : ''\}/.test(sec) && !/\$\d/.test(sec))
 
 const MW = read('middleware.ts')
 const list = MW.slice(MW.indexOf('const publicPaths = ['), MW.indexOf('\n]', MW.indexOf('const publicPaths = [')))
@@ -64,4 +63,4 @@ check('part 2 captions with no dash, TRYBE written as TRYBE', said.length > 400 
 check('part 2 is timed to Seb’s voice', existsSync('scripts/trybe-tour/voice-part2.mp3') && /ElevenLabs "Seb"/.test(H2) && /const END = 52\.0/.test(H2))
 
 if (failures.length) { console.error(`trybe tour: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('trybe tour: part 1 (TRYBE Free, public) and part 2 (TRYBE MVP, only where the plan shows), in Seb’s voice, made-up brands said as such')
+console.log('trybe tour: TRYBE Free alone in public, then TRYBE MVP after it where the plan shows, in Seb\u2019s voice, made-up brands said as such')
