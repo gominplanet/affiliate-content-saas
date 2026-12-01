@@ -26,9 +26,11 @@ const read = (p: string) => readFileSync(p, 'utf8')
     /from\('user_nav_favorites'\)\s*\n?\s*\.upsert\(/.test(L) && /writeLocal\(r\.next\)/.test(L) && /setSavedTo\(error \? 'device' : 'account'\)/.test(L))
   const S = read('components/layout/DashboardShellV2.tsx')
   check('the menu has no My features section any more (Seb, 2026-11-08)', !/label: 'My features'/.test(S) && !/groupsWithFavorites/.test(S))
-  check('every feature in the classic menu has a star that pins it to the Dashboard, shown on hover, with a label for screen readers',
+  // Not drawn on a touch screen (Seb, 2026-12-01): there is no hover, and the
+  // invisible star took taps at the end of each phone menu row.
+  check('every feature in the classic menu has a star that pins it to the Dashboard, shown on hover, not drawn on a touch screen, with a label for screen readers',
     /aria-label=\{starred \? `Unpin \$\{item\.label\} from your Dashboard` : `Pin \$\{item\.label\} to the top of your Dashboard`\}/.test(S)
-    && /'opacity-0 group-hover\/nav:opacity-100'/.test(S))
+    && /'opacity-0 group-hover\/nav:opacity-100 \[@media\(hover:none\)\]:hidden'/.test(S))
   check('a full list and a device-only save are said on screen', /You can pin \$\{MAX_NAV_FAVORITES\}\. Unpin one to pin \$\{label\}\./.test(S) && /Pins are saved on this browser only for now/.test(S))
   const M = read('supabase/migrations/376_nav_favorites.sql')
   check('migration 376 is twice-runnable and each creator only reaches their own row',

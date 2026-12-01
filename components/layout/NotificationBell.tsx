@@ -143,7 +143,7 @@ export default function NotificationBell() {
 
       {open && (
         <div
-          className="absolute right-0 mt-2 w-[380px] rounded-xl border shadow-xl z-50"
+          className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:top-auto sm:right-0 mt-2 sm:w-[380px] rounded-xl border shadow-xl z-50"
           style={{
             backgroundColor: 'var(--bg, #0E0E11)',
             borderColor: 'var(--border, rgba(255,255,255,0.08))',

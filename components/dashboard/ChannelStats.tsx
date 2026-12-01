@@ -128,7 +128,8 @@ export default function ChannelStats() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      {/* Three across from sm up; on a phone each stat has its own row. */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {metrics.map(({ label, value, sub, icon: Icon, color, bg }) => (
           <div key={label} className="flex items-start gap-3">
             <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center flex-shrink-0`}>

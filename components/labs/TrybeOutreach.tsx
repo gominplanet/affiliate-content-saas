@@ -2505,7 +2505,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     <DossierCtx.Provider value={v2 ? openDossier : null}>
     {dossierOf && <TrybeDossier key={dossierOf.id} brandId={dossierOf.id} name={dossierOf.name} onClose={() => setDossierOf(null)} actions={peekActions} scout={scoutOpens} onScripts={(id, nm) => { setDossierOf(null); setScriptsFor({ id, name: nm }); go('create') }}
       canDetails={access === 'granted' && scoutAtLeast(scoutVersion, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION)} isAdmin={isAdmin} />}
-    <div className="max-w-6xl mx-auto px-4 py-8 space-y-6" style={{ color: 'var(--text)' }}>
+    <div className="max-w-6xl mx-auto px-0 sm:px-4 py-6 sm:py-8 space-y-6" style={{ color: 'var(--text)' }}>
       <Suspense fallback={null}><TabQueryWatcher onTab={onTabQuery} /></Suspense>
       {teal ? (
         <PageHero
@@ -3402,7 +3402,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 const hits = (p: string) => kws.some(k => p.toLowerCase().includes(k.toLowerCase()))
                 return (
                   // The whole card's hue: green for a % of sales, red for a % of ad spend only (Seb, 2026-11-25).
-                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex gap-3 rounded-xl border p-3.5 ${taken ? 'opacity-60' : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
+                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? 'opacity-60' : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
                     {!preview && <input type="checkbox" className="mt-3 accent-[#7C3AED]" checked={on} disabled={taken} aria-label={`Pick ${b.name}`}
                       onChange={e => setLivePick(p => { const n = new Set(p); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />}
                     <BrandMark name={b.name} website={b.website} />
@@ -3475,7 +3475,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       )}
                       {b.categories.length > 0 && <span className="block text-[11px] mt-1.5" style={soft}>{b.categories.join(' • ')}</span>}
                     </span>
-                    {/* One brand, one click: written straight into Ready to send. */}
+                    {/* One brand, one click: written straight into Ready to send.
+                        On a phone, Message and Pass sit on their own line. */}
+                    <span className="flex gap-2 basis-full sm:basis-auto justify-end shrink-0 self-start">
                     {!taken && !preview && (
                       <button onClick={e => { e.preventDefault(); e.stopPropagation(); void draftPicked([b.brand_id]) }} disabled={busy}
                         className="self-start shrink-0 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
@@ -3484,6 +3486,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       </button>
                     )}
                     {(!taken || b.status === 'skipped') && <PassButton passed={b.status === 'skipped'} onClick={() => void pass(b)} />}
+                    </span>
                   </label>
                 )
               })}

@@ -261,6 +261,8 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
   const [me, setMe] = useState<string[]>(() => (typeof window === 'undefined' ? [] : savedMe()))
   const [myName, setMyName] = useState('')
   const threadRef = useRef<HTMLDivElement | null>(null)
+  /** The thread's column, brought into view on a phone when a chat opens. */
+  const paneRef = useRef<HTMLDivElement | null>(null)
   // The conversation on screen, for answers that arrive late: an answer for
   // another conversation is dropped, never shown under this one's name.
   const openRef = useRef<string | null>(null)
@@ -369,6 +371,16 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
 
   async function open(c: Conversation) {
     openRef.current = c.id
+    // ON A PHONE THE THREAD IS UNDER THE LIST (one column), so a tap seemed to
+    // do nothing: there, and only there, the page goes to the thread (the page
+    // alone, never the boxes inside it). On a computer the two sit side by side
+    // and the page never moves.
+    try {
+      if (window.matchMedia('(max-width: 767px)').matches) requestAnimationFrame(() => {
+        const pane = paneRef.current
+        if (pane) window.scrollTo({ top: Math.max(0, pane.getBoundingClientRect().top + window.scrollY - 72), behavior: 'smooth' })
+      })
+    } catch { /* old browser: stays put */ }
     setOpenId(c.id); setMsgs(null); setReply(''); setSendNote(null); setReadNote(null); setSuggestNote(null); setBeforeSuggest(null); setBlanks([])
     const list = await loadMessages(c.id)
     // Remembered before TRYBE is asked, so the count read back afterwards is
@@ -490,7 +502,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
           the card cut it off with the Send button. minmax(0,1fr) and min-w-0
           hold it to the card, and long words wrap. */}
       <div className="grid md:grid-cols-[18rem_minmax(0,1fr)] min-h-[28rem]">
-        <div className="border-r overflow-y-auto max-h-[36rem]" style={{ borderColor: 'var(--border)' }}>
+        <div className="border-b md:border-b-0 md:border-r overflow-y-auto max-h-[22rem] md:max-h-[36rem]" style={{ borderColor: 'var(--border)' }}>
           {convos === null && <p className="p-4 text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your conversations...</p>}
           {listNote && <p className="p-4 text-[12px]" style={{ color: convos?.length ? 'inherit' : AMBER }}>{listNote}</p>}
           {convos !== null && convos.length > 0 && (
@@ -524,7 +536,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
             </button>
           ))}
         </div>
-        <div className="flex flex-col min-w-0">
+        <div ref={paneRef} className="flex flex-col min-w-0">
           {!openConvo && <p className="m-auto text-[13px]" style={soft}>Pick a conversation.</p>}
           {openConvo && (<>
             <div className="px-4 py-3 border-b flex flex-wrap items-center gap-2 min-w-0" style={{ borderColor: 'var(--border)' }}>

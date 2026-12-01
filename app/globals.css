@@ -449,3 +449,15 @@ html:not(.dark) :is(.bg-black, .bg-gray-900, .bg-zinc-900, .bg-neutral-900):not(
   line-height: 1.08;
 }
 [data-look="teal"] .mvp-page-hero h1 + p { font-size: 15.5px; color: var(--text-2); }
+
+/* PHONES DO NOT ZOOM ON A TEXT FIELD (Seb, 2026-12-01: "are things okay on a
+   phone?"). iOS Safari zooms the whole page in when a field under 16px is
+   tapped, and leaves it zoomed. On touch screens every text field is 16px;
+   computers keep the sizes each page set. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

@@ -1139,7 +1139,7 @@ export default function DashboardShellV2({
         <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
       <aside
-        className={`${railCollapsed ? 'md:w-[68px]' : 'md:w-[264px]'} w-[280px] flex-shrink-0 border-r flex flex-col transition-[width,transform] duration-200 fixed md:sticky top-0 left-0 z-40 h-screen ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}
+        className={`${railCollapsed ? 'md:w-[68px]' : 'md:w-[264px]'} w-[280px] flex-shrink-0 border-r flex flex-col transition-[width,transform] duration-200 fixed md:sticky top-0 left-0 z-40 h-dvh md:h-screen ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}
         style={{ backgroundColor: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         {/* Brand + collapse toggle. Each tier shows its own square badge — the
@@ -1353,7 +1353,7 @@ export default function DashboardShellV2({
                                 title={starred ? 'Pinned to your Dashboard. Press to unpin.' : 'Pin to the top of your Dashboard'}
                                 className={cn(
                                   'absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md transition-opacity focus-visible:opacity-100',
-                                  'opacity-0 group-hover/nav:opacity-100',
+                                  'opacity-0 group-hover/nav:opacity-100 [@media(hover:none)]:hidden',
                                 )}
                                 style={{ background: 'var(--bg-sidebar, var(--surface))', color: starred ? (isDark ? '#F472B6' : '#BE185D') : 'var(--text-faint)' }}
                               >

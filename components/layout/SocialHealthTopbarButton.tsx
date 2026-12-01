@@ -63,7 +63,7 @@ export default function SocialHealthTopbarButton() {
 
       {open && (
         <div
-          className="absolute right-0 mt-2 w-[320px] rounded-xl border bg-white dark:bg-[#1c1c1e] shadow-xl z-50 p-3"
+          className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:top-auto sm:right-0 mt-2 sm:w-[320px] rounded-xl border bg-white dark:bg-[#1c1c1e] shadow-xl z-50 p-3"
           style={{ borderColor: 'var(--border, #e5e5e7)' }}
         >
           <div className="flex items-start justify-between gap-2 mb-2">
