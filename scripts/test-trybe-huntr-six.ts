@@ -122,6 +122,8 @@ async function main() {
   const noDash = (s: string) => !/[–—]| - /.test(shown(s))
   check('no dashes in what the creator reads', [FY, CB, BN].every(noDash) && ![trendWords(up)?.text, longWords(ran)?.text, coreWords(core, 4), coreShareWords(core), verdictLine('strong', true)].join(' ').match(/[\u2013\u2014]| - /) && FACTORS.every((f) => !/[–—]/.test(f.says)) && !/[–—]/.test(C.slice(C.indexOf('export function momentumShort'), C.indexOf('export function AdsChip'))))
 
+  // Seb, 2026-12-01: "Where is ad momentum?" The table, the view most members open on, shows it too.
+  check('ad momentum shows in the brand table, under the Meta ads count, as on the cards', /\{b\.momentum && <div className="mt-1"><MomentumChip m=\{b\.momentum\} \/><\/div>\}/.test(read('components/labs/TrybeBrandTable.tsx')))
   if (failures.length) { console.error(`huntr six: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
   console.log('huntr six: verdicts, your niches, ad momentum, Today’s Hunt, core brands and For you, each saying what it does not know')
 }

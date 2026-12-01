@@ -11,13 +11,12 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { readSavedParts, partWord } from '@/lib/trybe-score'
 import { ArrowDown, ArrowUp, ArrowUpRight, Trophy } from 'lucide-react'
-import { BrandMark, proofTitle, MaxPerChip } from '@/components/labs/TrybeFinderControls'
+import { BrandMark, proofTitle, MaxPerChip, MomentumChip } from '@/components/labs/TrybeFinderControls'
 import { retainerSource } from '@/lib/trybe-evidence'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import { GRADE, AppChip, SWEET, SweetChip, TestChip, PAY_BASIS, payBasisOf, payBasisTitle } from '@/components/labs/trybe-ui'
 import { testCallOf } from '@/lib/trybe-test-call'
 import { verdictOf, verdictLine, VERDICT_FROM } from '@/lib/trybe-pick'
-import { trendWords } from '@/lib/trybe-momentum'
 import { sweetSpot, sweetWords } from '@/lib/trybe-daily'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -276,6 +275,10 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                     {meta != null ? <><span className="font-bold" style={{ color: meta > 0 ? 'var(--text)' : 'var(--text-3)' }}>{meta}</span> <span className="text-[11px]" style={muted}>Meta ads</span></>
                       : typeof b.meta_ads === 'number' && b.meta_fresh ? <Unknown>Meta ads unclear</Unknown> : <Unknown>Meta ads not counted</Unknown>}
                   </div>
+                  {/* AD MOMENTUM (Seb, 2026-12-01: "Where is ad momentum?"): the cards had it, the
+                      table did not. More or fewer ads than a month ago, or an ad that has run 30
+                      days or more; nothing when MVP has no earlier count to compare with. */}
+                  {b.momentum && <div className="mt-1"><MomentumChip m={b.momentum} /></div>}
                   <div className={sub} style={muted}>
                     <span style={hl('top100')}>{typeof b.top100_hits === 'number' && b.top100_hits > 0 ? <span className="inline-flex items-center gap-0.5"><Trophy size={11} style={{ color: '#F59E0B' }} /><span className="font-semibold" style={{ color: 'var(--text)' }}>{b.top100_hits}</span> in Top 100</span> : 'Not in Top 100'}</span>
                     {/* Not on TikTok Shop is the better side for a creator: less competition. */}
