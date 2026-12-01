@@ -66,6 +66,7 @@ import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
 import TrybeNav, { pageLabelV3 } from '@/components/labs/TrybeNav'
+import { useTrybeInvites } from '@/components/layout/useTrybeInvites'
 import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
 import TrybeBrandTable from '@/components/labs/TrybeBrandTable'
@@ -707,6 +708,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [inbox, setInbox] = useState<{ convos: Conversation[]; me: string[]; myName: string } | null>(null)
   // The unread count MVP last saved, the one the sidebar shows (navUnread).
   const savedUnread = useTrybeAlerts(!preview, '/trybe')
+  // SAMPLE VIDEOS DUE SOON (lib/trybe-sample-deadlines): as MVP last kept
+  // them, until This week reads TRYBE again and says the number now.
+  const savedAlerts = useTrybeInvites(!preview, '/trybe')
+  const [liveDue, setLiveDue] = useState<number | null>(null)
+  const dueSoon = liveDue ?? savedAlerts.due
   const [inboxError, setInboxError] = useState<string | null>(null)
   const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null>(null)
   // A sample due, opened in the Video Builder with its brand and product (This week).
@@ -2803,7 +2809,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} go={go} layout={layout} topBoard={topBoard} studio={studio || paid} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} go={go} layout={layout} topBoard={topBoard} studio={studio || paid} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -3717,7 +3723,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'week' && (
         // Accepted brands first, for the brand box (Seb, 2026-10-13); a brand
         // that declined is no brand to send a sample from.
-        <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free}
+        <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free} onDue={setLiveDue}
           onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
           onUpload={() => setTab('upload')}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }}

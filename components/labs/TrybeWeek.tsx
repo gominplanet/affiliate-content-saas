@@ -22,7 +22,7 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats, byBrandName, withSubmissions, judgeBrands, readTopVideos, type MyBrand, type Submission } from '@/lib/trybe-mybrands'
 import { buildPlanner, readMonthlyEarnings, type MonthMoney, type PlannerProduct } from '@/lib/trybe-planner'
 import { brandPageUrl, readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
-import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
+import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, needsAlert, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
 import type { VideoPlan } from '@/lib/trybe-playbook'
 import type { Pooled } from '@/lib/trybe-changes'
 import { ProductAmazon } from '@/components/labs/TrybeFinderControls'
@@ -56,13 +56,15 @@ const ago = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - 
 
 const sampleKeyOf = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
 
-export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false, onMake, onUpload, onAsk }: {
+export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false, onMake, onUpload, onAsk, onDue }: {
   /** TRYBE MVP Free (lib/trybe-free): the planner PDF is shown as Pro. */
   free?: boolean
   /** A sample due: make its videos in the Video Builder (brand and product picked). */
   onMake?: (s: { brandId: string | null; brand: string; product: string }) => void
   /** A sample due: upload the finished video to TRYBE. */
   onUpload?: () => void
+  /** How many sample videos are due within 3 days or a little late, read now. */
+  onDue?: (n: number) => void
   /** A sample due: open the chat with the brand, a note asking for more time written in. */
   onAsk?: (s: { brandId: string | null; brand: string; note: string }) => void
   /** Brands MVP knows the creator works with or asked (accepted first). */
@@ -180,6 +182,12 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
   const [score, setScore] = useState<SampleScore | null>(null)
   const [dueNote, setDueNote] = useState<string | null>(null)
   const [fieldNames, setFieldNames] = useState<string[]>([])
+  // The red number on This week, from this read: due within 3 days or a little late, not submitted.
+  useEffect(() => {
+    if (!deadlines || !rows) return
+    const done = new Set(rows.filter((r) => r.submitted_at).map((r) => sampleKeyOf(r.brand_name, r.product)))
+    onDue?.(deadlines.filter((d) => d.brand && d.dueAt && sampleStage(d.status) !== 'no' && !done.has(sampleKeyOf(d.brand, d.product)) && needsAlert(d.dueAt, d.fulfilled === true)).length)
+  }, [deadlines, rows, onDue])
   useEffect(() => {
     if (!canRead || !rows || joined === null || syncTried.current) return
     syncTried.current = true

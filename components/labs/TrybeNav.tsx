@@ -15,7 +15,7 @@
 import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
-type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
+type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; items: Item[] }
 const GROUPS: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }] },
@@ -33,7 +33,7 @@ const GROUPS: Group[] = [
     { label: 'Brand scripts', icon: Clapperboard, tabs: ['create'] },
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
     { label: 'Upload', icon: UploadCloud, tabs: ['upload'] },
-    { label: 'This week', icon: CalendarDays, tabs: ['week'] },
+    { label: 'This week', icon: CalendarDays, tabs: ['week'], count: 'due' },
     { label: 'What’s working', icon: Lightbulb, tabs: ['working'] },
   ] },
   { id: 'track', label: 'Track', icon: BarChart3, hint: 'Earnings and what changed', items: [
@@ -60,7 +60,7 @@ const GROUPS: Group[] = [
 export const GROUPS_V3: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you', items: [
     { label: 'Today', icon: LayoutDashboard, tabs: ['home'] },
-    { label: 'This week', icon: CalendarDays, tabs: ['week'] },
+    { label: 'This week', icon: CalendarDays, tabs: ['week'], count: 'due' },
     { label: 'What changed', icon: Bell, tabs: ['changes'] },
   ] },
   { id: 'find', label: 'Find brands', icon: Search, hint: 'Search TRYBE', items: [
@@ -112,11 +112,11 @@ export function groupOf(tab: Tab, layout = false): string {
 }
 
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
-export default function TrybeNav({ tab, queue, unread, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
+export default function TrybeNav({ tab, queue, unread, due = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
   const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio'))) }))
   const open = groupOf(tab, layout)
-  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : 0)
+  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
   const active = groups.find((g) => g.id === open)!
   return (
@@ -145,6 +145,9 @@ export default function TrybeNav({ tab, queue, unread, go, layout = false, topBo
                       get brands ... so people know where to go to clear
                       that number"): the same unread replies, in the same red. */}
                   {g.items.some((it) => it.count === 'unread') && unread > 0 && <UnreadDot n={unread} />}
+                  {/* DEADLINES COMING UP, IN THE SAME RED (Seb, 2026-12-01: "just like
+                      messages has a little, red number ... deadlines are coming up"). */}
+                  {g.items.some((it) => it.count === 'due') && due > 0 && <UnreadDot n={due} what="due" />}
                 </span>
                 {/* What waits shows at every width; the plain hint only where it fits. */}
                 <span className={`${waiting > 0 ? 'block' : 'hidden sm:block'} text-[11.5px] leading-tight mt-0.5 truncate`} style={{ color: on ? 'rgba(255,255,255,0.85)' : waiting > 0 ? 'var(--accent-text, var(--accent))' : 'var(--text-3)', fontWeight: waiting > 0 ? 600 : 400 }}>
@@ -181,7 +184,7 @@ export default function TrybeNav({ tab, queue, unread, go, layout = false, topBo
                 <Icon size={16} style={on ? undefined : { color: 'var(--accent-text, var(--accent))' }} />
                 {it.label}
                 {locked?.(firstOf(it)) && <Lock size={12} aria-label="Pro" style={on ? undefined : { color: 'var(--text-3)' }} />}
-                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} />
+                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" />
                   : <span className="text-[11px] font-bold rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color: 'var(--accent)' } : { background: 'var(--accent)', color: '#fff' }}>{n}</span>)}
               </button>
             )
@@ -192,11 +195,12 @@ export default function TrybeNav({ tab, queue, unread, go, layout = false, topBo
   )
 }
 
-/** Unread replies: the sidebar's red pill, so the two read as one number. */
-function UnreadDot({ n }: { n: number }) {
+/** Unread replies, or sample videos due soon: the sidebar's red pill, so they read as one number. */
+function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' }) {
   return (
     <span className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold inline-flex shrink-0 items-center justify-center text-white"
-      style={{ backgroundColor: '#ff3b30' }} aria-label={`${n} unread repl${n === 1 ? 'y' : 'ies'}`}>
+      style={{ backgroundColor: '#ff3b30' }} aria-label={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due soon` : `${n} unread repl${n === 1 ? 'y' : 'ies'}`}
+      title={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due within 3 days or late` : undefined}>
       {n > 99 ? '99+' : n}
     </span>
   )
