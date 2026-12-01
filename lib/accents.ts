@@ -2,7 +2,8 @@
 //
 // THE ACCENTS OF EACH LOOK (Seb's method, step 7, the Kerablend set): titles
 // only at the punch moments, each look with its own:
-//   punch    a hand-drawn circle on the problem, one demo word, the offer on highlighter strips
+//   punch    one demo word, the offer on highlighter strips (the hand-drawn circle
+//            is banned: Seb, 2026-12-01, the look kit: "do not use any longer")
 //   natural  a BEFORE / ONE APPLICATION / AFTER bar, the offer on a comment card
 //   film     the old way crossed out for the hook's "this instead", a rolling counter to the offer's percentage
 //   warm     the hook's key words highlighted, the offer on a typed paper strip
@@ -19,9 +20,12 @@ export type AccentKind = 'word' | 'highlight' | 'circle' | 'strike' | 'counter' 
 export type OfferStyle = 'highlight' | 'comment' | 'counter' | 'paper' | 'rising'
 export interface Accent { kind: AccentKind; text: string; from: number; to: number; spot: 'safe-upper' | 'safe-lower' | 'center'; extra?: string; step?: number; /** Centred on this point of the frame (the circle on the problem area). */ xy?: { x: number; y: number } }
 
+/** Accents Seb has banned (the look kit: the hand-drawn circle, 2026-12-01). */
+export const BANNED_ACCENTS: AccentKind[] = ['circle']
+
 /** Each look's accents and the way its offer is shown. */
 export const LOOK_ACCENTS: Record<string, { offer: OfferStyle; uses: AccentKind[] }> = {
-  punch: { offer: 'highlight', uses: ['circle', 'word'] },
+  punch: { offer: 'highlight', uses: ['word'] },
   natural: { offer: 'comment', uses: ['bar'] },
   film: { offer: 'counter', uses: ['strike', 'word'] },
   warm: { offer: 'paper', uses: ['highlight'] },
@@ -104,7 +108,9 @@ export function planAccents(o: { look: string; lines: LineTime[]; windows: Windo
     out.push({ kind: 'strike', text: o.pick.strike.old, from: r(Math.max(hook.at, t - 1)), to: r(t), spot: sp })
     out.push({ kind: 'word', text: o.pick.strike.now, from: r(t), to: r(Math.min(o.seconds, Math.max(t + 0.9, hook.end))), spot: sp })
   }
-  if (spec.uses.includes('circle')) {
+  // THE CIRCLE IS BANNED (the look kit, 2026-12-01): no look plans it, and
+  // this stays off even if a look lists it again. Point with a title instead.
+  if (spec.uses.includes('circle') && !BANNED_ACCENTS.includes('circle')) {
     const w = o.windows.find((x) => !x.split && roleAt(x).some((k) => k === 'before' || k === 'application_close'))
     // On the problem area itself when the catalog knows where it is.
     const sub = w ? momentAt(w)?.boxes?.subject : undefined

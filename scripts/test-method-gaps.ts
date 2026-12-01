@@ -55,7 +55,7 @@ check('the bands are inside the 4:5 area', Object.values(SPOT_BANDS).every(([a, 
 check('after a viewer check found a title on a face, titles start low', spotOf(face([0.3, 0.9, 0.2, 0.05]), { lower: true }) === 'safe-lower')
 check('a talking video keeps its titles low, off the face, where no B-roll covers it', planAccents({ look: 'punch', lines, windows: [], clips: [], pick, offer: '', seconds: 8.4, talking: true }).find((a) => a.kind === 'word')?.spot === 'safe-lower')
 const circle = planAccents({ look: 'punch', lines, windows: wins, clips: face([0.3, 0.1, 0.4, 0.1]), pick, offer: '', seconds: 8.4 }).find((a) => a.kind === 'circle')
-check('the circle is drawn on the problem area itself', !!circle?.xy && Math.abs(circle.xy.x - 0.4) < 0.01 && Math.abs(circle.xy.y - 0.6) < 0.01, circle)
+check('the banned circle is never planned, even on a problem area the catalog knows (the look kit, 2026-12-01)', circle === undefined, circle)
 check('the video server centres a picture on a point, kept inside the frame', JSON.stringify(EF.centreAt({ x: 0.5, y: 0.5 }, 1080, 1920, 200, 100)) === '{"x":440,"y":910}' && JSON.stringify(EF.centreAt({ x: 0, y: 1 }, 1080, 1920, 200, 100)) === '{"x":0,"y":1820}')
 const EFS = read('ingest-service/edit-filters.js'), SRV = read('lib/review-edit-server.ts')
 check('a picture with a point is placed on it, else by its spot name', /spec\.xy && Number\.isFinite\(Number\(spec\.xy\.x\)\)[^\n]*centreAt\(spec\.xy, W, H, w, h\) : placeAt\(spec\.position/.test(EFS))
