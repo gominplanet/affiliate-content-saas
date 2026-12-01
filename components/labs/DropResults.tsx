@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { ExternalLink, RotateCcw, Trash2, Loader2, Film, Smartphone, ShoppingCart } from 'lucide-react'
 import { placeLines, dropHeadline, isStale, type DropItemRow, type LaunchItemView, type Tone, type PlaceLine } from '@/lib/drop-plan'
 import { PlaceIcon, TEAL } from '@/components/labs/DropPlaces'
+import { removedWords } from '@/lib/storage-retention'
 
 export interface DropView {
   id: string
@@ -19,7 +20,7 @@ export interface DropView {
   note: string | null
   batch_id: string | null
   created_at: string
-  items: Array<DropItemRow & { file_name: string | null; title: string | null; asin: string | null }>
+  items: Array<DropItemRow & { file_name: string | null; title: string | null; asin: string | null; file_removed_at?: string | null }>
 }
 
 export interface BatchView { state: string; send_to_youtube?: boolean; items: Array<LaunchItemView & { id: string }> }
@@ -125,12 +126,14 @@ export default function DropResults({ drops, batches, sending, canSendTrybe, onB
                     <span className="truncate">{it.title || it.file_name || 'Video'}</span>
                     <span className="shrink-0 text-[11px] font-normal" style={{ color: 'var(--text-2)' }}>{it.asin || ''}</span>
                   </p>
+                  {/* REMOVED TO SAVE SPACE (lib/storage-retention): said, so a missing file never looks broken. */}
+                  {it.file_removed_at && <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>{removedWords(it.file_removed_at)}</p>}
                   <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                     {lines.map((l, i) => {
                       const send = (it.sends ?? []).find((x) => x.place === l.id)
                       const again = l.id === 'blog' && it.to_blog && (it.blog_state === 'failed' || (it.blog_state === 'writing' && isStale(it.updated_at, now)))
                         ? <button type="button" onClick={() => onBlogAgain(it.id)} className="self-start inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}><RotateCcw size={10} /> Write it again</button>
-                        : l.id === 'trybe' && it.to_trybe && !sending[it.id] && (it.trybe_state === 'failed' || it.trybe_state === 'wanted' || it.trybe_state === 'sent_unconfirmed' || (it.trybe_state === 'sending' && isStale(it.updated_at, now)))
+                        : l.id === 'trybe' && it.to_trybe && !it.file_removed_at && !sending[it.id] && (it.trybe_state === 'failed' || it.trybe_state === 'wanted' || it.trybe_state === 'sent_unconfirmed' || (it.trybe_state === 'sending' && isStale(it.updated_at, now)))
                           ? <button type="button" disabled={!canSendTrybe} onClick={() => onTrybeAgain(it.id)} title={canSendTrybe ? '' : 'Needs SCOUT 1.52.0 in this Chrome'}
                             className="self-start inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                             <RotateCcw size={10} /> {it.trybe_state === 'wanted' ? 'Send to TRYBE' : 'Send again'}</button>

@@ -83,7 +83,9 @@ export async function GET() {
   let items: Array<Record<string, unknown>> = []
   const ids = (drops ?? []).map((d: { id: string }) => d.id)
   if (ids.length) {
-    const { data: rows, error: iErr } = await admin.from('drop_items').select(ITEM_COLS).in('drop_id', ids).order('position', { ascending: true })
+    // When a video's file was removed to save space (migration 482), so its card says so.
+    let { data: rows, error: iErr } = await admin.from('drop_items').select(`${ITEM_COLS},file_removed_at`).in('drop_id', ids).order('position', { ascending: true })
+    if (iErr && /file_removed_at/.test(iErr.message)) ({ data: rows, error: iErr } = await admin.from('drop_items').select(ITEM_COLS).in('drop_id', ids).order('position', { ascending: true }))
     if (iErr) return NextResponse.json({ error: iErr.message }, { status: 500 })
     items = rows ?? []
   }
