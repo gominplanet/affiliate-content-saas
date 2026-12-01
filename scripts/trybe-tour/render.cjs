@@ -27,6 +27,8 @@
 //   52.5 s (xfade offset 52.5), 136.9 s in all. The third cut (2026-11-30): part 2 opens
 //   on invites, the intro video, uploads and samples, and ends on the cheeky comparison
 //   and one last card; voice-full.mp3 was voiced again from 52.13 s and from 110.69 s.
+//   The ending again (2026-12-01, Seb): "more than our competition. Others will find
+//   you brands", what MVP does, "MVP is the full package", voiced again from 110.69 s.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
 const { chromium } = require('playwright')
