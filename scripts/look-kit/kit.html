@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+
+THE LOOK KIT, FIRST PIECES, FOR MVP (Seb, 2026-12-01, look-kit-prompt.pdf:
+"MVP can give members the same finished look automatically ... and let them
+pick or tweak it"). Rebuilt from the PDF's numbers (section 4), since the
+Remotion kit lives on Seb's computer: the hero titles (slam, highlight,
+marker, typewriter, tape, sticker, reveal), the caption styles (pop,
+wordbox, karaoke, boxed, sentence), the end cues (pill, chevrons, ring,
+arrow), fine print, the progress bar, the label strip and the nine grades.
+
+Every piece is drawn from the time alone (window.render(t)), so the same page
+renders a preview reel here and, later, a transparent overlay on MVP's video
+server. The reel names each piece at the top while it plays (section 7): it is
+the approval step before a piece reaches members. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Permanent+Marker&family=Space+Mono:wght@700&family=Shrikhand&family=Bebas+Neue&family=Montserrat:wght@700;800&family=DM+Sans:wght@700;800&family=Space+Grotesk:wght@700&display=block">
+<style>
+html,body{margin:0;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-synthesis:none;-webkit-font-smoothing:antialiased}
+#foot{position:absolute;inset:0}
+#tint{position:absolute;inset:0;mix-blend-mode:soft-light;pointer-events:none}
+#vig{position:absolute;inset:0;pointer-events:none}
+#over{position:absolute;inset:0}
+.at{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center}
+.name{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:rgba(10,10,12,.82);color:#fff;font:700 30px 'Space Grotesk';letter-spacing:3px;text-transform:uppercase;padding:12px 26px;border-radius:999px;white-space:nowrap}
+.safe{position:absolute;left:0;right:0;top:285px;height:1350px;border-top:2px dashed rgba(255,255,255,.28);border-bottom:2px dashed rgba(255,255,255,.28);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="foot" width="1080" height="1920"></canvas>
+  <div id="tint"></div>
+  <div id="vig"></div>
+  <div id="over"></div>
+  <div class="safe"></div>
+  <div class="name" id="name"></div>
+</div>
+<script>
+const W = 1080, H = 1920, FPS = 30
+const SAFE_TOP = (H - 1.25 * W) / 2 // 285 px: the centred 4:5 box (section 4.0.2)
+
+// ── shared primitives (section 4.0) ──────────────────────────────────────────
+/** Remotion's spring, exactly (4.0.3): 0 at and before frame 0. */
+function spring(f, damping = 10, stiffness = 100, mass = 1) {
+  if (f <= 0) return 0
+  const t = f / FPS, z = damping / (2 * Math.sqrt(stiffness * mass)), w0 = Math.sqrt(stiffness / mass)
+  if (z < 1) { const w1 = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * t) * (Math.cos(w1 * t) + (z * w0 / w1) * Math.sin(w1 * t)) }
+  return 1 - Math.exp(-w0 * t) * (1 + w0 * t)
+}
+const E = { lin: (x) => x, quad: (x) => x * x, cubic: (x) => x * x * x, out: (g) => (x) => 1 - g(1 - x), inOut: (g) => (x) => (x < 0.5 ? g(2 * x) / 2 : 1 - g(2 * (1 - x)) / 2) }
+/** interpolate(f, [a, b, ...], [v0, v1, ...], easing), clamped both ends (4.0.4). */
+function interp(f, xs, ys, ease = E.lin) {
+  if (f <= xs[0]) return ys[0]
+  for (let i = 1; i < xs.length; i++) if (f <= xs[i]) { const u = ease((f - xs[i - 1]) / (xs[i] - xs[i - 1])); return ys[i - 1] + (ys[i] - ys[i - 1]) * u }
+  return ys[ys.length - 1]
+}
+const fadeOut = (f, dur, n = 8) => interp(f, [dur - n, dur], [1, 0])
+const clamp01 = (x) => Math.max(0, Math.min(1, x))
+/** Remotion's random(seed): any stable hash to [0, 1). */
+function rnd(seed) { let h = 2166136261; for (const c of String(seed)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return ((h >>> 0) % 100000) / 100000 }
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const lines = (s) => String(s).split('\n')
+const longest = (s) => Math.max(3, ...lines(s).map((l) => l.length))
+/** The At wrapper (4.0.5): centred on (x, y) as fractions of the frame. */
+const at = (x, y, rot, s, inner, extra = '') => `<div class="at" style="left:${W * x}px;top:${H * y}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${s});${extra}">${inner}</div>`
+
+// ── 4.2 titles ───────────────────────────────────────────────────────────────
+const TITLE = {
+  slam(o, f, dur) {
+    const size = o.size ?? Math.min(0.26 * W, 0.86 * W / (longest(o.text) * 0.5))
+    const a = f - 5
+    let s = f < 5 ? interp(f, [0, 5], [2.6, 1], E.cubic) : 1 - 0.09 * Math.exp(-a / 2.6) * Math.cos(1.25 * a)
+    let dx = 0, dy = 0
+    if (a >= 0 && a < 9) { const sh = (1 - a / 9) * 0.07 * size; dx = sh * (rnd(`sx${f}`) - 0.5) * 2; dy = sh * (rnd(`sy${f}`) - 0.5) * 2 }
+    const e = fadeOut(f, dur, 6); s *= 0.85 + 0.15 * e
+    const txt = esc(o.text.toUpperCase()).replace(/\n/g, '<br>')
+    const base = `font-family:Anton;line-height:.92;white-space:nowrap;font-size:${size}px`
+    let rings = ''
+    for (const delay of [0, 3]) {
+      const g = a - delay
+      if (g >= 0 && g <= 12) rings += `<div style="position:absolute;inset:0;${base};color:transparent;-webkit-text-stroke:${Math.max(2, 0.025 * size)}px ${o.accent ?? '#fff'};transform:scale(${1 + 0.05 * g});opacity:${0.6 * (1 - g / 12)}">${txt}</div>`
+    }
+    const main = `<div style="position:relative;${base};color:${o.color ?? '#ffd400'};-webkit-text-stroke:${Math.round(0.07 * size)}px #111;paint-order:stroke fill;text-shadow:0 ${0.05 * size}px 0 #111,0 ${0.08 * size}px ${0.25 * size}px rgba(0,0,0,.5)">${rings}${txt}</div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -4, s, main, `margin-left:${dx}px;margin-top:${dy}px;opacity:${Math.min(1, f / 1.5) * e}`)
+  },
+  highlight(o, f, dur) {
+    const size = o.size ?? Math.min(0.12 * W, 0.78 * W / (longest(o.text) * 0.68 * 0.9))
+    const rows = lines(o.text).map((l, i) => {
+      const p = interp(f - 5 * i, [1, 10], [0, 1], E.out(E.cubic))
+      return `<div style="position:relative;margin:${0.04 * size}px 0;padding:0 ${0.22 * size}px">
+        <div style="position:absolute;left:0;right:0;top:8%;bottom:4%;background:${o.color ?? '#ffe14a'};border-radius:${0.1 * size}px;transform-origin:left center;transform:scaleX(${p}) skewX(-8deg)"></div>
+        <div style="position:relative;color:${o.accent ?? '#111'};clip-path:inset(-20% ${100 - 100 * p}% -20% 0)">${esc(l)}</div></div>`
+    }).join('')
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 1, `<div style="font:800 ${size}px 'Bricolage Grotesque';line-height:1.12;white-space:nowrap;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))">${rows}</div>`, `opacity:${fadeOut(f, dur)}`)
+  },
+  marker(o, f, dur) {
+    const size = o.size ?? Math.min(0.15 * W, 0.9 * W / (longest(o.text) * 0.74))
+    const p = interp(f, [1, 13], [0, 1], E.inOut(E.quad)), q = interp(f, [12, 20], [0, 1], E.out(E.quad))
+    const inner = `<div style="position:relative;font-family:'Permanent Marker';font-size:${size}px;line-height:1.05;white-space:nowrap;color:${o.color ?? '#fff'};padding-bottom:${0.32 * size}px;text-shadow:0 ${0.04 * size}px 0 rgba(0,0,0,.55),0 ${0.06 * size}px ${0.2 * size}px rgba(0,0,0,.45)">
+      <div style="clip-path:inset(-40% ${100 - 100 * p}% -40% -10%)">${esc(o.text).replace(/\n/g, '<br>')}</div>
+      <svg viewBox="0 0 100 20" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:100%;height:${0.32 * size}px;clip-path:inset(-40% ${100 - 100 * q}% -40% -10%)"><path d="M2 13 C 20 5, 42 17, 60 10 S 88 6, 98 9" fill="none" stroke="${o.accent ?? '#ff4d6d'}" stroke-width="${0.09 * size}" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg></div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -5, 1, inner, `opacity:${fadeOut(f, dur)}`)
+  },
+  typewriter(o, f, dur) {
+    const size = o.size ?? Math.min(0.075 * W, 0.74 * W / (longest(o.text) * 0.62))
+    const all = o.text.replace(/\n/g, '')
+    const n = Math.max(0, Math.floor((f - 4) / 1.25))
+    let k = 0, last = null
+    const body = lines(o.text).map((l, li) => [...l].map((ch) => { const shown = k < n; k++; return `<span style="opacity:${shown ? 1 : 0}">${esc(ch)}</span>` }).join('')).join('<br>')
+    const done = n >= all.length
+    const cursorOn = !done || Math.floor(f / 8) % 2 === 0
+    const pop = spring(f, 16, 160)
+    // The cursor sits after the last typed letter: drawn as a marker span in the flow.
+    let k2 = 0
+    const withCursor = lines(o.text).map((l, li) => {
+      let s = ''
+      for (const ch of l) { s += `<span style="opacity:${k2 < n ? 1 : 0}">${esc(ch)}</span>`; k2++; if (k2 === Math.min(n, all.length) && cursorOn) s += `<span style="display:inline-block;width:${0.55 * size}px;height:${0.98 * size}px;background:${o.accent ?? '#ff2e63'};vertical-align:${-0.16 * size}px;margin-left:${0.03 * size}px;margin-right:${-0.58 * size}px"></span>` }
+      return s
+    }).join('<br>')
+    const tab = o.label ? `<div style="align-self:flex-start;font:700 ${0.5 * size}px 'Space Mono';letter-spacing:${0.08 * size}px;color:#fff;background:${o.accent ?? '#ff2e63'};padding:${0.14 * size}px ${0.34 * size}px;border-radius:${0.14 * size}px ${0.14 * size}px 0 0">${esc(o.label)}</div>` : ''
+    const paper = `<div style="font:700 ${size}px 'Space Mono';line-height:1.3;white-space:pre;color:#141414;text-align:left;background:${o.color ?? '#fffdf5'};padding:${0.45 * size}px ${0.6 * size}px;border-radius:${o.label ? `0 ${0.14 * size}px ${0.14 * size}px ${0.14 * size}px` : `${0.14 * size}px`};box-shadow:0 16px 36px rgba(0,0,0,.4)">${n === 0 && cursorOn ? `<span style="display:inline-block;width:${0.55 * size}px;height:${0.98 * size}px;background:${o.accent ?? '#ff2e63'};vertical-align:${-0.16 * size}px;margin-right:${-0.55 * size}px"></span>` : ''}${withCursor}</div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 0.9 + 0.1 * pop, `<div style="display:flex;flex-direction:column">${tab}${paper}</div>`, `opacity:${Math.min(1, 2 * pop) * fadeOut(f, dur)}`)
+  },
+  tape(o, f, dur) {
+    const text = o.text.toUpperCase().replace(/\n/g, ' ')
+    const size = o.size ?? Math.min(0.08 * W, 0.78 * W / (Math.max(4, text.length) * 0.62 * 1.12))
+    const slide = spring(f, 18, 150)
+    const letters = [...text].map((ch, i) => { const a = f - 5 - 1.1 * i; return `<span style="display:inline-block;opacity:${a < 0 ? 0 : 1};transform:scale(${interp(a, [0, 3], [1.35, 1])})">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>` }).join('')
+    const strip = `<div style="filter:drop-shadow(0 12px 18px rgba(0,0,0,.45))"><div style="font:700 ${size}px 'Space Mono';letter-spacing:${0.12 * size}px;white-space:pre;color:${o.accent ?? '#fff'};background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%,rgba(0,0,0,.18)),${o.color ?? '#141414'};padding:${0.32 * size}px ${0.7 * size}px;clip-path:polygon(0 12%,1.6% 0,98.4% 0,100% 12%,100% 88%,98.4% 100%,1.6% 100%,0 88%);text-shadow:0 ${-0.03 * size}px 0 rgba(0,0,0,.6),0 ${0.03 * size}px 0 rgba(255,255,255,.3)">${letters}</div></div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -3, 1, strip, `margin-left:${-(1 - slide) * W}px;opacity:${fadeOut(f, dur)}`)
+  },
+  sticker(o, f, dur) {
+    const size = o.size ?? Math.min(0.16 * W, 0.76 * W / (longest(o.text) * 0.84))
+    const p = spring(f, 9, 170, 0.7), e = fadeOut(f, dur, 6)
+    const rot = (o.rotate ?? -7) - (1 - p) * 25 + Math.sin(0.13 * f) * 1.2
+    const inner = `<div style="font-family:Shrikhand;font-size:${size}px;line-height:1.08;white-space:nowrap;color:${o.color ?? '#ff4f8b'};-webkit-text-stroke:${0.2 * size}px ${o.accent ?? '#fff'};paint-order:stroke fill;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.35))">${esc(o.text).replace(/\n/g, '<br>')}</div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, rot, p * (0.85 + 0.15 * e), inner, `opacity:${e}`)
+  },
+  reveal(o, f, dur) {
+    const size = o.size ?? Math.min(0.22 * W, 0.86 * W / (longest(o.text) * 0.42))
+    let j = 0
+    const words = lines(o.text.toUpperCase()).map((l) => `<div style="display:flex;gap:${0.2 * size}px;justify-content:center">${l.split(' ').map((w) => {
+      const p = spring(f - 1 - 3 * j, 200, 110)
+      const q = interp(f, [Math.min(dur - 7, dur - 11 + j), Math.min(dur, dur - 5 + j)], [0, 1], E.cubic)
+      j++
+      return `<span style="display:inline-block;overflow:hidden;line-height:.94;padding:.06em .03em 0"><span style="display:inline-block;transform:translateY(${(1 - p) * 110 - q * 110}%)">${esc(w)}</span></span>`
+    }).join('')}</div>`).join('')
+    const n = j
+    const rule = spring(f - 3 - 3 * n, 200, 120) * (1 - interp(f, [dur - 10, dur - 4], [0, 1]))
+    const inner = `<div style="font-family:'Bebas Neue';font-size:${size}px;color:${o.color ?? '#fff'};-webkit-text-stroke:${0.02 * size}px rgba(0,0,0,.65);text-shadow:0 ${0.03 * size}px ${0.06 * size}px rgba(0,0,0,.6)">${words}</div>
+      <div style="width:${0.46 * W}px;height:${Math.max(6, 0.07 * size)}px;margin-top:${0.08 * size}px;border-radius:999px;background:${o.accent ?? '#ff2e63'};box-shadow:0 4px 12px rgba(0,0,0,.4);transform:scaleX(${rule})"></div>`
+    return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? 0, 1, inner)
+  },
+}
+
+// ── 4.6 captions ─────────────────────────────────────────────────────────────
+/** words: [{text, at}] (seconds, video clock); groups as the build does (4.6.1, simplified). */
+function groups(words, style) {
+  const out = []; let cur = []
+  const sentence = ['sentence', 'boxed', 'karaoke'].includes(style)
+  for (let i = 0; i < words.length; i++) {
+    cur.push(words[i])
+    const w = words[i].text, joined = cur.map((x) => x.text).join(' ')
+    const end = sentence ? /[.!?]$/.test(w) || joined.length > 46 : /[.,;:!?]$/.test(w) || cur.length >= 3 || joined.length >= 14
+    if (end || i === words.length - 1) { out.push(cur); cur = [] }
+  }
+  return out.map((g, k) => ({ words: g, from: g[0].at, to: k + 1 < out.length ? out[k + 1][0].at : g[g.length - 1].at + 0.6 }))
+}
+function CAPTION(style, words, t, o = {}) {
+  const g = groups(words, style).find((x) => t >= x.from && t < x.to)
+  if (!g) return ''
+  const f = (t - g.from) * FPS
+  const clean = (s) => s.replace(/[.,;:!?]$/, '')
+  const yy = o.y ?? (['sentence', 'boxed', 'karaoke'].includes(style) ? 0.79 : 0.7)
+  const color = o.color
+  if (style === 'pop') {
+    const size = Math.round(0.074 * W)
+    return `<div style="position:absolute;left:${0.07 * W}px;right:${0.07 * W}px;top:${H * yy}px;transform:translateY(-50%) scale(${interp(f, [0, 4], [0.86, 1])});text-align:center;font:800 ${size}px Montserrat;line-height:1.12;text-transform:uppercase;color:${color ?? '#fff'};-webkit-text-stroke:${Math.round(0.16 * size)}px #000;paint-order:stroke fill;text-shadow:0 ${Math.round(0.06 * size)}px ${Math.round(0.18 * size)}px rgba(0,0,0,.55)">${g.words.map((w) => `<span style="white-space:nowrap">${esc(clean(w.text))}</span>`).join(' ')}</div>`
+  }
+  if (style === 'wordbox') {
+    const size = Math.round(0.072 * W)
+    const active = [...g.words].reverse().find((w) => w.at <= t)
+    return `<div style="position:absolute;left:${0.06 * W}px;right:${0.06 * W}px;top:${H * yy}px;transform:translateY(-50%) scale(${interp(f, [0, 4], [0.86, 1])});display:flex;flex-wrap:wrap;justify-content:center;gap:${0.08 * size}px ${0.18 * size}px;font:800 ${size}px Montserrat;line-height:1.18;text-transform:uppercase;color:#fff">${g.words.map((w) => {
+      const on = w === active, bp = spring((t - w.at) * FPS, 12, 220)
+      return on ? `<span style="padding:0 ${0.14 * size}px;border-radius:${0.18 * size}px;background:${color ?? '#7b2ff7'};box-shadow:0 8px 18px rgba(0,0,0,.35);transform:scale(${0.88 + 0.12 * bp}) rotate(-2deg);text-shadow:0 ${0.05 * size}px ${0.16 * size}px rgba(0,0,0,.5)">${esc(clean(w.text))}</span>`
+        : `<span style="padding:0 ${0.14 * size}px;-webkit-text-stroke:${0.14 * size}px #000;paint-order:stroke fill;text-shadow:0 ${0.05 * size}px ${0.16 * size}px rgba(0,0,0,.5)">${esc(clean(w.text))}</span>`
+    }).join('')}</div>`
+  }
+  if (style === 'karaoke') {
+    const size = Math.round(0.054 * W)
+    return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(-50%);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:800 ${size}px 'DM Sans';line-height:1.3;background:rgba(0,0,0,.55);padding:${0.14 * size}px ${0.36 * size}px;border-radius:${0.22 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone">${g.words.map((w) => `<span style="color:${w.at <= t ? (color ?? '#ffe14a') : 'rgba(255,255,255,.55)'}">${esc(w.text)}</span>`).join(' ')}</span></div>`
+  }
+  if (style === 'boxed') {
+    const size = Math.round(0.052 * W)
+    return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(calc(-50% + ${interp(f, [0, 5], [12, 0])}px)) rotate(-1.5deg);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:800 ${size}px 'DM Sans';line-height:1.38;color:#141414;background:${color ?? '#ffd400'};padding:${0.12 * size}px ${0.34 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone;box-shadow:0 8px 20px rgba(0,0,0,.35)">${g.words.map((w) => esc(w.text)).join(' ')}</span></div>`
+  }
+  // sentence
+  const size = Math.round(0.05 * W)
+  return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(-50%);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:700 ${size}px 'DM Sans';line-height:1.3;color:${color ?? '#fff'};background:rgba(0,0,0,.5);padding:${0.14 * size}px ${0.36 * size}px;border-radius:${0.22 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone">${g.words.map((w) => esc(w.text)).join(' ')}</span></div>`
+}
+
+// ── 4.7 end cues ─────────────────────────────────────────────────────────────
+/** Ink on the cue colour: dark on colours starting with #f, except the saturated reds and pinks (4.7). */
+const inkOn = (c) => (/^#(ff|fe|fd|fc|fb|fa|f[0-9a-f])/i.test(c) && !/^#ff[2-5]/i.test(c) ? '#141414' : '#fff')
+function CUE(o, f, dur) {
+  const size = Math.round(0.058 * W), color = o.color ?? '#ffd400', ink = inkOn(color)
+  const pop = spring(f, 12, 150), op = fadeOut(f, dur, 8)
+  const bob = Math.sin((f / FPS) * 2 * Math.PI * 1.4) * 0.008 * H
+  const label = (bg, fg, text) => `<div style="font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;background:${bg};color:${fg};padding:${0.28 * size}px ${0.7 * size}px;border-radius:${size}px;box-shadow:0 12px 30px rgba(0,0,0,.4)">${esc(o.text.toUpperCase())}</div>`
+  const v = o.variant ?? 'pill'
+  if (v === 'pill') {
+    const inner = `<div style="display:flex;align-items:center;gap:${0.4 * size}px;background:${color};border-radius:${1.2 * size}px;padding:${0.25 * size}px ${0.35 * size}px ${0.25 * size}px ${0.8 * size}px;box-shadow:0 12px 30px rgba(0,0,0,.4);font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;color:${ink}">${esc(o.text.toUpperCase())}
+      <div style="width:${1.5 * size}px;height:${1.5 * size}px;border-radius:50%;background:${ink};display:grid;place-items:center;transform:translateY(${0.7 * bob}px)"><svg viewBox="0 0 100 100" style="width:${0.9 * size}px;height:${0.9 * size}px"><path d="M50 12 V80 M20 52 L50 84 L80 52" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>`
+    return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.79)}px;display:flex;justify-content:center;transform:translateY(-50%) scale(${pop});opacity:${op}">${inner}</div>`
+  }
+  let below = ''
+  if (v === 'chevrons') {
+    below = `<div style="display:flex;flex-direction:column;align-items:center">${[0, 1, 2].map((i) => { const ph = (((f / FPS) * 2.2 - 0.28 * i) % 1 + 1) % 1; return `<svg viewBox="0 0 120 50" style="width:${0.17 * W}px;height:${0.07 * W}px;margin-top:${-0.012 * W}px;opacity:${0.25 + 0.75 * Math.max(0, Math.sin(Math.PI * ph))};filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))"><path d="M10 8 L60 42 L110 8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>` }).join('')}</div>`
+    return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.835)}px;display:flex;flex-direction:column;align-items:center;gap:${0.1 * size}px;transform:translateY(-100%) scale(${pop});transform-origin:50% 100%;opacity:${op}">${label(color, ink, o.text)}${below}</div>`
+  }
+  if (v === 'ring') {
+    const ph = ((f / FPS) * 1.1) % 1
+    below = `<div style="position:relative;width:${3 * size}px;height:${3 * size}px"><div style="position:absolute;inset:0;border:${0.16 * size}px solid ${color};border-radius:50%;transform:scale(${0.6 + 0.9 * ph});opacity:${1 - ph}"></div><div style="position:absolute;inset:${0.55 * size}px;border-radius:50%;background:${color};box-shadow:0 6px 16px rgba(0,0,0,.4)"></div></div>`
+    return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.835)}px;display:flex;flex-direction:column;align-items:center;gap:${0.35 * size}px;transform:translateY(-100%) scale(${pop});transform-origin:50% 100%;opacity:${op}">${label('rgba(10,10,12,.85)', '#fff', o.text)}${below}</div>`
+  }
+  // arrow
+  below = `<svg viewBox="0 0 100 110" style="width:${0.17 * W}px;height:${0.187 * W}px;transform:translateY(${bob}px);filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))"><path d="M35 4 H65 V58 H90 L50 104 L10 58 H35 Z" fill="${color}" stroke="#141414" stroke-width="7" stroke-linejoin="round"/></svg>`
+  return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.835)}px;display:flex;flex-direction:column;align-items:center;gap:${0.3 * size}px;transform:translateY(-100%) scale(${pop});transform-origin:50% 100%;opacity:${op}">${label('rgba(10,10,12,.85)', '#fff', o.text)}${below}</div>`
+}
+
+// ── 4.8 other overlays ───────────────────────────────────────────────────────
+function FINE(o, f) {
+  return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * (o.y ?? 0.822)}px;text-align:center;font:700 ${Math.round(0.0165 * W)}px 'DM Sans';line-height:1.25;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);opacity:${interp(f, [0, 6], [0, 0.92])}">${esc(o.text)}</div>`
+}
+function PROGRESS(o, f, dur) {
+  const h = 0.011 * W, total = dur
+  const fill = Math.min(1, f / (total - 1))
+  const passed = (m) => f >= m.at * FPS
+  const cur = [...o.marks].reverse().find(passed)
+  const since = cur ? f - cur.at * FPS : 0
+  return `<div style="position:absolute;left:${0.07 * W}px;width:${0.86 * W}px;top:${SAFE_TOP + 0.03 * W}px">
+    <div style="height:${0.045 * W}px;font:800 ${0.032 * W}px 'DM Sans';letter-spacing:2px;color:#fff;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.7);opacity:${interp(since, [0, 6], [0, 1])}">${cur ? esc(cur.text) : ''}</div>
+    <div style="position:relative;height:${h}px;border-radius:999px;background:rgba(255,255,255,.3);box-shadow:0 2px 8px rgba(0,0,0,.35)">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:${fill * 100}%;border-radius:999px;background:${o.color ?? '#ffd400'}"></div>
+      ${o.marks.map((m) => `<div style="position:absolute;left:calc(${(m.at * FPS / total) * 100}% - ${1.1 * h}px);top:${-0.6 * h}px;width:${2.2 * h}px;height:${2.2 * h}px;border-radius:50%;box-sizing:border-box;background:${passed(m) ? (o.color ?? '#ffd400') : 'rgba(255,255,255,.75)'};border:${0.3 * h}px solid rgba(0,0,0,.35)"></div>`).join('')}
+    </div></div>`
+}
+/** The label strip (4.4.5): a label-maker strip over another brand's logo, no entrance. Box in frame fractions. */
+function LABEL(o) {
+  const bw = o.w * W, bh = o.h * H, text = o.label.toUpperCase()
+  const size = Math.min(0.56 * bh, bw / (Math.max(4, text.length) * 0.62 * 1.14 + 1.2))
+  return `<div style="position:absolute;left:${o.x * W}px;top:${o.y * H}px;width:${bw}px;height:${bh}px;transform:rotate(${o.rotate ?? -3}deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))"><div style="width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%,rgba(0,0,0,.18)),${o.color ?? '#141414'};clip-path:polygon(0 12%,1.6% 0,98.4% 0,100% 12%,100% 88%,98.4% 100%,1.6% 100%,0 88%);font:700 ${size}px 'Space Mono';letter-spacing:${0.12 * size}px;color:${o.ink ?? '#fff'};text-shadow:0 ${-0.03 * size}px 0 rgba(0,0,0,.6),0 ${0.03 * size}px 0 rgba(255,255,255,.3)">${esc(text)}</div></div>`
+}
+
+// ── 4.5 grades: a filter on the footage, a soft-light tint above it ──────────
+const GRADES = {
+  natural: ['none', null],
+  warm: ['saturate(1.06) contrast(1.05) sepia(0.14) brightness(1.03)', 'rgba(255,150,60,0.12)'],
+  cool: ['saturate(0.9) contrast(1.06) brightness(1.04) hue-rotate(-6deg)', 'rgba(70,140,255,0.14)'],
+  neon: ['saturate(1.3) contrast(1.12) brightness(0.98)', 'rgba(120,40,255,0.10)'],
+  bright: ['saturate(1.2) contrast(1.06) brightness(1.05)', null],
+  film: ['contrast(0.9) saturate(0.82) sepia(0.16) brightness(1.05)', 'rgba(255,190,120,0.14)'],
+  teal: ['saturate(1.12) contrast(1.1) brightness(1.02)', 'rgba(0,150,170,0.16)'],
+  pastel: ['saturate(0.78) contrast(0.88) brightness(1.1)', 'rgba(255,170,210,0.14)'],
+  punch: ['saturate(1.38) contrast(1.16) brightness(1.02)', null],
+}
+
+// ── the footage: a stand-in product shot, drawn from the time ────────────────
+const cv = document.getElementById('foot'), cx = cv.getContext('2d')
+function footage(t, grade) {
+  cv.style.filter = (GRADES[grade] || GRADES.natural)[0]
+  const tint = (GRADES[grade] || GRADES.natural)[1]
+  document.getElementById('tint').style.background = tint || 'transparent'
+  const z = 1.04 + 0.03 * Math.sin(t / 6), ox = 18 * Math.sin(t / 4), oy = 10 * Math.cos(t / 5)
+  cx.save(); cx.setTransform(z, 0, 0, z, W / 2 * (1 - z) + ox, H / 2 * (1 - z) + oy)
+  const bg = cx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#f2d3bf'); bg.addColorStop(0.55, '#e7b9a1'); bg.addColorStop(1, '#8fc2bc')
+  cx.fillStyle = bg; cx.fillRect(-60, -60, W + 120, H + 120)
+  const light = cx.createRadialGradient(W * 0.25, H * 0.2, 40, W * 0.25, H * 0.2, 900); light.addColorStop(0, 'rgba(255,248,235,.75)'); light.addColorStop(1, 'rgba(255,248,235,0)')
+  cx.fillStyle = light; cx.fillRect(-60, -60, W + 120, H + 120)
+  cx.fillStyle = '#c99b74'; cx.fillRect(-60, H * 0.68, W + 120, H * 0.4)
+  cx.fillStyle = 'rgba(0,0,0,.18)'; cx.beginPath(); cx.ellipse(W * 0.5, H * 0.69, 250, 40, 0, 0, Math.PI * 2); cx.fill()
+  // lemon and flower: colour for the grades to act on
+  cx.fillStyle = '#f2cf3b'; cx.beginPath(); cx.ellipse(W * 0.2, H * 0.67, 110, 80, -0.2, 0, Math.PI * 2); cx.fill()
+  for (let i = 0; i < 6; i++) { cx.fillStyle = '#e8739a'; cx.beginPath(); cx.ellipse(W * 0.8 + 60 * Math.cos(i), H * 0.62 + 60 * Math.sin(i), 55, 30, i, 0, Math.PI * 2); cx.fill() }
+  cx.fillStyle = '#f6d54a'; cx.beginPath(); cx.arc(W * 0.8, H * 0.62, 26, 0, Math.PI * 2); cx.fill()
+  // the bottle
+  const bx = W * 0.5 - 170, by = H * 0.3
+  const glass = cx.createLinearGradient(bx, 0, bx + 340, 0); glass.addColorStop(0, '#2c6e60'); glass.addColorStop(0.35, '#4f9c88'); glass.addColorStop(1, '#1f5247')
+  cx.fillStyle = glass; roundRect(bx, by + 120, 340, 600, 60); cx.fill()
+  cx.fillStyle = '#222'; roundRect(bx + 110, by, 120, 140, 18); cx.fill()
+  cx.fillStyle = 'rgba(255,255,255,.35)'; roundRect(bx + 36, by + 160, 26, 480, 13); cx.fill()
+  cx.fillStyle = '#f5efe6'; roundRect(bx + 40, by + 330, 260, 250, 18); cx.fill()
+  cx.fillStyle = '#c0392b'; cx.font = "800 64px Montserrat"; cx.textAlign = 'center'; cx.fillText('LUMA', bx + 170, by + 430)
+  cx.fillStyle = '#555'; cx.font = "700 30px 'DM Sans'"; cx.fillText('night serum', bx + 170, by + 480)
+  // another brand's logo on a card beside it (the label strip covers it)
+  cx.fillStyle = '#1d3557'; roundRect(W * 0.62, H * 0.47, 300, 170, 18); cx.fill()
+  cx.fillStyle = '#fff'; cx.font = "800 46px Montserrat"; cx.fillText('OTHERCO', W * 0.62 + 150, H * 0.47 + 100)
+  cx.restore()
+}
+function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath() }
+
+// ── the reel: each piece named at the top while it plays (section 7) ─────────
+const say = (s, from, gap = 0.32) => s.split(' ').map((w, i) => ({ text: w, at: from + i * gap }))
+const LINE = 'I tried every serum on my shelf. This one actually works overnight.'
+const REEL = [
+  { from: 0, to: 3, name: 'Title · slam', title: ['slam', { text: 'STOP\nSCROLLING', y: 0.36 }] },
+  { from: 3, to: 6.2, name: 'Title · highlight', title: ['highlight', { text: 'the one thing\nI changed', y: 0.33 }] },
+  { from: 6.2, to: 9.2, name: 'Title · marker', title: ['marker', { text: 'game changer', y: 0.3 }] },
+  { from: 9.2, to: 13, name: 'Title · typewriter', title: ['typewriter', { text: 'nobody tells\nyou this...', label: 'SKIN TIP', y: 0.32 }] },
+  { from: 13, to: 16, name: 'Title · tape', title: ['tape', { text: 'NO FRAGRANCE', y: 0.3 }] },
+  { from: 16, to: 19, name: 'Title · sticker', title: ['sticker', { text: 'obsessed', y: 0.3 }] },
+  { from: 19, to: 22.2, name: 'Title · reveal', title: ['reveal', { text: 'THREE WAYS', y: 0.32 }] },
+  { from: 22.2, to: 26.2, name: 'Captions · pop', caption: 'pop' },
+  { from: 26.2, to: 30.2, name: 'Captions · wordbox', caption: 'wordbox', color: '#e4572e' },
+  { from: 30.2, to: 34.2, name: 'Captions · karaoke', caption: 'karaoke' },
+  { from: 34.2, to: 38.2, name: 'Captions · boxed', caption: 'boxed' },
+  { from: 38.2, to: 41.2, name: 'End cue · pill', cue: { variant: 'pill', text: 'Shop the serum' } },
+  { from: 41.2, to: 44.2, name: 'End cue · chevrons + fine print', cue: { variant: 'chevrons', text: 'Link below', color: '#ffd400', y: 0.815 }, fine: 'Results vary. Not evaluated by the FDA.' },
+  { from: 44.2, to: 47.2, name: 'End cue · ring', cue: { variant: 'ring', text: 'Find yours', color: '#2fbf62' } },
+  { from: 47.2, to: 50.2, name: 'End cue · arrow', cue: { variant: 'arrow', text: 'See it up close', color: '#ffd400' } },
+  { from: 50.2, to: 54.2, name: 'Progress bar + label strip', progress: { marks: [{ text: 'Cleanse', at: 0 }, { text: 'Serum', at: 1.3 }, { text: 'Sleep', at: 2.6 }] }, label: { x: 0.615, y: 0.466, w: 0.295, h: 0.092, label: 'Wallet' } },
+  ...Object.keys(GRADES).map((g, i) => ({ from: 54.2 + i * 1.1, to: 54.2 + (i + 1) * 1.1, name: `Grade · ${g}`, grade: g })),
+]
+window.END = REEL[REEL.length - 1].to
+
+window.render = (t) => {
+  const seg = REEL.find((s) => t >= s.from && t < s.to) || REEL[REEL.length - 1]
+  footage(t, seg.grade || 'natural')
+  document.getElementById('vig').style.background = seg.grade ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 100%)' : 'transparent'
+  document.getElementById('name').textContent = seg.name
+  const f = (t - seg.from) * FPS, dur = (seg.to - seg.from) * FPS
+  let html = ''
+  if (seg.title) html += TITLE[seg.title[0]](seg.title[1], f, dur)
+  if (seg.caption) html += CAPTION(seg.caption, say(LINE, seg.from + 0.15, 0.3), t, { color: seg.color })
+  if (seg.cue) html += CUE(seg.cue, f, dur + 30)
+  if (seg.fine) html += FINE({ text: seg.fine, y: 0.826 }, f)
+  if (seg.progress) html += PROGRESS(seg.progress, f, dur)
+  if (seg.label) html += LABEL(seg.label)
+  document.getElementById('over').innerHTML = html
+}
+window.ready = document.fonts.ready
+</script>
+</body>
+</html>
