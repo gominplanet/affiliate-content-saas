@@ -44,8 +44,18 @@ RUN curl -fsSL https://github.com/denoland/deno/releases/latest/download/deno-x8
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
+# THE LOOK KIT (Seb, 2026-12-01: "let's add Chromium to MVP's video server"):
+# Chromium draws the kit's moving titles, captions and end cues
+# (kit-render.js). Playwright's own headless Chromium, the version its
+# package expects, with the system libraries it needs.
+RUN npx playwright install --with-deps --only-shell chromium \
+  && rm -rf /var/lib/apt/lists/*
+# The kit itself and its fonts, fetched into the image so nothing is fetched
+# while a video is made. A font that cannot be fetched is said on /health.
+COPY kit ./kit
+RUN sh kit/get-fonts.sh
 # server.js requires these at runtime: every one must be in the image.
-COPY server.js render-filters.js edit-filters.js join-takes.js clip-join.js voice-lines.js clip-intake.js ./
+COPY server.js render-filters.js edit-filters.js join-takes.js clip-join.js voice-lines.js clip-intake.js kit-render.js ./
 
 ENV PORT=8080
 EXPOSE 8080

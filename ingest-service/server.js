@@ -261,7 +261,8 @@ function probeProxy() {
 
 app.get('/health', async (_req, res) => {
   const p = await probeProxy()
-  res.json({ ok: true, lastProxyFallback, cookies: cookiesReady, cookiesUpdatedAt, cookieVars: cookieDiag.vars, cookieLines: cookieDiag.lines, cookieError: cookieDiag.error, proxy: !!PROXY, proxyOk: p.ok, proxyError: p.error, ytDlp: ytDlpVersion, ytDlpChannel: YT_DLP_CHANNEL, potProvider: !!POT_BASE_URL, build: BUILD, edit: true, bootAt: BOOT_AT })
+  if (typeof refreshKitHealth === 'function') refreshKitHealth()
+  res.json({ ok: true, lastProxyFallback, cookies: cookiesReady, cookiesUpdatedAt, cookieVars: cookieDiag.vars, cookieLines: cookieDiag.lines, cookieError: cookieDiag.error, proxy: !!PROXY, proxyOk: p.ok, proxyError: p.error, ytDlp: ytDlpVersion, ytDlpChannel: YT_DLP_CHANNEL, potProvider: !!POT_BASE_URL, build: BUILD, edit: true, bootAt: BOOT_AT, kit: typeof kitHealth === 'object' ? kitHealth : null })
 })
 
 // Hot-swap the yt-dlp cookies at runtime — SCOUT reads the operator's fresh
@@ -1309,6 +1310,21 @@ const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, dri
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
 const { joinClips, clipFrames, CLIP_VIDEO_ARGS } = require('./clip-join')
+// THE LOOK KIT (Seb, 2026-12-01): its moving pieces drawn by Chromium (kit-render.js).
+const { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan } = require('./kit-render')
+const { lookPassGraph } = require('./edit-filters')
+// Whether this server can draw the look kit, checked at boot and again on
+// /health at most once a minute, so MVP can say so instead of guessing.
+let kitHealth = { ok: null, why: 'being checked' }
+let kitCheckedAt = 0
+function refreshKitHealth() {
+  if (Date.now() - kitCheckedAt < 60_000) return
+  kitCheckedAt = Date.now()
+  kitStatus().then((st) => { kitHealth = st }).catch((e) => { kitHealth = { ok: false, why: String((e && e.message) || e).slice(0, 200) } })
+}
+setTimeout(refreshKitHealth, 5_000)
+/** What MVP sent as the look, kept to what the kit draws (kit-render cleanKitPlan). */
+const kitOf = (raw, seconds) => (raw && typeof raw === 'object' ? cleanKitPlan(raw, seconds) : null)
 // Encoder threads per format. A small box stays at 2; a bigger one goes faster.
 const EDIT_THREADS = String(Math.max(1, Math.min(8, Number(process.env.EDIT_THREADS) || 2)))
 const EDIT_MAX_SOURCE_SEC = 60 * 60
@@ -1658,8 +1674,28 @@ async function renderEditJob(body, report = () => {}) {
       }
       try { fs.unlinkSync(broll) } catch { /* ignore */ }
     }
+    // THE LOOK KIT (kit-render.js): its titles, end cue, fine print and
+    // captions, drawn by Chromium as one see-through track the video's
+    // length. Drawn first, so the pictures MVP sent only in case it could not
+    // be (kitAlt: the old title and end cue) are not fetched when it was.
+    let kit = null, kitSaid = null
+    const kitPlan = formats.includes('vertical') ? kitOf(body.kit, seconds) : null
+    if (kitPlan) {
+      report('look', 0)
+      try {
+        const tr = await renderKitTrack({ plan: kitPlan, seconds, dir, onPct: (p) => report('look', p) })
+        inputs.push('-i', tr.file)
+        kit = { input: next++ }
+        kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!kitPlan.captions, titles: (kitPlan.titles || []).length, cue: !!kitPlan.cta, finePrint: !!kitPlan.disclaimer }
+      } catch (e) {
+        console.error('[render-edit] look kit left out', e && e.message)
+        kitSaid = { missed: String((e && e.message) || e).slice(0, 200) }
+      }
+    }
     const png = async (spec, name) => {
       if (!spec || !/^https:\/\//i.test(String(spec.url || ''))) return null
+      // Sent only in case the look kit could not be drawn.
+      if (kit && spec.kitAlt === true) return null
       const file = path.join(dir, `${name}.png`)
       await assertPublicHttpUrl(spec.url)
       await downloadToFile(spec.url, file)
@@ -1689,14 +1725,15 @@ async function renderEditJob(body, report = () => {}) {
       } else musicSaid = `left out: ${got.why}`
     }
     let ass = null
-    if (formats.includes('vertical') && Array.isArray(body.words) && body.words.length) {
+    // The kit's captions, when it drew them, instead of the subtitle engine's.
+    if (formats.includes('vertical') && Array.isArray(body.words) && body.words.length && !(kit && kitPlan.captions)) {
       ass = path.join(dir, 'captions.ass')
       // The caption look picked for this video (render-filters LOOKS), when one was.
       fs.writeFileSync(ass, buildAss(body.words, { style: typeof body.captionStyle === 'string' ? body.captionStyle : undefined, brandColor: typeof body.captionColor === 'string' ? body.captionColor : undefined }))
     }
     const graphArgs = {
       segments: body.segments, srcW: info.w, srcH: info.h, hasAudio: info.hasAudio, transfer: hdrFallback ? '' : info.transfer, formats, cropX: body.cropX,
-      inserts, brollSec, track, zooms: body.zooms, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, music, picture, channels: info.channels,
+      inserts, brollSec, track, zooms: body.zooms, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, kit, music, picture, channels: info.channels,
       // Smooth cuts, when asked: the take's cuts and its joined lines, or a voiceover's jumps inside one clip.
       smooth: body.smoothCuts === true, jumps: Array.isArray(body.jumps) ? body.jumps.map(Number).filter(Number.isFinite).slice(0, 400) : [], pictureJumps,
       // A Video Builder clip (clip first): ready to be joined to others.
@@ -1756,9 +1793,20 @@ async function renderEditJob(body, report = () => {}) {
     }
     // THE SAME EDIT WITHOUT CAPTIONS (Seb's method, step 10): the titles, the
     // offer and the end cue stay; only the captions are off.
-    if (body.alsoClean === true && ass && built.formats.includes('vertical')) {
+    if (body.alsoClean === true && (ass || (kit && kitPlan.captions)) && built.formats.includes('vertical')) {
       report('make', 99)
-      const clean = buildEditGraph({ ...graphArgs, ass: null, formats: ['vertical'] })
+      // The kit's track drawn again without its captions; the titles and the end cue stay.
+      let cleanKit = null
+      if (kit && kitPlan.captions) {
+        const rest = { ...kitPlan }
+        delete rest.captions
+        if (Object.keys(rest).length) {
+          const tr = await renderKitTrack({ plan: rest, seconds, dir })
+          inputs.push('-i', tr.file)
+          cleanKit = { input: next++ }
+        }
+      }
+      const clean = buildEditGraph({ ...graphArgs, ass: null, kit: kit && kitPlan.captions ? cleanKit : kit, formats: ['vertical'] })
       fs.writeFileSync(path.join(dir, 'graph-clean.txt'), clean.graph)
       const cleanFile = path.join(dir, 'out-vertical-clean.mp4')
       const o = clean.outputs.vertical
@@ -1777,6 +1825,8 @@ async function renderEditJob(body, report = () => {}) {
       // What was really done, so MVP never says music or B-roll that is not there.
       ...(body.music ? { music: built.music ? 'mixed' : musicSaid || 'left out' } : {}),
       ...(voiceover ? { voiceover: vo } : {}),
+      // THE LOOK KIT as it went: drawn (and what), or left out and why, never assumed.
+      ...(kitSaid ? { kit: kitSaid } : {}),
     }
   } finally {
     try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
@@ -1886,11 +1936,47 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       if (m.ok) music = { file: m.file, volume: it.music.volume }
       else musicSaid = `left out: ${m.why}`
     }
-    const { file: out, seconds, remade, mixed, smoothed } = await joinClips({ clips: local, music, work, threads: EDIT_THREADS, smooth: it.smooth === true, onPct: (p) => report('make', p) })
+    const { file: joinedFile, seconds, remade, mixed, smoothed } = await joinClips({ clips: local, music, work, threads: EDIT_THREADS, smooth: it.smooth === true, onPct: (p) => report('make', p) })
+    // THE VIDEO'S OWN LOOK (Seb, 2026-12-01): the clips are made once without
+    // captions or titles, so each video of a set wears its own look, drawn
+    // here over the joined video: its grade, then the kit's track; its
+    // captions from the subtitle engine when the kit could not draw them.
+    let out = joinedFile, lookSaid = null
+    const plan = kitOf(it.kit, seconds)
+    const words = Array.isArray(it.words) ? it.words : []
+    if (plan || it.grade || words.length) {
+      report('look', 0)
+      let kitFile = null, kitSaid = null
+      if (plan) {
+        try {
+          const tr = await renderKitTrack({ plan, seconds, dir: work, onPct: (p) => report('look', p) })
+          kitFile = tr.file
+          kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!plan.captions, titles: (plan.titles || []).length, cue: !!plan.cta, finePrint: !!plan.disclaimer }
+        } catch (e) {
+          console.error('[assemble-edit] look kit left out', e && e.message)
+          kitSaid = { missed: String((e && e.message) || e).slice(0, 200) }
+        }
+      }
+      let ass = null
+      if (words.length && !(kitFile && plan.captions)) {
+        ass = path.join(work, 'captions.ass')
+        fs.writeFileSync(ass, buildAss(words, { style: typeof it.captionStyle === 'string' ? it.captionStyle : undefined }))
+      }
+      const pass = lookPassGraph({ grade: it.grade, kit: !!kitFile, ass })
+      if (pass) {
+        const looked = path.join(work, 'look.mp4')
+        await runFfmpeg(['-i', joinedFile, ...(kitFile ? ['-i', kitFile] : []), '-filter_complex', pass.graph, '-map', `[${pass.v}]`, '-map', '0:a?',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-threads', EDIT_THREADS, ...CLIP_VIDEO_ARGS,
+          '-c:a', 'copy', '-movflags', '+faststart', '-y', looked], 20 * 60_000, 'the look')
+        out = looked
+      }
+      lookSaid = { ...(kitSaid ? { kit: kitSaid } : {}), ...(it.grade ? { grade: it.grade } : {}), captions: kitFile && plan.captions ? 'kit' : ass ? 'subtitles' : 'none' }
+    }
     report('save', 0)
     const key = `${userId}/edit-${Date.now()}-${require('crypto').randomUUID().slice(0, 8)}-vertical.mp4`
     await uploadToSupabase(key, out)
     return {
+      ...(lookSaid ? { look: lookSaid } : {}),
       outputs: { vertical: { url: publicUrl(key), seconds } }, seconds, formats: ['vertical'],
       assembled: it.parts.length, joined: remade ? 'made the same first' : 'as they are',
       ...(it.smooth === true ? { smoothed } : {}),
@@ -1918,10 +2004,15 @@ app.post('/assemble-edit', async (req, res) => {
     job: String((it && it.job) || '').slice(0, 300),
     parts: (Array.isArray(it && it.parts) ? it.parts : []).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < clips.length).slice(0, 8),
     music: it && it.music && typeof it.music === 'object' && /^https:\/\//i.test(String(it.music.url || '')) ? { url: String(it.music.url), volume: it.music.volume } : null,
+    // ITS OWN LOOK (the look kit): the kit's plan, the grade, and the words for captions the clips were made without.
+    kit: it && it.kit && typeof it.kit === 'object' ? it.kit : null,
+    grade: it && typeof it.grade === 'string' ? it.grade.slice(0, 20) : null,
+    words: Array.isArray(it && it.words) ? it.words.slice(0, 4000) : [],
+    captionStyle: it && typeof it.captionStyle === 'string' ? it.captionStyle.slice(0, 40) : null,
   })).filter((it) => it.job && it.parts.length)
   if (!items.length) return res.status(400).json({ error: 'items required' })
   for (const it of items) editJobs.set(editIdOf(it.job), { at: Date.now(), stage: 'wait', pct: null, since: Date.now() })
-  res.status(202).json({ accepted: true, items: items.length, music: true })
+  res.status(202).json({ accepted: true, items: items.length, music: true, look: true })
   renderQueue = renderQueue.then(async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assemble-'))
     const files = new Map(), musics = new Map()
@@ -2013,8 +2104,15 @@ app.post('/stills', async (req, res) => {
       const inserts = broll && broll.duration ? cleanInserts(body.inserts, seconds, broll.duration) : []
       sources = stillSources({ times, snapped, inserts })
     }
+    // THE LOOK KIT at each moment, as the render will draw it (kit-render.js).
+    const kitPlan = kitOf(body.kit, seconds)
+    let kitStills = null, kitSaid = null
+    if (kitPlan) {
+      try { kitStills = new Map((await renderKitStills({ plan: kitPlan, times, dir })).map((k) => [k.t, k.file])); kitSaid = { drawn: kitStills.size } }
+      catch (e) { kitSaid = { missed: String((e && e.message) || e).slice(0, 200) } }
+    }
     // The pictures in the render's order: the creator's, then the logo, then the title.
-    const specs = [...(Array.isArray(body.pictures) ? body.pictures : []).slice(0, EDIT_MAX_PICTURES), body.logo, body.title].filter((p) => p && /^https:\/\//i.test(String(p.url || '')) && times.some((t) => shownAt(p, t)))
+    const specs = [...(Array.isArray(body.pictures) ? body.pictures : []).slice(0, EDIT_MAX_PICTURES), body.logo, body.title].filter((p) => p && /^https:\/\//i.test(String(p.url || '')) && times.some((t) => shownAt(p, t)) && !(kitStills && p.kitAlt === true))
     const pics = []
     for (const [i, p] of specs.entries()) {
       const file = path.join(dir, `pic${i}.png`)
@@ -2026,7 +2124,7 @@ app.post('/stills', async (req, res) => {
       } catch { /* a picture that will not load is left off the still, and said */ }
     }
     let ass = null
-    if (Array.isArray(body.words) && body.words.length) {
+    if (Array.isArray(body.words) && body.words.length && !(kitStills && kitPlan.captions)) {
       ass = path.join(dir, 'captions.ass')
       fs.writeFileSync(ass, buildAss(body.words, { style: typeof body.captionStyle === 'string' ? body.captionStyle : undefined, brandColor: typeof body.captionColor === 'string' ? body.captionColor : undefined }))
     }
@@ -2047,7 +2145,11 @@ app.post('/stills', async (req, res) => {
       const n = split ? 2 : 1
       const on = pics.filter((p) => shownAt(p, s.t))
       for (const p of on) inputs.push('-i', p.file)
-      const graph = stillGraph({ split, hdr, pre, grade: typeof body.grade === 'string' ? body.grade : undefined, color: body.color === true, zoom: zoomAt(zooms, s.t), overlays: on.map((p, i) => ({ input: n + i, opacity: p.opacity, ...pictureBox(p, 1080, 1920, 'vertical') })), ass, t: s.t })
+      const overlays = on.map((p, i) => ({ input: n + i, opacity: p.opacity, ...pictureBox(p, 1080, 1920, 'vertical') }))
+      // The kit's frame at this moment, over the pictures, the whole frame.
+      const kitAt = kitStills && kitStills.get(s.t)
+      if (kitAt) { inputs.push('-i', kitAt); overlays.push({ input: n + on.length, x: 0, y: 0, w: 1080, h: 1920 }) }
+      const graph = stillGraph({ split, hdr, pre, grade: typeof body.grade === 'string' ? body.grade : undefined, color: body.color === true, zoom: zoomAt(zooms, s.t), overlays, ass, t: s.t })
       const out = path.join(dir, `still${String(made.length).padStart(2, '0')}.png`)
       try {
         await runFfmpeg([...inputs, '-filter_complex', graph, '-map', '[s]', '-frames:v', '1', '-y', out], 60_000, 'a still')
@@ -2059,7 +2161,7 @@ app.post('/stills', async (req, res) => {
     await runFfmpeg(stillsSheetArgs(path.join(dir, 'still%02d.png'), made.length, sheet), 60_000, 'the stills sheet')
     const key = `${userId}/edit-stills-${Date.now()}.jpg`
     await uploadToSupabase(key, sheet, 'image/jpeg')
-    return res.json({ sheet: publicUrl(key), at: made, missed, pictures: { asked: specs.length, drawn: pics.length } })
+    return res.json({ sheet: publicUrl(key), at: made, missed, pictures: { asked: specs.length, drawn: pics.length }, ...(kitSaid ? { kit: kitSaid } : {}) })
   } catch (e) {
     console.error('[stills] failed', e && e.message)
     return res.status(e && e.status === 422 ? 422 : 502).json({ error: String((e && e.message) || e).slice(0, 300) })

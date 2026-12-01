@@ -1,0 +1,11 @@
+# The look kit's fonts (Google Fonts, SIL Open Font License or Apache), fetched
+# into kit/fonts when the video server's image is built (kit/get-fonts.sh) and
+# declared by kit-render.js. One per line: family|weight range|file|path in google/fonts.
+Anton|400|Anton-Regular.ttf|ofl/anton/Anton-Regular.ttf
+Bricolage Grotesque|200 800|BricolageGrotesque.ttf|ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf
+Permanent Marker|400|PermanentMarker-Regular.ttf|apache/permanentmarker/PermanentMarker-Regular.ttf
+Space Mono|700|SpaceMono-Bold.ttf|ofl/spacemono/SpaceMono-Bold.ttf
+Shrikhand|400|Shrikhand-Regular.ttf|ofl/shrikhand/Shrikhand-Regular.ttf
+Bebas Neue|400|BebasNeue-Regular.ttf|ofl/bebasneue/BebasNeue-Regular.ttf
+Montserrat|100 900|Montserrat.ttf|ofl/montserrat/Montserrat%5Bwght%5D.ttf
+DM Sans|100 1000|DMSans.ttf|ofl/dmsans/DMSans%5Bopsz,wght%5D.ttf

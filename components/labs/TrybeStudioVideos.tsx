@@ -21,6 +21,8 @@ import DriveBatch from '@/components/review-editor/DriveBatch'
 import StudioMixer from '@/components/labs/StudioMixer'
 import StudioMusic from '@/components/labs/StudioMusic'
 import StudioLines from '@/components/labs/StudioLines'
+import StudioLook from '@/components/labs/StudioLook'
+import { DEFAULT_KIT, type KitChoice } from '@/lib/look-kit'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
 import { VIDEO_TYPES } from '@/lib/studio-scripts'
 import { readPlan } from '@/lib/shoot-sheet'
@@ -74,6 +76,9 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   const [allowance, setAllowance] = useState<Allowance | null>(null)
   // Quick hooks and CTAs: only for those its Labs switch lets in (lib/labs-preview quick_clips).
   const [canQuick, setCanQuick] = useState(false)
+  // THE LOOK KIT (lib/look-kit): the picker, for those its Labs switch lets in, and their saved look.
+  const [canKit, setCanKit] = useState(false)
+  const [savedKit, setSavedKit] = useState<KitChoice | null>(null)
   const [look, setLook] = useState<EditSettings>({ ...DEFAULT_SETTINGS, kind: 'trybe', formats: ['vertical'], logo: null })
   const [err, setErr] = useState<string | null>(null)
   const [from, setFrom] = useState<'computer' | 'drive' | null>(null)
@@ -94,6 +99,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       setEdits((d.edits || []) as StudioEdit[])
       if (d.trybeAllowance) setAllowance(d.trybeAllowance)
       setCanQuick(d.quickClips === true)
+      setCanKit(d.lookKit === true)
+      setSavedKit(d.defaults?.kit ?? null)
       // Your saved look's style (title look, colour, size) is kept, but not its
       // words or pictures: a disclosure like "Product provided in exchange for
       // review #ad" is for your own reviews, not a TRYBE ad the brand runs
@@ -138,6 +145,21 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   useEffect(() => { if (from === 'drive' && !drive) void loadDrive() }, [from, drive, loadDrive])
 
   const set = (patch: Partial<EditSettings>) => setLook((l) => ({ ...l, ...patch }))
+  // A set with no look yet starts on the member's saved look, else Auto (the kit's rotation).
+  useEffect(() => {
+    if (canKit && adopted.current && !look.kit) setLook((l) => (l.kit ? l : { ...l, kit: savedKit ?? { ...DEFAULT_KIT, own: { ...DEFAULT_KIT.own } } }))
+  }, [canKit, look.kit, savedKit])
+  const kitOn = canKit && !!look.kit && look.kit.mode !== 'classic'
+  const saveKit = async (k: KitChoice): Promise<boolean> => {
+    try {
+      const r = await fetch('/api/review-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_kit', kit: k }), signal: AbortSignal.timeout(20_000) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { toast.error(d.error || `MVP answered ${r.status}.`); return false }
+      setSavedKit(d.kit ?? k)
+      toast.success('Saved: every new set starts with this look.')
+      return true
+    } catch { toast.error('No answer from MVP. Check your connection.'); return false }
+  }
   const setTitle = (patch: Partial<EditSettings['title']>) => setLook((l) => ({ ...l, title: { ...l.title, ...patch } }))
   // Every studio video: a vertical TRYBE ad, no logo, with the options ticked.
   const settings = cleanSettings({ ...look, kind: 'trybe', formats: ['vertical'], logo: null })
@@ -239,9 +261,15 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside the same take blends instead of jumping." />
           {canQuick && <Toggle on={look.quickClips === true} onChange={(v) => set({ quickClips: v })} label="Quick hooks and CTAs (Labs)" says="Cut from their words alone, kept as said with the dead air out. Bodies keep MVP's plan." />}
           <Toggle on={look.color} onChange={(v) => set({ color: v })} label="Colour boost" says="A gentle lift to colour and contrast." />
-          <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />
+          {!kitOn && <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />}
         </div>
-        {look.title.on && (
+        {kitOn && (
+          <label className="mt-2 flex flex-col gap-1 text-[12.5px]">
+            <span className="font-semibold">Title words <span className="font-normal" style={soft}>(drawn in the look&rsquo;s title style; empty: MVP writes one for each video)</span></span>
+            <input id="look-title-words" value={look.title.text} onChange={(e) => setTitle({ text: e.target.value.slice(0, 60) })} placeholder="Empty for one each" className="rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
+          </label>
+        )}
+        {!kitOn && look.title.on && (
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px]">
             <input value={look.title.text} onChange={(e) => setTitle({ text: e.target.value.slice(0, 80) })} placeholder="Title for every video, or empty for one each" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
             <label className="inline-flex items-center gap-1.5">Look <select value={look.title.look} onChange={(e) => setTitle({ look: e.target.value as TitleLook })} className="rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }}>{TITLE_LOOKS.map((l) => <option key={l} value={l}>{LOOK_WORDS[l]}</option>)}</select></label>
@@ -251,7 +279,9 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
             <label className="inline-flex items-center gap-1.5">For <select value={look.title.seconds} onChange={(e) => setTitle({ seconds: Number(e.target.value) })} className="rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }}>{[2, 3, 4, 5, 6, 8, 0].map((n) => <option key={n} value={n}>{n === 0 ? 'the whole video' : `${n} seconds`}</option>)}</select></label>
           </div>
         )}
-        <p className="text-[12px] mt-2" style={soft}>Coming next: caption styles, end cues and fine print.</p>
+        {canKit && look.kit
+          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} /></div>
+          : <p className="text-[12px] mt-2" style={soft}>Coming next: caption styles, end cues and fine print.</p>}
       </div>
 
       {/* HOOKS × BODIES × CTAs, WITH B-ROLL (Seb, 2026-11-26): the studio's way in. */}

@@ -16,6 +16,7 @@
 // a B-roll moment computed here is the frame it shows on. Pure, tested in
 // scripts/test-review-edit.
 
+import { cleanKit, type KitChoice } from './look-kit'
 import { normalizeAsinInput, asinInFileName } from '@/lib/asin'
 import { productFromName } from '@/lib/review-edit-batch'
 
@@ -545,6 +546,10 @@ export interface EditSettings {
    *  set's hooks and CTAs cut from their words alone, no AI plan. Off unless
    *  ticked, and only for those its Labs switch lets in. */
   quickClips?: boolean
+  /** THE LOOK KIT (lib/look-kit; Seb, 2026-12-01): the look a member picked
+   *  for a Video Builder set (Auto, Clean, Story, Bold, their own, or
+   *  Classic), kept with the set and in their saved look. Absent: Classic. */
+  kit?: KitChoice
 }
 
 export const DEFAULT_SETTINGS: EditSettings = {
@@ -639,6 +644,8 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
     // A look saved before smooth cuts existed has them on.
     smoothCuts: typeof r.smoothCuts === 'boolean' ? r.smoothCuts : base.smoothCuts !== false,
     ...((typeof r.quickClips === 'boolean' ? r.quickClips : base.quickClips === true) ? { quickClips: true } : {}),
+    // The look kit: a saved choice cleaned, else the base's, else none (Classic).
+    ...(r.kit && typeof r.kit === 'object' ? { kit: cleanKit(r.kit) } : base.kit ? { kit: cleanKit(base.kit) } : {}),
   }
 }
 

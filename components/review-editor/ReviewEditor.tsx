@@ -124,6 +124,7 @@ function serverWords(s: { stage: string; pct: number | null; since: string; ahea
     case 'download': return `On the video server: getting your talking take${pct}${for_}.`
     case 'broll': return `On the video server: getting your B-roll take${pct}${for_}.`
     case 'cut': return `On the video server: cutting the B-roll moments${pct}${for_}.`
+    case 'look': return `On the video server: drawing the look (titles, captions, end cue)${pct}${for_}.`
     case 'make': return `On the video server: making the video${pct}${for_}.`
     case 'save': return `On the video server: saving the finished video${for_}.`
     default: return 'On the video server.'

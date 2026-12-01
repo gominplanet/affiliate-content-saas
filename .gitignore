@@ -40,3 +40,6 @@ extension-signing/
 
 # Pulled production env (vercel env pull) — holds the service-role key
 .env.vercel
+
+# The look kit fonts, fetched when the video server image is built (ingest-service/kit/get-fonts.sh)
+ingest-service/kit/fonts/

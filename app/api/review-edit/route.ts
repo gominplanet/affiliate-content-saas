@@ -29,6 +29,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS, type Plan, type Word } from '@/lib/review-edit'
+import { cleanKit } from '@/lib/look-kit'
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
 import { promptChange } from '@/lib/review-edit-plan'
@@ -251,6 +252,8 @@ export async function GET(request: Request) {
     pictures: await pictureLibrary(db, g.userId),
     /** Quick hooks and CTAs, for those its Labs switch lets in (lib/studio-clips quickPlanFor). */
     quickClips: canUsePreview('quick_clips', g.tier),
+    /** The look picker (lib/look-kit), for those its Labs switch lets in. */
+    lookKit: canUsePreview('look_kit', g.tier),
   })
 }
 
@@ -274,6 +277,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: needs ? 'Saving your look needs migration 462 in Supabase first.' : `Your look was not saved: ${error.message}`, needsSql: needs }, { status: needs ? 503 : 500 })
     }
     return NextResponse.json({ ok: true, settings })
+  }
+
+  // THE LOOK EVERY NEW SET STARTS WITH (lib/look-kit; Seb, 2026-12-01:
+  // "pre-select ... the looks that they want"): only the look is changed in
+  // the member's saved look, nothing else in it.
+  if (action === 'save_kit') {
+    if (!canUsePreview('look_kit', g.tier)) return NextResponse.json({ error: 'The look picker is not open on your account yet.' }, { status: 403 })
+    const kit = cleanKit(body.kit)
+    const { data: cur, error: readErr } = await db.from('review_edit_looks').select('settings').eq('user_id', g.userId).maybeSingle()
+    if (readErr && /review_edit_looks/.test(readErr.message)) return NextResponse.json({ error: 'Saving your look needs migration 462 in Supabase first.', needsSql: true }, { status: 503 })
+    const settings = { ...cleanSettings(cur?.settings ?? DEFAULT_SETTINGS), callouts: [], kit }
+    const { error } = await db.from('review_edit_looks').upsert({ user_id: g.userId, settings, updated_at: now }, { onConflict: 'user_id' })
+    if (error) return NextResponse.json({ error: `Your look was not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ ok: true, kit })
   }
 
   if (action === 'forget_picture') {

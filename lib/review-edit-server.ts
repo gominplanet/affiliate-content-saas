@@ -39,6 +39,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
+import { mixFor, kitPlan, cueTextFor, kitSaid, type KitMix, type KitChoice } from '@/lib/look-kit'
 import { planRoleShots } from '@/lib/variation-ai'
 import { readRules, rulesText, rulesKey, viewerWords, nextFix, stillsWords, sharedLook, LOOK_ROUNDS, STILLS_BUDGET_MS, STILL_ROUND_MS, type MakeFix, type StillRound } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
@@ -167,7 +168,9 @@ export interface EditRow {
      *  again, made without trimming a pause. */
     joined?: Joined
     /** The finished video's QA: its sheet of stills, its level, the viewer check (lib/studio-learned). */
-    qa?: { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number; viewer?: { pass: boolean; problems: string[] } | null } } | null
+    qa?: { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number; viewer?: { pass: boolean; problems: string[] } | null }
+    /** A put-together video's number in its set, so Auto gives each its own look (lib/look-kit mixFor). */
+    kitK?: number } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -693,7 +696,38 @@ export async function filmedTimes(token: string, fileIds: string[]): Promise<{ r
  *  video seconds, and what was left out and why: the card shows this, not
  *  the settings, so a title that could not be drawn or a picture waiting for
  *  words never said is seen as missing (Seb's rule: report what happened). */
-export interface Placed { title: { from: number; to: number } | { missed: string } | null; pictures: PictureTime[]; callouts?: CalloutTime[]; music?: MusicPlaced | null }
+export interface Placed {
+  title: { from: number; to: number } | { missed: string } | null; pictures: PictureTime[]; callouts?: CalloutTime[]; music?: MusicPlaced | null
+  /** THE LOOK KIT (lib/look-kit): the mix asked for, and what the video server said it drew. */
+  kit?: { mix: KitMix; said?: KitBack } | null
+  /** A clip made without captions or a title, for the look drawn when its videos are put together. */
+  bare?: boolean
+}
+/** What the video server said about the look kit on one video (ingest-service kit-render). */
+export interface KitBack { drawn?: boolean; missed?: string; titles?: number; captions?: boolean; cue?: boolean; finePrint?: boolean }
+
+/** THE LOOK KIT on a video: the member's choice, when it is not Classic and
+ *  their Labs switch lets them (lib/labs-preview look_kit); else null, and
+ *  the video is made in MVP's classic look. */
+async function kitChoiceOf(db: Db, row: Pick<EditRow, 'user_id'>, settings: EditSettings): Promise<KitChoice | null> {
+  if (settings.kind !== 'trybe' || !settings.kit || settings.kit.mode === 'classic') return null
+  return canUsePreview('look_kit', await tierOf(db, row.user_id)) ? settings.kit : null
+}
+/** A steady number for a video, so Auto gives it the same look on every make. */
+function kitKOf(id: string): number { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
+/** The brand a video is for, for its end cue. */
+async function brandNameOf(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_id' | 'studio_brand_id' | 'info'>): Promise<string | null> {
+  if (row.info?.joined?.brand) return row.info.joined.brand
+  if (row.studio_project_id) {
+    const { data } = await db.from('studio_projects').select('brand_name').eq('id', row.studio_project_id).eq('user_id', row.user_id).maybeSingle()
+    if (data?.brand_name) return String(data.brand_name)
+  }
+  if (row.studio_brand_id) {
+    const { data } = await db.from('trybe_brand_rules').select('brand_name').eq('user_id', row.user_id).eq('brand_id', row.studio_brand_id).maybeSingle()
+    if (data?.brand_name) return String(data.brand_name)
+  }
+  return null
+}
 
 /** The title as a picture, in the creator's folder, overwritten on each make. */
 /** Drawn for a 1920 wide frame: on the wide version it keeps its own size,
@@ -771,13 +805,27 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   }
   const job = makeRenderJob({ shortId: `edit-${row.id}`, userId: row.user_id, reservationId: null })
   if (!job) return set(db, row.id, { status: 'failed', note: 'MVP’s video server is not set up for background work.' })
-  const title = settings.title.on && settings.title.text ? await titleImage(db, row, settings.title) : null
+  // THE LOOK KIT (lib/look-kit): this video's own look, when its member picked
+  // one. A clip of a set is made bare (no captions, no title): its videos get
+  // their look when they are put together (startAssembling). A whole video
+  // gets it here; MVP's classic title and end cue go too, marked kitAlt, so
+  // the video server uses them only if it cannot draw the kit.
+  const kitChoice = await kitChoiceOf(db, row, settings).catch(() => null)
+  const clipBare = !!kitChoice && row.studio_role === 'clip'
+  const jn0 = row.info?.joined
+  const kitMix = kitChoice && row.studio_role !== 'clip' ? mixFor(kitChoice, jn0?.k ?? kitKOf(row.id)) : null
+  const kit = kitMix && kitChoice ? kitPlan({
+    mix: kitMix, seconds: spec.seconds, words: spec.words, title: settings.title.text || null,
+    hookEnd: jn0?.lineTimes?.find((l) => l.kind === 'hook')?.end ?? null, ctaFrom: jn0?.lineTimes?.find((l) => l.kind === 'cta')?.at ?? null,
+    cueText: cueTextFor(kitChoice, await brandNameOf(db, row).catch(() => null)), finePrint: kitChoice.finePrint,
+  }) : null
+  const title = !clipBare && settings.title.on && settings.title.text ? await titleImage(db, row, settings.title) : null
   // A title on for the whole video (a disclosure) stays to the last frame.
   const titleTo = settings.title.seconds === 0 ? spec.seconds + 1 : 0.3 + settings.title.seconds
   const shown = spec.pictures.filter((p): p is Extract<PictureTime, { from: number }> => 'from' in p)
   // The product's titles, each drawn; one that could not be drawn is said, not dropped.
   const callouts: CalloutTime[] = []
-  const calloutPics: { url: string; position: Spot; widthPct: { wide: number; vertical: number }; opacity: number; startSec: number; endSec: number; xy?: { x: number; y: number } }[] = []
+  const calloutPics: { url: string; position: Spot; widthPct: { wide: number; vertical: number }; opacity: number; startSec: number; endSec: number; xy?: { x: number; y: number }; kitAlt?: boolean }[] = []
   const calloutKs: number[] = []
   for (const c of spec.callouts) {
     if (!('from' in c)) { callouts.push(c); continue }
@@ -819,7 +867,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     }
     if (jn.brand) {
       const img = await calloutImage(db, row, endCue(jn.brand), 91, { ...cl, size: fix?.smaller ? 'small' : 'medium' }, 'safe-lower')
-      if (img) out.push({ url: img.url, position: 'safe-lower', widthPct: img.widthPct, opacity: 1, startSec: times.cue.from, endSec: times.cue.to })
+      // Only in case the look kit's own end cue cannot be drawn.
+      if (img) out.push({ url: img.url, position: 'safe-lower', widthPct: img.widthPct, opacity: 1, startSec: times.cue.from, endSec: times.cue.to, ...(kit?.cta ? { kitAlt: true } : {}) })
     }
     return out
   }
@@ -832,7 +881,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(spec.logo.when === 'start' ? { startSec: 0, endSec: Math.min(spec.seconds, spec.logo.seconds) }
       : spec.logo.when === 'end' ? { startSec: Math.max(0, spec.seconds - spec.logo.seconds), endSec: spec.seconds + 1 } : {}),
   } : undefined
-  const titleSpec = title ? { url: title.url, position: settings.title.position, startSec: settings.title.seconds === 0 ? 0 : 0.3, endSec: titleTo, widthPct: title.widthPct } : undefined
+  const titleSpec = title ? { url: title.url, position: settings.title.position, startSec: settings.title.seconds === 0 ? 0 : 0.3, endSec: titleTo, widthPct: title.widthPct, ...(kit?.titles ? { kitAlt: true } : {}) } : undefined
   const ownPictures = shown.map((p) => {
     const pic = settings.pictures[p.k]
     // On for the whole video: no timing, so it is there from the first frame to the last.
@@ -867,7 +916,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     const times = qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, [...calloutPics, ...frame].map((c) => c.startSec), jn.windows ?? [])
     const base = {
       userId: row.user_id, times, duration: row.info.review.duration, segments: spec.segments, words: spec.words, zooms: spec.zooms,
-      captionStyle: look.caption, grade: look.grade, color: settings.color, logo: logoSpec, title: titleSpec,
+      captionStyle: look.caption, grade: kitMix ? kitMix.grade : look.grade, color: settings.color, logo: logoSpec, title: titleSpec, ...(kit ? { kit } : {}),
       ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voPlan, labelStyle: look.id } }
         // One file each, or the files the render joins first: the same as the render is sent.
         : { ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }), ...(brollNow ? { ...(joined(brollNow) ? { brollParts: brollNow.parts } : { brollUrl: brollNow.url, brollAuth: brollNow.auth }), inserts: spec.inserts } : {}) }),
@@ -895,12 +944,15 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   const clip = row.studio_role === 'clip'
   const music = clip ? null : await musicFor(db, row).catch(() => null)
   const placed: Placed = {
-    title: !settings.title.on || !settings.title.text ? null
+    // A title the look kit draws is said by the kit's own report, not here.
+    title: !settings.title.on || !settings.title.text || kit?.titles || clipBare ? null
       : title ? { from: settings.title.seconds === 0 ? 0 : 0.3, to: Math.min(spec.seconds, titleTo) }
       : { missed: 'The title could not be drawn, so it is not on this video. Make it again to try once more.' },
     pictures: spec.pictures,
     callouts,
     music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null,
+    ...(kitMix && kit ? { kit: { mix: kitMix } } : {}),
+    ...(clipBare ? { bare: true } : {}),
   }
   await set(db, row.id, { info: { ...info, placed } })
   const broll = brollNow
@@ -918,10 +970,13 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(clip ? { clip: true } : {}),
     // A shoot sheet variation (lib/variation): its own caption look and grade, and the copy without captions.
     ...(jn && jn.k != null ? { captionStyle: lookFor(jn.k).caption, grade: lookFor(jn.k).grade, ...(jn.clean ? { alsoClean: true } : {}) } : {}),
+    // THE LOOK KIT: the plan the video server draws, and the look's grade.
+    ...(kit && kitMix ? { kit, grade: kitMix.grade } : {}),
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
     segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
     // Dead Space is made in the shape it was filmed (lib/review-edit deadSpaceFormat).
-    formats: settings.kind === 'deadspace' ? [deadSpaceFormat(row.info.review)] : settings.formats, cropX: settings.cropX, words: spec.words,
+    // A bare clip has no captions: its videos are captioned when put together.
+    formats: settings.kind === 'deadspace' ? [deadSpaceFormat(row.info.review)] : settings.formats, cropX: settings.cropX, words: clipBare ? [] : spec.words,
     // SMOOTH CUTS (lib/review-edit EditSettings.smoothCuts): the take's own cuts, and where a talking take's lines were joined.
     smoothCuts: settings.smoothCuts !== false, ...(jn?.jumps?.length ? { jumps: jn.jumps } : {}),
     logo: logoSpec,
@@ -1021,10 +1076,20 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   }
   const rules = await studioOf(db, first).catch(() => null)
   const music = await musicFor(db, first).catch(() => null)
+  // THE LOOK KIT (lib/look-kit): each video's own look, drawn as it is put
+  // together. Auto's video numbers run on through the set, so neighbours
+  // never share a title style, caption style or grade.
+  const kitAllowed = canUsePreview('look_kit', await tierOf(db, first.user_id).catch(() => 'free'))
+  let nextK = 0
+  if (kitAllowed && first.studio_project_id) {
+    const { data: sib } = await db.from('review_edits').select('info').eq('user_id', first.user_id).eq('studio_project_id', first.studio_project_id).eq('studio_role', 'combo').limit(2000)
+    for (const r of (sib ?? []) as Array<{ info: { kitK?: number } | null }>) { const k = Number(r.info?.kitK); if (Number.isInteger(k) && k >= nextK) nextK = k + 1 }
+  }
+  const brandName = kitAllowed ? await brandNameOf(db, first).catch(() => null) : null
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
   const clipUrls: string[] = []
   const clipIndex = new Map<string, number>()
-  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean }[] = []
+  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }> }[] = []
   const sentIds: string[] = []
   for (const c of combos) {
     const mine = (c.studio_parts || []).map((id) => parts.get(id))
@@ -1032,27 +1097,38 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     if (st.state !== 'ready') { await set(db, c.id, { status: st.state === 'failed' ? 'failed' : 'waiting', note: st.note, info: { ...(c.info || {}), clipFailed: st.state === 'failed' } }); continue }
     const token = job(c.id)
     if (!token) { await set(db, c.id, { status: 'failed', note: 'MVP\u2019s video server is not set up for background work.' }); continue }
-    // THE WHOLE VIDEO AGAINST THE BRAND'S RULES: every clip's words on the
-    // video's own timeline (lib/studio-clips joinWords).
-    if (rules) {
-      const each = (mine as PartRow[]).map((p) => {
-        const settings = cleanSettings(p.settings)
-        const vo = p.info?.voiceover === true
-        const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [] })
-        return { words: outputWords(p.words || [], spec.segments), seconds: Number(p.outputs?.vertical?.seconds) || spec.seconds }
-      })
-      const all = joinWords(each)
-      await db.from('review_edits').update({ trybe_check: checkCut({ words: all.words, seconds: all.seconds, campaign: rules }) }).eq('id', c.id)
-    }
-    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null }
-    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false } })
+    // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
+    const each = (mine as PartRow[]).map((p) => {
+      const settings = cleanSettings(p.settings)
+      const vo = p.info?.voiceover === true
+      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [] })
+      return { words: outputWords(p.words || [], spec.segments), seconds: Number(p.outputs?.vertical?.seconds) || spec.seconds }
+    })
+    const all = joinWords(each)
+    // THE WHOLE VIDEO AGAINST THE BRAND'S RULES.
+    if (rules) await db.from('review_edits').update({ trybe_check: checkCut({ words: all.words, seconds: all.seconds, campaign: rules }) }).eq('id', c.id)
+    // ITS LOOK: the clips were made bare for it, so its captions, hero title
+    // (the hook clip's title) and end cue (from the CTA clip) are drawn now.
+    // Clips made bare whose look can no longer be drawn are still captioned.
+    const cs = cleanSettings(c.settings)
+    const choice = kitAllowed && cs.kind === 'trybe' && cs.kit && cs.kit.mode !== 'classic' ? cs.kit : null
+    const bare = (mine as PartRow[]).every((p) => p.info?.placed?.bare === true)
+    let kitK = Number(c.info?.kitK)
+    if (choice && !Number.isInteger(kitK)) kitK = first.studio_project_id ? nextK++ : kitKOf(c.id)
+    const mix = choice ? mixFor(choice, kitK) : null
+    const lookWords = bare && cs.captions ? all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) : []
+    const ctaFrom = mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null
+    const heroText = (cleanSettings((mine[0] as PartRow).settings).title.text || cs.title.text || '').trim() || null
+    const plan = mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null
+    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix } } : {}) }
+    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
       return clipIndex.get(p.id)!
     })
     // SMOOTH CUTS where one talking clip meets the next; clips of B-roll under a voice meet as clean cuts.
     const smooth = cleanSettings(c.settings).smoothCuts !== false && !(mine as PartRow[]).some((p) => p.info?.voiceover === true)
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}) })
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return
@@ -1089,7 +1165,11 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   // What the server says it did with the music and the voiceover's picture (lib/studio-render).
   const info = (row.info || {}) as NonNullable<EditRow['info']>
   const music = musicAfterFinish(info.placed?.music, body.music)
-  const placedNow = info.placed ? { ...info.placed, music } : null
+  // THE LOOK KIT as the video server says it went: drawn, or left out and why.
+  const kitBack = (body.kit ?? (body.look && typeof body.look === 'object' ? (body.look as { kit?: unknown }).kit : undefined)) as KitBack | undefined
+  const kitNow = info.placed?.kit ? { ...info.placed.kit, said: kitBack && typeof kitBack === 'object' ? kitBack : { missed: 'MVP’s video server did not say (it is being updated)' } } : null
+  const placedNow = info.placed ? { ...info.placed, music, ...(kitNow ? { kit: kitNow } : {}) } : null
+  const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}` : ''
   const madeAt = now()
   // A video put together from clips says which (lib/studio-clips).
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''
@@ -1115,7 +1195,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
@@ -1148,7 +1228,7 @@ const BUSY = ['reading', 'making', 'queued', 'ready_to_make']
  *  it is working on. */
 export const LOST_CHECK_MS = 4 * 60_000
 
-export type ServerStage = 'wait' | 'download' | 'broll' | 'cut' | 'make' | 'save'
+export type ServerStage = 'wait' | 'download' | 'broll' | 'cut' | 'look' | 'make' | 'save'
 export interface ServerJob { stage: ServerStage; pct: number | null; since: string; ahead: number }
 /** A result the server kept: what it posted back, and whether MVP got it. */
 export interface ServerDone { ok: boolean; error?: string; outputs?: Record<string, { url: string; seconds: number }>; seconds?: number; inserts?: number; zooms?: number; at: string; delivered: boolean; callback: string }

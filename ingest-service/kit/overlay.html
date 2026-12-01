@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+THE LOOK KIT'S PAGE ON THE VIDEO SERVER (kit-render.js): a see-through
+1080x1920 stage the kit draws one frame on at a time. The fonts are the
+image's own files (kit/fonts, fetched when the image is built), declared by
+kit-render.js; nothing is fetched while a video is made. -->
+<style>
+html,body{margin:0;padding:0;background:transparent;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-synthesis:none;-webkit-font-smoothing:antialiased}
+</style>
+<script src="kit.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const stage = document.getElementById('stage')
+const cache = {}
+let plan = null
+window.setPlan = (p) => { plan = p; cache.key = null }
+/** Draws the frame at t; returns its HTML, so the server knows an empty or unchanged frame without a picture. */
+window.drawAt = (t) => { const html = MVPKit.frame(plan, t, cache); stage.innerHTML = html; return html }
+window.htmlAt = (t) => MVPKit.frame(plan, t, cache)
+</script>
+</body>
+</html>

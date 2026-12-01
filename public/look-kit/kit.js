@@ -1,0 +1,333 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// THE LOOK KIT (Seb, 2026-12-01, look-kit-prompt.pdf; every piece below was
+// approved on the preview reel the same day: "The pieces in the reel are
+// good. I'll approve all of them"). Rebuilt from the kit's own numbers
+// (section 4): the springs, sizes as fractions of the frame, timings and
+// colours.
+//
+// ONE FILE, THREE PLACES. The video server draws each video's pieces with it
+// in Chromium (kit-render.js), the preview reel uses it
+// (scripts/look-kit/kit.html), and members see the same animation live in
+// the Video Builder's look picker (public/look-kit/kit.js, a copy kept the
+// same by scripts/test-look-kit.ts). So what Seb approved is what renders,
+// and what a member previews is what they get.
+//
+// Every piece is drawn from the time alone: frame(plan, t) is the HTML of
+// everything on screen at t seconds, in the kit's layer order (4.0.6). Its
+// numbers are rounded to two places, so a piece that has settled gives the
+// very same HTML frame after frame and the renderer draws it once.
+;(function (root) {
+  const W = 1080, H = 1920, FPS = 30
+
+  // ── shared primitives (4.0) ────────────────────────────────────────────────
+  /** Remotion's spring, exactly (4.0.3): 0 at and before frame 0. */
+  function spring(f, damping = 10, stiffness = 100, mass = 1) {
+    if (f <= 0) return 0
+    const t = f / FPS, z = damping / (2 * Math.sqrt(stiffness * mass)), w0 = Math.sqrt(stiffness / mass)
+    if (z < 1) { const w1 = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * t) * (Math.cos(w1 * t) + (z * w0 / w1) * Math.sin(w1 * t)) }
+    return 1 - Math.exp(-w0 * t) * (1 + w0 * t)
+  }
+  const E = { lin: (x) => x, quad: (x) => x * x, cubic: (x) => x * x * x, out: (g) => (x) => 1 - g(1 - x), inOut: (g) => (x) => (x < 0.5 ? g(2 * x) / 2 : 1 - g(2 * (1 - x)) / 2) }
+  /** interpolate(f, [a, b, ...], [v0, v1, ...], easing), clamped both ends (4.0.4). */
+  function interp(f, xs, ys, ease = E.lin) {
+    if (f <= xs[0]) return ys[0]
+    for (let i = 1; i < xs.length; i++) if (f <= xs[i]) { const u = ease((f - xs[i - 1]) / (xs[i] - xs[i - 1])); return ys[i - 1] + (ys[i] - ys[i - 1]) * u }
+    return ys[ys.length - 1]
+  }
+  const fadeOut = (f, dur, n = 8) => interp(f, [dur - n, dur], [1, 0])
+  /** Remotion's random(seed): any stable hash to [0, 1). */
+  function rnd(seed) { let h = 2166136261; for (const c of String(seed)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return ((h >>> 0) % 100000) / 100000 }
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const lines = (s) => String(s).split('\n')
+  const longest = (s) => Math.max(3, ...lines(s).map((l) => l.length))
+  /** A colour from a plan: a #hex only, else the piece's own default. */
+  const hex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : d)
+  /** The At wrapper (4.0.5): centred on (x, y) as fractions of the frame. */
+  const at = (x, y, rot, s, inner, extra = '') => `<div class="at" style="position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;left:${W * x}px;top:${H * y}px;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${s});${extra}">${inner}</div>`
+
+  // ── 4.2 titles ─────────────────────────────────────────────────────────────
+  const TITLE = {
+    slam(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.26 * W, 0.86 * W / (longest(o.text) * 0.5))
+      const a = f - 5
+      let s = f < 5 ? interp(f, [0, 5], [2.6, 1], E.cubic) : 1 - 0.09 * Math.exp(-a / 2.6) * Math.cos(1.25 * a)
+      let dx = 0, dy = 0
+      if (a >= 0 && a < 9) { const sh = (1 - a / 9) * 0.07 * size; dx = sh * (rnd(`sx${f}`) - 0.5) * 2; dy = sh * (rnd(`sy${f}`) - 0.5) * 2 }
+      const e = fadeOut(f, dur, 6); s *= 0.85 + 0.15 * e
+      const txt = esc(o.text.toUpperCase()).replace(/\n/g, '<br>')
+      const base = `font-family:Anton;line-height:.92;white-space:nowrap;font-size:${size}px`
+      let rings = ''
+      for (const delay of [0, 3]) {
+        const g = a - delay
+        if (g >= 0 && g <= 12) rings += `<div style="position:absolute;inset:0;${base};color:transparent;-webkit-text-stroke:${Math.max(2, 0.025 * size)}px ${hex(o.accent, '#fff')};transform:scale(${1 + 0.05 * g});opacity:${0.6 * (1 - g / 12)}">${txt}</div>`
+      }
+      // Settled (the squash rung out): drawn the same from here, so the renderer draws it once.
+      if (a > 30) s = 0.85 + 0.15 * e
+      const main = `<div style="position:relative;${base};color:${hex(o.color, '#ffd400')};-webkit-text-stroke:${Math.round(0.07 * size)}px #111;paint-order:stroke fill;text-shadow:0 ${0.05 * size}px 0 #111,0 ${0.08 * size}px ${0.25 * size}px rgba(0,0,0,.5)">${rings}${txt}</div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -4, s, main, `margin-left:${dx}px;margin-top:${dy}px;opacity:${Math.min(1, f / 1.5) * e}`)
+    },
+    highlight(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.12 * W, 0.78 * W / (longest(o.text) * 0.68 * 0.9))
+      const rows = lines(o.text).map((l, i) => {
+        const p = interp(f - 5 * i, [1, 10], [0, 1], E.out(E.cubic))
+        return `<div style="position:relative;margin:${0.04 * size}px 0;padding:0 ${0.22 * size}px">
+          <div style="position:absolute;left:0;right:0;top:8%;bottom:4%;background:${hex(o.color, '#ffe14a')};border-radius:${0.1 * size}px;transform-origin:left center;transform:scaleX(${p}) skewX(-8deg)"></div>
+          <div style="position:relative;color:${hex(o.accent, '#111')};clip-path:inset(-20% ${100 - 100 * p}% -20% 0)">${esc(l)}</div></div>`
+      }).join('')
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 1, `<div style="font:800 ${size}px 'Bricolage Grotesque';line-height:1.12;white-space:nowrap;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))">${rows}</div>`, `opacity:${fadeOut(f, dur)}`)
+    },
+    marker(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.15 * W, 0.9 * W / (longest(o.text) * 0.74))
+      const p = interp(f, [1, 13], [0, 1], E.inOut(E.quad)), q = interp(f, [12, 20], [0, 1], E.out(E.quad))
+      const inner = `<div style="position:relative;font-family:'Permanent Marker';font-size:${size}px;line-height:1.05;white-space:nowrap;color:${hex(o.color, '#fff')};padding-bottom:${0.32 * size}px;text-shadow:0 ${0.04 * size}px 0 rgba(0,0,0,.55),0 ${0.06 * size}px ${0.2 * size}px rgba(0,0,0,.45)">
+        <div style="clip-path:inset(-40% ${100 - 100 * p}% -40% -10%)">${esc(o.text).replace(/\n/g, '<br>')}</div>
+        <svg viewBox="0 0 100 20" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:100%;height:${0.32 * size}px;clip-path:inset(-40% ${100 - 100 * q}% -40% -10%)"><path d="M2 13 C 20 5, 42 17, 60 10 S 88 6, 98 9" fill="none" stroke="${hex(o.accent, '#ff4d6d')}" stroke-width="${0.09 * size}" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg></div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -5, 1, inner, `opacity:${fadeOut(f, dur)}`)
+    },
+    typewriter(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.075 * W, 0.74 * W / (longest(o.text) * 0.62))
+      const all = o.text.replace(/\n/g, '')
+      const n = Math.max(0, Math.floor((f - 4) / 1.25))
+      const done = n >= all.length
+      const cursorOn = !done || Math.floor(f / 8) % 2 === 0
+      const pop = spring(f, 16, 160)
+      const accent = hex(o.accent, '#ff2e63')
+      const block = (ml, mr) => `<span style="display:inline-block;width:${0.55 * size}px;height:${0.98 * size}px;background:${accent};vertical-align:${-0.16 * size}px;margin-left:${ml}px;margin-right:${mr}px"></span>`
+      let k = 0
+      const typed = lines(o.text).map((l) => {
+        let s = ''
+        for (const ch of l) { s += `<span style="opacity:${k < n ? 1 : 0}">${esc(ch)}</span>`; k++; if (k === Math.min(n, all.length) && cursorOn) s += block(0.03 * size, -0.58 * size) }
+        return s
+      }).join('<br>')
+      const tab = o.label ? `<div style="align-self:flex-start;font:700 ${0.5 * size}px 'Space Mono';letter-spacing:${0.08 * size}px;color:#fff;background:${accent};padding:${0.14 * size}px ${0.34 * size}px;border-radius:${0.14 * size}px ${0.14 * size}px 0 0">${esc(o.label)}</div>` : ''
+      const paper = `<div style="font:700 ${size}px 'Space Mono';line-height:1.3;white-space:pre;color:#141414;text-align:left;background:${hex(o.color, '#fffdf5')};padding:${0.45 * size}px ${0.6 * size}px;border-radius:${o.label ? `0 ${0.14 * size}px ${0.14 * size}px ${0.14 * size}px` : `${0.14 * size}px`};box-shadow:0 16px 36px rgba(0,0,0,.4)">${n === 0 && cursorOn ? block(0, -0.55 * size) : ''}${typed}</div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 0.9 + 0.1 * pop, `<div style="display:flex;flex-direction:column">${tab}${paper}</div>`, `opacity:${Math.min(1, 2 * pop) * fadeOut(f, dur)}`)
+    },
+    tape(o, f, dur) {
+      const text = o.text.toUpperCase().replace(/\n/g, ' ')
+      const size = o.size ? W * o.size : Math.min(0.08 * W, 0.78 * W / (Math.max(4, text.length) * 0.62 * 1.12))
+      const slide = spring(f, 18, 150)
+      const letters = [...text].map((ch, i) => { const a = f - 5 - 1.1 * i; return `<span style="display:inline-block;opacity:${a < 0 ? 0 : 1};transform:scale(${interp(a, [0, 3], [1.35, 1])})">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>` }).join('')
+      const strip = `<div style="filter:drop-shadow(0 12px 18px rgba(0,0,0,.45))"><div style="font:700 ${size}px 'Space Mono';letter-spacing:${0.12 * size}px;white-space:pre;color:${hex(o.accent, '#fff')};background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%,rgba(0,0,0,.18)),${hex(o.color, '#141414')};padding:${0.32 * size}px ${0.7 * size}px;clip-path:polygon(0 12%,1.6% 0,98.4% 0,100% 12%,100% 88%,98.4% 100%,1.6% 100%,0 88%);text-shadow:0 ${-0.03 * size}px 0 rgba(0,0,0,.6),0 ${0.03 * size}px 0 rgba(255,255,255,.3)">${letters}</div></div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -3, 1, strip, `margin-left:${-(1 - slide) * W}px;opacity:${fadeOut(f, dur)}`)
+    },
+    sticker(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.16 * W, 0.76 * W / (longest(o.text) * 0.84))
+      const p = spring(f, 9, 170, 0.7), e = fadeOut(f, dur, 6)
+      const rot = (o.rotate ?? -7) - (1 - p) * 25 + Math.sin(0.13 * f) * 1.2
+      const inner = `<div style="font-family:Shrikhand;font-size:${size}px;line-height:1.08;white-space:nowrap;color:${hex(o.color, '#ff4f8b')};-webkit-text-stroke:${0.2 * size}px ${hex(o.accent, '#fff')};paint-order:stroke fill;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.35))">${esc(o.text).replace(/\n/g, '<br>')}</div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, rot, p * (0.85 + 0.15 * e), inner, `opacity:${e}`)
+    },
+    reveal(o, f, dur) {
+      const size = o.size ? W * o.size : Math.min(0.22 * W, 0.86 * W / (longest(o.text) * 0.42))
+      let j = 0
+      const words = lines(o.text.toUpperCase()).map((l) => `<div style="display:flex;gap:${0.2 * size}px;justify-content:center">${l.split(' ').filter(Boolean).map((w) => {
+        const p = spring(f - 1 - 3 * j, 200, 110)
+        const q = interp(f, [Math.min(dur - 7, dur - 11 + j), Math.min(dur, dur - 5 + j)], [0, 1], E.cubic)
+        j++
+        return `<span style="display:inline-block;overflow:hidden;line-height:.94;padding:.06em .03em 0"><span style="display:inline-block;transform:translateY(${(1 - p) * 110 - q * 110}%)">${esc(w)}</span></span>`
+      }).join('')}</div>`).join('')
+      const rule = spring(f - 3 - 3 * j, 200, 120) * (1 - interp(f, [dur - 10, dur - 4], [0, 1]))
+      const inner = `<div style="font-family:'Bebas Neue';font-size:${size}px;color:${hex(o.color, '#fff')};-webkit-text-stroke:${0.02 * size}px rgba(0,0,0,.65);text-shadow:0 ${0.03 * size}px ${0.06 * size}px rgba(0,0,0,.6)">${words}</div>
+        <div style="width:${0.46 * W}px;height:${Math.max(6, 0.07 * size)}px;margin-top:${0.08 * size}px;border-radius:999px;background:${hex(o.accent, '#ff2e63')};box-shadow:0 4px 12px rgba(0,0,0,.4);transform:scaleX(${rule})"></div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? 0, 1, inner)
+    },
+  }
+
+  // ── 4.6 captions ───────────────────────────────────────────────────────────
+  const SENTENCE = ['sentence', 'boxed', 'karaoke']
+  /** Cut a sentence longer than max characters at the word boundary nearest
+   *  its middle, a comma's boundary preferred (4.6.1 step 7). */
+  function cutLong(ws, max) {
+    const text = ws.map((w) => w.text).join(' ')
+    if (text.length <= max || ws.length < 2) return [ws]
+    const total = text.length
+    let best = 1, score = Infinity
+    for (let i = 1; i < ws.length; i++) {
+      const left = ws.slice(0, i).map((w) => w.text).join(' ').length
+      const s = Math.abs(left - total / 2) - (/[,;:]$/.test(ws[i - 1].text) ? 0.22 * total : 0)
+      if (s < score) { score = s; best = i }
+    }
+    return [...cutLong(ws.slice(0, best), max), ...cutLong(ws.slice(best), max)]
+  }
+  /** The captions from the words said ({text, start, end} in seconds), the
+   *  way the kit groups them (4.6.1): word styles close after 3 words, 14
+   *  characters or a stop; sentence styles run to the end of a sentence, cut
+   *  near their middle past 46 characters. Each caption shows from its first
+   *  word to the next caption, or 0.6 s after its last word. */
+  function captionGroups(words, style, max = 46) {
+    const ws = (Array.isArray(words) ? words : []).map((w) => ({ text: String(w.text || '').trim(), start: Number(w.start), end: Number(w.end) })).filter((w) => w.text && Number.isFinite(w.start))
+    const out = []
+    let cur = []
+    const sentence = SENTENCE.includes(style)
+    for (let i = 0; i < ws.length; i++) {
+      cur.push(ws[i])
+      const w = ws[i].text, joined = cur.map((x) => x.text).join(' ')
+      const end = sentence ? /[.!?]["')\]]?$/.test(w) : /[.,;:!?]["')\]]?$/.test(w) || cur.length >= 3 || joined.length >= 14
+      if (end || i === ws.length - 1) { out.push(...(sentence ? cutLong(cur, max) : [cur])); cur = [] }
+    }
+    return out.map((g, k) => {
+      const last = g[g.length - 1]
+      const next = out[k + 1]
+      const to = Math.min(next ? next[0].start : Infinity, (Number.isFinite(last.end) ? last.end : last.start + 0.3) + 0.6)
+      return { words: g.map((w) => ({ text: sentence ? w.text : w.text.replace(/[.,;:!?]+$/, ''), at: w.start })), from: g[0].start, to }
+    })
+  }
+  /** One caption at t (seconds on the video), in its style. */
+  function CAPTION(style, g, t, o) {
+    if (!g) return ''
+    const f = (t - g.from) * FPS
+    const yy = o.y ?? (SENTENCE.includes(style) ? 0.79 : 0.7)
+    const color = o.color
+    if (style === 'pop') {
+      const size = Math.round(0.074 * W)
+      return `<div style="position:absolute;left:${0.07 * W}px;right:${0.07 * W}px;top:${H * yy}px;transform:translateY(-50%) scale(${interp(f, [0, 4], [0.86, 1])});text-align:center;font:800 ${size}px Montserrat;line-height:1.12;text-transform:uppercase;color:${hex(o.text, '#fff')};-webkit-text-stroke:${Math.round(0.16 * size)}px #000;paint-order:stroke fill;text-shadow:0 ${Math.round(0.06 * size)}px ${Math.round(0.18 * size)}px rgba(0,0,0,.55)">${g.words.map((w) => `<span style="white-space:nowrap">${esc(w.text)}</span>`).join(' ')}</div>`
+    }
+    if (style === 'wordbox') {
+      const size = Math.round(0.072 * W)
+      const active = [...g.words].reverse().find((w) => w.at <= t)
+      return `<div style="position:absolute;left:${0.06 * W}px;right:${0.06 * W}px;top:${H * yy}px;transform:translateY(-50%) scale(${interp(f, [0, 4], [0.86, 1])});display:flex;flex-wrap:wrap;justify-content:center;gap:${0.08 * size}px ${0.18 * size}px;font:800 ${size}px Montserrat;line-height:1.18;text-transform:uppercase;color:#fff">${g.words.map((w) => {
+        const bp = spring((t - w.at) * FPS, 12, 220)
+        return w === active
+          ? `<span style="padding:0 ${0.14 * size}px;border-radius:${0.18 * size}px;background:${hex(color, '#7b2ff7')};box-shadow:0 8px 18px rgba(0,0,0,.35);transform:scale(${(t - w.at) * FPS > 20 ? 1 : 0.88 + 0.12 * bp}) rotate(-2deg);text-shadow:0 ${0.05 * size}px ${0.16 * size}px rgba(0,0,0,.5)">${esc(w.text)}</span>`
+          : `<span style="padding:0 ${0.14 * size}px;-webkit-text-stroke:${0.14 * size}px #000;paint-order:stroke fill;text-shadow:0 ${0.05 * size}px ${0.16 * size}px rgba(0,0,0,.5)">${esc(w.text)}</span>`
+      }).join('')}</div>`
+    }
+    if (style === 'karaoke') {
+      const size = Math.round(0.054 * W)
+      return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(-50%);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:800 ${size}px 'DM Sans';line-height:1.3;background:rgba(0,0,0,.55);padding:${0.14 * size}px ${0.36 * size}px;border-radius:${0.22 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone">${g.words.map((w) => `<span style="color:${w.at <= t ? hex(color, '#ffe14a') : 'rgba(255,255,255,.55)'}">${esc(w.text)}</span>`).join(' ')}</span></div>`
+    }
+    if (style === 'boxed') {
+      const size = Math.round(0.052 * W)
+      const box = hex(color, '#ffd400')
+      return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(calc(-50% + ${interp(f, [0, 5], [12, 0])}px)) rotate(-1.5deg);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:800 ${size}px 'DM Sans';line-height:1.38;color:${inkOn(box)};background:${box};padding:${0.12 * size}px ${0.34 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone;box-shadow:0 8px 20px rgba(0,0,0,.35)">${g.words.map((w) => esc(w.text)).join(' ')}</span></div>`
+    }
+    const size = Math.round(0.05 * W)
+    return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * yy}px;transform:translateY(-50%);text-align:center;opacity:${interp(f, [0, 4], [0, 1])}"><span style="font:700 ${size}px 'DM Sans';line-height:1.3;color:${hex(o.text, '#fff')};background:rgba(0,0,0,.5);padding:${0.14 * size}px ${0.36 * size}px;border-radius:${0.22 * size}px;box-decoration-break:clone;-webkit-box-decoration-break:clone">${g.words.map((w) => esc(w.text)).join(' ')}</span></div>`
+  }
+
+  // ── 4.7 end cues ───────────────────────────────────────────────────────────
+  /** Ink on a colour: dark on colours starting with #f, except the saturated
+   *  reds and pinks (#ff2 to #ff5), which take white, as every other colour does (4.7). */
+  const inkOn = (c) => (/^#(ff|fe|fd|fc|fb|fa|f[0-9a-f])/i.test(c) && !/^#ff[2-5]/i.test(c) ? '#141414' : '#fff')
+  /** Words an end cue never says unless the brand's rules allow them (4.7). */
+  function cueRefused(text, flags) {
+    const f = flags || {}
+    const words = f.saleOk && f.freeOk ? /%/ : f.saleOk ? /\bfree\b|%/i : /\b(free|sale|off|deal|discount)\b|%|\$/i
+    return words.test(String(text || ''))
+  }
+  function CUE(o, f, dur) {
+    const size = Math.round(0.058 * W), color = hex(o.color, '#ffd400'), ink = inkOn(color)
+    const pop = spring(f, 12, 150), op = fadeOut(f, dur, 8)
+    const bob = Math.sin((f / FPS) * 2 * Math.PI * 1.4) * 0.008 * H
+    const label = (bg, fg) => `<div style="font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;background:${bg};color:${fg};padding:${0.28 * size}px ${0.7 * size}px;border-radius:${size}px;box-shadow:0 12px 30px rgba(0,0,0,.4)">${esc(String(o.text).toUpperCase())}</div>`
+    const v = o.variant || 'pill'
+    if (v === 'pill') {
+      const inner = `<div style="display:flex;align-items:center;gap:${0.4 * size}px;background:${color};border-radius:${1.2 * size}px;padding:${0.25 * size}px ${0.35 * size}px ${0.25 * size}px ${0.8 * size}px;box-shadow:0 12px 30px rgba(0,0,0,.4);font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;color:${ink}">${esc(String(o.text).toUpperCase())}
+        <div style="width:${1.5 * size}px;height:${1.5 * size}px;border-radius:50%;background:${ink};display:grid;place-items:center;transform:translateY(${0.7 * bob}px)"><svg viewBox="0 0 100 100" style="width:${0.9 * size}px;height:${0.9 * size}px"><path d="M50 12 V80 M20 52 L50 84 L80 52" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>`
+      return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.79)}px;display:flex;justify-content:center;transform:translateY(-50%) scale(${pop});opacity:${op}">${inner}</div>`
+    }
+    const stack = (gap, inner) => `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.835)}px;display:flex;flex-direction:column;align-items:center;gap:${gap}px;transform:translateY(-100%) scale(${pop});transform-origin:50% 100%;opacity:${op}">${inner}</div>`
+    if (v === 'chevrons') {
+      const chev = [0, 1, 2].map((i) => { const ph = (((f / FPS) * 2.2 - 0.28 * i) % 1 + 1) % 1; return `<svg viewBox="0 0 120 50" style="width:${0.17 * W}px;height:${0.07 * W}px;margin-top:${-0.012 * W}px;opacity:${0.25 + 0.75 * Math.max(0, Math.sin(Math.PI * ph))};filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))"><path d="M10 8 L60 42 L110 8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>` }).join('')
+      return stack(0.1 * size, `${label(color, ink)}<div style="display:flex;flex-direction:column;align-items:center">${chev}</div>`)
+    }
+    if (v === 'ring') {
+      const ph = ((f / FPS) * 1.1) % 1
+      return stack(0.35 * size, `${label('rgba(10,10,12,.85)', '#fff')}<div style="position:relative;width:${3 * size}px;height:${3 * size}px"><div style="position:absolute;inset:0;border:${0.16 * size}px solid ${color};border-radius:50%;transform:scale(${0.6 + 0.9 * ph});opacity:${1 - ph}"></div><div style="position:absolute;inset:${0.55 * size}px;border-radius:50%;background:${color};box-shadow:0 6px 16px rgba(0,0,0,.4)"></div></div>`)
+    }
+    return stack(0.3 * size, `${label('rgba(10,10,12,.85)', '#fff')}<svg viewBox="0 0 100 110" style="width:${0.17 * W}px;height:${0.187 * W}px;transform:translateY(${bob}px);filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))"><path d="M35 4 H65 V58 H90 L50 104 L10 58 H35 Z" fill="${color}" stroke="#141414" stroke-width="7" stroke-linejoin="round"/></svg>`)
+  }
+
+  // ── 4.8 other overlays ─────────────────────────────────────────────────────
+  /** Fine print (4.8.4): its top edge at y, to the end of the video. */
+  function FINE(o, f) {
+    return `<div style="position:absolute;left:${0.08 * W}px;right:${0.08 * W}px;top:${H * (o.y ?? 0.822)}px;text-align:center;font:700 ${Math.round(0.0165 * W)}px 'DM Sans';line-height:1.25;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);opacity:${interp(f, [0, 6], [0, 0.92])}">${esc(o.text)}</div>`
+  }
+  /** The progress bar (4.8.6) at the top of the 4:5 area, marks at seconds from its start. */
+  function PROGRESS(o, f, dur) {
+    const h = 0.011 * W, top = (H - 1.25 * W) / 2 + 0.03 * W
+    const fill = Math.min(1, f / Math.max(1, dur - 1))
+    const passed = (m) => f >= m.at * FPS
+    const cur = [...o.marks].reverse().find(passed)
+    const since = cur ? f - cur.at * FPS : 0
+    const c = hex(o.color, '#ffd400')
+    return `<div style="position:absolute;left:${0.07 * W}px;width:${0.86 * W}px;top:${top}px;opacity:${fadeOut(f, dur, 8)}">
+      <div style="height:${0.045 * W}px;font:800 ${0.032 * W}px 'DM Sans';letter-spacing:2px;color:#fff;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.7);opacity:${interp(since, [0, 6], [0, 1])}">${cur ? esc(cur.text) : ''}</div>
+      <div style="position:relative;height:${h}px;border-radius:999px;background:rgba(255,255,255,.3);box-shadow:0 2px 8px rgba(0,0,0,.35)">
+        <div style="position:absolute;left:0;top:0;bottom:0;width:${fill * 100}%;border-radius:999px;background:${c}"></div>
+        ${o.marks.map((m) => `<div style="position:absolute;left:calc(${Math.min(100, (m.at * FPS / dur) * 100)}% - ${1.1 * h}px);top:${-0.6 * h}px;width:${2.2 * h}px;height:${2.2 * h}px;border-radius:50%;box-sizing:border-box;background:${passed(m) ? c : 'rgba(255,255,255,.75)'};border:${0.3 * h}px solid rgba(0,0,0,.35)"></div>`).join('')}
+      </div></div>`
+  }
+  /** The label strip (4.4.5) over another brand's logo: a box in frame fractions, no entrance. */
+  function LABEL(o) {
+    const bw = o.w * W, bh = o.h * H, text = String(o.label).toUpperCase()
+    const size = Math.min(0.56 * bh, bw / (Math.max(4, text.length) * 0.62 * 1.14 + 1.2))
+    return `<div style="position:absolute;left:${o.x * W}px;top:${o.y * H}px;width:${bw}px;height:${bh}px;transform:rotate(${o.rotate ?? -3}deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))"><div style="width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%,rgba(0,0,0,.18)),${hex(o.color, '#141414')};clip-path:polygon(0 12%,1.6% 0,98.4% 0,100% 12%,100% 88%,98.4% 100%,1.6% 100%,0 88%);font:700 ${size}px 'Space Mono';letter-spacing:${0.12 * size}px;color:${hex(o.ink, '#fff')};text-shadow:0 ${-0.03 * size}px 0 rgba(0,0,0,.6),0 ${0.03 * size}px 0 rgba(255,255,255,.3)">${esc(text)}</div></div>`
+  }
+
+  // ── 4.5 grades, for a preview in the browser (the video server uses ffmpeg's own) ─
+  const GRADES = {
+    natural: ['none', null],
+    warm: ['saturate(1.06) contrast(1.05) sepia(0.14) brightness(1.03)', 'rgba(255,150,60,0.12)'],
+    cool: ['saturate(0.9) contrast(1.06) brightness(1.04) hue-rotate(-6deg)', 'rgba(70,140,255,0.14)'],
+    neon: ['saturate(1.3) contrast(1.12) brightness(0.98)', 'rgba(120,40,255,0.10)'],
+    bright: ['saturate(1.2) contrast(1.06) brightness(1.05)', null],
+    film: ['contrast(0.9) saturate(0.82) sepia(0.16) brightness(1.05)', 'rgba(255,190,120,0.14)'],
+    teal: ['saturate(1.12) contrast(1.1) brightness(1.02)', 'rgba(0,150,170,0.16)'],
+    pastel: ['saturate(0.78) contrast(0.88) brightness(1.1)', 'rgba(255,170,210,0.14)'],
+    punch: ['saturate(1.38) contrast(1.16) brightness(1.02)', null],
+  }
+
+  const TITLE_STYLES = Object.keys(TITLE)
+  const CAPTION_STYLES = ['pop', 'wordbox', 'karaoke', 'boxed', 'sentence']
+  const CUE_VARIANTS = ['pill', 'chevrons', 'ring', 'arrow']
+  const STACKED = ['chevrons', 'ring', 'arrow']
+
+  /** Two places at most, so a settled piece gives the same HTML each frame. */
+  const round = (html) => html.replace(/-?\d+\.\d{3,}/g, (m) => String(Math.round(Number(m) * 100) / 100))
+
+  /** Everything on screen at t seconds, in the kit's layer order (4.0.6):
+   *  fine print, titles, the end cue, label strips, the progress bar, then
+   *  the captions on top. A plan:
+   *    { captions?: { style, words: [{text, start, end}], color?, text?, y?, capY? },
+   *      titles?: [{ style, text, from, to, x?, y?, rotate?, size?, color?, accent?, label? }],
+   *      cta?: { variant, text, from, to, color?, y? },
+   *      disclaimer?: { text, from, y? },
+   *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],
+   *      progress?: { from, to, marks: [{ text, at }], color? } }
+   *  Empty ('') when nothing is on screen. Pure. */
+  function frame(plan, t, cache) {
+    const p = plan || {}
+    let html = ''
+    const cta = p.cta && typeof p.cta === 'object' ? p.cta : null
+    const stacked = cta && STACKED.includes(cta.variant)
+    if (p.disclaimer && p.disclaimer.text && t >= (p.disclaimer.from || 0)) html += FINE({ text: p.disclaimer.text, y: p.disclaimer.y ?? (stacked && t >= cta.from ? 0.826 : 0.822) }, (t - (p.disclaimer.from || 0)) * FPS)
+    for (const ti of p.titles || []) {
+      if (!ti || !TITLE[ti.style] || !ti.text || t < ti.from || t >= ti.to) continue
+      html += TITLE[ti.style](ti, (t - ti.from) * FPS, (ti.to - ti.from) * FPS)
+    }
+    if (cta && cta.text && t >= cta.from && t < cta.to) html += CUE({ ...cta, y: cta.y ?? (stacked ? (p.disclaimer && p.disclaimer.text ? 0.815 : 0.835) : 0.79) }, (t - cta.from) * FPS, (cta.to - cta.from) * FPS)
+    for (const m of p.masks || []) if (m && t >= m.from && t < m.to) html += LABEL(m)
+    if (p.progress && Array.isArray(p.progress.marks) && t >= p.progress.from && t < p.progress.to) html += PROGRESS({ ...p.progress, marks: p.progress.marks.map((m) => ({ ...m, at: m.at - p.progress.from })) }, (t - p.progress.from) * FPS, (p.progress.to - p.progress.from) * FPS)
+    const c = p.captions
+    if (c && c.style && CAPTION_STYLES.includes(c.style)) {
+      const key = `${c.style}|${(c.words || []).length}`
+      let gs = cache && cache.key === key ? cache.groups : null
+      if (!gs) { gs = captionGroups(c.words, c.style); if (cache) { cache.key = key; cache.groups = gs } }
+      const g = gs.find((x) => t >= x.from && t < x.to)
+      if (g) {
+        // While the end cue is up, a caption starting then sits higher (4.6.2): capY, 0.6 by default.
+        const base = c.y ?? (SENTENCE.includes(c.style) ? 0.79 : 0.7)
+        const y = cta && g.from >= cta.from - 3 / FPS && t >= cta.from ? Math.min(base, c.capY ?? 0.6) : base
+        html += CAPTION(c.style, g, t, { y, color: c.color, text: c.text })
+      }
+    }
+    return round(html)
+  }
+
+  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, LABEL, CAPTION }
+  root.MVPKit = KIT
+  if (typeof module === 'object' && module && module.exports) module.exports = KIT
+})(typeof window !== 'undefined' ? window : globalThis)

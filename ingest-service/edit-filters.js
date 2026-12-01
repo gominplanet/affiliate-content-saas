@@ -389,6 +389,9 @@ function voiceoverPlanned(totalFrames, clipFrames, plan, joins = []) {
  *   pictures: [{ input, w, h, position, widthPct, opacity?, startSec?, endSec? }],
  *                                  the creator's PNGs; without a start and end, on the whole video
  *   ass,                           captions file (vertical only)
+ *   kit: { input },                THE LOOK KIT (kit-render.js): its see-through track, the
+ *                                  video's length, laid over the vertical version above the
+ *                                  pictures; its captions replace the ass file's
  *   channels,                      the take's sound channels (1 for a one-channel voice)
  *   stereo, edgeFade,              a Video Builder clip: stereo 48 kHz sound, faded at its ends
  *   music: { input, volume? },     a music bed under the voice (input looped by the caller)
@@ -518,6 +521,13 @@ function buildEditGraph(opts) {
     pictures.forEach((p, i) => put(p, picIn[i][f], `pc${i}`, true))
     put(o.logo, logoIn[f], 'lg', true)
     put(o.title, titleIn[f], 'tt', true)
+    // THE LOOK KIT (kit-render.js): titles, the end cue, fine print and its
+    // captions, drawn by Chromium as one see-through track from frame 0.
+    if (f === 'vertical' && o.kit && Number.isInteger(o.kit.input)) {
+      g.push(`[${o.kit.input}:v]setpts=PTS-STARTPTS,format=rgba[kt]`)
+      g.push(`[${cur}][kt]overlay=0:0:eof_action=pass[${f}k]`)
+      cur = `${f}k`
+    }
     if (f === 'vertical' && o.ass) {
       g.push(`[${cur}]ass=${o.ass}[${f}c]`)
       cur = `${f}c`
@@ -852,6 +862,24 @@ function stillGraph(o) {
   return g.join(';')
 }
 
+/** THE LOOK ON A PUT-TOGETHER VIDEO (clip first; Seb, 2026-12-01): the
+ *  clips are made once, without captions or titles, so every video of a set
+ *  can wear its own look; then each joined video gets its grade and the
+ *  kit's track (input 1) laid over it, and its captions from an ass file
+ *  when the kit could not draw them. The sound is copied as it is. Null when
+ *  there is nothing to do. Pure. */
+function lookPassGraph(o) {
+  const g = []
+  let cur = '0:v'
+  const grade = o.grade && GRADES[o.grade] ? GRADES[o.grade] : ''
+  if (grade) { g.push(`[${cur}]${grade}[lg]`); cur = 'lg' }
+  if (o.kit) { g.push(`[1:v]setpts=PTS-STARTPTS,format=rgba[kt]`); g.push(`[${cur}][kt]overlay=0:0:eof_action=pass[lk]`); cur = 'lk' }
+  if (o.ass) { g.push(`[${cur}]ass=${o.ass}[lc]`); cur = 'lc' }
+  if (cur === '0:v') return null
+  g.push(`[${cur}]format=yuv420p[lv]`)
+  return { graph: g.join(';'), v: 'lv' }
+}
+
 /** The stills as one sheet, the centred 4:5 area drawn on each, like the QA
  *  sheet of the finished video (qaSheetArgs). Pure. */
 function stillsSheetArgs(pattern, n, out) {
@@ -887,7 +915,12 @@ const GRADES = {
   film: 'eq=contrast=1.05:saturation=0.90:gamma=0.98,colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02',
   warm: 'eq=contrast=1.04:saturation=1.10,colorbalance=rs=0.05:gs=0.01:bs=-0.05:rm=0.03:bm=-0.03',
   bright: 'eq=contrast=1.02:saturation=1.12:brightness=0.04:gamma=1.03',
+  // The look kit's other four (4.5.1), approved on the reel 2026-12-01.
+  cool: 'eq=contrast=1.06:saturation=0.90:brightness=0.02,colorbalance=rs=-0.04:bs=0.06:rm=-0.02:bm=0.04',
+  neon: 'eq=contrast=1.12:saturation=1.30:brightness=-0.01,colorbalance=rs=0.03:bs=0.06:rh=0.02:bh=0.04',
+  teal: 'eq=contrast=1.10:saturation=1.12:brightness=0.01,colorbalance=rs=-0.05:gs=0.01:bs=0.04:rh=0.04:bh=-0.03',
+  pastel: 'eq=contrast=0.88:saturation=0.78:brightness=0.06:gamma=1.04,colorbalance=rs=0.03:bs=0.02',
 }
 
 module.exports = {
-  GRADES, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, lookPassGraph, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
