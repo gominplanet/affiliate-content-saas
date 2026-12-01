@@ -23,7 +23,7 @@
 // so you come back to it after the shoot. Pro only when it opens; the team
 // first (labs-preview trybe_studio).
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, ArrowLeft, ArrowRight, Search, Wand2, AlertTriangle, Check } from 'lucide-react'
 import { getScoutStatus, requestTrybeApi } from '@/lib/extension-frame'
 import { scoutAtLeast, SCOUT_TRYBE_SUBMIT_MIN_VERSION } from '@/lib/scout-version'
@@ -43,9 +43,11 @@ const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'brand', label: 'Brand' }, { id: 'product', label: 'Product' }, { id: 'rules', label: 'Rules' }, { id: 'scripts', label: 'Scripts' }, { id: 'make', label: 'Make' },
 ]
 
-export default function TrybeStudio({ canRead }: {
+export default function TrybeStudio({ canRead, start = null }: {
   /** SCOUT can read TRYBE (the brands you work with, a brand's page). */
   canRead: boolean
+  /** Opened from a sample due (This week): its brand and product picked for you. */
+  start?: { brandId: string; brand: string; product: string; n: number } | null
 }) {
   const [brands, setBrands] = useState<MyBrand[] | null>(null)
   const [brandsError, setBrandsError] = useState<string | null>(null)
@@ -100,16 +102,26 @@ export default function TrybeStudio({ canRead }: {
   }, [])
 
   // The product picked opens its video set (one per brand and product), new or kept.
-  const pickProduct = async (product: string) => {
-    if (!brand || !product.trim()) return
+  const pickProduct = async (product: string, forBrand: { id: string; name: string } | null = brand) => {
+    if (!forBrand || !product.trim()) return
     setOpening(product); setProjectErr(null)
     try {
-      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'project', brandId: brand.id, brandName: brand.name, product: product.trim() }), signal: AbortSignal.timeout(30_000) })
+      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'project', brandId: forBrand.id, brandName: forBrand.name, product: product.trim() }), signal: AbortSignal.timeout(30_000) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       setProject(j.project as BuilderProject)
     } catch (e) { setProjectErr(e instanceof Error ? e.message : 'No answer') } finally { setOpening(null) }
   }
+
+  // FROM A SAMPLE DUE (This week; Seb, 2026-12-01): its brand and product
+  // picked, so the next thing on screen is how you are making the videos.
+  const started = useRef(0)
+  useEffect(() => {
+    if (!start || started.current === start.n) return
+    started.current = start.n
+    const b = { id: start.brandId, name: start.brand }
+    void pickBrand(b).then(() => pickProduct(start.product, b))
+  }, [start]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (brands ?? []).filter((b) => !q.trim() || b.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)), [brands, q])
   const reached: Record<Step, boolean> = { brand: true, product: !!brand, rules: !!project, scripts: !!project, make: !!project }

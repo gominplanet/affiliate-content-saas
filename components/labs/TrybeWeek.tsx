@@ -22,6 +22,7 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats, byBrandName, withSubmissions, judgeBrands, readTopVideos, type MyBrand, type Submission } from '@/lib/trybe-mybrands'
 import { buildPlanner, readMonthlyEarnings, type MonthMoney, type PlannerProduct } from '@/lib/trybe-planner'
 import { brandPageUrl, readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
+import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
 import type { VideoPlan } from '@/lib/trybe-playbook'
 import type { Pooled } from '@/lib/trybe-changes'
 import { ProductAmazon } from '@/components/labs/TrybeFinderControls'
@@ -38,7 +39,7 @@ const TARGET_KEY = 'mvp.trybe.week.target'
  *  submitted is green. Always shown with the stage's words too. */
 const STAGE_COLOR: Record<Stage, string> = { on_the_way: 'var(--text-soft)', to_film: '#EA580C', to_submit: PURPLE, done: GREEN }
 
-type Row = Omit<Sample, 'has_ideas'> & { ideas: SavedPlan; ideas_at: string | null }
+type Row = Omit<Sample, 'has_ideas'> & { ideas: SavedPlan; ideas_at: string | null; due_at?: string | null; due_estimated?: boolean | null; delivered_at?: string | null; trybe_status?: string | null; trybe_fulfilled?: boolean | null }
 
 async function call(body?: Record<string, unknown>) {
   const r = await fetch('/api/labs/trybe/samples', body
@@ -53,9 +54,17 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const DAY = 86_400_000
 const ago = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / DAY)) : 0)
 
-export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false }: {
+const sampleKeyOf = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
+
+export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false, onMake, onUpload, onAsk }: {
   /** TRYBE MVP Free (lib/trybe-free): the planner PDF is shown as Pro. */
   free?: boolean
+  /** A sample due: make its videos in the Video Builder (brand and product picked). */
+  onMake?: (s: { brandId: string | null; brand: string; product: string }) => void
+  /** A sample due: upload the finished video to TRYBE. */
+  onUpload?: () => void
+  /** A sample due: open the chat with the brand, a note asking for more time written in. */
+  onAsk?: (s: { brandId: string | null; brand: string; note: string }) => void
   /** Brands MVP knows the creator works with or asked (accepted first). */
   knownBrands: Array<{ id: string; name: string }>
   /** SCOUT can read TRYBE (brand stats, briefs, best videos). */
@@ -164,6 +173,13 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
   // Declined or cancelled ones are left out. Said in a line, never silently.
   const [synced, setSynced] = useState<{ text: string; ok: boolean } | null>(null)
   const syncTried = useRef(false)
+  // SAMPLE DEADLINES AND THE SAMPLE SCORE (lib/trybe-sample-deadlines; Seb,
+  // 2026-12-01): read from the same answer, kept on each sample and as the
+  // score, so the menu, Today and the phone can say what is due.
+  const [deadlines, setDeadlines] = useState<SampleDeadline[] | null>(null)
+  const [score, setScore] = useState<SampleScore | null>(null)
+  const [dueNote, setDueNote] = useState<string | null>(null)
+  const [fieldNames, setFieldNames] = useState<string[]>([])
   useEffect(() => {
     if (!canRead || !rows || joined === null || syncTried.current) return
     syncTried.current = true
@@ -178,6 +194,9 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       }
       const key = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
       const have = new Map((rows || []).map((x) => [key(x.brand_name, x.product), x]))
+      const dl = readSampleDeadlines(r.json).map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
+      const sc = sampleScoreOf(r.json, dl)
+      setDeadlines(dl); setScore(sc); setFieldNames(sampleFieldNames(r.json))
       let added = 0, ticked = 0, dropped = 0
       for (const q of readSampleRequests(r.json)) {
         const stage = sampleStage(q.status)
@@ -210,6 +229,14 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       }
       const said = [added ? `${added} added` : '', ticked ? `${ticked} ticked Received (TRYBE says delivered)` : '', dropped ? `${dropped} taken off (TRYBE says cancelled or declined)` : ''].filter(Boolean)
       if (said.length) setSynced({ ok: true, text: `From your TRYBE sample requests: ${said.join(', ')}.` })
+      // The deadlines kept on each sample, and the score, for the alerts.
+      const items = dl.filter((d) => d.brand && (d.dueAt || d.deliveredAt)).map((d) => ({ brandName: d.brand, brandId: d.brandId, product: d.product, dueAt: d.dueAt, dueEstimated: !d.dueFromTrybe, deliveredAt: d.deliveredAt, status: d.status, fulfilled: d.fulfilled }))
+      if (items.length) {
+        const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'due', items }), signal: AbortSignal.timeout(30_000) }).catch(() => null)
+        const d = res ? await res.json().catch(() => ({})) : {}
+        if (!res || !res.ok) setDueNote(d.needsSql ? 'Deadlines show here, but MVP cannot keep them for the menu and Today until migration 481 is run.' : `MVP read the deadlines but could not keep them${d.error ? `: ${d.error}` : ''}. They still show here.`)
+      }
+      if (sc) await fetch('/api/labs/trybe/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'samples', score: sc.score, fulfilled: sc.fulfilled, total: sc.total, from: sc.from }), signal: AbortSignal.timeout(20_000) }).catch(() => null)
     })()
   }, [canRead, rows, joined])
 
@@ -571,8 +598,60 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
     </div>
   )
 
+  // NEEDS ATTENTION: each sample still to submit with a due date, soonest
+  // first; read from TRYBE this visit, else as MVP kept it last time. One you
+  // ticked Submitted on MVP is done.
+  const submittedKeys = new Set(rows.filter((r) => r.submitted_at).map((r) => sampleKeyOf(r.brand_name, r.product)))
+  const dueList = (deadlines
+    ? deadlines.filter((d) => d.brand && d.dueAt && d.fulfilled !== true && sampleStage(d.status) !== 'no').map((d) => ({ brand: d.brand as string, brandId: d.brandId, product: d.product, dueAt: d.dueAt as string, fromTrybe: d.dueFromTrybe }))
+    : rows.filter((r) => r.due_at && r.trybe_fulfilled !== true).map((r) => ({ brand: r.brand_name, brandId: r.brand_id ?? null, product: r.product, dueAt: r.due_at as string, fromTrybe: r.due_estimated !== true })))
+    .filter((x) => !submittedKeys.has(sampleKeyOf(x.brand, x.product)) && (dueState(x.dueAt)?.days ?? -999) >= -OVERDUE_KEEP_DAYS)
+    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
+  const dueColor = (dueAt: string) => { const st = dueState(dueAt)?.state; return st === 'late' ? '#DC2626' : st === 'today' || st === 'soon' ? AMBER : 'var(--text-3)' }
+
   return (
     <div className="space-y-4">
+      {/* 0. YOUR SAMPLE SCORE AND WHAT IS DUE (Seb, 2026-12-01). */}
+      {(score || dueList.length > 0 || dueNote) && (
+        <div className={card} style={cardStyle} aria-label="Your sample score and what is due">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {score && (
+              <div className="flex items-center gap-3">
+                <span className="w-14 h-14 rounded-full grid place-items-center text-[20px] font-extrabold tabular-nums" style={{ border: `4px solid ${score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626'}`, color: score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626' }}>{score.score}</span>
+                <div>
+                  <p className="text-[15px] font-bold">{score.from === 'trybe' ? 'Your sample score on TRYBE' : 'Your sample score, as MVP counts it'}</p>
+                  <p className="text-[12.5px]" style={soft}>{score.fulfilled != null && score.total != null ? `${score.fulfilled} of ${score.total} ${score.from === 'trybe' ? 'samples fulfilled' : 'delivered samples have a video'}` : 'From TRYBE'}. Videos sent on time keep it up.</p>
+                </div>
+              </div>
+            )}
+            <p className="text-[15px] font-semibold">{dueList.length ? `${dueList.length} sample video${dueList.length === 1 ? '' : 's'} to submit` : 'Nothing due right now'}</p>
+          </div>
+          {dueList.length > 0 && (
+            <ul className="mt-3 grid gap-2">
+              {dueList.slice(0, 8).map((x) => (
+                <li key={`${x.brand}|${x.product}`} className="rounded-xl border px-3 py-2.5" style={{ borderColor: dueState(x.dueAt)?.state === 'later' ? 'var(--border)' : dueColor(x.dueAt) }}>
+                  <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-[14rem]">
+                      <p className="text-[13.5px] font-semibold">{x.product} <span className="font-normal" style={soft}>· {x.brand}</span></p>
+                      <p className="text-[12.5px] font-semibold" style={{ color: dueColor(x.dueAt) }}>{dueWords(x.dueAt, x.fromTrybe)}{x.fromTrybe ? '' : ' (14 days from delivery; TRYBE did not send the date)'}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {onMake && <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className={btn} style={{ background: PURPLE, color: '#fff' }}>Make the videos</button>}
+                      {onUpload && <button onClick={onUpload} className={btn} style={{ border: '1px solid var(--border)' }}>Upload to TRYBE</button>}
+                      {onAsk && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, x.dueAt) })} className={btn} style={{ border: '1px solid var(--border)' }}>Ask the brand for more time</button>}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {dueList.length > 8 && <p className="text-[12px] mt-2" style={soft}>And {dueList.length - 8} more, below with their samples.</p>}
+          {dueList.length > 0 && <p className="text-[12px] mt-2" style={soft}>TRYBE&rsquo;s own &ldquo;Need more time to submit&rdquo; is under Report an issue on the sample in the TRYBE app: MVP cannot send that one for you.</p>}
+          {dueNote && <p className="text-[12px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {dueNote}</p>}
+          {isAdmin && fieldNames.length > 0 && <p className="text-[11px] mt-2 break-words" style={soft}>For the MVP team, the fields TRYBE sent with a sample: {fieldNames.join(', ')}</p>}
+        </div>
+      )}
+
       {/* 1. WHERE YOUR SAMPLES STAND: one sentence, then the four stages in order. */}
       <div>
         <p className="text-[14px] font-semibold">{weekSummary(counts)}</p>

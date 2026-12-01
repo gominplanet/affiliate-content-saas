@@ -17,21 +17,23 @@ import {
   reportTrybeInvites, invitesSnapshot, TRYBE_INVITES_EVENT, TRYBE_INVITES_CHECK_KEY, TRYBE_INVITES_CHECK_MS, TRYBE_INBOX_ON_KEY, type InvitesSnapshot,
 } from '@/lib/trybe-alerts'
 
-export function useTrybeInvites(enabled: boolean, pathname: string): number {
+export function useTrybeInvites(enabled: boolean, pathname: string): { invites: number; due: number } {
   const [invites, setInvites] = useState(0)
+  // Sample videos due soon, from the same read (lib/trybe-sample-deadlines).
+  const [due, setDue] = useState(0)
   // Read at each check, so moving between pages never stops a read halfway.
   const where = useRef(pathname)
   where.current = pathname
 
   useEffect(() => {
-    if (!enabled) { setInvites(0); return }
+    if (!enabled) { setInvites(0); setDue(0); return }
     let cancelled = false
     const load = async () => {
       try {
         const r = await fetch('/api/labs/trybe/alerts', { signal: AbortSignal.timeout(20_000) })
         if (!r.ok || cancelled) return
         const d = await r.json()
-        if (!cancelled) setInvites(Number(d?.invites) || 0)
+        if (!cancelled) { setInvites(Number(d?.invites) || 0); setDue(Number(d?.samplesDue) || 0) }
       } catch { /* transient: the interval tries again */ }
     }
     void load()
@@ -68,5 +70,5 @@ export function useTrybeInvites(enabled: boolean, pathname: string): number {
     return () => { clearTimeout(first); clearInterval(t) }
   }, [enabled])
 
-  return invites
+  return { invites, due }
 }

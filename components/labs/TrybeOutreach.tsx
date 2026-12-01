@@ -708,7 +708,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // The unread count MVP last saved, the one the sidebar shows (navUnread).
   const savedUnread = useTrybeAlerts(!preview, '/trybe')
   const [inboxError, setInboxError] = useState<string | null>(null)
-  const [openChat, setOpenChat] = useState<{ id: string; n: number } | null>(null)
+  const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null>(null)
+  // A sample due, opened in the Video Builder with its brand and product (This week).
+  const [studioStart, setStudioStart] = useState<{ brandId: string; brand: string; product: string; n: number } | null>(null)
   const [editingCore, setEditingCore] = useState(false)
   const [sentFilter, setSentFilter] = useState<'all' | 'replied' | 'waiting' | 'accepted' | 'pending' | 'declined'>('all')
   // SEARCH A BRAND IN SENT (Seb, 2026-10-29: "filter and do searches to
@@ -2864,7 +2866,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
-      {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} />}
+      {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} start={studioStart} />}
       {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}
 
       {tab === 'filmed' && !lockedTab && (
@@ -3716,6 +3718,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Accepted brands first, for the brand box (Seb, 2026-10-13); a brand
         // that declined is no brand to send a sample from.
         <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free}
+          onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
+          onUpload={() => setTab('upload')}
+          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }}
           knownBrands={[...sentRows.filter(r => r.rq?.state === 'accepted'), ...sentRows.filter(r => r.rq?.state !== 'accepted' && r.rq?.state !== 'declined')].map(r => ({ id: r.b.brand_id, name: r.b.name }))} />
       )}
 

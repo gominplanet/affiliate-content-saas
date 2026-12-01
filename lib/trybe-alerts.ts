@@ -110,11 +110,16 @@ export function invitesSnapshot(invites: Array<{ name: string }>): InvitesSnapsh
 
 /** The TRYBE menu item's badge: unread chats as a number, invites in words,
  *  both when both. Null when there is neither. Pure. */
-export function trybeBadge(unread: number, invites: number): number | string | null {
+export function trybeBadge(unread: number, invites: number, due = 0): number | string | null {
   const inv = invites > 0 ? `${invites} invite${invites === 1 ? '' : 's'}` : ''
-  if (unread > 0 && inv) return `${unread} + ${inv}`
-  if (inv) return inv
-  return unread > 0 ? unread : null
+  // Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines; Seb, 2026-12-01).
+  const dueW = due > 0 ? `${due} due` : ''
+  if (!dueW) {
+    if (unread > 0 && inv) return `${unread} + ${inv}`
+    if (inv) return inv
+    return unread > 0 ? unread : null
+  }
+  return [unread > 0 ? String(unread) : '', inv, dueW].filter(Boolean).join(' + ')
 }
 
 let lastInvites: { key: string; at: number } | null = null

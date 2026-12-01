@@ -10,6 +10,7 @@
 // list therefore means "every source was read and nothing needs you", and the
 // card says which sources it could not check when that is not true.
 
+import { needsAlert, dueWords } from '@/lib/trybe-sample-deadlines'
 import { getDeadChannels, AUTO_SKIP_PREFIX, AUTO_FAILED_PREFIX, RESOLVED_PREFIX } from '@/lib/channel-health'
 import { HELD_FOR_PAID_PROMOTION } from '@/lib/launch-batch'
 import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
@@ -25,7 +26,7 @@ export type TodayKind =
   | 'reconnect' | 'liftoff_blocked' | 'liftoff_held' | 'liftoff_launch' | 'liftoff_amazon'
   | 'failed_posts' | 'held_posts' | 'encore' | 'pin_comments' | 'failed_comments'
   | 'cc_matches' | 'price_alerts' | 'ended_deals' | 'refresh_due' | 'trybe_replies'
-  | 'cc_upload' | 'trybe_new' | 'trybe_invites'
+  | 'cc_upload' | 'trybe_new' | 'trybe_invites' | 'trybe_samples_due'
 
 export type TodayItem = {
   kind: TodayKind
@@ -56,6 +57,8 @@ const RANK: Record<TodayKind, number> = {
   trybe_replies: 74,
   // A brand that asked first is the warmest lead there is (Seb, 2026-11-30).
   trybe_invites: 75,
+  // A sample video due soon costs the sample score if it slips (Seb, 2026-12-01).
+  trybe_samples_due: 77,
   // New brands are the easiest to get into: worth a look the day they land.
   trybe_new: 62,
   encore: 70,
@@ -239,6 +242,22 @@ export async function gatherToday(sb: Sb, ownerId: string, tier: unknown, now: D
       items.push(item('trybe_invites', 'money', n, `${plural(n, 'brand invited you', 'brands invited you')} on TRYBE`,
         `${names.length ? `${whoWrote(names)}. ` : ''}Checked ${checkedAgo(at, now.getTime())}. See MVP's read of each and what they said, then answer on TRYBE.`,
         '/trybe', 'See the invites'))
+    }),
+
+    // SAMPLE VIDEOS DUE (lib/trybe-sample-deadlines; Seb, 2026-12-01): the
+    // samples still to submit that are due within 3 days, or a little late,
+    // with TRYBE's due date (or "about" when worked out from the delivery).
+    // Before migration 481 there is simply no item.
+    (canUsePreview('trybe_outreach', tier) || trybeAccess(tier) === 'free') && read('TRYBE samples due', async () => {
+      const r = await sb.from('trybe_samples').select('brand_name, product, due_at, due_estimated, trybe_fulfilled').eq('user_id', ownerId).not('due_at', 'is', null).is('submitted_at', null).limit(300)
+      if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) return; throw new Error(r.error.message) }
+      const list = ((r.data || []) as Array<{ brand_name: string; product: string; due_at: string; due_estimated: boolean | null; trybe_fulfilled: boolean | null }>)
+        .filter((x) => needsAlert(x.due_at, x.trybe_fulfilled === true, now.getTime())).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))
+      if (!list.length) return
+      const first = list[0]
+      items.push(item('trybe_samples_due', 'money', list.length, `${plural(list.length, 'sample video due', 'sample videos due')} on TRYBE`,
+        `${dueWords(first.due_at, first.due_estimated !== true, now.getTime())} for ${first.brand_name} ${first.product}${list.length > 1 ? `, and ${list.length - 1} more` : ''}. Make the video, upload it, or ask the brand for a few more days.`,
+        '/trybe?tab=week', 'See what is due'))
     }),
 
     // NEW BRANDS ON TRYBE (Huntr's "Today's Hunt", Seb 2026-10-14): new on

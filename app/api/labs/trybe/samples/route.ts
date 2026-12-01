@@ -24,6 +24,11 @@ const missingWords = (tier: string | null | undefined) => tier === 'admin' ? 'Sa
 const missing = (m: string) => /relation .*trybe_samples.* does not exist|schema cache|could not find the table/i.test(m)
 const FIELDS = { received: 'received_at', filmed: 'filmed_at', submitted: 'submitted_at' } as const
 const COLS = 'id, brand_id, brand_name, product, videos_planned, requested_at, received_at, filmed_at, submitted_at, ideas, ideas_at, created_at'
+/** With TRYBE's dates (migration 481), read when they are there. */
+const DUE_COLS = `${COLS}, due_at, due_estimated, delivered_at, trybe_status, trybe_fulfilled`
+const DUE_SQL = 'Sample deadlines need migration 481 in Supabase first.'
+const dueMissing = (m: string) => /due_at|due_estimated|delivered_at|trybe_status|trybe_fulfilled/.test(m) && /does not exist|schema cache|could not find/i.test(m)
+const sampleKey = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
 
 async function gate() {
   const supabase = await createServerClient()
@@ -42,9 +47,16 @@ const fail = (m: string, tier?: string | null) => NextResponse.json({ error: mis
 export async function GET() {
   const g = await gate()
   if ('error' in g) return g.error
-  const { data, error } = await g.admin.from('trybe_samples').select(COLS).eq('user_id', g.ownerId).order('created_at', { ascending: false }).limit(500)
-  if (error) return fail(error.message, g.tier)
-  return NextResponse.json({ ok: true, samples: data || [] })
+  const read = (cols: string) => g.admin.from('trybe_samples').select(cols).eq('user_id', g.ownerId).order('created_at', { ascending: false }).limit(500)
+  const first = await read(DUE_COLS)
+  // Before migration 481 the list still shows, without the deadlines.
+  if (first.error && dueMissing(first.error.message)) {
+    const { data, error } = await read(COLS)
+    if (error) return fail(error.message, g.tier)
+    return NextResponse.json({ ok: true, samples: data || [], dueNeedsSql: true })
+  }
+  if (first.error) return fail(first.error.message, g.tier)
+  return NextResponse.json({ ok: true, samples: first.data || [] })
 }
 
 export async function POST(request: Request) {
@@ -56,6 +68,28 @@ export async function POST(request: Request) {
   const now = new Date().toISOString()
   const text = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '')
   const id = text(body.id, 60)
+
+  // SAMPLE DEADLINES (lib/trybe-sample-deadlines; Seb, 2026-12-01): TRYBE's
+  // delivered and due dates on each sample, from the creator's own sample
+  // requests read through SCOUT, matched to the list by brand and product.
+  if (action === 'due') {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 200) as Array<Record<string, unknown>>
+    const { data: rows, error } = await admin.from('trybe_samples').select('id, brand_name, product').eq('user_id', ownerId).limit(500)
+    if (error) return fail(error.message, g.tier)
+    const byKey = new Map(((rows || []) as Array<{ id: string; brand_name: string; product: string }>).map((r) => [sampleKey(r.brand_name, r.product), r.id]))
+    const date = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null)
+    let updated = 0
+    for (const it of items) {
+      if (!it || typeof it !== 'object') continue
+      const rowId = byKey.get(sampleKey(text(it.brandName, 120), text(it.product, 160)))
+      if (!rowId) continue
+      const patch = { due_at: date(it.dueAt), due_estimated: it.dueEstimated === true, delivered_at: date(it.deliveredAt), trybe_status: text(it.status, 40) || null, trybe_fulfilled: typeof it.fulfilled === 'boolean' ? it.fulfilled : null, updated_at: now }
+      const { error: upErr } = await admin.from('trybe_samples').update(patch).eq('user_id', ownerId).eq('id', rowId)
+      if (upErr) return NextResponse.json({ error: dueMissing(upErr.message) ? DUE_SQL : upErr.message, needsSql: dueMissing(upErr.message) }, { status: dueMissing(upErr.message) ? 503 : 500 })
+      updated++
+    }
+    return NextResponse.json({ ok: true, updated, of: items.length })
+  }
 
   if (action === 'add') {
     const brandName = text(body.brandName, 120)

@@ -223,7 +223,7 @@ const errWords = (r: { error?: string; status?: number }) =>
 export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpened, onConvos, directory = [], free = false, canSuggest = false }: {
   scoutVersion: string | null; allowed: boolean
   /** A conversation the page asked to open (Sent's "Open chat"). */
-  openRequest?: { id: string; n: number } | null
+  openRequest?: { id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null
   /** Told once the requested conversation is open, so it is not opened again
    *  on the next visit to the Inbox tab. */
   onOpened?: () => void
@@ -361,8 +361,22 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
   const handled = useRef(0)
   useEffect(() => {
     if (!openRequest || !convos || handled.current === openRequest.n) return
-    const c = convos.find(x => x.id === openRequest.id)
-    if (c) { handled.current = openRequest.n; void open(c); onOpened?.() }
+    // By the chat, or by the brand (This week's "Ask the brand for more time").
+    const want = openRequest.brand
+    const c = openRequest.id ? convos.find(x => x.id === openRequest.id)
+      : want ? (convos.find(x => !!want.id && brandIdFromChat(x.raw) === want.id) ?? convos.find(x => matchBrand(x.name, [{ id: want.id || '', name: want.name }], []) != null) ?? null) : null
+    if (c) {
+      handled.current = openRequest.n
+      const draft = openRequest.draft
+      void open(c).then(() => { if (draft) setReply(draft) })
+      onOpened?.()
+    } else if (want) {
+      // Not among the chats read: said, and the note kept for TRYBE.
+      handled.current = openRequest.n
+      if (openRequest.draft) { try { void navigator.clipboard?.writeText(openRequest.draft) } catch { /* no clipboard */ } }
+      setListNote(`No chat with ${want.name} among your latest chats on TRYBE.${openRequest.draft ? ' The note asking for more time is copied: paste it when you write to them.' : ''}`)
+      onOpened?.()
+    }
   }, [openRequest, convos]) // eslint-disable-line react-hooks/exhaustive-deps
   // THE THREAD SCROLLS, NOT THE PAGE (Seb, 2026-10-07: "the window always
   // kind of jumps up. And then comes back down"). scrollIntoView moved every

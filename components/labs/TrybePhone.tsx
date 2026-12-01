@@ -27,6 +27,7 @@ import type { ModularScripts } from '@/lib/studio-scripts'
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
+import { dueWords } from '@/lib/trybe-sample-deadlines'
 
 const ACCENT = 'var(--accent)'
 const AMBER = '#B45309'
@@ -54,7 +55,7 @@ async function post(url: string, body: Record<string, unknown>, ms = 30_000) {
   return { ok: r.ok, status: r.status, d: d as Record<string, unknown> }
 }
 
-interface Alerts { unread: number | null; names: string[]; checkedAt: string | null; invites: number | null; inviteNames: string[]; invitesCheckedAt: string | null; invitesError?: string; error?: string }
+interface Alerts { unread: number | null; names: string[]; checkedAt: string | null; invites: number | null; inviteNames: string[]; invitesCheckedAt: string | null; invitesError?: string; error?: string; samplesDue?: number | null; dueNames?: string[]; nextDueAt?: string | null; nextDueEstimated?: boolean; dueError?: string; sampleScore?: { score: number; fulfilled: number | null; total: number | null; from: 'trybe' | 'mvp'; checkedAt: string | null } | null }
 interface PhoneSet { id: string; brandId: string; brandName: string | null; product: string; videoType: 'talking' | 'voiceover'; scripts: ModularScripts | null; updatedAt: string }
 interface WaitingTake { id: string; at: string; name: string; state: 'cutting' | 'done' | 'failed'; missing: string[]; parts: Array<{ label: string; kind: string; url?: string }> }
 interface TopRow { id: string; today: number | null; runNow: number; move: number | null }
@@ -113,6 +114,16 @@ function Waiting() {
         <ul className="mt-1">
           {row(<Bell size={18} />, 'Brand invites', a.invites, a.inviteNames || [], a.invitesCheckedAt, a.invitesError)}
           {row(<MessageCircle size={18} />, 'Unread chats', a.unread, a.names || [], a.checkedAt, a.error)}
+          {/* SAMPLE VIDEOS DUE (lib/trybe-sample-deadlines; Seb, 2026-12-01). */}
+          <li className="flex gap-3 py-2.5 border-t" style={{ borderColor: 'var(--border)' }}>
+            <span className="mt-0.5 shrink-0" style={{ color: ACCENT }}><Clapperboard size={18} /></span>
+            <div className="min-w-0">
+              <p className="text-[16px] font-semibold">Sample videos due: {a.samplesDue == null ? <span style={soft}>not read yet</span> : a.samplesDue === 0 ? 'none soon' : a.samplesDue}</p>
+              {a.samplesDue ? <p className="text-[14px]" style={{ color: AMBER }}>{dueWords(a.nextDueAt ?? null, !a.nextDueEstimated)}{a.dueNames?.[0] ? ` for ${a.dueNames[0]}` : ''}{a.samplesDue > 1 ? `, and ${a.samplesDue - 1} more` : ''}</p> : null}
+              <p className="text-[13px]" style={soft}>{a.dueError || (a.samplesDue == null ? 'Open This week on TRYBE on your computer once and MVP keeps each sample\u2019s due date.' : 'Due within 3 days, from your TRYBE sample requests. Send a recording above, or upload on your computer.')}</p>
+              {a.sampleScore && <p className="text-[13px] mt-0.5" style={soft}>{a.sampleScore.from === 'trybe' ? 'Your sample score on TRYBE' : 'Your sample score, as MVP counts it'}: <b style={{ color: 'var(--text)' }}>{a.sampleScore.score}</b>{a.sampleScore.fulfilled != null && a.sampleScore.total != null ? ` (${a.sampleScore.fulfilled} of ${a.sampleScore.total})` : ''}{a.sampleScore.checkedAt ? `, read ${agoWords(a.sampleScore.checkedAt)}` : ''}.</p>}
+            </div>
+          </li>
         </ul>
       )}
       <p className="text-[13px] mt-2" style={soft}>Answering them happens on your computer, where SCOUT opens each chat on TRYBE.</p>

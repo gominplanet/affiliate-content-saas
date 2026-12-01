@@ -660,7 +660,7 @@ export default function DashboardShellV2({
         // 2026-10-08: "unlock TRYBE for pro users and drop it inside of FIND
         // PRODUCTS").
         // The Amazon plan sees it too, as a preview: Find brands to browse.
-        { href: '/trybe', icon: <Handshake size={15} />, label: 'TRYBE', gate: trybeAcc !== 'none', badge: trybeBadge(trybeUnread, trybeInvites) ?? (trybeAcc === 'preview' ? 'Preview' : trybeAcc === 'free' ? 'Free' : 'New') },
+        { href: '/trybe', icon: <Handshake size={15} />, label: 'TRYBE', gate: trybeAcc !== 'none', badge: trybeBadge(trybeUnread, trybeInvites.invites, trybeInvites.due) ?? (trybeAcc === 'preview' ? 'Preview' : trybeAcc === 'free' ? 'Free' : 'New') },
       ],
     },
     {

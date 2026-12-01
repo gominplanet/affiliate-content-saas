@@ -73,7 +73,7 @@ async function main() {
   const RT = read('app/api/labs/trybe/alerts/route.ts')
   check('the route saves invites on their own and reads them apart, so the chat count never waits on migration 480', /if \(body\.kind === 'invites'\)/.test(RT) && /invites_count: Math\.min\(9999, Math\.round\(k\)\)/.test(RT) && /const inv = await g\.admin\.from\('trybe_outreach_settings'\)\.select\('invites_count, invites_names, invites_checked_at'\)/.test(RT) && /migration 480/.test(RT))
   const SH = read('components/layout/DashboardShellV2.tsx')
-  check('the TRYBE menu item shows them, for TRYBE MVP Free and TRYBE MVP Plus too', /useTrybeInvites\(trybeAcc === 'full' \|\| trybeAcc === 'free' \|\| trybeAcc === 'paid', pathname\)/.test(SH) && /badge: trybeBadge\(trybeUnread, trybeInvites\) \?\?/.test(SH))
+  check('the TRYBE menu item shows them, for TRYBE MVP Free and TRYBE MVP Plus too', /useTrybeInvites\(trybeAcc === 'full' \|\| trybeAcc === 'free' \|\| trybeAcc === 'paid', pathname\)/.test(SH) && /badge: trybeBadge\(trybeUnread, trybeInvites\.invites, trybeInvites\.due\) \?\?/.test(SH))
   const HK = read('components/layout/useTrybeInvites.ts')
   check('the dashboard reads TRYBE’s list itself at most every six hours, never on the TRYBE page, and moving pages never stops it', /TRYBE_INVITES_CHECK_MS/.test(HK) && /where\.current\.startsWith\('\/trybe'\)/.test(HK) && /\}, \[enabled\]\)/.test(HK) && /readInvitePages\(requestTrybeApi\)/.test(HK))
   const TD = read('lib/today-list.ts')

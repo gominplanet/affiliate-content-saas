@@ -15,6 +15,7 @@
 // zero, and the inbox count never waits on the invites columns.
 
 import { NextResponse } from 'next/server'
+import { needsAlert } from '@/lib/trybe-sample-deadlines'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
@@ -52,9 +53,25 @@ export async function GET() {
   const inv = await g.admin.from('trybe_outreach_settings').select('invites_count, invites_names, invites_checked_at').eq('user_id', g.ownerId).maybeSingle()
   const invitesCheckedAt = inv.error ? null : ((inv.data?.invites_checked_at as string | null) ?? null)
   const invites = inv.error ? null : freshUnread({ unread: inv.data?.invites_count ?? null, checkedAt: invitesCheckedAt })
+  // SAMPLE VIDEOS DUE (lib/trybe-sample-deadlines; Seb, 2026-12-01): the
+  // samples still to submit that are due within 3 days or a little late, and
+  // the latest sample score. Before migration 481 there are none to say.
+  let due: { samplesDue: number | null; dueNames: string[]; nextDueAt: string | null; nextDueEstimated: boolean; dueError?: string } = { samplesDue: null, dueNames: [], nextDueAt: null, nextDueEstimated: false }
+  {
+    const r = await g.admin.from('trybe_samples').select('brand_name, product, due_at, due_estimated, submitted_at, trybe_fulfilled').eq('user_id', g.ownerId).not('due_at', 'is', null).is('submitted_at', null).limit(300)
+    if (r.error) due = { ...due, dueError: /due_at|schema cache|does not exist/i.test(r.error.message) ? 'Sample deadlines need migration 481 in Supabase first.' : r.error.message }
+    else {
+      const list = ((r.data || []) as Array<{ brand_name: string; product: string; due_at: string; due_estimated: boolean | null; trybe_fulfilled: boolean | null }>)
+        .filter((x) => needsAlert(x.due_at, x.trybe_fulfilled === true)).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))
+      due = { samplesDue: list.length, dueNames: list.slice(0, 6).map((x) => `${x.brand_name} ${x.product}`.slice(0, 90)), nextDueAt: list[0]?.due_at ?? null, nextDueEstimated: list[0]?.due_estimated === true }
+    }
+  }
+  const sc = await g.admin.from('trybe_outreach_settings').select('sample_score, sample_fulfilled, sample_total, sample_score_from, sample_checked_at').eq('user_id', g.ownerId).maybeSingle()
+  const sampleScore = !sc.error && typeof sc.data?.sample_score === 'number' ? { score: sc.data.sample_score as number, fulfilled: (sc.data.sample_fulfilled as number | null) ?? null, total: (sc.data.sample_total as number | null) ?? null, from: sc.data.sample_score_from === 'trybe' ? 'trybe' : 'mvp', checkedAt: (sc.data.sample_checked_at as string | null) ?? null } : null
   return NextResponse.json({
     unread, names: unread ? (data?.inbox_unread_names || []) : [], checkedAt,
     invites, inviteNames: invites ? (inv.data?.invites_names || []) : [], invitesCheckedAt,
+    ...due, sampleScore,
     ...(inv.error ? { invitesError: missing(inv.error.message) ? 'TRYBE invite alerts need migration 480 in Supabase first.' : inv.error.message } : {}),
   })
 }
@@ -63,6 +80,18 @@ export async function POST(request: Request) {
   const g = await gate()
   if ('error' in g) return g.error
   const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  // THE SAMPLE SCORE, as last read on TRYBE through SCOUT (lib/trybe-sample-deadlines).
+  if (body.kind === 'samples') {
+    const score = Number(body.score)
+    if (!Number.isFinite(score) || score < 0 || score > 100) return NextResponse.json({ error: 'score must be 0 to 100' }, { status: 400 })
+    const whole = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(99999, Math.round(Number(v))) : null)
+    const at = new Date().toISOString()
+    const { error } = await g.admin.from('trybe_outreach_settings').upsert({
+      user_id: g.ownerId, sample_score: Math.round(score), sample_fulfilled: whole(body.fulfilled), sample_total: whole(body.total), sample_score_from: body.from === 'trybe' ? 'trybe' : 'mvp', sample_checked_at: at,
+    }, { onConflict: 'user_id' })
+    if (error) return NextResponse.json({ error: missing(error.message) ? 'The sample score needs migration 481 in Supabase first.' : error.message }, { status: 500 })
+    return NextResponse.json({ ok: true, checkedAt: at })
+  }
   if (body.kind === 'invites') {
     const k = Number(body.invites)
     if (!Number.isFinite(k) || k < 0) return NextResponse.json({ error: 'invites must be a number' }, { status: 400 })
