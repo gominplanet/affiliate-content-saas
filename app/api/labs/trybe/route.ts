@@ -4023,7 +4023,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       const read = parseTemplates((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), rows)
       if (!read) return NextResponse.json({ error: 'MVP read the Top 100 but could not make out any templates. Try again.' }, { status: 502 })
       const now = new Date().toISOString()
-      await admin.from('trybe_directory_meta').upsert({ key: 'top100_templates', value: read, updated_at: now })
+      // The script writers read the kept copy, so a save that did not land is
+      // a failure on screen, not "N winning templates".
+      const { error: keepError } = await admin.from('trybe_directory_meta').upsert({ key: 'top100_templates', value: read, updated_at: now })
+      if (keepError) return NextResponse.json({ error: `MVP worked out ${read.templates.length} templates but could not keep them: ${keepError.message.slice(0, 160)}` }, { status: 500 })
       // One copy a day, to see what changes.
       await admin.from('trybe_directory_meta').upsert({ key: `top100_templates:${now.slice(0, 10)}`, value: read, updated_at: now })
       return NextResponse.json({ ok: true, scripts: read.scripts, templates: read.templates.length, names: read.templates.map((t) => t.name) })
