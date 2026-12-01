@@ -106,6 +106,28 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   const gone = useRef(false)
   useEffect(() => () => { gone.current = true }, [])
 
+  // RECORDINGS SENT FROM A PHONE (lib/voice-split phoneTakes; Seb, 2026-12-01:
+  // TRYBE on a phone is a companion). Cut on MVP's server while away from the
+  // computer, kept 7 days, offered here until put in the columns or set aside.
+  type PhoneTake = { id: string; at: string; name: string; words: string; missing: string[]; state: 'cutting' | 'done' | 'failed'; parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }> }
+  const [phoneTakes, setPhoneTakes] = useState<PhoneTake[] | null>(null)
+  const [phoneErr, setPhoneErr] = useState<string | null>(null)
+  useEffect(() => {
+    if (!projectId) return
+    let live = true
+    fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'takes', projectId }), signal: AbortSignal.timeout(20_000) })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!live) return; if (r.ok) setPhoneTakes(Array.isArray(d.takes) ? d.takes : []); else setPhoneErr(d.error || `MVP answered ${r.status}`) })
+      .catch((e) => { if (live) setPhoneErr(e instanceof Error ? e.message : 'no answer') })
+    return () => { live = false }
+  }, [projectId])
+  async function takePhone(t: PhoneTake, put: boolean) {
+    if (put) fillParts(t.parts, t.name, `phone-${t.id}`)
+    setPhoneTakes((xs) => (xs || []).filter((x) => x.id !== t.id))
+    const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'take_used', projectId, take: t.id }), signal: AbortSignal.timeout(20_000) }).catch(() => null)
+    if (put) toast.success(`${t.parts.filter((p) => p.url).length} parts from your phone are in their columns.`)
+    if (!r || !r.ok) toast.error('MVP could not mark that recording as used, so it may be offered again next time.')
+  }
+
   /** The parts, in their columns, each already in MVP. */
   function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string) {
     const add: Record<Part, Clip[]> = { hook: [], body: [], cta: [], broll: [] }
@@ -284,6 +306,24 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
 
   return (
     <div className="space-y-3">
+      {phoneErr && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> MVP could not check for recordings sent from your phone: {phoneErr}</p>}
+      {(phoneTakes ?? []).map((t) => {
+        const cut = t.parts.filter((p) => p.url && (p.kind === 'hook' || p.kind === 'body' || p.kind === 'cta'))
+        return (
+          <div key={t.id} className="rounded-2xl border-2 p-3 flex flex-wrap items-center gap-3" style={{ borderColor: ACCENT, background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+            <div className="flex-1 min-w-[16rem]">
+              <p className="text-[14px] font-bold">From your phone: {t.name}</p>
+              <p className="text-[12.5px]" style={soft}>
+                Sent {new Date(t.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.{' '}
+                {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
+                {t.state !== 'cutting' && t.missing.length ? ` Not heard: ${t.missing.join(', ')}.` : ''}
+              </p>
+            </div>
+            {t.state === 'done' && cut.length > 0 && <button onClick={() => void takePhone(t, true)} className={btn} style={{ background: ACCENT, color: '#fff' }}><Check size={14} /> Put them in the columns</button>}
+            {t.state !== 'cutting' && <button onClick={() => void takePhone(t, false)} className="text-[12.5px] font-semibold underline" style={soft}>Set aside</button>}
+          </div>
+        )
+      })}
       {/* ONE FILE, EVERY PART (lib/voice-split): a voiceover recording, or a long talking take (Seb, 2026-11-28). */}
       <div className="rounded-2xl border p-3 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex-1 min-w-[16rem]">

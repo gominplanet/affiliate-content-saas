@@ -316,9 +316,27 @@ export interface CutJob {
   /** words: the part's own words on its own clock (lib/heard-words), so its clip is not written down again. */
   parts: Array<{ label: string; kind: SplitKind; heard: string; start: number; end: number; words?: HeardWord[]; url?: string; seconds?: number; bytes?: number }>
   missing: string[]; words: string; error?: string
+  /** Sent from a phone (Seb, 2026-12-01: TRYBE on a phone is a companion):
+   *  its parts wait for the computer's mixer until used. */
+  phone?: boolean
+  /** The recording's file name, as the creator knows it. */
+  name?: string
+  /** Put in the mixer's columns, or set aside, on the computer. */
+  used?: boolean
 }
 /** A cut not posted back in this long was lost (the server restarted). */
 export const CUT_STALE_MS = 45 * 60_000
+/** A phone recording's parts wait this long for the computer (the storage
+ *  sweep keeps them as long: app/api/cron/purge-shorts-sources). */
+export const PHONE_TAKE_KEEP_MS = 7 * 86_400_000
+
+/** The phone recordings still waiting for the computer, newest first: not
+ *  used, not failed, not older than the keep. Pure. */
+export function phoneTakes<T extends { job: CutJob }>(jobs: T[], now = Date.now()): T[] {
+  return jobs
+    .filter(({ job }) => !!job && job.phone === true && !job.used && job.state !== 'failed' && Number.isFinite(Date.parse(job.at)) && now - Date.parse(job.at) <= PHONE_TAKE_KEEP_MS)
+    .sort((a, b) => Date.parse(b.job.at) - Date.parse(a.job.at))
+}
 
 /** The video server's answer put on the parts: each with its file, or the
  *  cut failed with why. Pure. */

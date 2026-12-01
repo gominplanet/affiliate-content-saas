@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { deleteVideoAsset } from '@/services/cloudinary'
 import { storagePathFromPublicUrl } from '@/lib/storage-url'
+import { phoneTakes, PHONE_TAKE_KEEP_MS, type CutJob } from '@/lib/voice-split'
 
 /** The uploaded files of a review editor take (lib/review-edit-server Src:
  *  the first file and any joined after it), as storage paths. */
@@ -122,6 +123,23 @@ export async function GET(request: Request) {
     for (const r of (edits || []) as { user_id: string; review_src: EditTake; broll_src: EditTake }[]) {
       for (const path of [...editTakePaths(r.review_src), ...editTakePaths(r.broll_src)]) {
         if (path.split('/')[0] === r.user_id) excluded.add(path)
+      }
+    }
+  } catch { editTakesKnown = false }
+
+  // A PHONE'S RECORDINGS WAITING FOR THE COMPUTER (lib/voice-split
+  // phoneTakes; Seb, 2026-12-01): their cut parts (source-edit-*) are kept 7
+  // days, until the mixer uses them. When they cannot be read, no take is swept.
+  try {
+    const since = new Date(Date.now() - PHONE_TAKE_KEEP_MS).toISOString()
+    // trybe_directory_meta is newer than the generated database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: cuts, error: cutErr } = await (sb as any).from('trybe_directory_meta').select('value').like('key', 'studiocut:%').gte('updated_at', since).limit(5000)
+    if (cutErr) throw cutErr
+    for (const { job } of phoneTakes(((cuts || []) as Array<{ value: CutJob }>).map((x) => ({ job: x.value })))) {
+      for (const p of job.parts || []) {
+        const path = storagePathFromPublicUrl(p.url, BUCKET)
+        if (path && path.split('/')[0] === job.userId) excluded.add(path)
       }
     }
   } catch { editTakesKnown = false }

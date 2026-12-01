@@ -38,7 +38,7 @@ check('out of order, ending before starting, or empty words: written down as bef
 check('words that run past the clip (another file put in its place): written down as before', readHeard(b1, 0.6) === null && readHeard(b1, null)?.length === 3)
 
 const STUDIO = read('app/api/labs/trybe-studio/route.ts')
-check('both splits give each part its own words', (STUDIO.match(/words: wordsWithin\(words, f\.start, f\.end\)/g) || []).length === 2)
+check('both splits, and a phone recording\u2019s kept parts, give each part its own words', (STUDIO.match(/words: wordsWithin\(words, f\.start, f\.end\)/g) || []).length === 3)
 check('the talking take’s first answer is light: the words wait with the cut and come back when it is done', /parts: parts\.map\(\(p\) => \(\{ \.\.\.p, words: undefined \}\)\)/.test(STUDIO) && /const state: CutJob = \{[^\n]*parts,/.test(STUDIO))
 check('the cut keeps them on each part', /words\?: HeardWord\[\]; url\?: string/.test(read('lib/voice-split.ts')) && /\{ \.\.\.p, url: String\(c\.url\)/.test(read('lib/voice-split.ts')))
 const MIX = read('components/labs/StudioMixer.tsx')

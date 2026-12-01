@@ -66,6 +66,7 @@ import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
 import TrybeNav, { pageLabelV3 } from '@/components/labs/TrybeNav'
+import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
 import TrybeBrandTable from '@/components/labs/TrybeBrandTable'
 import { morningWords, autoRunWords, type AutoRunRecord } from '@/lib/trybe-morning'
@@ -2633,7 +2634,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             </div>
             {(phone || !chrome) && (
               <p className="mt-3 text-[13px] font-semibold rounded-xl px-3 py-2" style={{ background: 'rgba(180,83,9,0.09)', color: AMBER }}>
-                {phone ? 'SCOUT works on a computer, in Google Chrome. Open MVP on your computer in Chrome to set it up; TRYBE on your phone works once it is.' : 'SCOUT is a Google Chrome extension. Open MVP in Chrome on this computer to set it up.'}
+                {/* Said as it is (Seb, 2026-12-01): SCOUT never runs on a phone, so this page's
+                    buttons never work here, set up on the computer or not. */}
+                {phone
+                  ? <>SCOUT works in Google Chrome on a computer, and phones cannot add it, so finding brands, sending requests, replies and uploads to TRYBE happen there. On this phone, the phone page shows what is waiting, the scripts to film, and takes your recordings. <button onClick={() => { try { sessionStorage.removeItem(TRYBE_FULL_PAGE_KEY) } catch { /* storage blocked */ } window.location.reload() }} className="underline">Open the phone page</button></>
+                  : 'SCOUT is a Google Chrome extension. Open MVP in Chrome on this computer to set it up.'}
               </p>
             )}
             <ol className="mt-4 grid gap-3 sm:grid-cols-2">

@@ -24,7 +24,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
-import { splitVoice, splitWords, needsMeaning, pickSplit, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { splitVoice, splitWords, needsMeaning, pickSplit, phoneTakes, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
 import { wordsWithin } from '@/lib/heard-words'
 import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
@@ -139,6 +139,10 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
   // recording is deleted once cut; what was not heard is named.
   if (action === 'split_voice' || action === 'split_video') {
     const url = typeof body.url === 'string' ? body.url : ''
+    // FROM A PHONE (Seb, 2026-12-01): the parts are kept for the computer's
+    // mixer, named by the recording's file, and offered there until used.
+    const fromPhone = body.from === 'phone'
+    const takeName = typeof body.name === 'string' ? body.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120) : ''
     const own = ownPath(url, g.userId)
     if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That recording is not one of your uploads. Add it again.' }, { status: 400 })
     if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
@@ -170,7 +174,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
       if (!job) return NextResponse.json({ error: 'MVP\u2019s video server is not set up for background work.' }, { status: 503 })
       // Each part's own words ride with it, so its clip is never written down again (lib/heard-words).
       const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end) }))
-      const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split) }
+      const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split), ...(fromPhone ? { phone: true, ...(takeName ? { name: takeName } : {}) } : {}) }
       const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: state, updated_at: now })
       if (kept.error) return NextResponse.json({ error: `MVP found the parts but could not keep track of the cut: ${kept.error.message}` }, { status: 500 })
       const sent = await videoServer<{ accepted?: boolean }>('/cut-video', { url, userId: g.userId, job, callbackUrl: `${appUrl()}/api/labs/trybe-studio/cut-callback`, cuts }, 60_000)
@@ -186,10 +190,45 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     // The one recording is not needed once cut.
     await db.storage.from(BUCKET).remove([own]).catch(() => null)
     const byId = new Map(cut.data.cuts.map((c) => [c.id, c]))
+    if (fromPhone) {
+      // Kept for the computer, the same way a talking take's cut is kept.
+      const jobId = crypto.randomUUID()
+      const kept: CutJob = {
+        userId: g.userId, projectId: project.id, state: 'done', at: now, own: '', missing: split.missing, words: splitWords(split), phone: true, ...(takeName ? { name: takeName } : {}),
+        parts: split.found.map((f) => { const c = byId.get(f.label); return { label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(c ? { url: c.url, seconds: c.seconds, bytes: c.bytes } : {}) } }),
+      }
+      const keep = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: kept, updated_at: now })
+      if (keep.error) return NextResponse.json({ error: `MVP cut your recording but could not keep the parts for your computer: ${keep.error.message}. Send it again.` }, { status: 500 })
+    }
     return NextResponse.json({
       words: splitWords(split), how: split.how, missing: split.missing,
       parts: split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(byId.get(f.label) ? { url: byId.get(f.label)!.url, seconds: byId.get(f.label)!.seconds, bytes: byId.get(f.label)!.bytes } : {}) })).filter((p) => 'url' in p),
     })
+  }
+
+  // A PHONE'S RECORDINGS, WAITING FOR THE COMPUTER (lib/voice-split
+  // phoneTakes): each recording sent from the phone for this set, cut on MVP's
+  // server, its parts kept 7 days until the mixer puts them in its columns.
+  if (action === 'takes') {
+    const { data, error } = await db.from('trybe_directory_meta').select('key, value').like('key', 'studiocut:%')
+      .eq('value->>projectId', project.id).eq('value->>userId', g.userId).order('updated_at', { ascending: false }).limit(20)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const jobs = ((data || []) as Array<{ key: string; value: CutJob }>).map((r) => ({ id: r.key.slice('studiocut:'.length), job: r.value }))
+    return NextResponse.json({ takes: phoneTakes(jobs).map(({ id, job }) => ({
+      id, at: job.at, name: job.name || 'A recording from your phone', words: job.words, missing: job.missing,
+      state: job.state === 'cutting' && Date.now() - Date.parse(job.at) > CUT_STALE_MS ? 'failed' : job.state,
+      parts: job.parts.map((p) => ({ label: p.label, kind: p.kind, url: p.url, seconds: p.seconds, bytes: p.bytes, words: p.words })),
+    })) })
+  }
+  if (action === 'take_used') {
+    const jobId = typeof body.take === 'string' && /^[0-9a-f-]{36}$/i.test(body.take) ? body.take : ''
+    if (!jobId) return NextResponse.json({ error: 'Which recording?' }, { status: 400 })
+    const { data: hit } = await db.from('trybe_directory_meta').select('value').eq('key', `studiocut:${jobId}`).maybeSingle()
+    const was = (hit?.value ?? null) as CutJob | null
+    if (!was || was.userId !== g.userId || was.projectId !== project.id) return NextResponse.json({ error: 'That recording is not yours or is gone.' }, { status: 404 })
+    const { error } = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: { ...was, used: true }, updated_at: now })
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ok: true })
   }
 
   // HOW THE CUT IS GOING (split_video): cutting, done with each part's file,
@@ -488,7 +527,16 @@ export async function POST(req: Request) {
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks') return projectAction(action, body, g, db)
+  // THE PHONE'S LIST OF VIDEO SETS (Seb, 2026-12-01: TRYBE on a phone is a
+  // companion): every set made on the computer, newest first, opened on the
+  // phone to film from and to send a recording to, with no SCOUT needed.
+  if (action === 'projects') {
+    const { data, error } = await db.from('studio_projects').select(PROJECT_COLS).eq('user_id', g.userId).order('updated_at', { ascending: false }).limit(30)
+    if (error) return NextResponse.json({ error: projectMissing(error.message) ? PROJECT_SQL : error.message, needsSql: projectMissing(error.message) }, { status: projectMissing(error.message) ? 503 : 500 })
+    return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
+  }
+
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

@@ -97,7 +97,7 @@ const BENEFITS: { icon: React.ReactNode; title: string; desc: string }[] = [
 ]
 
 const STEPS = [
-  { n: '01', t: 'Sign up free', d: 'Create your MVP account with no plan and no card, then connect your own TRYBE account through the free SCOUT Chrome extension.' },
+  { n: '01', t: 'Sign up free', d: 'Create your MVP account with no plan and no card, then connect your own TRYBE account through SCOUT, MVP\u2019s free extension for Google Chrome on a computer.' },
   { n: '02', t: 'Find and ask', d: `Pick the brands that pay and send your request in your own words, with your intro video attached, up to ${FREE_DAILY_SENDS} a day.` },
   { n: '03', t: 'Film and get paid', d: 'Upload your finished videos to TRYBE from MVP, keep every conversation in one inbox, and track your approvals and earnings.' },
 ]
@@ -136,6 +136,9 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
   const tour = showPlan ? `${TOUR}-full` : TOUR
   const FAQ: Array<{ q: string; a: string }> = [
     { q: 'Is TRYBE part of MVP?', a: 'No. TRYBE is its own marketplace for brand deals. MVP works with your own TRYBE account through the free SCOUT Chrome extension, and adds everything on this page on top.' },
+    // SAID BEFORE THEY PAY (Seb, 2026-12-01: "because scout cannot be run on
+    // chrome for phone im not sure how viable trybe is with mvp on mobile").
+    { q: 'Does it work on my phone?', a: `Partly. MVP reaches your TRYBE through SCOUT, a free extension for Google Chrome on a computer, and phones cannot add browser extensions. So finding brands, sending requests, replies and uploads to TRYBE happen on your computer. On your phone, MVP shows what is waiting, the Top 100 and the winning templates, and with ${TRYBE_PLAN_NAME} the scripts to film and takes your recordings for the Video Builder.` },
     { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. No card, and it stays free.` },
     ...(showPlan ? [
       { q: `What does ${TRYBE_PLAN_NAME} add?`, a: `${TRYBE_PLAN_INCLUDES.join('. ')}.` },
@@ -343,7 +346,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               </div>
             ))}
           </div>
-          <p className="text-center mt-8 text-[14px]" style={{ color: C.faint }}>Works with your own TRYBE account through the free SCOUT Chrome extension. TRYBE is a separate service.</p>
+          <p className="text-center mt-8 text-[14px]" style={{ color: C.faint }}>Works with your own TRYBE account through SCOUT, the free extension for Google Chrome on a computer. TRYBE is a separate service.</p>
         </div>
       </section>
 

@@ -335,7 +335,7 @@ export default function SignupForm() {
         <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] text-center mt-1">
           {invited
             ? 'No credit card needed to join a team'
-            : trybeFree ? 'No credit card needed for TRYBE MVP Free'
+            : trybeFree ? 'No credit card needed for TRYBE MVP Free. Sending requests and replies needs Google Chrome on a computer.'
             : annual ? 'Secure checkout by Stripe · Cancel anytime' : 'Secure checkout by Stripe · $0 today · Cancel anytime'}
         </p>
       </form>
