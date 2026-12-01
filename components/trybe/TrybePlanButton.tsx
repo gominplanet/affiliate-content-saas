@@ -30,7 +30,7 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
     <div className={compact ? 'inline-flex flex-col gap-1.5' : 'flex flex-col gap-2'}>
       <div className="inline-flex rounded-full p-1 self-start" style={{ border: '1px solid rgba(0,0,0,0.12)' }} role="group" aria-label="Pay monthly or yearly">
         {(['month', 'year'] as const).map((iv) => (
-          <button key={iv} type="button" onClick={() => setPeriod(iv)} aria-pressed={period === iv} className="rounded-full px-3 py-1 text-[12.5px] font-semibold"
+          <button key={iv} type="button" onClick={() => setPeriod(iv)} aria-pressed={period === iv} className="rounded-full px-3.5 py-2 min-h-[40px] text-[13.5px] font-semibold"
             style={period === iv ? { background: accent, color: '#fff' } : { color: 'inherit' }}>
             {iv === 'month' ? `$${TRYBE_PLAN_PRICE.month} a month` : `$${TRYBE_PLAN_PRICE.year} a year`}
           </button>

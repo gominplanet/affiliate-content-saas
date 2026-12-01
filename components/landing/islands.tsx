@@ -392,6 +392,28 @@ function FAQItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
 export function StickyBottomBar() {
   const [visible, setVisible] = useState(false)
   const [dismissed, setDismissed] = useState(false)
+  // ON A PHONE THE BAR SAT ON THE TOUR'S PLAY BUTTON (Seb, 2026-12-01: "make
+  // sure that we're able to see the video properly"): it steps aside while a
+  // video on the page is on screen or playing, and comes back after.
+  const [videoOnScreen, setVideoOnScreen] = useState(false)
+  const [videoPlaying, setVideoPlaying] = useState(false)
+  useEffect(() => {
+    const shown = new Set<Element>()
+    let io: IntersectionObserver | null = null
+    try {
+      io = new IntersectionObserver((entries) => {
+        for (const e of entries) { if (e.isIntersecting && e.intersectionRatio >= 0.2) shown.add(e.target); else shown.delete(e.target) }
+        setVideoOnScreen(shown.size > 0)
+      }, { threshold: [0, 0.2, 0.5] })
+      document.querySelectorAll('video').forEach((v) => io?.observe(v))
+    } catch { /* no IntersectionObserver: the bar behaves as before */ }
+    const onPlay = (e: Event) => { if (e.target instanceof HTMLVideoElement) setVideoPlaying(true) }
+    const onStop = () => setVideoPlaying(Array.from(document.querySelectorAll('video')).some((v) => !v.paused && !v.ended))
+    document.addEventListener('play', onPlay, true)
+    document.addEventListener('pause', onStop, true)
+    document.addEventListener('ended', onStop, true)
+    return () => { io?.disconnect(); document.removeEventListener('play', onPlay, true); document.removeEventListener('pause', onStop, true); document.removeEventListener('ended', onStop, true) }
+  }, [])
 
   useEffect(() => {
     // Hide on first paint if user dismissed in this session.
@@ -418,7 +440,7 @@ export function StickyBottomBar() {
     <div
       className="fixed bottom-0 left-0 right-0 z-30 transition-transform duration-300 pointer-events-none"
       style={{
-        transform: visible ? 'translateY(0)' : 'translateY(100%)',
+        transform: visible && !videoOnScreen && !videoPlaying ? 'translateY(0)' : 'translateY(100%)',
       }}
     >
       <div

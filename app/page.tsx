@@ -455,7 +455,7 @@ function TrybeFreeBand() {
           </div>
           {/* The tour (scripts/trybe-tour): click to play, nothing loads until then. */}
           <figure aria-label="A tour of TRYBE on MVP" className="m-0">
-            <div className="mx-auto max-w-[320px] sm:max-w-none rounded-[24px] overflow-hidden" style={{ border: '1px solid rgba(0,128,128,0.25)', boxShadow: '0 28px 56px -26px rgba(0,80,80,0.45)', background: 'var(--surface)' }}>
+            <div className="mx-auto max-w-[380px] sm:max-w-none rounded-[24px] overflow-hidden" style={{ border: '1px solid rgba(0,128,128,0.25)', boxShadow: '0 28px 56px -26px rgba(0,80,80,0.45)', background: 'var(--surface)' }}>
               <video className="hidden sm:block w-full h-auto" controls playsInline preload="none" poster={`${tour}-wide.jpg`} width={1920} height={1080} aria-label="A tour of TRYBE on MVP">
                 <source src={`${tour}-wide.mp4`} type="video/mp4" />
               </video>
