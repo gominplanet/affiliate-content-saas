@@ -8,7 +8,7 @@
 // the do's and don'ts MVP wrote from all of it, which you can change. Where
 // the sources disagree, a question for you, never a quiet choice.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, AlertTriangle, Link2, FileUp, Type, MessageCircle, RefreshCw, X, Pencil, Check, ShieldCheck, HelpCircle } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandCard } from '@/lib/trybe-brand-page'
@@ -124,11 +124,13 @@ function SheetEdit({ s, onSave, saving }: { s: StudioSheet; onSave: (s: StudioSh
   )
 }
 
-export default function TrybeStudioRules({ brand, canRead, onSheet }: {
+export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
   brand: { id: string; name: string }
   /** SCOUT can read the brand's page on TRYBE. */
   canRead: boolean
   onSheet?: (s: StudioSheet | null) => void
+  /** How many sources MVP can read, and whether it is reading or writing now. */
+  onState?: (s: { readable: number; working: boolean }) => void
 }) {
   const [v, setV] = useState<RulesView | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -139,8 +141,12 @@ export default function TrybeStudioRules({ brand, canRead, onSheet }: {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
   const [answers, setAnswers] = useState<Record<number, string>>({})
+  const [chatNote, setChatNote] = useState<string | null>(null)
+  const [auto, setAuto] = useState(false)
+  /** The latest read, for the automatic steps that follow one another. */
+  const latest = useRef<RulesView | null>(null)
 
-  const take = useCallback((x: RulesView) => { setV(x); onSheet?.(x.sheet) }, [onSheet])
+  const take = useCallback((x: RulesView) => { latest.current = x; setV(x); onSheet?.(x.sheet) }, [onSheet])
   const run = useCallback(async (what: string, body: Record<string, unknown>, ms?: number) => {
     setBusy(what); setErr(null)
     try { take(await call({ brandId: brand.id, brandName: brand.name, ...body }, ms)); return true } catch (e) { setErr(e instanceof Error ? e.message : 'No answer'); return false } finally { setBusy(null) }
@@ -151,44 +157,68 @@ export default function TrybeStudioRules({ brand, canRead, onSheet }: {
   // want to automatically add it"). The chat with this brand found on TRYBE
   // through SCOUT, the brand's own messages taken from it, and MVP's server
   // reads every link in them. Without SCOUT, only what Messages already read.
-  const readChat = useCallback(async () => {
-    if (!canRead) { await run('chat', { action: 'chat' }); return }
+  const readChat = useCallback(async (quiet = false) => {
+    // Run on its own (quiet), a missing chat is a note, never a red error.
+    const fail = (t: string) => (quiet ? setChatNote(t) : setErr(t))
+    const send = async (body: Record<string, unknown>, ms?: number) => {
+      if (!quiet) return run('chat', body, ms)
+      setBusy('chat')
+      try { take(await call({ brandId: brand.id, brandName: brand.name, ...body }, ms)); return true } catch (e) { setChatNote(`What ${brand.name} sent in chat is not in yet: ${e instanceof Error ? e.message : 'no answer'}.`); return false } finally { setBusy(null) }
+    }
+    if (!canRead) { await send({ action: 'chat' }); return }
     setBusy('chat'); setErr(null)
     try {
       let chat: NonNullable<ReturnType<typeof readConversation>> | null = null
       let looked = 0
       for (let page = 1; page <= 3 && !chat; page++) {
         const r = await requestTrybeApi('GET', `/backend/api/channels?page=${page}&limit=100`)
-        if (!r.ok) { setErr(`MVP could not read your chats on TRYBE (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
+        if (!r.ok) { fail(`MVP could not read your chats on TRYBE (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
         const list = listOf(r.json).map(readConversation).filter((c): c is NonNullable<typeof c> => !!c)
         looked += list.length
         chat = findBrandChat(list, brand)
         if (list.length < 100) break
       }
-      if (!chat) { setErr(`MVP looked through your ${looked} latest chats on TRYBE and found none with ${brand.name}. When they write to you, press this again, or paste what they sent.`); return }
+      if (!chat) { fail(`MVP looked through your ${looked} latest chats on TRYBE and found none with ${brand.name}. When they write to you, press this again, or paste what they sent.`); return }
       // Whose each message is: your own ids from TRYBE's profile.
       const p = await requestTrybeApi('GET', '/backend/api/profile')
       const me = p.ok ? myIds(p.json) : []
       const msgs: NonNullable<ReturnType<typeof readMessage>>[] = []
       for (let page = 1; page <= 2; page++) {
         const r = await requestTrybeApi('GET', `/backend/api/channels/${encodeURIComponent(chat.id)}/messages?page=${page}&limit=50`)
-        if (!r.ok) { setErr(`MVP found your chat with ${brand.name} but could not read its messages (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
+        if (!r.ok) { fail(`MVP found your chat with ${brand.name} but could not read its messages (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
         const got = listOf(r.json).map((m) => readMessage(m, me)).filter((m): m is NonNullable<typeof m> => !!m)
         msgs.push(...got)
         if (got.length < 50) break
       }
       setBusy(null)
-      await run('chat', { action: 'chat', chat: { name: chat.name, messages: brandLines(msgs) } }, 240_000)
+      await send({ action: 'chat', chat: { name: chat.name, messages: brandLines(msgs) } }, 240_000)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'SCOUT did not answer.')
+      fail(e instanceof Error ? e.message : 'SCOUT did not answer.')
     } finally { setBusy((b) => (b === 'chat' ? null : b)) }
-  }, [brand, canRead, run])
+  }, [brand, canRead, run, take])
 
   // What MVP has, then TRYBE's brief read through SCOUT: sent only when it is
   // new or changed, so the brief document is not read again every visit.
+  // THE RULES, ALWAYS (Seb, 2026-12-01: "brand rules and briefs are important
+  // notes that users should always have"): then what the brand sent in chat,
+  // then the do's and don'ts written from all of it, with no button to press.
+  // Written again when something new was read since, unless you changed them.
   useEffect(() => {
     let gone = false
-    setV(null); setErr(null); setTrybeNote(null); setEditing(false)
+    setV(null); setErr(null); setTrybeNote(null); setChatNote(null); setEditing(false); latest.current = null
+    const readBrief = async (had: RulesView) => {
+      if (!canRead) { setTrybeNote('Allow SCOUT on TRYBE so MVP can read this brand\u2019s brief from its page.'); return }
+      const d = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(brand.id)}/details`).catch(() => null)
+      if (gone) return
+      if (!d?.ok) { setTrybeNote(`SCOUT could not read ${brand.name}\u2019s page on TRYBE${d?.error ? ` (${d.error})` : ''}, so its brief is not in yet.`); return }
+      const c = readBrandCard(d.json)
+      if (!c.brief && !c.briefUrl) { setTrybeNote(`${brand.name}\u2019s TRYBE page has no brief. Add what they sent you below.`); return }
+      const kept = had.sources.find((s) => s.id === 'trybe_brief')
+      const keptLink = had.sources.find((s) => s.id === 'brief_link')
+      const briefNew = !!c.brief && (!kept || kept.hash !== hashText(c.brief.trim()))
+      const linkNew = !!c.briefUrl && (!keptLink || keptLink.url !== c.briefUrl)
+      if (briefNew || linkNew) await run('trybe', { action: 'source', kind: 'trybe_brief', text: c.brief ?? '', ...(linkNew ? { briefUrl: c.briefUrl } : {}) }, 120_000)
+    }
     ;(async () => {
       let had: RulesView | null = null
       try {
@@ -198,20 +228,21 @@ export default function TrybeStudioRules({ brand, canRead, onSheet }: {
         had = j as RulesView
         if (!gone) take(had)
       } catch { if (!gone) setErr('The brand rules did not load. Check your connection.'); return }
-      if (!canRead) { if (!gone) setTrybeNote('Allow SCOUT on TRYBE so MVP can read this brand’s brief from its page.'); return }
-      const d = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(brand.id)}/details`).catch(() => null)
       if (gone) return
-      if (!d?.ok) { setTrybeNote(`SCOUT could not read ${brand.name}’s page on TRYBE${d?.error ? ` (${d.error})` : ''}, so its brief is not in yet.`); return }
-      const c = readBrandCard(d.json)
-      if (!c.brief && !c.briefUrl) { setTrybeNote(`${brand.name}’s TRYBE page has no brief. Add what they sent you below.`); return }
-      const kept = had?.sources.find((s) => s.id === 'trybe_brief')
-      const keptLink = had?.sources.find((s) => s.id === 'brief_link')
-      const briefNew = !!c.brief && (!kept || kept.hash !== hashText(c.brief.trim()))
-      const linkNew = !!c.briefUrl && (!keptLink || keptLink.url !== c.briefUrl)
-      if (briefNew || linkNew) await run('trybe', { action: 'source', kind: 'trybe_brief', text: c.brief ?? '', ...(linkNew ? { briefUrl: c.briefUrl } : {}) }, 120_000)
+      setAuto(true)
+      try {
+        await readBrief(had)
+        if (gone) return
+        if (!latest.current?.sources.some((s) => s.kind === 'chat')) await readChat(true)
+        if (gone) return
+        const now = latest.current
+        const readable = (now?.sources ?? []).filter((s) => s.words > 0)
+        const newer = !!now?.sheet && !now.editedAt && !!now.builtAt && readable.some((s) => Date.parse(s.readAt) > Date.parse(now.builtAt as string))
+        if (readable.length && (!now?.sheet || newer)) await run('build', { action: 'build' }, 200_000)
+      } finally { if (!gone) setAuto(false) }
     })()
     return () => { gone = true }
-  }, [brand.id, brand.name, canRead, run, take])
+  }, [brand.id, brand.name, canRead, run, take, readChat])
 
   async function addFile(f: File | null) {
     if (!f) return
@@ -226,6 +257,7 @@ export default function TrybeStudioRules({ brand, canRead, onSheet }: {
 
   const sheet = v?.sheet ?? null
   const readable = (v?.sources ?? []).filter((s) => s.words > 0).length
+  useEffect(() => { onState?.({ readable, working: auto || !!busy || (!v && !err) }) }, [readable, auto, busy, v, err, onState])
   return (
     <section className={card} style={cardStyle} aria-label={`${brand.name} rules`}>
       <div className="flex flex-wrap items-start gap-2 mb-3">
@@ -239,6 +271,9 @@ export default function TrybeStudioRules({ brand, canRead, onSheet }: {
       {err && <p className="text-[13px] inline-flex items-start gap-1.5 mb-2" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
       {trybeNote && <p className="text-[12.5px] inline-flex items-start gap-1.5 mb-2" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {trybeNote}</p>}
       {busy === 'trybe' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {brand.name}&rsquo;s brief from TRYBE...</p>}
+      {auto && busy === 'chat' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading what {brand.name} sent you in chat...</p>}
+      {auto && busy === 'build' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Writing {brand.name}&rsquo;s do&rsquo;s and don&rsquo;ts from everything it sent. Usually 20 to 60 seconds.</p>}
+      {chatNote && <p className="text-[12.5px] inline-flex items-start gap-1.5 mb-2" style={soft}><MessageCircle size={13} className="mt-0.5 shrink-0" /> {chatNote}</p>}
 
       {v && (
         <>

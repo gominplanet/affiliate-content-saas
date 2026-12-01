@@ -8,8 +8,11 @@
 // One path from a brand to videos sent to it on TRYBE:
 //   1 Brand     a brand you work with on TRYBE
 //   2 Product   which of its products the videos are for, then how: your own
-//               takes straight to Make, no MVP script needed (Seb,
-//               2026-12-01: "just upload their takes"), or MVP's scripts first
+//               takes, no MVP script needed (Seb, 2026-12-01: "just upload
+//               their takes"), Rules then Make; or MVP's scripts first. The
+//               rules are read on either path, on their own, the moment the
+//               product is picked ("brand rules and briefs are important notes
+//               that users should always have")
 //   3 Rules     everything the brand gave you, read into do's and don'ts
 //               (TrybeStudioRules)
 //   4 Scripts   modular hooks, bodies, CTAs and the B-roll to film, talking
@@ -59,6 +62,9 @@ export default function TrybeStudio({ canRead }: {
   const [q, setQ] = useState('')
   const [typing, setTyping] = useState<'talking' | 'voiceover' | null>(null)
   const [typeErr, setTypeErr] = useState<string | null>(null)
+  /** Your own takes: Rules leads to Make, with no Scripts between. */
+  const [ownPath, setOwnPath] = useState(false)
+  const [rulesState, setRulesState] = useState<{ readable: number; working: boolean }>({ readable: 0, working: true })
 
   // YOUR OWN TAKES: how they were filmed, saved on the set, then straight to Make.
   const ownTakes = async (videoType: 'talking' | 'voiceover') => {
@@ -69,7 +75,9 @@ export default function TrybeStudio({ canRead }: {
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.project) throw new Error(j.error || `MVP answered ${r.status}`)
       setProject(j.project as BuilderProject)
-      setStep('make')
+      // The brand's rules first, always: they are already being read.
+      setOwnPath(true)
+      setStep('rules')
     } catch (e) { setTypeErr(e instanceof Error ? e.message : 'No answer') } finally { setTyping(null) }
   }
 
@@ -86,7 +94,7 @@ export default function TrybeStudio({ canRead }: {
   }, [])
 
   const pickBrand = useCallback(async (b: { id: string; name: string }) => {
-    setBrand(b); setProject(null); setSheet(null); setPage(null); setTyped(''); setProjectErr(null); setStep('product')
+    setBrand(b); setProject(null); setSheet(null); setPage(null); setTyped(''); setProjectErr(null); setOwnPath(false); setStep('product')
     setPageLoading(true)
     try { setPage(await loadBrandPage(b.id)) } catch { setPage(null) } finally { setPageLoading(false) }
   }, [])
@@ -107,11 +115,16 @@ export default function TrybeStudio({ canRead }: {
   const reached: Record<Step, boolean> = { brand: true, product: !!brand, rules: !!project, scripts: !!project, make: !!project }
   const done: Record<Step, boolean> = { brand: !!brand, product: !!project, rules: !!sheet, scripts: !!project?.scripts, make: false }
   const idx = STEPS.findIndex((s) => s.id === step)
-  const next = STEPS[idx + 1]
-  const prev = STEPS[idx - 1]
+  // Your own takes skip Scripts: Rules leads to Make, and back.
+  const byId = (id: Step) => STEPS.find((x) => x.id === id)!
+  const next = ownPath && step === 'rules' ? byId('make') : STEPS[idx + 1]
+  const prev = ownPath && step === 'make' ? byId('rules') : STEPS[idx - 1]
   // This step's own job done: the rules read, the scripts written.
   const stepDone = step === 'rules' ? !!sheet : step === 'scripts' ? !!project?.scripts : true
-  const skipWords = step === 'scripts' ? 'Skip: I already filmed my videos' : step === 'rules' ? 'Skip the rules for now' : `Skip to ${next?.label ?? 'the next step'}`
+  // The rules are never skipped while MVP is still reading them; going on
+  // without them is offered only once it has finished, said for what it is.
+  const skipWords = step === 'scripts' ? 'Skip: I already filmed my videos' : step === 'rules' ? (rulesState.readable === 0 ? `Nothing from ${brand?.name ?? 'the brand'} to read yet: go on without rules` : 'Go on without the rules (videos are not checked)') : `Skip to ${next?.label ?? 'the next step'}`
+  const rulesBusy = step === 'rules' && !sheet && rulesState.working
 
   return (
     <div className="space-y-4">
@@ -198,7 +211,7 @@ export default function TrybeStudio({ canRead }: {
           <div className="grid gap-3 sm:grid-cols-2 mt-3">
             <div className="rounded-2xl border-2 p-4 flex flex-col gap-2" style={{ borderColor: ACCENT }}>
               <p className="text-[15px] font-bold">I filmed my own takes</p>
-              <p className="text-[13px]" style={soft}>Upload them, no script needed. MVP listens to each take, finds the hooks, bodies and endings, and makes every video from them.</p>
+              <p className="text-[13px]" style={soft}>Upload them, no script needed. MVP reads {brand.name}&rsquo;s brief and rules first, then listens to each take, finds the hooks, bodies and endings, and makes every video from them.</p>
               <div className="flex flex-wrap gap-2 mt-auto pt-1">
                 <button onClick={() => void ownTakes('talking')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>{typing === 'talking' && <Loader2 size={13} className="animate-spin" />} Me talking to camera</button>
                 <button onClick={() => void ownTakes('voiceover')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ border: `1px solid ${ACCENT}`, color: ACCENT }}>{typing === 'voiceover' && <Loader2 size={13} className="animate-spin" />} My voice over B-roll</button>
@@ -217,9 +230,9 @@ export default function TrybeStudio({ canRead }: {
       )}
 
       {/* The rules stay mounted once read, so moving between steps never reads them again. */}
-      {brand && project && <div hidden={step !== 'rules'}><TrybeStudioRules brand={brand} canRead={canRead} onSheet={setSheet} /></div>}
+      {brand && project && <div hidden={step !== 'rules'}><TrybeStudioRules brand={brand} canRead={canRead} onSheet={setSheet} onState={setRulesState} /></div>}
       {step === 'scripts' && brand && project && <TrybeStudioScripts brand={brand} project={project} hasRules={!!sheet} onProject={setProject} />}
-      {step === 'make' && brand && project && <TrybeStudioVideos brand={brand} brands={brands} brandsError={brandsError} canSend={canSend} hasRules={!!sheet} project={project} onProject={setProject} />}
+      {step === 'make' && brand && project && <TrybeStudioVideos brand={brand} brands={brands} brandsError={brandsError} canSend={canSend} hasRules={!!sheet} rulesWorking={rulesState.working} onRules={() => setStep('rules')} project={project} onProject={setProject} />}
 
       {step !== 'brand' && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -228,7 +241,8 @@ export default function TrybeStudio({ canRead }: {
               the scripts is first and then we click make"). Until this step's own job is done (the rules
               read, the scripts written), going on is a quiet skip, never a second main button beside it. */}
           {/* On the product step the two ways on are the choice card above, not a Next. */}
-          {next && reached[next.id] && step !== 'product' && (stepDone
+          {rulesBusy && <span className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> MVP is reading {brand?.name}&rsquo;s rules...</span>}
+          {next && reached[next.id] && step !== 'product' && !rulesBusy && (stepDone
             ? <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13.5px] font-semibold" style={{ background: ACCENT, color: '#fff' }}>Next: {next.label} <ArrowRight size={14} /></button>
             : <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1 text-[13px] font-semibold underline" style={{ color: 'var(--text-3)' }}>{skipWords} <ArrowRight size={13} /></button>)}
         </div>

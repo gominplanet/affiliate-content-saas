@@ -53,7 +53,7 @@ function Toggle({ on, onChange, label, says }: { on: boolean; onChange: (v: bool
   )
 }
 
-export default function TrybeStudioVideos({ brand, brands, brandsError, canSend, hasRules, project = null, onProject }: {
+export default function TrybeStudioVideos({ brand, brands, brandsError, canSend, hasRules, rulesWorking = false, onRules, project = null, onProject }: {
   brand: { id: string; name: string }
   /** The brands this creator works with on TRYBE (for the send's program and product). */
   brands: MyBrand[] | null
@@ -62,6 +62,10 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   canSend: boolean
   /** The brand's rules are read: finished videos are checked against them. */
   hasRules: boolean
+  /** MVP is still reading the brand's rules (they are read on their own). */
+  rulesWorking?: boolean
+  /** Open the Rules step. */
+  onRules?: () => void
   /** The Video Builder set (one brand and product): its options, music and videos. */
   project?: BuilderProject | null
   onProject?: (p: BuilderProject) => void
@@ -213,7 +217,17 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         </div>
         {aw && <span className="rounded-full px-3 py-1 text-[12px] font-bold" style={allowance?.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{aw}</span>}
       </div>
-      {!hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {brand.name}&rsquo;s rules are not read yet, so finished videos cannot be checked against them. Open the Rules step to read them.</p>}
+      {/* THE BRAND'S RULES, NEVER MISSED (Seb, 2026-12-01: "brand rules and briefs
+          are important notes that users should always have"). */}
+      {!hasRules && (
+        <div className="rounded-xl border-2 p-3 flex flex-wrap items-center gap-3" style={{ borderColor: AMBER, background: 'rgba(180,83,9,0.06)' }} role="status">
+          <p className="flex-1 min-w-[14rem] text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}>
+            {rulesWorking ? <Loader2 size={14} className="mt-0.5 shrink-0 animate-spin" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
+            <span>{rulesWorking ? `MVP is still reading ${brand.name}’s brief and rules. Videos made before it finishes are not checked against them.` : `${brand.name}’s rules are not read, so these videos cannot be checked against its brief.`}</span>
+          </p>
+          {onRules && <button type="button" onClick={onRules} className="rounded-xl px-3 py-2 text-[13px] font-semibold" style={{ border: `1px solid ${AMBER}`, color: AMBER }}>{rulesWorking ? 'See the rules' : 'Read the rules'}</button>}
+        </div>
+      )}
 
       {/* THE OPTIONS, ticked by the creator, on every video added below. */}
       <div>
