@@ -3102,7 +3102,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             </aside>
           )}
           <div className={`${card} min-w-0`} style={cardStyle}>
-            {/* Your ads, today vs yesterday (Oink's strip), over the brands. */}
+            {/* Your ads, this week vs last (Oink's strip), over the brands. */}
             {!preview && <TrybeAdsStrip canRead={canMyBrands} />}
             {layout && finderToolbar(true)}
             {!top100 && <FinderStanding statuses={filters.statuses ?? []} onStatuses={(st) => setFilters({ ...filters, statuses: st })} tally={live?.tally} />}

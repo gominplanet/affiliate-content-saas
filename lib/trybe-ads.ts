@@ -117,9 +117,11 @@ export function changePct(now: number | null, before: number | null): number | n
   return Math.round(((now - before) / before) * 1000) / 10
 }
 
-/** The comparisons the strip offers, and the TRYBE windows each one reads. */
+/** The comparisons the strip offers, and the TRYBE windows each one reads.
+ *  Only windows TRYBE gives (AD_PERIODS): it answers 400 to a day ('1d' and
+ *  '2d'), so "today vs yesterday" was never read, for anyone (Seb,
+ *  2026-12-01: "why would this notice happen?"). */
 export const COMPARES = [
-  { id: 'day', label: 'Today vs yesterday', now: '1d', longer: '2d' },
   { id: 'week', label: 'This week vs last', now: '7d', longer: '14d' },
 ] as const
 export type CompareId = typeof COMPARES[number]['id']

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import { pickScore, weighScore, readPriorities, DEFAULT_PRIORITIES, FACTORS, sliderOfWeight, weightOfSlider, SAMPLES_WAYS, type PickInput } from '../lib/trybe-pick'
 import { filterCheck, readFilters, statusOf, presetHidden, BRAND_STATUSES, FILTER_WORDS, type FilterRow } from '../lib/trybe-finder'
 import { parsePayTypes, payPassesAny, payPasses, PAY_TYPES } from '../lib/trybe-outreach'
-import { priorTotals, changePct, COMPARES, NO_TOTALS } from '../lib/trybe-ads'
+import { priorTotals, changePct, COMPARES, NO_TOTALS, AD_PERIODS } from '../lib/trybe-ads'
 import { readDailySearch } from '../lib/trybe-daily'
 
 const failures: string[] = []
@@ -55,10 +55,11 @@ check('yesterday is the last two days less today: counts subtract', y.earned ===
 check('the rates are worked back from the impressions', y.ctr === 3.9 && Math.abs((y.hookRate ?? 0) - 35.1) < 0.11 && Math.abs((y.avgWatchSec ?? 0) - 7.7) < 0.11, y)
 check('a number TRYBE did not send stays not known, never 0', priorTotals({ ...NO_TOTALS }, one).earned === null && priorTotals(two, one).liveAds === null)
 check('how much each moved, and nothing when there is nothing before', changePct(45.3, 35.1) === 29.1 && changePct(5, 0) === null && changePct(null, 3) === null)
-check('today vs yesterday and this week vs last', COMPARES.map((c) => `${c.now}/${c.longer}`).join() === '1d/2d,7d/14d')
+// TRYBE answers 400 to a one-day window (Seb, 2026-12-01), so only the week.
+check('this week vs last, only windows TRYBE gives', COMPARES.map((c) => `${c.now}/${c.longer}`).join() === '7d/14d' && COMPARES.every((c) => (AD_PERIODS as readonly string[]).includes(c.now) && (AD_PERIODS as readonly string[]).includes(c.longer)))
 const STRIP = read('components/labs/TrybeAdsStrip.tsx')
 check('read from your own TRYBE through SCOUT, each window once a visit', /requestTrybeApi\('GET', `\/backend\/api\/creator\/v2\/analytics\?period=\$\{period\}`\)/.test(STRIP) && /5 \* 60_000/.test(STRIP))
-check('a day TRYBE will not give, or gives as its week, is said and the week shown instead', /TRYBE would not give today on its own/.test(STRIP) && /TRYBE answered the same for one day as for seven/.test(STRIP) && /setCompare\('week'\)/.test(STRIP))
+check('no day is asked for, so no member sees a fallback warning; a week TRYBE will not give is said with its answer', !/'1d'|'2d'|Today vs yesterday|TRYBE would not give today/.test(STRIP) && /MVP could not read your ad results from TRYBE just now \(\$\{a\.why\}\)/.test(STRIP))
 check('rates worked back say about; a missing number says not read', /about /.test(STRIP) && /'not read'/.test(STRIP))
 check('over Find brands, for a creator SCOUT can read for', /<TrybeAdsStrip canRead=\{canMyBrands\} \/>/.test(read('components/labs/TrybeOutreach.tsx')))
 
@@ -86,4 +87,4 @@ const noDash = (src: string) => !/[\u2013\u2014]| - /.test(src.replace(/\/\/[^\n
 check('no dashes in what the creator reads', noDash(STRIP) && FACTORS.every((f) => !/[\u2013\u2014]/.test(f.says)) && BRAND_STATUSES.every((b) => !/[\u2013\u2014]/.test(b.says)))
 
 if (failures.length) { console.error(`oink gaps: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('oink gaps: sliders and the new factors, hidden categories, today vs yesterday, where each brand stands, and several pay kinds with no cap')
+console.log('oink gaps: sliders and the new factors, hidden categories, this week vs last, where each brand stands, and several pay kinds with no cap')
