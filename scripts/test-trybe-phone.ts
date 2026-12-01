@@ -57,7 +57,7 @@ check('what happens on the computer is said, and the full page is one tap away',
 const API = read('app/api/labs/trybe-studio/route.ts')
 check('the phone lists every video set', /if \(action === 'projects'\) \{/.test(API) && /\.from\('studio_projects'\)\.select\(PROJECT_COLS\)\.eq\('user_id', g\.userId\)\.order\('updated_at', \{ ascending: false \}\)/.test(API))
 check('a phone recording is kept, a talking take and a voiceover alike', /\.\.\.\(fromPhone \? \{ phone: true/.test(API) && /if \(fromPhone\) \{\s*\/\/ Kept for the computer/.test(API) && /could not keep the parts for your computer/.test(API))
-check('the computer reads them and sets them aside once used', /if \(action === 'takes'\) \{/.test(API) && /if \(action === 'take_used'\) \{/.test(API) && /action === 'takes' \|\| action === 'take_used'\) return projectAction/.test(API))
+check('the computer reads them and sets them aside once used', /if \(action === 'takes'\) \{/.test(API) && /if \(action === 'take_used'\) \{/.test(API) && /action === 'takes' \|\| action === 'take_used'[^)]*\) return projectAction/.test(API))
 const MIX = read('components/labs/StudioMixer.tsx')
 check('the mixer offers the phone’s recordings, into the columns or set aside', /action: 'takes', projectId/.test(MIX) && /Put them in the columns/.test(MIX) && /action: 'take_used', projectId, take: t\.id/.test(MIX) && /MVP could not check for recordings sent from your phone/.test(MIX))
 const PURGE = read('app/api/cron/purge-shorts-sources/route.ts')

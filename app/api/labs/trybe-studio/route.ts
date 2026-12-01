@@ -206,6 +206,16 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     })
   }
 
+  // HOW THE CREATOR FILMED (Seb, 2026-12-01: "just upload their takes"):
+  // set from the product step when they bring their own takes, with no
+  // MVP scripts, so the Make step takes talking takes or voice recordings.
+  if (action === 'video_type') {
+    const type: VideoType = body.videoType === 'voiceover' ? 'voiceover' : 'talking'
+    const { data, error } = await db.from('studio_projects').update({ video_type: type, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow) })
+  }
+
   // A PHONE'S RECORDINGS, WAITING FOR THE COMPUTER (lib/voice-split
   // phoneTakes): each recording sent from the phone for this set, cut on MVP's
   // server, its parts kept 7 days until the mixer puts them in its columns.
@@ -536,7 +546,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
   }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'video_type') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

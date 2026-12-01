@@ -72,7 +72,7 @@ function playerFacts(file: File): Promise<{ seconds: number | null; width: numbe
 
 const LETTER: Record<'hook' | 'body' | 'cta', string> = { hook: 'H', body: 'B', cta: 'C' }
 
-export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [] }: {
+export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [], hasScripts = true }: {
   brand: { id: string; name: string }
   /** The options ticked above, on every video. */
   settings: EditSettings
@@ -87,6 +87,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   voiceover?: boolean
   /** The set's planned videos, every hook and body checked (lib/shoot-sheet). */
   plan?: Mix[]
+  /** MVP wrote this set's scripts. Without them, the takes are the creator's own. */
+  hasScripts?: boolean
 }) {
   const [supabase] = useState(() => createBrowserClient())
   const [clips, setClips] = useState<Record<Part, Clip[]>>({ hook: [], body: [], cta: [], broll: [] })
@@ -141,36 +143,57 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     setClips((c) => ({ hook: byLine([...c.hook, ...add.hook]), body: byLine([...c.body, ...add.body]), cta: byLine([...c.cta, ...add.cta]), broll: c.broll }))
   }
 
+  // YOUR OWN TAKES, AS MANY AS YOU FILMED (Seb, 2026-12-01: "just upload
+  // their takes ... could MVP, without a script created by MVP, be able to
+  // understand those takes and create videos from the ground up?"). Each take
+  // is a whole video or one part; each is heard and sorted into hooks, bodies
+  // and CTAs by what is said (lib/voice-split: scripts, else part names said
+  // aloud, else meaning, else shape), one after another, each said on its own.
+  type Said = { tone: 'ok' | 'warn' | 'bad'; text: string }
   async function splitOne(list: FileList | null) {
-    const f = list?.[0]
-    if (!f || splitting) return
+    const files = Array.from(list ?? [])
+    if (!files.length || splitting) return
     setSplitSaid(null)
     if (!projectId) { setSplitSaid({ tone: 'bad', text: 'Pick the product first, so the parts belong to this set.' }); return }
-    if (voiceover && !f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) { setSplitSaid({ tone: 'bad', text: `${f.name} is not a sound or video file.` }); return }
-    if (!voiceover && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { setSplitSaid({ tone: 'bad', text: `${f.name} is not a video file.` }); return }
-    if (f.size > BULK_VIDEO_MAX_BYTES) { setSplitSaid({ tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }); return }
+    const said: Said[] = []
+    try {
+      for (let i = 0; i < files.length && !gone.current; i++) {
+        const f = files[i]
+        const many = files.length > 1
+        const r = await splitFile(f, many ? `${f.name} (${i + 1} of ${files.length}): ` : '')
+        said.push(many ? { ...r, text: `${f.name}: ${r.text}` } : r)
+        const tone: Said['tone'] = said.some((x) => x.tone === 'bad') ? (said.every((x) => x.tone === 'bad') ? 'bad' : 'warn') : said.some((x) => x.tone === 'warn') ? 'warn' : 'ok'
+        setSplitSaid({ tone, text: said.map((x) => x.text).join('\n') })
+      }
+    } finally { setSplitting(null) }
+  }
+
+  async function splitFile(f: File, tag: string): Promise<Said> {
+    if (voiceover && !f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a sound or video file.` }
+    if (!voiceover && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a video file.` }
+    if (f.size > BULK_VIDEO_MAX_BYTES) return { tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }
     if (!voiceover) {
       // Vertical 9:16 only, as every clip in the Video Builder.
       let facts = await readVideoFacts(f)
       if (!facts.width || !facts.height) { const pf = await playerFacts(f); facts = { ...facts, width: pf.width, height: pf.height } }
-      if (facts.width && facts.height && facts.width > facts.height) { setSplitSaid({ tone: 'bad', text: `${f.name} was filmed sideways. The Video Builder takes vertical 9:16 video only.` }); return }
+      if (facts.width && facts.height && facts.width > facts.height) return { tone: 'bad', text: `${f.name} was filmed sideways. The Video Builder takes vertical 9:16 video only.` }
     }
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { setSplitSaid({ tone: 'bad', text: 'Sign in again, then add the recording.' }); return }
+    if (!user) return { tone: 'bad', text: 'Sign in again, then add the recording.' }
     try {
-      setSplitting('Uploading your recording')
-      const u = await uploadTake(supabase, user.id, f, (sent) => setSplitting(`Uploading your recording (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
-      setSplitting('MVP is listening and finding each hook, body and CTA. Usually under a minute.')
+      setSplitting(`${tag}Uploading`)
+      const u = await uploadTake(supabase, user.id, f, (sent) => setSplitting(`${tag}Uploading (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
+      setSplitting(`${tag}MVP is listening and finding each hook, body and CTA. Usually under a minute.`)
       const ask = (b: Record<string, unknown>, ms: number) => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
       const r = await ask({ action: voiceover ? 'split_voice' : 'split_video', url: u.url }, 290_000)
       type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
       const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[] }
-      if (!r.ok || !d.parts) { setSplitSaid({ tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }); return }
+      if (!r.ok || !d.parts) return { tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }
       let parts: SplitPartOut[] = d.parts
       if (!voiceover && d.job) {
         // CUT IN THE BACKGROUND (ingest-service /cut-video): asked how it goes every few seconds.
         const n = d.parts.length
-        setSplitting(`${d.words || `Found ${n} parts.`} The video server is cutting ${n === 1 ? 'it' : `all ${n}`} now: a long video takes a few minutes. Keep this tab open.`)
+        setSplitting(`${tag}${d.words || `Found ${n} parts.`} The video server is cutting ${n === 1 ? 'it' : `all ${n}`} now: a long video takes a few minutes. Keep this tab open.`)
         let done: { state?: string; error?: string; parts?: SplitPartOut[] } = {}
         for (let i = 0; i < 360 && !gone.current; i++) {
           await new Promise((ok) => setTimeout(ok, 5000))
@@ -178,16 +201,16 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           if (!st) continue
           if (st.state === 'done' || st.state === 'failed') { done = st; break }
         }
-        if (gone.current) return
-        if (done.state !== 'done' || !done.parts) { setSplitSaid({ tone: 'bad', text: done.error ? `The video was not cut: ${done.error}` : 'The video server did not finish cutting in 30 minutes. Add the video again.' }); return }
+        if (gone.current) return { tone: 'bad', text: 'Stopped: you left the page before it was cut.' }
+        if (done.state !== 'done' || !done.parts) return { tone: 'bad', text: done.error ? `The video was not cut: ${done.error}` : 'The video server did not finish cutting in 30 minutes. Add the video again.' }
         parts = done.parts
       }
       fillParts(parts, f.name, u.path)
       const cut = parts.filter((p) => p.url).length
-      setSplitSaid({ tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${voiceover ? 'Listen' : 'Watch'} to check where it was cut.` })
+      return { tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${voiceover ? 'Listen' : 'Watch'} to check where it was cut.` }
     } catch (e) {
-      setSplitSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'The recording was not split. Try again.' })
-    } finally { setSplitting(null) }
+      return { tone: 'bad', text: e instanceof Error ? e.message : 'The recording was not split. Try again.' }
+    }
   }
 
   async function pick(part: Part, list: FileList | null) {
@@ -327,15 +350,16 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       {/* ONE FILE, EVERY PART (lib/voice-split): a voiceover recording, or a long talking take (Seb, 2026-11-28). */}
       <div className="rounded-2xl border p-3 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex-1 min-w-[16rem]">
-          <p className="text-[14px] font-bold">{voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
+          <p className="text-[14px] font-bold">{!hasScripts ? (voiceover ? 'Add your recordings' : 'Add your takes') : voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
+          {!hasScripts && <p className="text-[12.5px]" style={soft}>No MVP script needed. Add every {voiceover ? 'recording' : 'take'} you made, as many as you like: whole videos, or single hooks, bodies and endings. MVP listens to each one and puts every part in its column.</p>}
           <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
         </div>
         <label className={`${btn} cursor-pointer`} style={{ border: '1px solid var(--border)', color: ACCENT }}>
-          {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {voiceover ? 'Add one recording' : 'Add one video'}
-          <input type="file" accept={voiceover ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
+          {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {!hasScripts ? (voiceover ? 'Add recordings' : 'Add takes') : voiceover ? 'Add one recording' : 'Add one video'}
+          <input type="file" multiple accept={voiceover ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
         </label>
         {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
-        {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
+        {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {PARTS.map((p) => (

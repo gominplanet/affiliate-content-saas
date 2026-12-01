@@ -7,7 +7,9 @@
 // know if I like the name ... It should be something more encompassing").
 // One path from a brand to videos sent to it on TRYBE:
 //   1 Brand     a brand you work with on TRYBE
-//   2 Product   which of its products the videos are for
+//   2 Product   which of its products the videos are for, then how: your own
+//               takes straight to Make, no MVP script needed (Seb,
+//               2026-12-01: "just upload their takes"), or MVP's scripts first
 //   3 Rules     everything the brand gave you, read into do's and don'ts
 //               (TrybeStudioRules)
 //   4 Scripts   modular hooks, bodies, CTAs and the B-roll to film, talking
@@ -55,6 +57,21 @@ export default function TrybeStudio({ canRead }: {
   const [opening, setOpening] = useState<string | null>(null)
   const [sheet, setSheet] = useState<StudioSheet | null>(null)
   const [q, setQ] = useState('')
+  const [typing, setTyping] = useState<'talking' | 'voiceover' | null>(null)
+  const [typeErr, setTypeErr] = useState<string | null>(null)
+
+  // YOUR OWN TAKES: how they were filmed, saved on the set, then straight to Make.
+  const ownTakes = async (videoType: 'talking' | 'voiceover') => {
+    if (!project || typing) return
+    setTyping(videoType); setTypeErr(null)
+    try {
+      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'video_type', projectId: project.id, videoType }), signal: AbortSignal.timeout(20_000) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.project) throw new Error(j.error || `MVP answered ${r.status}`)
+      setProject(j.project as BuilderProject)
+      setStep('make')
+    } catch (e) { setTypeErr(e instanceof Error ? e.message : 'No answer') } finally { setTyping(null) }
+  }
 
   // The brands you work with on TRYBE, through SCOUT: the same read as Upload.
   useEffect(() => {
@@ -83,7 +100,6 @@ export default function TrybeStudio({ canRead }: {
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       setProject(j.project as BuilderProject)
-      setStep('rules')
     } catch (e) { setProjectErr(e instanceof Error ? e.message : 'No answer') } finally { setOpening(null) }
   }
 
@@ -174,6 +190,32 @@ export default function TrybeStudio({ canRead }: {
         </section>
       )}
 
+      {/* HOW ARE YOU MAKING THESE (Seb, 2026-12-01): your own takes, no MVP
+          script needed, straight to Make; or MVP's scripts first. */}
+      {step === 'product' && brand && project && (
+        <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="How are you making these videos?">
+          <h3 className="text-[17px] font-bold">{project.product}: how are you making these videos?</h3>
+          <div className="grid gap-3 sm:grid-cols-2 mt-3">
+            <div className="rounded-2xl border-2 p-4 flex flex-col gap-2" style={{ borderColor: ACCENT }}>
+              <p className="text-[15px] font-bold">I filmed my own takes</p>
+              <p className="text-[13px]" style={soft}>Upload them, no script needed. MVP listens to each take, finds the hooks, bodies and endings, and makes every video from them.</p>
+              <div className="flex flex-wrap gap-2 mt-auto pt-1">
+                <button onClick={() => void ownTakes('talking')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>{typing === 'talking' && <Loader2 size={13} className="animate-spin" />} Me talking to camera</button>
+                <button onClick={() => void ownTakes('voiceover')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ border: `1px solid ${ACCENT}`, color: ACCENT }}>{typing === 'voiceover' && <Loader2 size={13} className="animate-spin" />} My voice over B-roll</button>
+              </div>
+            </div>
+            <div className="rounded-2xl border p-4 flex flex-col gap-2" style={{ borderColor: 'var(--border)' }}>
+              <p className="text-[15px] font-bold">{project.scripts ? 'Use the scripts MVP wrote' : 'Have MVP write the scripts'}</p>
+              <p className="text-[13px]" style={soft}>{project.scripts ? 'MVP already wrote hooks, bodies and endings for this product. See them, film them, then make the videos.' : `MVP reads ${brand.name}’s rules, then writes hooks, bodies and endings for you to film.`}</p>
+              <div className="mt-auto pt-1">
+                <button onClick={() => setStep(project.scripts ? 'scripts' : 'rules')} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{project.scripts ? 'See the scripts' : 'Write the scripts'} <ArrowRight size={13} /></button>
+              </div>
+            </div>
+          </div>
+          {typeErr && <p className="text-[13px] inline-flex items-start gap-1.5 mt-2" style={{ color: '#DC2626' }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> MVP could not save how you filmed: {typeErr}</p>}
+        </section>
+      )}
+
       {/* The rules stay mounted once read, so moving between steps never reads them again. */}
       {brand && project && <div hidden={step !== 'rules'}><TrybeStudioRules brand={brand} canRead={canRead} onSheet={setSheet} /></div>}
       {step === 'scripts' && brand && project && <TrybeStudioScripts brand={brand} project={project} hasRules={!!sheet} onProject={setProject} />}
@@ -185,7 +227,8 @@ export default function TrybeStudio({ canRead }: {
           {/* ONE MAIN BUTTON AT A TIME (Seb, 2026-11-28: "Why is there both buttons? ... I guess write
               the scripts is first and then we click make"). Until this step's own job is done (the rules
               read, the scripts written), going on is a quiet skip, never a second main button beside it. */}
-          {next && reached[next.id] && (stepDone
+          {/* On the product step the two ways on are the choice card above, not a Next. */}
+          {next && reached[next.id] && step !== 'product' && (stepDone
             ? <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13.5px] font-semibold" style={{ background: ACCENT, color: '#fff' }}>Next: {next.label} <ArrowRight size={14} /></button>
             : <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1 text-[13px] font-semibold underline" style={{ color: 'var(--text-3)' }}>{skipWords} <ArrowRight size={13} /></button>)}
         </div>

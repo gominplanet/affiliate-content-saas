@@ -213,7 +213,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         </div>
         {aw && <span className="rounded-full px-3 py-1 text-[12px] font-bold" style={allowance?.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{aw}</span>}
       </div>
-      {!hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {brand.name}&rsquo;s rules are not read yet, so finished videos cannot be checked against them. Read them above first.</p>}
+      {!hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {brand.name}&rsquo;s rules are not read yet, so finished videos cannot be checked against them. Open the Rules step to read them.</p>}
 
       {/* THE OPTIONS, ticked by the creator, on every video added below. */}
       <div>
@@ -248,7 +248,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       {/* ONE RECORDING, THE PLANNED VIDEOS (lib/voice-lines; Seb, 2026-11-28): each planned video's voice joined line by line. */}
       {project && <StudioLines project={project} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onProject={(p) => onProject?.(p)} onAdded={load} namePrefix={project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`} />}
       {voiceover && <p className="text-[12.5px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
-      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} plan={readPlan(project?.options?.plan, project?.scripts ?? null)} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
+      <StudioMixer key={voiceover ? 'voiceover' : 'talking'} voiceover={voiceover} hasScripts={!!project?.scripts} plan={readPlan(project?.options?.plan, project?.scripts ?? null)} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
 
       {/* A WHOLE VIDEO IN ONE TAKE: the review editor's own batch, vertical only. */}
       <details className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
