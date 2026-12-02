@@ -64,7 +64,7 @@ check('the migration adds every field, safe to run twice', /add column if not ex
 
 // ── the red number on the TRYBE tabs (Seb, 2026-12-01: "just like messages has a little, red number") ──
 const NAV = read('components/labs/TrybeNav.tsx')
-check('This week carries the deadlines count, in both layouts', (NAV.match(/\{ label: 'This week', icon: CalendarDays, tabs: \['week'\], count: 'due' \}/g) || []).length === 2)
+check('Deadlines carries the deadlines count, in both layouts (Seb, 2026-12-02); This week no longer does', (NAV.match(/\{ label: 'Deadlines', icon: CalendarClock, tabs: \['deadlines'\], count: 'due' \}/g) || []).length === 2 && !/label: 'This week'[^}]*count: 'due'/.test(NAV))
 check('in the same red as unread replies, on the tab and on its group', /it\.count === 'due' \? <UnreadDot n=\{n\} what="due" \/>/.test(NAV) && /g\.items\.some\(\(it\) => it\.count === 'due'\) && due > 0 && <UnreadDot n=\{due\} what="due" \/>/.test(NAV) && /sample video\$\{n === 1 \? '' : 's'\} due soon/.test(NAV))
 check('the number: as kept, until This week reads TRYBE and says it now', /const dueSoon = liveDue \?\? savedAlerts\.due/.test(O) && /due=\{dueSoon\}/.test(O) && /onDue=\{setLiveDue\}/.test(O) && /needsAlert\(d\.dueAt, d\.fulfilled === true\)\)\.length\)/.test(W))
 

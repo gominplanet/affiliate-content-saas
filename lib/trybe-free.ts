@@ -62,7 +62,7 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
 }
 
 /** The tabs open on TRYBE MVP Free; the others show what Pro adds. */
-export const FREE_TABS: readonly string[] = ['home', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
+export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
 
 /** The server actions TRYBE MVP Free may call (POST). The GET that loads the
  *  page is allowed too. Everything else answers that it is on Pro. */

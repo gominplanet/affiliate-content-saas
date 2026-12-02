@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, Handshake, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -55,6 +55,7 @@ import TrybeMyBrands from '@/components/labs/TrybeMyBrands'
 import TrybeUpload from '@/components/labs/TrybeUpload'
 import { collectTop100 } from '@/components/labs/trybe-collect'
 import TrybeWeek from '@/components/labs/TrybeWeek'
+import TrybeDeadlines from '@/components/labs/TrybeDeadlines'
 import TrybeChanges, { fetchChanges, changesSummary, type ChangesRead } from '@/components/labs/TrybeChanges'
 import { readJoinedBrandIds } from '@/lib/trybe-joined'
 import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
@@ -152,7 +153,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -431,6 +432,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'studio', label: 'Video Builder', icon: Wand2, group: 'create', says: 'Step by step: pick the brand and product, MVP reads its rules and writes hooks, bodies and CTAs to shoot, then puts your clips together into videos, checks each one and sends it in one press.' },
   // (How they win, once a team-only tab here, was removed 2026-10-18: its
   // words now show in Make videos, under Their best videos.)
+  // DEADLINES, UNDER HOME (Seb, 2026-12-02): every sample video owed, soonest first.
+  { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'brands', says: 'Every sample video you owe a brand, soonest first: what is late, what is due in the next 3 days, and the next 14 days at a glance.' },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', says: 'Your samples, ticked as they arrive, and your next 7 days planned from them.' },
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', says: 'Check your own hook, then see how the videos in TRYBE\u2019s Top 100 open, with examples to watch.' },
   { id: 'find', label: 'Find brands', icon: Search, group: 'brands', says: 'Brands that fit your channel, and a first message to each, in your words.' },
@@ -464,6 +467,7 @@ type Tile = { id: string; label: string; icon: LucideIcon; group: TabGroup; colo
 const TILES: Tile[] = [
   { id: 'create', label: 'Make videos', icon: Clapperboard, group: 'create', color: '#E11D48', line: 'Scripts from each brand\u2019s brief', tabs: ['create'] },
   { id: 'upload', label: 'Upload videos', icon: UploadCloud, group: 'create', color: '#DB2777', line: 'Send what you filmed to its brand', tabs: ['upload'] },
+  { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'create', color: '#DC2626', line: 'Every sample video owed, soonest first', tabs: ['deadlines'] },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', color: '#EA580C', line: 'Your samples and a 7 day plan', tabs: ['week'] },
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', color: '#D97706', line: 'Your hook next to the Top 100', tabs: ['working'] },
   { id: 'find', label: 'Find brands', icon: Search, group: 'brands', color: '#7C3AED', line: 'Brands that fit, first message written', tabs: ['find'] },
@@ -2856,6 +2860,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         ? <TrybeChanges scoutOpens={scoutOpens} onRead={(c) => { setChanges(c); setChangesError(null) }} onSeeNew={seeNew} actions={peekActions} />
         : changes ? <TrybeChanges scoutOpens={scoutOpens} initial={changes} onRead={setChanges} onSeeNew={seeNew} actions={peekActions} /> : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading what changed on TRYBE...</p>)}
 
+      {/* DEADLINES FIRST ON TODAY (Seb, 2026-12-02): sample videos late or due
+          within 3 days, the first thing on the page, one press from the list. */}
+      {tab === 'home' && v2 && !preview && dueSoon > 0 && (
+        <button type="button" onClick={() => go('deadlines')} className="w-full mb-4 rounded-2xl px-4 py-3.5 flex flex-wrap items-center gap-3 text-left border-2" style={{ borderColor: '#DC2626', background: 'rgba(220,38,38,0.07)' }}>
+          <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: '#DC2626', color: '#fff' }}><CalendarClock size={20} /></span>
+          <span className="flex-1 min-w-[12rem]">
+            <span className="block text-[16px] font-extrabold" style={{ color: '#DC2626' }}>{dueSoon} sample video{dueSoon === 1 ? '' : 's'} late or due within 3 days</span>
+            <span className="block text-[13px]" style={soft}>Your sample score drops for each one TRYBE does not get in time.</span>
+          </span>
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#DC2626', color: '#fff' }}>See deadlines <ArrowRight size={15} /></span>
+        </button>
+      )}
+
       {tab === 'home' && v2 && <TrybeHome view={layout ? 'today' : 'all'} go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox}
         forYou={(live?.brands || []).filter(b => !b.status || b.status === 'new').slice().sort((a, b) => (b.pick ?? -1) - (a.pick ?? -1)).slice(0, 6)}
         forYouWhy={[...cats, ...kws].slice(0, 4).join(', ')} canMoney={canMyBrands}
@@ -3718,6 +3735,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'brands' && (
         <TrybeMyBrands canRead={canMyBrands} canSend={canInbox} convos={inbox ? inbox.convos : null} me={inbox?.me || []} myName={inbox?.myName || ''}
           isAdmin={isAdmin} scoutOpens={scoutOpens} needsUpdate={myBrandsUpdate} poolOptOut={poolOptOut} onPoolOptOut={setPoolOptOut} />
+      )}
+
+      {/* DEADLINES (Seb, 2026-12-02: "super important and needs to be prominent"). */}
+      {tab === 'deadlines' && (
+        <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')}
+          onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
+          onUpload={() => setTab('upload')}
+          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }} />
       )}
 
       {tab === 'week' && (

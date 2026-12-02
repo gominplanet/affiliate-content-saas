@@ -25,6 +25,7 @@ import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft,
 import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
 import PhoneNewSet from '@/components/labs/PhoneNewSet'
 import { promptParts, cueParts } from '@/lib/teleprompter'
+import { deadlineItems, countdownWords, BUCKET_COLOR, type SavedSample } from '@/lib/trybe-deadline-board'
 import { downloadHref, downloadName, FILE_END } from '@/lib/storage-url'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadTake } from '@/components/review-editor/upload-take'
@@ -100,6 +101,7 @@ export default function TrybePhone({ onFull }: { onFull: () => void }) {
               Start a video, get a script, and record it with the teleprompter: your voice, or you on camera. Then film the B-roll. Sending to brands happens on your computer, where SCOUT runs.
             </p>
           </section>
+          <Deadlines />
           <Film onOpen={setSet} onNew={() => setStarting(true)} />
           <Waiting />
           <Winning />
@@ -107,6 +109,41 @@ export default function TrybePhone({ onFull }: { onFull: () => void }) {
         </>
       )}
     </div>
+  )
+}
+
+/** DEADLINES FIRST (Seb, 2026-12-02: "super important and needs to be
+ *  prominent"): the sample videos owed within 7 days or late, soonest first,
+ *  as MVP kept them from TRYBE (lib/trybe-deadline-board). Shown only when
+ *  something is due; a read that failed is said. */
+function Deadlines() {
+  const [rows, setRows] = useState<SavedSample[] | null>(null)
+  const [err, setErr] = useState(false)
+  useEffect(() => {
+    fetch('/api/labs/trybe/samples', { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || !Array.isArray(d.samples)) throw new Error('not read'); setRows(d.samples as SavedSample[]) })
+      .catch(() => setErr(true))
+  }, [])
+  if (err) return <p className="text-[13px] px-1" style={{ color: AMBER }}>MVP could not read your sample deadlines just now.</p>
+  const items = rows ? deadlineItems(rows, null).filter((x) => x.days <= 7) : []
+  if (!items.length) return null
+  const urgent = items.filter((x) => x.days <= 3).length
+  return (
+    <section className={card} style={{ ...cardStyle, borderColor: urgent ? '#DC2626' : 'var(--border)', borderWidth: urgent ? 2 : 1 }} aria-label="Deadlines">
+      <h2 className="text-[18px] font-extrabold" style={{ color: urgent ? '#DC2626' : 'var(--text)' }}>Deadlines: {urgent ? `${urgent} late or due within 3 days` : `${items.length} due this week`}</h2>
+      <ul className="mt-2.5 grid gap-2">
+        {items.slice(0, 6).map((x) => (
+          <li key={x.key} className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ borderColor: x.days <= 3 ? BUCKET_COLOR[x.bucket] : 'var(--border)' }}>
+            <span className="shrink-0 rounded-lg px-2 py-1 text-[13px] font-extrabold text-center min-w-[6.2rem]" style={{ background: BUCKET_COLOR[x.bucket], color: '#fff' }}>{countdownWords(x.days)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold truncate">{x.product}</span>
+              <span className="block text-[13px]" style={soft}>{x.brand}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length > 6 && <p className="text-[13px] mt-2" style={soft}>And {items.length - 6} more. Every deadline is under Home, Deadlines, on your computer.</p>}
+    </section>
   )
 }
 

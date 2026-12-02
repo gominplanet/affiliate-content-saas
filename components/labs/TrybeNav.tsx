@@ -12,13 +12,13 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
 type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; items: Item[] }
 const GROUPS: Group[] = [
-  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }] },
+  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }] },
   { id: 'get', label: 'Get brands', icon: Megaphone, hint: 'Find, message, answer', items: [
     { label: 'Find brands', icon: Search, tabs: ['find'] },
     { label: 'Star brands', icon: Rocket, tabs: ['stars'] },
@@ -33,7 +33,7 @@ const GROUPS: Group[] = [
     { label: 'Brand scripts', icon: Clapperboard, tabs: ['create'] },
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
     { label: 'Upload', icon: UploadCloud, tabs: ['upload'] },
-    { label: 'This week', icon: CalendarDays, tabs: ['week'], count: 'due' },
+    { label: 'This week', icon: CalendarDays, tabs: ['week'] },
     { label: 'What’s working', icon: Lightbulb, tabs: ['working'] },
   ] },
   { id: 'track', label: 'Track', icon: BarChart3, hint: 'Earnings and what changed', items: [
@@ -60,7 +60,11 @@ const GROUPS: Group[] = [
 export const GROUPS_V3: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you', items: [
     { label: 'Today', icon: LayoutDashboard, tabs: ['home'] },
-    { label: 'This week', icon: CalendarDays, tabs: ['week'], count: 'due' },
+    // DEADLINES (Seb, 2026-12-02: "call it Deadlines and have it a sub menu
+    // of Home .. super important and needs to be prominent"): the red number
+    // for samples late or due within 3 days lives here now.
+    { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' },
+    { label: 'This week', icon: CalendarDays, tabs: ['week'] },
     { label: 'What changed', icon: Bell, tabs: ['changes'] },
   ] },
   { id: 'find', label: 'Find brands', icon: Search, hint: 'Search TRYBE', items: [
