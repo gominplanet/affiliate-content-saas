@@ -7,8 +7,8 @@
 // until MVP deletes the videos ... we also have to have edited videos").
 
 import { readFileSync } from 'node:fs'
-import { takesWindow, takesWords, sentWords, bySet, KEEP_NOTICE, TAKES_KEEP_MS } from '../lib/edited-videos'
-import { kindOf } from '../lib/storage-retention'
+import { takesWindow, takesWords, sentWords, bySet, KEEP_NOTICE, TAKES_KEEP_MS, videoDeleteAt, deleteWords, dueToGo, KEEP_SENT_DAYS, KEEP_UNSENT_DAYS, KEEP_CLIP_DAYS, SWEEP_FROM } from '../lib/edited-videos'
+import { kindOf, KEEP_DAYS } from '../lib/storage-retention'
 import { GROUPS_V3 } from '../components/labs/TrybeNav'
 
 const failures: string[] = []
@@ -17,8 +17,29 @@ const read = (p: string) => readFileSync(p, 'utf8')
 
 // ── THE NOTICE TELLS THE TRUTH ──
 check('the takes are kept as long as the editor keeps them (2 days after the video is made)', TAKES_KEEP_MS === 48 * 3600_000 && /export const RAW_KEEP_MS = 48 \* 3600_000/.test(read('lib/review-edit-server.ts')))
-check('no sweep deletes a finished video: the storage sweep takes only burner, clip and source files, and the keep-times never name an edit', /if \(!\/\^\(burner\|clip\|source\)-\/\.test\(f\.name\)\) return false/.test(read('app/api/cron/purge-shorts-sources/route.ts')) && kindOf('u1/edit-1733150000000-vertical.mp4') === null)
-check('the notice says the video stays until removed, the takes 2 days, phone recordings 7 days', /stay here until you remove them: MVP does not delete them/.test(KEEP_NOTICE) && /deleted 2 days after each video is made/.test(KEEP_NOTICE) && /kept 7 days/.test(KEEP_NOTICE))
+check('only the keep-time sweep deletes a finished video: the storage sweep takes only burner, clip and source files, and the upload keep-times never name an edit', /if \(!\/\^\(burner\|clip\|source\)-\/\.test\(f\.name\)\) return false/.test(read('app/api/cron/purge-shorts-sources/route.ts')) && kindOf('u1/edit-1733150000000-vertical.mp4') === null)
+check('the notice says 14 days after sent, 30 if never sent, the takes 2 days, phone recordings 7 days', /14 days after it is sent to the brand, or 30 days after it is made if it is never sent/.test(KEEP_NOTICE) && /download any you want to keep/.test(KEEP_NOTICE) && /deleted 2 days after it is made/.test(KEEP_NOTICE) && /kept 7 days/.test(KEEP_NOTICE))
+
+// ── 14 DAYS AFTER SENT, 30 IF NEVER SENT (Seb, 2026-12-02: "yes do the 14 days and 30 days if never sent") ──
+check('the same keep-times as TRYBE uploads', KEEP_SENT_DAYS === 14 && KEEP_UNSENT_DAYS === 30 && KEEP_DAYS.trybeSent === KEEP_SENT_DAYS && KEEP_DAYS.trybeUnsent === KEEP_UNSENT_DAYS && KEEP_CLIP_DAYS === 30)
+const day = 86_400_000
+const LATE = '2027-01-10T12:00:00.000Z'
+const sent = videoDeleteAt({ madeAt: LATE, createdAt: LATE, send: { state: 'in_review', at: '2027-01-12T12:00:00.000Z' } })
+check('sent to the brand: 14 days after it was sent', sent.basis === 'sent' && sent.at === new Date(Date.parse('2027-01-12T12:00:00.000Z') + 14 * day).toISOString(), sent)
+const never = videoDeleteAt({ madeAt: LATE, createdAt: '2027-01-09T00:00:00.000Z', send: null })
+check('never sent (or a send that failed): 30 days after it was made', never.basis === 'made' && never.at === new Date(Date.parse(LATE) + 30 * day).toISOString() && videoDeleteAt({ madeAt: LATE, createdAt: LATE, send: { state: 'failed', at: LATE } }).basis === 'made')
+check('a video already past its time when this began gets a week: nothing before Dec 9', videoDeleteAt({ madeAt: '2026-10-01T00:00:00.000Z', createdAt: '2026-10-01T00:00:00.000Z', send: null }).at === SWEEP_FROM && Date.parse(SWEEP_FROM) - Date.parse('2026-12-02T17:00:00.000Z') === 7 * day)
+const dNow = Date.parse('2027-01-20T12:00:00.000Z')
+check('its date in days left, amber with a download nudge in the last 3, said today when due', /MVP deletes it on Jan 26, in 6 days \(14 days after it was sent to the brand\)\./.test(deleteWords(sent, dNow).text) && deleteWords(sent, dNow).tone === 'ok' && deleteWords(sent, Date.parse('2027-01-24T12:00:00.000Z')).tone === 'warn' && /Download it to keep a copy/.test(deleteWords(sent, Date.parse('2027-01-24T12:00:00.000Z')).text) && /deletes it today/.test(deleteWords(sent, Date.parse('2027-02-01T00:00:00.000Z')).text), deleteWords(sent, dNow).text)
+const base = { madeAt: '2026-11-01T00:00:00.000Z', createdAt: '2026-11-01T00:00:00.000Z', send: null }
+const due = dueToGo([{ ...base, id: 'done', status: 'done' }, { ...base, id: 'failed', status: 'failed' }, { ...base, id: 'making', status: 'making' }, { ...base, id: 'sending', status: 'done', send: { state: 'sending', at: base.madeAt } }, { ...base, id: 'new', status: 'done', madeAt: '2027-01-01T00:00:00.000Z' }], Date.parse('2027-01-02T00:00:00.000Z'))
+check('due: made or failed past its time; never one being made or being sent, never one inside its time', due.map((x) => x.id).join() === 'done,failed', due.map((x) => x.id))
+check('nothing is due before Dec 9', dueToGo([{ ...base, status: 'done' }], Date.parse('2026-12-08T00:00:00.000Z')).length === 0)
+
+const SRV = read('lib/review-edit-server.ts')
+check('the queue removes due videos as Remove does, a few each run, and says how many', /const swept = await sweepBuilderVideos\(db, t\)/.test(SRV) && /removedVideos: swept\.videos, removedClips: swept\.clips/.test(SRV) && /for \(const d of due\.slice\(0, max\)\) \{ await removeEdit\(db, d\.row\); videos\+\+ \}/.test(SRV) && /if \(t < Date\.parse\(SWEEP_FROM\)\) return \{ videos: 0, clips: 0 \}/.test(SRV))
+check('a clip goes only when no video uses it and it is 30 days old', /\.eq\('studio_role', 'combo'\)\.contains\('studio_parts', \[c\.id\]\)/.test(SRV) && /KEEP_CLIP_DAYS \* 86_400_000\) continue/.test(SRV))
+check('Remove and the sweep delete the same things (files, row, clips no video uses)', /export async function removeEdit\(db: Db, row: EditRow\)/.test(SRV) && /await removeEdit\(db, row\)/.test(read('app/api/review-edit/route.ts')) && !/edit-thumbcut-\$\{row\.id\}/.test(read('app/api/review-edit/route.ts')))
 
 // ── UNTIL WHEN ITS CUTS CAN BE CHANGED ──
 const MADE = '2026-12-02T18:00:00.000Z'
@@ -45,6 +66,7 @@ const API = read('app/api/review-edit/route.ts')
 check('the list: every Video Builder video of this creator, not its clips, with its set and its takes', /searchParams\.get\('builder'\) === 'all'/.test(API) && /\.eq\('user_id', g\.userId\)\.not\('studio_brand_id', 'is', null\)\s*\.or\('studio_role\.is\.null,studio_role\.neq\.clip'\)/.test(API) && /r\.studio_role === 'combo' \? \(r\.studio_parts \?\? \[\]\)\.map\(\(id\) => clips\.get\(id\)\)/.test(API) && /takes: takesWindow\(from\)/.test(API))
 const PAGE = read('components/labs/TrybeEditedVideos.tsx')
 check('each video: watch, download, remove after asking, and its set opened to change or send it', /fetch\('\/api\/review-edit\?builder=all'/.test(PAGE) && /downloadHref\(out\.url, downloadName\(v\.keep \|\| name, out\.url\)\)/.test(PAGE) && /Remove it for good\?/.test(PAGE) && /action: 'remove', id: v\.id/.test(PAGE) && /Change or send in the Video Builder/.test(PAGE) && /<video src=\{out\.url\} controls playsInline/.test(PAGE))
+check('each video says when MVP deletes it, on Edited videos and in the Video Builder', /deleteAt: videoDeleteAt\(\{ madeAt: r\.made_at, createdAt: r\.created_at/.test(API) && /deleteWords\(v\.deleteAt\)/.test(PAGE) && /deleteWords\(videoDeleteAt\(\{ madeAt: e\.madeAt \?\? null, createdAt: e\.createdAt/.test(read('components/labs/TrybeStudioVideos.tsx')))
 check('the notice is on the page, and what happened is said', /\{KEEP_NOTICE\}/.test(PAGE) && /its file is deleted from MVP/.test(PAGE) && /Not removed: /.test(PAGE) && /MVP could not read your videos/.test(PAGE))
 const OUT = read('components/labs/TrybeOutreach.tsx')
 check('opening a set from here goes to Make without taking in phone recordings; Current edits takes them in', /<TrybeEditedVideos onBuilder=\{\(\) => go\('studio'\)\}\s*onOpen=\{\(x\) => \{ setStudioStart\(\(p\) => \(\{ brandId: x\.brandId, brand: x\.brandName, product: x\.product, n: \(p\?\.n \?\? 0\) \+ 1, step: 'make' \}\)\)/.test(OUT) && /step: 'make', takePhone: true/.test(OUT) && /setFromPhone\(!!start\.takePhone\)/.test(read('components/labs/TrybeStudio.tsx')))

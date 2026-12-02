@@ -33,7 +33,7 @@ import { cleanKit } from '@/lib/look-kit'
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
 import { promptChange } from '@/lib/review-edit-plan'
-import { brollFilesLine, videoServer, moveQueue, deleteRaw, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
+import { brollFilesLine, videoServer, moveQueue, deleteRaw, removeEdit, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
 import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
@@ -48,7 +48,7 @@ import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
 import { videoBuilderOpen } from '@/lib/trybe-plan'
 import { spendGate } from '@/lib/ai-spend'
-import { takesWindow, type TakeSource } from '@/lib/edited-videos'
+import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -206,7 +206,9 @@ export async function GET(request: Request) {
         const own: TakeSource = { madeAt: r.made_at, rawDeletedAt: r.raw_deleted_at ?? null, status: r.status }
         const from = r.studio_role === 'combo' ? (r.studio_parts ?? []).map((id) => clips.get(id)).filter((x): x is TakeSource => !!x) : [own]
         const set = r.studio_project_id ? sets.get(r.studio_project_id) : undefined
-        return { ...view(r), setId: r.studio_project_id ?? null, brandName: set?.brand_name || 'A brand', setProduct: set?.product ?? null, takes: takesWindow(from) }
+        return { ...view(r), setId: r.studio_project_id ?? null, brandName: set?.brand_name || 'A brand', setProduct: set?.product ?? null, takes: takesWindow(from),
+          // When MVP deletes it (14 days after sent, 30 after made when never sent).
+          deleteAt: videoDeleteAt({ madeAt: r.made_at, createdAt: r.created_at, send: (r.studio_send ?? null) as SendLike | null }) }
       }),
     })
   }
@@ -755,26 +757,8 @@ export async function POST(request: Request) {
       const { count } = await db.from('review_edits').select('id', { count: 'exact', head: true }).eq('user_id', g.userId).eq('studio_role', 'combo').contains('studio_parts', [row.id])
       if (count) return NextResponse.json({ error: `${row.studio_part || 'This clip'} is in ${count} ${count === 1 ? 'video' : 'videos'} of your Video Builder set. Remove ${count === 1 ? 'that video' : 'those videos'} first.` }, { status: 409 })
     }
-    await deleteRaw(db, row)
-    const files = [...Object.values(row.outputs || {}).map((o) => ownPath(o.url, g.userId)), `${g.userId}/edit-title-${row.id}.png`, ...Array.from({ length: MAX_CALLOUTS }, (_, k) => `${g.userId}/edit-callout-${row.id}-${k}.png`),
-      // A thumbnail from a video frame, made while that existed (2026-11-02).
-      (row.info as { thumb?: { url?: string } } | null)?.thumb?.url ? ownPath(String((row.info as { thumb?: { url?: string } }).thumb!.url), g.userId) : null,
-      `${g.userId}/edit-thumbsrc-${row.id}.jpg`, `${g.userId}/edit-thumbcut-${row.id}.png`].filter((p): p is string => !!p)
-    if (files.length) await db.storage.from(EDIT_BUCKET).remove(files)
-    await db.from('review_edits').delete().eq('id', row.id)
-    // Its clips, once no other video uses them: their files too.
-    if (row.studio_role === 'combo' && row.studio_parts?.length) {
-      for (const clipId of row.studio_parts) {
-        const { count } = await db.from('review_edits').select('id', { count: 'exact', head: true }).eq('user_id', g.userId).eq('studio_role', 'combo').contains('studio_parts', [clipId])
-        if (count !== 0) continue
-        const { data: c } = await db.from('review_edits').select('*').eq('id', clipId).eq('user_id', g.userId).eq('studio_role', 'clip').maybeSingle()
-        if (!c || c.status === 'making') continue
-        await deleteRaw(db, c as EditRow)
-        const cf = [...Object.values(((c as EditRow).outputs) || {}).map((o) => ownPath(o.url, g.userId)), `${g.userId}/edit-title-${c.id}.png`].filter((x): x is string => !!x)
-        if (cf.length) await db.storage.from(EDIT_BUCKET).remove(cf)
-        await db.from('review_edits').delete().eq('id', c.id)
-      }
-    }
+    // Its files, its row, and its clips once no other video uses them (lib/review-edit-server removeEdit, as the keep-time sweep does it).
+    await removeEdit(db, row)
     return NextResponse.json({ ok: true })
   }
 

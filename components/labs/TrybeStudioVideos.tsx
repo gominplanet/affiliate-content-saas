@@ -33,6 +33,7 @@ import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
 import { requestTrybeApi, requestTrybePutFile } from '@/lib/extension-frame'
 import type { MyBrand } from '@/lib/trybe-mybrands'
 import { studioStage, canSendNow, needsConfirm, outputOf, cleanOf, studioFileName, allowanceWords, clipWord, byLabel, type StudioEdit, type StudioTone } from '@/lib/studio'
+import { deleteWords, videoDeleteAt } from '@/lib/edited-videos'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -375,6 +376,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {/* WHAT WAS MADE, said from what the video server reported: music left out reads amber, never as in (lib/studio-render). */}
                 {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
+                {/* WHEN MVP DELETES IT (lib/edited-videos; Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
+                {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[12.5px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}
                 {e.studio?.check && (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1">
                     {e.studio.check.items.map((it) => (

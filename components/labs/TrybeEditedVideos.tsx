@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, AlertTriangle, Film, Play, Download, Trash2, Wand2, RefreshCw, Info, Send, X } from 'lucide-react'
-import { bySet, sentWords, takesWords, KEEP_NOTICE } from '@/lib/edited-videos'
+import { bySet, sentWords, takesWords, deleteWords, KEEP_NOTICE } from '@/lib/edited-videos'
 import { downloadHref, downloadName } from '@/lib/storage-url'
 
 const ACCENT = 'var(--accent)'
@@ -31,6 +31,8 @@ export interface EditedVideo {
   studio: { brandId: string; send: { state?: string; at?: string | null; note?: string | null } | null; role?: string | null } | null
   setId: string | null; brandName: string; setProduct: string | null
   takes: { until: string | null; gone: boolean }
+  /** When MVP deletes it, and why then (lib/edited-videos videoDeleteAt). */
+  deleteAt?: { at: string; basis: 'sent' | 'made' } | null
 }
 
 const STATUS: Record<string, { text: string; tone: string }> = {
@@ -128,6 +130,8 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
                   </p>
                   {v.status === 'failed' && v.note && <p className="text-[12.5px]" style={{ color: RED }}>{v.note}</p>}
                   {takes && <p className="text-[12.5px]" style={{ color: TONE[takes.tone] }}>{takes.text}</p>}
+                  {/* WHEN MVP DELETES IT (Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
+                  {v.deleteAt && (() => { const d = deleteWords(v.deleteAt); return <p className="text-[12.5px] font-semibold" style={{ color: TONE[d.tone] }}>{d.text}</p> })()}
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     {out && <button onClick={() => setWatching(watching === v.id ? null : v.id)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}>{watching === v.id ? <X size={13} /> : <Play size={13} />} {watching === v.id ? 'Close' : 'Watch'}</button>}
                     {out && <a href={downloadHref(out.url, downloadName(v.keep || name, out.url))} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}><Download size={13} /> Download</a>}

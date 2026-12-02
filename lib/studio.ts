@@ -16,6 +16,9 @@ export interface StudioSend { state: 'in_review' | 'sent_unconfirmed' | 'failed'
 export interface StudioEdit {
   id: string
   name: string | null
+  /** When it was added and made (app/api/review-edit view), for its keep-time (lib/edited-videos). */
+  createdAt?: string
+  madeAt?: string | null
   status: string
   note: string | null
   outputs: Record<string, { url: string; seconds: number }> | null

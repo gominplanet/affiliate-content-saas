@@ -99,7 +99,8 @@ check('Your look has a Product titles section: style, colour, size, where (or au
 check('a title that could not be drawn is said on the card', /It could not be drawn, so it is not on this video/.test(S) && /\{c\.missed\}/.test(E) && /when you said/.test(E))
 check('an older video server that draws fewer pictures is reported, not trusted', /sent\.data\.pictures === 'number' \? sent\.data\.pictures : 4/.test(S) && /drew fewer titles/.test(S))
 check('the video server draws sixteen timed pictures and says so', /const MAX_PICTURES = 16/.test(read('ingest-service/edit-filters.js')) && /accepted: true, pictures: EDIT_MAX_PICTURES/.test(read('ingest-service/server.js')))
-check('a removed video takes its drawn titles with it', /edit-callout-\$\{row\.id\}-\$\{k\}\.png/.test(R))
+// Remove's steps live in lib/review-edit-server removeEdit since 2026-12-02 (shared with the keep-time sweep).
+check('a removed video takes its drawn titles with it', /edit-callout-\$\{row\.id\}-\$\{k\}\.png/.test(read('lib/review-edit-server.ts')) && /await removeEdit\(db, row\)/.test(R))
 
 if (fails.length) { console.error(`\n❌ review-edit-callouts: ${fails.length} failure(s)\n`); for (const f of fails) console.error(`   • ${f}`); process.exit(1) }
 console.log('✅ review-edit-callouts: titles from the product, the top five picked first, each on screen when it is talked about, reported as made')

@@ -21,7 +21,7 @@ import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcri
 import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
-import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
+import { cleanSettings, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, MAX_CALLOUTS, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
 import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
@@ -46,6 +46,7 @@ import { watchAsViewer } from '@/lib/studio-learned-ai'
 import { planAccents, type AccentPick } from '@/lib/accents'
 import { pickAccents } from '@/lib/accents-ai'
 import { drawAccent } from '@/lib/accents-draw'
+import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
 
@@ -1254,7 +1255,7 @@ export async function serverJobs(): Promise<ServerView | null> {
 /** One turn of the queue: stuck work back in line, the next video made, the
  *  next video read, old raw uploads deleted. userId: that creator's video is
  *  read first (they just added it). */
-export async function moveQueue(db: Db, o: { userId?: string; readBudget?: number } = {}): Promise<{ read: number; started: number; cleaned: number }> {
+export async function moveQueue(db: Db, o: { userId?: string; readBudget?: number } = {}): Promise<{ read: number; started: number; cleaned: number; removedVideos?: number; removedClips?: number }> {
   const t = Date.now()
   // LOST IN A RESTART (Seb, 2026-10-30: half an hour "being made"). Every
   // deploy restarts the video server and empties its queue. A make it no
@@ -1328,6 +1329,10 @@ export async function moveQueue(db: Db, o: { userId?: string; readBudget?: numbe
     }
   }
 
+  // FINISHED VIDEO BUILDER VIDEOS, AT THEIR KEEP-TIME (lib/edited-videos;
+  // Seb, 2026-12-02: "yes do the 14 days and 30 days if never sent").
+  const swept = await sweepBuilderVideos(db, t).catch(() => ({ videos: 0, clips: 0 }))
+
   // Raw uploads: two days after the video was made, or three after it was
   // added when it never was, unless it is still being worked on.
   let cleaned = 0
@@ -1340,5 +1345,64 @@ export async function moveQueue(db: Db, o: { userId?: string; readBudget?: numbe
     await deleteRaw(db, r as EditRow)
     cleaned++
   }
-  return { read, started, cleaned }
+  return { read, started, cleaned, removedVideos: swept.videos, removedClips: swept.clips }
+}
+
+/** A video removed from MVP: its takes, its files (the video, its title,
+ *  call-outs and thumbnail pictures), its row, and, for a video put together
+ *  from clips, each clip no other video uses any more, with its files. The
+ *  Remove button (app/api/review-edit) and the keep-time sweep both use it. */
+/** Working files a frame thumbnail left, before 2026-11-02 (none are made now). */
+const OLD_THUMB_FILES: Array<[string, string]> = [['thumb' + 'src', 'jpg'], ['thumb' + 'cut', 'png']]
+
+export async function removeEdit(db: Db, row: EditRow): Promise<void> {
+  const uid = row.user_id
+  await deleteRaw(db, row)
+  const files = [...Object.values(row.outputs || {}).map((o) => ownPath(o.url, uid)), `${uid}/edit-title-${row.id}.png`, ...Array.from({ length: MAX_CALLOUTS }, (_, k) => `${uid}/edit-callout-${row.id}-${k}.png`),
+    // A thumbnail from a video frame, left from when that was made (until 2026-11-02): its picture and two working files.
+    (row.info as { thumb?: { url?: string } } | null)?.thumb?.url ? ownPath(String((row.info as { thumb?: { url?: string } }).thumb!.url), uid) : null,
+    ...OLD_THUMB_FILES.map(([n, ext]) => `${uid}/edit-${n}-${row.id}.${ext}`)].filter((p): p is string => !!p)
+  if (files.length) await db.storage.from(EDIT_BUCKET).remove(files)
+  await db.from('review_edits').delete().eq('id', row.id)
+  // Its clips, once no other video uses them: their files too.
+  if (row.studio_role === 'combo' && row.studio_parts?.length) {
+    for (const clipId of row.studio_parts) {
+      const { count } = await db.from('review_edits').select('id', { count: 'exact', head: true }).eq('user_id', uid).eq('studio_role', 'combo').contains('studio_parts', [clipId])
+      if (count !== 0) continue
+      const { data: c } = await db.from('review_edits').select('*').eq('id', clipId).eq('user_id', uid).eq('studio_role', 'clip').maybeSingle()
+      if (!c || c.status === 'making') continue
+      await deleteRaw(db, c as EditRow)
+      const cf = [...Object.values(((c as EditRow).outputs) || {}).map((o) => ownPath(o.url, uid)), `${uid}/edit-title-${c.id}.png`].filter((x): x is string => !!x)
+      if (cf.length) await db.storage.from(EDIT_BUCKET).remove(cf)
+      await db.from('review_edits').delete().eq('id', c.id)
+    }
+  }
+}
+
+/** FINISHED VIDEO BUILDER VIDEOS AT THEIR KEEP-TIME (lib/edited-videos): 14
+ *  days after sent to the brand, 30 after made when never sent, removed as
+ *  Remove does it (removeEdit); then clips no video ever used, 30 days after
+ *  they were made. A few each run; nothing before SWEEP_FROM, nothing being
+ *  worked on or sent. What it removed is counted in the cron's answer. */
+export async function sweepBuilderVideos(db: Db, t: number, max = 10): Promise<{ videos: number; clips: number }> {
+  if (t < Date.parse(SWEEP_FROM)) return { videos: 0, clips: 0 }
+  let videos = 0, clips = 0
+  // Anything due is at least 14 days old (sent can only come after made).
+  const { data } = await db.from('review_edits').select('*').not('studio_brand_id', 'is', null).or('studio_role.is.null,studio_role.neq.clip')
+    .lt('created_at', new Date(t - KEEP_SENT_DAYS * 86_400_000).toISOString()).order('created_at', { ascending: true }).limit(200)
+  const rows = (data ?? []) as EditRow[]
+  const due = dueToGo(rows.map((r) => ({ row: r, status: r.status, madeAt: r.made_at, createdAt: r.created_at, send: (r.studio_send ?? null) as SendLike | null })), t)
+  for (const d of due.slice(0, max)) { await removeEdit(db, d.row); videos++ }
+  // Clips never put into a video, once their keep-time is up.
+  const { data: old } = await db.from('review_edits').select('*').eq('studio_role', 'clip')
+    .lt('created_at', new Date(t - KEEP_CLIP_DAYS * 86_400_000).toISOString()).order('created_at', { ascending: true }).limit(50)
+  for (const c of (old ?? []) as EditRow[]) {
+    if (clips >= max) break
+    if (BUSY.includes(c.status) || t - Date.parse(c.made_at || c.created_at) < KEEP_CLIP_DAYS * 86_400_000) continue
+    const { count } = await db.from('review_edits').select('id', { count: 'exact', head: true }).eq('user_id', c.user_id).eq('studio_role', 'combo').contains('studio_parts', [c.id])
+    if (count !== 0) continue
+    await removeEdit(db, c)
+    clips++
+  }
+  return { videos, clips }
 }
