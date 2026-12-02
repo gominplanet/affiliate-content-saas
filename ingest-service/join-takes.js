@@ -13,9 +13,50 @@ const fs = require('fs')
 const path = require('path')
 const { authArgs, concatList, joinAsIs, joinedOk, remakeSize, hdrChain, FPS } = require('./edit-filters')
 
+/** THE LONGEST TAKE TO BELIEVE (Seb, 2026-12-02: a part filmed on an iPhone
+ *  with the teleprompter stopped on "The review take is 119305 minutes; the
+ *  editor takes up to 60"). iPhone Safari leaves some takes' length unknown in
+ *  the file, 2^32 ticks of Apple's 600 a second (about 82 days), and the
+ *  server's ffmpeg read it as the length. A length over six hours, or none,
+ *  is measured from the file's own packets instead. */
+const LENGTH_BELIEVABLE_MAX = 6 * 3600
+
+/** Where a file's packets really end, in seconds (0 when it cannot be read). */
+function packetsEnd(input, auth = null) {
+  return new Promise((resolve) => {
+    execFile('ffprobe', ['-v', 'error', ...authArgs(auth), '-show_entries', 'packet=pts_time,duration_time', '-of', 'csv=p=0', input],
+      { timeout: 120_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+        if (err) return resolve(0)
+        let end = 0
+        for (const line of String(stdout).split('\n')) {
+          const [pts, dur] = line.split(',')
+          const at = Number(pts) + (Number(dur) || 0)
+          if (Number.isFinite(at) && at > end) end = at
+        }
+        resolve(end)
+      })
+  })
+}
+
+/** The length to use: the one the file says, unless it says none or more
+ *  than six hours; then the one its packets give (the file's own when they
+ *  give nothing believable either). */
+async function trueDuration(reported, input, auth = null) {
+  const r = Number(reported) || 0
+  if (r > 0 && r <= LENGTH_BELIEVABLE_MAX) return r
+  const end = await packetsEnd(input, auth)
+  return end > 0 && end <= LENGTH_BELIEVABLE_MAX ? end : r
+}
+
 /** A video's picture size as it plays (a phone's rotation applied), its
- *  length, and whether it has sound. */
-function ffprobeInfo(input, auth = null) {
+ *  length (trueDuration), and whether it has sound. */
+async function ffprobeInfo(input, auth = null) {
+  const info = await ffprobeRaw(input, auth)
+  if (info) info.duration = await trueDuration(info.duration, input, auth)
+  return info
+}
+
+function ffprobeRaw(input, auth = null) {
   return new Promise((resolve) => {
     execFile('ffprobe', ['-v', 'error', ...authArgs(auth), '-show_data_hash', 'CRC32', '-show_entries', 'stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate,sample_rate,channels,extradata_hash,color_transfer:stream_tags=rotate:stream_side_data=rotation:format=duration', '-of', 'json', input],
       { timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
@@ -132,4 +173,4 @@ async function joinFiles({ files, dir, name, what = 'take', tone = false, thread
   return { file, lengths, remade: !ok }
 }
 
-module.exports = { ffprobeInfo, probeWhy, plainProbeError, joinFiles }
+module.exports = { ffprobeInfo, probeWhy, plainProbeError, joinFiles, trueDuration, packetsEnd, LENGTH_BELIEVABLE_MAX }

@@ -425,7 +425,8 @@ function ffprobeDuration(file) {
     execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', file], { timeout: 30_000, killSignal: 'SIGKILL' }, (err, stdout) => {
       if (err) return resolve(null)
       const d = parseFloat(String(stdout).trim())
-      resolve(Number.isFinite(d) ? Math.round(d) : null)
+      // An unknown length (an iPhone take) is measured from the packets (join-takes trueDuration).
+      require('./join-takes').trueDuration(Number.isFinite(d) ? d : 0, file).then((t) => resolve(t > 0 ? Math.round(t) : null), () => resolve(Number.isFinite(d) ? Math.round(d) : null))
     })
   })
 }
