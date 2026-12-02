@@ -25,6 +25,7 @@ import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft,
 import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
 import PhoneNewSet from '@/components/labs/PhoneNewSet'
 import StudioFromWriter from '@/components/labs/StudioFromWriter'
+import { scrollToTop } from '@/components/labs/scroll-top'
 import { promptParts, cueParts } from '@/lib/teleprompter'
 import { deadlineItems, countdownWords, BUCKET_COLOR, type SavedSample } from '@/lib/trybe-deadline-board'
 import { downloadHref, downloadName, FILE_END } from '@/lib/storage-url'
@@ -92,8 +93,13 @@ interface TopRow { id: string; today: number | null; runNow: number; move: numbe
 export default function TrybePhone({ onFull }: { onFull: () => void }) {
   const [set, setSet] = useState<PhoneSet | null>(null)
   const [starting, setStarting] = useState(false)
+  // Each screen opens at its top, never as far down as the last one was scrolled.
+  const root = useRef<HTMLDivElement | null>(null)
+  const view = set ? `set:${set.id}` : starting ? 'new' : 'home'
+  const firstView = useRef(true)
+  useEffect(() => { if (firstView.current) { firstView.current = false; return } scrollToTop(root.current) }, [view])
   return (
-    <div className="max-w-xl mx-auto space-y-4 pb-10" style={{ color: 'var(--text)' }}>
+    <div ref={root} className="max-w-xl mx-auto space-y-4 pb-10" style={{ color: 'var(--text)' }}>
       {set ? <SetView key={set.id} set={set} onBack={() => setSet(null)} /> : starting ? <PhoneNewSet onBack={() => setStarting(false)} onMade={(s) => { setStarting(false); setSet(s) }} /> : (
         <>
           <section className={card} style={cardStyle}>

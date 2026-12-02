@@ -176,5 +176,10 @@ const M = read('components/labs/StudioMixer.tsx')
 check('the Mixer has the teleprompter for voiceovers: in one go split, one by one into the columns', /Record with the teleprompter/.test(M) && /onAll=\{\(t\) => \{ setPrompter\(false\); void splitOne\(\[t\.file\]\) \}\}/.test(M) && /if \(t\.kind\) addRecorded\(t\.kind, t\.file, t\.seconds\)/.test(M) && /scripts=\{project\?\.scripts \?\? null\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
 check('parts recorded one by one are said as such on the computer', /recorded one by one with the teleprompter/.test(M))
 
+// ── EACH PHONE SCREEN OPENS AT ITS TOP (Seb, 2026-12-02: "every time I go to the next page ... brings me to the bottom") ──
+const ST2 = read('components/labs/scroll-top.ts')
+check('the panel that scrolls the page (the dashboard scrolls its main, not the window) and the window go back to the top', /overflowY/.test(ST2) && /p\.scrollTop = 0/.test(ST2) && /window\.scrollTo\(0, 0\)/.test(ST2))
+check('opening a set, starting a new video, going back, and picking the brand each start at the top', /useEffect\(\(\) => \{ if \(firstView\.current\) \{ firstView\.current = false; return \} scrollToTop\(root\.current\) \}, \[view\]\)/.test(read('components/labs/TrybePhone.tsx')) && /scrollToTop\(top\.current\) \}, \[brand\?\.id\]\)/.test(read('components/labs/PhoneNewSet.tsx')))
+
 if (failures.length) { console.error(`teleprompter: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('teleprompter: brand, product and a script on the phone; the script scrolling at your pace over the voice or the front camera; each part one by one or all in one go; a WebM given its length; then B-roll')

@@ -10,11 +10,12 @@
 // (voiceover or talking to camera). The set is the same one the computer's
 // Video Builder opens for that brand and product.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Loader2, AlertTriangle, ChevronRight, Mic, Video, Search, Check } from 'lucide-react'
 import type { ModularScripts } from '@/lib/studio-scripts'
 import type { PhoneBrand } from '@/lib/phone-studio'
 import { dueWords } from '@/lib/trybe-sample-deadlines'
+import { scrollToTop } from '@/components/labs/scroll-top'
 
 const ACCENT = 'var(--accent)'
 const AMBER = '#B45309'
@@ -39,6 +40,10 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
   const [product, setProduct] = useState('')
   const [typed, setTyped] = useState('')
   const [making, setMaking] = useState<'talking' | 'voiceover' | null>(null)
+  // Picking the brand opens the product step at its top (on a phone the list can be long).
+  const top = useRef<HTMLDivElement | null>(null)
+  const firstStep = useRef(true)
+  useEffect(() => { if (firstStep.current) { firstStep.current = false; return } scrollToTop(top.current) }, [brand?.id])
 
   useEffect(() => {
     post({ action: 'phone_brands' }).then(({ ok, status, d }) => {
@@ -86,7 +91,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
   // 1. THE BRAND
   if (!brand) {
     return (
-      <div className="grid gap-3">
+      <div ref={top} className="grid gap-3">
         {head('New video', onBack)}
         {steps}
         <section className={card} style={cardStyle} aria-label="Pick the brand">
@@ -130,7 +135,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
 
   // 2. THE PRODUCT, THEN 3. HOW
   return (
-    <div className="grid gap-3">
+    <div ref={top} className="grid gap-3">
       {head(brand.name, () => { setBrand(null); setProduct(''); setTyped('') })}
       {steps}
       <section className={card} style={cardStyle} aria-label="Pick the product">
