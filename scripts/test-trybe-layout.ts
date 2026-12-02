@@ -32,9 +32,9 @@ check('Messages holds every word to and from a brand', shape[3] === 'Messages: I
 // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
 // Video Builder's place only where Labs has not opened it, so every account can still write scripts.
 // SCRIPT WRITER FOR EVERYONE, beside the Video Builder (Seb, 2026-12-02).
-check('Videos holds the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Video Builder[studio] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
+check('Videos holds Current edits, the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Current edits[edits] Video Builder[studio] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
 check('Earnings holds what came of it', shape[5] === 'Earnings: Earnings[analytics] By brand[brands]')
-const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines']
+const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
 check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')
@@ -45,7 +45,7 @@ check('short hints, no dashes', GROUPS_V3.every((g) => g.hint.length <= 20 && !/
 // ── THE PAGE ──
 const O = read('components/labs/TrybeOutreach.tsx')
 const P = read('app/(dashboard)/trybe/page.tsx')
-check('the page follows the switch', /layout=\{canUsePreview\('trybe_layout', tier\)\}/.test(P) && /<TrybeNav tab=\{tab\} queue=\{queue\.length\} unread=\{navUnread\}( due=\{dueSoon\})? go=\{go\} layout=\{layout\} topBoard=\{topBoard\}( studio=\{studio( \|\| paid)?\})?( locked=\{free \? proOnly : undefined\})? \/>/.test(O))
+check('the page follows the switch', /layout=\{canUsePreview\('trybe_layout', tier\)\}/.test(P) && /<TrybeNav tab=\{tab\} queue=\{queue\.length\} unread=\{navUnread\}( due=\{dueSoon\})?( edits=\{editsWaiting\})? go=\{go\} layout=\{layout\} topBoard=\{topBoard\}( studio=\{studio( \|\| paid)?\})?( locked=\{free \? proOnly : undefined\})? \/>/.test(O))
 check('the Top 100 page shows only where Labs opens it', /topBoard=\{canUsePreview\('trybe_top_board', tier\)\}/.test(P) && /topBoard \|\| !it\.tabs\.includes\('top100'\)/.test(read('components/labs/TrybeNav.tsx')) && /tab === 'top100' && topBoard && !lockedTab/.test(O))
 check('no page carries a second switch inside it in the new menu', /const pair = !layout && tile && tile\.tabs\.length > 1 \? tile\.tabs : null/.test(O))
 check('one search row: what you review, or a brand by name', /htmlFor="trybe-kw"/.test(O) && /htmlFor="trybe-name"/.test(O) && /\{layout \? \(\n\s*\/\/ ONE SEARCH ROW/.test(O))

@@ -12,10 +12,10 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
+import { Smartphone, LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
-type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
+type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; items: Item[] }
 const GROUPS: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }] },
@@ -92,6 +92,11 @@ export const GROUPS_V3: Group[] = [
   // place only where the Video Builder is not open yet (labs-preview
   // trybe_studio), so every account can still write scripts.
   { id: 'videos', label: 'Videos', icon: Clapperboard, hint: 'Build, upload, track', items: [
+    // CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was
+    // doing ... a submenu says current edits, maybe with a little
+    // notification number"): sets the phone sent, one press from Make. Shown
+    // where the Video Builder is open, with how many sets wait.
+    { label: 'Current edits', icon: Smartphone, tabs: ['edits'], count: 'edits' },
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
     // SCRIPT WRITER, FOR EVERYONE (Seb, 2026-12-02: "some people still just
     // want to do scriptwriter and have it as a teleprompter on their own end
@@ -120,11 +125,11 @@ export function groupOf(tab: Tab, layout = false): string {
 }
 
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
-export default function TrybeNav({ tab, queue, unread, due = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
+export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
-  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio'))) }))
+  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits'))) }))
   const open = groupOf(tab, layout)
-  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : 0)
+  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'edits' && studio ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
   const active = groups.find((g) => g.id === open)!
   return (
@@ -156,6 +161,8 @@ export default function TrybeNav({ tab, queue, unread, due = 0, go, layout = fal
                   {/* DEADLINES COMING UP, IN THE SAME RED (Seb, 2026-12-01: "just like
                       messages has a little, red number ... deadlines are coming up"). */}
                   {g.items.some((it) => it.count === 'due') && due > 0 && <UnreadDot n={due} what="due" />}
+                  {/* Sets from the phone waiting to be made, on Videos too. */}
+                  {studio && g.items.some((it) => it.count === 'edits') && edits > 0 && <UnreadDot n={edits} what="edits" />}
                 </span>
                 {/* What waits shows at every width; the plain hint only where it fits. */}
                 <span className={`${waiting > 0 ? 'block' : 'hidden sm:block'} text-[11.5px] leading-tight mt-0.5 truncate`} style={{ color: on ? 'rgba(255,255,255,0.85)' : waiting > 0 ? 'var(--accent-text, var(--accent))' : 'var(--text-3)', fontWeight: waiting > 0 ? 600 : 400 }}>
@@ -192,7 +199,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, go, layout = fal
                 <Icon size={16} style={on ? undefined : { color: 'var(--accent-text, var(--accent))' }} />
                 {it.label}
                 {locked?.(firstOf(it)) && <Lock size={12} aria-label="Pro" style={on ? undefined : { color: 'var(--text-3)' }} />}
-                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" />
+                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
                   : <span className="text-[11px] font-bold rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color: 'var(--accent)' } : { background: 'var(--accent)', color: '#fff' }}>{n}</span>)}
               </button>
             )
@@ -204,11 +211,11 @@ export default function TrybeNav({ tab, queue, unread, due = 0, go, layout = fal
 }
 
 /** Unread replies, or sample videos due soon: the sidebar's red pill, so they read as one number. */
-function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' }) {
+function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' | 'edits' }) {
   return (
     <span className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold inline-flex shrink-0 items-center justify-center text-white"
-      style={{ backgroundColor: '#ff3b30' }} aria-label={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due soon` : `${n} unread repl${n === 1 ? 'y' : 'ies'}`}
-      title={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due within 3 days or late` : undefined}>
+      style={{ backgroundColor: '#ff3b30' }} aria-label={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due soon` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} from your phone waiting to be made` : `${n} unread repl${n === 1 ? 'y' : 'ies'}`}
+      title={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due within 3 days or late` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} you filmed on your phone, waiting to be made into videos` : undefined}>
       {n > 99 ? '99+' : n}
     </span>
   )

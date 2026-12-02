@@ -66,7 +66,7 @@ const P = read('components/labs/TrybePhone.tsx')
 check('the phone records the voice with the teleprompter (test-teleprompter)', /Record with the teleprompter/.test(P) && /<PromptStudio/.test(P))
 check('B-roll is filmed with the back camera, or picked from the phone', /accept="video\/\*" capture="environment"[^\n]{0,120}sendBroll/.test(P) && /accept="video\/\*" multiple/.test(P))
 check('a sideways clip is turned away before it is uploaded', /facts\.width > facts\.height\) \{ bad\.push\(`\$\{f\.name\}: filmed sideways/.test(P))
-check('B-roll is kept for the set, and the computer step is said', /action: 'phone_broll', projectId: set\.id, clips/.test(P) && /press Put them in the columns/.test(P))
+check('B-roll is kept for the set, and the computer step is said', /action: 'phone_broll', projectId: set\.id, clips/.test(P) && /open Videos, Current edits there and press Make the videos/.test(P))
 check('every saved part downloads back, named for the set', /href=\{downloadHref\(p\.url!, downloadName\(/.test(P) && /aria-label=\{`Download \$\{p\.label\}`\}/.test(P))
 check('laid out as steps, big enough for a thumb', /Record your voice/.test(P) && /Film B-roll/.test(P) && /Saved in this set/.test(P) && /min-h-\[4[0-9]px\]/.test(P))
 

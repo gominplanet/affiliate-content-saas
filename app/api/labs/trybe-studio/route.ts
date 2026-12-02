@@ -41,6 +41,7 @@ import { SHEET_SYSTEM, hashText, safeJson, readQuestions, readSheet, sheetFromRe
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo } from '@/lib/studio-scripts'
 import { directionParts, directionText, directionFrom } from '@/lib/brand-direction'
+import { currentEdits, type ProjectLite } from '@/lib/current-edits'
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
@@ -664,6 +665,22 @@ export async function POST(req: Request) {
     const brands = brandsForPhone((samples.error ? [] : samples.data) ?? [], (rules.error ? [] : rules.data) ?? [], (sets.error ? [] : sets.data) ?? [])
     const unread = [samples.error && 'your TRYBE samples', rules.error && 'brand rules', sets.error && 'your video sets'].filter(Boolean)
     return NextResponse.json({ brands, ...(unread.length ? { partial: `MVP could not read ${unread.join(' or ')}, so some brands may be missing.` } : {}) })
+  }
+
+  // CURRENT EDITS (lib/current-edits; Seb, 2026-12-02: "a continuation of
+  // what the phone was doing ... a submenu says current edits, maybe with a
+  // little notification number"): the sets with phone takes or B-roll the
+  // computer has not used yet, each opened at its Make step.
+  if (action === 'current_edits') {
+    const { data, error } = await db.from('trybe_directory_meta').select('key, value').like('key', 'studiocut:%')
+      .eq('value->>userId', g.userId).eq('value->>phone', 'true').order('updated_at', { ascending: false }).limit(300)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const jobs = ((data || []) as Array<{ key: string; value: CutJob }>).map((r) => ({ id: r.key.slice('studiocut:'.length), job: r.value }))
+    const ids = [...new Set(jobs.map((j) => j.job?.projectId).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 100)
+    if (!ids.length) return NextResponse.json({ edits: [] })
+    const sets = await db.from('studio_projects').select('id, brand_id, brand_name, product, video_type, scripts, updated_at').eq('user_id', g.userId).in('id', ids)
+    if (sets.error) return NextResponse.json({ error: projectMissing(sets.error.message) ? PROJECT_SQL : sets.error.message }, { status: 500 })
+    return NextResponse.json({ edits: currentEdits(jobs, (sets.data || []) as ProjectLite[]) })
   }
 
   if (action === 'projects') {

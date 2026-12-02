@@ -46,8 +46,9 @@ const STEPS: Array<{ id: Step; label: string }> = [
 export default function TrybeStudio({ canRead, start = null }: {
   /** SCOUT can read TRYBE (the brands you work with, a brand's page). */
   canRead: boolean
-  /** Opened from a sample due (This week): its brand and product picked for you. */
-  start?: { brandId: string; brand: string; product: string; n: number } | null
+  /** Opened from a sample due (This week): its brand and product picked for
+   *  you; from Current edits, straight to its Make step too. */
+  start?: { brandId: string; brand: string; product: string; n: number; step?: 'make' } | null
 }) {
   const [brands, setBrands] = useState<MyBrand[] | null>(null)
   const [brandsError, setBrandsError] = useState<string | null>(null)
@@ -67,6 +68,8 @@ export default function TrybeStudio({ canRead, start = null }: {
   /** Your own takes: Rules leads to Make, with no Scripts between. */
   const [ownPath, setOwnPath] = useState(false)
   const [rulesState, setRulesState] = useState<{ readable: number; working: boolean }>({ readable: 0, working: true })
+  /** Opened from Current edits: the phone's takes go into the columns by themselves. */
+  const [fromPhone, setFromPhone] = useState(false)
 
   // YOUR OWN TAKES: how they were filmed, saved on the set, then straight to Make.
   const ownTakes = async (videoType: 'talking' | 'voiceover') => {
@@ -96,21 +99,22 @@ export default function TrybeStudio({ canRead, start = null }: {
   }, [])
 
   const pickBrand = useCallback(async (b: { id: string; name: string }) => {
-    setBrand(b); setProject(null); setSheet(null); setPage(null); setTyped(''); setProjectErr(null); setOwnPath(false); setStep('product')
+    setBrand(b); setProject(null); setSheet(null); setPage(null); setTyped(''); setProjectErr(null); setOwnPath(false); setFromPhone(false); setStep('product')
     setPageLoading(true)
     try { setPage(await loadBrandPage(b.id)) } catch { setPage(null) } finally { setPageLoading(false) }
   }, [])
 
   // The product picked opens its video set (one per brand and product), new or kept.
-  const pickProduct = async (product: string, forBrand: { id: string; name: string } | null = brand) => {
-    if (!forBrand || !product.trim()) return
+  const pickProduct = async (product: string, forBrand: { id: string; name: string } | null = brand): Promise<boolean> => {
+    if (!forBrand || !product.trim()) return false
     setOpening(product); setProjectErr(null)
     try {
       const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'project', brandId: forBrand.id, brandName: forBrand.name, product: product.trim() }), signal: AbortSignal.timeout(30_000) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       setProject(j.project as BuilderProject)
-    } catch (e) { setProjectErr(e instanceof Error ? e.message : 'No answer') } finally { setOpening(null) }
+      return true
+    } catch (e) { setProjectErr(e instanceof Error ? e.message : 'No answer'); return false } finally { setOpening(null) }
   }
 
   // FROM A SAMPLE DUE (This week; Seb, 2026-12-01): its brand and product
@@ -120,7 +124,10 @@ export default function TrybeStudio({ canRead, start = null }: {
     if (!start || started.current === start.n) return
     started.current = start.n
     const b = { id: start.brandId, name: start.brand }
-    void pickBrand(b).then(() => pickProduct(start.product, b))
+    // CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was
+    // doing"): the set opened at Make, where the phone's takes wait; the
+    // brand's rules are read meanwhile, as on every set.
+    void pickBrand(b).then(() => pickProduct(start.product, b)).then((ok) => { if (ok && start.step) { setFromPhone(true); setStep(start.step) } })
   }, [start]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (brands ?? []).filter((b) => !q.trim() || b.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)), [brands, q])
@@ -244,7 +251,7 @@ export default function TrybeStudio({ canRead, start = null }: {
       {/* The rules stay mounted once read, so moving between steps never reads them again. */}
       {brand && project && <div hidden={step !== 'rules'}><TrybeStudioRules brand={brand} canRead={canRead} onSheet={setSheet} onState={setRulesState} /></div>}
       {step === 'scripts' && brand && project && <TrybeStudioScripts brand={brand} project={project} hasRules={!!sheet} onProject={setProject} />}
-      {step === 'make' && brand && project && <TrybeStudioVideos brand={brand} brands={brands} brandsError={brandsError} canSend={canSend} hasRules={!!sheet} rulesWorking={rulesState.working} onRules={() => setStep('rules')} project={project} onProject={setProject} />}
+      {step === 'make' && brand && project && <TrybeStudioVideos takeAll={fromPhone} brand={brand} brands={brands} brandsError={brandsError} canSend={canSend} hasRules={!!sheet} rulesWorking={rulesState.working} onRules={() => setStep('rules')} project={project} onProject={setProject} />}
 
       {step !== 'brand' && (
         <div className="flex flex-wrap items-center justify-between gap-2">

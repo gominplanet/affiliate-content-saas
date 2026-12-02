@@ -157,7 +157,7 @@ const RULES = read('components/labs/TrybeStudioRules.tsx')
 check('the rules panel adds links, PDFs or pictures, pasted words and the chat', /Add a link/.test(RULES) && /Add a PDF or picture/.test(RULES) && /Paste words/.test(RULES) && /Add what they sent in chat/.test(RULES))
 check('TRYBE\'s brief is read again only when it changed', /kept\.hash !== hashText\(c\.brief\.trim\(\)\)/.test(RULES))
 check('questions from disagreeing sources go to the creator', /The sources disagree\. You decide:/.test(RULES))
-check('a tab under Videos, only where Labs opens it', /\{ label: 'Video Builder', icon: Wand2, tabs: \['studio'\] \}/.test(read('components/labs/TrybeNav.tsx')) && /\(studio \? !it\.noStudio : !it\.tabs\.includes\('studio'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /tab === 'studio' && \(studio \|\| paid\) && !lockedTab/.test(read('components/labs/TrybeOutreach.tsx')) && /studio=\{videoBuilderOpen\(tier, null\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+check('a tab under Videos, only where Labs opens it', /\{ label: 'Video Builder', icon: Wand2, tabs: \['studio'\] \}/.test(read('components/labs/TrybeNav.tsx')) && /\(studio \? !it\.noStudio : !it\.tabs\.includes\('studio'\)( && !it\.tabs\.includes\('edits'\))?\)/.test(read('components/labs/TrybeNav.tsx')) && /tab === 'studio' && \(studio \|\| paid\) && !lockedTab/.test(read('components/labs/TrybeOutreach.tsx')) && /studio=\{videoBuilderOpen\(tier, null\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
 for (const f of ['components/labs/TrybeStudio.tsx', 'components/labs/TrybeStudioRules.tsx', 'components/labs/TrybeStudioVideos.tsx', 'lib/studio.ts']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')))
 const MIX = read('components/labs/StudioMixer.tsx')
 check('the mixer has four columns, vertical only', /title: 'Hooks'/.test(MIX) && /title: 'Bodies'/.test(MIX) && /title: 'CTAs'/.test(MIX) && /title: 'B-roll'/.test(MIX) && /filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(MIX))
@@ -174,7 +174,7 @@ check('scripts are written only from read rules', /Read the brand\\u2019s rules 
 check('videos made in a set know it, and are listed by it', /studio_project_id: studio\.projectId/.test(RE) && /q\.eq\('studio_project_id', forProject\)/.test(RE) && /projectId \? \{ projectId \} : \{\}/.test(MIX))
 const MUS = read('components/labs/StudioMusic.tsx')
 check('music: none, an accepted bed, or a new one made there, and now in the render', /No music/.test(MUS) && /status === 'accepted'/.test(MUS) && /<MusicBedMaker/.test(MUS) && /MUSIC_IN_RENDER = true/.test(MUS) && /Every video made from now on in this set gets this music/.test(MUS) && /Each video says on its card whether the music went in/.test(MUS))
-check('a voiceover set gets the mixer in its voiceover mode, its own state', /<StudioMixer key=\{voiceover \? 'voiceover' : 'talking'\} voiceover=\{voiceover\}/.test(VID) && !/MVP cannot edit voiceover videos yet/.test(VID))
+check('a voiceover set gets the mixer in its voiceover mode, its own state', /<StudioMixer key=\{voiceover \? 'voiceover' : 'talking'\}( takeAll=\{takeAll\})? voiceover=\{voiceover\}/.test(VID) && !/MVP cannot edit voiceover videos yet/.test(VID))
 
 // THE VIDEO SERVER UPDATE (Seb, 2026-11-27: "we need to update.."): music in
 // the videos, and voiceover videos. Said from what the server reported.

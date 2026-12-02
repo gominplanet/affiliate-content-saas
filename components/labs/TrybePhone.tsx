@@ -323,13 +323,13 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
           await new Promise((ok) => setTimeout(ok, 5000))
           const st = await post('/api/labs/trybe-studio', { action: 'split_status', projectId: set.id, job: d.job }).catch(() => null)
           const state = st?.d?.state
-          if (state === 'done') { setSaid({ tone: d.missing?.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${notHeard} They are waiting in this set on your computer: open the Video Builder there and press Put them in the columns.` }); loadWaiting(); return true }
+          if (state === 'done') { setSaid({ tone: d.missing?.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${notHeard} They are waiting in this set on your computer: open Videos, Current edits there and press Make the videos.` }); loadWaiting(); return true }
           if (state === 'failed') { setSaid({ tone: 'bad', text: `The video was not cut: ${String(st?.d?.error || 'the video server gave no reason')}. Send it again.` }); return false }
         }
         return true
       }
       const cut = d.parts.filter((p) => p.url).length
-      setSaid({ tone: d.missing?.length || cut < d.parts.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${cut < d.parts.length ? ` ${d.parts.length - cut} could not be cut.` : ''}${notHeard} They are waiting in this set on your computer: open the Video Builder there and press Put them in the columns.` })
+      setSaid({ tone: d.missing?.length || cut < d.parts.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${cut < d.parts.length ? ` ${d.parts.length - cut} could not be cut.` : ''}${notHeard} They are waiting in this set on your computer: open Videos, Current edits there and press Make the videos.` })
       loadWaiting()
       return true
     } catch (e) {
@@ -402,7 +402,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
     const r = await post('/api/labs/trybe-studio', { action: 'phone_parts', projectId: set.id, parts }, 30_000).catch(() => null)
     if (!r || !r.ok) return String((r?.d as { error?: string } | undefined)?.error || 'MVP did not answer. Send them again.')
     setStudio(false)
-    setSaid({ tone: 'ok', text: `${parts.length} part${parts.length === 1 ? '' : 's'} saved to this set: ${parts.map((p) => p.label).join(', ')}. They wait on your computer: open the Video Builder there and press Put them in the columns.` })
+    setSaid({ tone: 'ok', text: `${parts.length} part${parts.length === 1 ? '' : 's'} saved to this set: ${parts.map((p) => p.label).join(', ')}. They wait on your computer: open Videos, Current edits there and press Make the videos.` })
     for (const t of takes) URL.revokeObjectURL(t.url)
     setNextRoll(true)
     loadWaiting()
@@ -454,7 +454,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
       <div className="flex flex-wrap gap-1.5" aria-label="Progress">
         {chip(voiceParts.length > 0, voice ? (voiceParts.length ? 'Voice recorded' : 'Voice') : (voiceParts.length ? 'Take sent' : 'Take'))}
         {chip(rollCount > 0, rollCount ? `${rollCount} B-roll clip${rollCount === 1 ? '' : 's'}` : 'B-roll')}
-        {chip(false, 'Then make it on your computer')}
+        {chip(false, 'Then Current edits on your computer')}
       </div>
 
       <section className={card} style={cardStyle} aria-label={voice ? 'Record your voice' : 'Film your take'}>
@@ -592,7 +592,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         <p className="text-[13.5px] mt-3" style={soft}>Download keeps a copy on this phone: a clip filmed from the browser is not always saved to your camera roll.</p>
         <div className="mt-3 rounded-xl px-3.5 py-3 flex items-start gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
           <Monitor size={18} className="mt-0.5 shrink-0" style={{ color: ACCENT }} />
-          <p className="text-[14.5px]"><b>Then, on your computer:</b> open the Video Builder for this set and press <b>Put them in the columns</b>. MVP makes the videos from there.</p>
+          <p className="text-[14.5px]"><b>Then, on your computer:</b> open <b>Videos, Current edits</b>. This set is there with what you sent, and <b>Make the videos</b> opens it ready to make.</p>
         </div>
       </section>
     </>

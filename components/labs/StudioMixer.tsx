@@ -77,8 +77,10 @@ function playerFacts(file: File): Promise<{ seconds: number | null; width: numbe
 
 const LETTER: Record<'hook' | 'body' | 'cta', string> = { hook: 'H', body: 'B', cta: 'C' }
 
-export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [], hasScripts = true, scripts = null }: {
+export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [], hasScripts = true, scripts = null, takeAll = false }: {
   brand: { id: string; name: string }
+  /** Opened from Current edits (Seb, 2026-12-02): what the phone sent goes into its columns by itself. */
+  takeAll?: boolean
   /** The options ticked above, on every video. */
   settings: EditSettings
   /** TRYBE ad edits left this month, or null for no limit. */
@@ -129,13 +131,26 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       .catch((e) => { if (live) setPhoneErr(e instanceof Error ? e.message : 'no answer') })
     return () => { live = false }
   }, [projectId])
-  async function takePhone(t: PhoneTake, put: boolean) {
+  async function takePhone(t: PhoneTake, put: boolean, quiet = false) {
     if (put) fillParts(t.parts, t.name, `phone-${t.id}`)
     setPhoneTakes((xs) => (xs || []).filter((x) => x.id !== t.id))
     const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'take_used', projectId, take: t.id }), signal: AbortSignal.timeout(20_000) }).catch(() => null)
-    if (put) toast.success(`${t.parts.filter((p) => p.url).length} parts from your phone are in their columns.`)
+    if (put && !quiet) toast.success(`${t.parts.filter((p) => p.url).length} parts from your phone are in their columns.`)
     if (!r || !r.ok) toast.error('MVP could not mark that recording as used, so it may be offered again next time.')
   }
+  // FROM CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was
+  // doing"): everything the phone sent that is ready goes into its columns at
+  // once, said in one line; a take still being cut stays offered below.
+  const tookAll = useRef(false)
+  useEffect(() => {
+    if (!takeAll || tookAll.current || !phoneTakes) return
+    tookAll.current = true
+    const ready = phoneTakes.filter((t) => t.state === 'done' && t.parts.some((p) => p.url))
+    if (!ready.length) return
+    const n = ready.reduce((k, t) => k + t.parts.filter((p) => p.url).length, 0)
+    for (const t of ready) void takePhone(t, true, true)
+    toast.success(`Everything your phone sent is in its columns: ${n} ${n === 1 ? 'part' : 'parts'}${ready.length > 1 ? ` from ${ready.length} recordings` : ''}.`)
+  }, [takeAll, phoneTakes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The parts, in their columns, each already in MVP. */
   function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string) {
