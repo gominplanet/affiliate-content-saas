@@ -8,11 +8,12 @@
 // high valued production setup").
 
 import { readFileSync } from 'node:fs'
-import { promptParts, cueParts, addCue, readSeconds, scrollPxPerSecond, clampWpm, lengthWords, paceWords, readPromptSettings, nextToRecord, keptWords, takeName, tooDark, partsSummary, onItsSide, takeSideways, PROMPT_DEFAULTS, WPM_MIN, WPM_MAX, CUE_TEXT } from '../lib/teleprompter'
+import { promptParts, cueParts, addCue, readSeconds, scrollPxPerSecond, clampWpm, lengthWords, paceWords, readPromptSettings, nextToRecord, keptWords, takeName, tooDark, partsSummary, onItsSide, takeSideways, uprightCrop, cameraAsks, cutWords, TAKE_W, TAKE_H, PROMPT_DEFAULTS, WPM_MIN, WPM_MAX, CUE_TEXT } from '../lib/teleprompter'
 import { setWebmDuration, webmDurationMs } from '../lib/webm-duration'
 import { pickVideoMime, videoSavedAs, camWords } from '../lib/voice-record'
 import { brandsForPhone, recordedParts, recordedName } from '../lib/phone-studio'
-import type { ModularScripts } from '../lib/studio-scripts'
+import { freshBlock, applyScriptEdits, scriptsInput, type ModularScripts } from '../lib/studio-scripts'
+import { readSheet } from '../lib/studio-rules'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -58,6 +59,27 @@ check('a take is sideways only when the recorded file is wider than tall', takeS
 check('the live camera picture\u2019s size is never used to say sideways', !/videoWidth > v\.videoHeight/.test(ST) && /setSideways\(onItsSide\(window\.innerWidth, window\.innerHeight/.test(ST) && !/onLoadedMetadata=\{checkShape\}/.test(ST))
 check('a take that really came out sideways says its size and cannot be kept or sent', /const wide = !!take && camera && takeSideways\(take\.width, take\.height\)/.test(ST) && /This take came out sideways \(\{take\.width\} by \{take\.height\}\)/.test(ST) && /onClick=\{keepTake\} disabled=\{wide\}/.test(ST) && /onClick=\{handAll\} disabled=\{wide\}/.test(ST))
 check('the controls fit a narrow screen (or a page zoomed in): nothing pushes the studio past the edge', (ST.match(/grid-cols-\[minmax\(0,1fr\)\]/g) || []).length >= 3 && /max-\[369px\]:hidden/.test(ST))
+
+// ── ALWAYS UPRIGHT 9:16 (Seb, 2026-12-02: an iPhone held upright recorded 1920 by 1080) ──
+check('each take is a 1080 by 1920 frame', TAKE_W === 1080 && TAKE_H === 1920)
+check('a wide picture keeps its upright middle; a tall one is kept whole', JSON.stringify(uprightCrop(1920, 1080)) === JSON.stringify({ sx: 656, sy: 0, sw: 608, sh: 1080 }) && JSON.stringify(uprightCrop(1080, 1920)) === JSON.stringify({ sx: 0, sy: 0, sw: 1080, sh: 1920 }) && JSON.stringify(uprightCrop(1080, 2400)) === JSON.stringify({ sx: 0, sy: 240, sw: 1080, sh: 1920 }))
+check('an iPhone is asked for the wide size first (Safari turns it upright), every other phone the tall one; the other is tried next', JSON.stringify(cameraAsks('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)')) === JSON.stringify([{ width: 1920, height: 1080 }, { width: 1080, height: 1920 }]) && JSON.stringify(cameraAsks('Mozilla/5.0 (Linux; Android 14)')) === JSON.stringify([{ width: 1080, height: 1920 }, { width: 1920, height: 1080 }]))
+check('a take cut from a wide picture says so, and how to get a sharper one', /^Your camera gave MVP a wide picture \(1920 by 1080\), so this take is the upright middle of it/.test(cutWords(1920, 1080) ?? '') && cutWords(1080, 1920) === null && cutWords(null, null) === null)
+const SU = read('components/labs/PromptStudio.tsx')
+check('the take is drawn upright onto a 1080 by 1920 frame and that frame is recorded, with the microphone', /captureStream\?\.\(30\)/.test(SU) && /const k = uprightCrop\(v\.videoWidth, v\.videoHeight\); try \{ g\.drawImage\(v, k\.sx, k\.sy, k\.sw, k\.sh, 0, 0, TAKE_W, TAKE_H\)/.test(SU) && /input = new MediaStream\(\[\.\.\.frames\.getVideoTracks\(\), \.\.\.s\.getAudioTracks\(\)\]\)/.test(SU) && /stopFrames\?\.\(\)/.test(SU))
+check('a wide picture while the phone is upright gets the other size asked for, once', /const other = cameraAsks\(navigator\.userAgent\)\[1\]/.test(SU) && /applyConstraints\(\{ width: \{ ideal: other\.width \}, height: \{ ideal: other\.height \}/.test(SU))
+
+// ── A NEW SCRIPT, OR ONE PART CHANGED, ON THE PHONE (Seb, 2026-12-02) ──
+const fb = freshBlock(scripts, 'Funnier, in a kitchen')
+check('a new script is told what the creator wants different and what was already written', /What they want different: Funnier, in a kitchen/.test(fb) && /Hook: Still squeezing lemons by hand\?/.test(fb) && /Body angle: a\. It opened: I used a fork\./.test(fb) && /repeating none of these/.test(fb) && /new B-roll list/.test(fb))
+check('the writer gets it only when a new script was asked for', /A NEW SCRIPT/.test(scriptsInput({ brandName: 'Z', product: 'P', sheet: readSheet({}), fresh: fb })) && !/A NEW SCRIPT/.test(scriptsInput({ brandName: 'Z', product: 'P', sheet: readSheet({}) })))
+const ed = applyScriptEdits(scripts, [{ id: 'H1', say: '  New hook\nhere  ' }, { id: 'B1', say: 'Line one\n\nLine two\nLine three' }])
+check('one part changed by hand: a hook\u2019s words on one line, a body line by line keeping each line\u2019s shot', 'scripts' in ed && ed.scripts.hooks[0].say === 'New hook here' && ed.scripts.bodies[0].lines.map((l) => l.say).join('|') === 'Line one|Line two|Line three' && ed.scripts.ctas[0].say === scripts.ctas[0].say && scripts.hooks[0].say === 'Still squeezing lemons by hand?')
+check('an empty part or one not in the script is turned away', 'error' in applyScriptEdits(scripts, [{ id: 'H1', say: '  ' }]) && 'error' in applyScriptEdits(scripts, [{ id: 'H9', say: 'x' }]) && 'error' in applyScriptEdits(scripts, []))
+const RT = read('app/api/labs/trybe-studio/route.ts')
+check('the server: a new script when asked, a part saved and checked against the brand\u2019s rules', /const fresh = body\.fresh === true \? freshBlock\(readScripts\(project\.scripts\)/.test(RT) && /scriptsInput\(\{ brandName, product: project\.product, sheet, context, templates, fix, fresh \}\)/.test(RT) && /if \(action === 'scripts_edit'\)/.test(RT) && /checkScripts\(next\.scripts, readSheet\(row\.sheet\)\)/.test(RT) && /action === 'scripts_edit' \|\|/.test(RT))
+const PH = read('components/labs/TrybePhone.tsx')
+check('the phone: edit any part where it is, or ask for a new script with a new B-roll list', /action: 'scripts_edit', projectId: set\.id, edits: \[\{ id, say: draft \}\]/.test(PH) && /New script, and new B-roll to film/.test(PH) && /fresh: true, direction: context\.trim\(\)/.test(PH) && /What should be different\?/.test(PH) && /Keep the script I have/.test(PH))
 
 // ── THE VIDEO FORMAT ──
 check('MP4 first (it says its length), then WebM', pickVideoMime((t) => t === 'video/mp4' || t.startsWith('video/webm')) === 'video/mp4' && pickVideoMime((t) => t.startsWith('video/webm')) === 'video/webm;codecs=vp9,opus' && pickVideoMime(() => false) === '')
@@ -126,7 +148,7 @@ check('the phone’s brands from what MVP keeps: samples, rules, sets; and said 
 const S = read('components/labs/PromptStudio.tsx')
 check('on top of the whole page', /createPortal\(<Studio \{\.\.\.props\} \/>, document\.body\)/.test(S))
 check('one by one or all in one go, chosen first', /'One by one'/.test(S) && /'All in one go'/.test(S) && /const \[oneByOne, setOneByOne\] = useState\(true\)/.test(S))
-check('the front camera, upright, with the words at the top by the lens', /facingMode: face, width: \{ ideal: 1080 \}, height: \{ ideal: 1920 \}/.test(S) && /LINE_CAMERA = 0\.22/.test(S) && /The words at the top, by the lens/.test(S))
+check('the front camera, upright, with the words at the top by the lens', /facingMode: face, width: \{ ideal: ask\.width \}, height: \{ ideal: ask\.height \}/.test(S) && /const ask = cameraAsks\(navigator\.userAgent\)\[0\]/.test(S) && /LINE_CAMERA = 0\.22/.test(S) && /The words at the top, by the lens/.test(S))
 check('the text moves at the pace set, over the script alone; tap pauses it, drag moves it', /scrollPxPerSecond\(height, st\.words, st\.wpm\)/.test(S) && /const height = content\.current\?\.offsetHeight/.test(S) && /if \(d && !d\.moved && \(phase === 'recording' \|\| rehearsing\)\) setPaused/.test(S))
 check('3, 2, 1, then the take; the screen kept awake; MP4 or WebM given its length', /setCount\(n\); setPhase\('countdown'\)/.test(S) && /wakeLock\?\.request\('screen'\)/.test(S) && /videoBitsPerSecond: 8_000_000/.test(S) && /await videoFile\(blob, ms, nameFor\) : await audioFile\(blob, nameFor\)/.test(S))
 check('a phone on its side, a dark room and a silent microphone are said before they spoil the take', /if \(camera && sideways\) \{ setErr\('Turn the phone upright first/.test(S) && /Too dark: face a window or turn on a light/.test(S) && /MVP hears nothing: check the microphone is on and not muted/.test(S))

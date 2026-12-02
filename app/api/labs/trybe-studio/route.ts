@@ -38,7 +38,7 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { SHEET_SYSTEM, hashText, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
-import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType } from '@/lib/studio-scripts'
+import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits } from '@/lib/studio-scripts'
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
@@ -532,6 +532,20 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return saveOptions({ decisions: { ...((was.decisions as object) || {}), claims: next } })
   }
 
+  // ONE PART CHANGED BY HAND (Seb, 2026-12-02: "change the script and update
+  // it"), on the phone or the computer, checked against the brand's rules.
+  if (action === 'scripts_edit') {
+    const s = readScripts(project.scripts)
+    if (!s) return NextResponse.json({ error: 'This set has no script to change yet.' }, { status: 400 })
+    const next = applyScriptEdits(s, body.edits)
+    if ('error' in next) return NextResponse.json({ error: next.error }, { status: 400 })
+    const { row } = await readRow(db, g.userId, project.brand_id)
+    const check = row?.sheet ? checkScripts(next.scripts, readSheet(row.sheet)) : project.script_check ?? null
+    const { data, error } = await db.from('studio_projects').update({ scripts: next.scripts, script_check: check, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `Not saved: ${error.message}` }, { status: 500 })
+    const broken = ((check as { items?: Array<{ tone: string; text: string }> } | null)?.items ?? []).filter((i) => i.tone === 'bad').map((i) => i.text)
+    return NextResponse.json({ project: projectOut(data as ProjectRow), broken })
+  }
   if (action === 'scripts') {
     // MODULAR SCRIPTS (lib/studio-scripts): from the brand's rules, checked
     // against them, and written again once when a rule is broken.
@@ -542,6 +556,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const n = (v: unknown, lo: number) => Math.max(lo, Math.min(MAX_PARTS, Math.round(Number(v) || 3)))
     const counts = { hooks: n(body.hooks, 1), bodies: n(body.bodies, 1), ctas: Math.max(0, Math.min(MAX_PARTS, Math.round(Number(body.ctas ?? 3)))) }
     const context = typeof body.context === 'string' ? body.context.slice(0, 2000) : ''
+    // A NEW SCRIPT (Seb, 2026-12-02): different from the one the set has, as the creator asked.
+    const fresh = body.fresh === true ? freshBlock(readScripts(project.scripts), typeof body.direction === 'string' ? body.direction : '') : ''
     const spend = await spendGate(g.userId, g.tier)
     if (spend) return spend
     const system = scriptsSystem({ type, ...counts, bannedRule: BANNED_RULE })
@@ -552,7 +568,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     try { const { data: tv } = await db.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle(); templatesRead = readTemplates(tv?.value ?? null) } catch { templatesRead = null }
     const templates = templatesBlock(templatesRead, { need: Math.min(3, counts.bodies), what: 'bodies', field: 'template' })
     const ask = async (fix?: string[]) => {
-      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix }) }] }, { signal: AbortSignal.timeout(170_000) })
+      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix, fresh }) }] }, { signal: AbortSignal.timeout(170_000) })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_scripts', model: SCRIPT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       return parseScripts((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), type)
     }
@@ -609,7 +625,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
   }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'phone_parts' || action === 'video_type') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'phone_parts' || action === 'scripts_edit' || action === 'video_type') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

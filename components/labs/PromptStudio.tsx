@@ -25,7 +25,7 @@ import { X, Settings2, Check, RotateCcw, Loader2, AlertTriangle, Minus, Plus, Pl
 import {
   type PromptPart, type PromptKind, type PromptSettings, type TextSize,
   PROMPT_DEFAULTS, SETTINGS_KEY, readPromptSettings, clampWpm, WPM_MIN, WPM_MAX, WPM_STEP, TEXT_PX,
-  scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, onItsSide, takeSideways, KIND_WORDS,
+  scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, onItsSide, takeSideways, uprightCrop, cameraAsks, cutWords, TAKE_W, TAKE_H, KIND_WORDS,
 } from '@/lib/teleprompter'
 import { pickMime, pickVideoMime, micWords, camWords, levelOf, hearsNothing, HEARD_LEVEL, clockWords, MAX_RECORD_SECONDS } from '@/lib/voice-record'
 import { audioFile, videoFile } from '@/components/labs/record-files'
@@ -50,6 +50,17 @@ const INK = '#0B1212'
 /** Where the line being read sits, as a share of the text's window. */
 const LINE_VOICE = 0.32
 const LINE_CAMERA = 0.22
+
+/** The live picture's size once it is known (3 seconds at most). */
+function liveShape(v: HTMLVideoElement | null, ms = 3000): Promise<{ w: number; h: number } | null> {
+  return new Promise((ok) => {
+    if (!v) { ok(null); return }
+    const done = () => ok(v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null)
+    if (v.videoWidth) { done(); return }
+    const t = window.setTimeout(done, ms)
+    v.addEventListener('loadedmetadata', () => { window.clearTimeout(t); window.setTimeout(done, 60) }, { once: true })
+  })
+}
 
 /** A recorded video's own shape, read by the browser's player (8 seconds at most). */
 function videoShape(file: File): Promise<{ width: number | null; height: number | null }> {
@@ -104,6 +115,9 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
   const [micId, setMicId] = useState('')
   const [sent, setSent] = useState(false)
+  /** The camera's own picture size, once known (a wide one is cut to upright 9:16). */
+  const [src, setSrc] = useState<{ w: number; h: number } | null>(null)
+  const fitted = useRef(false)
 
   const stream = useRef<MediaStream | null>(null)
   const live = useRef<HTMLVideoElement | null>(null)
@@ -189,10 +203,12 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     stopStream()
     try {
       const audio = { ...(mic ? { deviceId: { exact: mic } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      const ask = cameraAsks(navigator.userAgent)[0]
       const s = await navigator.mediaDevices.getUserMedia(camera
-        ? { audio, video: { facingMode: face, width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30 } } }
+        ? { audio, video: { facingMode: face, width: { ideal: ask.width }, height: { ideal: ask.height }, frameRate: { ideal: 30 } } }
         : { audio })
       stream.current = s
+      fitted.current = false; setSrc(null)
       if (camera && live.current) { live.current.srcObject = s; void live.current.play().catch(() => null) }
       try {
         const Ctx = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)
@@ -215,6 +231,25 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     if (!camera || phase === 'setup' || !live.current || !stream.current) return
     if (live.current.srcObject !== stream.current) { live.current.srcObject = stream.current; void live.current.play().catch(() => null) }
   }, [camera, phase])
+  // AN UPRIGHT PICTURE: once the camera shows, its size is read; a wide one
+  // while the phone is upright gets the other size asked for, once. Whatever
+  // comes, each take is cut to upright 9:16 (begin).
+  useEffect(() => {
+    if (!camera || phase !== 'ready' || fitted.current || !stream.current) return
+    fitted.current = true
+    void (async () => {
+      const v = live.current
+      let shape = await liveShape(v)
+      if (shape && shape.w > shape.h && !onItsSide(window.innerWidth, window.innerHeight, typeof screen !== 'undefined' ? screen.orientation?.type : null)) {
+        const other = cameraAsks(navigator.userAgent)[1]
+        try { await stream.current?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: other.width }, height: { ideal: other.height }, frameRate: { ideal: 30 } }) } catch { /* the first size stays */ }
+        await new Promise((r) => window.setTimeout(r, 800))
+        shape = v?.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : shape
+      }
+      setSrc(shape)
+    })()
+  }, [camera, phase])
+
   // Everything let go when the studio closes.
   useEffect(() => () => {
     window.clearInterval(countdown.current)
@@ -263,11 +298,35 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     const s = stream.current
     if (!s) { setPhase('ready'); return }
     const mime = camera ? pickVideoMime((t) => MediaRecorder.isTypeSupported(t)) : pickMime((t) => MediaRecorder.isTypeSupported(t))
-    const src = camera ? s : new MediaStream(s.getAudioTracks())
+    // THE TAKE IS ALWAYS UPRIGHT 9:16: the camera's picture is drawn, its
+    // upright middle, onto a 1080 by 1920 frame that is what gets recorded
+    // (unmirrored), with the microphone's sound. Without a canvas stream the
+    // camera is recorded as it comes, and its shape is checked after.
+    let input: MediaStream = camera ? s : new MediaStream(s.getAudioTracks())
+    let stopFrames: (() => void) | null = null
+    const v = live.current
+    const canvas = camera && v ? document.createElement('canvas') : null
+    const g = canvas?.getContext('2d') ?? null
+    const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30) : undefined
+    if (camera && v && canvas && g && frames) {
+      canvas.width = TAKE_W; canvas.height = TAKE_H
+      let alive = true
+      type FrameVideo = HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }
+      const fv = v as FrameVideo
+      const next = () => { if (!alive) return; if (fv.requestVideoFrameCallback) fv.requestVideoFrameCallback(draw); else requestAnimationFrame(draw) }
+      const draw = () => {
+        if (!alive) return
+        if (v.videoWidth) { const k = uprightCrop(v.videoWidth, v.videoHeight); try { g.drawImage(v, k.sx, k.sy, k.sw, k.sh, 0, 0, TAKE_W, TAKE_H) } catch { /* a frame not ready */ } }
+        next()
+      }
+      draw()
+      input = new MediaStream([...frames.getVideoTracks(), ...s.getAudioTracks()])
+      stopFrames = () => { alive = false; frames.getTracks().forEach((t) => t.stop()) }
+    }
     let recorder: MediaRecorder
     try {
-      recorder = new MediaRecorder(src, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 128_000, ...(camera ? { videoBitsPerSecond: 8_000_000 } : {}) })
-    } catch (e) { setErr(camera ? camWords(e) : micWords(e)); setPhase('ready'); return }
+      recorder = new MediaRecorder(input, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 128_000, ...(camera ? { videoBitsPerSecond: 8_000_000 } : {}) })
+    } catch (e) { stopFrames?.(); setErr(camera ? camWords(e) : micWords(e)); setPhase('ready'); return }
     const chunks: Blob[] = []
     const label = oneByOne ? current : null
     const p = label ? parts.find((x) => x.label === label) ?? null : null
@@ -281,6 +340,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data) }
     recorder.onstop = async () => {
       window.clearInterval(tick)
+      stopFrames?.()
       const r = rec.current
       rec.current = null
       if (!r || r.cancelled) { setPhase('ready'); offset.current = 0; return }
@@ -493,6 +553,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const review = take && (phase === 'review') && (
     <div className="rounded-2xl p-3.5 grid gap-2.5" style={{ background: 'rgba(11,18,18,.92)', border: '1px solid rgba(255,255,255,.12)' }}>
       <p className="text-[14px] font-bold">{take.title ?? 'Every part'} · {clockWords(take.seconds)}</p>
+      {camera && !wide && cutWords(src?.w ?? null, src?.h ?? null) && <p className="text-[12.5px] rounded-xl px-3 py-2" style={{ background: 'rgba(255,255,255,.08)' }}>{cutWords(src?.w ?? null, src?.h ?? null)}</p>}
       {wide && <p className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(180,83,9,.85)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> This take came out sideways ({take.width} by {take.height}). The Video Builder takes upright video only, so it cannot be used. Hold the phone upright and take it again.</p>}
       {camera
         ? <video src={take.url} controls playsInline className="w-full max-h-[38vh] rounded-xl bg-black" />

@@ -179,6 +179,36 @@ export function takeSideways(width: number | null, height: number | null): boole
   return !!width && !!height && width > height
 }
 
+// ── AN UPRIGHT 9:16 TAKE, WHATEVER THE CAMERA SENDS (Seb, 2026-12-02: an
+// iPhone held upright recorded 1920 by 1080, "it has to be vertical, 9:16") ──
+export const TAKE_W = 1080
+export const TAKE_H = 1920
+
+/** The upright 9:16 frame cut from the middle of the camera's picture (as
+ *  the screen shows it): all of a tall picture, the middle of a wide one. Pure. */
+export function uprightCrop(w: number, h: number): { sx: number; sy: number; sw: number; sh: number } {
+  if (!(w > 0) || !(h > 0)) return { sx: 0, sy: 0, sw: Math.max(0, w), sh: Math.max(0, h) }
+  const want = TAKE_W / TAKE_H
+  if (w / h > want) { const sw = Math.round(h * want); return { sx: Math.round((w - sw) / 2), sy: 0, sw, sh: h } }
+  const sh = Math.round(w / want)
+  return { sx: 0, sy: Math.round((h - sh) / 2), sw: w, sh }
+}
+
+/** The picture sizes to ask the camera for, in order. iPhone Safari reads a
+ *  size as if the phone were on its side, so on an iPhone the wide one is
+ *  asked first; if the picture still comes wide, the other is tried. Pure. */
+export function cameraAsks(userAgent: string): Array<{ width: number; height: number }> {
+  const tall = { width: TAKE_W, height: TAKE_H }, wide = { width: TAKE_H, height: TAKE_W }
+  return /iPhone|iPad|iPod/.test(userAgent) ? [wide, tall] : [tall, wide]
+}
+
+/** How much of the camera's picture an upright take keeps, as words when it
+ *  is a cut from a wide picture (softer than the camera app). Pure. */
+export function cutWords(w: number | null, h: number | null): string | null {
+  if (!w || !h || h >= w) return null
+  return `Your camera gave MVP a wide picture (${w} by ${h}), so this take is the upright middle of it, a little softer than your camera app. For the sharpest picture, film with your camera app and send the file.`
+}
+
 /** Whether the camera's picture is too dark to use, from the average brightness of a small frame (0 to 255). Pure. */
 export function tooDark(rgba: Uint8ClampedArray | Uint8Array): boolean {
   let sum = 0, n = 0

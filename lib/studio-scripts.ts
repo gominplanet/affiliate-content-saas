@@ -82,7 +82,50 @@ Answer with JSON only:
 }
 
 /** The writer's input: the brand, the product, the rules, and the creator's context. Pure. */
-export function scriptsInput(o: { brandName: string; product: string; sheet: StudioSheet; context?: string; fix?: string[]; templates?: string }): string {
+/** A NEW SCRIPT ASKED FOR (Seb, 2026-12-02: "how do I prompt it to give me
+ *  another type of script ... straight on the phone"): what the creator wants
+ *  different, and every hook, body angle and CTA already written for the
+ *  product, so the new ones are new, with a new B-roll list. Pure. */
+export function freshBlock(s: ModularScripts | null, direction = ''): string {
+  const used = s ? [
+    ...s.hooks.map((h) => `Hook: ${h.say}`),
+    ...s.bodies.map((b) => `Body angle: ${b.angle}${b.lines[0]?.say ? `. It opened: ${b.lines[0].say}` : ''}`),
+    ...s.ctas.map((c) => `CTA: ${c.say}`),
+  ].join('\n').slice(0, 2500) : ''
+  const want = String(direction || '').replace(/\s+/g, ' ').trim().slice(0, 600)
+  return [
+    'A NEW SCRIPT: the creator asked for a different one for this product.',
+    want ? `What they want different: ${want}` : '',
+    used ? `Already written for this product. Write new hooks, new body angles and new CTAs, repeating none of these:\n${used}` : '',
+    'Give a new B-roll list for the new bodies.',
+  ].filter(Boolean).join('\n')
+}
+
+/** One part of a script changed by hand (a hook's or CTA's words, a body's
+ *  lines, one per line), the rest kept as it was. The reason when not. Pure. */
+export function applyScriptEdits(s: ModularScripts, raw: unknown): { scripts: ModularScripts } | { error: string } {
+  const edits = (Array.isArray(raw) ? raw : []).slice(0, 40) as Array<Record<string, unknown>>
+  if (!edits.length) return { error: 'Nothing to change.' }
+  const clean = (t: unknown) => String(t ?? '').replace(/[\u2013\u2014]/g, ', ').replace(/[ \t]+/g, ' ').trim().slice(0, 500)
+  const next: ModularScripts = JSON.parse(JSON.stringify(s))
+  for (const e of edits) {
+    const id = String(e.id ?? '')
+    const one = next.hooks.find((x) => x.id === id) ?? next.ctas.find((x) => x.id === id)
+    const body = next.bodies.find((x) => x.id === id)
+    if (one) {
+      const say = clean(e.say).replace(/\s*\n\s*/g, ' ')
+      if (!say) return { error: `${id} cannot be empty.` }
+      one.say = say
+    } else if (body) {
+      const lines = (Array.isArray(e.lines) ? e.lines : String(e.say ?? '').split('\n')).map(clean).filter(Boolean).slice(0, 20)
+      if (!lines.length) return { error: `${id} needs at least one line.` }
+      body.lines = lines.map((say, i) => ({ say, show: body.lines[i]?.show ?? '' }))
+    } else return { error: `There is no ${id} in this script.` }
+  }
+  return { scripts: next }
+}
+
+export function scriptsInput(o: { brandName: string; product: string; sheet: StudioSheet; context?: string; fix?: string[]; templates?: string; fresh?: string }): string {
   return [
     `THE BRAND: ${o.brandName}`,
     `THE PRODUCT: ${o.product}`,
@@ -90,6 +133,7 @@ export function scriptsInput(o: { brandName: string; product: string; sheet: Stu
     o.context?.trim() ? `THE CREATOR (who is on camera, where, what is true about them):\n${o.context.trim().slice(0, 2000)}` : '',
     // WINNING TEMPLATES (lib/trybe-templates, Seb 2026-11-30): bodies written on the Top 100's skeletons.
     o.templates?.trim() ? o.templates.trim() : '',
+    o.fresh?.trim() ? o.fresh.trim() : '',
     o.fix?.length ? `YOUR LAST SCRIPTS BROKE THESE RULES. Write them all again, fixing every one:\n${o.fix.map((x) => `- ${x}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n')
 }

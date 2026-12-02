@@ -21,7 +21,7 @@
 // Nothing here talks to SCOUT or TRYBE.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video, Plus, Minus, Wand2, ScrollText, RotateCcw } from 'lucide-react'
+import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video, Plus, Minus, Wand2, ScrollText, RotateCcw, Pencil } from 'lucide-react'
 import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
 import PhoneNewSet from '@/components/labs/PhoneNewSet'
 import { promptParts, cueParts } from '@/lib/teleprompter'
@@ -258,6 +258,22 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
   const [unsent, setUnsent] = useState<StudioTake | null>(null)
   const [nextRoll, setNextRoll] = useState(false)
   const rollRef = useRef<HTMLElement | null>(null)
+  // Changing the script on the phone: one part edited, or a new script.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [editBusy, setEditBusy] = useState(false)
+  const [editNote, setEditNote] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
+  const [newScript, setNewScript] = useState(false)
+  async function saveEdit(id: string) {
+    setEditBusy(true); setEditNote(null)
+    try {
+      const r = await post('/api/labs/trybe-studio', { action: 'scripts_edit', projectId: set.id, edits: [{ id, say: draft }] }, 30_000)
+      const d = r.d as { error?: string; project?: { scripts?: ModularScripts | null }; broken?: string[] }
+      if (!r.ok || !d.project?.scripts) throw new Error(d.error || `MVP answered ${r.status}`)
+      setScripts(d.project.scripts); setEditing(null)
+      setEditNote(d.broken?.length ? { tone: 'warn', text: `Saved, on your computer too. The script now breaks a brand rule: ${d.broken.join(' ')}` } : { tone: 'ok', text: `${id} saved, on your computer too. The teleprompter reads it from now on.` })
+    } catch (e) { setEditNote({ tone: 'bad', text: `Not saved: ${e instanceof Error ? e.message : 'no answer'}. Try again.` }) } finally { setEditBusy(false) }
+  }
   const [supabase] = useState(() => createBrowserClient())
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
@@ -390,7 +406,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
   const shots = s?.broll ?? []
   const lines = s ? [
     ...s.hooks.map((h) => ({ id: h.id, kind: 'Hook', say: h.say })),
-    ...s.bodies.map((b) => ({ id: b.id, kind: 'Body', say: b.lines.map((l) => l.say).join(' ') })),
+    ...s.bodies.map((b) => ({ id: b.id, kind: 'Body', say: b.lines.map((l) => l.say).join('\n') })),
     ...s.ctas.map((c) => ({ id: c.id, kind: 'Ending', say: c.say })),
   ] : []
   const chip = (done: boolean, text: string) => (
@@ -434,19 +450,39 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         {step(1, voice ? 'Record your voice' : 'Film your take', voiceParts.length ? chip(true, voiceParts.join(' ')) : null)}
         {/* THE SCRIPT (Seb, 2026-12-02: "they get, if they want, a script"). */}
         {!s && <GetScripts set={set} onScripts={setScripts} />}
-        {lines.length > 0 && (
+        {/* CHANGE IT ON THE PHONE (Seb, 2026-12-02: "to be able to change the
+            script and update it, or at least get a new script"): each part
+            edited where it is, or a whole new script with a new B-roll list. */}
+        {lines.length > 0 && !newScript && (
           <details className="mt-3 rounded-xl" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The script ({lines.length} parts)</summary>
+            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The script ({lines.length} parts): read it or change it</summary>
             <ol className="px-3.5 pb-3.5 grid gap-3">
               {lines.map((l) => (
                 <li key={l.id}>
-                  <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
-                  <p className="text-[17px] leading-snug">{l.say}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[12px] font-bold uppercase tracking-wider flex-1" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
+                    {editing !== l.id && <button onClick={() => { setEditing(l.id); setDraft(l.say); setEditNote(null) }} disabled={!!editBusy} className="inline-flex items-center gap-1 rounded-full border px-3 min-h-[34px] text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: ACCENT }}><Pencil size={13} /> Edit</button>}
+                  </div>
+                  {editing === l.id ? (
+                    <div className="mt-1.5 grid gap-2">
+                      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={l.kind === 'Body' ? 6 : 3} className="w-full rounded-xl border px-3 py-2.5 text-[16px] leading-snug bg-transparent" style={{ borderColor: ACCENT }} autoFocus />
+                      {l.kind === 'Body' && <p className="text-[12.5px]" style={soft}>One line per line: each is read on its own.</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button onClick={() => { setEditing(null); setEditNote(null) }} disabled={!!editBusy} className="rounded-xl border min-h-[46px] text-[15px] font-semibold" style={{ borderColor: 'var(--border)' }}>Cancel</button>
+                        <button onClick={() => void saveEdit(l.id)} disabled={!!editBusy || !draft.trim()} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>{editBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save</button>
+                      </div>
+                    </div>
+                  ) : <p className="text-[17px] leading-snug whitespace-pre-line">{l.say}</p>}
                 </li>
               ))}
             </ol>
           </details>
         )}
+        {!newScript && note(editNote)}
+        {s && !newScript && (
+          <button onClick={() => { setNewScript(true); setEditing(null) }} className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold" style={{ color: ACCENT }}><Wand2 size={16} /> New script, and new B-roll to film</button>
+        )}
+        {s && newScript && <GetScripts set={set} fresh counts={{ hooks: s.hooks.length || 3, bodies: s.bodies.length || 3, ctas: s.ctas.length }} onCancel={() => setNewScript(false)} onScripts={(x) => { setScripts(x); setNewScript(false); setEditNote({ tone: 'ok', text: 'New script written, with a new B-roll list below. It is the script on your computer too. Parts you already sent stay in this set.' }) }} />}
         {/* THE TELEPROMPTER (Seb, 2026-12-02: "the script is teleprompted ... one by one or in one go"). */}
         <button onClick={() => { setSaid(null); setStudio(true) }} disabled={!!busy} className={`${bigBtn} mt-3 min-h-[58px] text-[17px]`} style={{ background: RED, color: '#fff' }}>
           {voice ? <Mic size={20} /> : <Video size={20} />} {voice ? 'Record with the teleprompter' : 'Film with the teleprompter'}
@@ -550,12 +586,19 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
 /** No script yet (Seb, 2026-12-02: "they get, if they want, a script"): MVP
  *  writes one from the brand's rules, as on the computer, checked against
  *  them. With no rules read for the brand, a brief pasted here is read first. */
-function GetScripts({ set, onScripts }: { set: PhoneSet; onScripts: (s: ModularScripts) => void }) {
+function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCancel }: {
+  set: PhoneSet
+  onScripts: (s: ModularScripts) => void
+  /** A new script for a set that has one: different from it, as the creator asks (Seb, 2026-12-02). */
+  fresh?: boolean
+  counts?: { hooks: number; bodies: number; ctas: number }
+  onCancel?: () => void
+}) {
   const [rules, setRules] = useState<boolean | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(fresh)
   const [brief, setBrief] = useState('')
   const [context, setContext] = useState('')
-  const [counts, setCounts] = useState({ hooks: 3, bodies: 3, ctas: 3 })
+  const [counts, setCounts] = useState(startCounts ?? { hooks: 3, bodies: 3, ctas: 3 })
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
@@ -579,7 +622,9 @@ function GetScripts({ set, onScripts }: { set: PhoneSet; onScripts: (s: ModularS
         setRules(true)
       }
       setBusy('MVP is writing your scripts and checking them against the brand\u2019s rules. Usually 1 to 2 minutes: keep this screen open.')
-      const c = await post('/api/labs/trybe-studio', { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim() }, 290_000)
+      const c = await post('/api/labs/trybe-studio', fresh
+        ? { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, fresh: true, direction: context.trim() }
+        : { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim() }, 290_000)
       const p = c.d.project as { scripts?: ModularScripts | null } | undefined
       if (!c.ok || !p?.scripts) throw new Error(String(c.d.error || `MVP answered ${c.status}`))
       onScripts(p.scripts)
@@ -601,9 +646,10 @@ function GetScripts({ set, onScripts }: { set: PhoneSet; onScripts: (s: ModularS
 
   return (
     <div className="mt-3 rounded-xl p-3.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
-      <p className="text-[16px] font-bold inline-flex items-center gap-2"><ScrollText size={18} style={{ color: ACCENT }} /> Want a script?</p>
+      <p className="text-[16px] font-bold inline-flex items-center gap-2"><ScrollText size={18} style={{ color: ACCENT }} /> {fresh ? 'A new script' : 'Want a script?'}</p>
       <p className="text-[14px] mt-1" style={{ color: 'var(--text-2, var(--text))' }}>
-        {rules == null ? 'Checking what MVP knows about this brand...'
+        {fresh ? 'MVP writes new hooks, bodies and CTAs, none of them like the ones this set has, and a new list of B-roll to film. It replaces the script on this set, on your computer too. Parts you already sent stay in the set.'
+          : rules == null ? 'Checking what MVP knows about this brand...'
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
             : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. Paste the brief from TRYBE (or what the brand sent you) and MVP reads it first.`}
       </p>
@@ -623,13 +669,13 @@ function GetScripts({ set, onScripts }: { set: PhoneSet; onScripts: (s: ModularS
             {stepper('ctas', 'CTAs', 0)}
           </div>
           <label className="grid gap-1">
-            <span className="text-[14px] font-semibold">Anything MVP should know <span style={soft}>(if you want)</span></span>
-            <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={2} disabled={!!busy} placeholder="An angle, a feature to show, how you use it." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} maxLength={2000} />
+            <span className="text-[14px] font-semibold">{fresh ? 'What should be different?' : 'Anything MVP should know'} <span style={soft}>(if you want)</span></span>
+            <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={fresh ? 3 : 2} disabled={!!busy} placeholder={fresh ? 'Another angle, funnier, shorter hooks, show it in the kitchen.' : 'An angle, a feature to show, how you use it.'} className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} maxLength={2000} />
           </label>
-          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {rules ? 'Write my scripts' : 'Read it and write my scripts'}</button>
+          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {fresh ? (rules === false ? 'Read it and write a new script' : 'Write a new script') : rules ? 'Write my scripts' : 'Read it and write my scripts'}</button>
           {busy && <p className="text-[14px] flex items-start gap-1.5" style={soft}><Loader2 size={15} className="animate-spin mt-0.5 shrink-0" /> {busy}</p>}
           {err && <p className="text-[14px] flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}
-          {!busy && <button onClick={() => setOpen(false)} className="min-h-[40px] text-[14px] font-semibold" style={soft}>Record without a script</button>}
+          {!busy && <button onClick={() => (fresh ? onCancel?.() : setOpen(false))} className="min-h-[40px] text-[14px] font-semibold" style={soft}>{fresh ? 'Keep the script I have' : 'Record without a script'}</button>}
         </div>
       )}
     </div>
