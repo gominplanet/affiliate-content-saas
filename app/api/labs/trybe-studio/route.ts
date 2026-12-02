@@ -39,7 +39,7 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { SHEET_SYSTEM, hashText, safeJson, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
-import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo } from '@/lib/studio-scripts'
+import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo, SCRIPTS_TOOL, scriptsReplyText } from '@/lib/studio-scripts'
 import { directionParts, directionText, directionFrom } from '@/lib/brand-direction'
 import { currentEdits, type ProjectLite } from '@/lib/current-edits'
 import { cleanSettings } from '@/lib/review-edit'
@@ -615,14 +615,30 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     let templatesRead: TemplatesRead | null = null
     try { const { data: tv } = await db.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle(); templatesRead = readTemplates(tv?.value ?? null) } catch { templatesRead = null }
     const templates = templatesBlock(templatesRead, { need: Math.min(3, counts.bodies), what: 'bodies', field: 'template' })
+    // A STRUCTURED ANSWER (lib/studio-scripts SCRIPTS_TOOL): the writer hands
+    // the scripts over through a tool, so a quote in the brand's words can
+    // never break them. What went wrong, when something did, is kept to say.
+    let lastWrong = ''
+    let tries = 0
+    const asked = Date.now()
     const ask = async (fix?: string[]) => {
-      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix, fresh, brandAsks }) }] }, { signal: AbortSignal.timeout(170_000) })
+      tries++
+      const msg = await createAnthropicClient().messages.create({
+        model: SCRIPT_MODEL, max_tokens: 12000, system,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tools: [SCRIPTS_TOOL as any], tool_choice: { type: 'tool', name: SCRIPTS_TOOL.name },
+        messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix, fresh, brandAsks }) }],
+      }, { signal: AbortSignal.timeout(140_000) })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_scripts', model: SCRIPT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
-      return parseScripts((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), type)
+      const got = parseScripts(scriptsReplyText(msg.content as Array<{ type: string; text?: string; input?: unknown }>), type)
+      if (!got) lastWrong = msg.stop_reason === 'max_tokens' ? 'its answer was cut off before the end' : 'its answer had no hook or body MVP could read'
+      return got
     }
     try {
       let scripts = await ask()
-      if (!scripts) return NextResponse.json({ error: 'MVP wrote scripts it could not read. Try again.' }, { status: 502 })
+      // Asked once more when the first answer could not be read and there is time for it.
+      if (!scripts && Date.now() - asked < 120_000) scripts = await ask()
+      if (!scripts) return NextResponse.json({ error: `MVP wrote scripts it could not read (${lastWrong || 'no answer'})${tries > 1 ? ', twice' : ''}. Try again in a minute.` }, { status: 502 })
       let check = checkScripts(scripts, sheet)
       // One rewrite when a rule is broken; what is still wrong after it is said.
       if (check.state === 'red') {

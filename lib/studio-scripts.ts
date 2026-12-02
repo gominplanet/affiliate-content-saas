@@ -177,6 +177,35 @@ export function scriptsInput(o: { brandName: string; product: string; sheet: Stu
   ].filter(Boolean).join('\n\n')
 }
 
+/** THE SCRIPTS AS A STRUCTURED ANSWER (Seb, 2026-12-02, on the phone: "it
+ *  said MVP wrote scripts it could not read"). Since the writer reads the
+ *  brand's own words (lib/brand-direction), full of quoted hook lines, a JSON
+ *  reply could come back with a quote not escaped and fail to read. The
+ *  writer is made to answer through this tool, whose input is always well
+ *  formed, and parseScripts reads that input like any reply. */
+const SAY = { type: 'string' }
+export const SCRIPTS_TOOL = {
+  name: 'write_scripts',
+  description: 'Hand over the modular scripts: the hooks, the bodies, the CTAs and the B-roll shot list.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      hooks: { type: 'array', items: { type: 'object', properties: { id: SAY, style: SAY, say: SAY, show: SAY, onScreen: SAY }, required: ['say'] } },
+      bodies: { type: 'array', items: { type: 'object', properties: { id: SAY, angle: SAY, template: SAY, lines: { type: 'array', items: { type: 'object', properties: { say: SAY, show: SAY }, required: ['say'] } } }, required: ['lines'] } },
+      ctas: { type: 'array', items: { type: 'object', properties: { id: SAY, say: SAY, show: SAY, onScreen: SAY }, required: ['say'] } },
+      broll: { type: 'array', items: { type: 'object', properties: { shot: SAY, shows: SAY, forBodies: { type: 'array', items: SAY } }, required: ['shot'] } },
+    },
+    required: ['hooks', 'bodies', 'ctas', 'broll'],
+  },
+}
+
+/** The writer's answer as text for parseScripts: the tool's input when it
+ *  used the tool, else its words. Pure. */
+export function scriptsReplyText(content: Array<{ type: string; text?: string; input?: unknown }>): string {
+  const tool = content.find((b) => b.type === 'tool_use' && b.input && typeof b.input === 'object')
+  return tool ? JSON.stringify(tool.input) : content.map((b) => (b.type === 'text' ? b.text || '' : '')).join('')
+}
+
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u2013\u2014]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
 /** The writer's reply, read safely; null when it is not JSON with a hook and a body. Pure. */
