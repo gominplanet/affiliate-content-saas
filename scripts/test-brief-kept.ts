@@ -32,7 +32,7 @@ check('where it was found is said', /found: from\.join\(', '\)/.test(ad) && /fou
 
 const PHONE = read('components/labs/TrybePhone.tsx')
 check('the phone looks wherever MVP keeps briefs before it asks for one', /if \(r\.ok && !j\.sheet && !known\(f\)\) \{\s*const a = await post\('\/api\/labs\/trybe-studio', \{ action: 'adopt', brandId: set\.brandId, brandName: set\.brandName \}/.test(PHONE))
-check('it says where it found it, or that it looked and found none, and how to fix that', /MVP found \$\{brand\}\\u2019s \$\{found\}/.test(PHONE) && /MVP looked everywhere it keeps briefs and has none for \$\{brand\} yet/.test(PHONE) && /MVP keeps every brief it reads/.test(PHONE))
+check('it says where it found it, or that it looked and found none, and how to fix that', /MVP found what \$\{brand\} asked for: \$\{found\}\./.test(PHONE) && /MVP looked everywhere it keeps briefs and has none for \$\{brand\} yet/.test(PHONE) && /MVP keeps every brief it reads/.test(PHONE))
 
 if (failures.length) { console.error(`brief kept: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('brief kept: every brief MVP reads is kept, and the phone finds it wherever MVP holds it before asking to paste')

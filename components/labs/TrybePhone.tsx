@@ -698,7 +698,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
         {fresh ? 'MVP writes new hooks, bodies and CTAs, none of them like the ones this set has, and a new list of B-roll to film. It replaces the script on this set, on your computer too. Parts you already sent stay in the set.'
           : rules == null ? 'Checking what MVP knows about this brand...'
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
-            : inMemory ? (found ? `MVP found ${brand}\u2019s ${found}: it turns that into the brand\u2019s rules, then writes the scripts.` : `${brand}\u2019s brief and chat are in memory from your computer: MVP turns them into its rules, then writes the scripts.`)
+            : inMemory ? (found ? `MVP found what ${brand} asked for: ${found}. It turns that into the brand\u2019s rules, then writes the scripts.` : `${brand}\u2019s brief and chat are in memory from your computer: MVP turns them into its rules, then writes the scripts.`)
             : `MVP looked everywhere it keeps briefs and has none for ${brand} yet. On your computer, open ${brand} once in Script writer or the Video Builder (MVP keeps every brief it reads), or press Save brand info to memory on TRYBE\u2019s Today page. Or paste the brief here.`}
       </p>
       {/* WHAT IT WILL FOLLOW (lib/brand-direction; Seb, 2026-12-02: the brief "always", the chat's latest hooks and ideas): the phone cannot read TRYBE, so how fresh it is is said. */}

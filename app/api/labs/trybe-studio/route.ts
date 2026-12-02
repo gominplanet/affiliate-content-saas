@@ -856,7 +856,7 @@ export async function POST(req: Request) {
     if (nameKey) {
       const { data: same } = await db.from('trybe_brand_rules').select('brand_id, brand_name, sources').eq('user_id', g.userId).neq('brand_id', brandId).limit(300)
       const twin = ((same ?? []) as Array<{ brand_id: string; brand_name: string | null; sources: RuleSource[] }>).find((x) => keyOf(x.brand_name) === nameKey && readable(x.sources ?? []))
-      if (twin) { for (const x of twin.sources) if (x.text && x.text.trim()) add({ ...x }); from.push('your brand info for the same brand') }
+      if (twin) { for (const x of twin.sources) if (x.text && x.text.trim()) add({ ...x }); from.push('your saved brand info for the same brand') }
     }
     if (!readable(sources)) {
       const [{ data: tb }, { data: bd }] = await Promise.all([
@@ -864,7 +864,7 @@ export async function POST(req: Request) {
         db.from('trybe_directory_meta').select('value').eq('key', `brief:${brandId}`).maybeSingle(),
       ])
       const t = (tb?.value ?? null) as { text?: string | null; url?: string | null; doc?: string | null } | null
-      if (t?.text) { add({ id: 'trybe_brief', kind: 'trybe_brief', label: 'TRYBE brief', text: String(t.text).slice(0, SOURCE_TEXT_MAX), error: null }); from.push('its brief on TRYBE') }
+      if (t?.text) { add({ id: 'trybe_brief', kind: 'trybe_brief', label: 'TRYBE brief', text: String(t.text).slice(0, SOURCE_TEXT_MAX), error: null }); from.push('the brief from its TRYBE page') }
       const docText = t?.doc || (bd?.value as { text?: string } | null)?.text || ''
       if (docText) { add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: t?.url ?? null, text: String(docText).slice(0, SOURCE_TEXT_MAX), error: null }); from.push('its brief document') }
     }
