@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, RotateCcw, Check, Download, Loader2, X, AlertTriangle } from 'lucide-react'
-import { pickMime, clockWords, recordingName, micWords, levelOf, hearsNothing, HEARD_LEVEL, MAX_RECORD_SECONDS } from '@/lib/voice-record'
+import { pickMime, clockWords, recordingName, micWords, levelOf, hearsNothing, HEARD_LEVEL, MAX_RECORD_SECONDS, micAsks } from '@/lib/voice-record'
 import { audioFile } from '@/components/labs/record-files'
 
 const ACCENT = 'var(--accent)'
@@ -65,7 +65,8 @@ export default function VoiceRecorder({ onUse, label = 'Record', big = false, di
     setStage('asking')
     let stream: MediaStream
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(micId ? { deviceId: { exact: micId } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      // The microphone's own clean sound (lib/voice-record micAsks), not phone-call processing.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: micAsks(false, micId) })
     } catch (e) { setError(micWords(e)); setStage(take ? 'review' : 'idle'); return }
     // The microphones, once allowed (their names show only after permission).
     navigator.mediaDevices.enumerateDevices().then((all) => setMics(all.filter((d) => d.kind === 'audioinput' && d.deviceId))).catch(() => null)

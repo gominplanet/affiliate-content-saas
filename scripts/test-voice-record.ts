@@ -48,7 +48,8 @@ check('the saved name ends as the stored file does; a time is not a file ending'
 const R = read('components/labs/VoiceRecorder.tsx')
 const F = read('components/labs/record-files.ts')
 check('WebM is turned into WAV in the browser before it is saved', /audioFile\(blob, \(ext\) => recordingName\(at, ext\)\)/.test(R) && /if \(!needsWav\(blob\.type\)\) return new File/.test(F) && /decodeAudioData/.test(F) && /encodeWav\(toMono\(channels\), audio\.sampleRate\)/.test(F))
-check('echo, noise and level handled by the browser; the microphone can be picked', /echoCancellation: true, noiseSuppression: true, autoGainControl: true/.test(R) && /deviceId: \{ exact: micId \}/.test(R) && /aria-label="Microphone"/.test(R))
+// The microphone's own clean sound since 2026-12-02 (scripts/test-clean-sound.ts); the chosen microphone kept.
+check('the microphone\u2019s own clean sound; the microphone can be picked', /audio: micAsks\(false, micId\)/.test(R) && /aria-label="Microphone"/.test(R))
 check('the phone stays awake while it records, and stops at the longest', /wakeLock\?\.request\('screen'\)/.test(R) && /s >= MAX_RECORD_SECONDS && recorder\.state === 'recording'\) recorder\.stop\(\)/.test(R))
 check('listen before it is used; a save that fails keeps the recording here', /<audio controls/.test(R) && /Use this recording/.test(R) && /Record again/.test(R) && /if \(ok\) \{[^}]*setTake\(null\)[^}]*\} else setStage\('review'\)/.test(R))
 check('a copy can be kept straight from the browser', /download=\{take\.file\.name\}[^>]*>[\s\S]{0,80}Keep a copy/.test(R))

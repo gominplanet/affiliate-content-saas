@@ -27,7 +27,7 @@ import {
   PROMPT_DEFAULTS, SETTINGS_KEY, readPromptSettings, clampWpm, WPM_MIN, WPM_MAX, WPM_STEP, TEXT_PX,
   scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, onItsSide, takeSideways, uprightCrop, cameraAsks, cutWords, TAKE_W, TAKE_H, KIND_WORDS,
 } from '@/lib/teleprompter'
-import { pickMime, pickVideoMime, micWords, camWords, levelOf, hearsNothing, HEARD_LEVEL, clockWords, MAX_RECORD_SECONDS } from '@/lib/voice-record'
+import { pickMime, pickVideoMime, micWords, camWords, levelOf, hearsNothing, HEARD_LEVEL, clockWords, MAX_RECORD_SECONDS, micAsks, appleRecorder } from '@/lib/voice-record'
 import { audioFile, videoFile } from '@/components/labs/record-files'
 
 export interface StudioTake {
@@ -197,14 +197,16 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const checkShape = () => {
     if (camera) setSideways(onItsSide(window.innerWidth, window.innerHeight, typeof screen !== 'undefined' ? screen.orientation?.type : null))
   }
-  async function open(face = facing, mic = micId) {
+  async function open(face = facing, mic = micId, noiseCut = settings.noiseCut) {
     setErr(null); setPhase('starting')
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setErr(camera ? camWords({ name: 'NoRecorder' }) : micWords({ name: 'NoRecorder' })); setPhase('setup'); return
     }
     stopStream()
     try {
-      const audio = { ...(mic ? { deviceId: { exact: mic } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      // CLEAN SOUND (lib/voice-record micAsks): the microphone's own sound,
+      // unless Reduce background noise is on.
+      const audio = micAsks(noiseCut, mic)
       const ask = cameraAsks(navigator.userAgent)[0]
       const s = await navigator.mediaDevices.getUserMedia(camera
         ? { audio, video: { facingMode: face, width: { ideal: ask.width }, height: { ideal: ask.height }, frameRate: { ideal: 30 } } }
@@ -214,7 +216,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
       if (camera && live.current) { live.current.srcObject = s; void live.current.play().catch(() => null) }
       try {
         const Ctx = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)
-        const ctx = new Ctx()
+        // The meter runs at the microphone's own rate, so the phone never
+        // switches its sound hardware to another rate under the recording.
+        const rate = s.getAudioTracks()[0]?.getSettings?.().sampleRate
+        let ctx: AudioContext
+        try { ctx = rate ? new Ctx({ sampleRate: rate }) : new Ctx() } catch { ctx = new Ctx() }
         const an = ctx.createAnalyser(); an.fftSize = 1024
         ctx.createMediaStreamSource(s).connect(an)
         analyser.current = { ctx, an, buf: new Uint8Array(an.fftSize) }
@@ -271,7 +277,8 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   }, [camera]) // eslint-disable-line react-hooks/exhaustive-deps
   // The light, every second and a half while the camera is on.
   useEffect(() => {
-    if (!camera || phase === 'setup' || phase === 'starting') return
+    // Paused while a take records: copying the picture out stalls the phone.
+    if (!camera || phase === 'setup' || phase === 'starting' || phase === 'recording') return
     const c = document.createElement('canvas'); c.width = 24; c.height = 42
     const g = c.getContext('2d', { willReadFrequently: true })
     const iv = window.setInterval(() => {
@@ -308,8 +315,9 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     let stopFrames: (() => void) | null = null
     const v = live.current
     const canvas = camera && v ? document.createElement('canvas') : null
-    const g = canvas?.getContext('2d') ?? null
-    const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30) : undefined
+    const g = canvas?.getContext('2d', { alpha: false }) ?? null
+    // A frame each time the camera's is drawn (no timer of its own).
+    const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.() : undefined
     if (camera && v && canvas && g && frames) {
       canvas.width = TAKE_W; canvas.height = TAKE_H
       let alive = true
@@ -333,16 +341,23 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     const label = oneByOne ? current : null
     const p = label ? parts.find((x) => x.label === label) ?? null : null
     const started = Date.now()
+    // NOTHING ELSE TOUCHES THE SOUND (Seb, 2026-12-02: "poppy, not clean"):
+    // on an iPhone, iPad or Safari the meter's sound engine rests while a
+    // camera take records (so no "can't hear you" warning then: the take is
+    // heard back before it is kept), and the screen updates once a second.
+    const meterOff = camera && appleRecorder(navigator.userAgent) && !!analyser.current
+    if (meterOff) { void analyser.current?.ctx.suspend().catch(() => null); if (meter.current) meter.current.style.width = '0%' }
     const tick = window.setInterval(() => {
       const sec = (Date.now() - started) / 1000
       setSeconds(sec)
-      setQuiet(hearsNothing(sec, Date.now() - heardAt.current))
+      setQuiet(meterOff ? false : hearsNothing(sec, Date.now() - heardAt.current))
       if (sec >= MAX_RECORD_SECONDS && recorder.state === 'recording') recorder.stop()
-    }, 250)
+    }, 1000)
     recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data) }
     recorder.onstop = async () => {
       window.clearInterval(tick)
       stopFrames?.()
+      if (meterOff) void analyser.current?.ctx.resume().catch(() => null)
       const r = rec.current
       rec.current = null
       if (!r || r.cancelled) { setPhase('ready'); offset.current = 0; return }
@@ -366,7 +381,8 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     heardAt.current = started
     rec.current = { recorder, cancelled: false }
     setSeconds(0); setQuiet(false)
-    recorder.start(1000)
+    // One piece at the end: slicing a take every second can click the sound on Safari.
+    recorder.start()
     setPhase('recording')
   }
   const stop = () => { const r = rec.current; if (r && r.recorder.state !== 'inactive') r.recorder.stop() }
@@ -647,10 +663,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
           ['countdown', '3, 2, 1 before each take', 'A moment to get ready after pressing record.'],
           ['mirror', 'Mirror the text', 'For a teleprompter glass in front of the lens.'],
           ...(camera ? [['grid', 'Framing lines', 'Thirds over the picture: eyes on the top line.']] : []),
+          ['noiseCut', 'Reduce background noise', 'Only in a noisy room. Off gives the cleanest voice: the phone\u2019s noise cutting can make it sound choppy.'],
         ] as Array<[keyof PromptSettings, string, string]>).map(([k, label, hint]) => (
           <label key={k} className="flex items-center gap-3 cursor-pointer">
             <span className="flex-1"><span className="block text-[14px] font-bold">{label}</span><span className="block text-[12.5px] opacity-70">{hint}</span></span>
-            <input type="checkbox" checked={!!settings[k]} onChange={(e) => set({ [k]: e.target.checked } as Partial<PromptSettings>)} className="w-5 h-5" style={{ accentColor: TEAL }} />
+            <input type="checkbox" checked={!!settings[k]} onChange={(e) => { set({ [k]: e.target.checked } as Partial<PromptSettings>); if (k === 'noiseCut' && phase === 'ready') void open(facing, micId, e.target.checked) }} className="w-5 h-5" style={{ accentColor: TEAL }} />
           </label>
         ))}
         {mics.length > 1 && (

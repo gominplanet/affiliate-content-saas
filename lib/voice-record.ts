@@ -26,6 +26,24 @@ export function pickMime(supported: (type: string) => boolean): string {
   return ''
 }
 
+/** CLEAN SOUND (Seb, 2026-12-02: a talking-head take on an iPhone on a
+ *  tripod "sounded awful ... poppy, not clean"). What the microphone is asked
+ *  for: by default its own sound, with none of the phone-call processing
+ *  (echo cancelling, noise gating, level evening) that chops a voice into
+ *  pops while the camera runs; that processing only when the creator turns
+ *  on Reduce background noise for a noisy room. Pure. */
+export function micAsks(noiseCut: boolean, deviceId?: string | null): MediaTrackConstraints {
+  return { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), echoCancellation: noiseCut, noiseSuppression: noiseCut, autoGainControl: noiseCut }
+}
+
+/** Safari or any browser on an iPhone or iPad (all of them WebKit): there the
+ *  level meter's own sound engine is paused while a camera take records, so
+ *  nothing else touches the sound being recorded. Pure. */
+export function appleRecorder(userAgent: string): boolean {
+  const ua = String(userAgent || '')
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox/.test(ua))
+}
+
 /** The video format to ask for, in order: MP4 first (Safari, iPhone, and Chrome
  *  from version 126), whose files say their length; then WebM (Firefox, older
  *  Chrome), which is given its length before upload (lib/webm-duration). Pure. */

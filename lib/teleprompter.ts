@@ -140,8 +140,11 @@ export interface PromptSettings {
   mirror: boolean
   /** Thirds lines over the camera, to frame the shot. */
   grid: boolean
+  /** The phone's call-style sound processing (noise and echo cut, level
+   *  evened), for a noisy room. Off: the microphone's own clean sound. */
+  noiseCut: boolean
 }
-export const PROMPT_DEFAULTS: PromptSettings = { wpm: WPM_DEFAULT, size: 'l', countdown: true, mirror: false, grid: false }
+export const PROMPT_DEFAULTS: PromptSettings = { wpm: WPM_DEFAULT, size: 'l', countdown: true, mirror: false, grid: false, noiseCut: false }
 export const SETTINGS_KEY = 'mvp-teleprompter'
 
 /** Settings read back from this device, anything odd put back to its default. Pure. */
@@ -153,6 +156,7 @@ export function readPromptSettings(raw: unknown): PromptSettings {
     countdown: typeof o.countdown === 'boolean' ? o.countdown : PROMPT_DEFAULTS.countdown,
     mirror: typeof o.mirror === 'boolean' ? o.mirror : PROMPT_DEFAULTS.mirror,
     grid: typeof o.grid === 'boolean' ? o.grid : PROMPT_DEFAULTS.grid,
+    noiseCut: typeof o.noiseCut === 'boolean' ? o.noiseCut : PROMPT_DEFAULTS.noiseCut,
   }
 }
 
