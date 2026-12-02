@@ -49,6 +49,9 @@ export async function GET(request: Request) {
 
   const removed: Partial<Record<FileKind, { files: number; bytes: number }>> = {}
   let kept = 0, failed = 0, skippedUsers = 0, stoppedForTime = false
+  // A file that is gone while a row still points at it: the card shows a broken
+  // video instead of "removed", and no later run comes back for it.
+  let pointersLeft = 0
   // An upload is only removed when its card can say so (migration 482's column).
   const probe = await sb.from('drop_items').select('file_removed_at').limit(1)
   let dropColumnMissing = !!probe.error && /file_removed_at/.test(probe.error.message)
@@ -107,20 +110,21 @@ export async function GET(request: Request) {
         // Every pointer to the file is cleared, and says why where it can.
         const ids = dropIds.get(f.name)
         if (ids?.length) {
-          const up = await sb.from('drop_items').update({ source_url: null, file_removed_at: now, updated_at: now }).in('id', ids)
-          if (up.error && /file_removed_at/.test(up.error.message)) { dropColumnMissing = true; await sb.from('drop_items').update({ source_url: null, updated_at: now }).in('id', ids) }
+          let up = await sb.from('drop_items').update({ source_url: null, file_removed_at: now, updated_at: now }).in('id', ids)
+          if (up.error && /file_removed_at/.test(up.error.message)) { dropColumnMissing = true; up = await sb.from('drop_items').update({ source_url: null, updated_at: now }).in('id', ids) }
+          if (up.error) pointersLeft++
         }
         const y = ytIds.get(f.name)
-        if (y?.length) await sb.from('youtube_videos').update({ source_video_url: null }).in('id', y)
+        if (y?.length && (await sb.from('youtube_videos').update({ source_video_url: null }).in('id', y)).error) pointersLeft++
         const s = syncIds.get(f.name)
-        if (s?.length) await sb.from('global_sync_targets').update({ video_url: null, detail: 'The dubbed video file was removed after 14 days to save space. Dub it again to get it back.', updated_at: now }).in('id', s)
+        if (s?.length && (await sb.from('global_sync_targets').update({ video_url: null, detail: 'The dubbed video file was removed after 14 days to save space. Dub it again to get it back.', updated_at: now }).in('id', s)).error) pointersLeft++
       }
     }
   }
 
   const freed = Object.values(removed).reduce((t, r) => t + (r?.bytes ?? 0), 0)
   const report = {
-    at: new Date().toISOString(), looked: files.length, kept, failed, skippedUsers, stoppedForTime,
+    at: new Date().toISOString(), looked: files.length, kept, failed, pointersLeft, skippedUsers, stoppedForTime,
     removed: Object.fromEntries(Object.entries(removed).map(([k, r]) => [k, { files: r!.files, size: sizeWords(r!.bytes) }])),
     freed: sizeWords(freed), keptWhy,
     ...(dropColumnMissing ? { note: RETENTION_SQL_NOTE } : {}),
