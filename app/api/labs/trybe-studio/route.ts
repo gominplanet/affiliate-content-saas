@@ -38,7 +38,7 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { SHEET_SYSTEM, hashText, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
-import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits } from '@/lib/studio-scripts'
+import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo } from '@/lib/studio-scripts'
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
@@ -532,6 +532,39 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return saveOptions({ decisions: { ...((was.decisions as object) || {}), claims: next } })
   }
 
+  // SCRIPT WRITER INTO THE VIDEO BUILDER (lib/studio-scripts ideasToScripts;
+  // Seb, 2026-12-02: "so it's not lost"): the sets Script writer kept for
+  // this set's brand, the same product first; one taken in as the set's
+  // script, checked against the brand's rules like any other.
+  if (action === 'writer_sets' || action === 'scripts_import') {
+    const norm = (t: string | null) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    if (action === 'writer_sets') {
+      const { data, error } = await db.from('trybe_ideas').select('id, product, plan, created_at').eq('user_id', g.userId).eq('brand_id', project.brand_id).order('created_at', { ascending: false }).limit(20)
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      const sets = ((data || []) as Array<{ id: string; product: string | null; plan: { videos?: WriterVideo[] } | null; created_at: string }>)
+        .map((r) => ({ id: r.id, product: r.product, at: r.created_at, same: norm(r.product) === norm(project.product), videos: (r.plan?.videos ?? []).map((v, i) => ({ i, angle: String(v?.angle || ''), hook: String(v?.hook || v?.say?.[0] || '') })).filter((v) => v.hook) }))
+        .filter((r) => r.videos.length)
+        .sort((a, b) => Number(b.same) - Number(a.same) || Date.parse(b.at) - Date.parse(a.at))
+      return NextResponse.json({ sets })
+    }
+    const ideaId = typeof body.ideaId === 'string' && /^[0-9a-f-]{36}$/i.test(body.ideaId) ? body.ideaId : ''
+    if (!ideaId) return NextResponse.json({ error: 'Which scripts?' }, { status: 400 })
+    const { data: idea, error: ideaErr } = await db.from('trybe_ideas').select('id, brand_id, plan').eq('user_id', g.userId).eq('id', ideaId).maybeSingle()
+    if (ideaErr) return NextResponse.json({ error: ideaErr.message }, { status: 500 })
+    if (!idea || (idea as { brand_id: string }).brand_id !== project.brand_id) return NextResponse.json({ error: 'Those scripts are not for this brand, or are gone.' }, { status: 404 })
+    const videos = (((idea as { plan: { videos?: WriterVideo[] } | null }).plan?.videos) ?? [])
+    const picks = (Array.isArray(body.picks) ? body.picks : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < videos.length)
+    const chosen = (picks.length ? picks.map((n) => videos[n]) : videos).slice(0, MAX_PARTS)
+    const type: VideoType = body.videoType === 'voiceover' ? 'voiceover' : body.videoType === 'talking' ? 'talking' : (project.video_type === 'voiceover' ? 'voiceover' : 'talking')
+    const scripts = ideasToScripts(chosen, type)
+    if (!scripts) return NextResponse.json({ error: 'Those scripts have no hook and body MVP can use.' }, { status: 400 })
+    const { row } = await readRow(db, g.userId, project.brand_id)
+    const check = row?.sheet ? checkScripts(scripts, readSheet(row.sheet)) : null
+    const { data, error } = await db.from('studio_projects').update({ scripts, script_check: check, video_type: type, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+    if (error) return NextResponse.json({ error: `The scripts were read but not saved: ${error.message}` }, { status: 500 })
+    return NextResponse.json({ project: projectOut(data as ProjectRow), parts: { hooks: scripts.hooks.length, bodies: scripts.bodies.length, ctas: scripts.ctas.length } })
+  }
+
   // ONE PART CHANGED BY HAND (Seb, 2026-12-02: "change the script and update
   // it"), on the phone or the computer, checked against the brand's rules.
   if (action === 'scripts_edit') {
@@ -625,7 +658,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
   }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'phone_parts' || action === 'scripts_edit' || action === 'video_type') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'phone_parts' || action === 'scripts_edit' || action === 'writer_sets' || action === 'scripts_import' || action === 'video_type') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

@@ -31,14 +31,15 @@ check('What\u2019s working is its own job', shape[2] === 'What\u2019s working: W
 check('Messages holds every word to and from a brand', shape[3] === 'Messages: Inbox[inbox] Ready to send[queue] Sent[sent]')
 // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
 // Video Builder's place only where Labs has not opened it, so every account can still write scripts.
-check('Videos holds the Video Builder, the upload and the submissions', shape[4] === 'Videos: Video Builder[studio] Brand scripts[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items[1].noStudio === true && GROUPS_V3[4].items.filter((it) => it.noStudio).length === 1)
+// SCRIPT WRITER FOR EVERYONE, beside the Video Builder (Seb, 2026-12-02).
+check('Videos holds the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Video Builder[studio] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
 check('Earnings holds what came of it', shape[5] === 'Earnings: Earnings[analytics] By brand[brands]')
 const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
 check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')
 check('a page opens its own job', groupOf('working', true) === 'working' && groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
-check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Brand scripts' && pageLabelV3('brands') === 'By brand')
+check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Script writer' && pageLabelV3('brands') === 'By brand')
 check('short hints, no dashes', GROUPS_V3.every((g) => g.hint.length <= 20 && !/[–—]/.test(g.hint)))
 
 // ── THE PAGE ──

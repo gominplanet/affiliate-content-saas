@@ -81,7 +81,9 @@ export default function PromptStudio(props: Parameters<typeof Studio>[0]) {
   return typeof document === 'undefined' ? null : createPortal(<Studio {...props} />, document.body)
 }
 
-function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, onClose }: {
+function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, onClose, keep = false }: {
+  /** Kept on this device, not sent (Script writer: the creator edits on their own). */
+  keep?: boolean
   title: string
   subtitle?: string
   parts: PromptPart[]
@@ -458,7 +460,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
       </button>
     )
     return (
-      <div className="fixed inset-0 z-[100] overflow-y-auto" style={{ background: INK, color: '#fff' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
+      <div className="fixed inset-0 z-[1100] overflow-y-auto" style={{ background: INK, color: '#fff' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
         <div className="max-w-lg mx-auto px-4 pb-10" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
           <div className="flex items-center gap-2">
             <button type="button" onClick={close} className={roundBtn} style={{ background: 'rgba(255,255,255,.08)' }} aria-label="Close the teleprompter"><X size={20} /></button>
@@ -473,7 +475,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
           </p>
           <div className="grid gap-2.5 mt-5">
             {choice(oneByOne, () => setOneByOne(true), 'One by one', 'Each hook, body and CTA is its own take. Take any one again until it is right. Nothing to cut.')}
-            {choice(!oneByOne, () => setOneByOne(false), 'All in one go', 'Read every part in one take, a breath between them. MVP finds each part and splits them.')}
+            {choice(!oneByOne, () => setOneByOne(false), 'All in one go', keep ? 'Read every part in one take, a breath between them.' : 'Read every part in one take, a breath between them. MVP finds each part and splits them.')}
           </div>
           <p className="text-[13.5px] mt-5 opacity-70">
             {camera
@@ -565,10 +567,10 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         </div>
       ) : (
         <>
-          <button type="button" onClick={handAll} disabled={wide} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Send size={18} /> Send to MVP</button>
-          <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={handAll} disabled={wide} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}>{keep ? <><Download size={18} /> Save to this device</> : <><Send size={18} /> Send to MVP</>}</button>
+          <div className={keep ? 'grid' : 'grid grid-cols-2 gap-2'}>
             <button type="button" onClick={retake} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={16} /> Record again</button>
-            <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>
+            {!keep && <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>}
           </div>
         </>
       )}
@@ -588,7 +590,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
           {chips}
           {oneByOne && kept.size > 0 && phase === 'ready' && (
             <button type="button" onClick={() => void sendParts()} className="rounded-xl min-h-[48px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5" style={allKept ? { background: TEAL, color: INK } : { ...glass, border: `1px solid ${TEAL}`, color: '#fff' }}>
-              <Send size={17} /> {allKept ? `Send all ${kept.size} parts to MVP` : `Send ${kept.size} part${kept.size === 1 ? '' : 's'} to MVP`}
+              {keep ? <Download size={17} /> : <Send size={17} />} {keep ? `Save ${allKept ? 'all ' : ''}${kept.size} part${kept.size === 1 ? '' : 's'} to this device` : allKept ? `Send all ${kept.size} parts to MVP` : `Send ${kept.size} part${kept.size === 1 ? '' : 's'} to MVP`}
             </button>
           )}
           <div className="flex items-center justify-between gap-2 min-w-0">
@@ -625,7 +627,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   )
 
   const sheet = showSettings && (
-    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,.55)' }} onClick={() => setShowSettings(false)}>
+    <div className="fixed inset-0 z-[1110] flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,.55)' }} onClick={() => setShowSettings(false)}>
       <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 grid gap-4" style={{ background: '#121B1B', color: '#fff', paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Teleprompter settings">
         <div className="flex items-center justify-between"><p className="text-[18px] font-extrabold">Teleprompter</p><button type="button" onClick={() => setShowSettings(false)} className={roundBtn} style={{ background: 'rgba(255,255,255,.08)' }} aria-label="Close settings"><X size={18} /></button></div>
         <label className="grid gap-1.5">
@@ -673,7 +675,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
 
   if (camera) {
     return (
-      <div className="fixed inset-0 z-[100] overflow-hidden" style={{ background: '#000', color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
+      <div className="fixed inset-0 z-[1100] overflow-hidden" style={{ background: '#000', color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
         <video ref={live} autoPlay muted playsInline className="absolute inset-0 w-full h-full object-cover" style={{ transform: facing === 'user' ? 'scaleX(-1)' : undefined }} />
         {settings.grid && (
           <div className="absolute inset-0 pointer-events-none" aria-hidden style={{ backgroundImage: 'linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)), linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px))' }} />
@@ -693,7 +695,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     )
   }
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col" style={{ background: INK, color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
+    <div className="fixed inset-0 z-[1100] flex flex-col" style={{ background: INK, color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
       {header}
       <div className="flex-1 min-h-0 relative mt-2">{prompter}{countdownView}</div>
       <div className="px-3 pt-2 grid grid-cols-[minmax(0,1fr)] gap-2.5 max-w-3xl w-full mx-auto" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>

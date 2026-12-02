@@ -12,7 +12,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, ChevronLeft, ChevronRight, Check, Clapperboard, Camera, Type } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, Check, Clapperboard, Camera, Type, Mic, Video } from 'lucide-react'
+import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
+import { lineParts } from '@/lib/teleprompter'
+
+/** A take saved to this device (Script writer: the creator edits on their own). */
+function saveFile(t: StudioTake) {
+  const a = document.createElement('a')
+  a.href = t.url; a.download = t.file.name
+  document.body.appendChild(a); a.click(); a.remove()
+}
 
 export interface FilmScript {
   title: string
@@ -33,11 +42,19 @@ export default function TrybeFilmIt({ script, onClose }: { script: FilmScript; o
   const steps = lines.length + (script.broll.length ? 1 : 0)
   const [at, setAt] = useState(0)
   const [done, setDone] = useState<Set<number>>(new Set())
+  // THE TELEPROMPTER FROM SCRIPT WRITER (Seb, 2026-12-02: "have it as a
+  // teleprompter on their own end and do their own editing"): the script
+  // scrolling while they record, the take saved to this device.
+  const [prompt, setPrompt] = useState<'voice' | 'camera' | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  /** The teleprompter open over this: its keys are its own. */
+  const prompting = useRef(false)
+  prompting.current = !!prompt
   const next = useCallback(() => setAt((n) => Math.min(steps - 1, n + 1)), [steps])
   const back = useCallback(() => setAt((n) => Math.max(0, n - 1)), [])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (prompting.current) return
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next() }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back() }
@@ -66,8 +83,18 @@ export default function TrybeFilmIt({ script, onClose }: { script: FilmScript; o
           <p className="text-[13px] font-semibold truncate">{script.title}</p>
           <p className="text-[11.5px]" style={{ color: '#8FA3A5' }}>{onBroll ? 'B-roll shot list' : at === 0 || at === lines.length - 1 ? `${label}, line ${at + 1} of ${lines.length}` : `Line ${at + 1} of ${lines.length}`}</p>
         </div>
+        <button type="button" onClick={() => setPrompt('camera')} className="hidden min-[420px]:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold" style={{ background: '#EF4444', color: '#fff' }}><Video size={15} /> Teleprompter</button>
+        <button type="button" onClick={() => setPrompt('voice')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold" style={{ background: 'rgba(255,255,255,0.1)' }} aria-label="Teleprompter, voice only"><Mic size={15} /> <span className="max-[419px]:hidden">Voice only</span></button>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2" style={{ background: 'rgba(255,255,255,0.08)' }}><X size={18} /></button>
       </div>
+      {/* On a narrow phone, the camera teleprompter gets its own row. */}
+      <div className="min-[420px]:hidden px-4 pb-3"><button type="button" onClick={() => setPrompt('camera')} className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[14px] font-bold" style={{ background: '#EF4444', color: '#fff' }}><Video size={16} /> Film it with the teleprompter</button></div>
+      {prompt && (
+        <PromptStudio keep title={script.title} subtitle={prompt === 'camera' ? 'Talking to camera, saved to this device' : 'Voice, saved to this device'} parts={lineParts(script.say)} camera={prompt === 'camera'}
+          onAll={(t) => { saveFile(t); setPrompt(null) }}
+          onParts={async (takes) => { for (const t of takes) { saveFile(t); await new Promise((r) => setTimeout(r, 500)) } setPrompt(null); return null }}
+          onClose={() => setPrompt(null)} />
+      )}
       <div className="h-1 mx-4 sm:mx-8 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: '#2DD4BF', transition: 'width 220ms ease' }} />
       </div>

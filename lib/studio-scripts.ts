@@ -82,6 +82,41 @@ Answer with JSON only:
 }
 
 /** The writer's input: the brand, the product, the rules, and the creator's context. Pure. */
+/** A Script writer video as it is kept (lib/trybe-playbook VideoIdea): the
+ *  fields the Video Builder can use. */
+export interface WriterVideo { angle?: string; style?: string; hook?: string; say?: string[]; beats?: string[]; cta?: string; broll?: string[]; shot?: string; onScreen?: string }
+
+/** SCRIPT WRITER INTO THE VIDEO BUILDER (Seb, 2026-12-02: "whatever MVP
+ *  creates as far as scripts on the scriptwriter side, it should also be
+ *  available and show up and pop up in the Video Builder ... so it's not
+ *  lost"). Whole videos become parts: each video's hook a hook, its middle
+ *  lines a body, its last line a CTA, its B-roll the shots to film; repeats
+ *  kept once, at most 5 of each. Null when nothing usable. Pure. */
+export function ideasToScripts(videos: WriterVideo[], type: VideoType): ModularScripts | null {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const hooks: ModularScripts['hooks'] = [], bodies: ModularScripts['bodies'] = [], ctas: ModularScripts['ctas'] = []
+  const broll: ModularScripts['broll'] = []
+  const seenHook = new Set<string>(), seenCta = new Set<string>()
+  for (const v of videos.filter(Boolean)) {
+    const say = (Array.isArray(v.say) ? v.say : []).map((x) => String(x || '').trim()).filter(Boolean)
+    const hook = String(v.hook || say[0] || '').trim()
+    const cta = String(v.cta || (say.length >= 3 ? say[say.length - 1] : '') || '').trim()
+    const mid = say.length ? say.slice(1, say.length >= 3 ? -1 : undefined) : (Array.isArray(v.beats) ? v.beats : []).map((x) => String(x || '').trim()).filter(Boolean)
+    if (hook && !seenHook.has(norm(hook)) && hooks.length < MAX_PARTS) { seenHook.add(norm(hook)); hooks.push({ id: `H${hooks.length + 1}`, style: String(v.style || 'question'), say: hook, show: String(v.shot || ''), onScreen: String(v.onScreen || '') }) }
+    if (mid.length && bodies.length < MAX_PARTS) {
+      const id = `B${bodies.length + 1}`
+      bodies.push({ id, angle: String(v.angle || `Video ${bodies.length + 1}`), lines: mid.map((say) => ({ say, show: '' })) })
+      for (const shot of (Array.isArray(v.broll) ? v.broll : []).map((x) => String(x || '').trim()).filter(Boolean)) {
+        const had = broll.find((b) => norm(b.shot) === norm(shot))
+        if (had) { if (!had.forBodies.includes(id)) had.forBodies.push(id) } else broll.push({ shot, shows: '', forBodies: [id] })
+      }
+    }
+    if (cta && !seenCta.has(norm(cta)) && ctas.length < MAX_PARTS) { seenCta.add(norm(cta)); ctas.push({ id: `C${ctas.length + 1}`, say: cta, show: '', onScreen: '' }) }
+  }
+  if (!hooks.length || !bodies.length) return null
+  return readScripts({ type, hooks, bodies, ctas, broll })
+}
+
 /** A NEW SCRIPT ASKED FOR (Seb, 2026-12-02: "how do I prompt it to give me
  *  another type of script ... straight on the phone"): what the creator wants
  *  different, and every hook, body angle and CTA already written for the

@@ -60,6 +60,17 @@ export const CUE_TEXT: Record<PromptKind, string> = {
 /** About how long each part runs when said in your own words, in words (for the pace only). */
 const CUE_WORDS: Record<PromptKind, number> = { hook: 12, body: 70, cta: 12 }
 
+/** A Script writer video (its lines, the hook first and the close last) as
+ *  the teleprompter's parts: the hook, the middle as one body, the close. Pure. */
+export function lineParts(say: string[]): PromptPart[] {
+  const lines = say.map((x) => String(x || '').trim()).filter(Boolean)
+  if (!lines.length) return []
+  if (lines.length === 1) return [part('B1', 'body', 1, lines[0])]
+  const hook = part('H1', 'hook', 1, lines[0])
+  if (lines.length === 2) return [hook, part('B1', 'body', 1, lines[1])]
+  return [hook, part('B1', 'body', 1, lines.slice(1, -1).join('\n')), part('C1', 'cta', 1, lines[lines.length - 1])]
+}
+
 /** Cue cards for a set with no scripts: one of each by default, more when asked. Pure. */
 export function cueParts(counts: { hooks?: number; bodies?: number; ctas?: number } = {}): PromptPart[] {
   const n = (v: number | undefined) => Math.max(0, Math.min(10, Math.round(v ?? 1)))

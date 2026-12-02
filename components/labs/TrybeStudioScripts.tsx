@@ -10,6 +10,7 @@
 // rules (lib/studio-scripts), checked against them, with a shoot sheet to
 // print or save as a PDF.
 
+import StudioFromWriter from '@/components/labs/StudioFromWriter'
 import { useState } from 'react'
 import { Loader2, AlertTriangle, Check, Printer, RefreshCw, Mic, Video } from 'lucide-react'
 import { VIDEO_TYPES, MAX_PARTS, secondsOf, bodyText, type ModularScripts, type VideoType, type ScriptCheck } from '@/lib/studio-scripts'
@@ -56,7 +57,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   const [counts, setCounts] = useState({ hooks: project.scripts?.hooks.length || 3, bodies: project.scripts?.bodies.length || 3, ctas: project.scripts ? project.scripts.ctas.length : 3 })
   const [context, setContext] = useState('')
   // Written by MVP from the rules, or the shoot sheet the brand sent (lib/shoot-sheet).
-  const [source, setSource] = useState<'write' | 'sheet'>(readFacts(project.options?.sheet) ? 'sheet' : 'write')
+  const [source, setSource] = useState<'write' | 'sheet' | 'writer'>(readFacts(project.options?.sheet) ? 'sheet' : 'write')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const s = project.scripts
@@ -86,8 +87,8 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         <h3 className="text-[17px] font-bold">Scripts for {project.product}</h3>
         <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s rules and checked against them.</p>
       </div>
-      <div className="grid sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Where the scripts come from">
-        {([['write', 'MVP writes them', `From ${brand.name}'s rules, checked against them.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
+      <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Where the scripts come from">
+        {([['write', 'MVP writes them', `From ${brand.name}'s rules, checked against them.`], ['writer', 'From Script writer', `Scripts you already wrote for ${brand.name} there.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
           <button key={k} role="radio" aria-checked={source === k} onClick={() => setSource(k)} className="rounded-xl px-3 py-2.5 text-left" style={source === k ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
             <span className="text-[14px] font-bold block">{label}</span>
             <span className="text-[12px] block mt-0.5" style={soft}>{says}</span>
@@ -105,6 +106,8 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         ))}
       </div>
       {source === 'sheet' && <StudioSheet project={project} type={type} onProject={onProject} />}
+      {/* FROM SCRIPT WRITER (Seb, 2026-12-02: "so it's not lost"). */}
+      {source === 'writer' && <StudioFromWriter<BuilderProject> projectId={project.id} brandName={brand.name} product={project.product} videoType={type} onProject={onProject} />}
       {source === 'write' && (<>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {sel('hooks', 'Hooks', 1)}{sel('bodies', 'Bodies', 1)}{sel('ctas', 'CTAs', 0)}

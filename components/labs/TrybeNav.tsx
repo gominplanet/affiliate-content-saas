@@ -12,7 +12,7 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
 type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
@@ -93,7 +93,11 @@ export const GROUPS_V3: Group[] = [
   // trybe_studio), so every account can still write scripts.
   { id: 'videos', label: 'Videos', icon: Clapperboard, hint: 'Build, upload, track', items: [
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
-    { label: 'Brand scripts', icon: Clapperboard, tabs: ['create'], noStudio: true },
+    // SCRIPT WRITER, FOR EVERYONE (Seb, 2026-12-02: "some people still just
+    // want to do scriptwriter and have it as a teleprompter on their own end
+    // and do their own editing"): beside the Video Builder, whose sets can
+    // take in what it writes.
+    { label: 'Script writer', icon: ScrollText, tabs: ['create'] },
     { label: 'Upload', icon: UploadCloud, tabs: ['upload'] },
     { label: 'Submissions', icon: ListChecks, tabs: ['submissions'] },
   ] },

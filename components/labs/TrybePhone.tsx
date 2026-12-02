@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video, Plus, Minus, Wand2, ScrollText, RotateCcw, Pencil } from 'lucide-react'
 import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
 import PhoneNewSet from '@/components/labs/PhoneNewSet'
+import StudioFromWriter from '@/components/labs/StudioFromWriter'
 import { promptParts, cueParts } from '@/lib/teleprompter'
 import { deadlineItems, countdownWords, BUCKET_COLOR, type SavedSample } from '@/lib/trybe-deadline-board'
 import { downloadHref, downloadName, FILE_END } from '@/lib/storage-url'
@@ -653,6 +654,8 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
             : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. Paste the brief from TRYBE (or what the brand sent you) and MVP reads it first.`}
       </p>
+      {/* SCRIPTS ALREADY WRITTEN IN SCRIPT WRITER, ready to take in (Seb, 2026-12-02). */}
+      <div className="mt-3"><StudioFromWriter<{ scripts: ModularScripts | null }> big hideEmpty projectId={set.id} brandName={brand} product={set.product} videoType={set.videoType} onProject={(p) => { if (p.scripts) onScripts(p.scripts) }} /></div>
       {!open ? (
         <button onClick={() => setOpen(true)} disabled={rules == null} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Wand2 size={18} /> Get a script</button>
       ) : (
