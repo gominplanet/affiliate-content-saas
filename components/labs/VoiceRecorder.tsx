@@ -15,7 +15,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, RotateCcw, Check, Download, Loader2, X, AlertTriangle } from 'lucide-react'
-import { pickMime, needsWav, savedAs, toMono, encodeWav, clockWords, recordingName, micWords, levelOf, hearsNothing, HEARD_LEVEL, MAX_RECORD_SECONDS, WAV_RATE } from '@/lib/voice-record'
+import { pickMime, clockWords, recordingName, micWords, levelOf, hearsNothing, HEARD_LEVEL, MAX_RECORD_SECONDS } from '@/lib/voice-record'
+import { audioFile } from '@/components/labs/record-files'
 
 const ACCENT = 'var(--accent)'
 const RED = '#e11d48'
@@ -24,17 +25,8 @@ const soft = { color: 'var(--text-3)' }
 type Stage = 'idle' | 'asking' | 'recording' | 'preparing' | 'review' | 'saving'
 
 /** A recording as a file MVP's video server can measure: WebM made WAV, MP4 as it is. */
-async function toSavedFile(blob: Blob, at: Date): Promise<File> {
-  const kind = savedAs(blob.type)
-  if (!needsWav(blob.type)) return new File([blob], recordingName(at, kind.ext), { type: kind.type })
-  const Ctx = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)
-  const ctx = new Ctx({ sampleRate: WAV_RATE })
-  try {
-    const audio = await ctx.decodeAudioData(await blob.arrayBuffer())
-    const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i))
-    return new File([encodeWav(toMono(channels), audio.sampleRate)], recordingName(at, 'wav'), { type: 'audio/wav' })
-  } finally { void ctx.close().catch(() => null) }
-}
+/** The recording as a file the video server can measure (record-files). */
+const toSavedFile = (blob: Blob, at: Date) => audioFile(blob, (ext) => recordingName(at, ext))
 
 export default function VoiceRecorder({ onUse, label = 'Record', big = false, disabled = false, hint }: {
   /** Saves the recording; resolves true when it was saved, false to keep it here for another try. */

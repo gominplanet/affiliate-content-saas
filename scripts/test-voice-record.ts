@@ -37,7 +37,7 @@ check('a recording named by when it was made', recordingName(new Date(2026, 11, 
 check('a microphone that is blocked, missing or busy says what to do', /Allow it from the icon in the address bar/.test(micWords({ name: 'NotAllowedError' })) && /No microphone was found/.test(micWords({ name: 'NotFoundError' })) && /Another app is using the microphone/.test(micWords({ name: 'NotReadableError' })) && /Use Chrome, Edge or Safari/.test(micWords({ name: 'NoRecorder' })))
 check('the meter: silence is 0, a full swing is 1', levelOf(new Uint8Array([128, 128])) === 0 && levelOf(new Uint8Array([0, 255])) === 1)
 check('"MVP hears nothing" waits for 3 quiet seconds, so a pause between lines is not a muted microphone', !hearsNothing(2, 9000) && !hearsNothing(10, 2500) && hearsNothing(10, 3500))
-const dash = /[–—]| - /
+const dash = /[\u2013\u2014]| - /
 check('no dashes in the words', ![micWords({ name: 'NotAllowedError' }), micWords({ name: 'NotFoundError' }), micWords({}), recordingName(new Date(2026, 0, 9, 9, 3), 'wav')].some((s) => dash.test(s)))
 
 // ── DOWNLOADS ──
@@ -46,7 +46,8 @@ check('the saved name ends as the stored file does; a time is not a file ending'
 
 // ── THE RECORDER ──
 const R = read('components/labs/VoiceRecorder.tsx')
-check('WebM is turned into WAV in the browser before it is saved', /if \(!needsWav\(blob\.type\)\) return new File/.test(R) && /decodeAudioData/.test(R) && /encodeWav\(toMono\(channels\), audio\.sampleRate\)/.test(R))
+const F = read('components/labs/record-files.ts')
+check('WebM is turned into WAV in the browser before it is saved', /audioFile\(blob, \(ext\) => recordingName\(at, ext\)\)/.test(R) && /if \(!needsWav\(blob\.type\)\) return new File/.test(F) && /decodeAudioData/.test(F) && /encodeWav\(toMono\(channels\), audio\.sampleRate\)/.test(F))
 check('echo, noise and level handled by the browser; the microphone can be picked', /echoCancellation: true, noiseSuppression: true, autoGainControl: true/.test(R) && /deviceId: \{ exact: micId \}/.test(R) && /aria-label="Microphone"/.test(R))
 check('the phone stays awake while it records, and stops at the longest', /wakeLock\?\.request\('screen'\)/.test(R) && /s >= MAX_RECORD_SECONDS && recorder\.state === 'recording'\) recorder\.stop\(\)/.test(R))
 check('listen before it is used; a save that fails keeps the recording here', /<audio controls/.test(R) && /Use this recording/.test(R) && /Record again/.test(R) && /if \(ok\) \{[^}]*setTake\(null\)[^}]*\} else setStage\('review'\)/.test(R))
@@ -54,14 +55,14 @@ check('a copy can be kept straight from the browser', /download=\{take\.file\.na
 
 // ── THE COMPUTER: THE MIXER ──
 const M = read('components/labs/StudioMixer.tsx')
-check('voiceover sets: one recording for every part, split by MVP', /\{voiceover && <VoiceRecorder label="Record here"[^>]*onUse=\{\(f\) => splitOne\(\[f\]\)\}/.test(M))
+check('voiceover sets: one recording for every part, split by MVP, with or without the teleprompter', /<VoiceRecorder label="Record here"[^>]*onUse=\{\(f\) => splitOne\(\[f\]\)\}/.test(M) && /Record with the teleprompter/.test(M))
 check('or one part at a time, in its own column (never the B-roll column)', /\{voiceover && p\.id !== 'broll' && <VoiceRecorder label=\{`Record a \$\{/.test(M) && /addRecorded\(p\.id, f, secs\)/.test(M))
 check('every added file downloads back; a recording not yet uploaded is saved from the browser', /href=\{downloadHref\(c\.up\.url, downloadName\(c\.name, c\.up\.url\)\)\}/.test(M) && /onClick=\{\(\) => saveLocal\(c\.file!\)\}/.test(M))
 check('B-roll from the phone is offered for the B-roll column', /p\.kind === 'broll'/.test(M) && /B-roll clip\$\{[^}]*\} filmed on your phone, ready for the B-roll column/.test(M) && /On your phone\? Open TRYBE there and film B-roll straight into this set\./.test(M))
 
 // ── THE PHONE ──
 const P = read('components/labs/TrybePhone.tsx')
-check('the phone records the voice with the big recorder', /<VoiceRecorder big label="Record your voice"/.test(P))
+check('the phone records the voice with the teleprompter (test-teleprompter)', /Record with the teleprompter/.test(P) && /<PromptStudio/.test(P))
 check('B-roll is filmed with the back camera, or picked from the phone', /accept="video\/\*" capture="environment"[^\n]{0,120}sendBroll/.test(P) && /accept="video\/\*" multiple/.test(P))
 check('a sideways clip is turned away before it is uploaded', /facts\.width > facts\.height\) \{ bad\.push\(`\$\{f\.name\}: filmed sideways/.test(P))
 check('B-roll is kept for the set, and the computer step is said', /action: 'phone_broll', projectId: set\.id, clips/.test(P) && /press Put them in the columns/.test(P))

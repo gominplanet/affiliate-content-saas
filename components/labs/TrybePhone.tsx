@@ -9,18 +9,22 @@
 // So on a phone or tablet the TRYBE page is this one, built for a phone:
 //   1 Waiting      brand invites and unread chats, as SCOUT last read them on
 //                  the computer, with when (never a count passed off as live)
-//   2 Film         the Video Builder's sets made on the computer: the scripts
-//                  in big type to film from, and one recording sent from the
-//                  phone, cut by MVP into its hooks, bodies and CTAs and kept
-//                  for the computer's mixer (lib/voice-split phoneTakes)
+//   2 Film         a new video started here (brand, product, how: PhoneNewSet)
+//                  or a set made on the computer; a script if wanted
+//                  (GetScripts); then the teleprompter (PromptStudio), voice
+//                  or front camera, each part one by one or all in one go,
+//                  kept for the computer's mixer (lib/voice-split phoneTakes);
+//                  then B-roll filmed straight into the set
 //   3 Winning      the Top 100 today and this week's winning templates
 //   4 Computer     what happens on the computer, said plainly, and a way to
 //                  open the full page anyway
 // Nothing here talks to SCOUT or TRYBE.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video } from 'lucide-react'
-import VoiceRecorder from '@/components/labs/VoiceRecorder'
+import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video, Plus, Minus, Wand2, ScrollText, RotateCcw } from 'lucide-react'
+import PromptStudio, { type StudioTake } from '@/components/labs/PromptStudio'
+import PhoneNewSet from '@/components/labs/PhoneNewSet'
+import { promptParts, cueParts } from '@/lib/teleprompter'
 import { downloadHref, downloadName, FILE_END } from '@/lib/storage-url'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadTake } from '@/components/review-editor/upload-take'
@@ -85,17 +89,18 @@ interface TopRow { id: string; today: number | null; runNow: number; move: numbe
 
 export default function TrybePhone({ onFull }: { onFull: () => void }) {
   const [set, setSet] = useState<PhoneSet | null>(null)
+  const [starting, setStarting] = useState(false)
   return (
     <div className="max-w-xl mx-auto space-y-4 pb-10" style={{ color: 'var(--text)' }}>
-      {set ? <SetView set={set} onBack={() => setSet(null)} /> : (
+      {set ? <SetView key={set.id} set={set} onBack={() => setSet(null)} /> : starting ? <PhoneNewSet onBack={() => setStarting(false)} onMade={(s) => { setStarting(false); setSet(s) }} /> : (
         <>
           <section className={card} style={cardStyle}>
             <h1 className="text-[22px] font-extrabold leading-tight">TRYBE on your phone</h1>
             <p className="text-[15px] mt-1.5" style={{ color: 'var(--text-2, var(--text))' }}>
-              Record your voice, film your takes and B-roll, and see what is waiting. Sending to brands happens on your computer, where SCOUT runs.
+              Start a video, get a script, and record it with the teleprompter: your voice, or you on camera. Then film the B-roll. Sending to brands happens on your computer, where SCOUT runs.
             </p>
           </section>
-          <Film onOpen={setSet} />
+          <Film onOpen={setSet} onNew={() => setStarting(true)} />
           <Waiting />
           <Winning />
           <OnComputer onFull={onFull} />
@@ -155,7 +160,7 @@ function Waiting() {
 }
 
 /** 2. The Video Builder's sets, to film from. */
-function Film({ onOpen }: { onOpen: (s: PhoneSet) => void }) {
+function Film({ onOpen, onNew }: { onOpen: (s: PhoneSet) => void; onNew: () => void }) {
   const [sets, setSets] = useState<PhoneSet[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [locked, setLocked] = useState(false)
@@ -177,10 +182,14 @@ function Film({ onOpen }: { onOpen: (s: PhoneSet) => void }) {
       )}
       {err && <p className="text-[14px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read your video sets: {err}</p>}
       {!sets && !err && !locked && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your video sets...</p>}
-      {sets && sets.length === 0 && <p className="text-[15px] mt-2">No video sets yet. Start one in the Video Builder on your computer: pick the brand and the product, and MVP writes the scripts. They show here to film from.</p>}
+      {/* START HERE (Seb, 2026-12-02): brand, product, script, teleprompter, all on the phone. */}
+      {!locked && !err && (
+        <button onClick={onNew} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Plus size={19} /> New video</button>
+      )}
+      {sets && sets.length === 0 && <p className="text-[14px] mt-2" style={soft}>Pick the brand and the product, get a script if you want one, and record with the teleprompter.</p>}
       {sets && sets.length > 0 && (
         <>
-          <p className="text-[14px] mt-1" style={soft}>Open a set to record your voice, film your take or film B-roll straight into it.</p>
+          <p className="text-[14px] mt-4" style={soft}>Or open a set to record into it:</p>
           <ul className="mt-2 grid gap-2">
             {sets.map((s) => (
               <li key={s.id}>
@@ -205,8 +214,13 @@ function Film({ onOpen }: { onOpen: (s: PhoneSet) => void }) {
 
 /** One set: its scripts to film from, and the recording sent from the phone. */
 function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
-  const s = set.scripts
+  const [s, setScripts] = useState<ModularScripts | null>(set.scripts)
   const voice = set.videoType === 'voiceover'
+  const [studio, setStudio] = useState(false)
+  // A take recorded in one go whose sending failed, kept here to send again or save.
+  const [unsent, setUnsent] = useState<StudioTake | null>(null)
+  const [nextRoll, setNextRoll] = useState(false)
+  const rollRef = useRef<HTMLElement | null>(null)
   const [supabase] = useState(() => createBrowserClient())
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
@@ -296,6 +310,41 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
     } finally { setRollBusy(null) }
   }
 
+  // THE TELEPROMPTER'S TAKES (components/labs/PromptStudio).
+  // In one go: the one take, sent to be split, kept here when it fails.
+  async function sendAll(t: StudioTake) {
+    setStudio(false); setUnsent(null); setNextRoll(false)
+    const ok = await send([t.file])
+    if (ok) { URL.revokeObjectURL(t.url); setNextRoll(true) } else setUnsent(t)
+  }
+  // One by one: each part uploaded, then kept for the set as it is (nothing to cut).
+  async function sendRecorded(takes: StudioTake[], progress: (text: string) => void): Promise<string | null> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return 'Sign in again, then send the parts.'
+    const parts: Array<Record<string, unknown>> = []
+    try {
+      for (const [i, t] of takes.entries()) {
+        if (!t.label || !t.kind) continue
+        if (t.file.size > BULK_VIDEO_MAX_BYTES) return `${t.title}: ${tooBigWords(t.file.size)}`
+        const of = `${i + 1} of ${takes.length}`
+        progress(`Uploading ${t.title} (${of})`)
+        const u = await uploadTake(supabase, user.id, t.file, (sent) => progress(`Uploading ${t.title} (${of}), ${Math.min(99, Math.round((sent / Math.max(1, t.file.size)) * 100))}%`))
+        parts.push({ label: t.label, kind: t.kind, url: u.url, seconds: t.seconds, bytes: t.file.size, width: t.width, height: t.height, video: !voice })
+      }
+    } catch (e) {
+      return `${e instanceof Error ? e.message : 'The upload stopped.'}${parts.length ? ` ${parts.length} of ${takes.length} uploaded, none saved to the set yet: send them again.` : ''}`
+    }
+    progress('Saving to this set')
+    const r = await post('/api/labs/trybe-studio', { action: 'phone_parts', projectId: set.id, parts }, 30_000).catch(() => null)
+    if (!r || !r.ok) return String((r?.d as { error?: string } | undefined)?.error || 'MVP did not answer. Send them again.')
+    setStudio(false)
+    setSaid({ tone: 'ok', text: `${parts.length} part${parts.length === 1 ? '' : 's'} saved to this set: ${parts.map((p) => p.label).join(', ')}. They wait on your computer: open the Video Builder there and press Put them in the columns.` })
+    for (const t of takes) URL.revokeObjectURL(t.url)
+    setNextRoll(true)
+    loadWaiting()
+    return null
+  }
+
   const waitingNow = (waiting ?? []).filter((t) => t.state !== 'failed')
   const rollTakes = waitingNow.filter((t) => t.parts.length > 0 && t.parts.every((p) => p.kind === 'broll'))
   const voiceTakes = waitingNow.filter((t) => !rollTakes.includes(t))
@@ -346,39 +395,65 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
 
       <section className={card} style={cardStyle} aria-label={voice ? 'Record your voice' : 'Film your take'}>
         {step(1, voice ? 'Record your voice' : 'Film your take', voiceParts.length ? chip(true, voiceParts.join(' ')) : null)}
-        {lines.length > 0 ? (
-          <details open className="mt-3 rounded-xl" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The lines to read ({lines.length})</summary>
+        {/* THE SCRIPT (Seb, 2026-12-02: "they get, if they want, a script"). */}
+        {!s && <GetScripts set={set} onScripts={setScripts} />}
+        {lines.length > 0 && (
+          <details className="mt-3 rounded-xl" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The script ({lines.length} parts)</summary>
             <ol className="px-3.5 pb-3.5 grid gap-3">
               {lines.map((l) => (
                 <li key={l.id}>
                   <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
-                  <p className="text-[18px] leading-snug">{l.say}</p>
+                  <p className="text-[17px] leading-snug">{l.say}</p>
                 </li>
               ))}
             </ol>
           </details>
-        ) : <p className="text-[15px] mt-2">{voice ? 'No scripts yet: say every hook, body and ending your way. MVP finds each part.' : 'No scripts yet: say every hook, body and ending your way, upright. MVP finds each part.'}</p>}
-        <p className="text-[14px] mt-3" style={soft}>{voice ? 'Read them all in one go. Say a line again if you slip: MVP keeps the last good take.' : 'Say them all in one take or a few. Say a line again if you slip: MVP keeps the last good take.'}</p>
-        <div className="mt-3">
-          {/* RECORD IT HERE (Seb, 2026-12-02): the phone's microphone, straight into this set. */}
-          {voice ? <VoiceRecorder big label="Record your voice" disabled={!!busy} onUse={(f) => send([f])} />
-            : (
-              <label className={`${bigBtn} cursor-pointer`} style={{ background: ACCENT, color: '#fff', opacity: busy ? 0.6 : 1 }}>
-                {busy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />} Film yourself
-                <input type="file" accept="video/*" capture="user" className="hidden" disabled={!!busy} onChange={(e) => { void send(e.target.files); e.target.value = '' }} />
-              </label>
-            )}
-        </div>
-        <label className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: busy ? 0.6 : 1 }}>
+        )}
+        {/* THE TELEPROMPTER (Seb, 2026-12-02: "the script is teleprompted ... one by one or in one go"). */}
+        <button onClick={() => { setSaid(null); setStudio(true) }} disabled={!!busy} className={`${bigBtn} mt-3 min-h-[58px] text-[17px]`} style={{ background: RED, color: '#fff' }}>
+          {voice ? <Mic size={20} /> : <Video size={20} />} {voice ? 'Record with the teleprompter' : 'Film with the teleprompter'}
+        </button>
+        <p className="text-[13.5px] mt-2 text-center" style={soft}>{s ? 'The script scrolls at your pace while you record' : 'No script: each card says what to say, in your words'}. One part at a time, or every part in one go.</p>
+        {!voice && (
+          <label className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: busy ? 0.6 : 1 }}>
+            <Camera size={16} /> Or film with your camera app
+            <input type="file" accept="video/*" capture="user" className="hidden" disabled={!!busy} onChange={(e) => { void send(e.target.files); e.target.value = '' }} />
+          </label>
+        )}
+        <label className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: busy ? 0.6 : 1 }}>
           <Upload size={16} /> {voice ? 'Or send a recording you already made' : 'Or send a video you already made'}
           <input type="file" accept={voice ? 'audio/*,video/*' : 'video/*'} className="hidden" disabled={!!busy} onChange={(e) => { void send(e.target.files); e.target.value = '' }} />
         </label>
         {working(busy)}
         {note(said)}
+        {/* A take that was not sent stays here: sent again, or saved to the phone. */}
+        {unsent && !busy && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button onClick={() => void sendAll(unsent)} className="rounded-xl min-h-[48px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5" style={{ background: ACCENT, color: '#fff' }}><RotateCcw size={16} /> Send it again</button>
+            <a href={unsent.url} download={unsent.file.name} className="rounded-xl min-h-[48px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'var(--border)', color: ACCENT }}><Download size={16} /> Keep a copy</a>
+          </div>
+        )}
+        {nextRoll && !busy && (
+          <button onClick={() => rollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={`${bigBtn} mt-3`} style={{ border: `2px solid ${ACCENT}`, color: ACCENT }}>
+            <Camera size={18} /> Next: film B-roll{voice ? '' : ' (if you want it)'}
+          </button>
+        )}
       </section>
 
-      <section className={card} style={cardStyle} aria-label="Film B-roll">
+      {studio && (
+        <PromptStudio
+          title={`${set.brandName || 'A brand'}: ${set.product}`}
+          subtitle={voice ? 'Voiceover' : 'Talking to camera'}
+          parts={s ? promptParts(s) : cueParts()}
+          camera={!voice}
+          onAll={(t) => void sendAll(t)}
+          onParts={sendRecorded}
+          onClose={() => setStudio(false)}
+        />
+      )}
+
+      <section ref={rollRef} className={`${card} scroll-mt-4`} style={cardStyle} aria-label="Film B-roll">
         {step(2, 'Film B-roll', rollCount ? chip(true, `${rollCount} saved`) : null)}
         {shots.length > 0 && (
           <ul className="mt-3 grid gap-2">
@@ -412,7 +487,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
               const got = t.parts.filter((p) => p.url)
               return (
                 <li key={t.id} className="rounded-xl border px-3.5 py-3" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[15px] font-semibold inline-flex items-center gap-1.5">{roll ? <Camera size={15} style={{ color: ACCENT }} /> : <Mic size={15} style={{ color: ACCENT }} />} {t.name}</p>
+                  <p className="text-[15px] font-semibold inline-flex items-center gap-1.5">{roll ? <Camera size={15} style={{ color: ACCENT }} /> : voice ? <Mic size={15} style={{ color: ACCENT }} /> : <Video size={15} style={{ color: ACCENT }} />} {t.name}</p>
                   <p className="text-[13px]" style={soft}>{t.state === 'cutting' ? 'Still being cut' : roll ? `${got.length} B-roll clip${got.length === 1 ? '' : 's'}` : `${got.length} part${got.length === 1 ? '' : 's'}: ${got.map((p) => p.label).join(', ')}`} · {agoWords(t.at)}</p>
                   {/* KEEP A COPY (Seb, 2026-12-02): each part, saved to this phone. */}
                   {t.state !== 'cutting' && got.length > 0 && (
@@ -432,6 +507,95 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         </div>
       </section>
     </>
+  )
+}
+
+/** No script yet (Seb, 2026-12-02: "they get, if they want, a script"): MVP
+ *  writes one from the brand's rules, as on the computer, checked against
+ *  them. With no rules read for the brand, a brief pasted here is read first. */
+function GetScripts({ set, onScripts }: { set: PhoneSet; onScripts: (s: ModularScripts) => void }) {
+  const [rules, setRules] = useState<boolean | null>(null)
+  const [open, setOpen] = useState(false)
+  const [brief, setBrief] = useState('')
+  const [context, setContext] = useState('')
+  const [counts, setCounts] = useState({ hooks: 3, bodies: 3, ctas: 3 })
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    fetch(`/api/labs/trybe-studio?brand=${encodeURIComponent(set.brandId)}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false) })
+      .catch(() => setRules(false))
+  }, [set.brandId])
+  const brand = set.brandName || 'the brand'
+
+  async function write() {
+    setErr(null)
+    try {
+      if (!rules) {
+        if (brief.trim().length < 40) { setErr('Paste the brief first: what the brand asks for, in their words.'); return }
+        setBusy('Reading the brief')
+        const a = await post('/api/labs/trybe-studio', { action: 'source', brandId: set.brandId, brandName: set.brandName, kind: 'text', text: brief.trim(), label: 'Brief pasted on the phone' }, 90_000)
+        if (!a.ok) throw new Error(String(a.d.error || `MVP answered ${a.status}`))
+        setBusy(`Turning the brief into ${brand}\u2019s rules (about 30 seconds)`)
+        const b = await post('/api/labs/trybe-studio', { action: 'build', brandId: set.brandId, brandName: set.brandName }, 200_000)
+        if (!b.ok || !b.d.sheet) throw new Error(String(b.d.error || 'MVP could not read the brand\u2019s rules from that brief. Paste more of it.'))
+        setRules(true)
+      }
+      setBusy('MVP is writing your scripts and checking them against the brand\u2019s rules. Usually 1 to 2 minutes: keep this screen open.')
+      const c = await post('/api/labs/trybe-studio', { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim() }, 290_000)
+      const p = c.d.project as { scripts?: ModularScripts | null } | undefined
+      if (!c.ok || !p?.scripts) throw new Error(String(c.d.error || `MVP answered ${c.status}`))
+      onScripts(p.scripts)
+    } catch (e) {
+      setErr(e instanceof Error ? (e.name === 'TimeoutError' ? 'MVP took too long to answer. Try again.' : e.message) : 'No answer. Try again.')
+    } finally { setBusy(null) }
+  }
+
+  const stepper = (k: 'hooks' | 'bodies' | 'ctas', label: string, lo: number) => (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[15px] font-semibold">{label}</span>
+      <span className="inline-flex items-center gap-1">
+        <button type="button" onClick={() => setCounts((c) => ({ ...c, [k]: Math.max(lo, c[k] - 1) }))} disabled={counts[k] <= lo || !!busy} className="w-10 h-10 rounded-full border inline-flex items-center justify-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }} aria-label={`Fewer ${label.toLowerCase()}`}><Minus size={16} /></button>
+        <span className="w-7 text-center text-[16px] font-bold tabular-nums">{counts[k]}</span>
+        <button type="button" onClick={() => setCounts((c) => ({ ...c, [k]: Math.min(6, c[k] + 1) }))} disabled={counts[k] >= 6 || !!busy} className="w-10 h-10 rounded-full border inline-flex items-center justify-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }} aria-label={`More ${label.toLowerCase()}`}><Plus size={16} /></button>
+      </span>
+    </div>
+  )
+
+  return (
+    <div className="mt-3 rounded-xl p-3.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
+      <p className="text-[16px] font-bold inline-flex items-center gap-2"><ScrollText size={18} style={{ color: ACCENT }} /> Want a script?</p>
+      <p className="text-[14px] mt-1" style={{ color: 'var(--text-2, var(--text))' }}>
+        {rules == null ? 'Checking what MVP knows about this brand...'
+          : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
+            : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. Paste the brief from TRYBE (or what the brand sent you) and MVP reads it first.`}
+      </p>
+      {!open ? (
+        <button onClick={() => setOpen(true)} disabled={rules == null} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Wand2 size={18} /> Get a script</button>
+      ) : (
+        <div className="mt-3 grid gap-3">
+          {!rules && (
+            <label className="grid gap-1">
+              <span className="text-[14px] font-semibold">The brief</span>
+              <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={6} disabled={!!busy} placeholder="Paste what the brand asks for: the product, what to show and say, what not to." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+            </label>
+          )}
+          <div className="grid gap-2">
+            {stepper('hooks', 'Hooks', 1)}
+            {stepper('bodies', 'Bodies', 1)}
+            {stepper('ctas', 'CTAs', 0)}
+          </div>
+          <label className="grid gap-1">
+            <span className="text-[14px] font-semibold">Anything MVP should know <span style={soft}>(if you want)</span></span>
+            <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={2} disabled={!!busy} placeholder="An angle, a feature to show, how you use it." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} maxLength={2000} />
+          </label>
+          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {rules ? 'Write my scripts' : 'Read it and write my scripts'}</button>
+          {busy && <p className="text-[14px] flex items-start gap-1.5" style={soft}><Loader2 size={15} className="animate-spin mt-0.5 shrink-0" /> {busy}</p>}
+          {err && <p className="text-[14px] flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}
+          {!busy && <button onClick={() => setOpen(false)} className="min-h-[40px] text-[14px] font-semibold" style={soft}>Record without a script</button>}
+        </div>
+      )}
+    </div>
   )
 }
 

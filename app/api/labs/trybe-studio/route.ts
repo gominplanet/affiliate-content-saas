@@ -29,6 +29,7 @@ import { wordsWithin } from '@/lib/heard-words'
 import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
 import { videoServer, ownPath } from '@/lib/review-edit-server'
+import { brandsForPhone, recordedParts, recordedName } from '@/lib/phone-studio'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { cleanWords, tidyWordTimes } from '@/lib/review-edit'
 import type { ModularScripts } from '@/lib/studio-scripts'
@@ -227,6 +228,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     return NextResponse.json({ takes: phoneTakes(jobs).map(({ id, job }) => ({
       id, at: job.at, name: job.name || 'A recording from your phone', words: job.words, missing: job.missing,
       state: job.state === 'cutting' && Date.now() - Date.parse(job.at) > CUT_STALE_MS ? 'failed' : job.state,
+      ...(job.recorded ? { recorded: true } : {}),
       parts: job.parts.map((p) => ({ label: p.label, kind: p.kind, url: p.url, seconds: p.seconds, bytes: p.bytes, words: p.words })),
     })) })
   }
@@ -235,6 +237,23 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
   // mvp?"): each clip, already uploaded to the creator's folder, kept for this
   // set as a phone take of B-roll, offered on the computer until used, like a
   // recording sent from the phone. Vertical only, as every Video Builder clip.
+  // PARTS RECORDED ONE BY ONE WITH THE TELEPROMPTER (lib/phone-studio; Seb,
+  // 2026-12-02: "they can record their vocals one by one or in one go"):
+  // each take is already its part, so nothing is cut; kept for this set and
+  // offered on the computer like a recording sent from the phone.
+  if (action === 'phone_parts') {
+    const read = recordedParts(body.parts, (url) => { const own = ownPath(url, g.userId); return !!own && /\/source-edit-/.test(own) })
+    if ('error' in read) return NextResponse.json({ error: read.error }, { status: 400 })
+    const jobId = crypto.randomUUID()
+    const kept: CutJob = {
+      userId: g.userId, projectId: project.id, state: 'done', at: now, own: '', missing: [], words: '', phone: true, recorded: true,
+      name: recordedName(read.parts),
+      parts: read.parts.map((p) => ({ label: p.label, kind: p.kind, heard: '', start: 0, end: p.seconds ?? 0, url: p.url, ...(p.seconds != null ? { seconds: p.seconds } : {}), bytes: p.bytes })),
+    }
+    const keep = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: kept, updated_at: now })
+    if (keep.error) return NextResponse.json({ error: `Your parts were uploaded but could not be kept for your computer: ${keep.error.message}. Send them again.` }, { status: 500 })
+    return NextResponse.json({ ok: true, take: jobId, parts: read.parts.map((p) => p.label) })
+  }
   if (action === 'phone_broll') {
     const raw = (Array.isArray(body.clips) ? body.clips : []).slice(0, 20) as Array<Record<string, unknown>>
     const clips: Array<{ url: string; name: string; seconds: number | null; bytes: number }> = []
@@ -568,13 +587,29 @@ export async function POST(req: Request) {
   // THE PHONE'S LIST OF VIDEO SETS (Seb, 2026-12-01: TRYBE on a phone is a
   // companion): every set made on the computer, newest first, opened on the
   // phone to film from and to send a recording to, with no SCOUT needed.
+  // THE PHONE'S BRANDS (lib/phone-studio; Seb, 2026-12-02: "they select their
+  // brand, they select their item"): the phone has no SCOUT, so these are the
+  // brands MVP already keeps: TRYBE samples as SCOUT read them on the
+  // computer, brands whose rules were read, and sets already made.
+  if (action === 'phone_brands') {
+    const samplesWith = await db.from('trybe_samples').select('brand_id, brand_name, product, due_at, due_estimated, submitted_at, created_at').eq('user_id', g.userId).not('brand_id', 'is', null).order('created_at', { ascending: false }).limit(400)
+    const samples = samplesWith.error ? await db.from('trybe_samples').select('brand_id, brand_name, product, submitted_at, created_at').eq('user_id', g.userId).not('brand_id', 'is', null).order('created_at', { ascending: false }).limit(400) : samplesWith
+    const [rules, sets] = await Promise.all([
+      db.from('trybe_brand_rules').select('brand_id, brand_name, built_at, updated_at').eq('user_id', g.userId).limit(300),
+      db.from('studio_projects').select('brand_id, brand_name, product, updated_at').eq('user_id', g.userId).order('updated_at', { ascending: false }).limit(200),
+    ])
+    const brands = brandsForPhone((samples.error ? [] : samples.data) ?? [], (rules.error ? [] : rules.data) ?? [], (sets.error ? [] : sets.data) ?? [])
+    const unread = [samples.error && 'your TRYBE samples', rules.error && 'brand rules', sets.error && 'your video sets'].filter(Boolean)
+    return NextResponse.json({ brands, ...(unread.length ? { partial: `MVP could not read ${unread.join(' or ')}, so some brands may be missing.` } : {}) })
+  }
+
   if (action === 'projects') {
     const { data, error } = await db.from('studio_projects').select(PROJECT_COLS).eq('user_id', g.userId).order('updated_at', { ascending: false }).limit(30)
     if (error) return NextResponse.json({ error: projectMissing(error.message) ? PROJECT_SQL : error.message, needsSql: projectMissing(error.message) }, { status: projectMissing(error.message) ? 503 : 500 })
     return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
   }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'video_type') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'phone_parts' || action === 'video_type') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

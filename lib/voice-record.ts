@@ -26,6 +26,21 @@ export function pickMime(supported: (type: string) => boolean): string {
   return ''
 }
 
+/** The video format to ask for, in order: MP4 first (Safari, iPhone, and Chrome
+ *  from version 126), whose files say their length; then WebM (Firefox, older
+ *  Chrome), which is given its length before upload (lib/webm-duration). Pure. */
+export function pickVideoMime(supported: (type: string) => boolean): string {
+  for (const t of ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) {
+    try { if (supported(t)) return t } catch { /* an old browser that throws: try the next */ }
+  }
+  return ''
+}
+
+/** A video recording's own type and ending. Pure. */
+export function videoSavedAs(type: string): { type: string; ext: string; webm: boolean } {
+  return /webm/i.test(type) ? { type: 'video/webm', ext: 'webm', webm: true } : { type: 'video/mp4', ext: 'mp4', webm: false }
+}
+
 /** Whether a recording must become WAV before it is saved (it does not say its own length). Pure. */
 export function needsWav(type: string): boolean {
   return /webm|ogg/i.test(type)
@@ -86,6 +101,16 @@ export function micWords(e: unknown): string {
   if (name === 'NotReadableError' || name === 'AbortError') return 'Another app is using the microphone. Close it (a call, another recorder), then press Record again.'
   if (name === 'NoRecorder') return 'This browser cannot record sound. Use Chrome, Edge or Safari, or record on your phone and add the file.'
   return 'The microphone could not be started. Press Record again; if it keeps failing, record with another app and add the file.'
+}
+
+/** What went wrong with the camera, in words, with what to do. Pure. */
+export function camWords(e: unknown): string {
+  const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'MVP is not allowed to use your camera or microphone. Allow both from the icon in the address bar (on a phone: Settings, then your browser, then Camera and Microphone), then press Start again.'
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera was found on this device. Film with your phone, or send a video you made.'
+  if (name === 'NotReadableError' || name === 'AbortError') return 'Another app is using the camera. Close it (a call, the camera app), then press Start again.'
+  if (name === 'NoRecorder') return 'This browser cannot record video. Use Chrome or Safari, or film with your camera app and send the file.'
+  return 'The camera could not be started. Press Start again; if it keeps failing, film with your camera app and send the file.'
 }
 
 /** The level a voice reaches; under it the microphone is taken as hearing nothing. */

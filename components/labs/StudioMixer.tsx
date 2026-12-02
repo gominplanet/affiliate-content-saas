@@ -24,6 +24,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import VoiceRecorder from '@/components/labs/VoiceRecorder'
+import PromptStudio from '@/components/labs/PromptStudio'
+import { promptParts, cueParts } from '@/lib/teleprompter'
+import type { ModularScripts } from '@/lib/studio-scripts'
 import { downloadHref, downloadName } from '@/lib/storage-url'
 import { toast } from 'sonner'
 import { Loader2, Plus, X, AlertTriangle, Wand2, Film, Mic, Check, Download } from 'lucide-react'
@@ -74,7 +77,7 @@ function playerFacts(file: File): Promise<{ seconds: number | null; width: numbe
 
 const LETTER: Record<'hook' | 'body' | 'cta', string> = { hook: 'H', body: 'B', cta: 'C' }
 
-export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [], hasScripts = true }: {
+export default function StudioMixer({ brand, settings, trybeLeft, onAdded, projectId = null, namePrefix, voiceover = false, plan = [], hasScripts = true, scripts = null }: {
   brand: { id: string; name: string }
   /** The options ticked above, on every video. */
   settings: EditSettings
@@ -91,6 +94,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   plan?: Mix[]
   /** MVP wrote this set's scripts. Without them, the takes are the creator's own. */
   hasScripts?: boolean
+  /** The set's scripts, for the teleprompter (PromptStudio). */
+  scripts?: ModularScripts | null
 }) {
   const [supabase] = useState(() => createBrowserClient())
   const [clips, setClips] = useState<Record<Part, Clip[]>>({ hook: [], body: [], cta: [], broll: [] })
@@ -113,7 +118,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   // RECORDINGS SENT FROM A PHONE (lib/voice-split phoneTakes; Seb, 2026-12-01:
   // TRYBE on a phone is a companion). Cut on MVP's server while away from the
   // computer, kept 7 days, offered here until put in the columns or set aside.
-  type PhoneTake = { id: string; at: string; name: string; words: string; missing: string[]; state: 'cutting' | 'done' | 'failed'; parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }> }
+  type PhoneTake = { id: string; at: string; name: string; words: string; missing: string[]; state: 'cutting' | 'done' | 'failed'; recorded?: boolean; parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }> }
   const [phoneTakes, setPhoneTakes] = useState<PhoneTake[] | null>(null)
   const [phoneErr, setPhoneErr] = useState<string | null>(null)
   useEffect(() => {
@@ -184,6 +189,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     setTimeout(() => URL.revokeObjectURL(url), 30_000)
   }
   /** A voice recorded in MVP, straight into its column (lib/voice-record): its length is known from the recording. */
+  // THE TELEPROMPTER ON THE COMPUTER (Seb, 2026-12-02): the script scrolls
+  // while the voice is recorded; in one go it is split like any recording,
+  // one by one each part goes straight into its column.
+  const [prompter, setPrompter] = useState(false)
+
   function addRecorded(part: Part, f: File, seconds: number): boolean {
     setClips((c) => ({ ...c, [part]: [...c[part], { key: `${part}:rec:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: Math.round(seconds * 10) / 10 }] }))
     return true
@@ -360,7 +370,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
               <p className="text-[14px] font-bold">From your phone: {t.name}</p>
               <p className="text-[12.5px]" style={soft}>
                 Sent {new Date(t.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.{' '}
-                {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : brollOnly ? `${cut.length} B-roll clip${cut.length === 1 ? '' : 's'} filmed on your phone, ready for the B-roll column.` : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
+                {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : brollOnly ? `${cut.length} B-roll clip${cut.length === 1 ? '' : 's'} filmed on your phone, ready for the B-roll column.` : t.recorded ? `${cut.length} part${cut.length === 1 ? '' : 's'} recorded one by one with the teleprompter: ${cut.map((p) => p.label).join(', ')}.` : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
                 {t.state !== 'cutting' && t.missing.length ? ` Not heard: ${t.missing.join(', ')}.` : ''}
               </p>
             </div>
@@ -381,7 +391,23 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           <input type="file" multiple accept={voiceover ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
         </label>
         {/* RECORD IT HERE (Seb, 2026-12-02): the voice from this computer's microphone, then split like an added file. */}
-        {voiceover && <VoiceRecorder label="Record here" disabled={!!splitting || !!running} onUse={(f) => splitOne([f])} hint="Or record it here: read every hook, body and ending in one go, and MVP puts each part in its column." />}
+        {voiceover && (
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={() => setPrompter(true)} disabled={!!splitting || !!running} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold self-start disabled:opacity-50" style={{ background: '#DC2626', color: '#fff' }}><Mic size={14} /> Record with the teleprompter</button>
+            <VoiceRecorder label="Record here" disabled={!!splitting || !!running} onUse={(f) => splitOne([f])} hint="Or record it here without the script on screen: every hook, body and ending in one go, and MVP puts each part in its column." />
+          </div>
+        )}
+        {prompter && (
+          <PromptStudio
+            title={namePrefix || brand.name}
+            subtitle="Voiceover"
+            parts={scripts ? promptParts(scripts) : cueParts()}
+            camera={false}
+            onAll={(t) => { setPrompter(false); void splitOne([t.file]) }}
+            onParts={async (takes) => { for (const t of takes) if (t.kind) addRecorded(t.kind, t.file, t.seconds); setPrompter(false); return null }}
+            onClose={() => setPrompter(false)}
+          />
+        )}
         {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
         {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
       </div>
