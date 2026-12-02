@@ -373,6 +373,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                   </span>
                 </div>
                 {e.status !== 'done' && e.note && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
+                {/* A video that could not be put together is put together again from its clips as they are now. */}
+                {e.status === 'failed' && e.studio?.role === 'combo' && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[12.5px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
                 {/* WHAT WAS MADE, said from what the video server reported: music left out reads amber, never as in (lib/studio-render). */}
                 {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}

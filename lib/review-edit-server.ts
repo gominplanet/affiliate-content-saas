@@ -48,7 +48,7 @@ import { pickAccents } from '@/lib/accents-ai'
 import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
-import { comboState, remakeOnClip, joinWords, type ClipState } from '@/lib/studio-clips'
+import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
 
 export const EDIT_BUCKET = 'instagram-videos'
 /** Videos on the video server at once, across everyone. */
@@ -323,7 +323,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     // A clip cut from one recording brings its words from that recording's
     // one transcript (lib/heard-words): not written down, or paid for, again.
     const known = row.studio_role === 'clip' ? readHeard(row.info?.heard, probe.data.duration) : null
-    const cues = known ?? await transcribeToCues(audio.data.url)
+    const cues = known ?? await transcribeToCues(audio.data.url, { prompt: await nameHint(db, row) })
     // What it cost, every time it is written down (Whisper, lib/ai-usage); never when it was not.
     if (!known) recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
     const audioPath = ownPath(audio.data.url, row.user_id)
@@ -457,7 +457,7 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   const duration = Math.round((Number(audio.data.durationSeconds) || 0) * 100) / 100
   // A clip cut from one recording brings its words (lib/heard-words): not written down again.
   const known = row.studio_role === 'clip' ? readHeard(row.info?.heard, duration || null) : null
-  const cues = known ?? await transcribeToCues(audio.data.url)
+  const cues = known ?? await transcribeToCues(audio.data.url, { prompt: await nameHint(db, row) })
   if (!known) recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
   const audioPath = ownPath(audio.data.url, row.user_id)
   if (audioPath) await db.storage.from(EDIT_BUCKET).remove([audioPath])
@@ -717,6 +717,15 @@ async function kitChoiceOf(db: Db, row: Pick<EditRow, 'user_id'>, settings: Edit
 /** A steady number for a video, so Auto gives it the same look on every make. */
 function kitKOf(id: string): number { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
 /** The brand a video is for, for its end cue. */
+/** The names a Video Builder take is written down with, the brand and the
+ *  product, as the listen's hint (lib/shorts-transcribe), so the captions
+ *  spell them right (Seb, 2026-12-02: the brand's name was spelled wrong). */
+async function nameHint(db: Db, row: EditRow): Promise<string> {
+  if (!row.studio_brand_id) return ''
+  const brand = await brandNameOf(db, row).catch(() => null)
+  return [brand, row.product].filter(Boolean).join(' ')
+}
+
 async function brandNameOf(db: Db, row: Pick<EditRow, 'user_id' | 'studio_project_id' | 'studio_brand_id' | 'info'>): Promise<string | null> {
   if (row.info?.joined?.brand) return row.info.joined.brand
   if (row.studio_project_id) {
@@ -1147,11 +1156,31 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   for (const id of sentIds) await set(db, id, { note: `Being put together on MVP\u2019s video server, with ${items.length - 1} more of this set` })
 }
 
+/** A video the video server could not put together because one of its clips
+ *  could not be used (lib/studio-clips joinClipFailure): that clip is made
+ *  again by MVP and the video waits for it, or the video says which clip and
+ *  what to do. False when the failure was something else. */
+async function clipNotUsable(db: Db, row: EditRow, userId: string, error: string): Promise<boolean> {
+  const f = joinClipFailure(error)
+  const clipId = f ? (row.studio_parts || [])[f.n - 1] : null
+  if (!f || !clipId) return false
+  const { data: clip } = await db.from('review_edits').select('id,status,studio_part,raw_deleted_at,info').eq('id', clipId).eq('user_id', userId).maybeSingle()
+  if (!clip) return false
+  const c = clip as { id: string; status: string; studio_part: string | null; raw_deleted_at: string | null; info: Record<string, unknown> | null }
+  const label = c.studio_part || `Clip ${f.n}`
+  const step = joinClipStep(c as Parameters<typeof joinClipStep>[0])
+  if (step === 'remake') await set(db, c.id, { status: 'ready_to_make', attempts: 0, note: `Being made again: the video server could not use its last file (${f.why}).`, info: { ...(c.info || {}), remadeForJoinAt: now() } })
+  const waits = step === 'remake' || step === 'wait'
+  await set(db, row.id, { status: waits ? 'waiting' : 'failed', note: joinClipNote(label, f.why, step), info: { ...(row.info || {}), clipFailed: false } })
+  return true
+}
+
 /** What the video server reported back. */
 export async function finishMaking(db: Db, id: string, userId: string, body: Record<string, unknown>): Promise<boolean> {
   const { data: row } = await db.from('review_edits').select('*').eq('id', id).eq('user_id', userId).maybeSingle()
   if (!row) return false
   if (body.ok !== true) {
+    if (row.studio_role === 'combo' && await clipNotUsable(db, row as EditRow, userId, String(body.error || ''))) return true
     await set(db, id, { status: 'failed', note: `The video server could not make it: ${String(body.error || 'no reason given').slice(0, 300)}` })
     return true
   }
@@ -1162,6 +1191,14 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const stale = old.filter((p) => !fresh.has(p))
   if (stale.length) await db.storage.from(EDIT_BUCKET).remove(stale)
   const secs = Number(body.seconds) || Object.values(outputs)[0]?.seconds || 0
+  // A CLIP WITH LESS PICTURE THAN SOUND is stopped and said, never joined
+  // into videos that cut the words (lib/studio-clips shortPicture).
+  const short = row.studio_role === 'clip' ? shortPicture(row.studio_part || 'This clip', body.picture, secs) : null
+  if (short) {
+    await set(db, id, { status: 'failed', outputs, made_at: now(), note: short })
+    await sweepCombos(db, { userId }).catch(() => 0)
+    return true
+  }
   const extra = [Number(body.inserts) > 0 && `${body.inserts} B-roll ${Number(body.inserts) === 1 ? 'moment' : 'moments'}`, Number(body.zooms) > 0 && `${body.zooms} slow ${Number(body.zooms) === 1 ? 'zoom' : 'zooms'}`].filter(Boolean).join(', ')
   // What the server says it did with the music and the voiceover's picture (lib/studio-render).
   const info = (row.info || {}) as NonNullable<EditRow['info']>

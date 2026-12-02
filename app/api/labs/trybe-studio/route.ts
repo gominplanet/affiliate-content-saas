@@ -154,7 +154,8 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
     const audio = await videoServer<{ url: string; durationSeconds?: number }>('/stream-audio', { url, userId: g.userId }, 295_000)
     if (!audio.ok) return NextResponse.json({ error: audio.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not hear the recording: ${audio.error}.` }, { status: 502 })
-    const cues = await transcribeToCues(audio.data.url)
+    // The brand and the product as the hint, so the captions spell their names right.
+    const cues = await transcribeToCues(audio.data.url, { prompt: `${project.brand_name || ''} ${project.product}`.trim() })
     recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_voice_split', model: 'fal-whisper', images: 1 })
     const heardPath = ownPath(audio.data.url, g.userId)
     if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)

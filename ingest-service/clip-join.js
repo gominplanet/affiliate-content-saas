@@ -45,6 +45,22 @@ function clipFrames(file) {
   return ask(['-show_entries', 'stream=nb_frames']).then((n) => n || ask(['-count_packets', '-show_entries', 'stream=nb_read_packets']))
 }
 
+/** What is wrong with a clip downloaded to be joined, in words, or null when
+ *  it is a finished clip with picture and sound (Seb, 2026-12-02: "Clip 3 of
+ *  this video could not be used: it is not a finished clip with picture and
+ *  sound", one message for four different problems, so nobody could tell
+ *  which). Pure. */
+function clipProblem(info, frames, bytes) {
+  const n = Number(bytes) || 0
+  if (n <= 0) return 'its file came back empty'
+  const size = n >= 1024 * 1024 ? `${Math.round((n / 1024 / 1024) * 10) / 10} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+  if (!info) return `its file (${size}) could not be opened as a video`
+  if (!info.w) return `its file (${size}) has no picture in it`
+  if (!info.hasAudio) return `its file (${size}) has no sound track`
+  if (!frames) return `its file (${size}) has a picture with no frames that could be counted`
+  return null
+}
+
 /**
  * Clips joined into one video at `${work}/out.mp4`.
  *   clips: [{ file, frames, info: { sig } }] in order (each a finished clip)
@@ -94,4 +110,4 @@ async function joinClips({ clips, music = null, work, threads = '2', smooth = fa
   return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length }
 }
 
-module.exports = { CLIP_VIDEO_ARGS, clipFrames, joinClips }
+module.exports = { CLIP_VIDEO_ARGS, clipFrames, clipProblem, joinClips }

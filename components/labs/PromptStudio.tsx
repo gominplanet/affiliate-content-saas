@@ -316,8 +316,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     const v = live.current
     const canvas = camera && v ? document.createElement('canvas') : null
     const g = canvas?.getContext('2d', { alpha: false }) ?? null
-    // A frame each time the camera's is drawn (no timer of its own).
-    const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.() : undefined
+    // A STEADY 30 FRAMES A SECOND (Seb, 2026-12-02: videos from iPhone takes
+    // came out half as long as their sound, words cut and captions off).
+    // Asked for no rate of its own, the frame is taken only when it is drawn,
+    // and Safari then wrote takes whose picture ran shorter than their sound.
+    const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30) : undefined
     if (camera && v && canvas && g && frames) {
       canvas.width = TAKE_W; canvas.height = TAKE_H
       let alive = true

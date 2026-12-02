@@ -42,9 +42,10 @@ export const cleanOf = (e: Pick<StudioEdit, 'outputs'>) => (e.outputs ? (e.outpu
 
 /** Where a studio video stands, in words, and its colour. Pure. */
 export function studioStage(e: StudioEdit, brandName = 'the brand'): { word: string; tone: StudioTone } {
-  if (e.status === 'failed') return { word: 'Not edited', tone: 'bad' }
-  if (e.status === 'waiting') return { word: 'Waiting for its clips', tone: 'wait' }
   const combo = e.studio?.role === 'combo'
+  // A video made from clips is never "Not edited" while its clips say edited (Seb, 2026-12-02).
+  if (e.status === 'failed') return { word: combo ? 'Not put together' : 'Not edited', tone: 'bad' }
+  if (e.status === 'waiting') return { word: 'Waiting for its clips', tone: 'wait' }
   if (e.status !== 'done') return { word: e.status === 'making' ? (combo ? 'Being put together' : 'Being made') : e.status === 'ready_to_make' ? (combo ? 'In line to be put together' : 'Waiting its turn') : 'Being read', tone: 'wait' }
   const send = e.studio?.send
   if (send?.state === 'in_review') return { word: `Sent: ${brandName} is reviewing it`, tone: 'ok' }

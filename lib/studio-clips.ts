@@ -212,7 +212,8 @@ export function comboState(parts: (ClipState | null)[]): { state: 'ready' } | { 
   const bad = ps.find((p) => p.status === 'failed')
   if (bad) return { state: 'failed', note: `${bad.label} could not be edited${bad.note ? `: ${bad.note.replace(/\.$/, '')}` : ''}. Press Try again on ${bad.label} below, and this video is put together once it is edited.` }
   if (ps.every((p) => p.status === 'done' && p.hasOutput)) return { state: 'ready' }
-  const word = (p: ClipState) => (p.status === 'done' ? 'edited' : p.status === 'making' ? 'being made' : p.status === 'ready_to_make' ? 'waiting its turn' : p.status === 'reading' ? 'being read' : 'in line')
+  // One MVP is making again because the video server could not use it says so (joinClipNote).
+  const word = (p: ClipState) => (p.status === 'done' ? 'edited' : p.status === 'ready_to_make' && /^Being made again: /.test(p.note || '') ? 'being made again' : p.status === 'making' ? 'being made' : p.status === 'ready_to_make' ? 'waiting its turn' : p.status === 'reading' ? 'being read' : 'in line')
   return { state: 'waiting', note: `Waiting for its clips: ${ps.map((p) => `${p.label} ${word(p)}`).join(', ')}.` }
 }
 
@@ -223,6 +224,49 @@ export function remakeOnClip(combo: { status: string; made_at: string | null; st
   const s = combo.studio_send?.state
   if (s === 'in_review' || s === 'sent_unconfirmed' || s === 'sending') return false
   return !combo.made_at || Date.parse(clipMadeAt) > Date.parse(combo.made_at)
+}
+
+/** A CLIP THE VIDEO SERVER COULD NOT USE (Seb, 2026-12-02: "Why is it
+ *  saying not edited, and why clip 3 of this video could not be used?"). The
+ *  server's "Clip 3 of this video could not be used: why" read back: which
+ *  clip of the video (1 based) and why. Null for any other failure. Pure. */
+export function joinClipFailure(error: string): { n: number; why: string } | null {
+  const m = /^Clip (\d+) of this video could not be used: ([\s\S]+)$/.exec(String(error || '').trim())
+  const n = m ? Number(m[1]) : 0
+  return m && n >= 1 ? { n, why: m[2].trim().replace(/\.$/, '') } : null
+}
+
+/** MVP makes such a clip again by itself at most once in this long; after that the creator decides. */
+export const REMAKE_FOR_JOIN_MS = 6 * 3600_000
+
+/** What MVP does about it: makes the clip again (its takes are still here and
+ *  it was not just made again for this), waits for it (it is being made),
+ *  or stops and says what to do. Pure. */
+export function joinClipStep(clip: { status: string; raw_deleted_at: string | null; info?: { remadeForJoinAt?: string } | null }, now = Date.now()): 'remake' | 'wait' | 'gone' | 'stop' {
+  if (clip.status !== 'done') return 'wait'
+  if (clip.raw_deleted_at) return 'gone'
+  const at = Date.parse(String(clip.info?.remadeForJoinAt || ''))
+  return Number.isFinite(at) && now - at < REMAKE_FOR_JOIN_MS ? 'stop' : 'remake'
+}
+
+/** The video's line about it, naming the clip (H2, B1, C2), never its place. Pure. */
+export function joinClipNote(label: string, why: string, step: 'remake' | 'wait' | 'gone' | 'stop'): string {
+  const said = `${label} could not be used (${why})`
+  if (step === 'remake') return `${said}, so MVP is making ${label} again by itself. This video is put together once it is made.`
+  if (step === 'wait') return `${said}. ${label} is being made again, and this video is put together once it is made.`
+  if (step === 'gone') return `${said}, and its takes are deleted, so MVP cannot make it again. Add ${label}\u2019s take again.`
+  return `${said}, even after MVP made it again. Watch ${label} above: if it plays with sound, press Try again on this video; if not, open ${label} in the Review Editor and press Make it again.`
+}
+
+/** A clip whose picture came out shorter than its sound (the video server
+ *  measures it: a take whose picture stops before its sound), in words, or
+ *  null when it is as long. Joined into a video, its sound would be cut to its
+ *  picture: words cut and the captions off (Seb, 2026-12-02). Pure. */
+export function shortPicture(label: string, picture: unknown, seconds: number): string | null {
+  const p = Number(picture)
+  if (picture == null || !Number.isFinite(p) || !(seconds > 0)) return null
+  if (p >= seconds * 0.95 - 0.2) return null
+  return `${label}\u2019s picture came out ${p.toFixed(1)} seconds long but its sound ${seconds.toFixed(1)}: the take\u2019s picture stops before its sound, so a video from it would cut your words. Film ${label} again; on a phone, reload MVP\u2019s page before filming.`
 }
 
 /** One video's words on its own timeline: each clip's words (already on the

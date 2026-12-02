@@ -50,7 +50,7 @@ const takesFn = SV.slice(SV.indexOf('export async function readTakes'), SV.index
 const voiceFn = SV.slice(SV.indexOf('async function readVoiceover'), SV.indexOf('function voicePlan'))
 for (const [name, fn] of [['a talking clip', takesFn], ['a voice clip', voiceFn]] as const) {
   check(`${name}: its words are used, checked against its own length`, /const known = (row\.studio_role === 'clip'|clip) \? readHeard\(row\.info\?\.heard, /.test(fn) || /const known = row\.studio_role === 'clip' \? readHeard\(row\.info\?\.heard,/.test(fn))
-  check(`${name}: written down, and booked, only when it brought none`, /const cues = known \?\? await transcribeToCues\(audio\.data\.url\)/.test(fn) && /if \(!known\) recordUsage\(\{[^\n]*'review_edit_transcribe'/.test(fn) && !/\n\s*recordUsage\(\{[^\n]*'review_edit_transcribe'/.test(fn))
+  check(`${name}: written down, and booked, only when it brought none`, /const cues = known \?\? await transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/.test(fn) && /if \(!known\) recordUsage\(\{[^\n]*'review_edit_transcribe'/.test(fn) && !/\n\s*recordUsage\(\{[^\n]*'review_edit_transcribe'/.test(fn))
   check(`${name}: the sound is still taken for the dead air`, /videoServer<[^>]*silences\?[^>]*>\('\/stream-audio'/.test(fn))
   check(`${name}: said on the clip, and the words kept for Try again`, /\(known \? HEARD_NOTE : ''\)/.test(fn) && /\.\.\.\(row\.info\?\.heard \? \{ heard: row\.info\.heard \} : \{\}\)/.test(fn))
 }

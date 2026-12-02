@@ -1310,7 +1310,7 @@ const { splitShotArgs, musicTempo, qaSheetArgs, flashScan, pictureBox, shownAt, 
 const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, driveAuth, authArgs, hdrChain, filmedAtFrom, takeParts, partAt, joinedAudioGraph, outputJoins, voiceoverShots, voiceoverPlanned, musicVolume, sameTakeJumps, FPS: EDIT_FPS, MAX_PICTURES: EDIT_MAX_PICTURES } = require('./edit-filters')
 // Several files of one take joined into one video, and what a video is.
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
-const { joinClips, clipFrames, CLIP_VIDEO_ARGS } = require('./clip-join')
+const { joinClips, clipFrames, clipProblem, CLIP_VIDEO_ARGS } = require('./clip-join')
 // THE LOOK KIT (Seb, 2026-12-01): its moving pieces drawn by Chromium (kit-render.js).
 const { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan } = require('./kit-render')
 const { lookPassGraph } = require('./edit-filters')
@@ -1762,6 +1762,15 @@ async function renderEditJob(body, report = () => {}) {
       await uploadToSupabase(key, files[f])
       outputs[f] = { url: publicUrl(key), seconds: built.seconds }
     }
+    // A CLIP'S PICTURE, MEASURED (Seb, 2026-12-02: videos half as long as
+    // their clips said, words cut, captions off): a take whose picture stops
+    // before its sound makes a clip with less picture than sound, and joining
+    // it cuts the sound to the picture. MVP is told how long the picture is.
+    let clipPicture = null
+    if (clip && files.vertical && fs.existsSync(files.vertical)) {
+      const pf = await clipFrames(files.vertical)
+      clipPicture = Math.round((pf / EDIT_FPS) * 100) / 100
+    }
     // QA ON THE FILE ITSELF (Seb's method, step 10): its loudness and true
     // peak, measured on what was made, never assumed from the settings.
     let qa = null
@@ -1820,6 +1829,7 @@ async function renderEditJob(body, report = () => {}) {
     }
     return {
       ...(qa ? { qa } : {}),
+      ...(clipPicture != null ? { picture: clipPicture } : {}),
       outputs, seconds: built.seconds, formats: built.formats, inserts: built.inserts.length, zooms: built.zooms.length, master: `${built.master.w}x${built.master.h}`, hdr: built.hdr ? 'converted' : /arib|2084/.test(info.transfer) ? 'not converted' : 'no',
       // How many cuts were really blended (0 when smooth cuts were off or nothing jumped).
       ...(body.smoothCuts === true ? { smoothed: built.smoothed } : {}),
@@ -1913,14 +1923,21 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
   for (const [k, ci] of it.parts.entries()) {
     if (!files.has(ci)) {
       const f = path.join(dir, `clip${ci}.mp4`)
-      try {
-        await assertPublicHttpUrl(clips[ci].url)
-        await downloadLarge(clips[ci].url, f, 10 * 60_000)
-        const info = await ffprobeInfo(f)
-        const frames = await clipFrames(f)
-        if (!info || !info.w || !info.hasAudio || !frames) throw new Error('it is not a finished clip with picture and sound')
-        files.set(ci, { file: f, info, frames })
-      } catch (e) { files.set(ci, { error: String((e && e.message) || e).slice(0, 160) }) }
+      // Fetched and checked a second time before it is given up on, so a
+      // download cut short or a slow check never stops the video; what is
+      // wrong is said exactly (clipProblem).
+      let got = null
+      for (let attempt = 0; attempt < 2 && !(got && !got.error); attempt++) {
+        try {
+          await assertPublicHttpUrl(clips[ci].url)
+          const bytes = await downloadLarge(clips[ci].url, f, 10 * 60_000)
+          const info = await ffprobeInfo(f)
+          const frames = info ? await clipFrames(f) : 0
+          const why = clipProblem(info, frames, bytes)
+          got = why ? { error: why } : { file: f, info, frames }
+        } catch (e) { got = { error: String((e && e.message) || e).slice(0, 160) } }
+      }
+      files.set(ci, got)
     }
     const got = files.get(ci)
     if (got.error) throw new Error(`Clip ${k + 1} of this video could not be used: ${got.error}`)

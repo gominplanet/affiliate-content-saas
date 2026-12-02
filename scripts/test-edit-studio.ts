@@ -79,7 +79,7 @@ const src = (id: string, text: string, readAt = '2026-11-20T00:00:00.000Z'): Rul
 // 4. Where each video stands, in words
 {
   const e = (o: Partial<StudioEdit>): StudioEdit => ({ id: 'e1', name: 'Take 1', status: 'done', note: null, outputs: { vertical: { url: 'https://x/y.mp4', seconds: 30 } }, studio: { brandId: 'b', check: null, send: null }, ...o })
-  check('being made, said as such', studioStage(e({ status: 'making' })).tone === 'wait' && studioStage(e({ status: 'failed' })).word === 'Not edited')
+  check('being made, said as such', studioStage(e({ status: 'making' })).tone === 'wait' && studioStage(e({ status: 'failed' })).word === 'Not edited' && studioStage(e({ status: 'failed', studio: { ...e({}).studio, role: 'combo' } as never })).word === 'Not put together')
   check('not checked says the rules were not read', /not checked against the brand's rules/.test(studioStage(e({})).word))
   check('a broken rule is red and asks before sending', studioStage(e({ studio: { brandId: 'b', check: { state: 'red', items: [], seconds: 30, at: NOW }, send: null } })).tone === 'bad' && needsConfirm(e({ studio: { brandId: 'b', check: { state: 'red', items: [], seconds: 30, at: NOW }, send: null } })))
   check('sent says the brand is reviewing it', studioStage(e({ studio: { brandId: 'b', check: null, send: { state: 'in_review' } } }), 'NOBL').word === 'Sent: NOBL is reviewing it')

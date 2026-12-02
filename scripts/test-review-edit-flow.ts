@@ -36,7 +36,7 @@ check('a video server that is updating puts the video back in line, not failed',
 check('the cron before the table exists says so instead of failing', /review_edits table not made yet/.test(Q))
 
 // ── Files ────────────────────────────────────────────────────────────────────
-check('only the sound goes to be written down, and it is deleted after', /'\/stream-audio'/.test(W) && /transcribeToCues\(audio\.data\.url\)/.test(W) && /remove\(\[audioPath\]\)/.test(W))
+check('only the sound goes to be written down, and it is deleted after', /'\/stream-audio'/.test(W) && /transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/.test(W) && /remove\(\[audioPath\]\)/.test(W))
 check('raw takes go when the creator is done, or two days after it was made, never while in use', RAW_KEEP_MS === 48 * 3600_000 && /if \(BUSY\.includes\(r\.status\)\) continue/.test(W) && /action === 'finish'[\s\S]{0,80}deleteRaw/.test(R))
 check('a video made again replaces its last files', /const stale = old\.filter/.test(W) && /remove\(stale\)/.test(W))
 check('only this creator’s own files are ever used or deleted', ownPath('https://x.supabase.co/storage/v1/object/public/instagram-videos/u1/source-edit-a.mp4', 'u1') === 'u1/source-edit-a.mp4'

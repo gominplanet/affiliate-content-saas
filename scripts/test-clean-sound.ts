@@ -34,7 +34,7 @@ check('the switch is in the settings and opens the microphone again with it', /\
 check('the level meter runs at the microphone’s own rate', /const rate = s\.getAudioTracks\(\)\[0\]\?\.getSettings\?\.\(\)\.sampleRate/.test(S) && /new Ctx\(\{ sampleRate: rate \}\)/.test(S))
 check('on an Apple recorder the meter rests while a camera take records, and wakes after', /const meterOff = camera && appleRecorder\(navigator\.userAgent\) && !!analyser\.current/.test(S) && /analyser\.current\?\.ctx\.suspend\(\)/.test(S) && /if \(meterOff\) void analyser\.current\?\.ctx\.resume\(\)/.test(S) && /setQuiet\(meterOff \? false : hearsNothing/.test(S))
 check('the light check rests while recording', /phase === 'starting' \|\| phase === 'recording'\) return/.test(S))
-check('the take is kept in one piece, the screen updated once a second, the frame drawn without see-through', /recorder\.start\(\)\n/.test(S) && !/recorder\.start\(1000\)/.test(S) && /\}, 1000\)\n    recorder\.ondataavailable/.test(S) && /getContext\('2d', \{ alpha: false \}\)/.test(S) && /captureStream\?\.\(\) : undefined/.test(S))
+check('the take is kept in one piece, the screen updated once a second, the frame drawn without see-through', /recorder\.start\(\)\n/.test(S) && !/recorder\.start\(1000\)/.test(S) && /\}, 1000\)\n    recorder\.ondataavailable/.test(S) && /getContext\('2d', \{ alpha: false \}\)/.test(S) && /captureStream\?\.\(30\) : undefined/.test(S))
 check('the plain voice recorder asks for the clean sound too', /audio: micAsks\(false, micId\)/.test(read('components/labs/VoiceRecorder.tsx')))
 
 if (failures.length) { console.error(`clean sound: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
