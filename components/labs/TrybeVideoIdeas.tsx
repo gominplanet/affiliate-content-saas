@@ -25,6 +25,8 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, Copy, Check, Clapperboard, ChevronDown, ChevronUp, RotateCcw, Trophy, Play, AlertTriangle, Printer, FileText, Target, Type, ImagePlus, X } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
+import { readBrandChat } from '@/components/labs/brand-chat'
+import { planFollowedWords } from '@/lib/brand-direction'
 import { scriptFor, ideaText, planText, HOOK_STYLE_WORDS, VIDEO_IDEAS, OPENER_VIDEOS, BUILT_ON_VIDEOS, type VideoPlan } from '@/lib/trybe-playbook'
 import { readBrandCard, readPromotedProducts, mergeProducts, readSampleRequests, sampleStage, brandPageUrl, type PromotedProduct } from '@/lib/trybe-brand-page'
 import { readTopVideos, readScript, keysOf, type TopVideo } from '@/lib/trybe-mybrands'
@@ -323,6 +325,14 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
         setStep('Reading the brand\'s best videos on TRYBE')
         try { w = await loadWinners(brandId, isAdmin); setWinners(w) } catch { w = null }
       }
+      // WHAT THE BRAND SAID IN CHAT, read now (Seb, 2026-12-02: "the latest
+      // information in the chat, especially when it comes to hooks and
+      // ideas"); without SCOUT, MVP's server uses what it last kept.
+      let chatLines: Array<{ at: number; who: string; text: string }> = []
+      if (canRead && brandId) {
+        setStep(`Reading what ${name} said in chat`)
+        try { const ch = await readBrandChat({ id: brandId, name }); if (ch.ok) chatLines = ch.lines } catch { chatLines = [] }
+      }
       const bestWords = (w?.videos || []).map((v) => v.words || v.caption || '').filter((t) => t.length >= 12)
       const bestSpoken = (w?.videos || []).filter((v) => (v.words || '').length >= 12).length
       // THE BUYERS: the link given, or the product's own link on TRYBE when it
@@ -334,7 +344,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       setStep(`Writing ${VIDEO_IDEAS} scripts${product ? ` for ${product}` : ''} from ${b?.brief ? 'the brief, ' : ''}${got?.kind === 'amazon' || got?.kind === 'tiktok' ? 'what its buyers say, ' : ''}the brand and its website. This takes about a minute.`)
       // What TRYBE's own page says about the brand goes too, so a brand MVP's
       // directory has not collected yet is still planned, not refused.
-      const d = await api({ action: 'video_plan', brandId, brandName: name, ...(b?.website ? { website: b.website } : {}), ...(b?.products.length ? { knownProducts: b.products.slice(0, 15).map((x) => x.name) } : {}), ...(sampleId ? { sampleId } : {}), ...(product ? { product } : {}), winners: bestWords, ...(b?.brief ? { brief: b.brief } : state !== 'unread' ? { briefState: state } : {}) , ...buyerBits, ...(buyerShot ? { image: buyerShot } : {}), ...(context.trim() ? { context: context.trim().slice(0, 2000) } : {}) })
+      const d = await api({ action: 'video_plan', brandId, brandName: name, ...(b?.website ? { website: b.website } : {}), ...(b?.products.length ? { knownProducts: b.products.slice(0, 15).map((x) => x.name) } : {}), ...(sampleId ? { sampleId } : {}), ...(product ? { product } : {}), winners: bestWords, ...(b?.brief ? { brief: b.brief } : state !== 'unread' ? { briefState: state } : {}) , ...buyerBits, ...(buyerShot ? { image: buyerShot } : {}), ...(context.trim() ? { context: context.trim().slice(0, 2000) } : {}), ...(chatLines.length ? { chat: { messages: chatLines } } : {}) })
       setPicking(false)
       const s0 = state as string
       const b0 = { state: s0 }
@@ -601,6 +611,12 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
             </div>
           )}
           {plan.brief === 'link_only' && <p style={{ color: AMBER }}>Their brief is a document MVP cannot open. Open it from the brand page and check these ideas against it.</p>}
+          {/* WHAT THE SCRIPTS FOLLOWED (lib/brand-direction; Seb, 2026-12-02): the brief and the chat, how fresh, or that there were none. */}
+          {/* Only for sets written since 2026-12-02, which say whether a chat went in (chat: null when none). */}
+          {'chat' in plan && (() => {
+            const w = planFollowedWords(plan, name)
+            return <p className="text-[12px]" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.text}</p>
+          })()}
           {/* WHICH DOCUMENTS THE SCRIPTS FOLLOWED (2026-11-11): named, and any that did not fit whole said. */}
           {plan.brandDocs && plan.brandDocs.length > 0 && (() => {
             const part = plan.brandDocs.filter((d) => !d.whole)

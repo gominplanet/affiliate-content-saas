@@ -16,6 +16,7 @@
 // Pure, so the stages and the prompts are tested (scripts/test-trybe-playbook).
 
 import { scrubBanned } from '@/lib/scrub'
+import { directionRule } from '@/lib/brand-direction'
 
 // ── Where an accepted brand stands ───────────────────────────────────────────
 
@@ -249,6 +250,10 @@ export interface VideoPlan {
   /** Where the plan's brief came from: TRYBE's own words, only a document
    *  link MVP cannot open, or no brief at all. Said on screen. */
   brief?: 'text' | 'link_only' | 'none'
+  /** The brief read from TRYBE's page just now, or the one MVP kept (2026-12-02). */
+  briefFrom?: 'page' | 'kept'
+  /** The brand's chat that went in: read just now, or as MVP kept it (2026-12-02). Said on screen. */
+  chat?: { live: boolean; messages: number | null; latestAt: number | null; readAt: string } | null
   /** Who buys it, as the script agent read the buyers (2026-11-06). */
   buyers?: BuyerRead
   /** What it read about them: reviews, from where, and why none when none. */
@@ -436,6 +441,7 @@ export const VIDEO_IDEAS = 10
 export const VIDEO_PLAN_SYSTEM = (bannedRule: string, withContext = false) => `You plan short UGC ad videos (20 to 40 seconds, vertical) a creator makes for a brand on TRYBE. The brand runs the winners as Meta and TikTok ads. A top TRYBE creator's method: keep ONE middle and call to action, swap many hooks, and give the brand several clearly different angles, because the hook and the angle decide whether the ad gets watched.
 
 THE BRIEF COMES FIRST. When BRIEF is given, it is what the brand asked creators for: every idea must fit it (its product, its key messages, its must show and must say, its tone, its length), and nothing may break a rule it sets. When there is no BRIEF, plan from BRAND alone.
+${directionRule('the BRIEF or WHAT THE BRAND SAID IN CHAT')} When the chat gives hooks or ideas, the videos built on them come first, and each says so in "forBrief".
 ${withContext ? `${contextFirst()}\n` : ''}
 ${readTheBuyers('BRAND, the BRIEF, THE PRODUCT ON AMAZON, the SCREENSHOT when one is attached, CUSTOMERS SAY, BUYER REVIEWS, CRITICAL REVIEWS, the BRAND\'S OWN META ADS and COMPETING BRANDS\' META ADS')}
 

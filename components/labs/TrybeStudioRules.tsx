@@ -12,8 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, AlertTriangle, Link2, FileUp, Type, MessageCircle, RefreshCw, X, Pencil, Check, ShieldCheck, HelpCircle } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandCard } from '@/lib/trybe-brand-page'
-import { listOf, readConversation, readMessage, myIds } from '@/components/labs/TrybeInbox'
-import { findBrandChat, brandLines } from '@/lib/studio-chat'
+import { readBrandChat } from '@/components/labs/brand-chat'
 import { hashText, sheetCount, POLICY_WORDS, type StudioSheet, type RuleQuestion, type Policy, type SourceKind } from '@/lib/studio-rules'
 
 const ACCENT = 'var(--accent)'
@@ -26,7 +25,7 @@ const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 const btnSoft = { border: '1px solid var(--border)', color: 'var(--text)' }
 
-interface SourceView { id: string; kind: SourceKind; label: string; url: string | null; readAt: string; error: string | null; hash: string; words: number; preview: string }
+interface SourceView { id: string; kind: SourceKind; label: string; url: string | null; readAt: string; changedAt?: string; error: string | null; hash: string; words: number; preview: string }
 interface RulesView { sources: SourceView[]; history: Array<{ id: string; label: string; readAt: string; replacedAt: string }>; sheet: StudioSheet | null; questions: RuleQuestion[]; builtAt: string | null; editedAt: string | null }
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '')
@@ -168,30 +167,10 @@ export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
     if (!canRead) { await send({ action: 'chat' }); return }
     setBusy('chat'); setErr(null)
     try {
-      let chat: NonNullable<ReturnType<typeof readConversation>> | null = null
-      let looked = 0
-      for (let page = 1; page <= 3 && !chat; page++) {
-        const r = await requestTrybeApi('GET', `/backend/api/channels?page=${page}&limit=100`)
-        if (!r.ok) { fail(`MVP could not read your chats on TRYBE (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
-        const list = listOf(r.json).map(readConversation).filter((c): c is NonNullable<typeof c> => !!c)
-        looked += list.length
-        chat = findBrandChat(list, brand)
-        if (list.length < 100) break
-      }
-      if (!chat) { fail(`MVP looked through your ${looked} latest chats on TRYBE and found none with ${brand.name}. When they write to you, press this again, or paste what they sent.`); return }
-      // Whose each message is: your own ids from TRYBE's profile.
-      const p = await requestTrybeApi('GET', '/backend/api/profile')
-      const me = p.ok ? myIds(p.json) : []
-      const msgs: NonNullable<ReturnType<typeof readMessage>>[] = []
-      for (let page = 1; page <= 2; page++) {
-        const r = await requestTrybeApi('GET', `/backend/api/channels/${encodeURIComponent(chat.id)}/messages?page=${page}&limit=50`)
-        if (!r.ok) { fail(`MVP found your chat with ${brand.name} but could not read its messages (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.`); return }
-        const got = listOf(r.json).map((m) => readMessage(m, me)).filter((m): m is NonNullable<typeof m> => !!m)
-        msgs.push(...got)
-        if (got.length < 50) break
-      }
+      const got = await readBrandChat(brand)
+      if (!got.ok) { fail(got.why); return }
       setBusy(null)
-      await send({ action: 'chat', chat: { name: chat.name, messages: brandLines(msgs) } }, 240_000)
+      await send({ action: 'chat', chat: { name: got.name, messages: got.lines } }, 240_000)
     } catch (e) {
       fail(e instanceof Error ? e.message : 'SCOUT did not answer.')
     } finally { setBusy((b) => (b === 'chat' ? null : b)) }
@@ -233,11 +212,16 @@ export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
       try {
         await readBrief(had)
         if (gone) return
-        if (!latest.current?.sources.some((s) => s.kind === 'chat')) await readChat(true)
+        // THE LATEST CHAT, EVERY VISIT (Seb, 2026-12-02: "the latest information
+        // in the chat, especially when it comes to hooks and ideas"): read again
+        // whenever SCOUT can, so a new message from the brand is in the scripts.
+        if (canRead || !latest.current?.sources.some((s) => s.kind === 'chat')) await readChat(true)
         if (gone) return
         const now = latest.current
         const readable = (now?.sources ?? []).filter((s) => s.words > 0)
-        const newer = !!now?.sheet && !now.editedAt && !!now.builtAt && readable.some((s) => Date.parse(s.readAt) > Date.parse(now.builtAt as string))
+        // Rules written again only when words changed since: a chat read again
+        // with nothing new moves its read date, never its changed date.
+        const newer = !!now?.sheet && !now.editedAt && !!now.builtAt && readable.some((s) => Date.parse(s.changedAt ?? s.readAt) > Date.parse(now.builtAt as string))
         if (readable.length && (!now?.sheet || newer)) await run('build', { action: 'build' }, 200_000)
       } finally { if (!gone) setAuto(false) }
     })()

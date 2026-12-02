@@ -35,6 +35,11 @@ export interface RuleSource {
   readAt: string
   error?: string | null
   hash: string
+  /** When its words last changed (a read of the same words keeps it), so a
+   *  chat read on every visit rewrites the rules only when something is new. */
+  changedAt?: string
+  /** The chat's messages one by one (lib/brand-direction), the latest last. */
+  lines?: Array<{ at: number; who: string; text: string }>
 }
 export interface OldSource { id: string; label: string; text: string; readAt: string; replacedAt: string }
 
@@ -105,7 +110,9 @@ export function upsertSource(sources: RuleSource[], history: OldSource[], next: 
   let hist = history
   if (was && was.text && was.hash !== next.hash && next.text) hist = [{ id: was.id, label: was.label, text: was.text, readAt: was.readAt, replacedAt: now }, ...history].slice(0, MAX_HISTORY)
   // A read that failed never wipes words read before: they stay, with the error said.
-  const kept = was && !next.text && was.text ? { ...was, error: next.error ?? null } : next
+  const changed = !was || was.hash !== next.hash
+  const stamped: RuleSource = { ...next, changedAt: changed ? next.readAt : (was?.changedAt ?? was?.readAt ?? next.readAt) }
+  const kept = was && !next.text && was.text ? { ...was, error: next.error ?? null } : stamped
   const list = was ? sources.map((s) => (s.id === next.id ? kept : s)) : [next, ...sources]
   return { sources: list.slice(0, MAX_SOURCES), history: hist }
 }

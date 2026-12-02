@@ -52,6 +52,9 @@ import {
 } from '@/lib/trybe-scripts'
 import { briefFetchUrl, briefFromBody } from '@/lib/trybe-brand-page'
 import { messageLinks, readUrlFor, notReadWhy, answerWhy, readTldr, docsForScripts, LINK_TEXT_MAX, PDF_TEXT_MAX, type MessageLink, type ReadLink, type LinksDigest, type LinksTldr } from '@/lib/trybe-message-links'
+import { directionParts, chatRows, type DirectionParts } from '@/lib/brand-direction'
+import { cleanLines } from '@/lib/studio-chat'
+import type { RuleSource } from '@/lib/studio-rules'
 import { cleanFiling, hostOf } from '@/lib/trybe-brand-scripts'
 import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
 import { NextResponse } from 'next/server'
@@ -1777,9 +1780,33 @@ export async function POST(request: Request) {
     const onSale = site?.onSale || []
     const summary = site?.summary || row.site_summary || ''
     const product = sample ? String(sample.product).slice(0, 140) : typeof body.product === 'string' ? body.product.slice(0, 140) : ''
-    // THE BRAND'S CREATIVE BRIEF, read on TRYBE through SCOUT by the page.
-    // What the page could not read is said, never guessed.
-    const briefText = typeof body.brief === 'string' ? body.brief.replace(/\s+\n/g, '\n').trim().slice(0, 4000) : ''
+    // WHAT MVP KEEPS FROM THE BRAND (lib/brand-direction; Seb, 2026-12-02:
+    // "if the brief is there inside the tribe, inside the brand page, let's
+    // take that into consideration always. Not sometimes, but always"): its
+    // brief and chat as last read for this creator (the Video Builder's rules),
+    // used when the page could not read them now (no SCOUT, the phone).
+    let kept: DirectionParts | null = null
+    if (lookupId) {
+      try {
+        const { data: rr } = await admin.from('trybe_brand_rules').select('sources').eq('user_id', userId).eq('brand_id', lookupId).maybeSingle()
+        kept = directionParts(((rr as { sources?: unknown } | null)?.sources ?? []) as RuleSource[])
+      } catch { kept = null }
+    }
+    // THE BRAND'S CREATIVE BRIEF, read on TRYBE through SCOUT by the page,
+    // else the one MVP kept. What neither has is said, never guessed.
+    const pageBrief = typeof body.brief === 'string' ? body.brief.replace(/\s+\n/g, '\n').trim().slice(0, 4000) : ''
+    const keptBrief = !pageBrief && kept?.brief ? [kept.brief.text, kept.briefDoc?.text ?? ''].filter(Boolean).join('\n\n').slice(0, 6000) : ''
+    const briefText = pageBrief || keptBrief
+    const briefFrom: 'page' | 'kept' | null = pageBrief ? 'page' : keptBrief ? 'kept' : null
+    // WHAT THE BRAND SAID IN CHAT (Seb, 2026-12-02: "the latest information in
+    // the chat, especially when it comes to hooks and ideas, and also what the
+    // brand is adding or requesting"): read just now by the page through
+    // SCOUT, else as MVP last kept it. Its messages, the latest last.
+    const liveLines = cleanLines((body.chat && typeof body.chat === 'object' ? body.chat as Record<string, unknown> : {}).messages)
+    const chatWords = liveLines.length ? chatRows(liveLines) : kept?.chat?.text ?? ''
+    const chatAt = liveLines.map((l) => l.at).filter((n) => n > 0)
+    const chatFrom = liveLines.length ? { live: true, messages: liveLines.length, latestAt: chatAt.length ? Math.max(...chatAt) : null, readAt: new Date().toISOString() }
+      : kept?.chat ? { live: false, messages: kept.chat.messages, latestAt: kept.chat.latestAt, readAt: kept.chat.readAt } : null
     // The product in hand or the brief is enough to plan from when the
     // website did not answer.
     if (!products.length && !summary && !row.about && !product && !briefText) return NextResponse.json({ error: 'MVP could not read what this brand sells (its website did not answer), so it cannot plan videos for it yet. Pick the product you have and try again.' }, { status: 422 })
@@ -1893,7 +1920,7 @@ export async function POST(request: Request) {
     try {
       const userContent = [
           ...(shot ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: `image/${shot[1]}` as 'image/jpeg' | 'image/png' | 'image/webp', data: shot[2] } }] : []),
-          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE):\n${briefText}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${templatesText ? `\n\n${templatesText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
+          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE${briefFrom === 'kept' ? ', as MVP last read it' : ''}):\n${briefText}` : ''}${chatWords ? `\n\nWHAT THE BRAND SAID IN CHAT (its own messages to this creator, oldest first, the LATEST LAST${chatFrom?.live ? ', read just now' : ', as MVP last read them'}). Use every hook, idea and request in them; the latest wins where they differ:\n${chatWords}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${templatesText ? `\n\n${templatesText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
       ]
       const msg = await createAnthropicClient().messages.create({
         // Room for ten scripts, their B-roll (2026-10-22) and why each hook
@@ -1936,7 +1963,7 @@ export async function POST(request: Request) {
       // ones given (lib/trybe-playbook linkInspired).
       if (parsed.videos) parsed.videos = linkInspired(parsed.videos, examples, winners.length)
       const builtOn = parsed.videos?.filter((v) => v.inspired).length ?? 0
-      const plan = { ...honestCtas(parsed, onSale), ...(briefState ? { brief: briefState } : {}), ...(sentText ? { fromMessages: true, brandDocs: sent.docs } : {}), ...(buyerReport ? { buyerReport } : {}), ...(contextText ? { context: contextWords } : {}), ...(contextCheck ? { contextCheck } : {}) }
+      const plan = { ...honestCtas(parsed, onSale), ...(briefState ? { brief: briefState } : {}), ...(briefFrom ? { briefFrom } : {}), chat: chatFrom, ...(sentText ? { fromMessages: true, brandDocs: sent.docs } : {}), ...(buyerReport ? { buyerReport } : {}), ...(contextText ? { context: contextWords } : {}), ...(contextCheck ? { contextCheck } : {}) }
       // KEPT UNTIL YOU CLEAR IT (Seb, 2026-11-06: "make sure ... that we
       // actually save them, even if we refresh or leave"): every plan goes to
       // the saved ideas, a sample's too, so Your saved scripts lists it.

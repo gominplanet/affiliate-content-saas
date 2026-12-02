@@ -39,6 +39,7 @@ import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { SHEET_SYSTEM, hashText, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo } from '@/lib/studio-scripts'
+import { directionParts, directionText, directionFrom } from '@/lib/brand-direction'
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
 import { proposeMixes, defaultCount, readKeptCheck, planWords, sheetWords } from '@/lib/shoot-sheet'
@@ -89,7 +90,9 @@ async function readRow(db: Db, userId: string, brandId: string): Promise<{ row: 
 /** What the page shows: the sources without their whole text. */
 function out(row: RulesRow | null) {
   return {
-    sources: (row?.sources ?? []).map((s) => ({ id: s.id, kind: s.kind, label: s.label, url: s.url ?? null, readAt: s.readAt, error: s.error ?? null, hash: s.hash, words: s.text ? s.text.split(/\s+/).length : 0, preview: s.text.slice(0, 280) })),
+    // What a script written now would follow (lib/brand-direction), said before writing.
+    follows: directionFrom(directionParts(row?.sources ?? [])),
+    sources: (row?.sources ?? []).map((s) => ({ id: s.id, kind: s.kind, label: s.label, url: s.url ?? null, readAt: s.readAt, changedAt: s.changedAt ?? s.readAt, error: s.error ?? null, hash: s.hash, words: s.text ? s.text.split(/\s+/).length : 0, preview: s.text.slice(0, 280) })),
     history: (row?.history ?? []).map((h) => ({ id: h.id, label: h.label, readAt: h.readAt, replacedAt: h.replacedAt })),
     sheet: row?.sheet ? readSheet(row.sheet) : null,
     questions: readQuestions(row?.questions ?? []),
@@ -573,7 +576,9 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const next = applyScriptEdits(s, body.edits)
     if ('error' in next) return NextResponse.json({ error: next.error }, { status: 400 })
     const { row } = await readRow(db, g.userId, project.brand_id)
-    const check = row?.sheet ? checkScripts(next.scripts, readSheet(row.sheet)) : project.script_check ?? null
+    // A hand edit keeps what the scripts were written following.
+    const was = (project.script_check as { from?: unknown } | null)?.from
+    const check = row?.sheet ? { ...checkScripts(next.scripts, readSheet(row.sheet)), ...(was ? { from: was } : {}) } : project.script_check ?? null
     const { data, error } = await db.from('studio_projects').update({ scripts: next.scripts, script_check: check, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
     if (error) return NextResponse.json({ error: `Not saved: ${error.message}` }, { status: 500 })
     const broken = ((check as { items?: Array<{ tone: string; text: string }> } | null)?.items ?? []).filter((i) => i.tone === 'bad').map((i) => i.text)
@@ -595,13 +600,21 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (spend) return spend
     const system = scriptsSystem({ type, ...counts, bannedRule: BANNED_RULE })
     const brandName = project.brand_name || row.brand_name || 'the brand'
+    // WHAT THE BRAND ASKED FOR (lib/brand-direction; Seb, 2026-12-02: "the
+    // latest information in the chat, especially when it comes to hooks and
+    // ideas ... if the brief is there ... always"): its brief and chat word for
+    // word, not only the do's and don'ts drawn from them; kept with the
+    // scripts so the screen says what they followed.
+    const dir = directionParts(row.sources)
+    const brandAsks = directionText(dir, brandName)
+    const from = directionFrom(dir)
     // WINNING TEMPLATES (lib/trybe-templates; Seb, 2026-11-30: "a few
     // iterations of these"): up to 3 bodies on the Top 100's skeletons.
     let templatesRead: TemplatesRead | null = null
     try { const { data: tv } = await db.from('trybe_directory_meta').select('value').eq('key', 'top100_templates').maybeSingle(); templatesRead = readTemplates(tv?.value ?? null) } catch { templatesRead = null }
     const templates = templatesBlock(templatesRead, { need: Math.min(3, counts.bodies), what: 'bodies', field: 'template' })
     const ask = async (fix?: string[]) => {
-      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix, fresh }) }] }, { signal: AbortSignal.timeout(170_000) })
+      const msg = await createAnthropicClient().messages.create({ model: SCRIPT_MODEL, max_tokens: 8000, system, messages: [{ role: 'user', content: scriptsInput({ brandName, product: project.product, sheet, context, templates, fix, fresh, brandAsks }) }] }, { signal: AbortSignal.timeout(170_000) })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_scripts', model: SCRIPT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       return parseScripts((msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join(''), type)
     }
@@ -614,7 +627,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
         const again = await ask(check.items.filter((i) => i.tone === 'bad').map((i) => i.text)).catch(() => null)
         if (again) { const c2 = checkScripts(again, sheet); if (c2.items.filter((i) => i.tone === 'bad').length <= check.items.filter((i) => i.tone === 'bad').length) { scripts = again; check = c2 } }
       }
-      const { data, error } = await db.from('studio_projects').update({ scripts, script_check: check, video_type: type, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
+      const { data, error } = await db.from('studio_projects').update({ scripts, script_check: { ...check, from }, video_type: type, updated_at: now }).eq('id', id).select(PROJECT_COLS).single()
       if (error) return NextResponse.json({ error: `The scripts were written but not saved: ${error.message}` }, { status: 500 })
       return NextResponse.json({ project: projectOut(data as ProjectRow) })
     } catch (e) {
@@ -735,6 +748,8 @@ export async function POST(req: Request) {
     const words = chatText(lines)
     // Links Messages already read are not read again.
     const done = new Set((digest?.links ?? []).filter((l) => l.ok && l.text).map((l) => l.url))
+    // Nor links read here before (the chat is read again on every visit).
+    for (const s of sources) if (s.id.startsWith('chatlink:') && s.url && s.text) done.add(s.url)
     const links = chatLinks(lines).filter((l) => !done.has(l.url))
     if (!words && !sent.text.trim() && !links.length) {
       return NextResponse.json({ error: chat
@@ -744,7 +759,7 @@ export async function POST(req: Request) {
     if (words || sent.text.trim()) {
       const n = lines.length
       add({ id: 'chat', kind: 'chat', label: n ? `Your chat with ${brandName} (${n} ${n === 1 ? 'message' : 'messages'} from them${sent.docs.length ? `, ${sent.docs.length} ${sent.docs.length === 1 ? 'document' : 'documents'} read in Messages` : ''})` : `From your chat (${sent.docs.length || 'its'} ${sent.docs.length === 1 ? 'document' : 'documents'})`,
-        text: [words ? `Messages from ${brandName}:\n${words}` : '', sent.text].filter(Boolean).join('\n\n'), error: null })
+        text: [words ? `Messages from ${brandName}:\n${words}` : '', sent.text].filter(Boolean).join('\n\n'), error: null, ...(lines.length ? { lines } : {}) })
     }
     if (links.length) {
       // A PDF or picture behind a link is read by Claude: within the day's spend.

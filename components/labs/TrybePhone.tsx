@@ -33,6 +33,7 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import type { ModularScripts } from '@/lib/studio-scripts'
+import { readDirectionFrom, directionWords, type DirectionFrom } from '@/lib/brand-direction'
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
@@ -41,6 +42,7 @@ import { dueWords } from '@/lib/trybe-sample-deadlines'
 const ACCENT = 'var(--accent)'
 const AMBER = '#B45309'
 const RED = '#DC2626'
+const GREEN = '#15803D'
 const soft = { color: 'var(--text-3)' }
 const card = 'rounded-2xl border p-4'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
@@ -259,6 +261,8 @@ function Film({ onOpen, onNew }: { onOpen: (s: PhoneSet) => void; onNew: () => v
 /** One set: its scripts to film from, and the recording sent from the phone. */
 function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
   const [s, setScripts] = useState<ModularScripts | null>(set.scripts)
+  // What a script written here followed: the brand's brief and chat (lib/brand-direction).
+  const [followed, setFollowed] = useState<DirectionFrom | null>(null)
   const voice = set.videoType === 'voiceover'
   const [studio, setStudio] = useState(false)
   // A take recorded in one go whose sending failed, kept here to send again or save.
@@ -456,7 +460,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
       <section className={card} style={cardStyle} aria-label={voice ? 'Record your voice' : 'Film your take'}>
         {step(1, voice ? 'Record your voice' : 'Film your take', voiceParts.length ? chip(true, voiceParts.join(' ')) : null)}
         {/* THE SCRIPT (Seb, 2026-12-02: "they get, if they want, a script"). */}
-        {!s && <GetScripts set={set} onScripts={setScripts} />}
+        {!s && <GetScripts set={set} onScripts={(x, f) => { setScripts(x); setFollowed(f) }} />}
         {/* CHANGE IT ON THE PHONE (Seb, 2026-12-02: "to be able to change the
             script and update it, or at least get a new script"): each part
             edited where it is, or a whole new script with a new B-roll list. */}
@@ -486,10 +490,15 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
           </details>
         )}
         {!newScript && note(editNote)}
+        {/* WHAT THE SCRIPT FOLLOWED: the brand's brief and chat, or that MVP had none. */}
+        {s && !newScript && followed && (() => {
+          const w = directionWords(followed, set.brandName || 'the brand')
+          return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}</span></p>
+        })()}
         {s && !newScript && (
           <button onClick={() => { setNewScript(true); setEditing(null) }} className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold" style={{ color: ACCENT }}><Wand2 size={16} /> New script, and new B-roll to film</button>
         )}
-        {s && newScript && <GetScripts set={set} fresh counts={{ hooks: s.hooks.length || 3, bodies: s.bodies.length || 3, ctas: s.ctas.length }} onCancel={() => setNewScript(false)} onScripts={(x) => { setScripts(x); setNewScript(false); setEditNote({ tone: 'ok', text: 'New script written, with a new B-roll list below. It is the script on your computer too. Parts you already sent stay in this set.' }) }} />}
+        {s && newScript && <GetScripts set={set} fresh counts={{ hooks: s.hooks.length || 3, bodies: s.bodies.length || 3, ctas: s.ctas.length }} onCancel={() => setNewScript(false)} onScripts={(x, f) => { setScripts(x); setFollowed(f); setNewScript(false); setEditNote({ tone: 'ok', text: 'New script written, with a new B-roll list below. It is the script on your computer too. Parts you already sent stay in this set.' }) }} />}
         {/* THE TELEPROMPTER (Seb, 2026-12-02: "the script is teleprompted ... one by one or in one go"). */}
         <button onClick={() => { setSaid(null); setStudio(true) }} disabled={!!busy} className={`${bigBtn} mt-3 min-h-[58px] text-[17px]`} style={{ background: RED, color: '#fff' }}>
           {voice ? <Mic size={20} /> : <Video size={20} />} {voice ? 'Record with the teleprompter' : 'Film with the teleprompter'}
@@ -595,13 +604,15 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
  *  them. With no rules read for the brand, a brief pasted here is read first. */
 function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCancel }: {
   set: PhoneSet
-  onScripts: (s: ModularScripts) => void
+  onScripts: (s: ModularScripts, followed: DirectionFrom | null) => void
   /** A new script for a set that has one: different from it, as the creator asks (Seb, 2026-12-02). */
   fresh?: boolean
   counts?: { hooks: number; bodies: number; ctas: number }
   onCancel?: () => void
 }) {
   const [rules, setRules] = useState<boolean | null>(null)
+  // What MVP has from the brand (its brief, its chat), as SCOUT last read them on the computer.
+  const [follows, setFollows] = useState<DirectionFrom | null>(null)
   const [open, setOpen] = useState(fresh)
   const [brief, setBrief] = useState('')
   const [context, setContext] = useState('')
@@ -610,7 +621,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     fetch(`/api/labs/trybe-studio?brand=${encodeURIComponent(set.brandId)}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false); setFollows(r.ok ? readDirectionFrom(j.follows) : null) })
       .catch(() => setRules(false))
   }, [set.brandId])
   const brand = set.brandName || 'the brand'
@@ -632,9 +643,9 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
       const c = await post('/api/labs/trybe-studio', fresh
         ? { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, fresh: true, direction: context.trim() }
         : { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim() }, 290_000)
-      const p = c.d.project as { scripts?: ModularScripts | null } | undefined
+      const p = c.d.project as { scripts?: ModularScripts | null; check?: { from?: unknown } | null } | undefined
       if (!c.ok || !p?.scripts) throw new Error(String(c.d.error || `MVP answered ${c.status}`))
-      onScripts(p.scripts)
+      onScripts(p.scripts, readDirectionFrom(p.check?.from))
     } catch (e) {
       setErr(e instanceof Error ? (e.name === 'TimeoutError' ? 'MVP took too long to answer. Try again.' : e.message) : 'No answer. Try again.')
     } finally { setBusy(null) }
@@ -660,8 +671,13 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
             : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. Paste the brief from TRYBE (or what the brand sent you) and MVP reads it first.`}
       </p>
+      {/* WHAT IT WILL FOLLOW (lib/brand-direction; Seb, 2026-12-02: the brief "always", the chat's latest hooks and ideas): the phone cannot read TRYBE, so how fresh it is is said. */}
+      {rules && follows && (() => {
+        const w = directionWords(follows, brand, true)
+        return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}{w.tone === 'ok' ? ' As SCOUT last read them on your computer: a newer message shows up after you open this brand in the Video Builder there.' : ''}</span></p>
+      })()}
       {/* SCRIPTS ALREADY WRITTEN IN SCRIPT WRITER, ready to take in (Seb, 2026-12-02). */}
-      <div className="mt-3"><StudioFromWriter<{ scripts: ModularScripts | null }> big hideEmpty projectId={set.id} brandName={brand} product={set.product} videoType={set.videoType} onProject={(p) => { if (p.scripts) onScripts(p.scripts) }} /></div>
+      <div className="mt-3"><StudioFromWriter<{ scripts: ModularScripts | null }> big hideEmpty projectId={set.id} brandName={brand} product={set.product} videoType={set.videoType} onProject={(p) => { if (p.scripts) onScripts(p.scripts, null) }} /></div>
       {!open ? (
         <button onClick={() => setOpen(true)} disabled={rules == null} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Wand2 size={18} /> Get a script</button>
       ) : (

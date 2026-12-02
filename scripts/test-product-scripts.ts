@@ -241,7 +241,7 @@ check('SCOUT reads the words and stars, never a reviewer\'s name or picture', /\
   }
   check('TRYBE\'s writer is told to use the competing ads and the Amazon listing', /COMPETING BRANDS' META ADS show what this category's buyers already stop for/.test(VIDEO_PLAN_SYSTEM('')) && /THE PRODUCT ON AMAZON/.test(VIDEO_PLAN_SYSTEM('')))
   check('TRYBE\'s writer reads every source: the brief, the website, its products, its pay, the Top 100 words, the week\'s hooks, its own and competing Meta ads, the Amazon listing and the reviews',
-    /BRIEF \(the brand's own creative brief on TRYBE\)/.test(TR) && /researchBrandSite\(row\.website\)/.test(TR) && /PRODUCTS THE BRAND LISTS ON TRYBE/.test(TR) && /payText: row\.pay_text/.test(TR) && /examplesBlock\(examples/.test(TR) && /hooksBlock\(topHooks\.hooks/.test(TR)
+    /BRIEF \(the brand's own creative brief on TRYBE\$\{briefFrom === 'kept'/.test(TR) && /WHAT THE BRAND SAID IN CHAT/.test(TR) && /researchBrandSite\(row\.website\)/.test(TR) && /PRODUCTS THE BRAND LISTS ON TRYBE/.test(TR) && /payText: row\.pay_text/.test(TR) && /examplesBlock\(examples/.test(TR) && /hooksBlock\(topHooks\.hooks/.test(TR)
     && /\$\{metaAdsText \? /.test(TR) && /\$\{rivalAdsText \? /.test(TR) && /\$\{amazonText \? /.test(TR) && /\$\{buyersText \? /.test(TR) && /rivalAds = competitorAdsForPlan\(/.test(TR) && (TR.match(/fromCompetitors: rivalAds\.length, fromAmazonListing: !!amazonText/g) || []).length === 2)
   check('the brand\'s own best videos on TRYBE are read every time before writing, and what went in is said', /if \(!w && canRead && brandId\) \{/.test(TV) && /winners: bestWords/.test(TV) && /Studied \$\{rivals\} competing brand/.test(TV) && /Read its Amazon listing\./.test(TV) && /amazon: got\.amazon/.test(TV))
 

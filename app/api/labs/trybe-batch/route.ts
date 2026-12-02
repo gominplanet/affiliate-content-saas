@@ -35,6 +35,8 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { billingWindow, normalizeTier } from '@/lib/tier'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
+import { directionParts, directionText, directionRule } from '@/lib/brand-direction'
+import type { RuleSource } from '@/lib/studio-rules'
 import {
   readCampaign, runRound, checkScript, planSlots, parseScripts, writerSystem, writerPrompt, rulesFromReply, notReadyWords,
   estimateSeconds, rulesInput, claimsFromReply, contextFromReply, contextInput, contextStale, RULES_SYSTEM, CONTEXT_SYSTEM, BATCH_ROUND, MAX_PER_CAMPAIGN, SCRIPT_STATUSES, scriptFromRow,
@@ -117,6 +119,22 @@ function writerAsk(userId: string, tier: string | null): Ask {
     try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_batch_scripts', model: WRITER, input: u.input, output: u.output }) } catch { /* best-effort */ }
     return (msg.content as Array<{ type: string; text?: string }>).map((b) => (b.type === 'text' ? b.text || '' : '')).join('')
   }
+}
+
+// WHAT THE BRAND ASKED FOR (lib/brand-direction; Seb, 2026-12-02: the brief
+// "always", and "the latest information in the chat, especially when it comes
+// to hooks and ideas"): its brief and chat as MVP keeps them for this creator,
+// added to every round and rewrite. Nothing kept writes as before.
+async function brandWords(db: Db, userId: string, brandId: string | null | undefined, brandName: string): Promise<string> {
+  if (!brandId) return ''
+  try {
+    const { data } = await db.from('trybe_brand_rules').select('sources').eq('user_id', userId).eq('brand_id', brandId).maybeSingle()
+    return directionText(directionParts(((data as { sources?: unknown } | null)?.sources ?? []) as RuleSource[]), brandName)
+  } catch { return '' }
+}
+function withBrand(ask: Ask, words: string): Ask {
+  if (!words) return ask
+  return (system, user) => ask(`${system}\n\n${directionRule('WHAT THE BRAND ASKED FOR')} In this format, a hook or opening line the brand wrote opens some of the stories, and anything it asked for is met in the story or the product half.`, `${user}\n\n${words}`)
 }
 
 const tableMissing = (e: { message?: string } | null) => !!e && /trybe_campaign|does not exist|schema cache/i.test(String(e.message || ''))
@@ -262,7 +280,7 @@ export async function POST(req: NextRequest) {
     if (spend) return spend
     let round
     try {
-      round = await runRound(c, scripts, room, writerAsk(userId, tier), { budgetMs: 200_000 })
+      round = await runRound(c, scripts, room, withBrand(writerAsk(userId, tier), await brandWords(db, userId, c.brandId, c.brandName || '')), { budgetMs: 200_000 })
     } catch (e) {
       return NextResponse.json({ error: `MVP could not write this round: ${e instanceof Error ? e.message : 'no answer'}. Nothing was counted; press Keep writing to try again.` }, { status: 502 })
     }
@@ -305,7 +323,7 @@ export async function POST(req: NextRequest) {
     // The place, host or angle may have left the campaign: a fresh slot then.
     const valid = c.reality.locations.some((l) => l.name === slot.location) && c.reality.cast.some((p) => p.name === slot.host) && c.angles.includes(slot.angle)
     const s0 = valid ? slot : { ...planSlots(c, others, 1)[0], idx }
-    const ask = writerAsk(userId, tier)
+    const ask = withBrand(writerAsk(userId, tier), await brandWords(db, userId, c.brandId, c.brandName || ''))
     let best: Script | null = null
     let reasons = cur.checks.reasons
     for (let t = 0; t < 2; t++) {

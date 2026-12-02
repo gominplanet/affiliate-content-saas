@@ -12,7 +12,8 @@
 
 import StudioFromWriter from '@/components/labs/StudioFromWriter'
 import { useState } from 'react'
-import { Loader2, AlertTriangle, Check, Printer, RefreshCw, Mic, Video } from 'lucide-react'
+import { Loader2, AlertTriangle, Check, Printer, RefreshCw, Mic, Video, MessageCircle } from 'lucide-react'
+import { readDirectionFrom, directionWords } from '@/lib/brand-direction'
 import { VIDEO_TYPES, MAX_PARTS, secondsOf, bodyText, type ModularScripts, type VideoType, type ScriptCheck } from '@/lib/studio-scripts'
 import { readFacts } from '@/lib/shoot-sheet'
 import StudioSheet from '@/components/labs/StudioSheet'
@@ -85,10 +86,10 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
     <section className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Scripts">
       <div>
         <h3 className="text-[17px] font-bold">Scripts for {project.product}</h3>
-        <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s rules and checked against them.</p>
+        <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s brief, its chat with you and its rules, and checked against the rules.</p>
       </div>
       <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Where the scripts come from">
-        {([['write', 'MVP writes them', `From ${brand.name}'s rules, checked against them.`], ['writer', 'From Script writer', `Scripts you already wrote for ${brand.name} there.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
+        {([['write', 'MVP writes them', `From ${brand.name}'s brief, chat and rules, checked against the rules.`], ['writer', 'From Script writer', `Scripts you already wrote for ${brand.name} there.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
           <button key={k} role="radio" aria-checked={source === k} onClick={() => setSource(k)} className="rounded-xl px-3 py-2.5 text-left" style={source === k ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
             <span className="text-[14px] font-bold block">{label}</span>
             <span className="text-[12px] block mt-0.5" style={soft}>{says}</span>
@@ -132,6 +133,13 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
               {c.items.map((it) => <li key={it.text} className="text-[12.5px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? GREEN : it.tone === 'bad' ? RED : AMBER }}>{it.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {it.text}</li>)}
             </ul>
           )}
+          {/* WHAT THEY FOLLOWED (lib/brand-direction): the brief and chat that went in, or that none did. */}
+          {(() => {
+            const f = readDirectionFrom((c as { from?: unknown } | null)?.from)
+            if (!f) return null
+            const w = directionWords(f, brand.name)
+            return <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {w.text}</p>
+          })()}
           {s.type !== type && <p className="text-[12.5px]" style={{ color: AMBER }}>These were written as {VIDEO_TYPES[s.type].label.toLowerCase()}. Write new scripts for {VIDEO_TYPES[type].label.toLowerCase()}.</p>}
           <div className="grid lg:grid-cols-3 gap-3">
             <div className="space-y-2">
