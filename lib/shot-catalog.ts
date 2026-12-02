@@ -215,11 +215,32 @@ export function applyClaims(pieces: Piece[], table: LineTable, claims: Claim[], 
 }
 
 /** A kept catalog, read safely. Pure. */
-export function readCatalog(raw: unknown): { clips: CatalogClip[]; check: CatalogCheck | null } {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { clips?: unknown; check?: unknown }
+export function readCatalog(raw: unknown): { clips: CatalogClip[]; check: CatalogCheck | null; removed: CatalogRemoved | null } {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { clips?: unknown; check?: unknown; removed?: unknown }
   const clips = (Array.isArray(o.clips) ? o.clips : []).filter((c): c is CatalogClip => !!c && typeof (c as CatalogClip).url === 'string' && Array.isArray((c as CatalogClip).moments))
   const ch = o.check && typeof o.check === 'object' && typeof (o.check as CatalogCheck).at === 'string' ? o.check as CatalogCheck : null
-  return { clips, check: ch }
+  const rm = o.removed && typeof o.removed === 'object' && typeof (o.removed as CatalogRemoved).at === 'string' && Number((o.removed as CatalogRemoved).n) > 0 ? { at: (o.removed as CatalogRemoved).at, n: Number((o.removed as CatalogRemoved).n) } : null
+  return { clips, check: ch, removed: rm }
+}
+
+// HOW LONG A SET'S FOOTAGE IS KEPT (Seb, 2026-12-02: "7 days"): the ready
+// clips stay while the set is worked on, and for 7 days after the last work
+// on it (a change to the set, or a video made from it). Then the daily
+// clean-up (app/api/cron/purge-shorts-sources) removes them and the set says
+// so, rather than listing clips whose files are gone.
+export const CATALOG_KEEP_DAYS = 7
+export interface CatalogRemoved { at: string; n: number }
+
+/** Whether a set's footage is still kept: worked on within the 7 days. Pure. */
+export function catalogKept(lastWork: Array<string | null | undefined>, now = Date.now()): boolean {
+  const last = Math.max(0, ...lastWork.map((x) => Date.parse(String(x || ''))).filter((x) => Number.isFinite(x)))
+  return now - last < CATALOG_KEEP_DAYS * 86_400_000
+}
+
+/** What the set says once its footage was removed. Pure. */
+export function catalogRemovedWords(r: CatalogRemoved): string {
+  const day = new Date(r.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return `${r.n} B-roll clip${r.n === 1 ? ' was' : 's were'} removed on ${day}, ${CATALOG_KEEP_DAYS} days after this set was last worked on, to save space. Add the footage again to use it.`
 }
 
 /** The clips' moments as the editor's shots, in the order the clips are

@@ -15,6 +15,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { deleteVideoAsset } from '@/services/cloudinary'
 import { storagePathFromPublicUrl } from '@/lib/storage-url'
 import { phoneTakes, PHONE_TAKE_KEEP_MS, type CutJob } from '@/lib/voice-split'
+import { readCatalog, catalogKept, CATALOG_KEEP_DAYS } from '@/lib/shot-catalog'
 
 /** The uploaded files of a review editor take (lib/review-edit-server Src:
  *  the first file and any joined after it), as storage paths. */
@@ -144,6 +145,42 @@ export async function GET(request: Request) {
     }
   } catch { editTakesKnown = false }
 
+  // A SET'S FOOTAGE (lib/shot-catalog; Seb, 2026-12-02: "7 days"): the
+  // ready B-roll clips a Video Builder set lists are kept while the set is
+  // worked on and for 7 days after (a change to the set, or a video made
+  // from it). Then the set's list is emptied and says so, and the files go
+  // with this sweep. Before 2026-12-02 this sweep took them after a day,
+  // even while the set still listed them. When the sets cannot be read, no
+  // take is swept; when a list cannot be emptied, its clips are kept.
+  let catalogKeptClips = 0, catalogRemovedClips = 0, catalogSets = 0
+  try {
+    const since = new Date(Date.now() - CATALOG_KEEP_DAYS * 86_400_000).toISOString()
+    const [projects, recent] = await Promise.all([
+      sb.from('studio_projects').select('id,user_id,updated_at,catalog:options->catalog').not('options->catalog', 'is', null).limit(5000),
+      sb.from('review_edits').select('studio_project_id,created_at').not('studio_project_id', 'is', null).gte('created_at', since).limit(20000),
+    ])
+    if (projects.error) throw projects.error
+    if (recent.error) throw recent.error
+    const madeFrom = new Map<string, string>()
+    for (const r of (recent.data || []) as Array<{ studio_project_id: string; created_at: string }>) {
+      if ((madeFrom.get(r.studio_project_id) || '') < r.created_at) madeFrom.set(r.studio_project_id, r.created_at)
+    }
+    const nowIso = new Date().toISOString()
+    for (const p of (projects.data || []) as Array<{ id: string; user_id: string; updated_at: string; catalog: unknown }>) {
+      const clips = readCatalog(p.catalog).clips
+      if (!clips.length) continue
+      const paths = clips.map((c) => (c.path && c.path.split('/')[0] === p.user_id ? c.path : storagePathFromPublicUrl(c.url, BUCKET))).filter((x): x is string => !!x && x.split('/')[0] === p.user_id)
+      if (catalogKept([p.updated_at, madeFrom.get(p.id)])) { for (const x of paths) excluded.add(x); catalogKeptClips += clips.length; continue }
+      // Not worked on for 7 days: the list emptied first (only if the set was
+      // not touched since it was read), then its files are free to go.
+      const { data: full, error: readErr } = await sb.from('studio_projects').select('options').eq('id', p.id).eq('updated_at', p.updated_at).maybeSingle()
+      const options = (full?.options && typeof full.options === 'object' ? full.options : null) as Record<string, unknown> | null
+      const cleared = !readErr && options ? await sb.from('studio_projects').update({ options: { ...options, catalog: { clips: [], check: null, removed: { at: nowIso, n: clips.length } } } }).eq('id', p.id).eq('updated_at', p.updated_at).select('id') : null
+      if (!cleared || cleared.error || !(cleared.data || []).length) { for (const x of paths) excluded.add(x); catalogKeptClips += clips.length; continue }
+      catalogRemovedClips += clips.length; catalogSets++
+    }
+  } catch { editTakesKnown = false }
+
   let sweptFiles = 0
   try {
     const { data: folders } = await admin.storage.from(BUCKET).list('', { limit: 1000 })
@@ -167,5 +204,5 @@ export async function GET(request: Request) {
     }
   } catch { /* non-fatal */ }
 
-  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles })
+  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles, footage: { keptClips: catalogKeptClips, removedClips: catalogRemovedClips, sets: catalogSets, takesSwept: editTakesKnown } })
 }

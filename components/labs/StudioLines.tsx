@@ -18,7 +18,7 @@ import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { readTable, tableWords, mixPieces } from '@/lib/voice-lines'
 import { readPlan } from '@/lib/shoot-sheet'
-import { readCatalog, checkWords, claimFix, ROLE_WORDS } from '@/lib/shot-catalog'
+import { readCatalog, checkWords, claimFix, ROLE_WORDS, catalogRemovedWords } from '@/lib/shot-catalog'
 import { VOICE_NAME } from '@/lib/studio-render'
 import type { EditSettings } from '@/lib/review-edit'
 import { lookFor, LOOK_MUSIC } from '@/lib/variation'
@@ -221,8 +221,10 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
                 <Film size={14} /> Add B-roll clips
                 <input type="file" multiple accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { void addBroll(e.target.files); e.target.value = '' }} />
               </label>
-              <span className="text-[12px]" style={soft}>Vertical clips. Each is made ready once and looked at, never judged by its name.</span>
+              <span className="text-[12px]" style={soft}>Vertical clips. Each is made ready once and looked at, never judged by its name. Kept for 7 days after you last work on this set.</span>
             </div>
+            {/* FOOTAGE REMOVED (lib/shot-catalog): said, never a list of clips whose files are gone. */}
+            {!catalog.clips.length && catalog.removed && <p className="text-[12.5px]" style={{ color: AMBER }}>{catalogRemovedWords(catalog.removed)}</p>}
             {catalog.clips.length > 0 && (
               <ul className="space-y-1.5">
                 {catalog.clips.map((c) => (
