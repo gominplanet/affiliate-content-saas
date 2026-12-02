@@ -48,7 +48,7 @@ export default function TrybeStudio({ canRead, start = null }: {
   canRead: boolean
   /** Opened from a sample due (This week): its brand and product picked for
    *  you; from Current edits, straight to its Make step too. */
-  start?: { brandId: string; brand: string; product: string; n: number; step?: 'make' } | null
+  start?: { brandId: string; brand: string; product: string; n: number; step?: 'make'; takePhone?: boolean } | null
 }) {
   const [brands, setBrands] = useState<MyBrand[] | null>(null)
   const [brandsError, setBrandsError] = useState<string | null>(null)
@@ -127,7 +127,7 @@ export default function TrybeStudio({ canRead, start = null }: {
     // CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was
     // doing"): the set opened at Make, where the phone's takes wait; the
     // brand's rules are read meanwhile, as on every set.
-    void pickBrand(b).then(() => pickProduct(start.product, b)).then((ok) => { if (ok && start.step) { setFromPhone(true); setStep(start.step) } })
+    void pickBrand(b).then(() => pickProduct(start.product, b)).then((ok) => { if (ok && start.step) { setFromPhone(!!start.takePhone); setStep(start.step) } })
   }, [start]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (brands ?? []).filter((b) => !q.trim() || b.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)), [brands, q])

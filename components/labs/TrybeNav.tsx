@@ -12,7 +12,7 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { Smartphone, LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
+import { Smartphone, Film, LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
 type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
@@ -98,6 +98,10 @@ export const GROUPS_V3: Group[] = [
     // where the Video Builder is open, with how many sets wait.
     { label: 'Current edits', icon: Smartphone, tabs: ['edits'], count: 'edits' },
     { label: 'Video Builder', icon: Wand2, tabs: ['studio'] },
+    // EDITED VIDEOS (Seb, 2026-12-02: "we also have to have edited videos so
+    // we can go back onto it if we need to change anything or download or
+    // submit"): every Video Builder video, by brand and product.
+    { label: 'Edited videos', icon: Film, tabs: ['edited'] },
     // SCRIPT WRITER, FOR EVERYONE (Seb, 2026-12-02: "some people still just
     // want to do scriptwriter and have it as a teleprompter on their own end
     // and do their own editing"): beside the Video Builder, whose sets can
@@ -127,7 +131,7 @@ export function groupOf(tab: Tab, layout = false): string {
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
 export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
-  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits'))) }))
+  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && !it.tabs.includes('edited'))) }))
   const open = groupOf(tab, layout)
   const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'edits' && studio ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])

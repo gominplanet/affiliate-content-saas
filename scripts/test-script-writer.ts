@@ -18,7 +18,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 
 // ── WHERE IT SITS ──
 const videos = GROUPS_V3.find((g) => g.id === 'videos')!
-check('Script writer is under Videos for everyone, beside the Video Builder', videos.items.map((i) => i.label).join() === 'Current edits,Video Builder,Script writer,Upload,Submissions' && videos.items.every((i) => !i.noStudio) && pageLabelV3('create') === 'Script writer')
+check('Script writer is under Videos for everyone, beside the Video Builder', videos.items.map((i) => i.label).join() === 'Current edits,Video Builder,Edited videos,Script writer,Upload,Submissions' && videos.items.every((i) => !i.noStudio) && pageLabelV3('create') === 'Script writer')
 
 // ── SCRIPT WRITER INTO THE VIDEO BUILDER ──
 const v = (n: number, extra: Partial<WriterVideo> = {}): WriterVideo => ({ angle: `Angle ${n}`, style: 'question', hook: `Hook ${n}?`, say: [`Hook ${n}?`, `Line ${n}a.`, `Line ${n}b.`, `Grab it on Amazon ${n}.`], cta: `Grab it on Amazon ${n}.`, broll: [`Shot ${n}`, 'Shared shot'], shot: `Close up ${n}`, onScreen: `Text ${n}`, ...extra })

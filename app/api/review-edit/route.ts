@@ -48,6 +48,7 @@ import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
 import { videoBuilderOpen } from '@/lib/trybe-plan'
 import { spendGate } from '@/lib/ai-spend'
+import { takesWindow, type TakeSource } from '@/lib/edited-videos'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -178,6 +179,37 @@ export async function GET(request: Request) {
   const g = await gate()
   if ('error' in g) return g.error
   const db = editDb()
+  // EDITED VIDEOS (?builder=all; lib/edited-videos; Seb, 2026-12-02: "we also
+  // have to have edited videos so we can go back onto it if we need to change
+  // anything or download or submit"): every Video Builder video across brands,
+  // newest first, not its clips, each with its set and until when its cuts can
+  // be changed (its takes, or its clips' takes).
+  if (new URL(request.url).searchParams.get('builder') === 'all') {
+    const { data, error } = await db.from('review_edits').select('*').eq('user_id', g.userId).not('studio_brand_id', 'is', null)
+      .or('studio_role.is.null,studio_role.neq.clip').order('created_at', { ascending: false }).limit(60)
+    if (error) return NextResponse.json({ error: studioMissing(error.message) ? STUDIO_SQL : error.message }, { status: 500 })
+    const rows = (data ?? []) as EditRow[]
+    const clipIds = [...new Set(rows.flatMap((r) => r.studio_parts ?? []))].slice(0, 400)
+    const clips = new Map<string, TakeSource>()
+    if (clipIds.length) {
+      const { data: cs } = await db.from('review_edits').select('id,made_at,raw_deleted_at,status').eq('user_id', g.userId).in('id', clipIds)
+      for (const c of (cs ?? []) as Array<{ id: string; made_at: string | null; raw_deleted_at: string | null; status: string }>) clips.set(c.id, { madeAt: c.made_at, rawDeletedAt: c.raw_deleted_at, status: c.status })
+    }
+    const setIds = [...new Set(rows.map((r) => r.studio_project_id).filter((x): x is string => !!x))]
+    const sets = new Map<string, { brand_name: string | null; product: string }>()
+    if (setIds.length) {
+      const { data: ps } = await db.from('studio_projects').select('id,brand_name,product').eq('user_id', g.userId).in('id', setIds)
+      for (const p of (ps ?? []) as Array<{ id: string; brand_name: string | null; product: string }>) sets.set(p.id, p)
+    }
+    return NextResponse.json({
+      videos: rows.map((r) => {
+        const own: TakeSource = { madeAt: r.made_at, rawDeletedAt: r.raw_deleted_at ?? null, status: r.status }
+        const from = r.studio_role === 'combo' ? (r.studio_parts ?? []).map((id) => clips.get(id)).filter((x): x is TakeSource => !!x) : [own]
+        const set = r.studio_project_id ? sets.get(r.studio_project_id) : undefined
+        return { ...view(r), setId: r.studio_project_id ?? null, brandName: set?.brand_name || 'A brand', setProduct: set?.product ?? null, takes: takesWindow(from) }
+      }),
+    })
+  }
   // ONE TRYBE BATCH'S VIDEOS (?campaign=, migration 468): all of them, for its tracker.
   const asked = new URL(request.url).searchParams.get('campaign')
   const forBatch = asked && /^[0-9a-f-]{36}$/i.test(asked) ? asked : null

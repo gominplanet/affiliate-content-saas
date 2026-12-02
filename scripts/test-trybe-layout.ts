@@ -32,9 +32,9 @@ check('Messages holds every word to and from a brand', shape[3] === 'Messages: I
 // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
 // Video Builder's place only where Labs has not opened it, so every account can still write scripts.
 // SCRIPT WRITER FOR EVERYONE, beside the Video Builder (Seb, 2026-12-02).
-check('Videos holds Current edits, the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Current edits[edits] Video Builder[studio] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
+check('Videos holds Current edits, the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Current edits[edits] Video Builder[studio] Edited videos[edited] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
 check('Earnings holds what came of it', shape[5] === 'Earnings: Earnings[analytics] By brand[brands]')
-const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits']
+const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits', 'edited']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
 check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')

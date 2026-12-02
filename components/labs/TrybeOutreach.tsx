@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, Handshake, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -57,6 +57,7 @@ import { collectTop100 } from '@/components/labs/trybe-collect'
 import TrybeWeek from '@/components/labs/TrybeWeek'
 import TrybeDeadlines from '@/components/labs/TrybeDeadlines'
 import TrybeCurrentEdits from '@/components/labs/TrybeCurrentEdits'
+import TrybeEditedVideos from '@/components/labs/TrybeEditedVideos'
 import TrybeChanges, { fetchChanges, changesSummary, type ChangesRead } from '@/components/labs/TrybeChanges'
 import { readJoinedBrandIds } from '@/lib/trybe-joined'
 import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
@@ -155,7 +156,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -436,6 +437,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   // words now show in Make videos, under Their best videos.)
   // CURRENT EDITS, UNDER VIDEOS (Seb, 2026-12-02): what the phone sent, one press from Make.
   { id: 'edits', label: 'Current edits', icon: Smartphone, group: 'create', says: 'What you filmed on your phone and sent to MVP, set by set, each one press from making its videos.' },
+  // EDITED VIDEOS, UNDER VIDEOS (Seb, 2026-12-02): every Video Builder video, to come back to.
+  { id: 'edited', label: 'Edited videos', icon: Film, group: 'create', says: 'Every video the Video Builder made for you: watch, download, change or send it, or remove it, and how long MVP keeps what.' },
   // DEADLINES, UNDER HOME (Seb, 2026-12-02): every sample video owed, soonest first.
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'brands', says: 'Every sample video you owe a brand, soonest first: what is late, what is due in the next 3 days, and the next 14 days at a glance.' },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', says: 'Your samples, ticked as they arrive, and your next 7 days planned from them.' },
@@ -619,7 +622,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number } | null>(null)
   const paid = free && !!paidInfo
   /** A tab that is Pro on this plan. */
-  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits'))), [preview, free, paid])
+  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits' || t === 'edited'))), [preview, free, paid])
   // THE NEW TRYBE (Seb, 2026-11-06): team only first (labs-preview
   // 'trybe_v2'), so members keep the page they know until it is opened to them.
   const [dossierOf, setDossierOf] = useState<{ id: string; name: string } | null>(null)
@@ -658,7 +661,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     // The Top 100 board only where Labs opens it.
     if (t === 'top100' && !topBoard) return
     // The Video Builder only where Labs opens it.
-    if ((t === 'studio' || t === 'edits') && !studio && !paid) return
+    if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
     if (proOnly(t as Tab)) { setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
   }, [proOnly, v2, topBoard, studio])
@@ -724,7 +727,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [inboxError, setInboxError] = useState<string | null>(null)
   const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null>(null)
   // A sample due, opened in the Video Builder with its brand and product (This week).
-  const [studioStart, setStudioStart] = useState<{ brandId: string; brand: string; product: string; n: number; step?: 'make' } | null>(null)
+  const [studioStart, setStudioStart] = useState<{ brandId: string; brand: string; product: string; n: number; step?: 'make'; takePhone?: boolean } | null>(null)
   // CURRENT EDITS' NUMBER (lib/current-edits): sets the phone sent that wait
   // to be made, read when TRYBE opens and again every few minutes.
   const [editsWaiting, setEditsWaiting] = useState(0)
@@ -3763,7 +3766,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {/* CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was doing"). */}
       {tab === 'edits' && (studio || paid) && !lockedTab && (
         <TrybeCurrentEdits onCount={setEditsWaiting} onBuilder={() => go('studio')}
-          onOpen={(e) => { setStudioStart((p) => ({ brandId: e.brandId, brand: e.brandName, product: e.product, n: (p?.n ?? 0) + 1, step: 'make' })); go('studio') }} />
+          onOpen={(e) => { setStudioStart((p) => ({ brandId: e.brandId, brand: e.brandName, product: e.product, n: (p?.n ?? 0) + 1, step: 'make', takePhone: true })); go('studio') }} />
+      )}
+
+      {/* EDITED VIDEOS (Seb, 2026-12-02: "so we can go back onto it if we need to change anything or download or submit"). */}
+      {tab === 'edited' && (studio || paid) && !lockedTab && (
+        <TrybeEditedVideos onBuilder={() => go('studio')}
+          onOpen={(x) => { setStudioStart((p) => ({ brandId: x.brandId, brand: x.brandName, product: x.product, n: (p?.n ?? 0) + 1, step: 'make' })); go('studio') }} />
       )}
 
       {/* DEADLINES (Seb, 2026-12-02: "super important and needs to be prominent"). */}

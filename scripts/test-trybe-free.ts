@@ -53,7 +53,7 @@ check('samples and alerts are open to Free', /trybeAccess\(intg\?\.tier\) !== 'f
 
 // 5. The page mirrors it
 const O = read('components/labs/TrybeOutreach.tsx')
-check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && (t === 'studio'|\(t === 'studio' \|\| t === 'edits'\))\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
+check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && (t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
 check('no daily find and no fit check on Free', /if \(preview \|\| free \|\| loading/.test(O) && /if \(free\) return \{ fit, no, failed \}/.test(O) && /\{!preview && !free && \(\n          <TrybeDailyBrands/.test(O))
 check('the banner says what Free has and what Pro adds', /<p className="text-\[15px\] font-bold">TRYBE MVP Free<\/p>/.test(O) && /href="\/billing\?plan=pro"/.test(O))
 check('the inbox answers by hand on Free', /free=\{free\}( canSuggest=\{paid\})? \/>\}/.test(O) && /\{!free && <TrybeBrandLinks/.test(read('components/labs/TrybeInbox.tsx')) && /Suggested replies are on Pro/.test(read('components/labs/TrybeInbox.tsx')))
