@@ -33,7 +33,7 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
 import type { ModularScripts } from '@/lib/studio-scripts'
-import { readDirectionFrom, directionWords, type DirectionFrom } from '@/lib/brand-direction'
+import { readDirectionFrom, directionWords, rulesStale, type DirectionFrom } from '@/lib/brand-direction'
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
@@ -613,6 +613,8 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
   const [rules, setRules] = useState<boolean | null>(null)
   // What MVP has from the brand (its brief, its chat), as SCOUT last read them on the computer.
   const [follows, setFollows] = useState<DirectionFrom | null>(null)
+  // The saved brand info changed since the rules were written from it.
+  const [stale, setStale] = useState(false)
   const [open, setOpen] = useState(fresh)
   const [brief, setBrief] = useState('')
   const [context, setContext] = useState('')
@@ -621,15 +623,23 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     fetch(`/api/labs/trybe-studio?brand=${encodeURIComponent(set.brandId)}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false); setFollows(r.ok ? readDirectionFrom(j.follows) : null) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false); setFollows(r.ok ? readDirectionFrom(j.follows) : null); setStale(r.ok && !!j.sheet && rulesStale(j)) })
       .catch(() => setRules(false))
   }, [set.brandId])
   const brand = set.brandName || 'the brand'
+  // BRAND INFO IN MEMORY (Seb, 2026-12-02: "sent to memory for later use"):
+  // the brief or chat saved from the computer is enough to write the rules here.
+  const inMemory = !!follows && !!(follows.brief || follows.briefDoc || follows.chat || follows.chatLinks || follows.added)
 
   async function write() {
     setErr(null)
     try {
-      if (!rules) {
+      if ((!rules && inMemory) || (rules && stale)) {
+        setBusy(rules ? `${brand} sent something new since its rules were written: writing them again first (about 30 seconds)` : `Turning ${brand}\u2019s brief and chat from memory into its rules (about 30 seconds)`)
+        const b = await post('/api/labs/trybe-studio', { action: 'build', brandId: set.brandId, brandName: set.brandName }, 200_000)
+        if (!b.ok || !b.d.sheet) throw new Error(String(b.d.error || `MVP could not write ${brand}\u2019s rules from what is in memory. Try again.`))
+        setRules(true); setStale(false)
+      } else if (!rules) {
         if (brief.trim().length < 40) { setErr('Paste the brief first: what the brand asks for, in their words.'); return }
         setBusy('Reading the brief')
         const a = await post('/api/labs/trybe-studio', { action: 'source', brandId: set.brandId, brandName: set.brandName, kind: 'text', text: brief.trim(), label: 'Brief pasted on the phone' }, 90_000)
@@ -669,12 +679,13 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
         {fresh ? 'MVP writes new hooks, bodies and CTAs, none of them like the ones this set has, and a new list of B-roll to film. It replaces the script on this set, on your computer too. Parts you already sent stay in the set.'
           : rules == null ? 'Checking what MVP knows about this brand...'
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
-            : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. Paste the brief from TRYBE (or what the brand sent you) and MVP reads it first.`}
+            : inMemory ? `${brand}\u2019s brief and chat are in memory from your computer: MVP turns them into its rules, then writes the scripts.`
+            : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. On your computer, press Save brand info to memory on TRYBE\u2019s Today page, or paste the brief from TRYBE (or what the brand sent you) here.`}
       </p>
       {/* WHAT IT WILL FOLLOW (lib/brand-direction; Seb, 2026-12-02: the brief "always", the chat's latest hooks and ideas): the phone cannot read TRYBE, so how fresh it is is said. */}
-      {rules && follows && (() => {
+      {(rules || inMemory) && follows && (() => {
         const w = directionWords(follows, brand, true)
-        return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}{w.tone === 'ok' ? ' As SCOUT last read them on your computer: a newer message shows up after you open this brand in the Video Builder there.' : ''}</span></p>
+        return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}{w.tone === 'ok' ? ' Saved to memory from your computer: if they sent something newer, press Save brand info to memory on TRYBE\u2019s Today page there first.' : ''}</span></p>
       })()}
       {/* SCRIPTS ALREADY WRITTEN IN SCRIPT WRITER, ready to take in (Seb, 2026-12-02). */}
       <div className="mt-3"><StudioFromWriter<{ scripts: ModularScripts | null }> big hideEmpty projectId={set.id} brandName={brand} product={set.product} videoType={set.videoType} onProject={(p) => { if (p.scripts) onScripts(p.scripts, null) }} /></div>
@@ -682,7 +693,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
         <button onClick={() => setOpen(true)} disabled={rules == null} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Wand2 size={18} /> Get a script</button>
       ) : (
         <div className="mt-3 grid gap-3">
-          {!rules && (
+          {!rules && !inMemory && (
             <label className="grid gap-1">
               <span className="text-[14px] font-semibold">The brief</span>
               <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={6} disabled={!!busy} placeholder="Paste what the brand asks for: the product, what to show and say, what not to." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
@@ -697,7 +708,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
             <span className="text-[14px] font-semibold">{fresh ? 'What should be different?' : 'Anything MVP should know'} <span style={soft}>(if you want)</span></span>
             <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={fresh ? 3 : 2} disabled={!!busy} placeholder={fresh ? 'Another angle, funnier, shorter hooks, show it in the kitchen.' : 'An angle, a feature to show, how you use it.'} className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} maxLength={2000} />
           </label>
-          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {fresh ? (rules === false ? 'Read it and write a new script' : 'Write a new script') : rules ? 'Write my scripts' : 'Read it and write my scripts'}</button>
+          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {fresh ? (rules === false && !inMemory ? 'Read it and write a new script' : 'Write a new script') : rules || inMemory ? 'Write my scripts' : 'Read it and write my scripts'}</button>
           {busy && <p className="text-[14px] flex items-start gap-1.5" style={soft}><Loader2 size={15} className="animate-spin mt-0.5 shrink-0" /> {busy}</p>}
           {err && <p className="text-[14px] flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}
           {!busy && <button onClick={() => (fresh ? onCancel?.() : setOpen(false))} className="min-h-[40px] text-[14px] font-semibold" style={soft}>{fresh ? 'Keep the script I have' : 'Record without a script'}</button>}

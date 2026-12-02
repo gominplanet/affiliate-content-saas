@@ -7,6 +7,7 @@
 //   POST { action: 'source' }           brandId, brandName, kind 'trybe_brief' | 'link' | 'text',
 //                                       text?, url?, briefUrl? (with trybe_brief: its link, read too)
 //   POST { action: 'chat' }             brandId: what the brand sent in chat (Messages), as a source
+//   POST { action: 'remember' }         brandId, brief?, briefUrl?, chat?: Save brand info to memory
 //   POST { action: 'file_url' }         bytes, name: a signed upload for a PDF or picture
 //   POST { action: 'file' }             brandId, path, name, type: read the uploaded file, then delete it
 //   POST { action: 'remove' }           brandId, id
@@ -733,38 +734,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unknown source.' }, { status: 400 })
   }
 
-  if (action === 'chat') {
-    // WHAT THE BRAND SENT IN CHAT (lib/studio-chat; Seb, 2026-11-28: "I've
-    // opened the chat, I've read the chat, it just doesn't want to
-    // automatically add it"). The brand's own messages, found on TRYBE by the
-    // Video Builder through SCOUT, every link in them read here, and what
-    // Messages already read and kept (msglinks). Each is a source, with what
-    // could not be read said.
+  // WHAT THE BRAND SENT IN CHAT, kept as sources: its messages one by one,
+  // what Messages already read (msglinks), and every link in them not read
+  // before (a PDF or picture behind one is read by Claude, within the day's
+  // spend; when the spend is used up the links wait). nothing: there was no
+  // word to keep. Shared by the chat button and Save brand info to memory.
+  const keepChat = async (given: boolean, raw: unknown): Promise<{ nothing: boolean; spend: Response | null }> => {
     const { data: hit } = await db.from('trybe_directory_meta').select('value').eq('key', `msglinks:${g.userId}:${brandId}`).maybeSingle()
     const digest = (hit?.value ?? null) as LinksDigest | null
     const sent = docsForScripts(digest)
-    const chat = body.chat && typeof body.chat === 'object' ? body.chat as Record<string, unknown> : null
-    const lines = cleanLines(chat?.messages)
+    const lines = given ? cleanLines(raw) : []
     const words = chatText(lines)
     // Links Messages already read are not read again.
     const done = new Set((digest?.links ?? []).filter((l) => l.ok && l.text).map((l) => l.url))
     // Nor links read here before (the chat is read again on every visit).
     for (const s of sources) if (s.id.startsWith('chatlink:') && s.url && s.text) done.add(s.url)
     const links = chatLinks(lines).filter((l) => !done.has(l.url))
-    if (!words && !sent.text.trim() && !links.length) {
-      return NextResponse.json({ error: chat
-        ? `Your chat with ${brandName} on TRYBE has no messages from them yet, so there is nothing to add. When they send their brief or links, press this again.`
-        : 'MVP has not read anything this brand sent you in chat yet. Open your chat with them in Messages and read its links, or add the files here.' }, { status: 400 })
-    }
+    if (!words && !sent.text.trim() && !links.length) return { nothing: true, spend: null }
     if (words || sent.text.trim()) {
       const n = lines.length
       add({ id: 'chat', kind: 'chat', label: n ? `Your chat with ${brandName} (${n} ${n === 1 ? 'message' : 'messages'} from them${sent.docs.length ? `, ${sent.docs.length} ${sent.docs.length === 1 ? 'document' : 'documents'} read in Messages` : ''})` : `From your chat (${sent.docs.length || 'its'} ${sent.docs.length === 1 ? 'document' : 'documents'})`,
         text: [words ? `Messages from ${brandName}:\n${words}` : '', sent.text].filter(Boolean).join('\n\n'), error: null, ...(lines.length ? { lines } : {}) })
     }
     if (links.length) {
-      // A PDF or picture behind a link is read by Claude: within the day's spend.
       const spend = await spendGate(g.userId, g.tier)
-      if (spend) return spend
+      if (spend) return { nothing: false, spend }
       const read = await Promise.all(links.map(async (l) => ({ l, r: await readLinkText(l.url, who).catch(() => ({ text: '', why: 'MVP could not open the link.' })) })))
       for (const { l, r } of read) {
         let host = l.url
@@ -772,7 +766,49 @@ export async function POST(req: Request) {
         add({ id: `chatlink:${hashText(l.url)}`, kind: 'link', label: `Link from your chat: ${host}`, url: l.url, text: r.text, error: r.why })
       }
     }
+    return { nothing: false, spend: null }
+  }
+
+  if (action === 'chat') {
+    // WHAT THE BRAND SENT IN CHAT (lib/studio-chat; Seb, 2026-11-28: "I've
+    // opened the chat, I've read the chat, it just doesn't want to
+    // automatically add it"). The brand's own messages, found on TRYBE by the
+    // Video Builder through SCOUT, every link in them read here, and what
+    // Messages already read and kept (msglinks). Each is a source, with what
+    // could not be read said.
+    const chat = body.chat && typeof body.chat === 'object' ? body.chat as Record<string, unknown> : null
+    const r = await keepChat(!!chat, chat?.messages)
+    if (r.nothing) {
+      return NextResponse.json({ error: chat
+        ? `Your chat with ${brandName} on TRYBE has no messages from them yet, so there is nothing to add. When they send their brief or links, press this again.`
+        : 'MVP has not read anything this brand sent you in chat yet. Open your chat with them in Messages and read its links, or add the files here.' }, { status: 400 })
+    }
+    if (r.spend) return r.spend
     return save({})
+  }
+
+  // SAVE BRAND INFO TO MEMORY (Seb, 2026-12-02: "a button that sends to
+  // memory all the brand's information ... for later use"): what SCOUT read
+  // on the computer, the brief on the brand's TRYBE page and the chat with
+  // it, kept for the phone and every script writer (lib/brand-direction).
+  // The brief document is read only when its link is new; the do's and don'ts
+  // are written later, where they are needed, so this costs no AI writing.
+  // What was kept comes back in follows; links left for a later press, said.
+  if (action === 'remember') {
+    const brief = typeof body.brief === 'string' ? body.brief.trim().slice(0, SOURCE_TEXT_MAX) : ''
+    if (brief) add({ id: 'trybe_brief', kind: 'trybe_brief', label: 'TRYBE brief', text: brief, error: null })
+    const briefUrl = typeof body.briefUrl === 'string' && /^https?:\/\//i.test(body.briefUrl.trim()) ? body.briefUrl.trim().slice(0, 1000) : ''
+    const keptDoc = sources.find((x) => x.id === 'brief_link')
+    if (briefUrl && !(keptDoc && keptDoc.url === briefUrl && keptDoc.text)) {
+      const r = await readLinkText(briefUrl, who).catch(() => ({ text: '', why: 'MVP could not open the brief document.' }))
+      add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: r.text, error: r.why })
+    }
+    const chat = body.chat && typeof body.chat === 'object' ? body.chat as Record<string, unknown> : null
+    const r = await keepChat(!!chat, chat?.messages)
+    const res = await save({})
+    if (!r.spend || !res.ok) return res
+    const j = await res.json()
+    return NextResponse.json({ ...j, linksWaiting: 'Links in the chat were not read: today\u2019s AI spend is used up. Press Save again tomorrow.' })
   }
 
   if (action === 'file') {

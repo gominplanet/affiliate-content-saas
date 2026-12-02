@@ -62,6 +62,7 @@ import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
 import TrybeDossier from '@/components/labs/TrybeDossier'
 import TrybeHome from '@/components/labs/TrybeHome'
+import TrybeBrandMemory from '@/components/labs/TrybeBrandMemory'
 import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
@@ -2872,6 +2873,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#DC2626', color: '#fff' }}>See deadlines <ArrowRight size={15} /></span>
         </button>
       )}
+
+      {/* SAVE BRAND INFO TO MEMORY (Seb, 2026-12-02: "a button that sends to
+          memory all the brand's information ... for later use"): every brand's
+          brief and chat, read here through SCOUT, kept for the phone. */}
+      {tab === 'home' && v2 && !preview && <TrybeBrandMemory canRead={canMyBrands} />}
 
       {tab === 'home' && v2 && <TrybeHome view={layout ? 'today' : 'all'} go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox}
         forYou={(live?.brands || []).filter(b => !b.status || b.status === 'new').slice().sort((a, b) => (b.pick ?? -1) - (a.pick ?? -1)).slice(0, 6)}

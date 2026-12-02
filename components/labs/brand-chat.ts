@@ -1,40 +1,52 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
 // THE BRAND'S CHAT, READ THROUGH SCOUT (lib/studio-chat). Used by the Video
-// Builder's rules step and by Script writer (Seb, 2026-12-02: "the scripts
-// are able to be influenced by the latest information in the chat"): the
-// chat with this brand found on TRYBE in the creator's own Chrome, and the
-// brand's messages in it, oldest first. MVP's server never reads TRYBE; what
-// could not be read comes back as a sentence to show.
+// Builder's rules step, by Script writer (Seb, 2026-12-02: "the scripts are
+// able to be influenced by the latest information in the chat") and by Save
+// brand info to memory (Seb, 2026-12-02: "a button that sends to memory all
+// the brand's information"): the chat with a brand found on TRYBE in the
+// creator's own Chrome, and the brand's messages in it, oldest first. MVP's
+// server never reads TRYBE; what could not be read comes back as a sentence.
 
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { listOf, readConversation, readMessage, myIds } from '@/components/labs/TrybeInbox'
 import { findBrandChat, brandLines, type ChatLine } from '@/lib/studio-chat'
 
 export type BrandChatRead = { ok: true; name: string; lines: ChatLine[] } | { ok: false; why: string }
+export type TrybeChat = NonNullable<ReturnType<typeof readConversation>>
 
-export async function readBrandChat(brand: { id: string; name: string }): Promise<BrandChatRead> {
-  let chat: NonNullable<ReturnType<typeof readConversation>> | null = null
-  let looked = 0
-  for (let page = 1; page <= 3 && !chat; page++) {
+/** Your latest chats on TRYBE (up to pages x 100) and your own ids, read once. */
+export async function listChats(pages = 3): Promise<{ ok: true; chats: TrybeChat[]; me: string[] } | { ok: false; why: string }> {
+  const chats: TrybeChat[] = []
+  for (let page = 1; page <= pages; page++) {
     const r = await requestTrybeApi('GET', `/backend/api/channels?page=${page}&limit=100`)
     if (!r.ok) return { ok: false, why: `MVP could not read your chats on TRYBE (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.` }
-    const list = listOf(r.json).map(readConversation).filter((c): c is NonNullable<typeof c> => !!c)
-    looked += list.length
-    chat = findBrandChat(list, brand)
+    const list = listOf(r.json).map(readConversation).filter((c): c is TrybeChat => !!c)
+    chats.push(...list)
     if (list.length < 100) break
   }
-  if (!chat) return { ok: false, why: `MVP looked through your ${looked} latest chats on TRYBE and found none with ${brand.name}. When they write to you, press this again, or paste what they sent.` }
   // Whose each message is: your own ids from TRYBE's profile.
   const p = await requestTrybeApi('GET', '/backend/api/profile')
-  const me = p.ok ? myIds(p.json) : []
+  return { ok: true, chats, me: p.ok ? myIds(p.json) : [] }
+}
+
+/** The brand's messages in one chat, oldest first. */
+export async function readChatMessages(chat: TrybeChat, me: string[], brandName: string): Promise<BrandChatRead> {
   const msgs: NonNullable<ReturnType<typeof readMessage>>[] = []
   for (let page = 1; page <= 2; page++) {
     const r = await requestTrybeApi('GET', `/backend/api/channels/${encodeURIComponent(chat.id)}/messages?page=${page}&limit=50`)
-    if (!r.ok) return { ok: false, why: `MVP found your chat with ${brand.name} but could not read its messages (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.` }
+    if (!r.ok) return { ok: false, why: `MVP found your chat with ${brandName} but could not read its messages (${r.error || `TRYBE answered ${r.status}`}). Try again in a moment.` }
     const got = listOf(r.json).map((m) => readMessage(m, me)).filter((m): m is NonNullable<typeof m> => !!m)
     msgs.push(...got)
     if (got.length < 50) break
   }
   return { ok: true, name: chat.name, lines: brandLines(msgs) }
+}
+
+export async function readBrandChat(brand: { id: string; name: string }): Promise<BrandChatRead> {
+  const all = await listChats(3)
+  if (!all.ok) return all
+  const chat = findBrandChat(all.chats, brand)
+  if (!chat) return { ok: false, why: `MVP looked through your ${all.chats.length} latest chats on TRYBE and found none with ${brand.name}. When they write to you, press this again, or paste what they sent.` }
+  return readChatMessages(chat, all.me, brand.name)
 }

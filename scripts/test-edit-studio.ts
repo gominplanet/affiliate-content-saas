@@ -283,11 +283,11 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   check('chat: the links in it, each once', chatLinks([...lines, ...lines]).length === 1 && chatLinks(lines)[0].kind === 'gdoc' && CHAT_MAX_LINKS === 6)
   check('chat: what the browser sends is cleaned: text only, capped', cleanLines([{ text: 'a', who: 'B', at: 1 }, { text: '' }, 'junk', { text: 'x'.repeat(5000) }]).length === 2 && cleanLines([{ text: 'x'.repeat(5000) }])[0].text.length === 4000 && cleanLines(null).length === 0)
   const API2 = read('app/api/labs/trybe-studio/route.ts')
-  check('chat: the server keeps the messages, reads each new link, and says why one was not read', /const lines = cleanLines\(chat\?\.messages\)/.test(API2) && /chatLinks\(lines\)\.filter\(\(l\) => !done\.has\(l\.url\)\)/.test(API2) && /readLinkText\(l\.url, who\)/.test(API2) && /error: r\.why/.test(API2) && /has no messages from them yet/.test(API2))
+  check('chat: the server keeps the messages, reads each new link, and says why one was not read', /const lines = given \? cleanLines\(raw\) : \[\]/.test(API2) && /const r = await keepChat\(!!chat, chat\?\.messages\)/.test(API2) && /chatLinks\(lines\)\.filter\(\(l\) => !done\.has\(l\.url\)\)/.test(API2) && /readLinkText\(l\.url, who\)/.test(API2) && /error: r\.why/.test(API2) && /has no messages from them yet/.test(API2))
   const RULES2 = read('components/labs/TrybeStudioRules.tsx')
   // The chat reader is shared with Script writer (components/labs/brand-chat, 2026-12-02).
   const CHATREAD = read('components/labs/brand-chat.ts')
-  check('chat: the button finds the chat on TRYBE through SCOUT and sends the brand’s messages', /onClick=\{\(\) => void readChat\(\)\}/.test(RULES2) && /readBrandChat\(brand\)/.test(RULES2) && /messages: got\.lines/.test(RULES2) && /findBrandChat\(list, brand\)/.test(CHATREAD) && /brandLines\(msgs\)/.test(CHATREAD) && /found none with \$\{brand\.name\}/.test(CHATREAD))
+  check('chat: the button finds the chat on TRYBE through SCOUT and sends the brand’s messages', /onClick=\{\(\) => void readChat\(\)\}/.test(RULES2) && /readBrandChat\(brand\)/.test(RULES2) && /messages: got\.lines/.test(RULES2) && /findBrandChat\(all\.chats, brand\)/.test(CHATREAD) && /brandLines\(msgs\)/.test(CHATREAD) && /found none with \$\{brand\.name\}/.test(CHATREAD))
 }
 
 // Seb, 2026-11-28: "Why is there both buttons? One that says write the scripts and the other one that says next: make."

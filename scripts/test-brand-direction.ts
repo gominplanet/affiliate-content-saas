@@ -59,7 +59,7 @@ const w = directionWords(f, 'Chef Preserve')
 check('after writing: the brief, the document, the messages with the latest day, the link and what you added', w.tone === 'ok' && w.text === 'Written following Chef Preserve\u2019s brief on TRYBE (read Dec 2), the brief document (read Dec 2), their 2 messages in chat (latest Nov 30), 1 link they sent and 1 thing you added.', w.text)
 check('before writing (the phone): what MVP will follow', directionWords(f, 'Chef Preserve', true).text.startsWith('MVP writes them following Chef Preserve\u2019s brief on TRYBE'))
 const none = directionWords(directionFrom(directionParts([])), 'Chef Preserve')
-check('nothing from the brand is said in amber, never silence', none.tone === 'warn' && /had no brief or chat from Chef Preserve/.test(none.text) && /with SCOUT on/.test(none.text))
+check('nothing from the brand is said in amber, never silence', none.tone === 'warn' && /had no brief or chat from Chef Preserve/.test(none.text) && /press Save brand info to memory on TRYBE\u2019s Today page/.test(none.text))
 const chatOnly = directionWords(directionFrom(directionParts([sources[2]])), 'Chef Preserve')
 check('a chat with no brief says MVP has no brief, in amber', chatOnly.tone === 'warn' && /their 2 messages in chat/.test(chatOnly.text) && /MVP has no brief from Chef Preserve/.test(chatOnly.text))
 
@@ -96,7 +96,7 @@ check('Script writer\u2019s page reads the chat through SCOUT before writing, se
 const BATCH = read('app/api/labs/trybe-batch/route.ts')
 check('batch scripts: every round and every rewrite get the brand\u2019s words', (BATCH.match(/withBrand\(writerAsk\(userId, tier\), await brandWords\(db, userId, c\.brandId, c\.brandName \|\| ''\)\)/g) || []).length === 2)
 const PHONE = read('components/labs/TrybePhone.tsx')
-check('the phone says what it will follow (as last read on the computer) and what a script followed', /directionWords\(follows, brand, true\)/.test(PHONE) && /As SCOUT last read them on your computer/.test(PHONE) && /directionWords\(followed, set\.brandName \|\| 'the brand'\)/.test(PHONE) && /onScripts\(p\.scripts, readDirectionFrom\(p\.check\?\.from\)\)/.test(PHONE))
+check('the phone says what it will follow (as last read on the computer) and what a script followed', /directionWords\(follows, brand, true\)/.test(PHONE) && /Saved to memory from your computer/.test(PHONE) && /directionWords\(followed, set\.brandName \|\| 'the brand'\)/.test(PHONE) && /onScripts\(p\.scripts, readDirectionFrom\(p\.check\?\.from\)\)/.test(PHONE))
 const VB = read('components/labs/TrybeStudioScripts.tsx')
 check('the Video Builder shows what its scripts followed', /readDirectionFrom\(\(c as \{ from\?: unknown \} \| null\)\?\.from\)/.test(VB) && /directionWords\(f, brand\.name\)/.test(VB))
 

@@ -163,11 +163,19 @@ export function directionWords(f: DirectionFrom | null, brandName: string, ahead
     : `your chat with them (read ${day(f.chat.readAt)})`)
   if (f.chatLinks) bits.push(`${f.chatLinks} ${f.chatLinks === 1 ? 'link' : 'links'} they sent`)
   if (f.added) bits.push(`${f.added} ${f.added === 1 ? 'thing' : 'things'} you added`)
-  if (!bits.length && ahead) return { tone: 'warn', text: `MVP has no brief or chat from ${who} yet, so the scripts follow its rules only. Open ${who}\u2019s rules in the Video Builder on your computer, with SCOUT on, to read them in.` }
-  if (!bits.length) return { tone: 'warn', text: `MVP had no brief or chat from ${who} when these were written, so they follow its rules only. Open ${who}’s rules in the Video Builder on your computer, with SCOUT on, to read them in.` }
+  if (!bits.length && ahead) return { tone: 'warn', text: `MVP has no brief or chat from ${who} in memory yet, so the scripts follow its rules only. On your computer, press Save brand info to memory on TRYBE\u2019s Today page.` }
+  if (!bits.length) return { tone: 'warn', text: `MVP had no brief or chat from ${who} when these were written, so they follow its rules only. On your computer, press Save brand info to memory on TRYBE\u2019s Today page, then write them again.` }
   const list = bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`
-  const noBrief = !f.brief && !f.briefDoc ? ` MVP has no brief from ${who}: if their TRYBE page has one, open their rules on your computer with SCOUT on.` : ''
+  const noBrief = !f.brief && !f.briefDoc ? ` MVP has no brief from ${who} in memory: if their TRYBE page has one, press Save brand info to memory on your computer.` : ''
   return { tone: noBrief ? 'warn' : 'ok', text: `${ahead ? 'MVP writes them following' : 'Written following'} ${list}.${noBrief}` }
+}
+
+/** Saved brand info newer than the do's and don'ts written from it (and
+ *  those not changed by hand), so they are written again before scripts. Pure. */
+export function rulesStale(v: { builtAt?: string | null; editedAt?: string | null; sources?: Array<{ readAt: string; changedAt?: string; words?: number }> } | null | undefined): boolean {
+  if (!v?.builtAt || v.editedAt) return false
+  const built = Date.parse(v.builtAt)
+  return (v.sources ?? []).some((s) => (s.words ?? 1) > 0 && Date.parse(s.changedAt ?? s.readAt) > built)
 }
 
 /** Script writer's line (lib/trybe-playbook VideoPlan brief, briefFrom,
