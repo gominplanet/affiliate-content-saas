@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { brandsToRemember, memoryLine, memorySummary, readLastSaved, MEMORY_MAX, type MemoryResult } from '../lib/brand-memory'
 import { rulesStale } from '../lib/brand-direction'
+import { safeText, safeJson } from '../lib/studio-rules'
 import type { PhoneBrand } from '../lib/phone-studio'
 
 const failures: string[] = []
@@ -48,9 +49,16 @@ check('rules written before new brand info are written again; hand-edited ones a
   && !rulesStale({ builtAt: built, editedAt: '2026-12-01T11:00:00.000Z', sources: [{ readAt: '2026-12-02T10:00:00.000Z', changedAt: '2026-12-02T10:00:00.000Z', words: 40 }] })
   && !rulesStale({ builtAt: null, sources: [] }) && !rulesStale(null))
 
+// ── WHAT THE DATABASE CAN STORE (Seb, 2026-12-02: NOBL, MAGS Skin and No Crap In It
+// said "Not saved: unsupported Unicode escape sequence") ──
+const smile = '\ud83d\ude00'
+check('a null character is taken out; a whole emoji is kept; half of one is taken out', safeText('Say\u0000 NOBL') === 'Say NOBL' && safeText(`Love it ${smile}`) === `Love it ${smile}` && safeText('cut here \ud83d') === 'cut here ' && safeText('\ude00 start') === ' start' && safeText(`a${smile}\ud83d`) === `a${smile}`)
+check('every string inside a saved row is cleaned, the shape kept', (() => { const v = safeJson({ sources: [{ text: 'a\u0000b', lines: [{ at: 1, who: 'B\u0000', text: 'x\u0000' }] }], n: 3, ok: true, none: null }); return v.sources[0].text === 'ab' && v.sources[0].lines[0].who === 'B' && v.sources[0].lines[0].text === 'x' && v.n === 3 && v.ok === true && v.none === null && JSON.stringify(v).indexOf('\\u0000') < 0 })())
+
 // ── WIRED ──
 const API = read('app/api/labs/trybe-studio/route.ts')
 check('the server keeps the brief, reads a brief document only when its link is new, keeps the chat and its new links', /if \(action === 'remember'\)/.test(API) && /if \(brief\) add\(\{ id: 'trybe_brief', kind: 'trybe_brief'/.test(API) && /if \(briefUrl && !\(keptDoc && keptDoc\.url === briefUrl && keptDoc\.text\)\)/.test(API) && /const r = await keepChat\(!!chat, chat\?\.messages\)\n    const res = await save\(\{\}\)/.test(API))
+check('everything kept for a brand is cleaned before it is saved', /const s = safeJson\(raw\)/.test(API) && /\.upsert\(safeJson\(\{ user_id: g\.userId, brand_id: brandId/.test(API))
 check('the remember step writes no rules (no AI writing per brand)', (() => { const a = API.indexOf("if (action === 'remember')"); const seg = API.slice(a, API.indexOf('\n  }\n', a)); return !/SHEET_SYSTEM|messages\.create/.test(seg) })())
 const CARD = read('components/labs/TrybeBrandMemory.tsx')
 check('the button: brands, then the chats listed once, then each brand’s page and messages through SCOUT, then kept', /Save brand info to memory/.test(CARD) && /action: 'phone_brands'/.test(CARD) && /await listChats\(5\)/.test(CARD) && /\/backend\/api\/creator\/v2\/brands\/\$\{encodeURIComponent\(brand\.id\)\}\/details/.test(CARD) && /readChatMessages\(chat, chats\.me, brand\.name\)/.test(CARD) && /action: 'remember', brandId: brand\.id/.test(CARD))

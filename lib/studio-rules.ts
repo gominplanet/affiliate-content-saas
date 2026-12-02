@@ -95,6 +95,25 @@ export const MAX_HISTORY = 30
 /** Everything given to the reader, at most. */
 export const SHEET_INPUT_MAX = 120_000
 
+/** STORABLE TEXT (Seb, 2026-12-02: three brands said "Not saved: unsupported
+ *  Unicode escape sequence"): the database keeps no null character, and no
+ *  half of an emoji left over when a text was cut, so both are taken out of
+ *  every word MVP keeps. Pure. */
+export function safeText(s: string): string {
+  return String(s ?? '')
+    .replace(/\u0000/g, '')
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, '')
+    .replace(/(^|[^\ud800-\udbff])[\udc00-\udfff]/g, '$1')
+}
+
+/** Every string inside a value made storable (safeText), the shape kept. Pure. */
+export function safeJson<T>(v: T): T {
+  if (typeof v === 'string') return safeText(v) as unknown as T
+  if (Array.isArray(v)) return v.map((x) => safeJson(x)) as unknown as T
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, safeJson(x)])) as T
+  return v
+}
+
 /** A short, stable fingerprint of a text. Pure. */
 export function hashText(s: string): string {
   let h = 0x811c9dc5

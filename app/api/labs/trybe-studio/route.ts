@@ -37,7 +37,7 @@ import type { ModularScripts } from '@/lib/studio-scripts'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
-import { SHEET_SYSTEM, hashText, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
+import { SHEET_SYSTEM, hashText, safeJson, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo } from '@/lib/studio-scripts'
 import { directionParts, directionText, directionFrom } from '@/lib/brand-direction'
@@ -694,12 +694,13 @@ export async function POST(req: Request) {
   let sources: RuleSource[] = row?.sources ?? []
   let history: OldSource[] = row?.history ?? []
   const save = async (patch: Record<string, unknown>) => {
-    const { data, error } = await db.from('trybe_brand_rules').upsert({ user_id: g.userId, brand_id: brandId, brand_name: brandName || null, sources, history, updated_at: now, ...patch }, { onConflict: 'user_id,brand_id' })
+    const { data, error } = await db.from('trybe_brand_rules').upsert(safeJson({ user_id: g.userId, brand_id: brandId, brand_name: brandName || null, sources, history, updated_at: now, ...patch }), { onConflict: 'user_id,brand_id' })
       .select('brand_id, brand_name, sources, history, sheet, questions, built_at, edited_at').single()
     if (error) return NextResponse.json({ error: missing(error.message) ? NEEDS_SQL : error.message }, { status: 500 })
     return NextResponse.json(out(data as RulesRow))
   }
-  const add = (s: Omit<RuleSource, 'hash' | 'readAt'>) => { ({ sources, history } = upsertSource(sources, history, { ...s, readAt: now, hash: hashText(s.text) }, now)) }
+  // Kept as the database can store it (safeText): no null character, no half emoji.
+  const add = (raw: Omit<RuleSource, 'hash' | 'readAt'>) => { const s = safeJson(raw); ({ sources, history } = upsertSource(sources, history, { ...s, readAt: now, hash: hashText(s.text) }, now)) }
 
   if (action === 'source') {
     const kind = body.kind as SourceKind
