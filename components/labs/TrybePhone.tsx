@@ -19,7 +19,9 @@
 // Nothing here talks to SCOUT or TRYBE.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight } from 'lucide-react'
+import { Loader2, Bell, MessageCircle, Clapperboard, Trophy, Monitor, ArrowLeft, Upload, Check, AlertTriangle, ChevronRight, Camera, Download, Mic, Video } from 'lucide-react'
+import VoiceRecorder from '@/components/labs/VoiceRecorder'
+import { downloadHref, downloadName, FILE_END } from '@/lib/storage-url'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadTake } from '@/components/review-editor/upload-take'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
@@ -36,6 +38,27 @@ const soft = { color: 'var(--text-3)' }
 const card = 'rounded-2xl border p-4'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
 const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[16px] font-bold disabled:opacity-60'
+
+/** A clip's length and shape, read by the phone's own player (an upright phone video reads taller than wide). */
+/** "2 hooks, 1 body, 1 ending". */
+function partsWords(hooks: number, bodies: number, endings: number): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
+  return `${n(hooks, 'hook', 'hooks')}, ${n(bodies, 'body', 'bodies')}, ${n(endings, 'ending', 'endings')}`
+}
+
+function clipFacts(file: File): Promise<{ seconds: number | null; width: number | null; height: number | null }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file)
+    const v = document.createElement('video')
+    let done = false
+    const finish = (r: { seconds: number | null; width: number | null; height: number | null }) => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(r) }
+    v.preload = 'metadata'; v.muted = true; v.playsInline = true
+    v.onloadedmetadata = () => finish({ seconds: Number.isFinite(v.duration) ? v.duration : null, width: v.videoWidth || null, height: v.videoHeight || null })
+    v.onerror = () => finish({ seconds: null, width: null, height: null })
+    setTimeout(() => finish({ seconds: null, width: null, height: null }), 8000)
+    v.src = url
+  })
+}
 
 /** "3 hours ago", for what SCOUT last read on the computer. */
 export function agoWords(at: string | null, now = Date.now()): string {
@@ -69,11 +92,11 @@ export default function TrybePhone({ onFull }: { onFull: () => void }) {
           <section className={card} style={cardStyle}>
             <h1 className="text-[22px] font-extrabold leading-tight">TRYBE on your phone</h1>
             <p className="text-[15px] mt-1.5" style={{ color: 'var(--text-2, var(--text))' }}>
-              SCOUT, which reaches your TRYBE, runs in Google Chrome on a computer. Here MVP shows what is waiting, the scripts to film, and takes your recordings.
+              Record your voice, film your takes and B-roll, and see what is waiting. Sending to brands happens on your computer, where SCOUT runs.
             </p>
           </section>
-          <Waiting />
           <Film onOpen={setSet} />
+          <Waiting />
           <Winning />
           <OnComputer onFull={onFull} />
         </>
@@ -157,15 +180,16 @@ function Film({ onOpen }: { onOpen: (s: PhoneSet) => void }) {
       {sets && sets.length === 0 && <p className="text-[15px] mt-2">No video sets yet. Start one in the Video Builder on your computer: pick the brand and the product, and MVP writes the scripts. They show here to film from.</p>}
       {sets && sets.length > 0 && (
         <>
-          <p className="text-[14px] mt-1" style={soft}>Open a set to read its scripts while you film, then send the recording from here.</p>
+          <p className="text-[14px] mt-1" style={soft}>Open a set to record your voice, film your take or film B-roll straight into it.</p>
           <ul className="mt-2 grid gap-2">
             {sets.map((s) => (
               <li key={s.id}>
-                <button onClick={() => onOpen(s)} className="w-full text-left rounded-xl border px-3.5 py-3 flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
+                <button onClick={() => onOpen(s)} className="w-full text-left rounded-xl border px-3.5 py-3 min-h-[64px] flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
+                  <span className="w-10 h-10 shrink-0 rounded-full inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }} aria-hidden>{s.videoType === 'voiceover' ? <Mic size={18} /> : <Video size={18} />}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[16px] font-semibold truncate">{s.brandName || 'A brand'}: {s.product}</span>
                     <span className="block text-[13px]" style={soft}>
-                      {s.videoType === 'voiceover' ? 'Voiceover' : 'Talking to camera'} · {s.scripts ? `${s.scripts.hooks.length} hooks, ${s.scripts.bodies.length} bodies, ${s.scripts.ctas.length} endings` : 'No scripts yet'}
+                      {s.videoType === 'voiceover' ? 'Voiceover' : 'Talking to camera'} · {s.scripts ? partsWords(s.scripts.hooks.length, s.scripts.bodies.length, s.scripts.ctas.length) : 'No scripts yet'}
                     </span>
                   </span>
                   <ChevronRight size={18} style={soft} />
@@ -195,21 +219,22 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
   }, [set.id])
   useEffect(() => { loadWaiting() }, [loadWaiting])
 
-  async function send(list: FileList | null) {
+  /** Sends one recording to be split; true once MVP has its parts (a voice recorded here is then cleared). */
+  async function send(list: FileList | File[] | null): Promise<boolean> {
     const f = list?.[0]
-    if (!f || busy) return
+    if (!f || busy) return false
     setSaid(null)
-    if (voice ? !f.type.startsWith('audio/') && !f.type.startsWith('video/') : !f.type.startsWith('video/')) { setSaid({ tone: 'bad', text: `${f.name} is not ${voice ? 'a sound or video file' : 'a video'}.` }); return }
-    if (f.size > BULK_VIDEO_MAX_BYTES) { setSaid({ tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }); return }
+    if (voice ? !f.type.startsWith('audio/') && !f.type.startsWith('video/') : !f.type.startsWith('video/')) { setSaid({ tone: 'bad', text: `${f.name} is not ${voice ? 'a sound or video file' : 'a video'}.` }); return false }
+    if (f.size > BULK_VIDEO_MAX_BYTES) { setSaid({ tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }); return false }
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { setSaid({ tone: 'bad', text: 'Sign in again, then send the recording.' }); return }
+    if (!user) { setSaid({ tone: 'bad', text: 'Sign in again, then send the recording.' }); return false }
     try {
       setBusy('Uploading your recording')
       const u = await uploadTake(supabase, user.id, f, (sent) => setBusy(`Uploading your recording (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
       setBusy('MVP is listening and finding each hook, body and ending. Usually under a minute.')
       const r = await post('/api/labs/trybe-studio', { action: voice ? 'split_voice' : 'split_video', projectId: set.id, brandId: set.brandId, url: u.url, from: 'phone', name: f.name }, 290_000)
       const d = r.d as { error?: string; words?: string; missing?: string[]; job?: string; parts?: Array<{ label: string; url?: string }> }
-      if (!r.ok || !d.parts) { setSaid({ tone: 'bad', text: d.error || `MVP answered ${r.status}. Send it again.` }); return }
+      if (!r.ok || !d.parts) { setSaid({ tone: 'bad', text: d.error || `MVP answered ${r.status}. Send it again.` }); return false }
       const heard = d.parts.map((p) => p.label)
       const notHeard = d.missing?.length ? ` Not heard: ${d.missing.join(', ')}. Film ${d.missing.length === 1 ? 'it' : 'them'} again and send that recording too.` : ''
       if (d.job) {
@@ -220,82 +245,193 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
           await new Promise((ok) => setTimeout(ok, 5000))
           const st = await post('/api/labs/trybe-studio', { action: 'split_status', projectId: set.id, job: d.job }).catch(() => null)
           const state = st?.d?.state
-          if (state === 'done') { setSaid({ tone: d.missing?.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${notHeard} They are waiting in this set on your computer: open the Video Builder there and press Put them in the columns.` }); loadWaiting(); return }
-          if (state === 'failed') { setSaid({ tone: 'bad', text: `The video was not cut: ${String(st?.d?.error || 'the video server gave no reason')}. Send it again.` }); return }
+          if (state === 'done') { setSaid({ tone: d.missing?.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${notHeard} They are waiting in this set on your computer: open the Video Builder there and press Put them in the columns.` }); loadWaiting(); return true }
+          if (state === 'failed') { setSaid({ tone: 'bad', text: `The video was not cut: ${String(st?.d?.error || 'the video server gave no reason')}. Send it again.` }); return false }
         }
-        return
+        return true
       }
       const cut = d.parts.filter((p) => p.url).length
       setSaid({ tone: d.missing?.length || cut < d.parts.length ? 'warn' : 'ok', text: `Cut: ${heard.join(', ')}.${cut < d.parts.length ? ` ${d.parts.length - cut} could not be cut.` : ''}${notHeard} They are waiting in this set on your computer: open the Video Builder there and press Put them in the columns.` })
       loadWaiting()
+      return true
     } catch (e) {
       setSaid({ tone: 'bad', text: e instanceof Error ? e.message : 'The recording was not sent. Send it again.' })
+      return false
     } finally { setBusy(null) }
   }
 
+  // B-ROLL FILMED HERE (Seb, 2026-12-02: "shoot broll with their phone and
+  // record right away to the project on mvp"): each clip uploaded to this
+  // set and kept for the computer's B-roll column (action phone_broll),
+  // vertical only, as every Video Builder clip.
+  const [rollBusy, setRollBusy] = useState<string | null>(null)
+  const [rollSaid, setRollSaid] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
+  async function sendBroll(list: FileList | null) {
+    const files = Array.from(list ?? []).slice(0, 20)
+    if (!files.length || rollBusy) return
+    setRollSaid(null)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setRollSaid({ tone: 'bad', text: 'Sign in again, then add the B-roll.' }); return }
+    const bad: string[] = []
+    const clips: Array<{ url: string; name: string; seconds: number | null; bytes: number; width: number | null; height: number | null }> = []
+    try {
+      for (const [i, f] of files.entries()) {
+        const of = files.length > 1 ? ` ${i + 1} of ${files.length}` : ''
+        if (!f.type.startsWith('video/') && !/\.(mov|mp4|m4v)$/i.test(f.name)) { bad.push(`${f.name}: not a video.`); continue }
+        if (f.size > BULK_VIDEO_MAX_BYTES) { bad.push(`${f.name}: ${tooBigWords(f.size)}`); continue }
+        const facts = await clipFacts(f)
+        if (facts.width && facts.height && facts.width > facts.height) { bad.push(`${f.name}: filmed sideways. Hold the phone upright and film it again.`); continue }
+        setRollBusy(`Uploading B-roll${of}`)
+        const u = await uploadTake(supabase, user.id, f, (sent) => setRollBusy(`Uploading B-roll${of} (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
+        clips.push({ url: u.url, name: f.name, seconds: facts.seconds, bytes: f.size, width: facts.width, height: facts.height })
+      }
+      if (!clips.length) { setRollSaid({ tone: 'bad', text: bad.join(' ') || 'No clip was added.' }); return }
+      setRollBusy('Saving to this set')
+      const r = await post('/api/labs/trybe-studio', { action: 'phone_broll', projectId: set.id, clips }, 30_000)
+      if (!r.ok) { setRollSaid({ tone: 'bad', text: String((r.d as { error?: string }).error || `MVP answered ${r.status}. Add it again.`) }); return }
+      setRollSaid({ tone: bad.length ? 'warn' : 'ok', text: `${clips.length} B-roll clip${clips.length === 1 ? '' : 's'} saved to this set. On your computer, open the Video Builder and press Put them in the columns.${bad.length ? ` Left out: ${bad.join(' ')}` : ''}` })
+      loadWaiting()
+    } catch (e) {
+      setRollSaid({ tone: 'bad', text: `${e instanceof Error ? e.message : 'The B-roll was not saved.'}${clips.length ? ` ${clips.length} clip${clips.length === 1 ? ' was' : 's were'} uploaded but not saved to the set: add ${clips.length === 1 ? 'it' : 'them'} again.` : ''}` })
+    } finally { setRollBusy(null) }
+  }
+
   const waitingNow = (waiting ?? []).filter((t) => t.state !== 'failed')
+  const rollTakes = waitingNow.filter((t) => t.parts.length > 0 && t.parts.every((p) => p.kind === 'broll'))
+  const voiceTakes = waitingNow.filter((t) => !rollTakes.includes(t))
+  const rollCount = rollTakes.reduce((n, t) => n + t.parts.filter((p) => p.url).length, 0)
+  const voiceParts = voiceTakes.filter((t) => t.state === 'done').flatMap((t) => t.parts.filter((p) => p.url).map((p) => p.label))
+  const shots = s?.broll ?? []
+  const lines = s ? [
+    ...s.hooks.map((h) => ({ id: h.id, kind: 'Hook', say: h.say })),
+    ...s.bodies.map((b) => ({ id: b.id, kind: 'Body', say: b.lines.map((l) => l.say).join(' ') })),
+    ...s.ctas.map((c) => ({ id: c.id, kind: 'Ending', say: c.say })),
+  ] : []
+  const chip = (done: boolean, text: string) => (
+    <span className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={done ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT } : { background: 'var(--surface-2, rgba(0,0,0,.05))', color: 'var(--text-3)' }}>
+      {done && <Check size={13} />} {text}
+    </span>
+  )
+  const step = (n: number, title: string, status: React.ReactNode) => (
+    <div className="flex items-center gap-3">
+      <span className="w-8 h-8 shrink-0 rounded-full inline-flex items-center justify-center text-[15px] font-extrabold" style={{ background: ACCENT, color: '#fff' }} aria-hidden>{n}</span>
+      <h2 className="text-[19px] font-extrabold leading-tight flex-1 min-w-0">{title}</h2>
+      {status}
+    </div>
+  )
+  const note = (x: { tone: 'ok' | 'warn' | 'bad'; text: string } | null) => x && (
+    <p className="text-[14px] mt-3 flex items-start gap-1.5 rounded-xl px-3 py-2.5" style={{ color: x.tone === 'bad' ? RED : x.tone === 'warn' ? AMBER : 'var(--text)', background: x.tone === 'ok' ? 'rgb(var(--brand-rgb) / 0.07)' : 'transparent', border: x.tone === 'ok' ? 'none' : '1px solid currentColor' }}>
+      {x.tone === 'ok' ? <Check size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />} <span>{x.text}</span>
+    </p>
+  )
+  const working = (text: string | null) => text && <p className="text-[14px] mt-3 flex items-start gap-1.5" style={soft}><Loader2 size={15} className="animate-spin mt-0.5 shrink-0" /> <span>{text}</span></p>
+  const pill = 'inline-flex items-center gap-1.5 rounded-full border px-3.5 min-h-[42px] text-[14px] font-semibold'
+
   return (
     <>
-      <button onClick={onBack} className="inline-flex items-center gap-1.5 text-[15px] font-semibold py-1" style={{ color: ACCENT }}><ArrowLeft size={16} /> All sets</button>
-      <section className={card} style={cardStyle}>
-        <h1 className="text-[21px] font-extrabold leading-tight">{set.brandName || 'A brand'}: {set.product}</h1>
-        <p className="text-[14px] mt-1" style={soft}>{voice ? 'Voiceover: record your voice reading the lines, then film the B-roll shots.' : 'Talking to camera, vertical. Say every hook, body and ending in one take, or in a few.'}</p>
-      </section>
+      {/* THE SET ON A PHONE (Seb, 2026-12-02: "make it look better and easy to use on a phone browser"):
+          three steps, each with one big button, the lines to read right above the record button. */}
+      <div className="flex items-center gap-2">
+        <button onClick={onBack} aria-label="All sets" className="w-11 h-11 -ml-2 shrink-0 inline-flex items-center justify-center rounded-full" style={{ color: ACCENT }}><ArrowLeft size={22} /></button>
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-extrabold leading-tight truncate">{set.brandName || 'A brand'}: {set.product}</h1>
+          <p className="text-[13.5px]" style={soft}>{voice ? 'Voiceover video' : 'Talking to camera, vertical'}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5" aria-label="Progress">
+        {chip(voiceParts.length > 0, voice ? (voiceParts.length ? 'Voice recorded' : 'Voice') : (voiceParts.length ? 'Take sent' : 'Take'))}
+        {chip(rollCount > 0, rollCount ? `${rollCount} B-roll clip${rollCount === 1 ? '' : 's'}` : 'B-roll')}
+        {chip(false, 'Then make it on your computer')}
+      </div>
 
-      <section className={card} style={cardStyle} aria-label="Send your recording">
-        <h2 className="text-[18px] font-bold">Send your recording</h2>
-        <p className="text-[15px] mt-1">{voice ? 'One recording with every line.' : 'One vertical video with every line.'} Read the scripts below, change them, or say it your way: MVP finds each part.</p>
-        <label className={`${bigBtn} mt-3 cursor-pointer`} style={{ background: ACCENT, color: '#fff', opacity: busy ? 0.6 : 1 }}>
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />} {voice ? 'Send a recording' : 'Send a video'}
+      <section className={card} style={cardStyle} aria-label={voice ? 'Record your voice' : 'Film your take'}>
+        {step(1, voice ? 'Record your voice' : 'Film your take', voiceParts.length ? chip(true, voiceParts.join(' ')) : null)}
+        {lines.length > 0 ? (
+          <details open className="mt-3 rounded-xl" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The lines to read ({lines.length})</summary>
+            <ol className="px-3.5 pb-3.5 grid gap-3">
+              {lines.map((l) => (
+                <li key={l.id}>
+                  <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
+                  <p className="text-[18px] leading-snug">{l.say}</p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : <p className="text-[15px] mt-2">{voice ? 'No scripts yet: say every hook, body and ending your way. MVP finds each part.' : 'No scripts yet: say every hook, body and ending your way, upright. MVP finds each part.'}</p>}
+        <p className="text-[14px] mt-3" style={soft}>{voice ? 'Read them all in one go. Say a line again if you slip: MVP keeps the last good take.' : 'Say them all in one take or a few. Say a line again if you slip: MVP keeps the last good take.'}</p>
+        <div className="mt-3">
+          {/* RECORD IT HERE (Seb, 2026-12-02): the phone's microphone, straight into this set. */}
+          {voice ? <VoiceRecorder big label="Record your voice" disabled={!!busy} onUse={(f) => send([f])} />
+            : (
+              <label className={`${bigBtn} cursor-pointer`} style={{ background: ACCENT, color: '#fff', opacity: busy ? 0.6 : 1 }}>
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />} Film yourself
+                <input type="file" accept="video/*" capture="user" className="hidden" disabled={!!busy} onChange={(e) => { void send(e.target.files); e.target.value = '' }} />
+              </label>
+            )}
+        </div>
+        <label className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: busy ? 0.6 : 1 }}>
+          <Upload size={16} /> {voice ? 'Or send a recording you already made' : 'Or send a video you already made'}
           <input type="file" accept={voice ? 'audio/*,video/*' : 'video/*'} className="hidden" disabled={!!busy} onChange={(e) => { void send(e.target.files); e.target.value = '' }} />
         </label>
-        {busy && <p className="text-[14px] mt-2 inline-flex items-start gap-1.5" style={soft}><Loader2 size={14} className="animate-spin mt-0.5 shrink-0" /> {busy}</p>}
-        {said && <p className="text-[14px] mt-2 inline-flex items-start gap-1.5" style={{ color: said.tone === 'bad' ? RED : said.tone === 'warn' ? AMBER : 'var(--text)' }}>{said.tone === 'ok' ? <Check size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} {said.text}</p>}
-        {waitingNow.length > 0 && (
-          <div className="mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
-            <p className="text-[14px] font-semibold">Waiting on your computer</p>
-            <ul className="mt-1 grid gap-1">
-              {waitingNow.map((t) => <li key={t.id} className="text-[13.5px]" style={soft}>{t.name}: {t.state === 'cutting' ? 'still being cut' : `${t.parts.filter((p) => p.url).length} parts`} · {agoWords(t.at)}</li>)}
-            </ul>
-          </div>
-        )}
+        {working(busy)}
+        {note(said)}
       </section>
 
-      {!s && <section className={card} style={cardStyle}><p className="text-[15px]">No scripts in this set yet. Write them in the Video Builder on your computer; they show here to film from.</p></section>}
-      {s && (
-        <>
-          <ScriptBlock title="Hooks" items={s.hooks.map((h) => ({ id: h.id, say: h.say, note: h.show || h.onScreen }))} />
-          <ScriptBlock title="Bodies" items={s.bodies.map((b) => ({ id: b.id, say: b.lines.map((l) => l.say).join(' '), note: b.angle }))} />
-          <ScriptBlock title="Endings" items={s.ctas.map((c) => ({ id: c.id, say: c.say, note: c.show || c.onScreen }))} />
-          {s.broll.length > 0 && (
-            <section className={card} style={cardStyle}>
-              <h2 className="text-[18px] font-bold">B-roll to film</h2>
-              <ul className="mt-2 grid gap-2">
-                {s.broll.map((b, i) => <li key={i} className="text-[15px]"><b>{b.shot}</b>{b.shows ? <span style={soft}>: {b.shows}</span> : null}</li>)}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-    </>
-  )
-}
+      <section className={card} style={cardStyle} aria-label="Film B-roll">
+        {step(2, 'Film B-roll', rollCount ? chip(true, `${rollCount} saved`) : null)}
+        {shots.length > 0 && (
+          <ul className="mt-3 grid gap-2">
+            {shots.map((b, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-[15px]">
+                <Camera size={16} className="mt-1 shrink-0" style={{ color: ACCENT }} />
+                <span><b>{b.shot}</b>{b.shows ? <span style={soft}>: {b.shows}</span> : null}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[14px] mt-3" style={soft}>Hold the phone upright. Each shot goes straight into this set.</p>
+        <label className={`${bigBtn} mt-3 cursor-pointer`} style={{ background: ACCENT, color: '#fff', opacity: rollBusy ? 0.6 : 1 }}>
+          {rollBusy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />} Film a shot
+          <input type="file" accept="video/*" capture="environment" className="hidden" disabled={!!rollBusy} onChange={(e) => { void sendBroll(e.target.files); e.target.value = '' }} />
+        </label>
+        <label className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: rollBusy ? 0.6 : 1 }}>
+          <Upload size={16} /> Or add clips from your videos
+          <input type="file" accept="video/*" multiple className="hidden" disabled={!!rollBusy} onChange={(e) => { void sendBroll(e.target.files); e.target.value = '' }} />
+        </label>
+        {working(rollBusy)}
+        {note(rollSaid)}
+      </section>
 
-function ScriptBlock({ title, items }: { title: string; items: Array<{ id: string; say: string; note: string }> }) {
-  if (!items.length) return null
-  return (
-    <section className={card} style={cardStyle}>
-      <h2 className="text-[18px] font-bold">{title}</h2>
-      <ol className="mt-2 grid gap-3">
-        {items.map((x) => (
-          <li key={x.id}>
-            <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: ACCENT }}>{x.id}</p>
-            <p className="text-[18px] leading-snug">{x.say}</p>
-            {x.note && <p className="text-[13.5px] mt-0.5" style={soft}>{x.note}</p>}
-          </li>
-        ))}
-      </ol>
-    </section>
+      <section className={card} style={cardStyle} aria-label="Saved in this set">
+        {step(3, 'Saved in this set', null)}
+        {waitingNow.length === 0 ? <p className="text-[15px] mt-2" style={soft}>Nothing yet. What you record and film shows here, ready to download.</p> : (
+          <ul className="mt-3 grid gap-3">
+            {waitingNow.map((t) => {
+              const roll = rollTakes.includes(t)
+              const got = t.parts.filter((p) => p.url)
+              return (
+                <li key={t.id} className="rounded-xl border px-3.5 py-3" style={{ borderColor: 'var(--border)' }}>
+                  <p className="text-[15px] font-semibold inline-flex items-center gap-1.5">{roll ? <Camera size={15} style={{ color: ACCENT }} /> : <Mic size={15} style={{ color: ACCENT }} />} {t.name}</p>
+                  <p className="text-[13px]" style={soft}>{t.state === 'cutting' ? 'Still being cut' : roll ? `${got.length} B-roll clip${got.length === 1 ? '' : 's'}` : `${got.length} part${got.length === 1 ? '' : 's'}: ${got.map((p) => p.label).join(', ')}`} · {agoWords(t.at)}</p>
+                  {/* KEEP A COPY (Seb, 2026-12-02): each part, saved to this phone. */}
+                  {t.state !== 'cutting' && got.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2.5">
+                      {got.map((p) => <a key={p.label} href={downloadHref(p.url!, downloadName(`${t.name.replace(FILE_END, '')} ${p.label}`, p.url!))} className={pill} style={{ borderColor: 'var(--border)', color: ACCENT }} aria-label={`Download ${p.label}`}><Download size={15} /> {p.label}</a>)}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <p className="text-[13.5px] mt-3" style={soft}>Download keeps a copy on this phone: a clip filmed from the browser is not always saved to your camera roll.</p>
+        <div className="mt-3 rounded-xl px-3.5 py-3 flex items-start gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
+          <Monitor size={18} className="mt-0.5 shrink-0" style={{ color: ACCENT }} />
+          <p className="text-[14.5px]"><b>Then, on your computer:</b> open the Video Builder for this set and press <b>Put them in the columns</b>. MVP makes the videos from there.</p>
+        </div>
+      </section>
+    </>
   )
 }
 

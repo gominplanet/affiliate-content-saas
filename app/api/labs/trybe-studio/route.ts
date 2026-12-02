@@ -230,6 +230,34 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
       parts: job.parts.map((p) => ({ label: p.label, kind: p.kind, url: p.url, seconds: p.seconds, bytes: p.bytes, words: p.words })),
     })) })
   }
+  // B-ROLL FILMED ON THE PHONE (Seb, 2026-12-02: "what about if they wanted
+  // to shoot broll with their phone and record right away to the project on
+  // mvp?"): each clip, already uploaded to the creator's folder, kept for this
+  // set as a phone take of B-roll, offered on the computer until used, like a
+  // recording sent from the phone. Vertical only, as every Video Builder clip.
+  if (action === 'phone_broll') {
+    const raw = (Array.isArray(body.clips) ? body.clips : []).slice(0, 20) as Array<Record<string, unknown>>
+    const clips: Array<{ url: string; name: string; seconds: number | null; bytes: number }> = []
+    for (const c of raw) {
+      const url = typeof c.url === 'string' ? c.url : ''
+      const own = ownPath(url, g.userId)
+      if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'A clip is not one of your uploads. Film it again.' }, { status: 400 })
+      const w = Number(c.width), h = Number(c.height)
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 && w > h) return NextResponse.json({ error: 'A clip was filmed sideways. The Video Builder takes vertical 9:16 video only: hold the phone upright and film it again.' }, { status: 400 })
+      const secs = Number(c.seconds)
+      clips.push({ url, name: typeof c.name === 'string' ? c.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120) : 'B-roll', seconds: Number.isFinite(secs) && secs > 0 ? Math.round(secs * 10) / 10 : null, bytes: Math.max(0, Number(c.bytes) || 0) })
+    }
+    if (!clips.length) return NextResponse.json({ error: 'No clip to keep.' }, { status: 400 })
+    const jobId = crypto.randomUUID()
+    const kept: CutJob = {
+      userId: g.userId, projectId: project.id, state: 'done', at: now, own: '', missing: [], words: '', phone: true,
+      name: clips.length === 1 ? `B-roll: ${clips[0].name}` : `${clips.length} B-roll clips`,
+      parts: clips.map((c, i) => ({ label: `R${i + 1}`, kind: 'broll' as const, heard: '', start: 0, end: c.seconds ?? 0, url: c.url, ...(c.seconds != null ? { seconds: c.seconds } : {}), bytes: c.bytes })),
+    }
+    const keep = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: kept, updated_at: now })
+    if (keep.error) return NextResponse.json({ error: `Your B-roll was uploaded but could not be kept for your computer: ${keep.error.message}. Send it again.` }, { status: 500 })
+    return NextResponse.json({ ok: true, take: jobId, clips: clips.length })
+  }
   if (action === 'take_used') {
     const jobId = typeof body.take === 'string' && /^[0-9a-f-]{36}$/i.test(body.take) ? body.take : ''
     if (!jobId) return NextResponse.json({ error: 'Which recording?' }, { status: 400 })
@@ -546,7 +574,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: ((data || []) as ProjectRow[]).map((r) => ({ ...projectOut(r), brandName: r.brand_name })) })
   }
 
-  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'video_type') return projectAction(action, body, g, db)
+  if (action === 'project' || action === 'scripts' || action === 'options' || action === 'split_voice' || action === 'split_video' || action === 'split_status' || action === 'sheet_read' || action === 'mix_plan' || action === 'line_table' || action === 'clip_intake' || action === 'catalog_remove' || action === 'catalog_check' || action === 'decide' || action === 'reject' || action === 'music_looks' || action === 'takes' || action === 'take_used' || action === 'phone_broll' || action === 'video_type') return projectAction(action, body, g, db)
 
   // A PDF or picture goes straight to storage (it can be bigger than a request
   // to MVP may carry); the server reads it from there and deletes it.

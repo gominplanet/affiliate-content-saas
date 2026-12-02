@@ -314,7 +314,8 @@ export interface CutJob {
   /** The one recording in the creator's folder, deleted once cut. */
   own: string
   /** words: the part's own words on its own clock (lib/heard-words), so its clip is not written down again. */
-  parts: Array<{ label: string; kind: SplitKind; heard: string; start: number; end: number; words?: HeardWord[]; url?: string; seconds?: number; bytes?: number }>
+  /** kind 'broll': a B-roll clip filmed on the phone (Seb, 2026-12-02), kept as it is, never cut. */
+  parts: Array<{ label: string; kind: SplitKind | 'broll'; heard: string; start: number; end: number; words?: HeardWord[]; url?: string; seconds?: number; bytes?: number }>
   missing: string[]; words: string; error?: string
   /** Sent from a phone (Seb, 2026-12-01: TRYBE on a phone is a companion):
    *  its parts wait for the computer's mixer until used. */

@@ -23,8 +23,10 @@
 // (lib/studio-render, ingest-service voiceoverShots).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import VoiceRecorder from '@/components/labs/VoiceRecorder'
+import { downloadHref, downloadName } from '@/lib/storage-url'
 import { toast } from 'sonner'
-import { Loader2, Plus, X, AlertTriangle, Wand2, Film, Mic, Check } from 'lucide-react'
+import { Loader2, Plus, X, AlertTriangle, Wand2, Film, Mic, Check, Download } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { readVideoFacts } from '@/lib/video-file-facts'
 import { BULK_VIDEO_MAX_BYTES, tooBigWords } from '@/lib/clip-source-limits'
@@ -134,13 +136,17 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string) {
     const add: Record<Part, Clip[]> = { hook: [], body: [], cta: [], broll: [] }
     for (const p of parts) {
-      if ((p.kind !== 'hook' && p.kind !== 'body' && p.kind !== 'cta') || !p.url) continue
+      // B-roll filmed on the phone (Seb, 2026-12-02) goes in the B-roll column as it is.
+      if ((p.kind !== 'hook' && p.kind !== 'body' && p.kind !== 'cta' && p.kind !== 'broll') || !p.url) continue
       const name = `${p.label} from ${from}`.slice(0, 120)
       add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
     }
     // In the scripts' order (H1, H2, H3), so each column reads like the sheet.
     const byLine = (xs: Clip[]) => (xs.every((x) => x.label) ? [...xs].sort((a, b) => Number(a.label!.slice(1)) - Number(b.label!.slice(1))) : xs)
-    setClips((c) => ({ hook: byLine([...c.hook, ...add.hook]), body: byLine([...c.body, ...add.body]), cta: byLine([...c.cta, ...add.cta]), broll: c.broll }))
+    setClips((c) => {
+      const have = new Set(c.broll.map((x) => x.key))
+      return { hook: byLine([...c.hook, ...add.hook]), body: byLine([...c.body, ...add.body]), cta: byLine([...c.cta, ...add.cta]), broll: [...c.broll, ...add.broll.filter((x) => !have.has(x.key))] }
+    })
   }
 
   // YOUR OWN TAKES, AS MANY AS YOU FILMED (Seb, 2026-12-01: "just upload
@@ -150,11 +156,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   // and CTAs by what is said (lib/voice-split: scripts, else part names said
   // aloud, else meaning, else shape), one after another, each said on its own.
   type Said = { tone: 'ok' | 'warn' | 'bad'; text: string }
-  async function splitOne(list: FileList | null) {
+  async function splitOne(list: FileList | File[] | null): Promise<boolean> {
     const files = Array.from(list ?? [])
-    if (!files.length || splitting) return
+    if (!files.length || splitting) return false
     setSplitSaid(null)
-    if (!projectId) { setSplitSaid({ tone: 'bad', text: 'Pick the product first, so the parts belong to this set.' }); return }
+    if (!projectId) { setSplitSaid({ tone: 'bad', text: 'Pick the product first, so the parts belong to this set.' }); return false }
     const said: Said[] = []
     try {
       for (let i = 0; i < files.length && !gone.current; i++) {
@@ -166,6 +172,21 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         setSplitSaid({ tone, text: said.map((x) => x.text).join('\n') })
       }
     } finally { setSplitting(null) }
+    return said.length > 0 && !said.some((x) => x.tone === 'bad')
+  }
+
+  /** A file only in this browser (a voice recorded here), saved to the computer. */
+  function saveLocal(f: File) {
+    const url = URL.createObjectURL(f)
+    const a = document.createElement('a')
+    a.href = url; a.download = f.name
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  }
+  /** A voice recorded in MVP, straight into its column (lib/voice-record): its length is known from the recording. */
+  function addRecorded(part: Part, f: File, seconds: number): boolean {
+    setClips((c) => ({ ...c, [part]: [...c[part], { key: `${part}:rec:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: Math.round(seconds * 10) / 10 }] }))
+    return true
   }
 
   async function splitFile(f: File, tag: string): Promise<Said> {
@@ -331,14 +352,15 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     <div className="space-y-3">
       {phoneErr && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> MVP could not check for recordings sent from your phone: {phoneErr}</p>}
       {(phoneTakes ?? []).map((t) => {
-        const cut = t.parts.filter((p) => p.url && (p.kind === 'hook' || p.kind === 'body' || p.kind === 'cta'))
+        const cut = t.parts.filter((p) => p.url && (p.kind === 'hook' || p.kind === 'body' || p.kind === 'cta' || p.kind === 'broll'))
+        const brollOnly = cut.length > 0 && cut.every((p) => p.kind === 'broll')
         return (
           <div key={t.id} className="rounded-2xl border-2 p-3 flex flex-wrap items-center gap-3" style={{ borderColor: ACCENT, background: 'rgb(var(--brand-rgb) / 0.05)' }}>
             <div className="flex-1 min-w-[16rem]">
               <p className="text-[14px] font-bold">From your phone: {t.name}</p>
               <p className="text-[12.5px]" style={soft}>
                 Sent {new Date(t.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.{' '}
-                {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
+                {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : brollOnly ? `${cut.length} B-roll clip${cut.length === 1 ? '' : 's'} filmed on your phone, ready for the B-roll column.` : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
                 {t.state !== 'cutting' && t.missing.length ? ` Not heard: ${t.missing.join(', ')}.` : ''}
               </p>
             </div>
@@ -358,6 +380,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {!hasScripts ? (voiceover ? 'Add recordings' : 'Add takes') : voiceover ? 'Add one recording' : 'Add one video'}
           <input type="file" multiple accept={voiceover ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
         </label>
+        {/* RECORD IT HERE (Seb, 2026-12-02): the voice from this computer's microphone, then split like an added file. */}
+        {voiceover && <VoiceRecorder label="Record here" disabled={!!splitting || !!running} onUse={(f) => splitOne([f])} hint="Or record it here: read every hook, body and ending in one go, and MVP puts each part in its column." />}
         {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
         {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
       </div>
@@ -376,7 +400,10 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
                   <span className="font-semibold tabular-nums" style={{ color: ACCENT }}>{p.id === 'broll' ? '' : `${p.short}${i + 1}`}</span>
                   <span className="truncate flex-1" title={c.name}>{c.name}</span>
                   {c.seconds != null && <span className="tabular-nums" style={soft}>{Math.round(c.seconds)}s</span>}
-                  {c.up && <a href={c.up.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>{voiceover ? 'Listen' : 'Watch'}</a>}
+                  {c.up && <a href={c.up.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>{voiceover && p.id !== 'broll' ? 'Listen' : 'Watch'}</a>}
+                  {/* KEEP A COPY (Seb, 2026-12-02): a part in MVP, or a voice recorded here, saved to this computer. */}
+                  {c.up ? <a href={downloadHref(c.up.url, downloadName(c.name, c.up.url))} className="font-semibold" style={{ color: ACCENT }} aria-label={`Download ${c.name}`}><Download size={12} /></a>
+                    : c.file && c.key.includes(':rec:') ? <button type="button" onClick={() => saveLocal(c.file!)} className="font-semibold" style={{ color: ACCENT }} aria-label={`Download ${c.name}`}><Download size={12} /></button> : null}
                   <button onClick={() => setClips((x) => ({ ...x, [p.id]: x[p.id].filter((y) => y.key !== c.key) }))} disabled={!!running} aria-label={`Remove ${c.name}`} style={soft}><X size={12} /></button>
                 </li>
               ))}
@@ -385,6 +412,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
               {reading === p.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add {p.title.toLowerCase()}
               <input type="file" accept={voiceover && p.id !== 'broll' ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} multiple className="hidden" disabled={!!running || !!reading} onChange={(e) => { void pick(p.id, e.target.files); e.target.value = '' }} />
             </label>
+            {voiceover && p.id !== 'broll' && <VoiceRecorder label={`Record a ${p.id === 'hook' ? 'hook' : p.id === 'body' ? 'body' : 'CTA'}`} disabled={!!running} onUse={async (f, secs) => addRecorded(p.id, f, secs)} />}
+            {p.id === 'broll' && <p className="text-[11.5px]" style={soft}>On your phone? Open TRYBE there and film B-roll straight into this set.</p>}
           </div>
         ))}
       </div>
