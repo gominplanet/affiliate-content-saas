@@ -25,7 +25,7 @@ import { X, Settings2, Check, RotateCcw, Loader2, AlertTriangle, Minus, Plus, Pl
 import {
   type PromptPart, type PromptKind, type PromptSettings, type TextSize,
   PROMPT_DEFAULTS, SETTINGS_KEY, readPromptSettings, clampWpm, WPM_MIN, WPM_MAX, WPM_STEP, TEXT_PX,
-  scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, KIND_WORDS,
+  scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, onItsSide, takeSideways, KIND_WORDS,
 } from '@/lib/teleprompter'
 import { pickMime, pickVideoMime, micWords, camWords, levelOf, hearsNothing, HEARD_LEVEL, clockWords, MAX_RECORD_SECONDS } from '@/lib/voice-record'
 import { audioFile, videoFile } from '@/components/labs/record-files'
@@ -175,9 +175,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     void analyser.current?.ctx.close().catch(() => null)
     analyser.current = null
   }
+  // HELD UPRIGHT? Read from how the phone is turned, never from the camera's
+  // picture size (iPhone Safari reports a front camera as wide while the
+  // phone is upright). Each take's real shape is checked once it is recorded.
   const checkShape = () => {
-    const v = live.current
-    if (camera && v && v.videoWidth && v.videoHeight) setSideways(v.videoWidth > v.videoHeight)
+    if (camera) setSideways(onItsSide(window.innerWidth, window.innerHeight, typeof screen !== 'undefined' ? screen.orientation?.type : null))
   }
   async function open(face = facing, mic = micId) {
     setErr(null); setPhase('starting')
@@ -200,6 +202,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         analyser.current = { ctx, an, buf: new Uint8Array(an.fftSize) }
       } catch { analyser.current = null }
       navigator.mediaDevices.enumerateDevices().then((all) => setMics(all.filter((d) => d.kind === 'audioinput' && d.deviceId))).catch(() => null)
+      checkShape()
       // The screen kept awake while the studio is open (a sleeping phone stops the camera).
       try { lock.current = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null } catch { lock.current = null }
       setPhase('ready')
@@ -224,9 +227,10 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   // The phone turned: is the picture still upright?
   useEffect(() => {
     if (!camera) return
-    const on = () => window.setTimeout(checkShape, 400)
+    const on = () => window.setTimeout(checkShape, 300)
     window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    window.addEventListener('orientationchange', on)
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on) }
   }, [camera]) // eslint-disable-line react-hooks/exhaustive-deps
   // The light, every second and a half while the camera is on.
   useEffect(() => {
@@ -244,7 +248,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   // ── RECORDING ──
   function start() {
     if (!stream.current) return
-    if (camera && sideways) { setErr('Hold the phone upright. The camera is giving MVP a sideways picture, and the Video Builder takes upright 9:16 video only.'); return }
+    if (camera && sideways) { setErr('Turn the phone upright first: the Video Builder takes upright 9:16 video only.'); return }
     if (oneByOne && !part) return
     setErr(null); setRehearsing(false); setPaused(false); offset.current = 0
     if (!settings.countdown) { begin(); return }
@@ -448,7 +452,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   )
 
   const warnings = [
-    sideways && camera && 'Hold the phone upright: the Video Builder takes upright video only.',
+    sideways && camera && 'The phone is on its side. Turn it upright: the Video Builder takes upright video only.',
     dark && camera && 'Too dark: face a window or turn on a light.',
     recording && quiet && 'MVP hears nothing: check the microphone is on and not muted.',
   ].filter(Boolean) as string[]
@@ -477,27 +481,30 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   )
 
   const speed = (
-    <div className="inline-flex items-center gap-1 rounded-full p-1" style={glass}>
-      <button type="button" onClick={() => set({ wpm: settings.wpm - WPM_STEP })} className="w-9 h-9 rounded-full inline-flex items-center justify-center" aria-label="Slower"><Minus size={17} /></button>
-      <span className="text-[12.5px] font-bold tabular-nums w-[52px] text-center leading-tight">{settings.wpm}<span className="block text-[10px] font-semibold opacity-70">words/min</span></span>
-      <button type="button" onClick={() => set({ wpm: settings.wpm + WPM_STEP })} className="w-9 h-9 rounded-full inline-flex items-center justify-center" aria-label="Faster"><Plus size={17} /></button>
+    <div className="inline-flex shrink-0 items-center rounded-full p-1" style={glass}>
+      <button type="button" onClick={() => set({ wpm: settings.wpm - WPM_STEP })} className="w-8 h-9 rounded-full inline-flex items-center justify-center" aria-label="Slower"><Minus size={16} /></button>
+      <span className="text-[12.5px] font-bold tabular-nums w-[46px] text-center leading-tight">{settings.wpm}<span className="block text-[9.5px] font-semibold opacity-70">words/min</span></span>
+      <button type="button" onClick={() => set({ wpm: settings.wpm + WPM_STEP })} className="w-8 h-9 rounded-full inline-flex items-center justify-center" aria-label="Faster"><Plus size={16} /></button>
     </div>
   )
 
+  // THE TAKE'S REAL SHAPE, as players show it (never the live picture's).
+  const wide = !!take && camera && takeSideways(take.width, take.height)
   const review = take && (phase === 'review') && (
     <div className="rounded-2xl p-3.5 grid gap-2.5" style={{ background: 'rgba(11,18,18,.92)', border: '1px solid rgba(255,255,255,.12)' }}>
       <p className="text-[14px] font-bold">{take.title ?? 'Every part'} · {clockWords(take.seconds)}</p>
+      {wide && <p className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(180,83,9,.85)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> This take came out sideways ({take.width} by {take.height}). The Video Builder takes upright video only, so it cannot be used. Hold the phone upright and take it again.</p>}
       {camera
         ? <video src={take.url} controls playsInline className="w-full max-h-[38vh] rounded-xl bg-black" />
         : <audio src={take.url} controls className="w-full" />}
       {take.label ? (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={retake} className="rounded-xl min-h-[50px] text-[16px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={17} /> Take again</button>
-          <button type="button" onClick={keepTake} className="rounded-xl min-h-[50px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
+          <button type="button" onClick={keepTake} disabled={wide} className="rounded-xl min-h-[50px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
         </div>
       ) : (
         <>
-          <button type="button" onClick={handAll} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5" style={{ background: TEAL, color: INK }}><Send size={18} /> Send to MVP</button>
+          <button type="button" onClick={handAll} disabled={wide} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Send size={18} /> Send to MVP</button>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={retake} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={16} /> Record again</button>
             <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>
@@ -509,7 +516,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
 
   const allKept = parts.length > 0 && parts.every((p) => keptSet.has(p.label))
   const controls = (
-    <div className="grid gap-2.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 min-w-0">
       {warnings.map((w) => <p key={w} className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(180,83,9,.85)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {w}</p>)}
       {err && <p className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(185,28,28,.9)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}
       {review}
@@ -523,14 +530,14 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
               <Send size={17} /> {allKept ? `Send all ${kept.size} parts to MVP` : `Send ${kept.size} part${kept.size === 1 ? '' : 's'} to MVP`}
             </button>
           )}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 min-w-0">
             {speed}
             {recording || phase === 'countdown'
-              ? <button type="button" onClick={stop} disabled={phase === 'countdown'} className="w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-60" style={{ borderColor: '#fff', background: RED }} aria-label="Stop recording"><Square size={28} fill="#fff" /></button>
-              : <button type="button" onClick={start} disabled={busy || (oneByOne && !part)} className="w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-50" style={{ borderColor: '#fff', background: 'transparent' }} aria-label={oneByOne && part ? `Record ${part.title}` : 'Record every part'}><span className="w-[60px] h-[60px] rounded-full" style={{ background: RED }} /></button>}
+              ? <button type="button" onClick={stop} disabled={phase === 'countdown'} className="shrink-0 w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-60" style={{ borderColor: '#fff', background: RED }} aria-label="Stop recording"><Square size={28} fill="#fff" /></button>
+              : <button type="button" onClick={start} disabled={busy || (oneByOne && !part)} className="shrink-0 w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-50" style={{ borderColor: '#fff', background: 'transparent' }} aria-label={oneByOne && part ? `Record ${part.title}` : 'Record every part'}><span className="w-[60px] h-[60px] rounded-full" style={{ background: RED }} /></button>}
             {recording || phase === 'countdown'
-              ? <button type="button" onClick={restart} className="rounded-full px-3.5 min-h-[44px] text-[14px] font-bold inline-flex items-center gap-1.5" style={glass}><RotateCcw size={16} /> Restart</button>
-              : <button type="button" onClick={() => { setRehearsing((r) => !r); setPaused(false); if (!rehearsing) offset.current = 0 }} className="rounded-full px-3.5 min-h-[44px] text-[14px] font-bold inline-flex items-center gap-1.5" style={glass} aria-pressed={rehearsing}>{rehearsing ? <Pause size={16} /> : <Play size={16} />} {rehearsing ? 'Stop' : 'Practise'}</button>}
+              ? <button type="button" onClick={restart} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-bold inline-flex items-center justify-center gap-1.5" style={glass} aria-label="Restart the take"><RotateCcw size={16} /> <span className="max-[369px]:hidden">Restart</span></button>
+              : <button type="button" onClick={() => { setRehearsing((r) => !r); setPaused(false); if (!rehearsing) offset.current = 0 }} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-bold inline-flex items-center justify-center gap-1.5" style={glass} aria-pressed={rehearsing} aria-label={rehearsing ? 'Stop practising' : 'Practise without recording'}>{rehearsing ? <Pause size={16} /> : <Play size={16} />} <span className="max-[369px]:hidden">{rehearsing ? 'Stop' : 'Practise'}</span></button>}
           </div>
           {!recording && phase === 'ready' && <p className="text-[12.5px] text-center opacity-70">{oneByOne && part ? `${part.title}: ${lengthWords(readSeconds(part.words, settings.wpm))}` : `Every part: ${lengthWords(readSeconds(words, settings.wpm))}`} at {settings.wpm} words a minute. Tap the text to pause it, drag it to move it.</p>}
         </>
@@ -606,7 +613,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   if (camera) {
     return (
       <div className="fixed inset-0 z-[100] overflow-hidden" style={{ background: '#000', color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
-        <video ref={live} autoPlay muted playsInline onLoadedMetadata={checkShape} onResize={checkShape} className="absolute inset-0 w-full h-full object-cover" style={{ transform: facing === 'user' ? 'scaleX(-1)' : undefined }} />
+        <video ref={live} autoPlay muted playsInline className="absolute inset-0 w-full h-full object-cover" style={{ transform: facing === 'user' ? 'scaleX(-1)' : undefined }} />
         {settings.grid && (
           <div className="absolute inset-0 pointer-events-none" aria-hidden style={{ backgroundImage: 'linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)), linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% - 0.5px), rgba(255,255,255,.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% - 0.5px), rgba(255,255,255,.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px))' }} />
         )}
@@ -616,7 +623,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
           <div className="flex-1 min-h-0 mt-1">{prompter}</div>
         </div>
         {countdownView}
-        <div className="absolute left-0 right-0 bottom-0 px-3 grid gap-2.5" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))', background: 'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55) 35%)' }}>
+        <div className="absolute left-0 right-0 bottom-0 px-3 grid grid-cols-[minmax(0,1fr)] gap-2.5" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))', background: 'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55) 35%)' }}>
           {recording && meterBar}
           {controls}
         </div>
@@ -628,7 +635,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     <div className="fixed inset-0 z-[100] flex flex-col" style={{ background: INK, color: '#fff', height: '100dvh' }} role="dialog" aria-modal="true" aria-label="Teleprompter">
       {header}
       <div className="flex-1 min-h-0 relative mt-2">{prompter}{countdownView}</div>
-      <div className="px-3 pt-2 grid gap-2.5 max-w-3xl w-full mx-auto" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+      <div className="px-3 pt-2 grid grid-cols-[minmax(0,1fr)] gap-2.5 max-w-3xl w-full mx-auto" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
         {meterBar}
         {controls}
       </div>

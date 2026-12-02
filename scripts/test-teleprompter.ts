@@ -8,7 +8,7 @@
 // high valued production setup").
 
 import { readFileSync } from 'node:fs'
-import { promptParts, cueParts, addCue, readSeconds, scrollPxPerSecond, clampWpm, lengthWords, paceWords, readPromptSettings, nextToRecord, keptWords, takeName, tooDark, partsSummary, PROMPT_DEFAULTS, WPM_MIN, WPM_MAX, CUE_TEXT } from '../lib/teleprompter'
+import { promptParts, cueParts, addCue, readSeconds, scrollPxPerSecond, clampWpm, lengthWords, paceWords, readPromptSettings, nextToRecord, keptWords, takeName, tooDark, partsSummary, onItsSide, takeSideways, PROMPT_DEFAULTS, WPM_MIN, WPM_MAX, CUE_TEXT } from '../lib/teleprompter'
 import { setWebmDuration, webmDurationMs } from '../lib/webm-duration'
 import { pickVideoMime, videoSavedAs, camWords } from '../lib/voice-record'
 import { brandsForPhone, recordedParts, recordedName } from '../lib/phone-studio'
@@ -50,6 +50,14 @@ check('how many are recorded', keptWords(parts, kept) === '1 of 3 recorded' && k
 check('a take named by its part and when', takeName('Hook 1', new Date(2026, 11, 2, 14, 5), 'mp4') === 'Hook 1 Dec 2 14.05.mp4' && takeName(null, new Date(2026, 11, 2, 9, 3), 'wav') === 'Every part Dec 2 09.03.wav')
 const px = (v: number) => new Uint8Array(Array.from({ length: 40 }, (_, i) => (i % 4 === 3 ? 255 : v)))
 check('a picture too dark to use is said', tooDark(px(20)) && !tooDark(px(140)))
+
+// ── UPRIGHT (Seb, 2026-12-02, on an iPhone: told to hold it upright while it was) ──
+const ST = read('components/labs/PromptStudio.tsx')
+check('upright is read from how the phone is turned, not the camera picture', !onItsSide(390, 844, 'portrait-primary') && onItsSide(844, 390, 'landscape-primary') && !onItsSide(390, 844, null) && onItsSide(844, 390, undefined) && !onItsSide(844, 390, 'portrait-primary'))
+check('a take is sideways only when the recorded file is wider than tall', takeSideways(1920, 1080) && !takeSideways(1080, 1920) && !takeSideways(null, 1080) && !takeSideways(0, 0))
+check('the live camera picture\u2019s size is never used to say sideways', !/videoWidth > v\.videoHeight/.test(ST) && /setSideways\(onItsSide\(window\.innerWidth, window\.innerHeight/.test(ST) && !/onLoadedMetadata=\{checkShape\}/.test(ST))
+check('a take that really came out sideways says its size and cannot be kept or sent', /const wide = !!take && camera && takeSideways\(take\.width, take\.height\)/.test(ST) && /This take came out sideways \(\{take\.width\} by \{take\.height\}\)/.test(ST) && /onClick=\{keepTake\} disabled=\{wide\}/.test(ST) && /onClick=\{handAll\} disabled=\{wide\}/.test(ST))
+check('the controls fit a narrow screen (or a page zoomed in): nothing pushes the studio past the edge', (ST.match(/grid-cols-\[minmax\(0,1fr\)\]/g) || []).length >= 3 && /max-\[369px\]:hidden/.test(ST))
 
 // ── THE VIDEO FORMAT ──
 check('MP4 first (it says its length), then WebM', pickVideoMime((t) => t === 'video/mp4' || t.startsWith('video/webm')) === 'video/mp4' && pickVideoMime((t) => t.startsWith('video/webm')) === 'video/webm;codecs=vp9,opus' && pickVideoMime(() => false) === '')
@@ -121,7 +129,7 @@ check('one by one or all in one go, chosen first', /'One by one'/.test(S) && /'A
 check('the front camera, upright, with the words at the top by the lens', /facingMode: face, width: \{ ideal: 1080 \}, height: \{ ideal: 1920 \}/.test(S) && /LINE_CAMERA = 0\.22/.test(S) && /The words at the top, by the lens/.test(S))
 check('the text moves at the pace set, over the script alone; tap pauses it, drag moves it', /scrollPxPerSecond\(height, st\.words, st\.wpm\)/.test(S) && /const height = content\.current\?\.offsetHeight/.test(S) && /if \(d && !d\.moved && \(phase === 'recording' \|\| rehearsing\)\) setPaused/.test(S))
 check('3, 2, 1, then the take; the screen kept awake; MP4 or WebM given its length', /setCount\(n\); setPhase\('countdown'\)/.test(S) && /wakeLock\?\.request\('screen'\)/.test(S) && /videoBitsPerSecond: 8_000_000/.test(S) && /await videoFile\(blob, ms, nameFor\) : await audioFile\(blob, nameFor\)/.test(S))
-check('a sideways picture, a dark room and a silent microphone are said before they spoil the take', /if \(camera && sideways\) \{ setErr\('Hold the phone upright/.test(S) && /Too dark: face a window or turn on a light/.test(S) && /MVP hears nothing: check the microphone is on and not muted/.test(S))
+check('a phone on its side, a dark room and a silent microphone are said before they spoil the take', /if \(camera && sideways\) \{ setErr\('Turn the phone upright first/.test(S) && /Too dark: face a window or turn on a light/.test(S) && /MVP hears nothing: check the microphone is on and not muted/.test(S))
 check('each take heard or watched before it is kept; taken again any time', /Keep \{take\.label\}/.test(S) && /Take again/.test(S) && /<video src=\{take\.url\} controls playsInline/.test(S))
 check('recorded parts are never dropped without asking', /not sent to MVP yet\. Leave without sending/.test(S))
 check('a pace, a size, a countdown, a mirror and framing lines, kept on this device', /SETTINGS_KEY/.test(S) && /'Mirror the text'/.test(S) && /'Framing lines'/.test(S) && /try \{ window\.localStorage\.setItem/.test(S))

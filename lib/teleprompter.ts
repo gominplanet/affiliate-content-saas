@@ -166,6 +166,19 @@ export function takeName(title: string | null, at: Date, ext: string): string {
   return `${title || 'Every part'} ${day} ${hh}.${mm}.${ext}`
 }
 
+/** Whether the phone is held on its side, from how the screen is turned
+ *  (never from the camera's picture size: iPhone Safari reports a front
+ *  camera as wide even while the phone is upright; found by Seb, 2026-12-02). Pure. */
+export function onItsSide(width: number, height: number, orientation?: string | null): boolean {
+  if (orientation && /^(landscape|portrait)/.test(orientation)) return orientation.startsWith('landscape')
+  return width > height
+}
+
+/** A recorded take's real shape, as players show it: wider than tall is sideways. Pure. */
+export function takeSideways(width: number | null, height: number | null): boolean {
+  return !!width && !!height && width > height
+}
+
 /** Whether the camera's picture is too dark to use, from the average brightness of a small frame (0 to 255). Pure. */
 export function tooDark(rgba: Uint8ClampedArray | Uint8Array): boolean {
   let sum = 0, n = 0
