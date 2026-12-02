@@ -816,17 +816,68 @@ export async function POST(req: Request) {
     const brief = typeof body.brief === 'string' ? body.brief.trim().slice(0, SOURCE_TEXT_MAX) : ''
     if (brief) add({ id: 'trybe_brief', kind: 'trybe_brief', label: 'TRYBE brief', text: brief, error: null })
     const briefUrl = typeof body.briefUrl === 'string' && /^https?:\/\//i.test(body.briefUrl.trim()) ? body.briefUrl.trim().slice(0, 1000) : ''
+    // The brief document's words when the page already read them (brief_read), else read here once per link.
+    const briefDoc = typeof body.briefDoc === 'string' ? body.briefDoc.trim().slice(0, SOURCE_TEXT_MAX) : ''
     const keptDoc = sources.find((x) => x.id === 'brief_link')
-    if (briefUrl && !(keptDoc && keptDoc.url === briefUrl && keptDoc.text)) {
+    if (briefUrl && briefDoc) add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: briefDoc, error: null })
+    else if (briefUrl && !(keptDoc && keptDoc.url === briefUrl && keptDoc.text)) {
       const r = await readLinkText(briefUrl, who).catch(() => ({ text: '', why: 'MVP could not open the brief document.' }))
       add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: r.text, error: r.why })
     }
+    // THE BRAND'S TRYBE BRIEF, SHARED (it is on the brand's page for every
+    // creator, like a brief document, brief:<id>): kept so a phone with no
+    // SCOUT finds it (adopt). Never the chat or anything the creator added.
+    if (brief || briefDoc) {
+      try { await db.from('trybe_directory_meta').upsert({ key: `trybebrief:${brandId}`, value: safeJson({ name: brandName || null, text: brief || null, url: briefUrl || null, doc: briefDoc || null, at: now }), updated_at: now }) } catch { /* the creator's own copy is kept below */ }
+    }
+    // The chat only when it was read now: a brief alone never touches the messages kept.
     const chat = body.chat && typeof body.chat === 'object' ? body.chat as Record<string, unknown> : null
-    const r = await keepChat(!!chat, chat?.messages)
+    const r = chat ? await keepChat(true, chat.messages) : { nothing: true, spend: null }
     const res = await save({})
     if (!r.spend || !res.ok) return res
     const j = await res.json()
     return NextResponse.json({ ...j, linksWaiting: 'Links in the chat were not read: today\u2019s AI spend is used up. Press Save again tomorrow.' })
+  }
+
+  // WHAT MVP ALREADY KNOWS FOR A BRAND (Seb, 2026-12-02, on the phone: "it
+  // shouldn't be asking me this since you already know ... the brief"): when
+  // this brand has nothing kept for the creator, the brief from wherever MVP
+  // has it: the creator's own rules kept under another id with the same
+  // brand name, the brand's TRYBE brief kept for every creator
+  // (trybebrief:<id>), its brief document read before (brief:<id>), and what
+  // Messages read from the chat. Kept here, and said where it came from.
+  if (action === 'adopt') {
+    const readable = (xs: RuleSource[]) => xs.some((x) => x.text && x.text.trim())
+    if (readable(sources)) return NextResponse.json({ ...out(row), found: 'kept' })
+    const from: string[] = []
+    // The same brand by name, spaces and signs aside ("Zip String", "ZipString").
+    const keyOf = (n: string | null) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+    const nameKey = keyOf(brandName)
+    if (nameKey) {
+      const { data: same } = await db.from('trybe_brand_rules').select('brand_id, brand_name, sources').eq('user_id', g.userId).neq('brand_id', brandId).limit(300)
+      const twin = ((same ?? []) as Array<{ brand_id: string; brand_name: string | null; sources: RuleSource[] }>).find((x) => keyOf(x.brand_name) === nameKey && readable(x.sources ?? []))
+      if (twin) { for (const x of twin.sources) if (x.text && x.text.trim()) add({ ...x }); from.push('your brand info for the same brand') }
+    }
+    if (!readable(sources)) {
+      const [{ data: tb }, { data: bd }] = await Promise.all([
+        db.from('trybe_directory_meta').select('value').eq('key', `trybebrief:${brandId}`).maybeSingle(),
+        db.from('trybe_directory_meta').select('value').eq('key', `brief:${brandId}`).maybeSingle(),
+      ])
+      const t = (tb?.value ?? null) as { text?: string | null; url?: string | null; doc?: string | null } | null
+      if (t?.text) { add({ id: 'trybe_brief', kind: 'trybe_brief', label: 'TRYBE brief', text: String(t.text).slice(0, SOURCE_TEXT_MAX), error: null }); from.push('its brief on TRYBE') }
+      const docText = t?.doc || (bd?.value as { text?: string } | null)?.text || ''
+      if (docText) { add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: t?.url ?? null, text: String(docText).slice(0, SOURCE_TEXT_MAX), error: null }); from.push('its brief document') }
+    }
+    // What Messages read from the chat with this brand (documents and links), kept for the
+    // creator, unless messages were kept already (they hold those documents too).
+    if (!sources.some((x) => x.id === 'chat' && x.text)) {
+      const c = await keepChat(false, null)
+      if (!c.nothing) from.push('what it sent you in Messages')
+    }
+    if (!from.length) return NextResponse.json({ ...out(row), found: null })
+    const res = await save({})
+    if (!res.ok) return res
+    return NextResponse.json({ ...(await res.json()), found: from.join(', ') })
   }
 
   if (action === 'file') {

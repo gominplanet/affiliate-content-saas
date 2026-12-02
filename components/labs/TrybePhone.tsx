@@ -621,11 +621,30 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
   const [counts, setCounts] = useState(startCounts ?? { hooks: 3, bodies: 3, ctas: 3 })
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  // Where MVP found the brand's brief when none was kept for this set (adopt), said on screen.
+  const [found, setFound] = useState<string | null>(null)
   useEffect(() => {
-    fetch(`/api/labs/trybe-studio?brand=${encodeURIComponent(set.brandId)}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); setRules(r.ok ? !!j.sheet : false); setFollows(r.ok ? readDirectionFrom(j.follows) : null); setStale(r.ok && !!j.sheet && rulesStale(j)) })
-      .catch(() => setRules(false))
-  }, [set.brandId])
+    let gone = false
+    const known = (f: DirectionFrom | null) => !!f && !!(f.brief || f.briefDoc || f.chat || f.chatLinks || f.added)
+    ;(async () => {
+      try {
+        const r = await fetch(`/api/labs/trybe-studio?brand=${encodeURIComponent(set.brandId)}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+        const j = await r.json().catch(() => ({}))
+        if (gone) return
+        let f = r.ok ? readDirectionFrom(j.follows) : null
+        // NEVER ASK FOR A BRIEF MVP ALREADY HAS (Seb, 2026-12-02: "it shouldn't be
+        // asking me this since you already know"): nothing kept for this brand,
+        // so MVP looks wherever it holds the brief (trybe-studio adopt) first.
+        if (r.ok && !j.sheet && !known(f)) {
+          const a = await post('/api/labs/trybe-studio', { action: 'adopt', brandId: set.brandId, brandName: set.brandName }, 60_000)
+          if (gone) return
+          if (a.ok) { f = readDirectionFrom(a.d.follows); if (typeof a.d.found === 'string' && a.d.found !== 'kept') setFound(a.d.found) }
+        }
+        setFollows(f); setStale(r.ok && !!j.sheet && rulesStale(j)); setRules(r.ok ? !!j.sheet : false)
+      } catch { if (!gone) setRules(false) }
+    })()
+    return () => { gone = true }
+  }, [set.brandId, set.brandName])
   const brand = set.brandName || 'the brand'
   // BRAND INFO IN MEMORY (Seb, 2026-12-02: "sent to memory for later use"):
   // the brief or chat saved from the computer is enough to write the rules here.
@@ -679,8 +698,8 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
         {fresh ? 'MVP writes new hooks, bodies and CTAs, none of them like the ones this set has, and a new list of B-roll to film. It replaces the script on this set, on your computer too. Parts you already sent stay in the set.'
           : rules == null ? 'Checking what MVP knows about this brand...'
           : rules ? `MVP writes the hooks, bodies and CTAs from ${brand}\u2019s rules, and checks them against those rules.`
-            : inMemory ? `${brand}\u2019s brief and chat are in memory from your computer: MVP turns them into its rules, then writes the scripts.`
-            : `MVP writes scripts from ${brand}\u2019s rules, and none are read yet. On your computer, press Save brand info to memory on TRYBE\u2019s Today page, or paste the brief from TRYBE (or what the brand sent you) here.`}
+            : inMemory ? (found ? `MVP found ${brand}\u2019s ${found}: it turns that into the brand\u2019s rules, then writes the scripts.` : `${brand}\u2019s brief and chat are in memory from your computer: MVP turns them into its rules, then writes the scripts.`)
+            : `MVP looked everywhere it keeps briefs and has none for ${brand} yet. On your computer, open ${brand} once in Script writer or the Video Builder (MVP keeps every brief it reads), or press Save brand info to memory on TRYBE\u2019s Today page. Or paste the brief here.`}
       </p>
       {/* WHAT IT WILL FOLLOW (lib/brand-direction; Seb, 2026-12-02: the brief "always", the chat's latest hooks and ideas): the phone cannot read TRYBE, so how fresh it is is said. */}
       {(rules || inMemory) && follows && (() => {

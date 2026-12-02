@@ -57,7 +57,7 @@ check('every string inside a saved row is cleaned, the shape kept', (() => { con
 
 // ── WIRED ──
 const API = read('app/api/labs/trybe-studio/route.ts')
-check('the server keeps the brief, reads a brief document only when its link is new, keeps the chat and its new links', /if \(action === 'remember'\)/.test(API) && /if \(brief\) add\(\{ id: 'trybe_brief', kind: 'trybe_brief'/.test(API) && /if \(briefUrl && !\(keptDoc && keptDoc\.url === briefUrl && keptDoc\.text\)\)/.test(API) && /const r = await keepChat\(!!chat, chat\?\.messages\)\n    const res = await save\(\{\}\)/.test(API))
+check('the server keeps the brief, reads a brief document only when its link is new, keeps the chat and its new links', /if \(action === 'remember'\)/.test(API) && /if \(brief\) add\(\{ id: 'trybe_brief', kind: 'trybe_brief'/.test(API) && /if \(briefUrl && !\(keptDoc && keptDoc\.url === briefUrl && keptDoc\.text\)\)/.test(API) && /const r = chat \? await keepChat\(true, chat\.messages\) : \{ nothing: true, spend: null \}\n    const res = await save\(\{\}\)/.test(API))
 check('everything kept for a brand is cleaned before it is saved', /const s = safeJson\(raw\)/.test(API) && /\.upsert\(safeJson\(\{ user_id: g\.userId, brand_id: brandId/.test(API))
 check('the remember step writes no rules (no AI writing per brand)', (() => { const a = API.indexOf("if (action === 'remember')"); const seg = API.slice(a, API.indexOf('\n  }\n', a)); return !/SHEET_SYSTEM|messages\.create/.test(seg) })())
 const CARD = read('components/labs/TrybeBrandMemory.tsx')
@@ -66,7 +66,7 @@ check('each brand’s line and the summary are shown; it can be stopped; without
 check('it sits on TRYBE’s Today page', /\{tab === 'home' && v2 && !preview && <TrybeBrandMemory canRead=\{canMyBrands\} \/>\}/.test(read('components/labs/TrybeOutreach.tsx')))
 const PHONE = read('components/labs/TrybePhone.tsx')
 check('the phone writes the rules from memory itself, no pasting; and again when newer info came', /if \(\(!rules && inMemory\) \|\| \(rules && stale\)\)/.test(PHONE) && /action: 'build', brandId: set\.brandId/.test(PHONE) && /\{!rules && !inMemory && \(/.test(PHONE) && /setStale\(r\.ok && !!j\.sheet && rulesStale\(j\)\)/.test(PHONE))
-check('with nothing in memory the phone says which button to press', /press Save brand info to memory on TRYBE\\u2019s Today page, or paste the brief/.test(PHONE))
+check('with nothing in memory the phone says which button to press', /press Save brand info to memory on TRYBE\\u2019s Today page\. Or paste the brief here/.test(PHONE))
 
 for (const f of ['lib/brand-memory.ts', 'components/labs/TrybeBrandMemory.tsx']) {
   const code = read(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')

@@ -150,15 +150,25 @@ async function loadBrandPageInner(brandId: string): Promise<BrandPage> {
     const d = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(brandId)}/details`)
     if (!d.ok) { const st = await store(null); return { ...empty, products: mergeProducts([], st.list), storeWhy: st.why } }
     const c = readBrandCard(d.json)
+    // EVERY BRIEF MVP READS IS KEPT (Seb, 2026-12-02, on the phone: "MVP has
+    // read the brief for zip string ... it shouldn't be asking me this"): the
+    // brief from the brand's TRYBE page goes to the creator's brand info
+    // (trybe-studio remember), so the phone and every script writer have it.
+    const keep = (doc: string | null) => {
+      if (!c.brief && !doc) return
+      void fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({ action: 'remember', brandId, ...(c.name ? { brandName: c.name } : {}), ...(c.brief ? { brief: c.brief } : {}), ...(c.briefUrl ? { briefUrl: c.briefUrl } : {}), ...(doc ? { briefDoc: doc } : {}) }) }).catch(() => null)
+    }
     const st = await store(c.website)
     const products = mergeProducts(readPromotedProducts(d.json), st.list)
     const keys = keysOf(d.json)
     const website = c.website || null
-    if (c.brief) return { brief: c.brief, briefUrl: c.briefUrl, briefWhy: null, state: 'text', products, storeWhy: st.why, website, keys }
+    if (c.brief) { keep(null); return { brief: c.brief, briefUrl: c.briefUrl, briefWhy: null, state: 'text', products, storeWhy: st.why, website, keys } }
     if (!c.briefUrl) return { brief: null, briefUrl: null, briefWhy: null, state: 'none', products, storeWhy: st.why, website, keys }
     let text: string | null = null
     let why: string | null = null
     try { const r = await api({ action: 'brief_read', url: c.briefUrl, brandId }); text = r.text || null; why = r.why || null } catch (e) { why = e instanceof Error ? e.message : 'MVP could not open the brief link.' }
+    if (text) keep(text)
     return { brief: text, briefUrl: c.briefUrl, briefWhy: why, state: text ? 'text' : 'link_only', products, storeWhy: st.why, website, keys }
   } catch { return empty }
 }
