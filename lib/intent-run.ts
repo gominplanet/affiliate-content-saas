@@ -12,6 +12,7 @@
 // same words, rules and look costs nothing.
 
 import { createAnthropicClient } from '@/lib/anthropic'
+import type { FaceSample } from '@/lib/face-map'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { hashText } from '@/lib/studio-rules'
 import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
@@ -44,6 +45,8 @@ export interface IntentKept {
   failed?: boolean
   /** The level shown, and the member's own choices. */
   intensity?: Intensity
+  /** How the titles were placed: off the face from the clips' face maps, or in their usual spots and why (lib/face-map facesSaid). */
+  placedBy?: string
   member?: IntentMember
   kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null; moves?: KitMoves | null }
 }
@@ -62,7 +65,7 @@ export function intensityOf(kept: IntentKept | null | undefined, chosen: unknown
 
 /** A kept plan shown at a level with the member's edits: placed, read with the
  *  sound off, what an edit broke taken out and said. No model call. Pure. */
-export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; intensity: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null }): IntentKept {
+export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; intensity: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): IntentKept {
   if (!kept.plan) return { ...kept, read: [], kit: undefined, intensity: o.intensity }
   const base = { ...kept, intensity: o.intensity }
   // The member's edits are checked like the director's moments (a word the brand bans is not shown, and said).
@@ -72,7 +75,7 @@ export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: numb
   const shown = checked.plan ? atIntensity(checked.plan, o.words, o.intensity) : null
   const dropped = [...kept.dropped.filter((d) => !d.startsWith('Your change: ')), ...checked.dropped.map((d) => `Your change: ${d}`)]
   if (!shown || !shown.moments.length) return { ...base, dropped, read: [], kit: undefined, missed: `nothing the director chose shows at ${INTENSITY_WORDS[o.intensity].name}` }
-  const kit = intentToKit(shown, o.words, { seconds: o.seconds, ctaFrom: o.ctaFrom ?? ctaStart(o.words), style: o.style, slots: o.slots, focus: o.focus })
+  const kit = intentToKit(shown, o.words, { seconds: o.seconds, ctaFrom: o.ctaFrom ?? ctaStart(o.words), style: o.style, slots: o.slots, focus: o.focus, faces: o.faces })
   const all = [...dropped, ...kit.notes]
   if (!kit.titles.length && !kit.progress && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
   return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, captionsY: kit.captionsY, moves: kit.moves } }

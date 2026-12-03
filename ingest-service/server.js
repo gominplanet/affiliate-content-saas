@@ -785,6 +785,42 @@ app.post('/frame', async (req, res) => {
   }
 })
 
+// POST /frames — small stills of a video at the seconds asked (editing with
+// intent, step 3: the face map of a talking clip, lib/face-map). The video is
+// downloaded once and each still taken from it, so a 24 still map costs one
+// download. Body: { url, userId, times: [seconds] (up to 30), width? }
+//   200 { seconds, stills: [{ at, jpg (base64) }] }
+app.post('/frames', async (req, res) => {
+  if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
+  const url = String(req.body?.url || '').trim()
+  const width = Math.max(120, Math.min(480, Math.round(Number(req.body?.width) || 240)))
+  const times = (Array.isArray(req.body?.times) ? req.body.times : []).map(Number).filter((t) => Number.isFinite(t) && t >= 0).slice(0, 30)
+  if (!/^https:\/\//i.test(url)) return res.status(400).json({ error: 'bad url' })
+  if (!times.length) return res.status(400).json({ error: 'times required' })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'))
+  try {
+    await assertPublicHttpUrl(url)
+    const src = path.join(dir, 'video')
+    await downloadLarge(url, src, 5 * 60_000)
+    const info = await ffprobeInfo(src)
+    if (!info || !info.w) return res.status(422).json({ error: 'That video has no picture MVP can read.' })
+    const stills = []
+    for (const [i, at] of times.entries()) {
+      if (info.duration && at > info.duration) continue
+      const jpg = path.join(dir, `f${i}.jpg`)
+      try {
+        await runFfmpeg(['-ss', at.toFixed(2), '-i', src, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '5', '-y', jpg], 30_000, 'a still')
+        stills.push({ at, jpg: fs.readFileSync(jpg).toString('base64') })
+      } catch { /* a still missed is a still missed */ }
+    }
+    return res.json({ seconds: info.duration || null, stills })
+  } catch (e) {
+    return res.status(502).json({ error: String((e && e.message) || e).slice(0, 300) })
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
 /** The quiet stretches of a sound file: its loudness first, then silences
  *  under a level set from it. Null when ffmpeg could not say. */
 function findSilences(file, duration) {

@@ -22,6 +22,8 @@
 // public/look-kit/kit.js) come after. Pure, so it is tested
 // (scripts/test-intent-director.ts).
 
+import { boxDuring, clearOf, type FaceSample } from './face-map'
+
 export interface IntentWord { text: string; start: number; end: number }
 
 export const BEAT_TYPES = ['before_after', 'old_new', 'myth_truth', 'list', 'steps', 'question', 'number', 'named_thing', 'pointer', 'demo', 'twist', 'verdict', 'journey', 'recipient', 'claim_terms'] as const
@@ -604,6 +606,26 @@ export const CAPTIONS_UNDER_LOW = 0.8
  *  it, the question card is 0.8 wide, the counter and the stamp are boxes):
  *  centred as they are, never broken into lines here. */
 const SELF_SIZED = ['strike', 'counter', 'bubble', 'ink']
+/** A title's half height and its left and right edges, as shares of the
+ *  frame, from how the look kit draws each style (sizes are shares of the
+ *  frame's width, which is 0.5625 of its height). Generous, never under. Pure. */
+export function extentOf(t: KitTitle): { half: number; xs: [number, number] } {
+  const WH = 0.5625
+  const x = t.x ?? 0.5
+  const len = (s?: string) => Math.max(3, String(s || '').replace(/\n/g, ' ').length)
+  const span = (w: number): [number, number] => [Math.max(0, x - w / 2), Math.min(1, x + w / 2)]
+  if (t.style === 'strike') {
+    const sa = Math.min(0.15, 0.8 / (len(t.text) * 0.76)), sb = t.sub ? Math.min(0.17, 0.8 / (len(t.sub) * 0.74)) : 0
+    return { half: ((sa + sb) * 1.1 * WH) / 2 + 0.01, xs: span(Math.min(0.9, Math.max(len(t.text) * sa * 0.76, len(t.sub) * sb * 0.74))) }
+  }
+  if (t.style === 'counter') { const z = t.size ?? 0.2; return { half: ((1.1 * z + (t.sub ? 0.3 * z : 0) + 0.22 * z) * WH) / 2, xs: span(Math.min(0.9, (len(t.text) * 0.62 + 0.7) * z)) } }
+  if (t.style === 'bubble') { const lines = Math.ceil((len(t.text) * 0.058 * 0.55) / 0.71); return { half: ((0.075 + 0.052 + lines * 0.07) * WH) / 2, xs: span(0.8) } }
+  if (t.style === 'ink') { const w = t.size ?? 0.62; return { half: (w * (t.sub ? 0.5 : 0.4) * WH) / 2 + 0.01, xs: span(w) } }
+  const z = t.size ?? SIZE_GUESS
+  const lines = t.text.split('\n').length
+  return { half: (lines * z * 1.3 * WH) / 2 + 0.012, xs: span(Math.min(0.92, widthOf(t.text, z) + 0.04)) }
+}
+
 /** How long before its word the colour starts to come back, and a punch starts to push, so each peaks on the word (204's colour at frame 386, its "Since" at 12.954 s). */
 const COLOUR_LEAD = 0.08, PUNCH_LEAD = 0.04
 /** A punch zoom's size (spec 4.9: "a quick bump of 6 to 12 %"). */
@@ -618,7 +640,7 @@ export const PUNCH_AMOUNT = 0.08
  *  would step on it is left out and said), nothing in the body running into
  *  the call to action; the captions moved down when a title sits low; black
  *  and white until the turning word, and punches on their words. Pure. */
-export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds: number; ctaFrom: number | null; style: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null }): { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null; moves: KitMoves | null; notes: string[] } {
+export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds: number; ctaFrom: number | null; style: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null; moves: KitMoves | null; notes: string[] } {
   const r = (x: number) => Math.round(x * 100) / 100
   const r3 = (x: number) => Math.round(x * 1000) / 1000
   const slots = { ...SLOTS, ...(o.slots ?? {}) }
@@ -674,9 +696,19 @@ export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds:
     // A title (a tease and its reveal are two titles in one spot: the first gives way as the second lands).
     raw.push({ style: styleOf(m), text: m.sub ? `${m.text}\n${m.sub}` : m.text, from, to: Math.min(from + Math.max(1.2, m.dur), stop), slot })
   }
+  // THE FACE MAP (step 3): each title moved from its usual spot to the nearest one covering neither the face nor
+  // the product held up while it is on screen; one that cannot be kept clear stays, and is said.
+  const faces = o.faces?.length ? o.faces : null
+  const placedAll = raw.map(sized).map((t) => {
+    if (!faces) return t
+    const { half, xs } = extentOf(t)
+    const c = clearOf({ y: t.y ?? 0.5, half, xs, face: boxDuring(faces, t.from, t.to, 'face'), product: boxDuring(faces, t.from, t.to, 'product') })
+    if (c.covers) notes.push(`"${t.text.replace(/\n/g, ' ')}" sits over the ${c.covers === 'face' ? 'face' : 'product held up'} at ${t.from.toFixed(1)} s: no clear spot while it is up.`)
+    return { ...t, y: c.y }
+  })
   // One title at a time in each band of the frame: an earlier one ends as the next begins, unless it would be
   // cut before it has turned, when the later one is left out and said.
-  const placed = raw.map(sized).sort((a, b) => a.from - b.from)
+  const placed = placedAll.sort((a, b) => a.from - b.from)
   const out: Raw[] = []
   for (const t of placed) {
     const clash = out.filter((p) => Math.abs((p.y ?? 0) - (t.y ?? 0)) < 0.08 && t.from < p.to)

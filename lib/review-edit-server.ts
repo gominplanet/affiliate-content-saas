@@ -49,7 +49,9 @@ import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
-import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, type IntentKept } from '@/lib/intent-run'
+import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, type IntentKept } from '@/lib/intent-run'
+import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
+import { mapClipFaces } from '@/lib/face-map-ai'
 import type { IntentRules, Structure } from '@/lib/intent-director'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -175,7 +177,9 @@ export interface EditRow {
     /** A put-together video's number in its set, so Auto gives each its own look (lib/look-kit mixFor). */
     kitK?: number
     /** Editing with intent (lib/intent-run): what the director chose, as drawn, and the story with the sound off. */
-    intent?: IntentKept } | null
+    intent?: IntentKept
+    /** A talking clip's face map (lib/face-map): where the face and the product held up are, boxes only, read once. */
+    faces?: ClipFaces } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -1133,6 +1137,24 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const cs = cleanSettings(c.settings)
       return comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state === 'ready' && cs.kind === 'trybe' && !!cs.kit && cs.kit.mode !== 'classic'
     })
+    // THE FACE MAP (step 3, lib/face-map): each talking clip of these videos looked at once, beside the director's
+    // calls, and kept on the clip; a look that failed is tried again on a later make, after ten minutes.
+    const looks = new Map<string, PartRow>()
+    for (const c of todo) for (const id of c.studio_parts || []) {
+      const p = parts.get(id)
+      const url = p?.outputs?.vertical?.url
+      const f = p?.info?.faces
+      if (!p || !url || p.info?.voiceover === true || looks.has(id)) continue
+      if (f && f.url === url && (!f.missed || Date.now() - Date.parse(f.at) < 10 * 60_000)) continue
+      looks.set(id, p)
+    }
+    const faceJobs = eachLimited([...looks.values()].map((p) => async () => {
+      const faces = await mapClipFaces({ url: String(p.outputs!.vertical.url), seconds: Number(p.outputs!.vertical.seconds) || 0, who: { userId: first.user_id, tier }, frames: videoServer })
+      const info = { ...(p.info || {}), faces }
+      await db.from('review_edits').update({ info }).eq('id', p.id)
+      parts.set(p.id, { ...p, info })
+      return faces
+    }), 4, 120_000)
     const got = await eachLimited(todo.map((c) => async () => {
       const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
       const { each, all } = timeline(mine)
@@ -1148,7 +1170,25 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
         intensity: intensityOf(c.info?.intent, cs.kit?.intensity),
       })
     }), 8, 150_000)
-    todo.forEach((c, i) => { const k = got[i]; if (k) intents.set(c.id, k) })
+    await faceJobs
+    todo.forEach((c, i) => {
+      const k = got[i]
+      if (!k) return
+      // Placed again with its clips' face maps: titles off the face, punches toward it. No call.
+      const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
+      const { each, all } = timeline(mine)
+      const talking = mine.filter((p) => p.info?.voiceover !== true)
+      const faces = videoFaces(mine.map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.voiceover === true ? null : p.info?.faces?.samples })))
+      const placedBy = facesSaid({ clips: talking.length, read: talking.filter((p) => p.info?.faces?.samples?.length).length, missed: talking.map((p) => p.info?.faces?.missed).filter((x): x is string => !!x) })
+      const cs = cleanSettings(c.settings)
+      const mix = mixFor(cs.kit!, Number.isInteger(Number(c.info?.kitK)) ? Number(c.info?.kitK) : 0)
+      const shaped = k.plan && faces.length ? shapeKept(k, {
+        words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })), cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
+        rules: ruleOf, recent, seconds: all.seconds, style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
+        intensity: k.intensity ?? intensityOf(c.info?.intent, cs.kit?.intensity), faces, focus: faceFocus(faces),
+      }) : k
+      intents.set(c.id, { ...shaped, ...(placedBy ? { placedBy } : {}) })
+    })
   }
   for (const c of combos) {
     const mine = (c.studio_parts || []).map((id) => parts.get(id))
