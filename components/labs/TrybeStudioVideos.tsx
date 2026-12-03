@@ -381,6 +381,15 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
                 {/* WHEN MVP DELETES IT (lib/edited-videos; Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
                 {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[12.5px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}
+                {/* EDITING WITH INTENT (lib/intent-run): the story with the sound off, or why there is none, never silence. */}
+                {e.studio?.intent && (e.studio.intent.missed
+                  ? <p className="text-[12.5px] inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> No titles from what is said on this one: {e.studio.intent.missed}. It has its hook title and captions, as before.</p>
+                  : e.studio.intent.read.length > 0 && (
+                    <div className="text-[12.5px] space-y-0.5">
+                      <p><span className="font-semibold">With the sound off it reads:</span> <span style={soft}>{e.studio.intent.read.join(' \u203a ')}</span></p>
+                      {e.studio.intent.warnings.map((w) => <p key={w} className="inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {w}</p>)}
+                    </div>
+                  ))}
                 {e.studio?.check && (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1">
                     {e.studio.check.items.map((it) => (

@@ -49,6 +49,8 @@ import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
+import { runIntent, withIntent, eachLimited, type IntentKept } from '@/lib/intent-run'
+import type { IntentRules, Structure } from '@/lib/intent-director'
 
 export const EDIT_BUCKET = 'instagram-videos'
 /** Videos on the video server at once, across everyone. */
@@ -171,7 +173,9 @@ export interface EditRow {
     /** The finished video's QA: its sheet of stills, its level, the viewer check (lib/studio-learned). */
     qa?: { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number; viewer?: { pass: boolean; problems: string[] } | null }
     /** A put-together video's number in its set, so Auto gives each its own look (lib/look-kit mixFor). */
-    kitK?: number } | null
+    kitK?: number
+    /** Editing with intent (lib/intent-run): what the director chose, as drawn, and the story with the sound off. */
+    intent?: IntentKept } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -1089,11 +1093,18 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // THE LOOK KIT (lib/look-kit): each video's own look, drawn as it is put
   // together. Auto's video numbers run on through the set, so neighbours
   // never share a title style, caption style or grade.
-  const kitAllowed = canUsePreview('look_kit', await tierOf(db, first.user_id).catch(() => 'free'))
+  const tier = await tierOf(db, first.user_id).catch(() => 'free')
+  const kitAllowed = canUsePreview('look_kit', tier)
+  // EDITING WITH INTENT, step 1 (lib/intent-run): Labs first.
+  const intentAllowed = kitAllowed && canUsePreview('intent_edit', tier)
   let nextK = 0
+  const recent: Structure[] = []
   if (kitAllowed && first.studio_project_id) {
-    const { data: sib } = await db.from('review_edits').select('info').eq('user_id', first.user_id).eq('studio_project_id', first.studio_project_id).eq('studio_role', 'combo').limit(2000)
-    for (const r of (sib ?? []) as Array<{ info: { kitK?: number } | null }>) { const k = Number(r.info?.kitK); if (Number.isInteger(k) && k >= nextK) nextK = k + 1 }
+    const { data: sib } = await db.from('review_edits').select('info,updated_at').eq('user_id', first.user_id).eq('studio_project_id', first.studio_project_id).eq('studio_role', 'combo').order('updated_at', { ascending: false }).limit(2000)
+    for (const r of (sib ?? []) as Array<{ info: { kitK?: number; intent?: IntentKept } | null }>) {
+      const k = Number(r.info?.kitK); if (Number.isInteger(k) && k >= nextK) nextK = k + 1
+      const d = r.info?.intent?.device; if (d && d !== 'none' && recent.length < 1) recent.push(d)
+    }
   }
   const brandName = kitAllowed ? await brandNameOf(db, first).catch(() => null) : null
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
@@ -1101,20 +1112,49 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const clipIndex = new Map<string, number>()
   const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }> }[] = []
   const sentIds: string[] = []
+  // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
+  const timeline = (mine: PartRow[]) => {
+    const each = mine.map((p) => {
+      const settings = cleanSettings(p.settings)
+      const vo = p.info?.voiceover === true
+      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [] })
+      return { words: outputWords(p.words || [], spec.segments), seconds: Number(p.outputs?.vertical?.seconds) || spec.seconds }
+    })
+    return { each, all: joinWords(each) }
+  }
+  // WHAT EACH VIDEO SHOWS, BY WHAT IS SAID (lib/intent-run): one call per
+  // video, 8 at a time, none started after two and a half minutes (a video
+  // left without one is made as before and says so); kept, so a video made
+  // again from the same words costs nothing.
+  const intents = new Map<string, IntentKept>()
+  if (intentAllowed) {
+    const ruleOf: IntentRules = rules ? { neverSay: rules.product.neverSay, noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, approvedClaims: rules.rules.approvedClaims.map((x) => x.text) } : {}
+    const todo = combos.filter((c) => {
+      const cs = cleanSettings(c.settings)
+      return comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state === 'ready' && cs.kind === 'trybe' && !!cs.kit && cs.kit.mode !== 'classic'
+    })
+    const got = await eachLimited(todo.map((c) => async () => {
+      const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
+      const { each, all } = timeline(mine)
+      const cs = cleanSettings(c.settings)
+      const mix = mixFor(cs.kit!, Number.isInteger(Number(c.info?.kitK)) ? Number(c.info?.kitK) : 0)
+      return runIntent({
+        words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
+        cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
+        rules: ruleOf, product: c.product || brandName || '', recent, seconds: all.seconds,
+        style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
+        who: { userId: first.user_id, tier }, kept: c.info?.intent ?? null,
+      })
+    }), 8, 150_000)
+    todo.forEach((c, i) => { const k = got[i]; if (k) intents.set(c.id, k) })
+  }
   for (const c of combos) {
     const mine = (c.studio_parts || []).map((id) => parts.get(id))
     const st = comboState(mine.map(partState))
     if (st.state !== 'ready') { await set(db, c.id, { status: st.state === 'failed' ? 'failed' : 'waiting', note: st.note, info: { ...(c.info || {}), clipFailed: st.state === 'failed' } }); continue }
     const token = job(c.id)
     if (!token) { await set(db, c.id, { status: 'failed', note: 'MVP\u2019s video server is not set up for background work.' }); continue }
-    // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
-    const each = (mine as PartRow[]).map((p) => {
-      const settings = cleanSettings(p.settings)
-      const vo = p.info?.voiceover === true
-      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [] })
-      return { words: outputWords(p.words || [], spec.segments), seconds: Number(p.outputs?.vertical?.seconds) || spec.seconds }
-    })
-    const all = joinWords(each)
+    const { each, all } = timeline(mine as PartRow[])
     // THE WHOLE VIDEO AGAINST THE BRAND'S RULES.
     if (rules) await db.from('review_edits').update({ trybe_check: checkCut({ words: all.words, seconds: all.seconds, campaign: rules }) }).eq('id', c.id)
     // ITS LOOK: the clips were made bare for it, so its captions, hero title
@@ -1129,9 +1169,10 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const lookWords = bare && cs.captions ? all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) : []
     const ctaFrom = mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null
     const heroText = (cleanSettings((mine[0] as PartRow).settings).title.text || cs.title.text || '').trim() || null
-    const plan = mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null
+    const intent = intents.get(c.id) ?? null
+    const plan = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
     const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix } } : {}) }
-    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}) } })
+    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(intent ? { intent } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
       return clipIndex.get(p.id)!

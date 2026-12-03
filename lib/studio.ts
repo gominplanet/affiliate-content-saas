@@ -28,6 +28,8 @@ export interface StudioEdit {
     role?: 'clip' | 'combo' | null; part?: string | null; parts?: string[] | null
     /** A shoot sheet variation: its QA sheet of stills and the viewer check (lib/studio-learned). */
     variation?: boolean; qaSheet?: string | null; viewer?: { pass: boolean; problems: string[] } | null
+    /** Editing with intent (lib/intent-run): the titles in order, the checks' warnings, what they took out, or why there is none. */
+    intent?: { read: string[]; warnings: string[]; dropped: string[]; missed: string | null }
     /** The stills checked before the render, one per look (lib/studio-learned StillRound). */
     stills?: Array<{ round: number; sheet: string | null; pass: boolean | null; made: boolean; fixed: string[] }>
   } | null

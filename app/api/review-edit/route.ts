@@ -157,6 +157,8 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       brandId: r.studio_brand_id, check: r.trybe_check ?? null, send: r.studio_send ?? null, voiceover: r.info?.voiceover === true,
       // Clip first (lib/studio-clips): a clip and its label, or a video and its clips.
       role: r.studio_role ?? null, part: r.studio_part ?? null, parts: r.studio_parts ?? null,
+      // Editing with intent (lib/intent-run): the story with the sound off, what the checks said, or why there is none.
+      ...(r.info?.intent ? { intent: { read: r.info.intent.read, warnings: r.info.intent.warnings, dropped: r.info.intent.dropped, missed: r.info.intent.missed ?? null } } : {}),
       // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
       ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null, stills: (r.info.joined.stills ?? []).map((x) => ({ round: x.round, sheet: x.sheet ?? null, pass: x.made ? x.pass ?? null : null, made: x.made, fixed: x.fixed ?? [] })) } : {}),
     } : null,

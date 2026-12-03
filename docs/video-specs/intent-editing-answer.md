@@ -43,7 +43,7 @@ The director's contract is code: `lib/intent-director.ts`, tested by `scripts/te
 
 ## 2. Build order
 
-1. **Wire the director into the Video Builder, with what can be drawn today** (Labs first, Clean by default). It runs once per video, where each video is put together from its clips (`startAssembling`), because a beat runs from hook to body to CTA.
+1. **Done 2026-12-03 (Labs, admin):** `lib/intent-run.ts`. It runs once per video at assembly, 8 at a time, within two and a half minutes, and is kept per video. Titles go below the chin, paired labels above the head, and tape tags at the top left, moved in so none runs off the frame. Captions drop to 0.8 under a low title. The video card shows the story with the sound off. **Wire the director into the Video Builder, with what can be drawn today** (Labs first, Clean by default). It runs once per video, where each video is put together from its clips (`startAssembling`), because a beat runs from hook to body to CTA.
    - **Input:** the joined words and cuts, the rule sheet, the facts, and the last videos' devices.
    - **Output:** one model call. MVP drops any device it cannot draw, then runs the checks (section 12), then places the titles. A low title pushes the captions down, the end cue pushes them up, and nothing leaves the 4:5 box.
    - **Shown:** the story with the sound off, on the video card before and after the render.

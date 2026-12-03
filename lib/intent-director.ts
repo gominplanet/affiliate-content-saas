@@ -38,7 +38,7 @@ export type Structure = typeof STRUCTURES[number]
  *  director is only ever offered what can be drawn. */
 export const MOMENT_DEVICES = ['title', 'label_pair', 'strike', 'tag', 'progress', 'counter', 'bubble', 'stamp', 'punch', 'grade_split'] as const
 export type MomentDevice = typeof MOMENT_DEVICES[number]
-export const DRAWN_TODAY: MomentDevice[] = ['title', 'label_pair', 'progress']
+export const DRAWN_TODAY: MomentDevice[] = ['title', 'label_pair', 'tag', 'progress']
 /** The look kit's title styles (lib/look-kit TITLE_STYLES). */
 export const INTENT_TITLE_STYLES = ['slam', 'highlight', 'marker', 'typewriter', 'tape', 'sticker', 'reveal'] as const
 
@@ -288,7 +288,7 @@ export function readIntent(raw: unknown): IntentPlan | null {
 
 // ── THE CHECKS (section 12), each said in plain words ──
 
-export interface IntentIssue { level: 'stop' | 'warn'; text: string }
+export interface IntentIssue { level: 'stop' | 'warn'; text: string; /** The moment it is about (its index in plan.moments), when one. */ m?: number }
 
 /** What the words say at a moment, around it. */
 const saidAround = (words: IntentWord[], t: number, before = 0.6, after = 1.6) => words.filter((w) => w.end >= t - before && w.start <= t + after).map((w) => bare(w.text)).join(' ')
@@ -305,11 +305,11 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   const seconds = words.length ? words[words.length - 1].end : 0
   const devices = ctx.devices ?? DRAWN_TODAY
   // Anchors exist and fire on their word.
-  for (const m of plan.moments) {
+  plan.moments.forEach((m, mi) => {
     const w = words[m.word_i]
-    if (!w) { out.push({ level: 'stop', text: `"${m.text}" is anchored on word ${m.word_i}, which the video does not have.` }); continue }
-    if (!devices.includes(m.device)) out.push({ level: 'stop', text: `"${m.text}" asks for a ${m.device}, which MVP cannot draw yet.` })
-  }
+    if (!w) { out.push({ level: 'stop', text: `"${m.text}" is anchored on word ${m.word_i}, which the video does not have.`, m: mi }); return }
+    if (!devices.includes(m.device)) out.push({ level: 'stop', text: `"${m.text}" asks for a ${m.device}, which MVP cannot draw yet.`, m: mi })
+  })
   for (const b of plan.beats) for (const a of b.anchors) {
     const w = words[a.i]
     if (!w) out.push({ level: 'stop', text: `Beat ${b.id} is anchored on word ${a.i}, which the video does not have.` })
@@ -321,10 +321,10 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   for (const [id, ms] of pairs) {
     const first = ms.find((m) => m.pairRole === 'first') ?? ms[0]
     const second = ms.find((m) => m !== first && (m.pairRole === 'second' || !m.pairRole))
-    if (!second) { out.push({ level: 'stop', text: `"${first.text}" has no answer on screen (pair ${id}): a question, tease, count or BEFORE needs its other half, or neither.` }); continue }
-    if (second.word_i < first.word_i) out.push({ level: 'stop', text: `"${second.text}" lands before "${first.text}" (pair ${id}).` })
+    if (!second) { out.push({ level: 'stop', text: `"${first.text}" has no answer on screen (pair ${id}): a question, tease, count or BEFORE needs its other half, or neither.`, m: plan.moments.indexOf(first) }); continue }
+    if (second.word_i < first.word_i) out.push({ level: 'stop', text: `"${second.text}" lands before "${first.text}" (pair ${id}).`, m: plan.moments.indexOf(second) })
     const early = turnTooEarly(first, second, words)
-    if (early) out.push({ level: 'stop', text: early })
+    if (early) out.push({ level: 'stop', text: early, m: plan.moments.indexOf(second) })
     if ((first.style || '') !== (second.style || '') || first.device !== second.device) out.push({ level: 'warn', text: `"${first.text}" and "${second.text}" are a pair in different styles: both halves use the same style and spot, only the state changes.` })
   }
   // A title is not the caption at that moment.
@@ -338,13 +338,13 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   }
   // Every title inside the brand's rules.
   const r = ctx.rules ?? {}
-  for (const m of plan.moments) {
+  plan.moments.forEach((m, mi) => {
     const t = ` ${norm(`${m.text} ${m.sub ?? ''}`)} `
-    for (const nv of r.neverSay ?? []) if (nv.trim() && t.includes(` ${norm(nv)} `)) out.push({ level: 'stop', text: `"${m.text}" says "${nv}", which the brand's rules ban.` })
-    if (r.noPrices && /[$£€]\s?\d|\d+\s?(dollars|bucks)\b/i.test(`${m.text} ${m.sub ?? ''}`)) out.push({ level: 'stop', text: `"${m.text}" shows a price, which the brand's rules ban.` })
-    if (r.noPercentOff && /\d+\s?%\s*off|percent off/i.test(`${m.text} ${m.sub ?? ''}`)) out.push({ level: 'stop', text: `"${m.text}" shows a percent off, which the brand's rules ban.` })
-    if (r.noFree && / free /.test(t)) out.push({ level: 'stop', text: `"${m.text}" says "free", which the brand's rules ban.` })
-  }
+    for (const nv of r.neverSay ?? []) if (nv.trim() && t.includes(` ${norm(nv)} `)) out.push({ level: 'stop', text: `"${m.text}" says "${nv}", which the brand's rules ban.`, m: mi })
+    if (r.noPrices && /[$£€]\s?\d|\d+\s?(dollars|bucks)\b/i.test(`${m.text} ${m.sub ?? ''}`)) out.push({ level: 'stop', text: `"${m.text}" shows a price, which the brand's rules ban.`, m: mi })
+    if (r.noPercentOff && /\d+\s?%\s*off|percent off/i.test(`${m.text} ${m.sub ?? ''}`)) out.push({ level: 'stop', text: `"${m.text}" shows a percent off, which the brand's rules ban.`, m: mi })
+    if (r.noFree && / free /.test(t)) out.push({ level: 'stop', text: `"${m.text}" says "free", which the brand's rules ban.`, m: mi })
+  })
   // One structural device, not the last video's.
   if (plan.structure.device !== 'none' && ctx.recent?.[0] === plan.structure.device) out.push({ level: 'warn', text: `The last video also used ${plan.structure.device.replace('_', ' ')}: neighbours look like a template. Choose another.` })
   // Density: 3 to 5 moments per 30 seconds, the hook counted, a pair counted once (Movira v2: 12 in 85 s).
@@ -376,4 +376,96 @@ export function soundOffRead(plan: IntentPlan, words: IntentWord[]): string[] {
   return plan.moments.filter((m) => m.device !== 'punch' && m.device !== 'grade_split' && m.text)
     .map((m) => ({ t: words[m.word_i]?.start ?? 0, s: `${m.text}${m.sub ? ` (${m.sub})` : ''}${m.device === 'strike' && m.pairRole === 'first' ? ' [crossed out]' : ''}` }))
     .sort((a, b) => a.t - b.t).map((x) => x.s)
+}
+
+// ── STEP 1: WHAT THE DIRECTOR CHOSE, MADE DRAWABLE ──
+
+/** A plan with every moment a check stopped taken out (a pair goes whole),
+ *  checked again, and what was taken out said. A plan left with nothing is
+ *  null: the video is made as it would be without intent. Pure. */
+export function keepPassing(plan: IntentPlan, ctx: Parameters<typeof checkIntent>[1]): { plan: IntentPlan | null; issues: IntentIssue[]; dropped: string[] } {
+  const pulled = pullHook(plan, ctx.words)
+  let p = pulled.plan
+  const dropped: string[] = pulled.moved ? [`"${pulled.moved}" moved to the first word, so the hook is on screen from 0.1 s.`] : []
+  for (let round = 0; round < 4; round++) {
+    const issues = checkIntent(p, ctx)
+    const bad = new Set(issues.filter((x) => x.level === 'stop' && x.m != null).map((x) => x.m as number))
+    const pairs = new Set([...bad].map((i) => p.moments[i]?.pair).filter(Boolean))
+    if (!bad.size) return { plan: p.moments.length ? p : null, issues, dropped }
+    for (const x of issues) if (x.level === 'stop' && x.m != null) dropped.push(x.text)
+    p = { ...p, moments: p.moments.filter((m, i) => !bad.has(i) && !(m.pair && pairs.has(m.pair))) }
+  }
+  const issues = checkIntent(p, ctx)
+  return { plan: p.moments.length && !issues.some((x) => x.level === 'stop') ? p : null, issues, dropped }
+}
+
+/** A title the look kit draws (public/look-kit/kit.js frame). */
+export interface KitTitle { style: string; text: string; from: number; to: number; x?: number; y?: number; size?: number; rotate?: number }
+
+/** Where each kind of title sits, from the renders (the stills of
+ *  intent-editing-prompt.pdf, and the shipped edits): the hook and the
+ *  moments over the shirt below the chin (Movira's hook at y 0.7, K55's
+ *  strike at 0.67), paired labels above the head (204's BEFORE at 0.22),
+ *  list tags small at the top left (Movira's 1 OF 5). A selfie's face fills
+ *  the upper middle, so nothing sits there until each take has a face map
+ *  (step 3). */
+export const SLOTS = { hook: { x: 0.5, y: 0.65 }, label: { x: 0.5, y: 0.22 }, tag: { x: 0.2, y: 0.27 }, low: { x: 0.5, y: 0.65 } }
+
+/** A title's width as a share of the frame, roughly, from its longest line:
+ *  wide enough never to underestimate (measured on the kit's tape). Pure. */
+const widthOf = (text: string, size: number) => Math.max(...text.split('\n').map((l) => l.length)) * size * 0.9
+/** Two lines when one would run wide, broken at the space nearest the middle. Pure. */
+function fitLines(text: string, size: number): string {
+  if (text.includes('\n') || widthOf(text, size) <= 0.84) return text
+  const mid = text.length / 2
+  let best = -1
+  for (let i = 0; i < text.length; i++) if (text[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i
+  return best > 0 ? `${text.slice(0, best)}\n${text.slice(best + 1)}` : text
+}
+/** The title's centre, moved in so it never runs off the frame. Pure. */
+const keepIn = (x: number, text: string, size: number) => { const half = Math.min(0.46, widthOf(text, size) / 2); return Math.round(Math.min(1 - half - 0.04, Math.max(half + 0.04, x)) * 1000) / 1000 }
+/** The size the kit draws a title at when none is given, for the width guess. */
+const SIZE_GUESS = 0.06
+/** Captions under a low title: lower, so they never touch (spec section 6). */
+export const CAPTIONS_UNDER_LOW = 0.8
+
+/** The director's plan as the look kit's titles and progress bar: each on
+ *  its word, the hook from 0.1 s, paired labels in one spot (the first until
+ *  the second lands), list tags at the top left, other moments below the
+ *  chin; nothing in one spot overlapping, nothing in the body running into
+ *  the call to action; and the captions moved down when a title sits low.
+ *  Pure. */
+export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds: number; ctaFrom: number | null; style: string }): { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null } {
+  const r = (x: number) => Math.round(x * 100) / 100
+  const end = Math.max(0, o.seconds - 0.05)
+  const stopBody = o.ctaFrom != null && o.ctaFrom > 1 ? o.ctaFrom - 0.1 : end
+  const styleOf = (m: IntentMoment) => ((INTENT_TITLE_STYLES as readonly string[]).includes(m.style || '') ? (m.style as string) : o.style)
+  const raw: Array<KitTitle & { slot: keyof typeof SLOTS }> = []
+  const sized = (t: KitTitle & { slot: keyof typeof SLOTS }) => { const z = t.size ?? SIZE_GUESS; const text = t.slot === 'tag' ? t.text : fitLines(t.text, z); return { ...t, text, x: keepIn(SLOTS[t.slot].x, text, z), y: SLOTS[t.slot].y } }
+  const firstAt = Math.min(...plan.moments.map((m) => momentAt(m, words)))
+  const pairs = new Map<string, IntentMoment[]>()
+  for (const m of plan.moments) if (m.pair) pairs.set(m.pair, [...(pairs.get(m.pair) ?? []), m])
+  for (const m of plan.moments) {
+    if (m.device === 'progress') continue
+    const from = momentAt(m, words)
+    if (!Number.isFinite(from)) continue
+    const isHook = from === firstAt && from <= hookLimit(words)
+    if (m.device === 'label_pair') {
+      const both = pairs.get(m.pair || '') ?? [m]
+      const second = both.find((x) => x.pairRole === 'second')
+      const until = m.pairRole === 'first' && second ? momentAt(second, words) - 0.03 : from + Math.max(1.2, m.dur)
+      raw.push({ style: styleOf(m), text: m.text, from, to: Math.min(until, end), slot: 'label' })
+      continue
+    }
+    if (m.device === 'tag') { raw.push({ style: 'tape', text: m.sub ? `${m.text} ${m.sub}` : m.text, from, to: Math.min(from + Math.max(1.2, m.dur), stopBody), slot: 'tag', size: 0.045, rotate: -3 }); continue }
+    raw.push({ style: styleOf(m), text: m.sub ? `${m.text}\n${m.sub}` : m.text, from, to: Math.min(from + Math.max(1.2, m.dur), isHook ? end : stopBody), slot: isHook ? 'hook' : 'low' })
+  }
+  // One title at a time in each band of the frame: an earlier one ends as the next begins.
+  const placed = raw.map(sized).sort((a, b) => a.from - b.from)
+  for (let i = 0; i < placed.length; i++) for (let k = i + 1; k < placed.length; k++) if (Math.abs(placed[k].y - placed[i].y) < 0.08 && placed[k].from < placed[i].to) placed[i].to = Math.max(placed[i].from + 0.4, placed[k].from - 0.05)
+  const titles: KitTitle[] = placed.filter((t) => t.to - t.from >= 0.4).map(({ slot: _s, ...t }) => ({ ...t, from: r(t.from), to: r(t.to) }))
+  const marks = plan.moments.filter((m) => m.device === 'progress').map((m) => ({ text: m.text, at: r(momentAt(m, words)) })).filter((m) => Number.isFinite(m.at)).sort((a, b) => a.at - b.at)
+  const progress = marks.length >= 2 ? { from: r(Math.max(0, marks[0].at - 0.2)), to: r(Math.min(stopBody, marks[marks.length - 1].at + 2.5)), marks } : null
+  const low = titles.some((t) => (t.y ?? 0) >= 0.55)
+  return { titles, progress, captionsY: low ? CAPTIONS_UNDER_LOW : null }
 }

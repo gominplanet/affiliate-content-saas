@@ -188,7 +188,7 @@ check('a beat whose anchor word is not the word at its index is flagged', checkI
 
 // ── THE MODEL CALL ──
 const sys = intentSystem()
-check('the director is offered only what can be drawn today, and anchors by index', /Each moment is one device from this list only: title, label_pair, progress\./.test(sys) && /Anchor every moment by "word_i"/.test(sys) && /Never the device the last video used/.test(sys))
+check('the director is offered only what can be drawn today, and anchors by index', /Each moment is one device from this list only: title, label_pair, tag, progress\./.test(sys) && /Anchor every moment by "word_i"/.test(sys) && /Never the device the last video used/.test(sys))
 const inp = intentInput({ words: W204, cuts: [4.2, 13], rules: { neverSay: ['Tile'], noPrices: true }, product: 'NOBL Air Tracker', recent: ['strike_pairs'] })
 check('its input: indexed, timed words, the cuts, the rules, the hints, no B-roll said, the last device', /0:Before,@0\.10/.test(inp) && /THE CUTS \(seconds\): 4\.20, 13\.00/.test(inp) && /never say Tile; no prices/.test(inp) && /before_after at 0\.10 s/.test(inp) && /NO B-ROLL/.test(inp) && /THE LAST VIDEOS USED: strike_pairs/.test(inp))
 check('its answer is a tool, its required parts named', INTENT_TOOL.name === 'edit_with_intent' && JSON.stringify(INTENT_TOOL.input_schema.required) === '["beats","structure","moments"]')
