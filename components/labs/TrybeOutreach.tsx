@@ -35,7 +35,7 @@ import TrybeStarBrands from '@/components/labs/TrybeStarBrands'
 import TrybeTikTokMatch from '@/components/labs/TrybeTikTokMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
-import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
+import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
@@ -2695,7 +2695,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month), {paidInfo.scriptsMonthly} sets of brand scripts a month{paidInfo.scriptsLeft != null ? ` (${paidInfo.scriptsLeft} left)` : ''}, {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month, each with its script), {paidInfo.scriptsMonthly * SCRIPTS_PER_SET} brand scripts a month for ideas ({paidInfo.scriptsMonthly} sets of {SCRIPTS_PER_SET}{paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
         </section>
@@ -2706,7 +2706,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">TRYBE MVP Free</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands, see the Top 100, request brands with your own message ({FREE_DAILY_SENDS} a day), answer your inbox, upload your videos, track your earnings and write {FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. It all runs through SCOUT, our free Chrome extension. Pro writes each brand its own message, finds 20 new brands for you every day, suggests your replies and writes as many scripts as you need.</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands, see the Top 100, request brands with your own message ({FREE_DAILY_SENDS} a day), answer your inbox, upload your videos, track your earnings and write {FREE_BRAND_SCRIPTS} brand scripts a month. It all runs through SCOUT, our free Chrome extension. Pro writes each brand its own message, finds 20 new brands for you every day, suggests your replies and writes as many scripts as you need.</p>
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
         </section>
@@ -2943,7 +2943,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {lockedTab && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} is on the Pro plan</p>
-          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month, brand scripts and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
+          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month with a script for every one, brand scripts for ideas and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <a href={free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
             <button onClick={() => go('find')} className="rounded-lg px-4 py-2 text-[13px] font-semibold border" style={{ borderColor: 'var(--border-2)' }}>Back to Find brands</button>

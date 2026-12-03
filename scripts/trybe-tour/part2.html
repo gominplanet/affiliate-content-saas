@@ -232,7 +232,7 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
           <span class="pill" style="align-self:flex-start">TRYBE MVP Plus</span>
           <div><span class="num" id="mvpPrice" style="display:inline-block;font:800 76px/1 var(--display);letter-spacing:-.03em">$45</span><span style="font:700 28px var(--sans);color:var(--muted)"> a month</span></div>
           <div class="small" style="font-size:20px">or $450 a year</div>
-          <ul><li>Everything in TRYBE MVP Free</li><li>The Video Builder: 250 videos a month</li><li>25 sets of brand scripts a month</li></ul>
+          <ul><li>Everything in TRYBE MVP Free</li><li>The Video Builder: 250 videos a month, a script for every one</li><li>250 brand scripts a month for ideas</li></ul>
         </div>
       </div>
     </div>
@@ -308,8 +308,8 @@ const remap = (x) => {
 }
 const v = (x) => sh(remap(x)) + OFF
 const n = (x) => sh(x) + OFF
-// The last words end at 81.16 on this clock, then 3.2 s of music.
-const END = 84.4
+// The last words end at 84.12 on this clock, then 3.2 s of music.
+const END = 87.36
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -328,13 +328,13 @@ const SUBS = [
   [18.361, 20.108, 'Pick a brand and a product.'], [20.148, 23.801, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [23.855, 26.815, 'then writes your hooks, bodies and calls to action.'],
   [26.921, 28.908, 'Record them all in one take.'], [28.948, 31.948, 'MVP finds every hook, body and call to action,'], [31.988, 33.868, 'and cuts each one out for you.'],
   [33.908, 36.228, 'Then it puts together every mix.'], [36.308, 40.108, 'Three hooks, three bodies and two endings make 18 videos,'], [40.148, 44.188, 'each with captions, B-roll that matches what you say, and music.'],
-  [44.228, 46.588, 'Every video is checked against the brand\u2019s rules,'], [46.628, 49.068, 'then sent to the brand in one press.'], [49.108, 53.428, 'You get 250 videos a month, 25 sets of brand scripts,'],
-  [53.508, 56.428, '150 suggested replies in your voice,'], [56.468, 58.518, 'and 200 requests a day.'],
-  [58.688, 60.388, 'Start with TRYBE MVP Free.'], [60.813, 64.268, 'Go further with TRYBE MVP Plus, $45 a month.'], [64.816, 65.868, 'Yes, we know.'],
-  [66.111, 67.456, 'That\u2019s more than our competition.'], [67.893, 69.238, 'Others will find you brands.'], [69.554, 72.368, 'We\u2019ll find you brands, vet them, write your scripts,'],
-  [72.478, 74.366, 'cut your videos, and send them to the brand.'], [74.867, 77.528, 'Honestly? MVP is the full package.'], [77.797, 81.164, 'Both only on MVP, at trybemvp.com'],
+  [44.228, 46.588, 'Every video is checked against the brand\u2019s rules,'], [46.628, 49.068, 'then sent to the brand in one press.'], [49.074, 53.234, 'You get 250 videos a month, with a script for every one,'],
+  [53.394, 56.274, 'plus 250 brand scripts for ideas,'], [56.314, 59.314, '250 suggested replies in your voice,'], [59.394, 61.474, 'and 200 requests a day.'],
+  [61.648, 63.348, 'Start with TRYBE MVP Free.'], [63.773, 67.228, 'Go further with TRYBE MVP Plus, $45 a month.'], [67.776, 68.828, 'Yes, we know.'],
+  [69.071, 70.416, 'That\u2019s more than our competition.'], [70.853, 72.198, 'Others will find you brands.'], [72.514, 75.328, 'We\u2019ll find you brands, vet them, write your scripts,'],
+  [75.438, 77.326, 'cut your videos, and send them to the brand.'], [77.827, 80.488, 'Honestly? MVP is the full package.'], [80.757, 84.124, 'Both only on MVP, at trybemvp.com'],
 ]
-const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['s6', v(35.64), A(58.6)], ['s7', A(58.6), A(64.7)], ['s8', A(64.7), A(77.7)], ['s9', A(77.7), END + 1]]
+const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['s6', v(35.64), A(61.56)], ['s7', A(61.56), A(67.66)], ['s8', A(67.66), A(80.66)], ['s9', A(80.66), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
 const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'Your intro video', 'One inbox', 'Brand invites', 'Brand scripts', 'Uploads and samples', 'Earnings']
 
@@ -344,7 +344,9 @@ const COLS = [['Hooks', ['H1', 'H2', 'H3'], ['I almost skipped this serum', 'My 
 const PARTS = [['H1', 'hook', .02, .1], ['H2', 'hook', .12, .2], ['H3', 'hook', .22, .3], ['B1', 'body', .33, .48], ['B2', 'body', .5, .64], ['B3', 'body', .66, .8], ['C1', 'cta', .83, .9], ['C2', 'cta', .92, .99]]
 const KIND = { hook: ['#F59E0B', 'rgba(245,158,11,.22)'], body: ['#008080', 'rgba(0,128,128,.20)'], cta: ['#7C3AED', 'rgba(124,58,237,.18)'] }
 const CHECKS = [['Shows the texture in the first 3 seconds', 31.8], ['No medical claims', 32.3], ['Says Lumenly the way they spell it', 32.8], ['Under 45 seconds', 33.2]]
-const TILES = [[250, 'videos a month', 'Video Builder', 36.08], [25, 'sets of brand scripts', 'Hooks, bodies, CTAs', 38.16], [150, 'suggested replies', 'In your voice', 39.92], [200, 'requests a day', 'In your own words', 43.12]]
+// The plan line (2026-12-03, Seb: "if we tell people they can make 250 videos a month, they need the scripts to accompany that"): each
+// tile on its number in the new take, on this clock.
+const TILES = [[250, 'videos a month, each with its script', 'Video Builder', 49.55], [250, 'brand scripts a month', 'For ideas', 53.71], [250, 'suggested replies', 'In your voice', 56.31], [200, 'requests a day', 'In your own words', 59.71]]
 const HUES = [340, 20, 200, 160, 270, 45]
 
 function build() {
@@ -422,23 +424,23 @@ function render(t) {
     b.textContent = done ? '✓ Sent to Lumenly on TRYBE' : 'Send to Lumenly'; b.style.background = done ? '#15803D' : 'var(--accent)'
     b.style.opacity = clamp(prog(t, v(33.3), v(33.6))) }
   // 6
-  TILES.forEach((tl, i) => { const q = pop(t, v(tl[3]), .45, 24); set($('tl' + i), q.o, 0, q.y); $('tn' + i).textContent = Math.round(tl[0] * eo(prog(t, v(tl[3]), v(tl[3]) + .9))) })
+  TILES.forEach((tl, i) => { const q = pop(t, A(tl[3]), .45, 24); set($('tl' + i), q.o, 0, q.y); $('tn' + i).textContent = Math.round(tl[0] * eo(prog(t, A(tl[3]), A(tl[3]) + .9))) })
   // 7: both plans
-  { const h = pop(t, A(58.65), .5, 22); set($('endHead'), h.o, 0, h.y)
-    const f = pop(t, A(58.95), .5, 40); set($('planFree'), f.o, 0, f.y)
-    const m = pop(t, A(60.8), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, A(63.25), A(63.95)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})` }
+  { const h = pop(t, A(61.61), .5, 22); set($('endHead'), h.o, 0, h.y)
+    const f = pop(t, A(61.91), .5, 40); set($('planFree'), f.o, 0, f.y)
+    const m = pop(t, A(63.76), .5, 40); set($('planMvp'), m.o, 0, m.y)
+    const pr = prog(t, A(66.21), A(66.91)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})` }
   // 8: "Yes, we know." The comparison, said with a grin, and only about what MVP does.
-  { const h1 = pop(t, A(64.8), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
-    const h2 = pop(t, A(66.1), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
-    const ca = pop(t, A(67.9), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
-    const cb = pop(t, A(69.45), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
-    ;[69.55, 70.79, 71.52, 72.48, 73.35].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
-    const st = back(prog(t, A(76.6), A(77.1))); $('cmpStamp').style.opacity = clamp(prog(t, A(76.6), A(76.8))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
+  { const h1 = pop(t, A(67.76), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
+    const h2 = pop(t, A(69.06), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
+    const ca = pop(t, A(70.86), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
+    const cb = pop(t, A(72.41), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
+    ;[72.51, 73.75, 74.48, 75.44, 76.31].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
+    const st = back(prog(t, A(79.56), A(80.06))); $('cmpStamp').style.opacity = clamp(prog(t, A(79.56), A(79.76))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
   // 9: both, only on MVP
-  { const h = pop(t, A(77.85), .5, 26); set($('finHead'), h.o, 0, h.y)
-    const p1 = pop(t, A(78.4), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(78.7), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
-    const c = back(prog(t, A(79.55), A(80.1))); $('ctaBtn').style.opacity = clamp(prog(t, A(79.55), A(79.75))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+  { const h = pop(t, A(80.81), .5, 26); set($('finHead'), h.o, 0, h.y)
+    const p1 = pop(t, A(81.36), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(81.66), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
+    const c = back(prog(t, A(82.51), A(83.06))); $('ctaBtn').style.opacity = clamp(prog(t, A(82.51), A(82.71))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)

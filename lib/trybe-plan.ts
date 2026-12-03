@@ -25,7 +25,7 @@
 // TRYBE MVP Plus member to Pro in place, charging the difference, never twice.
 // Pure, so it is tested (scripts/test-trybe-plan.ts).
 
-import { FREE_ACTIONS } from '@/lib/trybe-free'
+import { FREE_ACTIONS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
@@ -68,6 +68,13 @@ export const PAID_SCRIPTS_MONTHLY = 25
 // Raised 2026-12-03 (Seb: "Let's do 250 brief reads as well. Let's do 250 suggested replies as well. Let's do
 // 20 music tracks"), off the real cost per use in ai_usage over 30 days: a brief read $0.019, a suggested reply
 // $0.0075, a set of brand scripts $0.137, a music track about $0.08 with its check.
+/** Brand scripts a month as the pages say it: 250, one for every video the
+ *  Video Builder makes. The Video Builder also writes the hooks, bodies and
+ *  CTAs of every set it makes, not counted here (app/api/labs/trybe-studio
+ *  'scripts', $0.062 a write), so every video has its script (Seb,
+ *  2026-12-03: "if we tell people they can make 250 videos a month, they need
+ *  the scripts to accompany that"). */
+export const PAID_BRAND_SCRIPTS = PAID_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
 export const PAID_BRIEF_READS_MONTHLY = 250
 export const PAID_REPLIES_MONTHLY = 250
 export const PAID_DAILY_SENDS = 200
@@ -139,7 +146,8 @@ export function trybePlanLine(interval: 'month' | 'year'): string {
 export const TRYBE_PLAN_INCLUDES: readonly string[] = [
   'Everything in TRYBE MVP Free',
   `The Video Builder: ${PAID_VIDEOS_MONTHLY} finished videos a month`,
-  `${PAID_SCRIPTS_MONTHLY} sets of brand scripts a month (hooks, bodies and CTAs)`,
+  'Scripts for every video: the Video Builder writes the hooks, bodies and CTAs for each set',
+  `Plus ${PAID_BRAND_SCRIPTS} brand scripts a month for ideas`,
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,
 ]

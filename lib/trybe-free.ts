@@ -41,6 +41,11 @@ export const TRYBE_FREE_TIERS: readonly string[] = ['trial', 'creator', 'studio'
 export const FREE_DAILY_SENDS = 20
 /** Sets of brand scripts a calendar month on TRYBE MVP Free. */
 export const FREE_SCRIPTS_MONTHLY = 3
+/** Scripts in one set of brand scripts (lib/trybe-playbook VIDEO_IDEAS), so
+ *  the pages can say scripts, not sets (Seb, 2026-12-03). */
+export const SCRIPTS_PER_SET = 10
+/** Brand scripts a month on TRYBE MVP Free, as the pages say it: 30. */
+export const FREE_BRAND_SCRIPTS = FREE_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
 /** Briefs MVP reads for those scripts a calendar month. */
 export const FREE_BRIEF_READS_MONTHLY = 10
 

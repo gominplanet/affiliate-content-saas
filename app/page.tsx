@@ -26,8 +26,8 @@ import { FREE_WEEK_LABEL, FREE_WEEK_SHORT, FREE_WEEK_SENTENCE, FREE_WEEK_CTA, FR
 import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
 import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
-import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
   Play, Sparkles, ArrowRight,
@@ -429,7 +429,7 @@ function TrybeFreeBand() {
             </h2>
             <p className="mt-3.5 text-[15.5px] sm:text-[16.5px] leading-relaxed max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video and tracks every dollar, free.
-              {TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month, all free.`}
+              {TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_BRAND_SCRIPTS} brand scripts a month, all free.`}
             </p>
             <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
               <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)' }}>
@@ -444,7 +444,7 @@ function TrybeFreeBand() {
                 <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '2px solid #008080' }}>
                   <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>{TRYBE_PLAN_NAME}</span>
                   <span className="leading-none" style={{ color: 'var(--text)' }}><span className="text-[26px] font-extrabold">${TRYBE_PLAN_PRICE.month}</span><span className="text-[14px] font-bold" style={{ color: 'var(--text-soft)' }}> a month</span></span>
-                  <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month, {PAID_SCRIPTS_MONTHLY} sets of brand scripts, {PAID_DAILY_SENDS} requests a day.</span>
+                  <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month with a script for every one, plus {PAID_BRAND_SCRIPTS} brand scripts for ideas and {PAID_DAILY_SENDS} requests a day.</span>
                   <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #008080', color: 'var(--accent-text)' }}>
                     See the {TRYBE_PLAN_NAME} plan <ArrowRight size={15} />
                   </a>
@@ -514,7 +514,7 @@ function RolesSection() {
                   <div className="mt-4 rounded-xl border p-4" style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.08), rgba(45,212,191,0.08))', borderColor: 'rgba(0,128,128,0.3)' }}>
                     <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>TRYBE is free. No credit card needed.</p>
                     <p className="mt-1 text-[13px] leading-snug" style={{ color: 'var(--text-soft)' }}>
-                      Find TRYBE brands, request them with your own message ({FREE_DAILY_SENDS} a day), upload your videos, track your earnings, browse the Top 100 and write {FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. Pro adds the per-brand messages, the daily finds, reply suggestions and more.
+                      Find TRYBE brands, request them with your own message ({FREE_DAILY_SENDS} a day), upload your videos, track your earnings, browse the Top 100 and write {FREE_BRAND_SCRIPTS} brand scripts a month. Pro adds the per-brand messages, the daily finds, reply suggestions and more.
                     </p>
                     <a
                       href={TRYBE_FREE_SIGNUP}

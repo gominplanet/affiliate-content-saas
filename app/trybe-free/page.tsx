@@ -21,8 +21,8 @@
  * and the homepage. Server Component. Public (whitelisted in middleware.ts).
  */
 import type { Metadata } from 'next'
-import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import TopStrip from '@/components/trybe/TopStrip'
 import { readTopStrip } from '@/lib/trybe-strip-server'
@@ -92,7 +92,7 @@ const BENEFITS: { icon: React.ReactNode; title: string; desc: string }[] = [
   { icon: <Send size={20} />, title: `Ask ${FREE_DAILY_SENDS} brands a day, in your words`, desc: `Write your outreach message once and SCOUT sends it for you, up to ${FREE_DAILY_SENDS} brands a day. It is your words, not a generic AI blast.` },
   { icon: <Video size={20} />, title: 'Put your face on every pitch', desc: 'MVP can attach your introduction video to each outgoing request, so a brand meets you before it even replies. It is the fastest way to stand out in a crowded inbox.' },
   { icon: <Inbox size={20} />, title: 'Never miss a yes', desc: 'Every brand conversation sits in one inbox inside MVP, so a reply never gets buried and a deal never slips because you missed the message.' },
-  { icon: <Clapperboard size={20} />, title: 'Film what is waiting', desc: `Track your samples, upload your finished video straight to TRYBE from MVP, and get ${FREE_SCRIPTS_MONTHLY} sets of AI brand scripts a month to shape what you shoot.` },
+  { icon: <Clapperboard size={20} />, title: 'Film what is waiting', desc: `Track your samples, upload your finished video straight to TRYBE from MVP, and get ${FREE_BRAND_SCRIPTS} AI brand scripts a month to shape what you shoot.` },
   { icon: <Wallet size={20} />, title: 'Know who pays you', desc: 'See your earnings by brand, which submissions were approved, and whether a bonus challenge is still in reach, all in one place.' },
 ]
 
@@ -118,7 +118,7 @@ const PRO_ADDS = [
   'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
-const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', `${FREE_SCRIPTS_MONTHLY} sets of AI brand scripts a month`]
+const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]
 
 const EYEBROW = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold uppercase tracking-[0.14em]'
 const H2 = 'text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5'
@@ -139,7 +139,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
     // SAID BEFORE THEY PAY (Seb, 2026-12-01: "because scout cannot be run on
     // chrome for phone im not sure how viable trybe is with mvp on mobile").
     { q: 'Does it work on my phone?', a: `Partly. MVP reaches your TRYBE through SCOUT, a free extension for Google Chrome on a computer, and phones cannot add browser extensions. So finding brands, sending requests, replies and uploads to TRYBE happen on your computer. On your phone, MVP shows what is waiting, the Top 100 and the winning templates, and with ${TRYBE_PLAN_NAME} the scripts to film and takes your recordings for the Video Builder.` },
-    { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month. No card, and it stays free.` },
+    { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_BRAND_SCRIPTS} brand scripts a month. No card, and it stays free.` },
     ...(showPlan ? [
       { q: `What does ${TRYBE_PLAN_NAME} add?`, a: `${TRYBE_PLAN_INCLUDES.join('. ')}.` },
       { q: `Is there a free week on ${TRYBE_PLAN_NAME}?`, a: `No. TRYBE MVP Free is the way to try MVP on TRYBE. ${TRYBE_PLAN_NAME} is charged when you start it, $${TRYBE_PLAN_PRICE.month} a month or $${TRYBE_PLAN_PRICE.year} a year, and you can cancel any time on your Billing page.` },
@@ -249,8 +249,8 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             </div>
             <div className="mt-8 rounded-3xl p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-5" style={{ background: C.card, border: `1px solid ${C.border}` }} aria-label={`What ${TRYBE_PLAN_NAME} gives you`}>
               {[
-                [PAID_VIDEOS_MONTHLY, 'finished videos a month', 'Video Builder'],
-                [PAID_SCRIPTS_MONTHLY, 'sets of brand scripts a month', 'Hooks, bodies, CTAs'],
+                [PAID_VIDEOS_MONTHLY, 'finished videos a month, each with its script', 'Video Builder'],
+                [PAID_BRAND_SCRIPTS, 'brand scripts a month', 'Plus, for ideas'],
                 [PAID_REPLIES_MONTHLY, 'suggested replies a month', 'In your voice'],
                 [PAID_DAILY_SENDS, 'requests a day', 'In your own words'],
               ].map(([n, what, tag]) => (
