@@ -27,7 +27,7 @@ import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
 import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
   Play, Sparkles, ArrowRight,
@@ -444,6 +444,8 @@ function TrybeFreeBand() {
                 <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '2px solid #008080' }}>
                   <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>{TRYBE_PLAN_NAME}</span>
                   <span className="leading-none" style={{ color: 'var(--text)' }}><span className="text-[26px] font-extrabold">${TRYBE_PLAN_PRICE.month}</span><span className="text-[14px] font-bold" style={{ color: 'var(--text-soft)' }}> a month</span></span>
+                  {/* The 3-day trial with card (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03). */}
+                  <span className="text-[13px] font-bold" style={{ color: 'var(--accent-text)' }}>{TRYBE_TRIAL_SHORT} on the monthly plan. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</span>
                   <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month with a script for every one, plus {PAID_BRAND_SCRIPTS} brand scripts for ideas and {PAID_DAILY_SENDS} requests a day.</span>
                   <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #008080', color: 'var(--accent-text)' }}>
                     See the {TRYBE_PLAN_NAME} plan <ArrowRight size={15} />

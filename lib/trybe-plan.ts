@@ -144,6 +144,11 @@ export function trybeTrialAtCheckout(o: { interval: 'month' | 'year'; customerId
 
 /** The trial in a few words, for a badge. */
 export const TRYBE_TRIAL_SHORT = `${TRYBE_TRIAL_DAYS} days free`
+/** What happens to the card, in one line (Seb, 2026-12-03: "the trial is
+ *  now a 3-day trial with card"). */
+export const TRYBE_TRIAL_CARD = `Your card is taken when you start and nothing is charged until day ${TRYBE_TRIAL_DAYS + 1}.`
+/** The sales pages' short line: free days, then the price. */
+export const TRYBE_TRIAL_THEN = `${TRYBE_TRIAL_DAYS} days free, then $${TRYBE_PLAN_PRICE.month} a month`
 /** The button that starts it, on the monthly plan only. */
 export const TRYBE_TRIAL_CTA = `Try ${TRYBE_PLAN_NAME} free for ${TRYBE_TRIAL_DAYS} days`
 /** One trial per creator, said before anyone pays. */

@@ -26,6 +26,7 @@ import { TIERS, SELLABLE_TIERS, type Tier } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_TRIAL_THEN } from '@/lib/trybe-plan'
 
 // The layout's title template appends "· MVP Affiliate"; spelling it here too
 // printed it twice in the tab and in search results.
@@ -395,6 +396,8 @@ export default async function PricingPage({
           <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Only here for TRYBE? TRYBE is free.</p>
           <p className="text-sm text-[#6e6e73] dark:text-[#ebebf0] mt-1">Find TRYBE brands, request them with your own message ({FREE_DAILY_SENDS} a day), upload your videos, track your earnings and write {FREE_BRAND_SCRIPTS} brand scripts a month. No card. It runs in Google Chrome through SCOUT, our free extension.</p>
           <a href={TRYBE_FREE_SIGNUP} className="inline-block mt-2 text-sm font-semibold text-[#7C3AED] hover:underline">Start TRYBE free</a>
+          {/* The paid TRYBE plan and its 3-day trial with card (lib/trybe-plan). */}
+          {TRYBE_PLAN_LIVE && <p className="text-sm text-[#6e6e73] dark:text-[#ebebf0] mt-3">Want MVP to make your TRYBE videos too? {TRYBE_PLAN_NAME}: {TRYBE_TRIAL_THEN}. <a href="/trybe-free#trybe-mvp" className="font-semibold text-[#7C3AED] hover:underline">See {TRYBE_PLAN_NAME} on the TRYBE page</a></p>}
         </div>
       )}
 

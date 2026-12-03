@@ -22,7 +22,7 @@
  */
 import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
-import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import TopStrip from '@/components/trybe/TopStrip'
 import { readTopStrip } from '@/lib/trybe-strip-server'
@@ -39,7 +39,7 @@ export const revalidate = 600 // the ?preview=mvp view renders per request
 export const metadata: Metadata = {
   title: 'TRYBE on MVP Affiliate: start free, let MVP make the videos',
   description:
-    "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP Plus adds the Video Builder.",
+    "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP Plus adds the Video Builder, with 3 days free on the monthly plan.",
 }
 
 // ── Warm cream palette with a single teal accent. Shared with /features. ──
@@ -142,7 +142,9 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
     { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_BRAND_SCRIPTS} brand scripts a month. No card, and it stays free.` },
     ...(showPlan ? [
       { q: `What does ${TRYBE_PLAN_NAME} add?`, a: `${TRYBE_PLAN_INCLUDES.join('. ')}.` },
-      { q: `Is there a free week on ${TRYBE_PLAN_NAME}?`, a: `No. TRYBE MVP Free is the way to try MVP on TRYBE. ${TRYBE_PLAN_NAME} is charged when you start it, $${TRYBE_PLAN_PRICE.month} a month or $${TRYBE_PLAN_PRICE.year} a year, and you can cancel any time on your Billing page.` },
+      // THE 3-DAY TRIAL WITH CARD (Seb, 2026-12-03; lib/trybe-plan TRYBE_TRIAL).
+      { q: `Is there a free trial of ${TRYBE_PLAN_NAME}?`, a: `Yes, on the monthly plan: ${TRYBE_TRIAL_DAYS} days free. ${TRYBE_TRIAL_UNDER_BUTTON} ${TRYBE_TRIAL_HOLDS} The yearly plan, $${TRYBE_PLAN_PRICE.year} a year, has no free trial and is charged when you join.` },
+      { q: 'Why does the free trial need my card?', a: `So your plan carries on without a gap if you keep it. ${TRYBE_TRIAL_CARD} Cancel any time before then on your Billing page in MVP and you are never charged. ${TRYBE_TRIAL_ONCE}` },
       { q: `I am on Pro. Do I need ${TRYBE_PLAN_NAME}?`, a: `No. Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.` },
       { q: `Can I move from ${TRYBE_PLAN_NAME} to Pro later?`, a: `Yes. Pro replaces ${TRYBE_PLAN_NAME} on the same subscription and charges only the difference.` },
     ] : []),
@@ -164,15 +166,15 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             </h1>
             <p className="mt-6 text-[18px] sm:text-[20px] leading-relaxed max-w-xl mx-auto lg:mx-0" style={{ color: C.muted }}>
               <b style={{ color: C.text }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words and keeps every reply in one inbox, free.
-              {showPlan ? <> When you want MVP to make the videos too, <b style={{ color: C.text }}>{TRYBE_PLAN_NAME}</b> is ${TRYBE_PLAN_PRICE.month} a month.</> : ' No credit card.'}
+              {showPlan ? <> When you want MVP to make the videos too, try <b style={{ color: C.text }}>{TRYBE_PLAN_NAME}</b> free for {TRYBE_TRIAL_DAYS} days, then ${TRYBE_PLAN_PRICE.month} a month.</> : ' No credit card.'}
             </p>
             <div className="flex flex-wrap gap-3 justify-center lg:justify-start mt-8">
               <a href={TRYBE_FREE_SIGNUP} className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold text-white transition-transform hover:-translate-y-px" style={{ backgroundColor: C.accent, boxShadow: C.glow }}>Start free on MVP <ArrowRight size={18} /></a>
               {showPlan
-                ? <a href="#plans" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>See {TRYBE_PLAN_NAME}, ${TRYBE_PLAN_PRICE.month} a month</a>
+                ? <a href="#plans" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>{TRYBE_TRIAL_CTA}</a>
                 : <a href="#whats-free" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[17px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>See what is included</a>}
             </div>
-            <p className="mt-5 text-[14px] inline-flex items-center gap-1.5" style={{ color: C.faint }}><ShieldCheck size={14} /> No card for TRYBE MVP Free.{showPlan ? ` ${TRYBE_PLAN_NAME}: cancel any time.` : ' Move up to Pro whenever you want.'}</p>
+            <p className="mt-5 text-[14px] inline-flex items-center gap-1.5" style={{ color: C.faint }}><ShieldCheck size={14} /> No card for TRYBE MVP Free.{showPlan ? ` ${TRYBE_PLAN_NAME}: ${TRYBE_TRIAL_THEN}, cancel any time.` : ' Move up to Pro whenever you want.'}</p>
             <div className="flex flex-wrap gap-2 justify-center lg:justify-start mt-7">
               {CHIPS.map(c => (
                 <span key={c.t} className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-bold" style={{ background: C.card, border: '1px solid rgba(0,128,128,0.22)', color: C.text }}>
@@ -301,7 +303,8 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
                   <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>{TRYBE_PLAN_NAME}</span>
                 </div>
                 <h3 className="mt-4 leading-none" style={{ ...DISPLAY, color: C.text }}><span className="text-[34px] font-extrabold tracking-tight">${TRYBE_PLAN_PRICE.month}</span><span className="text-[16px] font-bold" style={{ color: C.muted }}> a month</span></h3>
-                <p className="text-[14px] mt-2" style={{ color: C.soft }}>or ${TRYBE_PLAN_PRICE.year} a year. {TRYBE_TRIAL_SHORT} on the monthly plan. Cancel any time.</p>
+                <p className="text-[14px] mt-2 font-bold" style={{ color: C.accentText }}>{TRYBE_TRIAL_SHORT} on the monthly plan. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</p>
+                <p className="text-[14px] mt-1" style={{ color: C.soft }}>Or ${TRYBE_PLAN_PRICE.year} a year, charged when you join. Cancel any time.</p>
                 <ul className="mt-5 grid gap-3 flex-1 content-start">
                   {TRYBE_PLAN_INCLUDES.map(t => (
                     <li key={t} className="flex gap-2.5 text-[15px]" style={{ color: C.text }}><Check size={18} className="flex-none mt-0.5" style={{ color: C.accentText }} /><span>{t}</span></li>
@@ -373,12 +376,12 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
       {/* Closing CTA */}
       <section className="px-5 sm:px-8 lg:px-12 py-20 sm:py-28 text-center" style={{ background: C.bg }}>
         <h2 className="text-[36px] sm:text-[52px] font-extrabold tracking-[-0.03em] leading-[1.02] max-w-[20ch] mx-auto" style={{ ...DISPLAY, color: C.text }}>Start landing brand deals today.</h2>
-        <p className="mt-5 text-[18px] leading-relaxed max-w-[50ch] mx-auto" style={{ color: C.muted }}>{showPlan ? `Start free, with no card. Move up to ${TRYBE_PLAN_NAME} when you want MVP to make the videos.` : 'Free for every creator, no credit card. Find the brands that pay, pitch them in your own words, and track every dollar.'}</p>
+        <p className="mt-5 text-[18px] leading-relaxed max-w-[50ch] mx-auto" style={{ color: C.muted }}>{showPlan ? `Start free, with no card. When you want MVP to make the videos, try ${TRYBE_PLAN_NAME} free for ${TRYBE_TRIAL_DAYS} days.` : 'Free for every creator, no credit card. Find the brands that pay, pitch them in your own words, and track every dollar.'}</p>
         <div className="flex flex-wrap gap-3.5 justify-center mt-9">
           <a href={TRYBE_FREE_SIGNUP} className="inline-flex items-center gap-2 rounded-full px-9 py-4 text-[18px] font-bold text-white transition-transform hover:-translate-y-px" style={{ backgroundColor: C.accent, boxShadow: C.glow }}>Start free on MVP <ArrowRight size={18} /></a>
-          {showPlan && <a href="#trybe-mvp" className="inline-flex items-center gap-2 rounded-full px-9 py-4 text-[18px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>Get {TRYBE_PLAN_NAME}</a>}
+          {showPlan && <a href="#trybe-mvp" className="inline-flex items-center gap-2 rounded-full px-9 py-4 text-[18px] font-bold transition-transform hover:-translate-y-px" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, color: C.text }}>{TRYBE_TRIAL_CTA}</a>}
         </div>
-        <p className="mt-6 text-[14px]" style={{ color: C.faint }}>No card for TRYBE MVP Free. Takes a minute.</p>
+        <p className="mt-6 text-[14px]" style={{ color: C.faint }}>No card for TRYBE MVP Free. Takes a minute.{showPlan ? ` ${TRYBE_PLAN_NAME}: ${TRYBE_TRIAL_UNDER_BUTTON}` : ''}</p>
       </section>
 
       <footer className="py-10 text-center text-[13.5px]" style={{ borderTop: `1px solid ${C.borderSoft}`, color: C.faint, background: C.bg }}>
