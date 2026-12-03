@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { joinClipFailure, joinClipStep, joinClipNote, shortPicture, comboState, REMAKE_FOR_JOIN_MS } from '../lib/studio-clips'
+import { joinClipFailure, joinClipStep, joinClipNote, shortPicture, comboState, needsNewTake, REMAKE_FOR_JOIN_MS } from '../lib/studio-clips'
 import { studioStage, type StudioEdit } from '../lib/studio'
 import { recordCameraItself, pictureStopsEarly, pictureStopsWords } from '../lib/teleprompter'
 
@@ -57,11 +57,19 @@ check('MVP stops such a clip before any video is made from it', /const short = r
 const e = (o: Partial<StudioEdit>): StudioEdit => ({ id: 'v', name: 'V', status: 'failed', note: null, outputs: null, studio: { brandId: 'b', role: 'combo' } } as unknown as StudioEdit & typeof o)
 check('a video from clips that failed says Not put together, never Not edited', studioStage(e({})).word === 'Not put together')
 const VIDEOS = read('components/labs/TrybeStudioVideos.tsx')
-check('and it has Try again', /e\.status === 'failed' && e\.studio\?\.role === 'combo' && <button onClick=\{\(\) => void retryClip\(e\)\}/.test(VIDEOS))
+check('and it has Try again', /e\.status === 'failed' && e\.studio\?\.role === 'combo' && !needsNewTake\(e\.note\) && <button onClick=\{\(\) => void retryClip\(e\)\}/.test(VIDEOS))
 
 // ── THE IPHONE TAKE AND THE NAMES ──
 check('the take is recorded at a steady 30 frames a second', /captureStream\?\.\(30\) : undefined/.test(read('components/labs/PromptStudio.tsx')))
 check('takes are written down with the brand and the product as the hint', (API.match(/transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/g) || []).length === 2 && /prompt: `\$\{project\.brand_name \|\| ''\} \$\{project\.product\}`\.trim\(\) \}\)\n    recordUsage\(\{ userId: g\.userId, tier: g\.tier, feature: 'studio_voice_split'/.test(read('app/api/labs/trybe-studio/route.ts')))
+
+// ── A NEW TAKE, NOT TRY AGAIN (Seb, 2026-12-03: B1 at 0.0 seconds of picture, with Try again offered) ──
+check('a clip short of picture needs a new take', needsNewTake(shortPicture('B1', 0, 32.9)) && !needsNewTake('MVP heard no words in B1.') && !needsNewTake(null))
+check('the video says the new take mends it, never Try again', (() => { const w = comboState([{ label: 'H1', status: 'done', note: null, hasOutput: true }, { label: 'B1', status: 'failed', note: shortPicture('B1', 0, 32.9), hasOutput: true }]); return w.state === 'failed' && 'note' in w && !/Press Try again/.test(w.note) && /once the new B1 is edited\.$/.test(w.note) })())
+const VID = read('components/labs/TrybeStudioVideos.tsx')
+check('and no Try again is offered for it, on the clip or the video', /c\.status === 'failed' && !needsNewTake\(c\.note\) && <button/.test(VID) && /e\.studio\?\.role === 'combo' && !needsNewTake\(e\.note\) && <button/.test(VID))
+check('the phone keeps a take in one-second pieces again', /recorder\.start\(1000\)/.test(read('components/labs/PromptStudio.tsx')))
+check('a take with no picture at all is caught on the phone', /q && q\.totalVideoFrames === 0 && v\.currentTime > 0\.5 \? 0 : null/.test(read('components/labs/PromptStudio.tsx')))
 
 // ── ON THE PHONE (Seb, 2026-12-03: B1's picture 5.4 seconds, its sound 29.3) ──
 check('an iPhone whose camera is upright records the camera itself, never a drawn copy', recordCameraItself(true, 1080, 1920) && !recordCameraItself(true, 1920, 1080) && !recordCameraItself(false, 1080, 1920) && !recordCameraItself(true, 0, 0))

@@ -112,7 +112,12 @@ function pictureEnd(file: File, seconds: number): Promise<number | null> {
     const last = (await frameAt(end - 0.6)) ?? (await frameAt(end - 1.2))
     if (last != null) return last
     const first = await frameAt(0)
-    if (first == null) return null
+    if (first == null) {
+      // No frame at its start either: no picture at all when it played there
+      // and not one frame was decoded; else this browser cannot say.
+      const q = (v as HTMLVideoElement & { getVideoPlaybackQuality?: () => { totalVideoFrames: number } }).getVideoPlaybackQuality?.()
+      return q && q.totalVideoFrames === 0 && v.currentTime > 0.5 ? 0 : null
+    }
     let lo = first, hi = end - 0.6
     while (hi - lo > 0.75) {
       const mid = (lo + hi) / 2
@@ -442,8 +447,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     heardAt.current = started
     rec.current = { recorder, cancelled: false }
     setSeconds(0); setQuiet(false)
-    // One piece at the end: slicing a take every second can click the sound on Safari.
-    recorder.start()
+    // A PIECE EVERY SECOND, as before 2026-12-02 and as the voice recorder
+    // does (Seb, 2026-12-03: long iPhone takes kept in one piece came out with
+    // 5.4, then 0.0 seconds of picture under 29 and 33 seconds of sound, while
+    // the short ones were whole).
+    recorder.start(1000)
     setPhase('recording')
   }
   const stop = () => { const r = rec.current; if (r && r.recorder.state !== 'inactive') r.recorder.stop() }

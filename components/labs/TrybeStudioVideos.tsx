@@ -33,6 +33,7 @@ import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
 import { requestTrybeApi, requestTrybePutFile } from '@/lib/extension-frame'
 import type { MyBrand } from '@/lib/trybe-mybrands'
 import { studioStage, canSendNow, needsConfirm, outputOf, cleanOf, studioFileName, allowanceWords, clipWord, byLabel, type StudioEdit, type StudioTone } from '@/lib/studio'
+import { needsNewTake } from '@/lib/studio-clips'
 import { deleteWords, videoDeleteAt } from '@/lib/edited-videos'
 
 const ACCENT = 'var(--accent)'
@@ -331,7 +332,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                   {w.tone === 'wait' && <Loader2 size={11} className="animate-spin" style={soft} />}
                   <span style={{ color: TONE[w.tone] }}>{w.word}</span>
                   {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>Watch</a>}
-                  {c.status === 'failed' && <button onClick={() => void retryClip(c)} disabled={retrying === c.id} className="font-semibold underline" style={{ color: ACCENT }}>{retrying === c.id ? 'Trying' : 'Try again'}</button>}
+                  {c.status === 'failed' && !needsNewTake(c.note) && <button onClick={() => void retryClip(c)} disabled={retrying === c.id} className="font-semibold underline" style={{ color: ACCENT }}>{retrying === c.id ? 'Trying' : 'Try again'}</button>}
                 </li>
               )
             })}
@@ -374,7 +375,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 </div>
                 {e.status !== 'done' && e.note && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
                 {/* A video that could not be put together is put together again from its clips as they are now. */}
-                {e.status === 'failed' && e.studio?.role === 'combo' && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[12.5px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
+                {e.status === 'failed' && e.studio?.role === 'combo' && !needsNewTake(e.note) && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[12.5px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
                 {/* WHAT WAS MADE, said from what the video server reported: music left out reads amber, never as in (lib/studio-render). */}
                 {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}

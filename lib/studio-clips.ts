@@ -210,6 +210,8 @@ export function comboState(parts: (ClipState | null)[]): { state: 'ready' } | { 
   if (missing >= 0) return { state: 'failed', note: `Clip ${missing + 1} of this video was removed, so it cannot be put together. Add its clips again.` }
   const ps = parts as ClipState[]
   const bad = ps.find((p) => p.status === 'failed')
+  // A clip whose take has less picture than sound needs a new take; Try again would make the same clip.
+  if (bad && needsNewTake(bad.note)) return { state: 'failed', note: `${bad.label} could not be edited: ${String(bad.note).replace(/\.$/, '')}. This video is put together once the new ${bad.label} is edited.` }
   if (bad) return { state: 'failed', note: `${bad.label} could not be edited${bad.note ? `: ${bad.note.replace(/\.$/, '')}` : ''}. Press Try again on ${bad.label} below, and this video is put together once it is edited.` }
   if (ps.every((p) => p.status === 'done' && p.hasOutput)) return { state: 'ready' }
   // One MVP is making again because the video server could not use it says so (joinClipNote).
@@ -257,6 +259,10 @@ export function joinClipNote(label: string, why: string, step: 'remake' | 'wait'
   if (step === 'gone') return `${said}, and its takes are deleted, so MVP cannot make it again. Add ${label}\u2019s take again.`
   return `${said}, even after MVP made it again. Watch ${label} above: if it plays with sound, press Try again on this video; if not, open ${label} in the Review Editor and press Make it again.`
 }
+
+/** Whether a clip failed because its take has less picture than sound
+ *  (shortPicture): only a new take mends it, never Try again. Pure. */
+export const needsNewTake = (note: string | null | undefined) => /picture came out [\d.]+ seconds long but its sound/.test(String(note || ''))
 
 /** A clip whose picture came out shorter than its sound (the video server
  *  measures it: a take whose picture stops before its sound), in words, or
