@@ -19,7 +19,7 @@
 //     public/videos/trybe-free-tour-wide.mp4
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
-//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (84.4 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (87.36 s)
 //   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
 //   under the voice (sidechaincompress threshold 0.05, ratio 3), the track's first 112 s
 //   crossfaded (4 s) into its 24-119 s so it outlasts the voice, faded in 1.2 s and out
@@ -29,6 +29,9 @@
 //   and one last card; voice-full.mp3 was voiced again from 52.13 s and from 110.69 s.
 //   The ending again (2026-12-01, Seb): "more than our competition. Others will find
 //   you brands", what MVP does, "MVP is the full package", voiced again from 110.69 s.
+//   The plan line again (2026-12-03, Seb): "250 videos a month, with a script for every
+//   one, plus 250 brand scripts for ideas", voiced again from 101.07 s to 110.69 s; it
+//   runs 2.96 s longer, so the tour is 139.86 s (fade out at 136.86, poster at 137 s).
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
 const { chromium } = require('playwright')
