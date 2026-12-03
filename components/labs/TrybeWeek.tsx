@@ -22,6 +22,7 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats, byBrandName, withSubmissions, judgeBrands, readTopVideos, type MyBrand, type Submission } from '@/lib/trybe-mybrands'
 import { buildPlanner, readMonthlyEarnings, type MonthMoney, type PlannerProduct } from '@/lib/trybe-planner'
 import { brandPageUrl, readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
+import { settleWithTrybe } from '@/lib/trybe-sample-settle'
 import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, needsAlert, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
 import type { VideoPlan } from '@/lib/trybe-playbook'
 import type { Pooled } from '@/lib/trybe-changes'
@@ -202,7 +203,9 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       }
       const key = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
       const have = new Map((rows || []).map((x) => [key(x.brand_name, x.product), x]))
-      const dl = readSampleDeadlines(r.json).map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
+      // A sample whose video went to the brand is done, read from the creator's
+      // own submissions (lib/trybe-sample-settle; Seb, 2026-12-03, Alejandro's 25 late).
+      const dl = (await settleWithTrybe(readSampleDeadlines(r.json), requestTrybeApi)).samples.map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
       const sc = sampleScoreOf(r.json, dl)
       setDeadlines(dl); setScore(sc); setFieldNames(sampleFieldNames(r.json))
       let added = 0, ticked = 0, dropped = 0

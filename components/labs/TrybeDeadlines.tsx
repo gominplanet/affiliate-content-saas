@@ -23,6 +23,7 @@ import { Loader2, RotateCcw, AlertTriangle, Check, CalendarClock, Clapperboard, 
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { sampleStage } from '@/lib/trybe-brand-page'
 import { readSampleDeadlines, moreTimeNote, type SampleDeadline } from '@/lib/trybe-sample-deadlines'
+import { settleWithTrybe } from '@/lib/trybe-sample-settle'
 import { deadlineItems, bucketCounts, headline, countdownWords, dueLine, deadlineStrip, byBrand, initials, BUCKETS, BUCKET_WORDS, BUCKET_COLOR, type Bucket, type DeadlineItem, type SavedSample } from '@/lib/trybe-deadline-board'
 
 const ACCENT = 'var(--accent)'
@@ -79,9 +80,15 @@ export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue
         return
       }
       const names = new Map((saved ?? []).filter((x) => x.brand_id).map((x) => [x.brand_id as string, x.brand_name]))
-      const dl: Live = readSampleDeadlines(r.json).map((d) => ({ ...d, brand: d.brand || (d.brandId ? names.get(d.brandId) ?? null : null), cancelled: sampleStage(d.status) === 'no' }))
+      // A SAMPLE IS DONE WHEN ITS VIDEO WENT TO THE BRAND (Seb, 2026-12-03:
+      // Alejandro's 25 late were delivered and approved): each brand's own
+      // submissions settle its samples (lib/trybe-sample-settle).
+      const before = readSampleDeadlines(r.json)
+      const settled = await settleWithTrybe(before, requestTrybeApi)
+      const dl: Live = settled.samples.map((d) => ({ ...d, brand: d.brand || (d.brandId ? names.get(d.brandId) ?? null : null), cancelled: sampleStage(d.status) === 'no' }))
       setLive(dl)
-      setReadNote({ ok: true, text: `Read from TRYBE at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` })
+      const nSettled = settled.samples.filter((d) => d.settledBy).length
+      setReadNote({ ok: settled.failed === 0, text: `Read from TRYBE at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.${nSettled ? ` ${nSettled} sample${nSettled === 1 ? '' : 's'} already have a video on TRYBE, so ${nSettled === 1 ? 'it is' : 'they are'} not owed.` : ''}${settled.failed ? ` MVP could not read your videos for ${settled.failed} brand${settled.failed === 1 ? '' : 's'}, so a sample you already sent there may still show here.` : ''}` })
       const items = dl.filter((d) => d.brand && (d.dueAt || d.deliveredAt)).map((d) => ({ brandName: d.brand, brandId: d.brandId, product: d.product, dueAt: d.dueAt, dueEstimated: !d.dueFromTrybe, deliveredAt: d.deliveredAt, status: d.status, fulfilled: d.fulfilled }))
       if (items.length) await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'due', items }), signal: AbortSignal.timeout(30_000) }).catch(() => null)
     } finally { setReading(false) }

@@ -45,7 +45,7 @@ check('the menu badge says what is due beside chats and invites', trybeBadge(0, 
 
 // ── wired ──
 const W = read('components/labs/TrybeWeek.tsx')
-check('This week reads the deadlines and the score from the same read, and keeps them', /const dl = readSampleDeadlines\(r\.json\)/.test(W) && /action: 'due', items/.test(W) && /kind: 'samples', score: sc\.score/.test(W))
+check('This week reads the deadlines and the score from the same read, and keeps them', /const dl = \(await settleWithTrybe\(readSampleDeadlines\(r\.json\), requestTrybeApi\)\)\.samples/.test(W) && /action: 'due', items/.test(W) && /kind: 'samples', score: sc\.score/.test(W))
 check('the score and what is due, first on the page, said whose the score is', /0\. YOUR SAMPLE SCORE AND WHAT IS DUE/.test(W) && /Your sample score on TRYBE/.test(W) && /Your sample score, as MVP counts it/.test(W))
 check('each sample due can be dealt with: make, upload, ask for more time', /Make the videos/.test(W) && /Upload to TRYBE/.test(W) && /Ask the brand for more time/.test(W) && /MVP cannot send that one for you\./.test(W))
 check('a save that fails is said, the migration named', /until migration 481 is run/.test(W))
