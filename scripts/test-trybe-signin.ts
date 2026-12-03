@@ -134,8 +134,8 @@ async function main() {
   check('the TRYBE page tells the gate once SCOUT has tried', /setAutoOpening\(false\); setOpenTried\(true\)/.test(OUT) && /openTried=\{openTried\}/.test(OUT))
 
   // ── Released ────────────────────────────────────────────────────────────────
-  check('SCOUT 1.61.0 everywhere it is named', MANIFEST.version === '1.61.0' && SCOUT_LATEST_VERSION === '1.61.0' && SCOUT_RELEASES[0]?.version === '1.61.0' && /Latest release: \*\*1\.61\.0\*\*/.test(readFileSync('extension/CHROME-WEB-STORE.md', 'utf8')))
-  check('no dashes in what members read', !/[–—]/.test(SCOUT_RELEASES[0]?.notes.map((n) => n.text).join(' ') || ''))
+  check('SCOUT 1.61.0 released, and each later release named everywhere', MANIFEST.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES[0]?.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES.some((r) => r.version === '1.61.0') && readFileSync('extension/CHROME-WEB-STORE.md', 'utf8').includes(`Latest release: **${SCOUT_LATEST_VERSION}**`))
+  check('no dashes in what members read', !/[\u2013\u2014]/.test(SCOUT_RELEASES.find((r) => r.version === '1.61.0')?.notes.map((n) => n.text).join(' ') || ''))
 
   if (failures.length) {
     console.error(`test-trybe-signin: ${failures.length} failed`)

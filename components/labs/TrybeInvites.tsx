@@ -25,14 +25,20 @@
 // messages, just like we do with deadlines"): Invites under Home, with the
 // red number, a banner on Today and the Today list. A brand MVP has not shown
 // the creator before says New. Accept on TRYBE has SCOUT open the brand on
-// TRYBE, where TRYBE's own Accept is one press: MVP has never seen the address
-// TRYBE's Accept sends to, so it does not send it itself.
+// TRYBE, where TRYBE's own Accept is one press.
+//
+// ACCEPT, HERE (SCOUT 1.62.0; Seb, 2026-12-03, with TRYBE's own Accept seen in
+// his Chrome): one press sends TRYBE's own Accept for that invite
+// (lib/trybe-invite-accept). It says what happened: accepted (and whether
+// TRYBE's list was read again to see it gone), or why not, with Accept on
+// TRYBE still there. An older SCOUT keeps Accept on TRYBE and says to update.
 
 import { useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw } from 'lucide-react'
+import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw, Check } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import type { BrandFlags } from '@/lib/trybe-invites'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
+import type { AcceptResult } from '@/lib/trybe-invite-accept'
 
 const GREEN = '#16A34A'
 const AMBER = '#B45309'
@@ -57,7 +63,7 @@ export function newInvites(ids: string[], seen: string[] | null): Set<string> {
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false }: {
+export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false }: {
   /** The latest read of TRYBE's brand list, or null before the first. */
   read: InvitesRead | null
   /** Why the latest read failed, or null. */
@@ -80,7 +86,29 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   onReadDetails?: () => void
   /** The MVP team: show every address tried and what it answered. */
   team?: boolean
+  /** Accept the invite here (SCOUT 1.62.0); absent, Accept on TRYBE only. */
+  accept?: (brandId: string, name: string) => Promise<AcceptResult>
+  /** SCOUT is too old to accept here: say to update it. */
+  acceptNeedsUpdate?: boolean
 }) {
+  // Each Accept pressed here: sending, or what TRYBE did. Accepted ones stay
+  // said after the list drops them.
+  const [acc, setAcc] = useState<Record<string, { name: string; busy: boolean; res: AcceptResult | null }>>({})
+  const doAccept = async (brandId: string, name: string) => {
+    if (!accept || acc[brandId]?.busy) return
+    setAcc((a) => ({ ...a, [brandId]: { name, busy: true, res: null } }))
+    let res: AcceptResult
+    try { res = await accept(brandId, name) } catch { res = { ok: false, why: 'refused', said: 'SCOUT did not answer. Nothing is known to be sent: check TRYBE before pressing again.' } }
+    setAcc((a) => ({ ...a, [brandId]: { name, busy: false, res } }))
+  }
+  const accepted = Object.entries(acc).filter(([, v]) => v.res?.ok)
+  const acceptedNote = accepted.length > 0 && (
+    <p className="text-[13px] mb-3 rounded-xl px-3 py-2 inline-flex flex-wrap items-center gap-1.5" style={{ background: 'rgba(22,163,74,0.10)', color: '#15803D' }} role="status">
+      <Check size={14} /> <b>Accepted on TRYBE: {accepted.map(([, v]) => v.name).join(', ')}.</b>
+      <span style={soft}>{accepted.some(([, v]) => v.res?.ok && v.res.checked === 'not-read') ? 'TRYBE said yes; MVP could not read your invites again to see it gone.' : 'TRYBE no longer lists the invite.'} The brand&rsquo;s chat shows in Inbox.</span>
+    </p>
+  )
+
   // New since this browser last showed the invites; kept for this visit.
   const ids = (read?.invites || []).map((f) => f.brandId)
   const idsKey = ids.join(',')
@@ -115,17 +143,23 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
 
   const n = read.invites.length
   if (!n) return (
-    <p className="text-[12px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={soft}>
-      <Mail size={12} /> {read.complete ? 'No brand has invited you on TRYBE right now.' : `No invites in the ${read.pages} pages of TRYBE’s brand list MVP read; it stopped early, so there may be some.`} Checked {timeOf(read.at)}. {again}
-    </p>
+    <>
+      {acceptedNote}
+      <p className="text-[12px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={soft}>
+        <Mail size={12} /> {read.complete ? 'No brand has invited you on TRYBE right now.' : `No invites in the ${read.pages} pages of TRYBE’s brand list MVP read; it stopped early, so there may be some.`} Checked {timeOf(read.at)}. {again}
+      </p>
+    </>
   )
 
   return (
     <section className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'rgba(22,163,74,0.45)', background: 'rgba(22,163,74,0.07)' }} aria-label="Brands that invited you on TRYBE">
+      {acceptedNote}
       <h2 className="text-[16px] font-bold inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
         <Mail size={17} style={{ color: GREEN }} /> {n === 1 ? '1 brand invited you on TRYBE' : `${n} brands invited you on TRYBE`}
       </h2>
-      <p className="text-[12.5px] mt-1" style={soft}>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.</p>
+      <p className="text-[12.5px] mt-1" style={soft}>{accept
+        ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does. To decline, open it on TRYBE.</>
+        : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.0 to accept right here.'}</>}</p>
       <ul className="mt-3 grid gap-2">
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
           const name = f.name || 'A brand'
@@ -141,10 +175,21 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
               <button type="button" onClick={() => onScripts(f.brandId, name)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <PenLine size={13} /> Write scripts
               </button>
+              {accept && (
+                <button type="button" onClick={() => void doAccept(f.brandId, name)} disabled={!!acc[f.brandId]?.busy}
+                  className="inline-flex items-center gap-1 text-[13px] font-bold rounded-lg px-3 py-1.5 text-white disabled:opacity-60" style={{ background: GREEN }}>
+                  {acc[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Accepting on TRYBE</> : <><Check size={13} /> Accept</>}
+                </button>
+              )}
               <span className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
-                <TrybeLink brandId={f.brandId} name={name} scout={scout} label="Accept on TRYBE" />
+                <TrybeLink brandId={f.brandId} name={name} scout={scout} label={accept ? 'Open on TRYBE' : 'Accept on TRYBE'} />
               </span>
-              <InviteWords name={name} d={details?.byBrand[f.brandId]} busy={detailsBusy} read={!!details} />
+              {acc[f.brandId]?.res && !acc[f.brandId]!.res!.ok && (
+                <p className="basis-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {(acc[f.brandId]!.res as Extract<AcceptResult, { ok: false }>).said}
+                </p>
+              )}
+              <InviteWords name={name} d={details?.byBrand[f.brandId]} busy={detailsBusy} read={!!details} openWord={accept ? 'Open on TRYBE' : 'Accept on TRYBE'} />
             </li>
           )
         })}
@@ -173,7 +218,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
 }
 
 /** What one brand said, what it pays, or why there is nothing to show. */
-function InviteWords({ name, d, busy, read }: { name: string; d?: InviteDetailsRead['byBrand'][string]; busy: boolean; read: boolean }) {
+function InviteWords({ name, d, busy, read, openWord }: { name: string; d?: InviteDetailsRead['byBrand'][string]; busy: boolean; read: boolean; /** What the TRYBE link beside it says. */ openWord: string }) {
   if (!d) {
     if (busy) return <p className="basis-full text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={11} className="animate-spin" /> Reading what {name} said</p>
     // Only the first brands are looked up one by one (INVITE_DETAIL_MAX).
@@ -187,7 +232,7 @@ function InviteWords({ name, d, busy, read }: { name: string; d?: InviteDetailsR
             <span className="block text-[11px] font-bold uppercase mb-0.5" style={{ ...soft, letterSpacing: '0.06em' }}>Message from {name}{d.sentAt && Number.isFinite(Date.parse(d.sentAt)) ? `, ${new Date(d.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>
             {d.message}
           </blockquote>
-        : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: Accept on TRYBE opens it.</p>}
+        : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: {openWord} opens it.</p>}
     </div>
   )
 }

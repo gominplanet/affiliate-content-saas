@@ -15566,7 +15566,15 @@ const TRYBE_API_ALLOW = [
   // uploadType: 'portfolio_video' } -> { uploadUrl, publicUrl }); the file goes
   // by MVP_TRYBE_PUT_FILE, and each request then carries its cdn link.
   { method: 'POST', re: /^\/backend\/api\/creator\/profile\/portfolio\/upload-url$/ },
+  // 1.62.0 ACCEPT A BRAND'S INVITE (Seb, 2026-12-03: "be able to quickly
+  // accept those invites from different brands"). The one request TRYBE's own
+  // Accept Invite button sends, seen in Seb's own Chrome: PATCH to the invite
+  // with { action: 'accept' }. Nothing else is ever sent to it
+  // (TRYBE_INVITE_ACCEPT_BODY); declining stays on TRYBE.
+  { method: 'PATCH', re: /^\/backend\/api\/discovery\/creators\/me\/invites\/[A-Za-z0-9-]{6,80}$/ },
 ]
+/** The only body an invite is ever sent: TRYBE's own Accept (1.62.0). */
+const TRYBE_INVITE_ACCEPT_BODY = '{"action":"accept"}'
 /** Requests only SCOUT's own send makes, never one asked for by a page. */
 const TRYBE_SEND_ONLY = /^\/backend\/api\/discovery\/creators\/me\/requests$/
 // THE CREATOR'S OWN TRYBE TAB (1.53.2; Seb, 2026-10-19: "click here to open
@@ -16191,6 +16199,8 @@ async function trybeApi({ method, path, body }) {
   const p = String(path || '')
   if (!TRYBE_API_ALLOW.some((a) => a.method === m && a.re.test(p))) return { ok: false, error: 'not-allowed' }
   if (m === 'GET' && body != null) return { ok: false, error: 'not-allowed' }
+  // An invite is only ever accepted, with TRYBE's own body (1.62.0).
+  if (m === 'PATCH' && JSON.stringify(body) !== TRYBE_INVITE_ACCEPT_BODY) return { ok: false, error: 'not-allowed' }
   if (body != null && JSON.stringify(body).length > 20000) return { ok: false, error: 'too-long' }
   let tabId
   try { tabId = await trybeApiTabId() } catch (e) { return { ok: false, error: 'trybe-not-open' } }

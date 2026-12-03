@@ -1385,7 +1385,7 @@ export interface TrybeApiResult { ok: boolean; status?: number; json?: unknown; 
  *  signed-in TRYBE tab. SCOUT allows only the conversation and brand-list
  *  addresses, reading, posting a message or marking read. Resolves, never
  *  throws. */
-export async function requestTrybeApi(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<TrybeApiResult> {
+export async function requestTrybeApi(method: 'GET' | 'POST' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<TrybeApiResult> {
   const once = async (): Promise<TrybeApiResult> => {
     const res = await withTrybeOpen(
       () => sendToExtension<TrybeApiResult>({ type: 'MVP_TRYBE_API', method, path, body: body === undefined ? null : body }, 85_000),

@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.61.0'
+export const SCOUT_LATEST_VERSION = '1.62.0'
 
 /** One-line "what's new". No longer shown in a nag (store installs auto-update);
  *  kept as a changelog note for whoever bumps the version. */
@@ -126,6 +126,10 @@ export const SCOUT_TRYBE_FIND_MIN_VERSION = '1.41.1'
 export const SCOUT_TRYBE_HARVEST_MIN_VERSION = '1.41.4'
 /** The oldest SCOUT that reads and answers TRYBE conversations for MVP (Labs). */
 export const SCOUT_TRYBE_INBOX_MIN_VERSION = '1.41.5'
+/** The oldest SCOUT that accepts a brand's TRYBE invite for MVP, with TRYBE's
+ *  own Accept request and nothing else (lib/trybe-invite-accept; Seb,
+ *  2026-12-03). */
+export const SCOUT_TRYBE_ACCEPT_MIN_VERSION = '1.62.0'
 /** The oldest SCOUT that sends TRYBE requests in a tab behind MVP's, taking
  *  the screen only when a send needs it (Labs). */
 export const SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION = '1.41.7'

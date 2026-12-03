@@ -43,10 +43,11 @@ import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import { readInviteDetails, type InviteDetailsRead } from '@/lib/trybe-invite-detail'
+import { acceptInvite } from '@/lib/trybe-invite-accept'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
 import TrybeLink from '@/components/labs/TrybeLink'
-import { SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
+import { SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
 import { META_ADS_FRESH_MS, TOP100_FRESH_MS, type PickReason, type MetaTrust } from '@/lib/trybe-pick'
 import type { AdMomentum } from '@/lib/trybe-momentum'
 import { type AfterState } from '@/lib/trybe-playbook'
@@ -1069,6 +1070,20 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // BRANDS THAT INVITED YOU, NOW (Seb, 2026-12-03): this page's own read of
   // TRYBE's list when it has one, else the number MVP kept from the last read.
   const invitesNow = requests ? requests.invites.length : savedAlerts.invites
+  // ACCEPT, HERE (SCOUT 1.62.0, lib/trybe-invite-accept): TRYBE's own Accept for
+  // one invite. Once TRYBE says yes, the brand leaves the list, the count and
+  // the menu follow, and This week and Sent see it as a brand that invited you.
+  const canAccept = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION)
+  const acceptHere = useCallback(async (brandId: string, name: string) => {
+    const res = await acceptInvite({ brandId, name, ask: (m, p, b) => requestTrybeApi(m, p, b) })
+    if (res.ok && requests) {
+      const next: RequestsRead = { ...requests, invites: requests.invites.filter((f) => f.brandId !== brandId), flags: requests.flags[brandId] ? { ...requests.flags, [brandId]: { ...requests.flags[brandId], pendingInvite: false } } : requests.flags }
+      setRequests(next)
+      if (next.complete) try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(next)) } catch { /* this browser only */ }
+      void reportTrybeInvites(invitesSnapshot(next.invites), next.complete)
+    }
+    return res
+  }, [requests])
   // Sent reads them; This week also needs them for "accepted brands first"
   // (review 2026-10-24: opened directly, This week had no order); the home
   // leads with the brands that invited you (Seb, 2026-11-30, TrybeInvites).
@@ -2935,7 +2950,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         ? (requests || requestsFailed || requestsPage)
           ? <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
               details={inviteDetails} detailsBusy={inviteDetailsBusy} onReadDetails={() => void readInvites(true)} team={isAdmin}
-              onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)} />
+              onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)}
+              accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept} />
           : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
         : <div className={card} style={cardStyle}>
             <p className="text-[14px] font-semibold">{savedAlerts.invites > 0 ? `${savedAlerts.invites} brand${savedAlerts.invites === 1 ? '' : 's'} invited you on TRYBE, as MVP last checked.` : 'Brands that invite you on TRYBE show here.'}</p>
