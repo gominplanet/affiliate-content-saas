@@ -7,7 +7,8 @@
 // sections 4.2 and 10.3. What was shipped is each example's "Shown", as
 // quoted. With the real words.json the times change, not the checks.
 
-import { spotBeats, ctaStart, intentSystem, intentInput, INTENT_TOOL, readIntent, checkIntent, soundOffRead, DRAWN_TODAY, MOMENT_DEVICES, type IntentWord, type IntentPlan, type SpottedBeat } from '../lib/intent-director'
+import { readFileSync } from 'node:fs'
+import { spotBeats, ctaStart, intentSystem, intentInput, INTENT_TOOL, readIntent, checkIntent, soundOffRead, pullHook, turnTooEarly, DRAWN_TODAY, MOMENT_DEVICES, type IntentWord, type IntentPlan, type IntentMoment, type SpottedBeat } from '../lib/intent-director'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 400)}` : ''}`) }
@@ -59,8 +60,8 @@ const PK55: IntentPlan = {
   inserts: [], skipped: [{ beat: 'b5', why: 'the callback CTA already says it in words' }],
 }
 const iK55 = checkIntent(PK55, { words: WK55, devices: [...MOMENT_DEVICES], rules: { noPrices: true } })
-check('K55 as shipped passes (the strike repeats the words on purpose: it is shown crossed out)', !iK55.some((x) => x.level === 'stop') && !iK55.some((x) => /repeats what is said/.test(x.text) && /NEED ANYTHING/.test(x.text)), iK55)
-check('K55 has no title on its first words, and the check says so (the shipped strike starts on "tells", word 4)', iK55.some((x) => /No title on the hook/.test(x.text)), iK55)
+check('K55 (quoted words): the strike repeats the words on purpose and is not flagged for it (COVERED FOR LIFE is: it says what she says); its only stop is the late hook', !iK55.some((x) => /repeats what is said/.test(x.text) && /NEED ANYTHING/.test(x.text)) && iK55.filter((x) => x.level === 'stop').every((x) => /must be on screen by 0\.5 s/.test(x.text)), iK55)
+check('K55 (quoted words): its hook title starts on "tells", word 4, and is stopped as late (a slip, as the local session confirmed)', iK55.some((x) => x.level === 'stop' && /must be on screen by 0\.5 s/.test(x.text)), iK55)
 check('K55 read with the sound off', soundOffRead(PK55, WK55).join(' > ') === "I DON'T NEED ANYTHING [crossed out] > HE NEEDS THIS > COVERED FOR LIFE > 7+ DAYS")
 
 // ── MOVIRA M01 v2 (85 s, the creator's cut): 1 OF 5 tags and five strike pairs ──
@@ -95,6 +96,75 @@ const iM01 = checkIntent(PM01, { words: WM01, devices: [...MOMENT_DEVICES] })
 check('Movira as shipped: no stop, 12 moments in 85 s (a pair counted once) is within the dose', !iM01.some((x) => x.level === 'stop') && !iM01.some((x) => /is busy/.test(x.text)), iM01)
 check('Movira as shipped: the tags run past the call to action? No: the last tag ends before it', !iM01.some((x) => /runs into the call to action/.test(x.text)), iM01)
 
+// ── THE REAL FILES (docs/video-specs/examples, sent 2026-12-03): the words on
+// the final cut and what was shipped, frame by frame ──
+const EX = 'docs/video-specs/examples/'
+const wordsOf = (f: string): IntentWord[] => readFileSync(EX + f, 'utf8').trim().split(' | ').map((x) => { const m = /^(.*) (\S+) (\S+)$/.exec(x.trim())!; return { text: m[1], start: Number(m[2]), end: Number(m[3]) } })
+const editOf = (f: string) => JSON.parse(readFileSync(EX + f, 'utf8'))
+/** The word a time falls on (the last word starting by then). */
+const wordAt = (ws: IntentWord[], t: number) => { let k = 0; ws.forEach((w, i) => { if (w.start <= t + 0.1) k = i }); return k }
+/** What was shipped, as a director plan: a strike's turn on its fixed clock (0.47 s after it appears), as it was drawn. */
+function shipped(edit: { look: { titles?: Array<Record<string, unknown>>; accents?: Array<Record<string, unknown>>; before?: unknown } }, ws: IntentWord[]): IntentPlan {
+  const moments: IntentMoment[] = []
+  let n = 0
+  for (const ti of edit.look.titles ?? []) {
+    const t = Number(ti.from) / 30, text = String(ti.text), style = ti.style ? String(ti.style) : undefined
+    if (style === 'strike') { n++; moments.push({ beat: `s${n}`, device: 'strike', style, text, word_i: wordAt(ws, t), dur: 2, pair: `s${n}`, pairRole: 'first' }, { beat: `s${n}`, device: 'strike', style, text: String(ti.sub), word_i: wordAt(ws, t + 0.47), dur: 2, pair: `s${n}`, pairRole: 'second' }) }
+    else if (style === 'counter') moments.push({ beat: 'n', device: 'counter', style, text, sub: ti.sub ? String(ti.sub) : undefined, word_i: wordAt(ws, t), dur: 2 })
+    else if (/^\d OF \d$/.test(text)) moments.push({ beat: 'list', device: 'tag', style, text, word_i: wordAt(ws, t), dur: 2 })
+    else if (/^(BEFORE|AFTER)$/.test(text)) moments.push({ beat: 'ba', device: 'label_pair', style: style ?? 'plain', text, word_i: wordAt(ws, t), dur: 2, pair: 'ba', pairRole: text === 'BEFORE' ? 'first' : 'second' })
+    else moments.push({ beat: 'm', device: 'title', style, text, word_i: wordAt(ws, t), dur: 2 })
+  }
+  for (const a of edit.look.accents ?? []) {
+    if (a.type === 'chapter') moments.push({ beat: 'list', device: 'tag', style: 'chapter', text: String(a.text), sub: String(a.sub), word_i: wordAt(ws, Number(a.from) / 30), dur: 2 })
+    if (a.type === 'lower') moments.push({ beat: 'm', device: 'title', style: 'lower', text: String(a.text), sub: String(a.sub), word_i: wordAt(ws, Number(a.from) / 30), dur: 4 })
+  }
+  const device = edit.look.before ? 'grade_split' : moments.some((m) => m.device === 'tag') ? 'list_tags' : moments.some((m) => m.device === 'strike') ? 'strike_pairs' : 'none'
+  return { beats: [], structure: { device, beat: null }, moments, inserts: [], skipped: [] }
+}
+const ALL = { devices: [...MOMENT_DEVICES] }
+const stops = (p: IntentPlan, ws: IntentWord[]) => checkIntent(p, { words: ws, ...ALL }).filter((x) => x.level === 'stop')
+
+// 204
+const R204 = wordsOf('204-words.txt')
+const r204 = spotBeats(R204, 'NOBL Air Tracker')
+const rba = r204.find((b) => b.type === 'before_after')
+check('204 real: the turn is found on "Since," at 12.954 s; the shipped AFTER goes up at 12.97 s (frame 389) and the colour at 12.87 s (frame 386)', !!rba && R204[rba.anchors[1].i].text === 'Since,' && R204[rba.anchors[1].i].start === 12.954, r204)
+const S204 = shipped(editOf('204-edit.json'), R204)
+check('204 real: what was shipped passes every check', stops(S204, R204).length === 0 && soundOffRead(S204, R204).join(' > ') === 'BEFORE > AFTER', stops(S204, R204))
+check('204 real: the call to action starts on "Don’t sleep on this"', ctaStart(R204) === 38.831)
+
+// K55: scored against the rule, not against what was shipped
+const RK55 = wordsOf('k55-words.txt')
+const rk55 = spotBeats(RK55, 'Kings Loot Carry-On Plus')
+check('K55 real: the turn is found on "So" at 3.167 s (where HE NEEDS THIS belongs), the belief on "tells", the claim on "covered", the number on "seven"', (() => { const b = rk55.find((x) => x.type === 'before_after'); return !!b && RK55[b.anchors[1].i].text === 'So' && rk55.some((x) => x.type === 'myth_truth' && x.anchors[0].word === 'tells') && rk55.some((x) => x.type === 'claim_terms' && x.anchors[0].word === 'covered') && rk55.some((x) => x.type === 'number' && x.anchors[0].word === 'seven') })(), rk55)
+const SK55 = shipped(editOf('k55-edit.json'), RK55)
+const sk = stops(SK55, RK55).map((x) => x.text).join(' | ')
+check('K55 real, as shipped: stopped twice, the hook at 1.4 s on "tells", and HE NEEDS THIS by 1.9 s while "I don’t need anything" is still being said', /hook title "I DON'T NEED ANYTHING" starts at 1\.4 s, on "tells"/.test(sk) && /"HE NEEDS THIS" shows at 1\.9 s, while "I DON'T NEED ANYTHING" is still being said \("don't" at 2\.1 s\)/.test(sk), sk)
+const pulled = pullHook(SK55, RK55)
+check('K55 real: COVERED FOR LIFE repeats the words said then, and is flagged as a second caption (a warning, for the editor to decide)', checkIntent(SK55, { words: RK55, ...ALL }).some((x) => x.level === 'warn' && /"COVERED FOR LIFE" repeats what is said/.test(x.text)))
+check('K55 real: the late hook is pulled to the first word by itself, and its early turn is still stopped', pulled.moved === "I DON'T NEED ANYTHING" && !stops(pulled.plan, RK55).some((x) => /must be on screen/.test(x.text)) && stops(pulled.plan, RK55).some((x) => /still being said/.test(x.text)))
+const so = RK55.findIndex((w) => w.text === 'So')
+const RIGHT: IntentPlan = { ...SK55, moments: SK55.moments.map((m) => (m.pairRole === 'first' ? { ...m, word_i: 0 } : m.pairRole === 'second' ? { ...m, word_i: so } : m)) }
+check('K55 real, the right build (I DON’T NEED ANYTHING from 0.1 s, crossed out with HE NEEDS THIS on "So"): no stops', stops(RIGHT, RK55).length === 0, stops(RIGHT, RK55))
+check('K55 real: the call to action starts on the second "For", where the KINGSLOOT.COM pill went', ctaStart(RK55) === 22.613)
+
+// Movira M01
+const RM01 = wordsOf('m01-words.txt')
+const rm = spotBeats(RM01, 'Movira Bamboo')
+const rlist = rm.find((b) => b.type === 'list')
+check('Movira real: the count of five, each ordinal within 0.05 s of where its tag and chapter went (frames 294, 735, 1043, 1434, 1770)', !!rlist && [294, 735, 1043, 1434, 1770].every((f, k) => Math.abs(RM01[rlist.anchors[k + 1].i].start - f / 30) < 0.05), rlist)
+check('Movira real: three of the five old against new pairs are found by their words (squeezed, a fight, scratchy); "those bands that dig in" and "These come off ... these stay on" need the model', rm.filter((b) => b.type === 'old_new').length >= 3, rm.filter((b) => b.type === 'old_new').map((b) => `${b.anchors[0].word}@${b.at}`))
+check('Movira real: "I used to dread the end of the day. Now ..." is found as a before and after (v1 put a lower third there)', rm.some((b) => b.type === 'before_after' && /used/i.test(RM01[b.anchors[0].i + 1]?.text ?? '') && RM01[b.anchors[1].i].text === 'Now'), rm.filter((b) => b.type === 'before_after'))
+check('Movira real: the call to action starts on "The link is below"', ctaStart(RM01) === 82.919)
+for (const f of ['m01-v1-clean-edit.json', 'm01-v2-edit.json']) {
+  const P = shipped(editOf(f), RM01)
+  const st = stops(P, RM01)
+  check(`Movira real, ${f}: what was shipped passes every check (the strikes turn in the same breath)`, st.length === 0, st)
+  check(`Movira real, ${f}: the hook title is up by 0.27 s`, P.moments.some((m) => m.word_i === 0))
+}
+check('a strike said in the same breath is never an early turn', turnTooEarly({ beat: 's', device: 'strike', text: 'SQUEEZES', word_i: wordAt(RM01, 15.1), dur: 2 }, { beat: 's', device: 'strike', text: 'gentle, ankle up', word_i: wordAt(RM01, 15.57), dur: 2 }, RM01) === null)
+
 // ── WHAT THE CHECKS STOP ──
 const bad = (p: Partial<IntentPlan>): IntentPlan => ({ beats: [], structure: { device: 'none', beat: null }, moments: [], inserts: [], skipped: [], ...p })
 check('a BEFORE without its AFTER is stopped', checkIntent(bad({ moments: [{ beat: 'b', device: 'label_pair', style: 'tape', text: 'BEFORE', word_i: 0, dur: 2, pair: 'p', pairRole: 'first' }] }), { words: W204 }).some((x) => x.level === 'stop' && /no answer on screen/.test(x.text)))
@@ -121,4 +191,4 @@ check('an answer is read and cleaned, never trusted', !!read && read.beats[0].ro
 check('an empty or broken answer is no plan', readIntent('not json') === null && readIntent({}) === null)
 
 if (failures.length) { console.error(`intent director: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('intent director: the word cues find 204’s turn, K55’s belief, claim and number, Movira’s count of five and its old against new; the shipped plans pass the checks; a broken pair, a banned word, a repeated caption and an undrawable device are stopped')
+console.log('intent director: on the real files, 204\u2019s turn on "Since" and K55\u2019s on "So" are found, Movira\u2019s five ordinals land within 0.05 s of the shipped tags; K55 as shipped is stopped for its late hook and early turn and its right build passes; 204 and both Movira cuts pass; a broken pair, a banned word, a repeated caption and an undrawable device are stopped')

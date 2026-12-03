@@ -79,7 +79,8 @@ All of it is in `lib/intent-director.ts`.
   - no title repeats the words said at that moment (strikes and the hook title are exempt, as in K55 and Movira);
   - every title is inside the brand's rules: never-say words, prices, percent off, "free";
   - the dose is 3 to 5 moments per 30 seconds, a pair counted once;
-  - there is a title on the hook;
+  - the hook title is on screen by 0.5 s, or from the first word when speech starts later (a stop; a late one inside the first sentence is pulled to the first word by `pullHook`);
+  - a two-part title never turns while its first half's own words are still being said (a stop);
   - the structural device is not the last video's;
   - a list device ends before the CTA;
   - inserts start or end near a cut.
@@ -88,33 +89,39 @@ All of it is in `lib/intent-director.ts`.
 
 ## 4. The test: 204, K55 and Movira M01
 
-**What ran.** I don't have the `words.json` and `edit.json` files, so:
+The test was rerun on the exact files the local session sent (`examples/`): the words on the final cut and the shipped `edit.json`. Each shipped edit is turned into a director plan, frame by frame. Strikes turn on their fixed clock, 0.47 s after they appear, as they were drawn.
 
-- the words are the transcripts quoted in section 10, timed evenly, with 204's "Since" put at 13.0 s;
-- Movira's transcript is rebuilt from the lines quoted in sections 4.2 and 10.3;
-- the shipped plans are each example's "Shown", encoded as director plans.
+The model call has not run on them: it needs step 1's wiring and Seb's go-ahead to spend a call. What ran is the word-cue pass and every check.
 
-The model call itself has not run on them yet: it needs step 1's wiring and Seb's say-so to spend a call. What ran is the word-cue pass and every check.
+**The decision on hook timing** (the local session, 2026-12-03), now in the spec and in the checks:
 
-**What the word-cue pass found, against what was shipped:**
+- The hook title is on screen from 0.1 s, or from the first word when speech starts later. Never later than 0.5 s.
+- A two-part title's turn (the cross, the reveal, the AFTER) waits for its turning word. It never lands while the first half's own words are still being said.
+- MVP keeps a strike's turn as the word index of its second half. A late hook inside the first sentence is pulled to the first word automatically (`pullHook`).
 
-- **204.**
-  - **Found:** the before and after, turning on "Since" at 13.0 s, exactly as shipped (the grade split and the BEFORE and AFTER labels).
-  - **Also found:** the question in the CTA, "You got a trip coming up?". Shipped showed nothing there, which is right: it is the CTA, not an open question. The model is told to leave such a line alone.
-  - **Missed:** the timed setup claim, "under a minute", shipped as a stopwatch. The cue list has no time-claim cue yet.
-  - **Out of scope:** the app recordings over the features, which are inserts.
-- **K55.**
-  - **Found:** the belief to turn on "tells", where the shipped strike starts. The claim with terms on "covered", where the shipped highlight and fine print start. The number on "seven", shipped as 7+ DAYS.
-  - **Also found:** a before and after ("Every December" then "this year") and a twist ("So this year"). Both are the same moment as the belief, seen through other cues. Choosing one of them is the model's job; Michelle's edit chose the strike.
-  - **Missed:** the named parts (mesh, straps, handle, wheels). They were shipped as B-roll inserts, which the cue pass does not plan.
-  - **Flagged by the checks:** the shipped strike starts on word 4, "tells", so the check warns that there is no title on the first words. The spec says the hook title is on screen from 0.1 s. Either the check should allow a hook title on the first sentence, or the shipped edit is the exception. Worth deciding.
-- **Movira M01.**
-  - **Found:** the count of five, with all five ordinals (First, Second, Third, Fourth, fifth), where the 1 OF 5 to 5 OF 5 tags were shipped. Six old-against-new pairs: the five shipped strikes plus the opening line ("my old compression socks ... These are the Movira"). That one is the setup, which was rightly not struck. The deal's numbers, of which "four" was shipped as 4 / PAIRS.
-  - **Missed:** the hook's condition, "if your legs swell by evening". It is not a beat type; the hook title covers it.
-  - **Flagged by the checks:** "get 2 completely free" says "free". A brand whose rules ban it would stop that title.
-- **All three shipped plans pass every check.** No stops. The only warning is K55's late hook title. A plan with a broken pair, a banned word, a price, a percent off, "free", a repeated caption, an undrawable device or too many moments is stopped or warned.
+**204**
+- **Found:** the turn on "Since," at 12.954 s. Shipped: the colour came back at 12.87 s (frame 386) and AFTER went up at 12.97 s (frame 389).
+- **Found:** the call to action on "Don't sleep on this" (38.83 s).
+- **Checks:** what was shipped passes every one. The sound-off read is BEFORE, then AFTER.
+- **Missed:** the "under a minute" stopwatch, because there is no time-claim cue yet.
 
-**With the real files:** upload them and the test is rerun on the exact word times, with the shipped `edit.json` turned into director plans, so the comparison is exact rather than from quotes.
+**K55** (scored against the rule, not against what was shipped)
+- **Found:** the turn on "So" at 3.167 s, where HE NEEDS THIS belongs. Also the belief on "tells", the claim on "covered" and the number on "seven". The call to action starts on the second "For" (22.61 s), where the KINGSLOOT.COM pill went.
+- **As shipped, stopped twice:**
+  - the hook title starts at 1.4 s, on "tells";
+  - HE NEEDS THIS shows by 1.9 s, while "don't" is still being said at 2.1 s.
+- **`pullHook`:** it moves the late hook to the first word by itself. The early turn is still stopped, as it should be.
+- **The right build** (I DON'T NEED ANYTHING from 0.1 s, crossed out with HE NEEDS THIS on "So") passes every check.
+- **One more finding:** COVERED FOR LIFE repeats the words said at that moment, so section 12's "title text isn't the caption at the same moment" flags it, as a warning. Svaha's IT TWIRLS became 3/4 CIRCLE SKIRT for the same reason. Whether a claim with terms is an exception is the local session's call.
+
+**Movira M01** (one words file for both cuts)
+- **Found:** the count of five. Each ordinal lands within 0.05 s of where both cuts put their tag or chapter (frames 294, 735, 1043, 1434, 1770).
+- **Found:** the call to action on "The link is below" (82.92 s).
+- **Found:** "I used to dread the end of the day. Now I forget I'm even wearing them" as a before and after. v1-clean put its lower third, "All-day comfort", there; v2 put nothing.
+- **Old against new:** the word cues find three of the five pairs by their words: "My old socks squeezed", "The old ones were a fight" and "Old socks feel stiff and scratchy". The other two need the model: "those bands that dig in" has no "old", and "These come off by midday. And these stay on all day" uses "these" for both sides.
+- **Checks:** v1-clean (the creator's pick) and v2 both pass every one. Their hook titles are up at 0.27 s, and every v2 strike turns in the same breath as its fix.
+
+**Run it again:** `npx tsx scripts/test-intent-director.ts`.
 
 ## 5. How members review and change it
 

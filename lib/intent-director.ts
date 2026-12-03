@@ -58,8 +58,11 @@ const bare = (s: string) => norm(s).replace(/[.]+$/, '')
 
 // ── THE WORD-CUE PASS (section 3's table, by the words alone) ──
 
+/** Where a sentence starts: the word after the last one ending . ? or !, at or before word i. */
+function sentenceStart(words: IntentWord[], i: number): number { let s = i; while (s > 0 && !/[.?!]$/.test(words[s - 1].text.trim())) s--; return s }
+
 const BEFORE_CUES = [['before'], ['i', 'used', 'to'], ['for', 'years'], ['back', 'when'], ['used', 'to', 'mean'], ['every', 'december']]
-const AFTER_CUES = [['since'], ['now'], ['these', 'days'], ['not', 'anymore'], ['this', 'year'], ['then', 'i', 'found']]
+const AFTER_CUES = [['since'], ['now'], ['these', 'days'], ['not', 'anymore'], ['so', 'this', 'year'], ['this', 'year'], ['then', 'i', 'found']]
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, hundred: 100 }
 const ORDINALS: Record<string, number> = { first: 1, one: 1, second: 2, two: 2, third: 3, three: 3, fourth: 4, four: 4, fifth: 5, five: 5, sixth: 6, six: 6 }
 const LIST_NOUNS = /^(things|ways|differences|tests|reasons|mistakes|tips|steps|features|signs|rules|questions|secrets|myths)$/
@@ -68,7 +71,7 @@ const MYTH_CUES = [['i', 'thought'], ['everyone', 'says'], ['youd', 'think'], ['
 const TWIST_CUES = [['turns', 'out'], ['heres', 'the', 'thing'], ['guess', 'what'], ['so', 'this', 'year']]
 const POINTER_CUES = [['look', 'at', 'this'], ['watch'], ['see', 'that']]
 const TERMS_CUES = [['covered', 'for', 'life'], ['guarantee'], ['guaranteed'], ['warranty'], ['return'], ['money', 'back']]
-const CTA_CUES = [['link', 'below'], ['tap'], ['shop'], ['get', 'yours'], ['dont', 'sleep', 'on'], ['click']]
+const CTA_CUES = [['link', 'below'], ['the', 'link', 'is'], ['link', 'in'], ['tap'], ['shop'], ['get', 'yours'], ['dont', 'sleep', 'on'], ['click']]
 
 /** Where a cue (a run of words) starts, from word `from` on. */
 function findCue(ws: string[], cue: string[], from = 0): number {
@@ -82,7 +85,7 @@ export interface SpottedBeat { type: BeatType; anchors: Array<{ role: string; wo
 /** Beats found from the words alone (section 3), in order: before and after,
  *  a count with its items, questions, myths, twists, pointers, numbers and
  *  claims with terms. Free and instant; the model refines it. Pure. */
-export function spotBeats(words: IntentWord[]): SpottedBeat[] {
+export function spotBeats(words: IntentWord[], product = ''): SpottedBeat[] {
   const ws = words.map((w) => bare(w.text))
   const out: SpottedBeat[] = []
   const at = (i: number) => words[i]?.start ?? 0
@@ -109,14 +112,17 @@ export function spotBeats(words: IntentWord[]): SpottedBeat[] {
     out.push({ type: 'list', anchors: [{ role: 'count', word: `${w(i)} ${w(nounAt)}`, i }, ...items], at: at(i), why: `${n} ${ws[nounAt]}, ${items.length} of ${n} items heard${items.length < n ? ': the rest are not counted aloud' : ''}` })
     break
   }
-  // Old against new: "my old ..." or "the old ones ..." then "these" within the next sentences, each pair once.
+  // Old against new: "my old ...", "the old ones ..." or a sentence opening on "Old", then "these", "this"
+  // or the product's own name within the next sentences, each pair once.
+  const brandWord = bare(product).split(' ')[0] || ''
   let from = 0
   for (let n = 0; n < 8; n++) {
-    const o = ws.findIndex((x, i) => i >= from && x === 'old' && /^(my|the|our)$/.test(ws[i - 1] || ''))
+    const o = ws.findIndex((x, i) => i >= from && x === 'old' && (/^(my|the|our)$/.test(ws[i - 1] || '') || sentenceStart(words, i) === i))
     if (o < 0) break
-    const t = ws.findIndex((x, i) => i > o + 2 && i < o + 30 && /^(these|this)$/.test(x))
+    const t = ws.findIndex((x, i) => i > o + 2 && i < o + 30 && (/^(these|this)$/.test(x) || (brandWord.length > 2 && x === brandWord)))
     if (t < 0) { from = o + 1; continue }
-    out.push({ type: 'old_new', anchors: [{ role: 'old', word: w(o - 1), i: o - 1 }, { role: 'new', word: w(t), i: t }], at: at(o - 1), why: `the old thing, then "${w(t)}": a strike pair` })
+    const os = sentenceStart(words, o) === o ? o : o - 1
+    out.push({ type: 'old_new', anchors: [{ role: 'old', word: w(os), i: os }, { role: 'new', word: w(t), i: t }], at: at(os), why: `the old thing, then "${w(t)}": a strike pair` })
     from = t + 1
   }
   // Questions: a question cue, or a word ending in "?".
@@ -138,11 +144,51 @@ export function spotBeats(words: IntentWord[]): SpottedBeat[] {
   return out.sort((p, q) => p.at - q.at)
 }
 
-/** Where the call to action starts (its first cue word), or null. Pure. */
+
+/** Where the call to action starts (its first cue word, or the sentence
+ *  that names the brand's site, as K55's "For the guy ... KingsLoot.com"),
+ *  or null. Pure. */
 export function ctaStart(words: IntentWord[]): number | null {
   const ws = words.map((w) => bare(w.text))
-  const hit = firstOf(ws, CTA_CUES, Math.floor(ws.length * 0.6))
-  return hit ? words[hit.i].start : null
+  const from = Math.floor(ws.length * 0.6)
+  const hit = firstOf(ws, CTA_CUES, from)
+  const site = words.findIndex((w, i) => i >= from && /\.(com|co|shop|store)\b/i.test(w.text))
+  const at = [hit ? hit.i : -1, site >= 0 ? sentenceStart(words, site) : -1].filter((i) => i >= 0)
+  return at.length ? words[Math.min(...at)].start : null
+}
+
+// ── THE HOOK ON TIME, THE TURN ON ITS WORD (the local session, 2026-12-03,
+// after K55: its hook title started at 1.4 s, and its strike turned 1.3 s
+// before "So this year" was said) ──
+
+/** The latest a hook title may start: 0.5 s, or the first word when speech starts later. */
+export const hookLimit = (words: IntentWord[]) => Math.max(0.5, (words[0]?.start ?? 0) + 0.05)
+
+/** When a moment starts: a title on the first word goes up at 0.1 s. */
+const momentAt = (m: IntentMoment, words: IntentWord[]) => (m.word_i === 0 ? Math.min(0.1, words[0]?.start ?? 0.1) : words[m.word_i]?.start ?? Infinity)
+
+/** A plan whose hook title starts late inside the first sentence, with that
+ *  title pulled to the first word (a pair's first half alone; its turn keeps
+ *  its word). Unchanged when the hook is on time or no title is in the first
+ *  sentence. Pure. */
+export function pullHook(plan: IntentPlan, words: IntentWord[]): { plan: IntentPlan; moved: string | null } {
+  if (!words.length || plan.moments.some((m) => momentAt(m, words) <= hookLimit(words))) return { plan, moved: null }
+  const firstEnd = words.findIndex((w) => /[.?!]$/.test(w.text.trim()))
+  const end = firstEnd < 0 ? words.length - 1 : firstEnd
+  const early = plan.moments.filter((m) => m.word_i <= end && m.pairRole !== 'second').sort((a, b) => a.word_i - b.word_i)[0]
+  if (!early) return { plan, moved: null }
+  return { plan: { ...plan, moments: plan.moments.map((m) => (m === early ? { ...m, word_i: 0 } : m)) }, moved: early.text }
+}
+
+/** Where a two-part title turns too early: while its first half's own words
+ *  are still being said (K55's HE NEEDS THIS during "I don't need
+ *  anything"). Null when it waits. Pure. */
+export function turnTooEarly(first: IntentMoment, second: IntentMoment, words: IntentWord[]): string | null {
+  const at = momentAt(second, words)
+  if (!Number.isFinite(at)) return null
+  const stems = new Set(bare(first.text).split(' ').filter((x) => x.length >= 3).map((x) => x.slice(0, 4)))
+  const still = words.find((w) => w.start >= at - 0.05 && w.start <= at + 4 && stems.has(bare(w.text).slice(0, 4)))
+  return still ? `"${second.text}" shows at ${at.toFixed(1)} s, while "${first.text}" is still being said ("${still.text}" at ${still.start.toFixed(1)} s). The turn waits for its turning word.` : null
 }
 
 // ── THE MODEL CALL (section 11, adapted) ──
@@ -153,8 +199,8 @@ export function intentSystem(devices: MomentDevice[] = DRAWN_TODAY): string {
 
 Step 1: split the transcript into sentences. Give each its arc role (hook, setup, turn, proof, offer, cta) and, only where one clearly applies, a beat type: ${BEAT_TYPES.join(', ')}. Give each beat its anchor words with their index in the transcript. Most sentences carry no beat: they get captions only.
 Step 2: choose ONE structural device for the whole video, the one its main shape asks for (${STRUCTURES.join(', ')}). Before and after asks for a grade split or strike pairs; a count asks for list tags or a progress bar; a test asks for a progress bar. If none fits, choose none. Never the device the last video used.
-Step 3: choose 3 to 5 moments per 30 seconds, counting the hook title, which starts at the first word. Each moment is one device from this list only: ${devices.join(', ')}. Title styles: ${INTENT_TITLE_STYLES.join(', ')}. Title text is short (2 to 4 words, capitals), never a copy of the words said at that moment, and never a claim the speaker did not make or the brand's rules ban (prices, percent off, "free", banned words, as the rules say). Numbers are written the way the product's facts write them, the unit in "sub".
-Step 4: pair every question with its answer, every tease with its reveal, every count with all its items, every BEFORE with its AFTER: give both halves the same "pair" id, the first "pairRole":"first", the second "second", in the same style. The second half lands on its own turning word ("Since", "Now", "Not anymore"), never on a sentence near it. If a pair cannot be completed from the words, drop the first half and say why in "skipped".
+Step 3: choose 3 to 5 moments per 30 seconds, counting the hook title. The hook title is anchored on word 0: it is on screen from 0.1 s, never later than 0.5 s, never on a later word of the first sentence (most viewers are gone by second 3). Each moment is one device from this list only: ${devices.join(', ')}. Title styles: ${INTENT_TITLE_STYLES.join(', ')}. Title text is short (2 to 4 words, capitals), never a copy of the words said at that moment, and never a claim the speaker did not make or the brand's rules ban (prices, percent off, "free", banned words, as the rules say). Numbers are written the way the product's facts write them, the unit in "sub".
+Step 4: pair every question with its answer, every tease with its reveal, every count with all its items, every BEFORE with its AFTER: give both halves the same "pair" id, the first "pairRole":"first", the second "second", in the same style. The second half's word_i is its turning word ("Since", "Now", "So", "Not anymore", or the fix itself when it is said in the same breath): the cross, the reveal or the AFTER waits for it, never landing while the first half's words are still being said, never on a sentence near it. If a pair cannot be completed from the words, drop the first half and say why in "skipped".
 Step 5: if B-roll is listed, choose an insert for each named thing or demo line: a clip that really shows it, starting on the word and ending on a cut. Never a near match: with nothing that shows the line, no insert.
 Restraint: the right device at the moment that matters, not more devices. Creators chose the clean version over the bold one. When unsure, leave it out and say so in "skipped". Explain every choice in one line in "why".
 Hand the plan over through the tool. Anchor every moment by "word_i", the index of the word it starts on, never by the word's text, so a repeated word can never fire early.`
@@ -184,7 +230,7 @@ export interface IntentRules { neverSay?: string[]; noPrices?: boolean; noPercen
  *  rules, the facts, the hints, the B-roll and the last videos' devices. Pure. */
 export function intentInput(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; facts?: string; broll?: Array<{ clip: string; shows: string; from: number; to: number }>; recent?: Structure[] }): string {
   const t = (n: number) => n.toFixed(2)
-  const hints = spotBeats(o.words)
+  const hints = spotBeats(o.words, o.product)
   return [
     `THE PRODUCT: ${o.product}`,
     o.facts?.trim() ? `ITS FACTS (the only source for names and numbers):\n${o.facts.trim().slice(0, 3000)}` : '',
@@ -263,7 +309,9 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
     const first = ms.find((m) => m.pairRole === 'first') ?? ms[0]
     const second = ms.find((m) => m !== first && (m.pairRole === 'second' || !m.pairRole))
     if (!second) { out.push({ level: 'stop', text: `"${first.text}" has no answer on screen (pair ${id}): a question, tease, count or BEFORE needs its other half, or neither.` }); continue }
-    if (second.word_i <= first.word_i) out.push({ level: 'stop', text: `"${second.text}" lands before "${first.text}" (pair ${id}).` })
+    if (second.word_i < first.word_i) out.push({ level: 'stop', text: `"${second.text}" lands before "${first.text}" (pair ${id}).` })
+    const early = turnTooEarly(first, second, words)
+    if (early) out.push({ level: 'stop', text: early })
     if ((first.style || '') !== (second.style || '') || first.device !== second.device) out.push({ level: 'warn', text: `"${first.text}" and "${second.text}" are a pair in different styles: both halves use the same style and spot, only the state changes.` })
   }
   // A title is not the caption at that moment.
@@ -290,7 +338,10 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   const counted = plan.moments.filter((m) => m.device !== 'punch' && !(m.pair && m.pairRole === 'second')).length
   const per30 = seconds > 0 ? (counted * 30) / seconds : 0
   if (seconds > 8 && per30 > 6) out.push({ level: 'warn', text: `${counted} moments in ${Math.round(seconds)} seconds is busy (3 to 5 per 30 seconds). Clean beats busy.` })
-  if (!plan.moments.some((m) => (words[m.word_i]?.start ?? 99) <= 0.6)) out.push({ level: 'warn', text: 'No title on the hook: the first title starts on the first words.' })
+  // The hook title on screen by 0.5 s, or from the first word when speech starts later.
+  const firstAt = Math.min(...plan.moments.map((m) => momentAt(m, words)))
+  if (words.length && plan.moments.length && firstAt > hookLimit(words)) { const fm = plan.moments.find((m) => momentAt(m, words) === firstAt)!; out.push({ level: 'stop', text: `The hook title "${fm.text}" starts at ${firstAt.toFixed(1)} s, on "${words[fm.word_i]?.text ?? ''}": it must be on screen by 0.5 s (from 0.1 s), or from the first word when speech starts later. Most viewers are gone by second 3.` }) }
+  if (words.length && !plan.moments.length) out.push({ level: 'warn', text: 'No titles at all: the video has captions only.' })
   // The structure is off before the CTA.
   const cta = ctaStart(words)
   if (cta != null && (plan.structure.device === 'progress_bar' || plan.structure.device === 'list_tags')) {

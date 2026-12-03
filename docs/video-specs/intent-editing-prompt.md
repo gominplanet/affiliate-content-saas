@@ -1,4 +1,4 @@
-<!-- Spec 3 of 3 from the local Claude session on Seb's Mac (2026-12-03), kept word for word. Specs 1 and 2: video-production-prompt.txt and look-kit-prompt.pdf in this folder. MVP's answer: intent-editing-answer.md. -->
+<!-- Spec 3 of 3 from the local Claude session on Seb's Mac (2026-12-03), kept word for word. Specs 1 and 2: video-production-prompt.txt and look-kit-prompt.pdf in this folder. MVP's answer: intent-editing-answer.md. Patched 2026-12-03 with the local session's updates to 4.12, 6, 10.2 and 12. -->
 
 # EDITING WITH INTENT: VISUALS THAT FOLLOW WHAT'S SAID, FOR MVP AFFILIATE
 
@@ -241,7 +241,8 @@ Rule: only for what the video shows or what the speaker can honestly say. Never 
 
 ### 4.12 Hook, offer, CTA, fine print
 
-- The hook title is a sharper cut of the spoken hook, or its unspoken half (A01's bubble). It's on screen from 0.1 s. Movira: "If your legs swell by evening" → typewriter IF YOUR LEGS SWELL BY EVENING...
+- The hook title is on screen from 0.1 s, or from the first spoken word when speech starts later, and never later than 0.5 s. A title that starts on a later word of the first sentence is late, even if it's still inside the first sentence: about 70 % of viewers are gone by second 3 (look-kit-prompt.txt section 1). Five of Michelle's six K49-K55 hooks start on her first word. K55's started on her fifth, at 1.4 s, and that was a slip (section 10.2).
+- The hook title is a sharper cut of the spoken hook, or its unspoken half (A01's bubble). Movira: "If your legs swell by evening" → typewriter IF YOUR LEGS SWELL BY EVENING...
 - The end cue starts on the CTA's first word, with short action words (KINGSLOOT.COM, SHOP THE MANTIS DRESS, TAKE THE TWIRL TEST). The brand's rules decide whether sale words, "free" or prices may appear.
 - Fine print starts on the claim's own word and runs to the end. K55: "covered for life" → Coverage terms and exclusions apply. See KingsLoot.com.
 
@@ -273,6 +274,7 @@ The full grid and timing model are in look-kit-prompt.txt, sections 2, 3 and 6. 
 - **Start on the anchor word,** 0-0.1 s before it. Stay at least 1.2-1.5 s, and through the payoff. End on a cut, or before the face returns.
 - **Typed styles** (typewriter, tape) add a letter every 1.1 frames. Give them time, or keep the words short.
 - **Pairs land on their own words.** BEFORE on "Before" and AFTER on "Since"; the strike's new line on the fix. Same x and y.
+- Two-part titles need a turn time. Our strike runs on a fixed clock: it crosses out 0.23-0.43 s after it appears and pops the new line at 0.47 s. That only works when the fix is said in the same breath. When the turn comes later (K55's 'So this year…' comes 3 s after the hook starts), the old line goes up at its start, and the cross and the new line wait for the turning word. Build the strike with a turn parameter (a word index), or as two titles.
 - **Anchor on the right occurrence** when a word repeats ("Three", "For", "Kings"). Our builds take nth. Check where every title fires in the built timeline.
 - **Titles and captions never touch.** A low title pushes the captions down (captionY 0.78-0.8). The end cue pushes them up (its capY).
 - **Never cover** a face, the product's own packaging, or something held up to camera. Other brands' logos get a label strip, never a blur box.
@@ -338,6 +340,8 @@ Shown:
 - A KINGSLOOT.COM pill on the second "For".
 - The callback isn't drawn again: the words already do it.
 
+What we got wrong in K55, found while checking this spec (2026-12-02): the hook title started at 1.4 s, on 'tells', so nothing was on screen for the first 1.4 s. The strike crossed out and showed HE NEEDS THIS at about 1.9 s, while she was still saying 'I don't need anything', a second before the twist ('So this year…' at 3.2 s). The right build: I DON'T NEED ANYTHING on screen from 0.1 s, crossed out with HE NEEDS THIS on 'So'. Use K55 as the example of the treatment, not of its timing.
+
 ### 10.3 Movira M01 v2 "Then vs now" (the creator's own 85 s cut: overlays only)
 
 Said, in short: "These are my old compression socks. These are the Movira Bamboo… let me show you the five main differences. First and the biggest, the compression…" Then five old-versus-new contrasts, then "Buy 2 pairs and get 2 completely free. That's four pairs."
@@ -397,6 +401,8 @@ Anchor by word index, not by text, so repeated words can't fire early. Positions
 
 Run these automatically, as blocking errors or warnings shown to the member in plain words:
 - every anchor word exists, and each title fires on the intended occurrence;
+- the hook title is on screen by 0.5 s (target 0.1 s);
+- a two-part title's turn (the cross, the reveal, the AFTER) lands on its turning word, never before it;
 - every pair is complete: question/answer, tease/reveal, BEFORE/AFTER, a count and all its items;
 - title text isn't the caption at the same moment;
 - title text passes the brand rule sheet;
