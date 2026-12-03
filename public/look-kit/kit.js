@@ -133,6 +133,81 @@
         <div style="width:${0.46 * W}px;height:${Math.max(6, 0.07 * size)}px;margin-top:${0.08 * size}px;border-radius:999px;background:${hex(o.accent, '#ff2e63')};box-shadow:0 4px 12px rgba(0,0,0,.4);transform:scaleX(${rule})"></div>`
       return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? 0, 1, inner)
     },
+    // ── EDITING WITH INTENT, step 2 (docs/video-specs/intent-editing-prompt.md; look-kit-prompt.txt 4.2.8, 4.2.10,
+    // 4.2.13, 4.2.16, 4.3.5, 4.3.6). The stamp and the counter use faces the video server already has (Anton,
+    // DM Sans) where the kit names Black Ops One and Space Grotesk; the bubble has no avatar (intent spec 4.5:
+    // "no username, no avatar and no like count, so it never passes as a real viewer's comment").
+    /** A word crossed out by a red marker line, then the fix (sub) under it; the cross waits `turn` seconds (4.2.8). */
+    strike(o, f, dur) {
+      const A = String(o.text).toUpperCase().replace(/\n/g, ' '), B = String(o.sub || '').replace(/\n/g, ' ')
+      const sa = Math.min(0.15 * W, 0.8 * W / (Math.max(3, A.length) * 0.76)), sb = Math.min(0.17 * W, 0.8 * W / (Math.max(3, B.length) * 0.74))
+      const T = Math.round((Number.isFinite(Number(o.turn)) ? Number(o.turn) : 7 / FPS) * FPS)
+      const popA = spring(f, 12, 170), q = interp(f, [T, T + 6], [0, 1], E.out(E.quad)), sub = spring(f - T - 7, 10, 190, 0.7)
+      const line = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;left:-6%;top:0;width:112%;height:100%;overflow:visible;clip-path:inset(-20% ${100 - 100 * q}% -20% -2%)"><path d="M1 62 L99 40" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="${0.2 * sa}" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M1 62 L99 40" fill="none" stroke="#ff2d2d" stroke-width="${0.13 * sa}" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`
+      const word = `<div style="position:relative;font:800 ${sa}px Montserrat;line-height:1.05;white-space:nowrap;color:#fff;-webkit-text-stroke:${0.13 * sa}px #000;paint-order:stroke fill;text-shadow:0 ${0.05 * sa}px ${0.18 * sa}px rgba(0,0,0,.5);transform:scale(${0.7 + 0.3 * popA});opacity:${Math.min(1, 2 * popA) * (1 - 0.3 * q)}">${esc(A)}${line}</div>`
+      const fix = B ? `<div style="font-family:'Permanent Marker';font-size:${sb}px;line-height:1.05;white-space:nowrap;color:${hex(o.color, '#ffe14a')};transform:rotate(-7deg) scale(${sub});margin-top:${-0.04 * sa}px;text-shadow:0 ${0.05 * sb}px 0 rgba(0,0,0,.6),0 ${0.05 * sb}px ${0.18 * sb}px rgba(0,0,0,.5)">${esc(B)}</div>` : ''
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -3, 1, word + fix, `opacity:${fadeOut(f, dur)}`)
+    },
+    /** Digits rolling up like an odometer, the unit (sub) under them (4.2.16). */
+    counter(o, f, dur) {
+      const size = o.size ? W * o.size : 0.2 * W, ch = 1.1 * size
+      const text = String(o.text).replace(/\n/g, ' ')
+      let jj = 0
+      const cells = [...text].map((c) => {
+        if (!/[0-9]/.test(c)) return `<span style="display:inline-block;height:${ch}px;line-height:${ch}px">${esc(c)}</span>`
+        const d = Number(c), target = (1 + jj) * 10 + d
+        const p = interp(f, [2, 18 + 5 * jj], [0, 1], E.out(E.cubic))
+        jj++
+        // Settled: only the digit itself, so a landed counter is drawn once.
+        if (p >= 1) return `<span style="display:inline-block;height:${ch}px;line-height:${ch}px">${d}</span>`
+        let col = ''
+        for (let k = 0; k <= target; k++) col += `<div style="height:${ch}px;line-height:${ch}px">${k % 10}</div>`
+        return `<span style="display:inline-block;height:${ch}px;overflow:hidden;vertical-align:top"><span style="display:block;transform:translateY(${-p * target * ch}px)">${col}</span></span>`
+      }).join('')
+      const pop = spring(f, 14, 160)
+      const sub = o.sub ? `<div style="font:800 ${0.22 * size}px 'DM Sans';letter-spacing:${0.04 * size}px;color:${hex(o.color, '#ffd400')};margin-top:${-0.04 * size}px;text-transform:uppercase;white-space:nowrap">${esc(o.sub)}</div>` : ''
+      const box = `<div style="display:flex;flex-direction:column;align-items:center;background:rgba(12,12,14,.86);border-radius:${0.3 * size}px;padding:${0.06 * size}px ${0.35 * size}px ${0.16 * size}px;box-shadow:0 16px 36px rgba(0,0,0,.45)"><div style="font:800 ${size}px 'DM Sans';color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;height:${ch}px">${cells}</div>${sub}</div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 0.8 + 0.2 * pop, box, `opacity:${Math.min(1, 2 * pop) * fadeOut(f, dur)}`)
+    },
+    /** The question the speaker voices, on a white card with a tail (4.2.10, without an avatar). */
+    bubble(o, f, dur) {
+      const size = o.size ? W * o.size : 0.058 * W
+      const p = spring(f, 13, 170, 0.8)
+      const card = `<div style="position:relative;width:${0.8 * W}px;box-sizing:border-box;background:#fff;border-radius:${0.045 * W}px;padding:${0.035 * W}px ${0.045 * W}px ${0.04 * W}px;box-shadow:0 18px 40px rgba(0,0,0,.4);text-align:left">
+        <div style="font:700 ${0.034 * W}px 'DM Sans';color:#8a8f98;margin-bottom:${0.018 * W}px">${esc(o.label || 'The question')}</div>
+        <div style="font:800 ${size}px 'DM Sans';line-height:1.2;color:#111">${esc(String(o.text).replace(/\n/g, ' '))}</div>
+        <div style="position:absolute;left:${0.08 * W}px;bottom:${-0.028 * W}px;width:${0.065 * W}px;height:${0.065 * W}px;background:#fff;border-radius:${0.008 * W}px;transform:rotate(45deg)"></div></div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -2, 0.6 + 0.4 * p, card, `opacity:${Math.min(1, 1.6 * p) * fadeOut(f, dur)}`)
+    },
+    /** A passport stamp that thuds down, rough edged with missing ink (4.2.13); sub is its date line. */
+    ink(o, f, dur) {
+      const text = String(o.text).toUpperCase().replace(/\n/g, ' '), sub = o.sub ? String(o.sub).toUpperCase() : ''
+      const W0 = 600, H0 = sub ? 300 : 240, w = W * (o.size ?? 0.62), c = hex(o.color, '#e0262f')
+      const fs = Math.min(sub ? 140 : 150, 500 / (Math.max(3, text.length) * 0.5))
+      const k = f < 4 ? interp(f, [0, 4], [1.8, 0.95], E.quad) : 1 - 0.05 * Math.exp(-(f - 4) / 2)
+      const id = `ink${rnd(text) * 100000 | 0}`
+      const svg = `<svg viewBox="0 0 ${W0} ${H0}" width="${w}" height="${w * H0 / W0}" style="overflow:visible;filter:drop-shadow(0 0 10px rgba(255,255,255,.35))"><defs><filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n1"/><feDisplacementMap in="SourceGraphic" in2="n1" scale="7" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="3" result="n2"/><feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -2.05" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></defs>
+        <g filter="url(#${id})" fill="none" stroke="${c}"><rect x="12" y="12" width="${W0 - 24}" height="${H0 - 24}" rx="28" stroke-width="14"/><rect x="34" y="34" width="${W0 - 68}" height="${H0 - 68}" rx="14" stroke-width="5"/>
+        <text x="${W0 / 2}" y="${(sub ? 0.44 : 0.52) * H0}" fill="${c}" stroke="none" text-anchor="middle" dominant-baseline="middle" style="font-family:Anton;font-size:${fs}px;letter-spacing:${0.04 * fs}px">${esc(text)}</text>${sub ? `<text x="${W0 / 2}" y="${0.76 * H0}" fill="${c}" stroke="none" text-anchor="middle" dominant-baseline="middle" style="font:700 46px 'Space Mono';letter-spacing:5px">${esc(sub)}</text>` : ''}</g></svg>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? -12, k, svg, `opacity:${interp(f, [0, 3], [0, 0.94]) * fadeOut(f, dur)}`)
+    },
+    /** A name and a line about it, wiping in from the left beside a colour bar (4.3.5). x, y are its top-left corner. */
+    lower(o, f, dur) {
+      const ns = 0.075 * W, ss = 0.042 * W
+      const bar = spring(f, 16, 160), e = interp(f, [dur - 9, dur - 1], [1, 0])
+      const p1 = interp(f, [2, 10], [0, 1], E.out(E.cubic)), p2 = interp(f, [7, 15], [0, 1], E.out(E.cubic))
+      const name = `<div style="background:rgba(14,14,16,.88);padding:${0.1 * ns}px ${0.3 * ns}px;font:800 ${ns}px Montserrat;color:#fff;text-transform:uppercase;line-height:1.08;white-space:nowrap;clip-path:inset(0 ${100 - 100 * Math.min(p1, e)}% 0 0)">${esc(String(o.text).replace(/\n/g, ' '))}</div>`
+      const sub = o.sub ? `<div style="align-self:flex-start;background:#fff;padding:${0.2 * ss}px ${0.45 * ss}px;font:700 ${ss}px 'DM Sans';color:#141414;white-space:nowrap;clip-path:inset(0 ${100 - 100 * Math.min(p2, e)}% 0 0)">${esc(o.sub)}</div>` : ''
+      return `<div style="position:absolute;left:${W * (o.x ?? 0.07)}px;top:${H * (o.y ?? 0.6)}px;display:flex;flex-direction:row;gap:${0.018 * W}px"><div style="width:${0.014 * W}px;border-radius:999px;background:${hex(o.color, '#ffd400')};transform-origin:top;transform:scaleY(${bar * e})"></div><div style="display:flex;flex-direction:column;gap:${0.01 * W}px">${name}${sub}</div></div>`
+    },
+    /** A tilted colour strip sliding across with a chapter name, its sub after a dot (4.3.6). y is its top edge. */
+    chapter(o, f, dur) {
+      const h = 0.13 * W
+      const p = spring(f, 18, 140), q = interp(f, [dur - 8, dur], [0, 1], E.cubic)
+      const txt = `font:800 ${0.5 * h}px Montserrat;color:#141414;text-transform:uppercase;white-space:nowrap`
+      const sub = o.sub ? `<span style="width:${0.12 * h}px;height:${0.12 * h}px;border-radius:50%;background:#141414;display:inline-block"></span><span style="${txt}">${esc(o.sub)}</span>` : ''
+      return `<div style="position:absolute;left:${-0.05 * W}px;width:${1.1 * W}px;top:${H * (o.y ?? 0.22)}px;height:${h}px;background:${hex(o.color, '#ffd400')};box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:${0.03 * W}px;transform:translateX(${(1 - p) * W - q * 1.1 * W}px) rotate(${o.rotate ?? -3}deg)"><span style="${txt}">${esc(String(o.text).replace(/\n/g, ' '))}</span>${sub}</div>`
+    },
   }
 
   // ── 4.6 captions ───────────────────────────────────────────────────────────
@@ -292,7 +367,7 @@
    *  fine print, titles, the end cue, label strips, the progress bar, then
    *  the captions on top. A plan:
    *    { captions?: { style, words: [{text, start, end}], color?, text?, y?, capY? },
-   *      titles?: [{ style, text, from, to, x?, y?, rotate?, size?, color?, accent?, label? }],
+   *      titles?: [{ style, text, from, to, x?, y?, rotate?, size?, color?, accent?, label?, sub?, turn? }],
    *      cta?: { variant, text, from, to, color?, y? },
    *      disclaimer?: { text, from, y? },
    *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],

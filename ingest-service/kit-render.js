@@ -224,6 +224,8 @@ function cleanKitPlan(raw, seconds) {
     ...(t.x != null ? { x: num(t.x, 0.1, 0.9, 0.5) } : {}), ...(t.y != null ? { y: num(t.y, 0.12, 0.88, 0.3) } : {}),
     ...(t.rotate != null ? { rotate: num(t.rotate, -20, 20, 0) } : {}), ...(t.size != null ? { size: num(t.size, 0.03, 0.3, 0.1) } : {}),
     ...(col(t.color) ? { color: col(t.color) } : {}), ...(col(t.accent) ? { accent: col(t.accent) } : {}), ...(str(t.label, 24) ? { label: str(t.label, 24) } : {}),
+    // A second line (a strike's fix, a counter's unit, a stamp's date, a lower third's line), and when a two-part title turns.
+    ...(str(t.sub, 48) ? { sub: str(t.sub, 48) } : {}), ...(t.turn != null ? { turn: num(t.turn, 0, 30, 0.23) } : {}),
   } : null)).filter((t) => t && t.to > t.from)
   if (titles.length) out.titles = titles
   const cta = p.cta && typeof p.cta === 'object' ? p.cta : null
