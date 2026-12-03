@@ -18,6 +18,16 @@
 // AI-written requests stay Pro. Everything outside TRYBE stays as on TRYBE
 // Free: a locked preview with the way to Pro.
 //
+// THREE DAYS FREE ON THE MONTHLY PLAN (Seb, 2026-12-03: "should we offer a
+// free 3 day trial for MVP Trybe Plus? maybe with less allowance so users can
+// test it out", then "build the trial like you explained it"). As Pro's free
+// week (lib/guarantee): the card is taken at signup, nothing is charged until
+// day 4, and cancelling before then costs nothing. One trial per creator,
+// matched on the card and the email (app/api/stripe/webhook, table
+// trybe_plan_trials). The yearly plan has no trial and is charged at signup.
+// The three days run on smaller allowances, enough for one whole Video
+// Builder set from one take (TRYBE_TRIAL); the full month opens on day 4.
+//
 // NOT A TIER. The account's tier stays 'trial', so no gate anywhere else in
 // MVP can open by mistake; TRYBE reads the plan from integrations.trybe_plan
 // (migration in the commit that added this file). Its Stripe subscription
@@ -87,6 +97,64 @@ export const PAID_MUSIC_MONTHLY = 20
  *  a $0.10 transcript). Never shown in dollars. */
 export const TRYBE_PLAN_AI_CEILING_USD = 35
 
+// ── THE 3-DAY FREE TRIAL ────────────────────────────────────────────────
+export const TRYBE_TRIAL_DAYS = 3
+/** What the three free days hold: one whole Video Builder set from one take
+ *  (3 hooks, 3 bodies, 2 endings make 18), and a taste of the rest. At full
+ *  use about $2 to $3 of AI, from the costs measured 2026-12-03. */
+export const TRYBE_TRIAL = {
+  videos: 20,
+  /** Sets of brand scripts (10 scripts each): 20 brand scripts. */
+  scriptSets: 2,
+  briefReads: 10,
+  replies: 10,
+  music: 2,
+  dailySends: 50,
+} as const
+export const TRIAL_BRAND_SCRIPTS = TRYBE_TRIAL.scriptSets * SCRIPTS_PER_SET
+
+/** TRYBE MVP Plus in its free days: the monthly plan, Stripe saying trialing. Pure. */
+export function trybePlanTrialing(row: Record<string, unknown> | null | undefined): boolean {
+  return trybePlanOf(row) === 'month' && String(row?.trybe_plan_status ?? '') === 'trialing'
+}
+
+/** Every TRYBE MVP Plus allowance in force: the month's, or the trial's. Pure. */
+export function plusAllowances(trialing: boolean): { videos: number; scriptSets: number; briefReads: number; replies: number; music: number; dailySends: number } {
+  return trialing
+    ? { ...TRYBE_TRIAL }
+    : { videos: PAID_VIDEOS_MONTHLY, scriptSets: PAID_SCRIPTS_MONTHLY, briefReads: PAID_BRIEF_READS_MONTHLY, replies: PAID_REPLIES_MONTHLY, music: PAID_MUSIC_MONTHLY, dailySends: PAID_DAILY_SENDS }
+}
+
+/** A capped AI action's count, with the trial's number in the free days. Pure. */
+export function paidCapOf(action: string, trialing: boolean): { feature: string; monthly: number; words: string } | null {
+  const c = PAID_CAPPED[action]
+  if (!c) return null
+  if (!trialing) return c
+  const a = plusAllowances(true)
+  const monthly = action === 'video_plan' ? a.scriptSets : action === 'brief_read' ? a.briefReads : action === 'suggest_reply' ? a.replies : c.monthly
+  return { ...c, monthly }
+}
+
+/** Whether a checkout starts with the three free days: the monthly plan, for
+ *  an account that was never a Stripe customer (as Pro's free week). The
+ *  webhook still charges at once a card or email that had a trial. Pure. */
+export function trybeTrialAtCheckout(o: { interval: 'month' | 'year'; customerId: string | null }): boolean {
+  return o.interval === 'month' && !o.customerId
+}
+
+/** The trial in a few words, for a badge. */
+export const TRYBE_TRIAL_SHORT = `${TRYBE_TRIAL_DAYS} days free`
+/** The button that starts it, on the monthly plan only. */
+export const TRYBE_TRIAL_CTA = `Try ${TRYBE_PLAN_NAME} free for ${TRYBE_TRIAL_DAYS} days`
+/** One trial per creator, said before anyone pays. */
+export const TRYBE_TRIAL_ONCE = 'One free trial per creator: if your card or email already had one, your first month is charged the day you join.'
+/** The line under the button: what happens to the card. */
+export const TRYBE_TRIAL_UNDER_BUTTON = `$0 today, then $${TRYBE_PLAN_PRICE.month} a month from day ${TRYBE_TRIAL_DAYS + 1}. Cancel before then and you pay nothing.`
+/** What the free days hold, said the same everywhere. */
+export const TRYBE_TRIAL_HOLDS = `Your ${TRYBE_TRIAL_DAYS} free days include ${TRYBE_TRIAL.videos} finished videos, ${TRIAL_BRAND_SCRIPTS} brand scripts, ${TRYBE_TRIAL.briefReads} brief reads, ${TRYBE_TRIAL.replies} suggested replies, ${TRYBE_TRIAL.music} music tracks and ${TRYBE_TRIAL.dailySends} requests a day. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.`
+/** Said on Stripe's own checkout page, beside the pay button. */
+export const TRYBE_TRIAL_CHECKOUT_NOTE = `You pay $0 today. ${TRYBE_PLAN_NAME} is charged $${TRYBE_PLAN_PRICE.month} on day ${TRYBE_TRIAL_DAYS + 1} unless you cancel before then from Billing in MVP. ${TRYBE_TRIAL_ONCE}`
+
 /** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */
 export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply'])
 
@@ -129,7 +197,12 @@ const PRO_ONLY_WORDS: Record<string, string> = {
 }
 
 /** What is left of a TRYBE MVP Plus allowance, in words. Pure. */
-export function paidLeftWords(left: number, monthly: number, words: string): string {
+export function paidLeftWords(left: number, monthly: number, words: string, trialing = false): string {
+  if (trialing) {
+    return left > 0
+      ? `${left} of ${monthly} ${words} left in your free trial.`
+      : `Your ${monthly} ${words} for the free trial are used. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}, when your plan starts.`
+  }
   return left > 0
     ? `${left} of ${monthly} ${words} left this month.`
     : `Your ${monthly} ${words} for this month are used. They come back on the 1st, or Pro has more.`

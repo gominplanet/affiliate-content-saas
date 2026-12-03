@@ -307,8 +307,16 @@ export async function POST(request: NextRequest) {
       }
       let tSub: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
       try { tSub = session.subscription ? await stripe.subscriptions.retrieve(session.subscription) : null } catch { /* the subscription event writes it too */ }
-      const tPeriod = periodOf(tSub)
-      const tStatus = String(tSub?.status || 'active')
+      let tPeriod = periodOf(tSub)
+      let tStatus = String(tSub?.status || 'active')
+      // THE 3 FREE DAYS (lib/trybe-plan TRYBE_TRIAL): a monthly signup arrives
+      // trialing. One trial per creator: a card or email that had one is
+      // charged now instead (trybeTrialAtSignup).
+      if (tStatus === 'trialing' && tSub) {
+        const tr = await trybeTrialAtSignup(admin, stripe, { userId: tUser, sub: tSub, customerId: String(session.customer), email: session.customer_details?.email || session.customer_email || null })
+        tStatus = tr.status
+        tPeriod = tr.period ?? tPeriod
+      }
       const { error: tErr } = await (admin as any).from('integrations').upsert({ // eslint-disable-line @typescript-eslint/no-explicit-any
         user_id: tUser,
         stripe_customer_id: session.customer,
@@ -758,6 +766,59 @@ async function freeWeekAtSignup(admin: any, stripe: ReturnType<typeof getStripe>
     }, { onConflict: 'user_id' })
   } catch { /* the signup itself is what matters */ }
   return { status, freeWeek: status === 'trialing', period, startedAt }
+}
+
+/**
+ * THE TRYBE MVP Plus TRIAL AT SIGNUP (lib/trybe-plan TRYBE_TRIAL, Seb
+ * 2026-12-03). A monthly signup arrives trialing. One trial per creator,
+ * matched on the card and the email against earlier TRYBE MVP Plus trials
+ * (migration 483, trybe_plan_trials): a match ends the trial now, so Stripe
+ * charges the month today, and the reason is written down. Every trial
+ * started is recorded. Without migration 483 nothing can be matched, so the
+ * trial is kept and the team is told, as Pro's free week does.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function trybeTrialAtSignup(admin: any, stripe: ReturnType<typeof getStripe>, o: { userId: string; sub: any; customerId: string; email: string | null }): Promise<{ status: string; period: ReturnType<typeof periodOf> }> {
+  const sub = o.sub
+  let period = periodOf(sub)
+  let card: string | null = null
+  try {
+    const pmId = typeof sub.default_payment_method === 'string' ? sub.default_payment_method
+      : (await stripe.paymentMethods.list({ customer: o.customerId, type: 'card', limit: 1 })).data[0]?.id
+    if (pmId) card = (await stripe.paymentMethods.retrieve(pmId)).card?.fingerprint ?? null
+  } catch { /* matched on the email alone */ }
+  const email = normalizeEmail(o.email)
+  const or = [email ? `email_norm.eq.${email}` : '', card ? `card_fingerprint.eq.${card}` : ''].filter(Boolean).join(',')
+  let reason: string | null = null
+  if (or) {
+    const t = await admin.from('trybe_plan_trials').select('user_id,email_norm,card_fingerprint,stripe_subscription_id').or(or).limit(20)
+    if (t.error) {
+      await alertOps(`A ${TRYBE_PLAN_NAME} trial could not be checked`, `Signup ${o.userId} kept its 3 free days because trybe_plan_trials is missing. Run migration 483 in Supabase so a second trial on the same card or email is charged instead.`)
+      return { status: 'trialing', period }
+    }
+    const prior = ((t.data ?? []) as Array<{ card_fingerprint: string | null; email_norm: string | null; stripe_subscription_id: string | null }>).find((r) => r.stripe_subscription_id !== sub.id)
+    if (prior) reason = card && prior.card_fingerprint === card ? `This card already had a ${TRYBE_PLAN_NAME} free trial.` : `This email already had a ${TRYBE_PLAN_NAME} free trial.`
+  }
+  let status = 'trialing'
+  if (reason) {
+    try {
+      const ended = await stripe.subscriptions.update(sub.id, { trial_end: 'now', proration_behavior: 'none' })
+      status = ended.status
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      period = periodOf(ended as any) ?? period
+    } catch (e) {
+      reason = `${reason} Ending the trial failed (${e instanceof Error ? e.message : 'unknown'}), so it was kept.`
+      await alertOps(`A repeat ${TRYBE_PLAN_NAME} trial could not be ended`, `Signup ${o.userId}: ${reason}`)
+    }
+  }
+  try {
+    await admin.from('trybe_plan_trials').upsert({
+      user_id: o.userId, email_norm: email, card_fingerprint: card,
+      stripe_customer_id: o.customerId, stripe_subscription_id: sub.id,
+      trial: status === 'trialing', reason,
+    }, { onConflict: 'user_id' })
+  } catch { /* the signup itself is what matters */ }
+  return { status, period }
 }
 
 /**

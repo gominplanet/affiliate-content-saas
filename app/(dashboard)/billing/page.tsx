@@ -11,7 +11,7 @@ import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, type Tier } from '
 import { effectiveTier, getViewAsTier, setViewAsTier, VIEW_AS_TIERS, viewAsLabel } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
-import { trybePlanLine, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
+import { trybePlanLine, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_NAME, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
 
 export default function BillingPage() {
   const supabase = createBrowserClient()
@@ -26,7 +26,8 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true)
   const [upgraded, setUpgraded] = useState(false)
   // THE FREE WEEK (lib/guarantee): when the card is charged, from Stripe.
-  const [freeWeek, setFreeWeek] = useState<{ chargeAt: number; amountUsd: number | null; cancelled: boolean } | null>(null)
+  const [freeWeek, setFreeWeek] = useState<{ chargeAt: number; amountUsd: number | null; cancelled: boolean; plusTrial?: boolean } | null>(null)
+  const [plusTrialRefused, setPlusTrialRefused] = useState<string | null>(null)
   // null while unknown (plan-status not read): then the rule is described, not
   // promised to this account.
   const [freeWeekOffered, setFreeWeekOffered] = useState<boolean | null>(null)
@@ -109,6 +110,7 @@ export default function BillingPage() {
         setFreeWeek(ps?.freeWeek ?? null)
         setFreeWeekOffered(typeof ps?.freeWeekOffered === 'boolean' ? ps.freeWeekOffered : null)
         setFreeWeekRefused(ps?.freeWeekRefused ?? null)
+        setPlusTrialRefused(ps?.plusTrialRefused ?? null)
       } catch { /* non-fatal — just don't show the note */ }
     } finally {
       // Always exit the loading state — without this finally a thrown
@@ -440,9 +442,22 @@ export default function BillingPage() {
             <div className="flex items-center gap-3 p-4 rounded-xl bg-[#7C3AED]/10 border border-[#7C3AED]/25">
               <Zap size={18} className="text-[#7C3AED] flex-shrink-0" />
               <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
-                {freeWeek.cancelled
+                {freeWeek.plusTrial
+                  ? (freeWeek.cancelled
+                    ? `Your ${TRYBE_PLAN_NAME} free trial ends ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. You cancelled, so your card will not be charged.`
+                    : `You are in your ${TRYBE_PLAN_NAME} free trial. Your card is charged${freeWeek.amountUsd != null ? ` $${freeWeek.amountUsd.toLocaleString()}` : ''} on ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} unless you cancel before then. ${TRYBE_TRIAL_HOLDS}`)
+                  : freeWeek.cancelled
                   ? `Your free week ends ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. You cancelled, so your card will not be charged.`
                   : `You are in your free week. Your card is charged${freeWeek.amountUsd != null ? ` $${freeWeek.amountUsd.toLocaleString()}` : ''} on ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} unless you cancel before then in Manage subscription.`}
+              </p>
+            </div>
+          )}
+
+          {/* NO TRYBE MVP Plus TRIAL, said with why, as the free week below. */}
+          {plusTrialRefused && (
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-[#ff9500]/10 border border-[#ff9500]/30">
+              <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                No free trial on this account: {plusTrialRefused} {TRYBE_TRIAL_ONCE}
               </p>
             </div>
           )}

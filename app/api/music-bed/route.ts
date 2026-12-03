@@ -21,7 +21,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
-import { trybePlanOf, videoBuilderOpen, PAID_MUSIC_MONTHLY } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, videoBuilderOpen, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { recordUsage } from '@/lib/ai-usage'
 import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voiceVerdict, musicCapFor, musicAllowanceWords, type VoiceCheck, type MusicAllowance } from '@/lib/music-bed'
 import { checkUsageCap } from '@/lib/usage-cap'
@@ -47,12 +47,16 @@ type Db = any
 async function allowanceOf(admin: Db, userId: string, tier: string | null): Promise<MusicAllowance> {
   const { data: ig } = await admin.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
-  // TRYBE MVP Plus: its own number of new tracks; the shared library is open on top.
-  const cap = normalizeTier(tier) === 'trial' && trybePlanOf(ig) ? PAID_MUSIC_MONTHLY : musicCapFor(normalizeTier(tier))
-  const limit = cap === null ? null : introCap(cap, subscribedAt)
+  // TRYBE MVP Plus: its own number of new tracks, the trial's in its 3 free
+  // days (Seb, 2026-12-03), never a quarter; the shared library is open on top.
+  const plus = normalizeTier(tier) === 'trial' && !!trybePlanOf(ig)
+  const trial = plus && trybePlanTrialing(ig)
+  const cap = plus ? plusAllowances(trial).music : musicCapFor(normalizeTier(tier))
+  const limit = cap === null ? null : plus ? cap : introCap(cap, subscribedAt)
   const c = await checkUsageCap(admin, userId, ['music_bed'], limit, (ig?.subscription_period_start as string | null) ?? null, (ig?.subscription_period_end as string | null) ?? null)
   const used = c?.used ?? 0
-  return { used, limit, left: limit === null ? null : Math.max(0, limit - used), resetLabel: c?.resetLabel ?? '', introNote: limit === null ? null : introNote(subscribedAt) }
+  const note = limit === null ? null : plus ? (trial ? `Your ${TRYBE_TRIAL_DAYS} free days include ${cap} new music tracks. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.` : null) : introNote(subscribedAt)
+  return { used, limit, left: limit === null ? null : Math.max(0, limit - used), resetLabel: c?.resetLabel ?? '', introNote: note }
 }
 
 /** Other members' accepted tracks, checked with no voices and shared, newest

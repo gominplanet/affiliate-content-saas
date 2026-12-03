@@ -1,8 +1,11 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
 // POST /api/stripe/trybe-checkout: starts TRYBE MVP Plus (lib/trybe-plan), at
-// TRYBE_PLAN_PRICE ($45 a month or $450 a year), no free week. Its own route, so Pro's checkout is not
-// touched. Refused for an account already on TRYBE MVP Plus, on Pro, or with any
+// TRYBE_PLAN_PRICE ($45 a month or $450 a year). Its own route, so Pro's checkout is not
+// touched. THREE DAYS FREE on the monthly plan for an account that was never a
+// Stripe customer (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03): the card is
+// taken, nothing is charged until day 4; the webhook charges at once a card or
+// email that had a trial. The yearly plan is charged at signup. Refused for an account already on TRYBE MVP Plus, on Pro, or with any
 // live plan (no second subscription is ever started), and, until the plan is
 // on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The Stripe price must
 // charge what the page shows, or nothing starts and the team is told.
@@ -15,7 +18,7 @@ import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import { alertOps } from '@/lib/ops-alert'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { normalizeTier } from '@/lib/tier'
-import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, TRYBE_PLAN_PRICE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
+import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, trybeTrialAtCheckout, TRYBE_PLAN_PRICE, TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CHECKOUT_NOTE } from '@/lib/trybe-plan'
 
 export async function POST(request: NextRequest) {
   if (SALES_PAUSED) return NextResponse.json({ error: SALES_PAUSED_MESSAGE }, { status: 503 })
@@ -66,15 +69,22 @@ export async function POST(request: NextRequest) {
   const fbp = request.cookies.get('_fbp')?.value || ''
   const fbc = request.cookies.get('_fbc')?.value || ''
   const meta = { user_id: user.id, mvp_plan: 'trybe', ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) }
+  // THE 3 FREE DAYS: the card is always taken, Stripe's own page says what it
+  // pays and when, and a trial that ends with no card is cancelled, never billed.
+  const trial = trybeTrialAtCheckout({ interval, customerId })
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     payment_method_types: ['card'],
+    ...(trial ? { payment_method_collection: 'always' as const, custom_text: { submit: { message: TRYBE_TRIAL_CHECKOUT_NOTE } } } : {}),
     line_items: [{ price: priceId, quantity: 1 }],
     ...(customerId ? { customer: customerId } : { customer_email: user.email }),
     metadata: meta,
-    subscription_data: { metadata: meta },
+    subscription_data: {
+      metadata: meta,
+      ...(trial ? { trial_period_days: TRYBE_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {}),
+    },
     allow_promotion_codes: true,
-    success_url: `${appUrl}/trybe?trybe_plan=1`,
+    success_url: `${appUrl}/trybe?trybe_plan=1${trial ? '&trial=1' : ''}`,
     cancel_url: `${appUrl}/trybe-free`,
   })
   await sendMetaEvent({

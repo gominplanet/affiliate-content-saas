@@ -43,7 +43,8 @@ async function main() {
   check('on sale (Seb, 2026-11-30: "make it all public"): any free account can start it, a legacy Creator or Studio account too', TRYBE_PLAN_LIVE === true && trybeCheckoutRefusal(base) === null && trybeCheckoutRefusal({ ...base, tier: 'creator' }) === null && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null)
   check('never a second plan: already on it, on Pro, or any live subscription', /already on TRYBE MVP Plus/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, onTrybePlan: true }) || '') && /Pro already includes/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, tier: 'pro' }) || '') && /second one is not started/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, hasLiveSubscription: true }) || ''))
   const CO = read('app/api/stripe/trybe-checkout/route.ts')
-  check('the checkout: no free week, the price must charge what the page shows, the customer kept', !/trial_period_days/.test(CO) && /price\.unit_amount !== want \|\| interv !== interval/.test(CO) && /customerId \? \{ customer: customerId \} : \{ customer_email: user\.email \}/.test(CO) && /mvp_plan: 'trybe'/.test(CO) && /success_url: `\$\{appUrl\}\/trybe\?trybe_plan=1`/.test(CO))
+  // THREE DAYS FREE ON THE MONTHLY PLAN since 2026-12-03 (test-trybe-trial); the checkout keeps the rest.
+  check('the checkout: 3 free days only on the monthly plan for a new customer, the price must charge what the page shows, the customer kept', /trial_period_days: TRYBE_TRIAL_DAYS/.test(CO) && /const trial = trybeTrialAtCheckout\(\{ interval, customerId \}\)/.test(CO) && /price\.unit_amount !== want \|\| interv !== interval/.test(CO) && /customerId \? \{ customer: customerId \} : \{ customer_email: user\.email \}/.test(CO) && /mvp_plan: 'trybe'/.test(CO) && /success_url: `\$\{appUrl\}\/trybe\?trybe_plan=1\$\{trial \? '&trial=1' : ''\}`/.test(CO))
 
   // ── The webhook ──
   const W = read('app/api/stripe/webhook/route.ts')
@@ -57,11 +58,11 @@ async function main() {
 
   // ── The server opens TRYBE further, and only TRYBE ──
   const R = read('app/api/labs/trybe/route.ts')
-  check('the TRYBE route reads the plan and gates TRYBE MVP Plus by action and month', /trybeAccess\(intg\?\.tier, \{ trybePlan: await trybePlanFor\(admin, user\.id\) \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = PAID_CAPPED\[action\]/.test(R))
+  check('the TRYBE route reads the plan and gates TRYBE MVP Plus by action and month', /const planState = await trybePlanStateFor\(admin, user\.id\)/.test(R) && /trybeAccess\(intg\?\.tier, \{ trybePlan: planState\.plan \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = paidCapOf\(action, g\.trialing\)/.test(R))
   check('requests from the creator’s own message on TRYBE MVP Plus, as on Free', /if \(g\.access === 'free' \|\| g\.access === 'paid' \|\| body\.template === true\) \{/.test(R))
   const E = read('app/api/review-edit/route.ts'), S = read('lib/review-edit-server.ts')
-  check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!videoBuilderOpen\(g\.tier, g\.trybePlan\)/.test(E) && /trybePlan \? \(kind === 'trybe' \? PAID_VIDEOS_MONTHLY : 0\)/.test(S))
-  check('its Video Builder, Drive takes and music routes let it in', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /trybePlanOf\(ig\) \? PAID_MUSIC_MONTHLY/.test(read('app/api/music-bed/route.ts')))
+  check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!videoBuilderOpen\(g\.tier, g\.trybePlan\)/.test(E) && /trybePlan \? \(kind === 'trybe' \? plusAllowances\(trybeTrial\)\.videos : 0\)/.test(S))
+  check('its Video Builder, Drive takes and music routes let it in', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /const cap = plus \? plusAllowances\(trial\)\.music : musicCapFor/.test(read('app/api/music-bed/route.ts')))
   check('its AI ceiling is a month’s, never the free account’s one-off window', /if \(onTrybePlan\) ceiling = TRYBE_PLAN_AI_CEILING_USD\s*\n\s*if \(t === 'trial' && !onTrybePlan\) \{/.test(read('lib/ai-spend.ts')))
 
   // ── The pages ──
@@ -77,7 +78,7 @@ async function main() {
   const btnMod = await import('../components/trybe/TrybePlanButton')
   // tsx hands a new folder's default export back wrapped once more.
   const TrybePlanButton = ((btnMod.default as unknown as { default?: unknown }).default ?? btnMod.default) as typeof btnMod.default
-  try { const html = renderToString(React.createElement(TrybePlanButton, {})); check('the button draws both prices', /\$45 a month/.test(html) && /\$450 a year/.test(html) && /Get (<!-- -->)?TRYBE MVP Plus/.test(html)) } catch (e) { failures.push(`the button threw: ${e instanceof Error ? e.message : String(e)}`) }
+  try { const html = renderToString(React.createElement(TrybePlanButton, {})); check('the button draws both prices', /\$45 a month/.test(html) && /\$450 a year/.test(html) && /Try TRYBE MVP Plus free for 3 days/.test(html) && /\$0 today, then \$45 a month from day 4/.test(html)) } catch (e) { failures.push(`the button threw: ${e instanceof Error ? e.message : String(e)}`) }
 
   // ── No dashes ──
   check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))

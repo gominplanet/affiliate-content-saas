@@ -36,7 +36,7 @@ import TrybeTikTokMatch from '@/components/labs/TrybeTikTokMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
@@ -623,7 +623,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
   // the server. Its Video Builder opens, suggested replies open, and its own
   // numbers show; everything else is as on TRYBE MVP Free.
-  const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number } | null>(null)
+  const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number; trial?: { days: number; endsAt: string | null } | null } | null>(null)
   const paid = free && !!paidInfo
   /** A tab that is Pro on this plan. */
   const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits' || t === 'edited'))), [preview, free, paid])
@@ -2719,8 +2719,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {paid && paidInfo && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
-            <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month, each with its script), {paidInfo.scriptsMonthly * SCRIPTS_PER_SET} brand scripts a month for ideas ({paidInfo.scriptsMonthly} sets of {SCRIPTS_PER_SET}{paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+            <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}{paidInfo.trial ? ', free trial' : ''}</p>
+            {/* THE 3 FREE DAYS (lib/trybe-plan TRYBE_TRIAL): when they end, what they hold, and what is left. */}
+            {paidInfo.trial && (
+              <p className="text-[13px] mt-0.5 font-semibold" style={{ color: 'var(--text)' }}>
+                {paidInfo.trial.endsAt && Number.isFinite(Date.parse(paidInfo.trial.endsAt)) ? `Your free days end ${new Date(paidInfo.trial.endsAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}; your card is charged then unless you cancel from Billing. ` : ''}{TRYBE_TRIAL_HOLDS}
+              </p>
+            )}
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{paidInfo.trial ? 'From day 4: ' : ''}Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month, each with its script), {paidInfo.scriptsMonthly * SCRIPTS_PER_SET} brand scripts a month for ideas ({paidInfo.scriptsMonthly} sets of {SCRIPTS_PER_SET}{paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
         </section>

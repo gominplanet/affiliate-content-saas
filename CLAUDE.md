@@ -67,8 +67,13 @@ is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
 said as TRYBE MVP Free, never as a plan beside Pro. **TRYBE MVP Plus** (named so on
 2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is on sale since
 2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): **$45/month or $450/year**
-(raised from $24/$240 the same day, before anyone bought it), no
-free week, TRYBE MVP Free plus the Video Builder (250 videos a month, a script
+(raised from $24/$240 the same day, before anyone bought it). Since
+2026-12-03 the **monthly** plan starts with **3 days free** (lib/trybe-plan
+TRYBE_TRIAL): card at signup, charged on day 4, cancel before costs nothing,
+one trial per creator (card and email, table trybe_plan_trials), the yearly
+plan charged at signup. The 3 days run on 20 videos, 20 brand scripts, 10
+brief reads, 10 suggested replies, 2 music tracks and 50 requests a day; the
+full month opens on day 4. TRYBE MVP Free plus the Video Builder (250 videos a month, a script
 for every one: the Video Builder writes each set's hooks, bodies and CTAs), 25
 sets of brand scripts (said on pages and in the tour as "250 brand scripts a
 month for ideas", lib/trybe-plan PAID_BRAND_SCRIPTS), 250 brief reads, 250 suggested replies, 20 new music tracks

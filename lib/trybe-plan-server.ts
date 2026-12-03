@@ -4,7 +4,7 @@
 // database without the plan's columns yet, or a read that fails, reads as no
 // plan: TRYBE MVP Free, never a paid plan granted by mistake.
 
-import { trybePlanOf } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing } from '@/lib/trybe-plan'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -31,4 +31,19 @@ export async function trybePlanColumns(db: Db): Promise<boolean> {
     columnsKnown = false
   }
   return columnsKnown
+}
+
+/** The plan and whether it is in its 3 free days, and when they end (the
+ *  trial's billing period end). No plan reads as none, never a trial. */
+export async function trybePlanStateFor(db: Db, userId: string): Promise<{ plan: 'month' | 'year' | null; trialing: boolean; trialEndsAt: string | null }> {
+  if (!userId) return { plan: null, trialing: false, trialEndsAt: null }
+  try {
+    const { data, error } = await db.from('integrations').select('trybe_plan, trybe_plan_status, subscription_period_end').eq('user_id', userId).maybeSingle()
+    if (error) return { plan: null, trialing: false, trialEndsAt: null }
+    const row = data as Record<string, unknown> | null
+    const trialing = trybePlanTrialing(row)
+    return { plan: trybePlanOf(row), trialing, trialEndsAt: trialing ? ((row?.subscription_period_end as string | null) ?? null) : null }
+  } catch {
+    return { plan: null, trialing: false, trialEndsAt: null }
+  }
 }

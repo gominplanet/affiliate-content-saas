@@ -22,7 +22,7 @@
  */
 import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import TopStrip from '@/components/trybe/TopStrip'
 import { readTopStrip } from '@/lib/trybe-strip-server'
@@ -263,7 +263,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             </div>
             <div className="mt-8 flex flex-col items-center gap-2">
               <TrybePlanButton accent={C.accent} />
-              <p className="text-[13px]" style={{ color: C.faint }}>No free week: TRYBE MVP Free is the way to try it. Cancel any time.</p>
+              <p className="text-[13px] max-w-[62ch] text-center" style={{ color: C.faint }}>{TRYBE_TRIAL_HOLDS} Cancel any time.</p>
             </div>
           </div>
         </section>
@@ -301,7 +301,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
                   <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>{TRYBE_PLAN_NAME}</span>
                 </div>
                 <h3 className="mt-4 leading-none" style={{ ...DISPLAY, color: C.text }}><span className="text-[34px] font-extrabold tracking-tight">${TRYBE_PLAN_PRICE.month}</span><span className="text-[16px] font-bold" style={{ color: C.muted }}> a month</span></h3>
-                <p className="text-[14px] mt-2" style={{ color: C.soft }}>or ${TRYBE_PLAN_PRICE.year} a year. Cancel any time.</p>
+                <p className="text-[14px] mt-2" style={{ color: C.soft }}>or ${TRYBE_PLAN_PRICE.year} a year. {TRYBE_TRIAL_SHORT} on the monthly plan. Cancel any time.</p>
                 <ul className="mt-5 grid gap-3 flex-1 content-start">
                   {TRYBE_PLAN_INCLUDES.map(t => (
                     <li key={t} className="flex gap-2.5 text-[15px]" style={{ color: C.text }}><Check size={18} className="flex-none mt-0.5" style={{ color: C.accentText }} /><span>{t}</span></li>

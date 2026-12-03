@@ -27,7 +27,7 @@ import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
 import { checkUsageCap, PRIMARY_FEATURE, reviewEditCapFor, trybeEditCapFor } from '@/lib/usage-cap'
-import { trybePlanOf, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
@@ -654,16 +654,19 @@ export async function editAllowance(db: Db, userId: string, tier: unknown, kind:
   const t = normalizeTier(tier)
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
   // TRYBE MVP Plus (lib/trybe-plan): its Video Builder videos, and no review edits
-  // (the review editor is Pro). No free week, so no quarter.
+  // (the review editor is Pro). No quarter: its 3 free days have their own
+  // number (TRYBE_TRIAL, Seb 2026-12-03), and the full month opens on day 4.
   const trybePlan = t === 'trial' ? trybePlanOf(ig) : null
-  const limit = t === 'admin' ? null : trybePlan ? (kind === 'trybe' ? PAID_VIDEOS_MONTHLY : 0) : introCap(kind === 'trybe' ? trybeEditCapFor(t) : reviewEditCapFor(t), subscribedAt)
+  const trybeTrial = !!trybePlan && trybePlanTrialing(ig)
+  const limit = t === 'admin' ? null : trybePlan ? (kind === 'trybe' ? plusAllowances(trybeTrial).videos : 0) : introCap(kind === 'trybe' ? trybeEditCapFor(t) : reviewEditCapFor(t), subscribedAt)
   const cap = await checkUsageCap(db, userId, kind === 'trybe' ? PRIMARY_FEATURE.trybeEdit : PRIMARY_FEATURE.reviewEdit, limit, (ig?.subscription_period_start as string | null) ?? null, (ig?.subscription_period_end as string | null) ?? null)
   let pendingQ = db.from('review_edits').select('id', { count: 'exact', head: true })
     .eq('user_id', userId).in('status', ['queued', 'reading']).is('info->counted', null)
   pendingQ = kind === 'trybe' ? pendingQ.eq('settings->>kind', 'trybe') : pendingQ.or('settings->>kind.is.null,settings->>kind.neq.trybe')
   const { count: pending } = await pendingQ
   const used = (cap?.used ?? 0) + (pending ?? 0)
-  return { used, limit, left: limit === null ? null : Math.max(0, limit - used), resetLabel: cap?.resetLabel ?? '', introNote: limit === null ? null : introNote(subscribedAt), kind }
+  const note = limit === null ? null : trybePlan ? (trybeTrial ? `Your ${TRYBE_TRIAL_DAYS} free days include ${TRYBE_TRIAL.videos} videos. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.` : null) : introNote(subscribedAt)
+  return { used, limit, left: limit === null ? null : Math.max(0, limit - used), resetLabel: cap?.resetLabel ?? '', introNote: note, kind }
 }
 /** The words when the month's edited videos are used up. Pure. */
 export function allowanceFullWords(a: EditAllowance): string {

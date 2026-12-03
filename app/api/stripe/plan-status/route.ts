@@ -26,6 +26,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe, isLockedInPrice } from '@/lib/stripe'
 import type { Tier } from '@/lib/tier'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
 
 export async function GET() {
   try {
@@ -52,19 +53,31 @@ export async function GET() {
       : null
     // THE FREE WEEK (lib/guarantee): when the card is charged, and whether they
     // already cancelled, so the billing page says it in words.
+    // A TRYBE MVP Plus subscription in its 3 free days (lib/trybe-plan
+    // TRYBE_TRIAL) is said as that plan's free trial, never as Pro's free week.
+    const plusTrial = trybeIntervalOfPrice(livePrice?.id) != null
     const freeWeek = live?.status === 'trialing' && live.trial_end
-      ? { chargeAt: live.trial_end, amountUsd: livePrice?.unit_amount != null ? livePrice.unit_amount / 100 : null, cancelled: !!live.cancel_at_period_end }
+      ? { chargeAt: live.trial_end, amountUsd: livePrice?.unit_amount != null ? livePrice.unit_amount / 100 : null, cancelled: !!live.cancel_at_period_end, plusTrial }
       : null
     let freeWeekRefused: string | null = null
+    let plusTrialRefused: string | null = null
     if (live && !freeWeek) {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (plusTrial) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const { data: row } = await (createAdminClient() as any)
+            .from('trybe_plan_trials').select('trial,reason,stripe_subscription_id').eq('user_id', user.id).maybeSingle()
+          if (row && row.trial === false && row.stripe_subscription_id === live.id) plusTrialRefused = row.reason || 'This card or email already had a free trial.'
+        } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data: row } = await (createAdminClient() as any)
           .from('creator_trials').select('free_week,reason,stripe_subscription_id').eq('user_id', user.id).maybeSingle()
         if (row && row.free_week === false && row.stripe_subscription_id === live.id) freeWeekRefused = row.reason || 'This card or email already had a free week.'
+        }
       } catch { /* the note is extra; the billing page works without it */ }
     }
-    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, freeWeekOffered: false, trybePlan })
+    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, plusTrialRefused, freeWeekOffered: false, trybePlan })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const schedId = typeof live.schedule === 'string' ? live.schedule : (live.schedule as any).id

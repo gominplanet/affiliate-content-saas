@@ -64,8 +64,8 @@ import { readSampleCatalogs, refreshCatalogs } from '@/lib/trybe-catalog-refresh
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
-import { paidAllows, paidLeftWords, PAID_CAPPED, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
-import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
@@ -152,11 +152,14 @@ async function gate() {
   // Pro: everything. Amazon plan: the Find brands preview, checked per
   // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS). TRYBE MVP Plus
   // (lib/trybe-plan): TRYBE MVP Free and more, read from the account.
-  const access = trybeAccess(intg?.tier, { trybePlan: await trybePlanFor(admin, user.id) })
+  const planState = await trybePlanStateFor(admin, user.id)
+  const access = trybeAccess(intg?.tier, { trybePlan: planState.plan })
   if (access === 'none') {
     return { error: NextResponse.json({ error: 'TRYBE is part of the Pro plan.' }, { status: 403 }) }
   }
-  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access }
+  // TRYBE MVP Plus in its 3 free days (lib/trybe-plan TRYBE_TRIAL): its own allowances.
+  const trialing = access === 'paid' && planState.trialing
+  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null }
 }
 
 async function readSettings(admin: Db, ownerId: string) {
@@ -241,8 +244,9 @@ export async function GET() {
   if ('error' in g) return g.error
   const { admin, ownerId, supabase } = g
   const [settings, used, rows] = await Promise.all([
-    // TRYBE MVP Free sends FREE_DAILY_SENDS a day (lib/trybe-free).
-    readSettings(admin, ownerId).then((s) => (g.access === 'free' ? { ...s, dailyCap: FREE_DAILY_SENDS } : s)),
+    // TRYBE MVP Free sends FREE_DAILY_SENDS a day (lib/trybe-free); TRYBE MVP
+    // Plus in its free days, the trial's number (lib/trybe-plan TRYBE_TRIAL).
+    readSettings(admin, ownerId).then((s) => (g.access === 'free' ? { ...s, dailyCap: FREE_DAILY_SENDS } : g.trialing ? { ...s, dailyCap: plusAllowances(true).dailySends } : s)),
     usedToday(admin, ownerId),
     // EVERY ROW, not the first 1,000: older sent brands dropped off the page
     // and the sent and replied counts with them.
@@ -256,13 +260,16 @@ export async function GET() {
   const brands = rows.rows.map(r => ({ ...r, worked_with: worked.has(brandKey(String(r.name || ''))), left_trybe_at: left.get(String(r.brand_id)) ?? null }))
   // TRYBE MVP FREE: what is left of this month's brand scripts, said on Make videos.
   // TRYBE MVP Plus: what is left this month, the same shape as Free's, and the replies.
+  const caps = plusAllowances(g.trialing)
   const paid = g.access === 'paid' ? {
-    scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, PAID_SCRIPTS_MONTHLY), scriptsMonthly: PAID_SCRIPTS_MONTHLY,
-    repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, PAID_REPLIES_MONTHLY), repliesMonthly: PAID_REPLIES_MONTHLY,
-    sendsPerDay: PAID_DAILY_SENDS,
+    scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, caps.scriptSets), scriptsMonthly: caps.scriptSets,
+    repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, caps.replies), repliesMonthly: caps.replies,
+    sendsPerDay: caps.dailySends,
+    // The 3 free days, and when they end (the trial's billing period end).
+    trial: g.trialing ? { days: TRYBE_TRIAL_DAYS, endsAt: g.trialEndsAt } : null,
   } : null
   const free = g.access === 'free' ? { scriptsLeft: await freeLeft(admin, g.userId, FREE_CAPPED.video_plan.feature, FREE_SCRIPTS_MONTHLY), scriptsMonthly: FREE_SCRIPTS_MONTHLY, sendsPerDay: FREE_DAILY_SENDS } : null
-  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : MAX_DAILY_CAP, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
+  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : MAX_DAILY_CAP, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
 }
 
 /** A brand's products with the ones naming a keyword first, so a search for
@@ -764,11 +771,11 @@ export async function POST(request: Request) {
   if (g.access === 'paid') {
     const v = paidAllows(action)
     if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
-    const capped = PAID_CAPPED[action]
+    const capped = paidCapOf(action, g.trialing)
     if (capped) {
       const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
       if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
-      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words), pro: true, freeCap: action }, { status: 403 })
+      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing), pro: true, freeCap: action }, { status: 403 })
     }
   }
   if (g.access === 'free') {
@@ -4289,7 +4296,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
 
   if (action === 'claim') {
     const base = await readSettings(admin, ownerId)
-    const settings = g.access === 'free' ? { ...base, dailyCap: FREE_DAILY_SENDS } : base
+    const settings = g.access === 'free' ? { ...base, dailyCap: FREE_DAILY_SENDS } : g.trialing ? { ...base, dailyCap: plusAllowances(true).dailySends } : base
     const used = await usedToday(admin, ownerId)
     if (used >= settings.dailyCap) {
       return NextResponse.json({ ok: false, capped: true, usedToday: used, dailyCap: settings.dailyCap, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap) })

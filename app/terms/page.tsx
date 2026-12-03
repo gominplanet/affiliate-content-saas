@@ -132,6 +132,14 @@ export default function TermsPage() {
             one-off purchases such as credit packs once the credits have been used.
           </p>
           <p>
+            <strong>The free trial of TRYBE MVP Plus.</strong> The monthly TRYBE MVP Plus plan starts with
+            3 days free, on smaller allowances. Your card is taken at checkout and nothing is charged for the
+            first 3 days. If you cancel before day 4, your subscription ends when the trial does and you are
+            never charged; if you do not, your first month is charged on day 4 and the plan renews every
+            month from then. One free trial per creator: a card or email address that already had one is
+            charged on the day it subscribes. The yearly TRYBE MVP Plus plan has no free trial.
+          </p>
+          <p>
             <strong>One free week per creator.</strong> A new account that uses the same payment card or
             email address as an account that already had a free week, or a refund, can still subscribe,
             but it is charged on the day it subscribes.
