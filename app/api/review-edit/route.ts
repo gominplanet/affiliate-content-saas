@@ -290,6 +290,8 @@ export async function GET(request: Request) {
     quickClips: canUsePreview('quick_clips', g.tier),
     /** The look picker (lib/look-kit), for those its Labs switch lets in. */
     lookKit: canUsePreview('look_kit', g.tier),
+    /** Editing with intent (lib/intent-run): titles that follow what is said, and how much of it shows. */
+    intentEdit: canUsePreview('look_kit', g.tier) && canUsePreview('intent_edit', g.tier),
   })
 }
 

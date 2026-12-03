@@ -1313,7 +1313,7 @@ const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
 const { joinClips, clipFrames, clipProblem, CLIP_VIDEO_ARGS } = require('./clip-join')
 // THE LOOK KIT (Seb, 2026-12-01): its moving pieces drawn by Chromium (kit-render.js).
 const { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan } = require('./kit-render')
-const { lookPassGraph } = require('./edit-filters')
+const { lookPassGraph, cleanMoves } = require('./edit-filters')
 // Whether this server can draw the look kit, checked at boot and again on
 // /health at most once a minute, so MVP can say so instead of guessing.
 let kitHealth = { ok: null, why: 'being checked' }
@@ -1962,7 +1962,9 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
     let out = joinedFile, lookSaid = null
     const plan = kitOf(it.kit, seconds)
     const words = Array.isArray(it.words) ? it.words : []
-    if (plan || it.grade || words.length) {
+    // What the director chose that moves the picture: black and white until the turning word, punches on words.
+    const moves = cleanMoves(it.moves, seconds)
+    if (plan || it.grade || words.length || moves) {
       report('look', 0)
       let kitFile = null, kitSaid = null
       if (plan) {
@@ -1980,7 +1982,7 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
         ass = path.join(work, 'captions.ass')
         fs.writeFileSync(ass, buildAss(words, { style: typeof it.captionStyle === 'string' ? it.captionStyle : undefined }))
       }
-      const pass = lookPassGraph({ grade: it.grade, kit: !!kitFile, ass })
+      const pass = lookPassGraph({ grade: it.grade, kit: !!kitFile, ass, moves })
       if (pass) {
         const looked = path.join(work, 'look.mp4')
         await runFfmpeg(['-i', joinedFile, ...(kitFile ? ['-i', kitFile] : []), '-filter_complex', pass.graph, '-map', `[${pass.v}]`, '-map', '0:a?',
@@ -1988,7 +1990,7 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
           '-c:a', 'copy', '-movflags', '+faststart', '-y', looked], 20 * 60_000, 'the look')
         out = looked
       }
-      lookSaid = { ...(kitSaid ? { kit: kitSaid } : {}), ...(it.grade ? { grade: it.grade } : {}), captions: kitFile && plan.captions ? 'kit' : ass ? 'subtitles' : 'none' }
+      lookSaid = { ...(kitSaid ? { kit: kitSaid } : {}), ...(it.grade ? { grade: it.grade } : {}), captions: kitFile && plan.captions ? 'kit' : ass ? 'subtitles' : 'none', ...(moves ? { moves: { mono: moves.mono ? moves.mono.until : null, punches: moves.punches.map((p) => p.at) } } : {}) }
     }
     report('save', 0)
     const key = `${userId}/edit-${Date.now()}-${require('crypto').randomUUID().slice(0, 8)}-vertical.mp4`
@@ -2027,10 +2029,12 @@ app.post('/assemble-edit', async (req, res) => {
     grade: it && typeof it.grade === 'string' ? it.grade.slice(0, 20) : null,
     words: Array.isArray(it && it.words) ? it.words.slice(0, 4000) : [],
     captionStyle: it && typeof it.captionStyle === 'string' ? it.captionStyle.slice(0, 40) : null,
+    // EDITING WITH INTENT: the grade split and punch zooms (edit-filters cleanMoves, kept to what can be drawn).
+    moves: it && it.moves && typeof it.moves === 'object' ? it.moves : null,
   })).filter((it) => it.job && it.parts.length)
   if (!items.length) return res.status(400).json({ error: 'items required' })
   for (const it of items) editJobs.set(editIdOf(it.job), { at: Date.now(), stage: 'wait', pct: null, since: Date.now() })
-  res.status(202).json({ accepted: true, items: items.length, music: true, look: true })
+  res.status(202).json({ accepted: true, items: items.length, music: true, look: true, moves: true })
   renderQueue = renderQueue.then(async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assemble-'))
     const files = new Map(), musics = new Map()

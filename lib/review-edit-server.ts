@@ -49,7 +49,7 @@ import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
-import { runIntent, withIntent, eachLimited, type IntentKept } from '@/lib/intent-run'
+import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, type IntentKept } from '@/lib/intent-run'
 import type { IntentRules, Structure } from '@/lib/intent-director'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -1110,7 +1110,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
   const clipUrls: string[] = []
   const clipIndex = new Map<string, number>()
-  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }> }[] = []
+  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown> }[] = []
   const sentIds: string[] = []
   // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
   const timeline = (mine: PartRow[]) => {
@@ -1144,6 +1144,8 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
         rules: ruleOf, product: c.product || brandName || '', recent, seconds: all.seconds,
         style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
         who: { userId: first.user_id, tier }, kept: c.info?.intent ?? null,
+        // How much shows: the member's choice on the video's card, else the set's look (Story by default).
+        intensity: intensityOf(c.info?.intent, cs.kit?.intensity),
       })
     }), 8, 150_000)
     todo.forEach((c, i) => { const k = got[i]; if (k) intents.set(c.id, k) })
@@ -1179,7 +1181,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     })
     // SMOOTH CUTS where one talking clip meets the next; clips of B-roll under a voice meet as clean cuts.
     const smooth = cleanSettings(c.settings).smoothCuts !== false && !(mine as PartRow[]).some((p) => p.info?.voiceover === true)
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}) })
+    // What moves the picture (the grade split, the punches), drawn by the video server under the titles.
+    const moves = plan && intent?.kit?.moves ? intent.kit.moves : null
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return
@@ -1248,7 +1252,9 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const kitBack = (body.kit ?? (body.look && typeof body.look === 'object' ? (body.look as { kit?: unknown }).kit : undefined)) as KitBack | undefined
   const kitNow = info.placed?.kit ? { ...info.placed.kit, said: kitBack && typeof kitBack === 'object' ? kitBack : { missed: 'MVP’s video server did not say (it is being updated)' } } : null
   const placedNow = info.placed ? { ...info.placed, music, ...(kitNow ? { kit: kitNow } : {}) } : null
-  const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}` : ''
+  // The black and white and the punches as the video server says it drew them (or did not).
+  const movesBack = body.look && typeof body.look === 'object' ? (body.look as { moves?: unknown }).moves : undefined
+  const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}${movesSaid(info.intent?.kit?.moves ?? null, movesBack)}` : ''
   const madeAt = now()
   // A video put together from clips says which (lib/studio-clips).
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''

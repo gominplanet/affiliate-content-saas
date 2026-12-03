@@ -17,6 +17,7 @@ import {
   LOOK_MODES, MODE_WORDS, TITLE_STYLES, TITLE_WORDS, CAPTION_STYLES, CAPTION_WORDS, CUE_VARIANTS, CUE_WORDS, KIT_GRADES, GRADE_WORDS, KIT_COLORS,
   CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, type KitChoice, type KitMix, type LookMode,
 } from '@/lib/look-kit'
+import { INTENSITIES, INTENSITY_WORDS, DEFAULT_INTENSITY } from '@/lib/intent-director'
 
 const PURPLE = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
@@ -101,7 +102,7 @@ function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => vo
 }
 
 /** The look for a set: the picker, the live preview, and the saved default. */
-export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault }: {
+export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false }: {
   kit: KitChoice
   onChange: (k: KitChoice) => void
   brand: string
@@ -110,6 +111,8 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   /** The member's saved look, to say when this one is it. */
   savedKit: KitChoice | null
   onSaveDefault: (k: KitChoice) => Promise<boolean>
+  /** Editing with intent is on for this member (Labs): how much of it shows. */
+  intent?: boolean
 }) {
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
@@ -168,6 +171,15 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
           <Row name="Grade">
             {KIT_GRADES.map((g) => <Chip key={g} on={kit.own.grade === g} onClick={() => setOwn({ grade: g })}>{GRADE_WORDS[g]}</Chip>)}
           </Row>
+        </div>
+      )}
+
+      {kit.mode !== 'classic' && intent && (
+        <div className="space-y-1.5 text-[12.5px]">
+          <Row name="Titles">
+            {INTENSITIES.map((v) => <Chip key={v} on={(kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
+          </Row>
+          <p style={soft}>MVP reads what is said in each video and shows its shape: a before and after, a count, a question and its answer, the number that matters. {INTENSITY_WORDS[kit.intensity ?? DEFAULT_INTENSITY].says}. You can change it on each video after it is made, at no cost.</p>
         </div>
       )}
 

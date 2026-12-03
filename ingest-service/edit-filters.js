@@ -868,11 +868,68 @@ function stillGraph(o) {
  *  kit's track (input 1) laid over it, and its captions from an ass file
  *  when the kit could not draw them. The sound is copied as it is. Null when
  *  there is nothing to do. Pure. */
+// ── EDITING WITH INTENT, steps 2 and 4 (docs/video-specs/intent-editing-answer.md) ──
+// What the director chose that moves the picture itself, drawn in the look
+// pass under the titles and captions so they never move with it:
+//   • the grade split (intent spec 4.1): black and white (or sepia) until the
+//     turning word, the colour back on it over MONO_RAMP seconds;
+//   • punch zooms (4.9): a quick bump of 6 to 12 % on a turning word or a
+//     punchline, never on a timer, toward where the face is.
+const MONO_RAMP = 0.1
+const PUNCH = 0.08, PUNCH_UP = 0.1, PUNCH_HOLD = 0.5, PUNCH_DOWN = 0.3
+const PUNCH_LEN = PUNCH_UP + PUNCH_HOLD + PUNCH_DOWN
+const clampN = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d }
+/** The moves an item asks for, kept to what can be drawn: a grade split at
+ *  least half a second in and half a second before the end, up to 12 punches
+ *  that do not overlap, each 4 to 14 %. null when there is none. Pure. */
+function cleanMoves(raw, seconds) {
+  const o = raw && typeof raw === 'object' ? raw : {}
+  const total = Number(seconds) || 0
+  const until = Number(o.mono && o.mono.until)
+  const from = Number(o.mono && o.mono.from) || 0
+  const mono = Number.isFinite(until) && until >= 0.5 && until <= total - 0.5 ? { from: from > 0 && from < until - 0.5 ? r3(from) : 0, until: r3(until), tone: o.mono.tone === 'sepia' ? 'sepia' : 'mono' } : null
+  const punches = []
+  for (const p of Array.isArray(o.punches) ? o.punches.slice(0, 24) : []) {
+    const at = r3(Number(p && p.at))
+    if (!Number.isFinite(at) || at < 0 || at > total - 0.3) continue
+    if (punches.length && at < punches[punches.length - 1].at + PUNCH_LEN) continue
+    punches.push({ at, amount: r3(clampN(p && p.amount, 0.04, 0.14, PUNCH)) })
+    if (punches.length >= 12) break
+  }
+  const focus = { x: r3(clampN(o.focus && o.focus.x, 0.2, 0.8, 0.5)), y: r3(clampN(o.focus && o.focus.y, 0.25, 0.75, 0.42)) }
+  return mono || punches.length ? { mono, punches, focus } : null
+}
+/** The black and white (from `from`, 0 when it opens the video) until the
+ *  turning word, the colour going and coming back over MONO_RAMP. Pure. */
+function monoFilter(mono) {
+  const from = Number(mono.from) || 0
+  if (mono.tone === 'sepia') return `colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131:enable='between(t,${from},${mono.until})'`
+  if (from > 0) return `hue=s='1-clip((t-${from})/${MONO_RAMP},0,1)+clip((t-${mono.until})/${MONO_RAMP},0,1)'`
+  return `hue=s='clip((t-${mono.until})/${MONO_RAMP},0,1)'`
+}
+/** The zoom at each frame: 1, and each punch's bump up over PUNCH_UP, held, and back over PUNCH_DOWN. Pure. */
+function punchExpr(punches) {
+  const T = `on/${FPS}`
+  const terms = punches.map((p) => `${p.amount}*between(${T},${p.at},${r3(p.at + PUNCH_LEN)})*min(1,(${T}-${p.at})/${PUNCH_UP})*min(1,(${r3(p.at + PUNCH_LEN)}-${T})/${PUNCH_DOWN})`)
+  return `1+${terms.join('+')}`
+}
+/** The zoom punchExpr draws at t. Pure. */
+function punchAt(punches, t) {
+  return 1 + (punches || []).reduce((n, p) => n + (t >= p.at && t <= p.at + PUNCH_LEN ? p.amount * Math.min(1, (t - p.at) / PUNCH_UP) * Math.min(1, (p.at + PUNCH_LEN - t) / PUNCH_DOWN) : 0), 0)
+}
+
 function lookPassGraph(o) {
   const g = []
   let cur = '0:v'
   const grade = o.grade && GRADES[o.grade] ? GRADES[o.grade] : ''
   if (grade) { g.push(`[${cur}]${grade}[lg]`); cur = 'lg' }
+  const mv = o.moves || null
+  if (mv && mv.mono) { g.push(`[${cur}]${monoFilter(mv.mono)}[lm]`); cur = 'lm' }
+  if (mv && mv.punches && mv.punches.length) {
+    const w = even(Number(o.w) || 1080), h = even(Number(o.h) || 1920)
+    g.push(`[${cur}]zoompan=z='${punchExpr(mv.punches)}':x='(iw-iw/zoom)*${mv.focus.x}':y='(ih-ih/zoom)*${mv.focus.y}':d=1:s=${w}x${h}:fps=${FPS}[lz]`)
+    cur = 'lz'
+  }
   if (o.kit) { g.push(`[1:v]setpts=PTS-STARTPTS,format=rgba[kt]`); g.push(`[${cur}][kt]overlay=0:0:eof_action=pass[lk]`); cur = 'lk' }
   if (o.ass) { g.push(`[${cur}]ass=${o.ass}[lc]`); cur = 'lc' }
   if (cur === '0:v') return null
@@ -923,4 +980,4 @@ const GRADES = {
 }
 
 module.exports = {
-  GRADES, lookPassGraph, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

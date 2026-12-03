@@ -82,6 +82,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   const [canQuick, setCanQuick] = useState(false)
   // THE LOOK KIT (lib/look-kit): the picker, for those its Labs switch lets in, and their saved look.
   const [canKit, setCanKit] = useState(false)
+  const [canIntent, setCanIntent] = useState(false)
   const [savedKit, setSavedKit] = useState<KitChoice | null>(null)
   const [look, setLook] = useState<EditSettings>({ ...DEFAULT_SETTINGS, kind: 'trybe', formats: ['vertical'], logo: null })
   const [err, setErr] = useState<string | null>(null)
@@ -104,6 +105,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       if (d.trybeAllowance) setAllowance(d.trybeAllowance)
       setCanQuick(d.quickClips === true)
       setCanKit(d.lookKit === true)
+      setCanIntent(d.intentEdit === true)
       setSavedKit(d.defaults?.kit ?? null)
       // Your saved look's style (title look, colour, size) is kept, but not its
       // words or pictures: a disclosure like "Product provided in exchange for
@@ -284,7 +286,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           </div>
         )}
         {canKit && look.kit
-          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} /></div>
+          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} intent={canIntent} /></div>
           : <p className="text-[12px] mt-2" style={soft}>Coming next: caption styles, end cues and fine print.</p>}
       </div>
 

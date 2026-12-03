@@ -76,7 +76,7 @@ check('render: the kit first, the classic title and end cue only when it could n
 check('render: its captions replace the subtitle engine’s', /!\(kit && kitPlan\.captions\)\) \{\n\s+ass = path\.join\(dir, 'captions\.ass'\)/.test(S))
 check('render: what was drawn, or why not, is said back', /kitSaid = \{ drawn: true, frames: tr\.frames/.test(S) && /kitSaid = \{ missed:/.test(S) && /\.\.\.\(kitSaid \? \{ kit: kitSaid \} : \{\}\)/.test(S))
 check('render: the copy without captions keeps the titles and the end cue', /The kit's track drawn again without its captions/.test(S))
-check('put together: grade and kit drawn over the joined clips, sound copied', /const pass = lookPassGraph\(\{ grade: it\.grade, kit: !!kitFile, ass \}\)/.test(S) && /'-c:a', 'copy'/.test(S) && /lookSaid = \{/.test(S))
+check('put together: grade, the director\u2019s moves and kit drawn over the joined clips, sound copied', /const pass = lookPassGraph\(\{ grade: it\.grade, kit: !!kitFile, ass, moves \}\)/.test(S) && /'-c:a', 'copy'/.test(S) && /lookSaid = \{/.test(S))
 check('stills: the kit at each moment, as the render will draw it', /renderKitStills\(\{ plan: kitPlan, times, dir \}\)/.test(S) && /kitStills\.get\(s\.t\)/.test(S))
 check('health: whether this server can draw the kit, and why not', /kit: typeof kitHealth === 'object' \? kitHealth : null/.test(S))
 const DF = read('ingest-service/Dockerfile')

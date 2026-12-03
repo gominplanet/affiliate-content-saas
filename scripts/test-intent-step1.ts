@@ -61,7 +61,7 @@ const late: IntentPlan = { beats: [], structure: { device: 'none', beat: null },
   { beat: 'z', device: 'bubble', text: 'WHY NOT?', word_i: at(WM01, 'Fourth,'), dur: 2 },
 ] }
 const kept = keepPassing(late, { words: WM01, rules: { neverSay: ['Tile'] } })
-check('a late hook in the first sentence is moved to the first word; a BEFORE without its AFTER, a banned word and an undrawable bubble are taken out, each said', !!kept.plan && kept.plan.moments.length === 1 && kept.plan.moments[0].word_i === 0 && kept.dropped.some((d) => /moved to the first word/.test(d)) && kept.dropped.some((d) => /no answer on screen/.test(d)) && kept.dropped.some((d) => /rules ban/.test(d)) && kept.dropped.some((d) => /cannot draw yet/.test(d)), kept)
+check('a late hook in the first sentence is moved to the first word; a BEFORE without its AFTER, a banned word and a question card without its answer are taken out, each said', !!kept.plan && kept.plan.moments.length === 1 && kept.plan.moments[0].word_i === 0 && kept.dropped.some((d) => /moved to the first word/.test(d)) && kept.dropped.some((d) => /"BEFORE" has no answer on screen/.test(d)) && kept.dropped.some((d) => /rules ban/.test(d)) && kept.dropped.some((d) => /question "WHY NOT\?" has no answer/.test(d)), kept)
 check('a plan with nothing left is no plan: the video is made as before', keepPassing({ ...late, moments: [late.moments[2]] }, { words: WM01, rules: { neverSay: ['Tile'] } }).plan === null)
 
 // ── INTO THE LOOK KIT'S PLAN ──
@@ -70,7 +70,7 @@ const keptM: IntentKept = { key: 'k', at: '2026-12-03T00:00:00Z', read: [], devi
 const merged = withIntent(base, keptM)!
 check('the director’s hook takes the place of the old hook title; its titles, the end cue and the captions, moved down, all go', (merged.titles as Array<{ text: string }>).every((t) => t.text !== 'OLD HOOK') && (merged.titles as unknown[]).length === kM.titles.length && (merged.captions as { y: number }).y === 0.8 && (merged.cta as { text: string }).text === 'SHOP')
 check('without intent the plan is untouched', withIntent(base, null) === base && withIntent(base, { ...keptM, kit: undefined, missed: 'x' }) === base)
-check('a video made again from the same words, rules and look keeps its plan; new words make a new key', intentKey({ words: W204, rules: {}, product: 'NOBL', style: 'slam' }) === intentKey({ words: W204, rules: {}, product: 'NOBL', style: 'slam' }) && intentKey({ words: W204, rules: {}, product: 'NOBL', style: 'slam' }) !== intentKey({ words: W204.slice(1), rules: {}, product: 'NOBL', style: 'slam' }))
+check('a video made again from the same words and rules keeps its plan (its look and level are applied after); new words make a new key', intentKey({ words: W204, rules: {}, product: 'NOBL' }) === intentKey({ words: W204, rules: {}, product: 'NOBL' }) && intentKey({ words: W204, rules: {}, product: 'NOBL' }) !== intentKey({ words: W204.slice(1), rules: {}, product: 'NOBL' }))
 
 // ── WIRED ──
 const SRV = read('lib/review-edit-server.ts')
