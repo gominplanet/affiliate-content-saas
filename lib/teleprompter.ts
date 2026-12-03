@@ -224,6 +224,28 @@ export function cutWords(w: number | null, h: number | null): string | null {
   return `Your camera gave MVP a wide picture (${w} by ${h}), so this take is the upright middle of it, a little softer than your camera app. For the sharpest picture, film with your camera app and send the file.`
 }
 
+// ── A TAKE WHOSE PICTURE STOPS BEFORE ITS SOUND (Seb, 2026-12-03: B1's
+// picture came out 5.4 seconds long and its sound 29.3) ──
+
+/** Record the camera itself, not a drawn copy of it: on an iPhone, iPad or
+ *  Safari whose camera picture is already upright. Safari can stop recording
+ *  a drawn copy a few seconds into a take. Pure. */
+export function recordCameraItself(apple: boolean, videoW: number, videoH: number): boolean {
+  return apple && videoW > 0 && videoH > videoW
+}
+
+/** Whether a take's picture stops well before its sound: the last frame's
+ *  time (read back on the device) against the take's length. Unknown is never
+ *  short. Pure. */
+export function pictureStopsEarly(pictureEnd: number | null, seconds: number): boolean {
+  return pictureEnd != null && Number.isFinite(pictureEnd) && seconds > 2 && pictureEnd < seconds * 0.9 - 1
+}
+
+/** What the creator is told about it. Pure. */
+export function pictureStopsWords(pictureEnd: number, seconds: number): string {
+  return `The picture stops at ${pictureEnd.toFixed(1)} seconds, but the sound runs for ${seconds.toFixed(1)}, so this take would cut your words. Take it again.`
+}
+
 /** Whether the camera's picture is too dark to use, from the average brightness of a small frame (0 to 255). Pure. */
 export function tooDark(rgba: Uint8ClampedArray | Uint8Array): boolean {
   let sum = 0, n = 0

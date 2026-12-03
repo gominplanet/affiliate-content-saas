@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { joinClipFailure, joinClipStep, joinClipNote, shortPicture, comboState, REMAKE_FOR_JOIN_MS } from '../lib/studio-clips'
 import { studioStage, type StudioEdit } from '../lib/studio'
+import { recordCameraItself, pictureStopsEarly, pictureStopsWords } from '../lib/teleprompter'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -61,6 +62,14 @@ check('and it has Try again', /e\.status === 'failed' && e\.studio\?\.role === '
 // ── THE IPHONE TAKE AND THE NAMES ──
 check('the take is recorded at a steady 30 frames a second', /captureStream\?\.\(30\) : undefined/.test(read('components/labs/PromptStudio.tsx')))
 check('takes are written down with the brand and the product as the hint', (API.match(/transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/g) || []).length === 2 && /prompt: `\$\{project\.brand_name \|\| ''\} \$\{project\.product\}`\.trim\(\) \}\)\n    recordUsage\(\{ userId: g\.userId, tier: g\.tier, feature: 'studio_voice_split'/.test(read('app/api/labs/trybe-studio/route.ts')))
+
+// ── ON THE PHONE (Seb, 2026-12-03: B1's picture 5.4 seconds, its sound 29.3) ──
+check('an iPhone whose camera is upright records the camera itself, never a drawn copy', recordCameraItself(true, 1080, 1920) && !recordCameraItself(true, 1920, 1080) && !recordCameraItself(false, 1080, 1920) && !recordCameraItself(true, 0, 0))
+check('a picture that stops at 5 of 29 seconds is caught; a full one, a short take and an unknown are not', pictureStopsEarly(5, 29.3) && !pictureStopsEarly(28.7, 29.3) && !pictureStopsEarly(3.6, 5) && !pictureStopsEarly(null, 29.3) && !pictureStopsEarly(0.5, 1.5))
+check('the take says both lengths', pictureStopsWords(5, 29.3) === 'The picture stops at 5.0 seconds, but the sound runs for 29.3, so this take would cut your words. Take it again.')
+const PS = read('components/labs/PromptStudio.tsx')
+check('the phone uses it, keeps a drawn copy inside the page, and reads every take back to its end', /const itself = camera && !!v && recordCameraItself\(appleRecorder\(navigator\.userAgent\), v\.videoWidth, v\.videoHeight\)/.test(PS) && /const canvas = camera && v && !itself \? document\.createElement\('canvas'\) : null/.test(PS) && /document\.body\.appendChild\(canvas\)/.test(PS) && /const end = camera \? await pictureEnd\(file, ms \/ 1000\) : null/.test(PS))
+check('a take whose picture stops early cannot be kept or sent', /const unusable = wide \|\| stopsEarly/.test(PS) && /onClick=\{keepTake\} disabled=\{unusable\}/.test(PS) && /onClick=\{handAll\} disabled=\{unusable\}/.test(PS))
 
 for (const f of ['lib/studio-clips.ts', 'ingest-service/clip-join.js']) {
   const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n')

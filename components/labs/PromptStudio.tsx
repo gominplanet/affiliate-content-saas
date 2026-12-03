@@ -26,6 +26,7 @@ import {
   type PromptPart, type PromptKind, type PromptSettings, type TextSize,
   PROMPT_DEFAULTS, SETTINGS_KEY, readPromptSettings, clampWpm, WPM_MIN, WPM_MAX, WPM_STEP, TEXT_PX,
   scrollPxPerSecond, readSeconds, lengthWords, paceWords, nextToRecord, keptWords, takeName, tooDark, addCue, partsSummary, onItsSide, takeSideways, uprightCrop, cameraAsks, cutWords, TAKE_W, TAKE_H, KIND_WORDS,
+  recordCameraItself, pictureStopsEarly, pictureStopsWords,
 } from '@/lib/teleprompter'
 import { pickMime, pickVideoMime, micWords, camWords, levelOf, hearsNothing, HEARD_LEVEL, clockWords, MAX_RECORD_SECONDS, micAsks, appleRecorder } from '@/lib/voice-record'
 import { audioFile, videoFile } from '@/components/labs/record-files'
@@ -40,6 +41,8 @@ export interface StudioTake {
   seconds: number
   width: number | null
   height: number | null
+  /** Where its picture ends, read back on this device (null: not known). */
+  pictureEnd?: number | null
 }
 
 type Phase = 'setup' | 'starting' | 'ready' | 'countdown' | 'recording' | 'saving' | 'review' | 'sending'
@@ -74,6 +77,52 @@ function videoShape(file: File): Promise<{ width: number | null; height: number 
     v.onerror = () => { window.clearTimeout(t); done(null, null) }
     v.src = url
   })
+}
+
+/** WHERE A TAKE'S PICTURE ENDS, read back on this device: the take is opened
+ *  and played for a moment near its end, and the time of the frame shown is
+ *  read. Where no frame shows there, its start is tried (so a browser that
+ *  shows none at all is never read as short), then the middle, halving, to
+ *  find where its picture stops. Null when the browser cannot say. */
+function pictureEnd(file: File, seconds: number): Promise<number | null> {
+  type FrameVideo = HTMLVideoElement & { requestVideoFrameCallback?: (cb: (now: number, m: { mediaTime: number }) => void) => number; cancelVideoFrameCallback?: (id: number) => void }
+  const v = document.createElement('video') as FrameVideo
+  if (!v.requestVideoFrameCallback || !(seconds > 2)) return Promise.resolve(null)
+  const url = URL.createObjectURL(file)
+  v.muted = true; v.playsInline = true; v.preload = 'auto'
+  Object.assign(v.style, { position: 'fixed', left: '0', bottom: '0', width: '4px', height: '4px', opacity: '0.01', pointerEvents: 'none' })
+  document.body.appendChild(v)
+  const loaded = new Promise<boolean>((ok) => { v.onloadedmetadata = () => ok(true); v.onerror = () => ok(false); window.setTimeout(() => ok(false), 6000) })
+  v.src = url
+  // The frame shown when played from `at`, or null when none shows within a second.
+  const frameAt = (at: number) => new Promise<number | null>((ok) => {
+    let id = 0
+    const t = window.setTimeout(() => { if (id) v.cancelVideoFrameCallback?.(id); v.pause(); ok(null) }, 1200)
+    v.onseeked = () => {
+      v.onseeked = null
+      id = v.requestVideoFrameCallback!((_n, m) => { window.clearTimeout(t); v.pause(); ok(Number.isFinite(m.mediaTime) ? m.mediaTime : null) })
+      void v.play().catch(() => null)
+    }
+    v.currentTime = Math.max(0, at)
+  })
+  const find = async (): Promise<number | null> => {
+    if (!(await loaded)) return null
+    const end = Number.isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, seconds) : seconds
+    // Its end, twice (a slow phone may not show it the first time).
+    const last = (await frameAt(end - 0.6)) ?? (await frameAt(end - 1.2))
+    if (last != null) return last
+    const first = await frameAt(0)
+    if (first == null) return null
+    let lo = first, hi = end - 0.6
+    while (hi - lo > 0.75) {
+      const mid = (lo + hi) / 2
+      const got = await frameAt(mid)
+      if (got != null && got >= lo) lo = Math.max(got, mid - 0.1); else hi = mid
+    }
+    return lo
+  }
+  const stop = new Promise<null>((ok) => window.setTimeout(() => ok(null), 20_000))
+  return Promise.race([find(), stop]).finally(() => { try { v.pause() } catch { /* gone */ } v.remove(); URL.revokeObjectURL(url) })
 }
 
 /** On top of the whole page, whatever it sits in (its spacing, its transforms). */
@@ -314,7 +363,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     let input: MediaStream = camera ? s : new MediaStream(s.getAudioTracks())
     let stopFrames: (() => void) | null = null
     const v = live.current
-    const canvas = camera && v ? document.createElement('canvas') : null
+    // THE CAMERA ITSELF on an iPhone, iPad or Safari whose picture is already
+    // upright (Seb, 2026-12-03: B1's picture stopped 5.4 seconds into a 29
+    // second take): Safari can stop recording a drawn copy part way through.
+    const itself = camera && !!v && recordCameraItself(appleRecorder(navigator.userAgent), v.videoWidth, v.videoHeight)
+    const canvas = camera && v && !itself ? document.createElement('canvas') : null
     const g = canvas?.getContext('2d', { alpha: false }) ?? null
     // A STEADY 30 FRAMES A SECOND (Seb, 2026-12-02: videos from iPhone takes
     // came out half as long as their sound, words cut and captions off).
@@ -323,6 +376,9 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     const frames = canvas && g ? (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30) : undefined
     if (camera && v && canvas && g && frames) {
       canvas.width = TAKE_W; canvas.height = TAKE_H
+      // Kept in the page (out of sight): a canvas outside it can stop being recorded.
+      Object.assign(canvas.style, { position: 'fixed', left: '0', bottom: '0', width: '4px', height: '4px', opacity: '0.01', pointerEvents: 'none' })
+      document.body.appendChild(canvas)
       let alive = true
       type FrameVideo = HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }
       const fv = v as FrameVideo
@@ -334,7 +390,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
       }
       draw()
       input = new MediaStream([...frames.getVideoTracks(), ...s.getAudioTracks()])
-      stopFrames = () => { alive = false; frames.getTracks().forEach((t) => t.stop()) }
+      stopFrames = () => { alive = false; frames.getTracks().forEach((t) => t.stop()); canvas.remove() }
     }
     let recorder: MediaRecorder
     try {
@@ -372,9 +428,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         const nameFor = (ext: string) => takeName(p?.title ?? null, at, ext)
         const file = camera ? await videoFile(blob, ms, nameFor) : await audioFile(blob, nameFor)
         const shape = camera ? await videoShape(file) : { width: null, height: null }
+        // Its picture read back to its end, so a take whose picture stops early is said now, not after the edit.
+        const end = camera ? await pictureEnd(file, ms / 1000) : null
         const url = URL.createObjectURL(file)
         urls.current.add(url)
-        setTake({ label, kind: p?.kind ?? null, title: p?.title ?? null, file, url, seconds: ms / 1000, ...shape })
+        setTake({ label, kind: p?.kind ?? null, title: p?.title ?? null, file, url, seconds: ms / 1000, ...shape, pictureEnd: end })
         setPhase('review')
       } catch (e) {
         setErr(e instanceof Error ? e.message : 'The take could not be read back. Record it again.')
@@ -571,22 +629,25 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
 
   // THE TAKE'S REAL SHAPE, as players show it (never the live picture's).
   const wide = !!take && camera && takeSideways(take.width, take.height)
+  const stopsEarly = !!take && camera && pictureStopsEarly(take.pictureEnd ?? null, take.seconds)
+  const unusable = wide || stopsEarly
   const review = take && (phase === 'review') && (
     <div className="rounded-2xl p-3.5 grid gap-2.5" style={{ background: 'rgba(11,18,18,.92)', border: '1px solid rgba(255,255,255,.12)' }}>
       <p className="text-[14px] font-bold">{take.title ?? 'Every part'} · {clockWords(take.seconds)}</p>
       {camera && !wide && cutWords(src?.w ?? null, src?.h ?? null) && <p className="text-[12.5px] rounded-xl px-3 py-2" style={{ background: 'rgba(255,255,255,.08)' }}>{cutWords(src?.w ?? null, src?.h ?? null)}</p>}
       {wide && <p className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(180,83,9,.85)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> This take came out sideways ({take.width} by {take.height}). The Video Builder takes upright video only, so it cannot be used. Hold the phone upright and take it again.</p>}
+      {stopsEarly && <p className="text-[13.5px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(185,28,28,.9)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {pictureStopsWords(take.pictureEnd as number, take.seconds)}</p>}
       {camera
         ? <video src={take.url} controls playsInline className="w-full max-h-[38vh] rounded-xl bg-black" />
         : <audio src={take.url} controls className="w-full" />}
       {take.label ? (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={retake} className="rounded-xl min-h-[50px] text-[16px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={17} /> Take again</button>
-          <button type="button" onClick={keepTake} disabled={wide} className="rounded-xl min-h-[50px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
+          <button type="button" onClick={keepTake} disabled={unusable} className="rounded-xl min-h-[50px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
         </div>
       ) : (
         <>
-          <button type="button" onClick={handAll} disabled={wide} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}>{keep ? <><Download size={18} /> Save to this device</> : <><Send size={18} /> Send to MVP</>}</button>
+          <button type="button" onClick={handAll} disabled={unusable} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}>{keep ? <><Download size={18} /> Save to this device</> : <><Send size={18} /> Send to MVP</>}</button>
           <div className={keep ? 'grid' : 'grid grid-cols-2 gap-2'}>
             <button type="button" onClick={retake} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={16} /> Record again</button>
             {!keep && <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>}
