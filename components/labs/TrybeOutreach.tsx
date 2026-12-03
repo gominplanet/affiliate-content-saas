@@ -42,7 +42,8 @@ import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, ty
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
-import { readInviteDetails, type InviteDetailsRead } from '@/lib/trybe-invite-detail'
+import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
+import { TRYBE_INVITES_INBOX_PATH, readInboxInvites } from '@/lib/trybe-invites-inbox'
 import { acceptInvite } from '@/lib/trybe-invite-accept'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
@@ -213,7 +214,6 @@ interface LiveBrand {
 }
 // v2 (2026-12-03): each invite now carries its profile and invite ids, for Accept.
 const REQUESTS_KEY = 'mvp.trybe.requests.v2'
-const INVITE_DETAILS_KEY = 'mvp.trybe.inviteDetails'
 interface RequestsRead { at: number; complete: boolean; pages: number; flags: Record<string, BrandFlags>; invites: BrandFlags[] }
 const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: string }> = {
   accepted: { label: 'Accepted', color: GREEN, bg: 'rgba(22,163,74,0.12)' },
@@ -1062,57 +1062,60 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setRequestsFailed(null)
       const read: RequestsRead = { at: Date.now(), complete, pages, flags, invites: invites.slice(0, 50) }
       setRequests(read)
-      // The menu badge and the Today list follow (lib/trybe-alerts, Seb 2026-11-30).
-      void reportTrybeInvites(invitesSnapshot(invites), complete)
+      // Invites are not told from this list any more: it did not flag them
+      // (Seb, 2026-12-03). TRYBE's own box tells MVP (loadBoxInvites).
       if (stopped) setRequestsNote(`MVP read ${pages} page${pages === 1 ? '' : 's'} of TRYBE's brands, then stopped (${stopped}). Only brands it saw are tagged.`)
       else try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(read)) } catch { /* this browser only */ }
     } finally { requestsBusy.current = false; setRequestsPage(null) }
   }, [])
-  // BRANDS THAT INVITED YOU, NOW (Seb, 2026-12-03): this page's own read of
-  // TRYBE's list when it has one, else the number MVP kept from the last read.
-  const invitesNow = requests ? requests.invites.length : savedAlerts.invites
+  // BRANDS THAT INVITED YOU, FROM TRYBE'S OWN PENDING REQUESTS BOX (Seb,
+  // 2026-12-03, lib/trybe-invites-inbox): one request, read when Today or
+  // Invites opens, again after five minutes, and on Check again. TRYBE's brand
+  // list did not flag them (129 pages read, none found while TRYBE showed 2).
+  // Each invite carries the brand's own message and the id Accept goes to.
+  const [boxInvites, setBoxInvites] = useState<{ at: number; invites: BrandFlags[]; details: InviteDetailsRead } | null>(null)
+  const [boxFailed, setBoxFailed] = useState<string | null>(null)
+  const [boxBusy, setBoxBusy] = useState(false)
+  const boxBusyRef = useRef(false)
+  const loadBoxInvites = useCallback(async (force = false) => {
+    if (boxBusyRef.current) return
+    if (!force && boxInvites && Date.now() - boxInvites.at < 5 * 60_000) return
+    boxBusyRef.current = true
+    setBoxBusy(true)
+    try {
+      const r = await requestTrybeApi('GET', TRYBE_INVITES_INBOX_PATH)
+      const got = r.ok ? readInboxInvites(r.json) : null
+      // A read that failed, or an answer MVP does not know, is never "no invites".
+      if (!got) { setBoxFailed(r.ok ? 'TRYBE answered in a way MVP does not know.' : (r.error || `TRYBE answered ${r.status ?? 'nothing'}.`)); return }
+      const at = Date.now()
+      const invites: BrandFlags[] = got.invites.map((i) => ({ brandId: i.brandId || i.inviteId, name: i.name, pendingRequest: false, pendingInvite: true, inviteId: i.inviteId }))
+      const byBrand: InviteDetailsRead['byBrand'] = {}
+      for (const i of got.invites) byBrand[i.brandId || i.inviteId] = { message: i.message, sentAt: i.sentAt, pay: i.pay, from: TRYBE_INVITES_INBOX_PATH }
+      setBoxInvites({ at, invites, details: { at, byBrand, tried: [] } })
+      setBoxFailed(null)
+      // The menu badge, the Today list and the phone follow (lib/trybe-alerts).
+      void reportTrybeInvites(invitesSnapshot(invites), true)
+    } finally { boxBusyRef.current = false; setBoxBusy(false) }
+  }, [boxInvites])
+  useEffect(() => { if (canRequests && !preview && (tab === 'home' || tab === 'invites')) void loadBoxInvites() }, [canRequests, preview, tab, loadBoxInvites])
+  const invitesNow = boxInvites ? boxInvites.invites.length : savedAlerts.invites
   // ACCEPT, HERE (SCOUT 1.62.1, lib/trybe-invite-accept): TRYBE's own Accept for
-  // one invite. Once TRYBE says yes, the brand leaves the list, the count and
-  // the menu follow, and This week and Sent see it as a brand that invited you.
+  // one invite. Once TRYBE says yes and the invite leaves its box, the brand
+  // leaves the list, and the count and the menu follow.
   const canAccept = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION)
   const acceptHere = useCallback(async (brandId: string, name: string) => {
-    const f = requests?.invites.find((x) => x.brandId === brandId)
-    const res = await acceptInvite({ brandId, name, profileId: f?.profileId ?? null, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
-    if (res.ok && requests) {
-      const next: RequestsRead = { ...requests, invites: requests.invites.filter((f) => f.brandId !== brandId), flags: requests.flags[brandId] ? { ...requests.flags, [brandId]: { ...requests.flags[brandId], pendingInvite: false } } : requests.flags }
-      setRequests(next)
-      if (next.complete) try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(next)) } catch { /* this browser only */ }
-      void reportTrybeInvites(invitesSnapshot(next.invites), next.complete)
+    const f = boxInvites?.invites.find((x) => x.brandId === brandId)
+    const res = await acceptInvite({ brandId, name, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
+    if (res.ok && boxInvites) {
+      const invites = boxInvites.invites.filter((x) => x.brandId !== brandId)
+      setBoxInvites({ ...boxInvites, invites })
+      void reportTrybeInvites(invitesSnapshot(invites), true)
     }
     return res
-  }, [requests])
-  // Sent reads them; This week also needs them for "accepted brands first"
-  // (review 2026-10-24: opened directly, This week had no order); the home
-  // leads with the brands that invited you (Seb, 2026-11-30, TrybeInvites).
-  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week' || tab === 'home' || tab === 'invites') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
-  // WHAT EACH INVITING BRAND SAID (Seb, 2026-11-30, lib/trybe-invite-detail):
-  // read through SCOUT once the invites are known, kept three hours in this
-  // browser, read again when a new brand invites.
-  const [inviteDetails, setInviteDetails] = useState<InviteDetailsRead | null>(null)
-  const [inviteDetailsBusy, setInviteDetailsBusy] = useState(false)
-  const inviteIds = (requests?.invites || []).map(f => f.brandId).join(',')
-  const readInvites = useCallback(async (force = false) => {
-    const list = requests?.invites || []
-    if (!list.length) return
-    if (!force) {
-      try {
-        const c = JSON.parse(localStorage.getItem(INVITE_DETAILS_KEY) || 'null') as InviteDetailsRead | null
-        if (c && Date.now() - c.at < 3 * 3600_000 && list.slice(0, 10).every(f => c.byBrand[f.brandId])) { setInviteDetails(c); return }
-      } catch { /* read again below */ }
-    }
-    setInviteDetailsBusy(true)
-    try {
-      const d = await readInviteDetails(list, requestTrybeApi)
-      setInviteDetails(d)
-      try { localStorage.setItem(INVITE_DETAILS_KEY, JSON.stringify(d)) } catch { /* this browser only */ }
-    } finally { setInviteDetailsBusy(false) }
-  }, [inviteIds]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (canRequests && !preview && inviteIds) void readInvites() }, [canRequests, preview, inviteIds, readInvites])
+  }, [boxInvites])
+  // Sent reads TRYBE's brand list for where each request stands; This week
+  // also needs it for "accepted brands first" (review 2026-10-24).
+  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
   // REPLY ALERTS (upgrade 4): every fresh read of the inbox is noted on MVP,
   // so the menu count and the Today list show it on other pages.
   const [alertsError, setAlertsError] = useState<string | null>(null)
@@ -2924,7 +2927,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: '#16A34A', color: '#fff' }}><Mail size={20} /></span>
           <span className="flex-1 min-w-[12rem]">
             <span className="block text-[16px] font-extrabold" style={{ color: '#15803D' }}>{invitesNow} brand{invitesNow === 1 ? '' : 's'} invited you on TRYBE</span>
-            <span className="block text-[13px]" style={soft}>{requests?.invites.length ? `${whoWrote(requests.invites.map(f => f.name || 'A brand'))}. ` : ''}A brand that asks first is the warmest lead there is.</span>
+            <span className="block text-[13px]" style={soft}>{boxInvites?.invites.length ? `${whoWrote(boxInvites.invites.map(f => f.name || 'A brand'))}. ` : ''}A brand that asks first is the warmest lead there is.</span>
           </span>
           <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#16A34A', color: '#fff' }}>See invites <ArrowRight size={15} /></span>
         </button>
@@ -2947,12 +2950,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* INVITES, ITS OWN PAGE (Seb, 2026-12-03): every brand that invited you
           on TRYBE, what it pays and said, MVP's read, scripts, and Accept on
-          TRYBE. Read when the page opens, as Today and Sent read it. */}
+          TRYBE. Read from TRYBE's own Pending Requests box when the page opens. */}
       {tab === 'invites' && !preview && (canRequests
-        ? (requests || requestsFailed || requestsPage)
-          ? <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
-              details={inviteDetails} detailsBusy={inviteDetailsBusy} onReadDetails={() => void readInvites(true)} team={isAdmin}
-              onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)}
+        ? (boxInvites || boxFailed || boxBusy)
+          ? <TrybeInvites read={boxInvites ? { at: boxInvites.at, complete: true, pages: 1, invites: boxInvites.invites } : null} failed={boxFailed} reading={boxBusy ? 'one moment' : null} scout={scoutOpens}
+              details={boxInvites?.details ?? null}
+              onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadBoxInvites(true)}
               accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept} />
           : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
         : <div className={card} style={cardStyle}>

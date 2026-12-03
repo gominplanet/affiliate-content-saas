@@ -135,7 +135,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
     )
     if (reading) return (
       <p className="text-[12.5px] mb-4 inline-flex items-center gap-1.5" style={soft}>
-        <Loader2 size={12} className="animate-spin" /> Checking TRYBE for brands that invited you, {reading}. SCOUT reads TRYBE&rsquo;s brand list in a tab behind this one.
+        <Loader2 size={12} className="animate-spin" /> Checking TRYBE for brands that invited you, {reading}. SCOUT reads your TRYBE invites in a tab behind this one.
       </p>
     )
     return null

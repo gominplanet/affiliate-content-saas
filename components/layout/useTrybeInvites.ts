@@ -4,15 +4,16 @@
 // The invites on the TRYBE menu item (lib/trybe-alerts.ts, Seb 2026-11-30:
 // "number 2"). The count is read from MVP every two minutes and on each page
 // change, and follows the TRYBE page straight away through its event. For a
-// creator who uses TRYBE in this browser, the dashboard reads TRYBE's brand
-// list for invites itself at most every three hours while a page is in view,
-// so an invite shows without opening TRYBE. SCOUT reads it from a TRYBE tab
-// behind this one.
+// creator who uses TRYBE in this browser, the dashboard reads TRYBE's own
+// Pending Requests box (lib/trybe-invites-inbox: one request, 2026-12-03; it
+// was every page of TRYBE's brand list, which did not flag invites) at most
+// every half hour while a page is in view, so an invite shows without opening
+// TRYBE. SCOUT reads it from a TRYBE tab behind this one.
 
 import { useEffect, useRef, useState } from 'react'
 import { requestTrybeAccess, requestTrybeApi } from '@/lib/extension-frame'
 import { scoutAtLeast, SCOUT_TRYBE_INBOX_MIN_VERSION } from '@/lib/scout-version'
-import { readInvitePages } from '@/lib/trybe-invites'
+import { TRYBE_INVITES_INBOX_PATH, readInboxInvites } from '@/lib/trybe-invites-inbox'
 import {
   reportTrybeInvites, invitesSnapshot, TRYBE_INVITES_EVENT, TRYBE_INVITES_CHECK_KEY, TRYBE_INVITES_CHECK_MS, TRYBE_INBOX_ON_KEY, type InvitesSnapshot,
 } from '@/lib/trybe-alerts'
@@ -59,10 +60,12 @@ export function useTrybeInvites(enabled: boolean, pathname: string): { invites: 
       try {
         const access = await requestTrybeAccess(false)
         if (access.state !== 'granted' || !scoutAtLeast(access.version ?? null, SCOUT_TRYBE_INBOX_MIN_VERSION)) return
-        const r = await readInvitePages(requestTrybeApi)
-        if (r.pages > 0) await reportTrybeInvites(invitesSnapshot(r.invites), r.complete)
-        // Nothing read (signed out of TRYBE, SCOUT busy): try again in half an hour, not three.
-        else try { localStorage.setItem(TRYBE_INVITES_CHECK_KEY, String(Date.now() - TRYBE_INVITES_CHECK_MS + 30 * 60_000)) } catch { /* this browser only */ }
+        const r = await requestTrybeApi('GET', TRYBE_INVITES_INBOX_PATH)
+        const got = r.ok ? readInboxInvites(r.json) : null
+        // Nothing read (signed out of TRYBE, SCOUT busy, an answer MVP does not
+        // know): nothing reported, so no read is ever taken for "no invites".
+        if (got) await reportTrybeInvites(invitesSnapshot(got.invites), true)
+        else try { localStorage.setItem(TRYBE_INVITES_CHECK_KEY, String(Date.now() - TRYBE_INVITES_CHECK_MS + 10 * 60_000)) } catch { /* this browser only */ }
       } catch { /* SCOUT busy or gone: the next check tries again */ } finally { busy = false }
     }
     const first = setTimeout(() => void tick(), 45_000)

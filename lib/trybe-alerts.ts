@@ -91,10 +91,11 @@ export async function reportTrybeInbox(convos: Array<{ name: string; unread: num
 // The brands that invited the creator, as SCOUT last read TRYBE's brand list
 // (lib/trybe-invites hasPendingInvite), noted on MVP the same way as the
 // inbox, so the menu and the Today list show them on every page. The TRYBE
-// page notes each read; the dashboard reads the list itself at most every
-// three hours for a creator who uses TRYBE in this browser (a whole read is
-// about 80 pages, so less often than the inbox). Every six hours until
-// 2026-12-03 (Seb: "an alert system, just like we do with messages").
+// page notes each read; the dashboard reads them itself at most every half
+// hour for a creator who uses TRYBE in this browser. Since 2026-12-03 (Seb:
+// "an alert system, just like we do with messages") that is one request to
+// TRYBE's own Pending Requests box (lib/trybe-invites-inbox), not every page
+// of TRYBE's brand list, which did not flag invites.
 
 export interface InvitesSnapshot { invites: number; names: string[] }
 /** Fired on window with the snapshot, so the menu follows straight away. */
@@ -102,7 +103,7 @@ export const TRYBE_INVITES_EVENT = 'mvp:trybe-invites'
 /** When this browser last read TRYBE's list for invites. */
 export const TRYBE_INVITES_CHECK_KEY = 'mvp.trybe.invitesCheck'
 /** How often the dashboard reads TRYBE's list for invites, at most. */
-export const TRYBE_INVITES_CHECK_MS = 3 * 3600_000
+export const TRYBE_INVITES_CHECK_MS = 30 * 60_000
 
 /** How many brands invited the creator, and which. Pure. */
 export function invitesSnapshot(invites: Array<{ name: string }>): InvitesSnapshot {

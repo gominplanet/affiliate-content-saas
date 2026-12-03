@@ -75,12 +75,14 @@ async function main() {
   const SH = read('components/layout/DashboardShellV2.tsx')
   check('the TRYBE menu item shows them, for TRYBE MVP Free and TRYBE MVP Plus too', /useTrybeInvites\(trybeAcc === 'full' \|\| trybeAcc === 'free' \|\| trybeAcc === 'paid', pathname\)/.test(SH) && /badge: trybeBadge\(trybeUnread, trybeInvites\.invites, trybeInvites\.due\) \?\?/.test(SH))
   const HK = read('components/layout/useTrybeInvites.ts')
-  check('the dashboard reads TRYBE’s list itself at most every three hours (six until 2026-12-03), never on the TRYBE page, and moving pages never stops it', /TRYBE_INVITES_CHECK_MS/.test(HK) && /export const TRYBE_INVITES_CHECK_MS = 3 \* 3600_000/.test(AL) && /where\.current\.startsWith\('\/trybe'\)/.test(HK) && /\}, \[enabled\]\)/.test(HK) && /readInvitePages\(requestTrybeApi\)/.test(HK))
+  check('the dashboard reads TRYBE’s own box itself at most every half hour (since 2026-12-03), never on the TRYBE page, and moving pages never stops it', /TRYBE_INVITES_CHECK_MS/.test(HK) && /export const TRYBE_INVITES_CHECK_MS = 30 \* 60_000/.test(AL) && /where\.current\.startsWith\('\/trybe'\)/.test(HK) && /\}, \[enabled\]\)/.test(HK) && /requestTrybeApi\('GET', TRYBE_INVITES_INBOX_PATH\)/.test(HK))
   const TD = read('lib/today-list.ts')
   check('the Today list says who invited, when it was checked, and opens the Invites page', /items\.push\(item\('trybe_invites', 'money', n,/.test(TD) && /Checked \$\{checkedAgo\(at, now\.getTime\(\)\)\}/.test(TD) && /'\/trybe\?tab=invites', 'See the invites'/.test(TD))
   const O = read('components/labs/TrybeOutreach.tsx')
-  check('every read of TRYBE’s list on the TRYBE page tells MVP', /void reportTrybeInvites\(invitesSnapshot\(invites\), complete\)/.test(O))
-  check('the TRYBE page reads what each brand said once invites are known, and the team sees where it looked', /readInviteDetails\(list, requestTrybeApi\)/.test(O) && /details=\{inviteDetails\} detailsBusy=\{inviteDetailsBusy\} onReadDetails=\{\(\) => void readInvites\(true\)\} team=\{isAdmin\}/.test(O))
+  check('every read of TRYBE’s box on the TRYBE page tells MVP', /void reportTrybeInvites\(invitesSnapshot\(invites\), true\)/.test(O))
+  // Since 2026-12-03 each brand's words come with the invite in TRYBE's own box
+  // (lib/trybe-invites-inbox), so the page no longer looks for them address by address.
+  check('the TRYBE page shows each brand’s words from TRYBE’s box', /for \(const i of got\.invites\) byBrand\[i\.brandId \|\| i\.inviteId\] = \{ message: i\.message, sentAt: i\.sentAt, pay: i\.pay, from: TRYBE_INVITES_INBOX_PATH \}/.test(O) && !/readInviteDetails\(/.test(O))
   const M = read('supabase/migrations/480_trybe_invite_alerts.sql')
   check('migration 480 is safe to run twice', (M.match(/add column if not exists/g) || []).length === 3 && /Safe to run twice/.test(M))
 
