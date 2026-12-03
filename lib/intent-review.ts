@@ -26,6 +26,7 @@ export const unpackWords = (p: PackedWords | null | undefined): IntentWord[] => 
 export const DEVICE_WORDS: Record<MomentDevice, string> = {
   title: 'Title', label_pair: 'Before and after label', strike: 'Strike', tag: 'List tag', progress: 'Progress mark', counter: 'Counter',
   bubble: 'Question card', stamp: 'Stamp', punch: 'Punch zoom', grade_split: 'Black and white',
+  check: 'Checklist item', lower: 'Lower third', pass: 'Boarding pass', gift: 'Gift tag', confetti: 'Confetti',
 }
 /** Each beat's colour on the beat map (the shape of what is said). */
 export const BEAT_COLOURS: Partial<Record<BeatType, string>> = {

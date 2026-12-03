@@ -16,7 +16,7 @@ import type { FaceSample } from '@/lib/face-map'
 import { packWords, type PackedWords } from '@/lib/intent-review'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { hashText } from '@/lib/studio-rules'
-import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
+import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type KitChecklist, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
 
 export const INTENT_MODEL = 'claude-sonnet-5'
 /** Bumped when the prompt changes, so kept plans are made again. v2
@@ -51,7 +51,7 @@ export interface IntentKept {
   /** The video's words, small, so its card shows the read and the beat map as the member changes things (lib/intent-review). */
   words?: PackedWords
   member?: IntentMember
-  kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null; moves?: KitMoves | null }
+  kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; checklist?: KitChecklist | null; captionsY: number | null; moves?: KitMoves | null }
 }
 
 /** The key a video's intent is kept under: its words, rules and product (not
@@ -68,20 +68,20 @@ export function intensityOf(kept: IntentKept | null | undefined, chosen: unknown
 
 /** A kept plan shown at a level with the member's edits: placed, read with the
  *  sound off, what an edit broke taken out and said. No model call. Pure. */
-export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; intensity: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): IntentKept {
+export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; intensity: Intensity; product?: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): IntentKept {
   if (!kept.plan) return { ...kept, read: [], kit: undefined, intensity: o.intensity }
   const base = { ...kept, intensity: o.intensity }
   // The member's edits are checked like the director's moments (a word the brand bans is not shown, and said).
   const edited = withEdits(kept.plan, kept.member?.edits)
-  const ctx = { words: o.words, cuts: o.cuts, rules: o.rules, recent: o.recent, devices: DRAWN_TODAY }
+  const ctx = { words: o.words, cuts: o.cuts, rules: o.rules, recent: o.recent, devices: DRAWN_TODAY, product: o.product }
   const checked = kept.member?.edits?.length ? keepPassing(edited, ctx) : { plan: edited, dropped: [] as string[] }
   const shown = checked.plan ? atIntensity(checked.plan, o.words, o.intensity) : null
   const dropped = [...kept.dropped.filter((d) => !d.startsWith('Your change: ')), ...checked.dropped.map((d) => `Your change: ${d}`)]
   if (!shown || !shown.moments.length) return { ...base, dropped, read: [], kit: undefined, missed: `nothing the director chose shows at ${INTENSITY_WORDS[o.intensity].name}` }
   const kit = intentToKit(shown, o.words, { seconds: o.seconds, ctaFrom: o.ctaFrom ?? ctaStart(o.words), style: o.style, slots: o.slots, focus: o.focus, faces: o.faces })
   const all = [...dropped, ...kit.notes]
-  if (!kit.titles.length && !kit.progress && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
-  return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, captionsY: kit.captionsY, moves: kit.moves } }
+  if (!kit.titles.length && !kit.progress && !kit.checklist && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
+  return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, checklist: kit.checklist, captionsY: kit.captionsY, moves: kit.moves } }
 }
 
 /** The director, once per video's words: its plan checked, then shown at the
@@ -114,7 +114,7 @@ export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules:
   }
   const plan = readIntent(raw)
   if (!plan) return missed('the director gave no plan MVP could read')
-  const ctx = { words: o.words, cuts: o.cuts, rules: o.rules, recent: o.recent, devices: DRAWN_TODAY }
+  const ctx = { words: o.words, cuts: o.cuts, rules: o.rules, recent: o.recent, devices: DRAWN_TODAY, product: o.product }
   const kept = keepPassing(plan, ctx)
   if (!kept.plan) return { ...missed('nothing the director chose passed the checks'), dropped: kept.dropped }
   return shape({ key, at, plan: kept.plan, read: [], device: kept.plan.structure.device, warnings: kept.issues.filter((x) => x.level === 'warn').map((x) => x.text), dropped: kept.dropped, ...(member ? { member } : {}) })
@@ -132,6 +132,7 @@ export function withIntent(plan: Record<string, unknown> | null, kept: IntentKep
   const mine = kept.kit.titles.filter((t) => t.from < cueAt - 0.4).map((t) => (t.to > cueAt ? { ...t, to: Math.round(cueAt * 100) / 100 } : t))
   const titles = [...(hookAt ? own.filter((t) => t.from > 0.5) : own), ...mine]
   const next: Record<string, unknown> = { ...plan, titles }
+  if (kept.kit.checklist && kept.kit.checklist.from < cueAt - 0.4) next.checklist = { ...kept.kit.checklist, to: Math.min(kept.kit.checklist.to, Math.round(cueAt * 100) / 100) }
   if (kept.kit.progress && kept.kit.progress.from < cueAt - 0.4) next.progress = { ...kept.kit.progress, to: Math.min(kept.kit.progress.to, Math.round(cueAt * 100) / 100), marks: kept.kit.progress.marks.filter((m) => m.at < cueAt) }
   if (kept.kit.captionsY != null && plan.captions && typeof plan.captions === 'object') next.captions = { ...(plan.captions as Record<string, unknown>), y: kept.kit.captionsY }
   return next
@@ -168,6 +169,6 @@ export function movesSaid(asked: KitMoves | null | undefined, back: unknown): st
  *  colour comes back; at most 8, in order, inside the video. Pure. */
 export function stillsAt(kit: NonNullable<IntentKept['kit']>, seconds: number): number[] {
   const r = (x: number) => Math.round(x * 100) / 100
-  const ts = [...kit.titles.map((t) => r(Math.min(t.to - 0.05, t.from + 0.7))), ...(kit.moves?.mono ? [r(kit.moves.mono.until + 0.3)] : [])]
+  const ts = [...kit.titles.filter((t) => t.style !== 'confetti').map((t) => r(Math.min(t.to - 0.05, t.from + 0.7))), ...(kit.checklist ? [r(kit.checklist.items[kit.checklist.items.length - 1].at + 0.7)] : []), ...(kit.moves?.mono ? [r(kit.moves.mono.until + 0.3)] : [])]
   return [...new Set(ts)].filter((t) => t >= 0 && t < seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
 }

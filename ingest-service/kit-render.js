@@ -244,6 +244,13 @@ function cleanKitPlan(raw, seconds) {
     const from = num(pg.from, 0, end, 0), to = num(pg.to, 0, end, end)
     if (to > from) out.progress = { from, to, marks, ...(col(pg.color) ? { color: col(pg.color) } : {}) }
   }
+  // A checklist ticked off as each item is named (editing with intent's structural device for a list said aloud).
+  const cl = p.checklist && typeof p.checklist === 'object' ? p.checklist : null
+  const items = cl && Array.isArray(cl.items) ? cl.items.slice(0, 6).map((m) => (m && str(m.text, 24) ? { text: str(m.text, 24), at: num(m.at, 0, end, 0) } : null)).filter(Boolean) : []
+  if (cl && items.length >= 2) {
+    const from = num(cl.from, 0, end, 0), to = num(cl.to, 0, end, end)
+    if (to > from) out.checklist = { from, to, items, ...(str(cl.title, 24) ? { title: str(cl.title, 24) } : {}), ...(cl.y != null ? { y: num(cl.y, 0.2, 0.8, 0.6) } : {}), ...(col(cl.color) ? { color: col(cl.color) } : {}) }
+  }
   return Object.keys(out).length ? out : null
 }
 

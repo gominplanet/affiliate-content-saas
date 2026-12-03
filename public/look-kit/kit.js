@@ -193,12 +193,74 @@
     },
     /** A name and a line about it, wiping in from the left beside a colour bar (4.3.5). x, y are its top-left corner. */
     lower(o, f, dur) {
-      const ns = 0.075 * W, ss = 0.042 * W
+      // Sized to fit from its left edge to 0.05 of the frame from the right, so a long product name never runs off it.
+      const room = W * (0.95 - (o.x ?? 0.07)) - 0.05 * W
+      const ns = Math.min(0.075 * W, room / (Math.max(4, String(o.text).length) * 0.66)), ss = Math.min(0.042 * W, room / (Math.max(4, String(o.sub || '').length) * 0.55))
       const bar = spring(f, 16, 160), e = interp(f, [dur - 9, dur - 1], [1, 0])
       const p1 = interp(f, [2, 10], [0, 1], E.out(E.cubic)), p2 = interp(f, [7, 15], [0, 1], E.out(E.cubic))
       const name = `<div style="background:rgba(14,14,16,.88);padding:${0.1 * ns}px ${0.3 * ns}px;font:800 ${ns}px Montserrat;color:#fff;text-transform:uppercase;line-height:1.08;white-space:nowrap;clip-path:inset(0 ${100 - 100 * Math.min(p1, e)}% 0 0)">${esc(String(o.text).replace(/\n/g, ' '))}</div>`
       const sub = o.sub ? `<div style="align-self:flex-start;background:#fff;padding:${0.2 * ss}px ${0.45 * ss}px;font:700 ${ss}px 'DM Sans';color:#141414;white-space:nowrap;clip-path:inset(0 ${100 - 100 * Math.min(p2, e)}% 0 0)">${esc(o.sub)}</div>` : ''
       return `<div style="position:absolute;left:${W * (o.x ?? 0.07)}px;top:${H * (o.y ?? 0.6)}px;display:flex;flex-direction:row;gap:${0.018 * W}px"><div style="width:${0.014 * W}px;border-radius:999px;background:${hex(o.color, '#ffd400')};transform-origin:top;transform:scaleY(${bar * e})"></div><div style="display:flex;flex-direction:column;gap:${0.01 * W}px">${name}${sub}</div></div>`
+    },
+    /** A boarding pass that slides up for a place (4.2.12): coloured header, the place big, its fields from sub
+     *  ("FROM:HOME · TO:THE SLOPES"), a barcode stub. DM Sans where the kit names Space Grotesk (on the server). */
+    pass(o, f, dur) {
+      const w = 0.86 * W, h = 0.44 * w, mainW = 0.73 * w
+      const lines = String(o.text).toUpperCase().split('\n').slice(0, 2)
+      const longest = Math.max(3, ...lines.map((l) => l.length))
+      const bs = Math.min((0.42 * h) / lines.length, (0.86 * mainW) / (longest * 0.7))
+      const fields = String(o.sub || '').split('\u00b7').map((x) => x.trim()).filter(Boolean).slice(0, 3).map((x) => { const i = x.indexOf(':'); return i > 0 ? [x.slice(0, i).trim(), x.slice(i + 1).trim()] : ['', x] })
+      const c = hex(o.color, '#1d6fff')
+      const bars = Array.from({ length: 26 }, (_, i) => `<div style="width:${0.003 * w * (1 + Math.floor(rnd(`bar${i}`) * 3.5))}px;height:${0.56 * h}px;background:#141414"></div>`).join(`<div style="width:${0.004 * w}px"></div>`)
+      const plane = `<svg viewBox="0 0 24 24" width="${0.12 * h}" height="${0.12 * h}" style="transform:rotate(90deg)"><path fill="#fff" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>`
+      const card = `<div style="width:${w}px;height:${h}px;border-radius:${0.035 * w}px;overflow:hidden;background:#fbfbf8;display:flex;font-family:'DM Sans';font-weight:700">
+        <div style="width:${mainW}px;display:flex;flex-direction:column">
+          <div style="height:${0.2 * h}px;background:${c};padding:0 ${0.04 * w}px;display:flex;align-items:center;justify-content:space-between;color:#fff;font-size:${0.085 * h}px;letter-spacing:${0.025 * h}px">${esc(o.label || 'BOARDING PASS')}${plane}</div>
+          <div style="flex:1;padding:${0.06 * h}px ${0.04 * w}px ${0.07 * h}px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left">
+            <div>${lines.map((l) => `<div style="font-size:${bs}px;line-height:1;color:#101418;white-space:nowrap;font-weight:800">${esc(l)}</div>`).join('')}</div>
+            <div style="display:flex;gap:${0.05 * w}px">${fields.map(([k, v]) => `<div>${k ? `<div style="font-size:${0.058 * h}px;color:#8a929c;letter-spacing:1px">${esc(k.toUpperCase())}</div>` : ''}<div style="font-size:${0.092 * h}px;color:#101418;white-space:nowrap">${esc(v.toUpperCase())}</div></div>`).join('')}</div>
+          </div></div>
+        <div style="flex:1;border-left:${Math.max(3, 0.006 * w)}px dashed #c3c9d1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${0.05 * h}px"><div style="display:flex">${bars}</div><div style="font-size:${0.07 * h}px;letter-spacing:2px;color:#141414">${esc(o.accent && !/^#/.test(o.accent) ? o.accent : 'ZONE 1')}</div></div></div>`
+      const p = spring(f, 15, 120)
+      return `<div style="position:absolute;left:${W * (o.x ?? 0.5)}px;top:${H * (o.y ?? 0.3)}px;transform:translate(-50%,-50%) translateY(${(1 - p) * 0.4 * H}px) rotate(${(o.rotate ?? -4) + (1 - p) * 14}deg);filter:drop-shadow(0 22px 40px rgba(0,0,0,.45));opacity:${Math.min(1, 2 * p) * fadeOut(f, dur)}">${card}</div>`
+    },
+    /** A kraft gift tag on a twine loop that swings in from above (4.2.19): who it is for, sub under it. x, y are the tag's centre; its twine runs 0.12 of the frame above it. */
+    gifttag(o, f, dur) {
+      const tw = W * (o.size ?? 0.62)
+      const lines = String(o.text).split('\n').slice(0, 2)
+      const longest = Math.max(3, ...lines.map((l) => l.length))
+      const th = tw * (0.42 + 0.16 * Math.max(0, lines.length - 1)) + (o.sub ? 0.1 * tw : 0)
+      const ws = Math.min(0.2 * tw, (0.74 * tw) / (longest * 0.55))
+      const hole = 0.06 * tw
+      const tag = hex(o.color, '#d9b07c'), twine = hex(o.accent, '#d6202f')
+      const lum = (() => { const n = parseInt(tag.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 })()
+      const ink = lum < 0.5 ? '#fff8ec' : '#3a2414'
+      const drop = spring(f, 12, 110)
+      const cx = W * (o.x ?? 0.5), cy = H * (o.y ?? 0.3)
+      const pin = cy - th / 2 - 0.12 * H - (1 - drop) * 0.25 * H
+      const ang = (o.rotate ?? -4) + 16 * Math.exp(-f / 14) * Math.cos(f / 4.2) + 1.5 * Math.sin(f / 22)
+      const L = 0.12 * H + 1.4 * hole
+      const line = (dx) => `<line x1="${tw / 2}" y1="0" x2="${tw / 2 + dx}" y2="${L}" stroke="${twine}" stroke-width="${0.006 * W}" stroke-dasharray="${0.012 * W} ${0.008 * W}" stroke-linecap="round"/><line x1="${tw / 2}" y1="0" x2="${tw / 2 + dx}" y2="${L}" stroke="#fff" stroke-width="${0.006 * W}" stroke-dasharray="${0.008 * W} ${0.012 * W}" stroke-dashoffset="${-0.012 * W}" stroke-linecap="round"/>`
+      const body = `<div style="position:absolute;top:${0.12 * H}px;left:0;width:${tw}px;height:${th}px;box-sizing:border-box;padding-top:${1.6 * hole}px;background:linear-gradient(160deg,${tag},${tag} 60%,rgba(0,0,0,.08));clip-path:polygon(${0.16 * tw}px 0,${tw - 0.16 * tw}px 0,100% ${0.12 * tw}px,100% 100%,0 100%,0 ${0.12 * tw}px);display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div style="position:absolute;top:${0.5 * hole}px;left:${tw / 2 - hole / 2}px;width:${hole}px;height:${hole}px;border-radius:50%;background:#2a1a10;box-shadow:0 0 0 ${0.28 * hole}px ${twine}"></div>
+        ${o.sub ? `<div style="margin-bottom:${0.01 * tw}px;font:800 ${0.058 * tw}px 'DM Sans';letter-spacing:${0.012 * tw}px;text-transform:uppercase;color:${twine}">${esc(o.sub)}</div>` : ''}
+        ${lines.map((l) => `<div style="font-family:'Shrikhand';font-size:${ws}px;line-height:1.02;white-space:nowrap;color:${ink}">${esc(l)}</div>`).join('')}</div>`
+      return `<div style="position:absolute;left:${cx - tw / 2}px;top:${pin}px;width:${tw}px;height:${0.12 * H + th}px;transform-origin:${tw / 2}px 0;transform:rotate(${ang}deg);opacity:${fadeOut(f, dur)}"><svg width="${tw}" height="${L}" style="position:absolute;left:0;top:0;overflow:visible">${line(-0.05 * tw)}${line(0.05 * tw)}</svg>${body}</div>`
+    },
+    /** A small burst of paper bits that falls away on a real payoff (4.3.4). x, y are where it bursts from; the text is not drawn. */
+    confetti(o, f, dur) {
+      const t = f / FPS, g = 1.9 * W
+      const x0 = W * (o.x ?? 0.5), y0 = H * (o.y ?? 0.45)
+      const cols = String(o.color && /,/.test(o.color) ? o.color : '#ffd400,#ff3b77,#3bc9ff,#38d96b,#ffffff').split(',').map((x) => x.trim()).filter((x) => /^#[0-9a-f]{6}$/i.test(x))
+      let bits = ''
+      for (let i = 0; i < 30; i++) {
+        const a = -Math.PI / 2 + (rnd(`ca${i}`) - 0.5) * 1.15 * Math.PI, sp = W * (0.55 + 0.75 * rnd(`cs${i}`))
+        const x = x0 + Math.cos(a) * sp * t, y = y0 + Math.sin(a) * sp * t + 0.5 * g * t * t
+        const r = rnd(`cr${i}`) * 360 + t * (220 + 420 * rnd(`cv${i}`)) * (i % 2 ? 1 : -1)
+        const dot = i % 3 === 0, w = dot ? 0.018 * W : 0.016 * W, h = dot ? 0.018 * W : 0.0304 * W
+        bits += `<div style="position:absolute;left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;border-radius:${dot ? '50%' : '2px'};background:${cols[i % cols.length]};box-shadow:0 2px 4px rgba(0,0,0,.25);transform:rotate(${r}deg) scaleY(${dot ? 1 : Math.cos(9 * t + i)})"></div>`
+      }
+      return `<div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;opacity:${1 - interp(f, [0.6 * dur, dur], [0, 1])}">${bits}</div>`
     },
     /** A tilted colour strip sliding across with a chapter name, its sub after a dot (4.3.6). y is its top edge. */
     chapter(o, f, dur) {
@@ -335,6 +397,29 @@
         ${o.marks.map((m) => `<div style="position:absolute;left:calc(${Math.min(100, (m.at * FPS / dur) * 100)}% - ${1.1 * h}px);top:${-0.6 * h}px;width:${2.2 * h}px;height:${2.2 * h}px;border-radius:50%;box-sizing:border-box;background:${passed(m) ? c : 'rgba(255,255,255,.75)'};border:${0.3 * h}px solid rgba(0,0,0,.35)"></div>`).join('')}
       </div></div>`
   }
+  /** A paper list whose items are ticked off one by one as each is named (4.3.10, the gift list; editing with
+   *  intent's checklist: K54's Shell, Wheels, Handle, Zippers). items: [{ text, at }] with `at` in seconds from
+   *  its start; title the heading (none when empty); x, y its centre. */
+  function CHECKLIST(o, f, dur) {
+    const width = W * (o.r ?? 0.66), lh = 0.088 * W, items = o.items.slice(0, 6), n = items.length
+    const longest = Math.max(4, ...items.map((m) => String(m.text).length))
+    const fs = Math.min(0.055 * W, (0.62 * width) / (longest * 0.6))
+    const c = hex(o.color, '#1f9d55')
+    const card = spring(f, 13, 140)
+    const head = o.title ? 1.25 : 0.35
+    const rows = items.map((m, i) => {
+      const tf = f - m.at * FPS
+      const tick = interp(tf, [0, 7], [0, 1], E.out(E.quad)), strike = interp(tf, [5, 11], [0, 1])
+      return `<div style="position:absolute;top:${lh * (head + i)}px;left:${0.14 * width}px;right:${0.06 * width}px;height:${lh}px;display:flex;align-items:center;gap:${0.3 * lh}px">
+        <div style="position:relative;width:${0.52 * lh}px;height:${0.52 * lh}px;flex:none;box-sizing:border-box;border:${0.004 * W}px solid #3a3a3a;border-radius:${0.08 * lh}px">
+          <svg viewBox="0 0 10 10" width="${0.9 * lh}" height="${0.9 * lh}" style="position:absolute;left:${-0.12 * lh}px;top:${-0.3 * lh}px;overflow:visible"><path d="M1.5 5.2 L4 7.8 L9 1.2" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - tick}"/></svg></div>
+        <div style="position:relative;font:800 ${fs}px 'DM Sans';color:#2a2a2a;white-space:nowrap;text-transform:uppercase">${esc(m.text)}<div style="position:absolute;left:0;top:54%;height:${0.005 * W}px;width:${strike * 100}%;border-radius:2px;background:rgba(40,40,40,.75)"></div></div></div>`
+    }).join('')
+    const height = lh * (n + head + 0.25)
+    return `<div style="position:absolute;left:${W * (o.x ?? 0.5)}px;top:${H * (o.y ?? 0.6)}px;width:${width}px;height:${height}px;transform:translate(-50%,-50%) translateY(${(1 - card) * 0.3 * W}px) rotate(${(o.rotate ?? -3) * card}deg);opacity:${Math.min(1, 1.5 * card) * fadeOut(f, dur)};border-radius:${0.012 * W}px;box-shadow:0 22px 44px rgba(0,0,0,.45);background:#fbf6ea repeating-linear-gradient(180deg,transparent 0,transparent ${0.62 * lh - 2}px,rgba(70,120,200,.25) ${0.62 * lh - 2}px,rgba(70,120,200,.25) ${0.62 * lh}px,transparent ${0.62 * lh}px,transparent ${lh}px)">
+      <div style="position:absolute;top:0;bottom:0;left:${0.08 * width}px;width:2px;background:rgba(220,60,60,.45)"></div>
+      ${o.title ? `<div style="position:absolute;left:${0.14 * width}px;top:${0.12 * lh}px;font-family:'Permanent Marker';font-size:${0.62 * lh}px;color:#c8102e;white-space:nowrap">${esc(o.title)}</div>` : ''}${rows}</div>`
+  }
   /** The label strip (4.4.5) over another brand's logo: a box in frame fractions, no entrance. */
   function LABEL(o) {
     const bw = o.w * W, bh = o.h * H, text = String(o.label).toUpperCase()
@@ -371,7 +456,8 @@
    *      cta?: { variant, text, from, to, color?, y? },
    *      disclaimer?: { text, from, y? },
    *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],
-   *      progress?: { from, to, marks: [{ text, at }], color? } }
+   *      progress?: { from, to, marks: [{ text, at }], color? },
+   *      checklist?: { from, to, title?, items: [{ text, at }], x?, y?, color? } }
    *  Empty ('') when nothing is on screen. Pure. */
   function frame(plan, t, cache) {
     const p = plan || {}
@@ -386,6 +472,7 @@
     if (cta && cta.text && t >= cta.from && t < cta.to) html += CUE({ ...cta, y: cta.y ?? (stacked ? (p.disclaimer && p.disclaimer.text ? 0.815 : 0.835) : 0.79) }, (t - cta.from) * FPS, (cta.to - cta.from) * FPS)
     for (const m of p.masks || []) if (m && t >= m.from && t < m.to) html += LABEL(m)
     if (p.progress && Array.isArray(p.progress.marks) && t >= p.progress.from && t < p.progress.to) html += PROGRESS({ ...p.progress, marks: p.progress.marks.map((m) => ({ ...m, at: m.at - p.progress.from })) }, (t - p.progress.from) * FPS, (p.progress.to - p.progress.from) * FPS)
+    if (p.checklist && Array.isArray(p.checklist.items) && t >= p.checklist.from && t < p.checklist.to) html += CHECKLIST({ ...p.checklist, items: p.checklist.items.map((m) => ({ ...m, at: m.at - p.checklist.from })) }, (t - p.checklist.from) * FPS, (p.checklist.to - p.checklist.from) * FPS)
     const c = p.captions
     if (c && c.style && CAPTION_STYLES.includes(c.style)) {
       const key = `${c.style}|${(c.words || []).length}`
@@ -402,7 +489,7 @@
     return round(html)
   }
 
-  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, LABEL, CAPTION }
+  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
   root.MVPKit = KIT
   if (typeof module === 'object' && module && module.exports) module.exports = KIT
 })(typeof window !== 'undefined' ? window : globalThis)

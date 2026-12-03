@@ -1189,7 +1189,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const shaped = k.plan && faces.length ? shapeKept(k, {
         words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })), cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
         rules: ruleOf, recent, seconds: all.seconds, style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
-        intensity: k.intensity ?? intensityOf(c.info?.intent, cs.kit?.intensity), faces, focus: faceFocus(faces),
+        intensity: k.intensity ?? intensityOf(c.info?.intent, cs.kit?.intensity), faces, focus: faceFocus(faces), product: c.product || brandName || '',
       }) : k
       intents.set(c.id, { ...shaped, ...(placedBy ? { placedBy } : {}) })
     })

@@ -104,7 +104,7 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
       <ul className="space-y-1.5">
         {rows.map((r) => {
           const c = changes.get(r.i) ?? {}
-          const hasWords = r.device !== 'punch' && r.device !== 'grade_split'
+          const hasWords = !['punch', 'grade_split', 'confetti'].includes(r.device)
           return (
             <li key={r.i} className="rounded-lg px-2 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1" style={{ border: '1px solid var(--border)', opacity: r.removed ? 0.55 : r.shows ? 1 : 0.7 }}>
               <span className="tabular-nums w-11 shrink-0" style={soft}>{r.at.toFixed(1)}s</span>
@@ -113,7 +113,7 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
               {hasWords
                 ? <input aria-label={`${r.name} words`} value={r.text} disabled={r.removed} maxLength={60} onChange={(e) => change(r.i, { text: e.target.value })}
                     className="flex-1 min-w-[9rem] rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)', textDecoration: r.removed ? 'line-through' : undefined }} />
-                : <span className="flex-1" style={soft}>{r.device === 'punch' ? `on "${r.text}"` : 'until the turning word'}</span>}
+                : <span className="flex-1" style={soft}>{r.device === 'grade_split' ? 'until the turning word' : `on "${r.text}"`}</span>}
               {hasWords && (r.sub != null || ['counter', 'tag', 'stamp'].includes(r.device) || (r.device === 'strike' && r.pairWith == null)) && (
                 <input aria-label={`${r.name} second line`} value={r.sub ?? ''} disabled={r.removed} maxLength={60} placeholder="Second line" onChange={(e) => change(r.i, { sub: e.target.value })}
                   className="w-36 rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }} />
