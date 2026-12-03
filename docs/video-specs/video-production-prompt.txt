@@ -1,0 +1,375 @@
+HOW OUR BRAND VIDEOS GET MADE, FOR MVP AFFILIATE
+
+You are working in MVP Affiliate (this repo). This is how Seb and Michelle's brand videos are made today, outside MVP. Claude Code, acting as the editor, works in a local folder on Seb's Mac, /Users/sebastiengomezveyron/gominplanet-shorts, using scripts, Remotion and ffmpeg. In November 2026 it worked on ten brands. Several were TRYBE campaigns (Taste Flavor Co., GNGR Labs, Movira), and others came as direct deals (PureWild, Kings Loot, No Crap In It, BRYN, GRILLART, Hydroh, NOBL).
+
+I want MVP to understand this process so members can get the same result inside the app. Treat this as the spec.
+
+The local folder is the working reference:
+- its CLAUDE.md holds every rule with the date and the reason it was added;
+- scripts/ holds the tools;
+- the edit folders are worked examples.
+
+Read from that folder freely, but don't change anything in it.
+
+
+1. WHAT COMES OUT
+
+There are three kinds of video, all vertical.
+
+a) Voiceover B-roll ad. A script is voiced and cut to the creator's own footage, with titles, captions, music, an end cue and fine print. The voice is either the creator's own recording or, if the brief allows AI, their ElevenLabs voice clone. Examples: PureWild P01-P03, Kings Loot K01-K23, Taste T4-T8.
+
+b) Talking head. The creator films takes to camera from a teleprompter. The engine keeps the last good attempt at each sentence and drops false starts. It then adds app screens or B-roll inserts, titles and captions.
+
+c) The creator's own cut, with overlays only. The creator edits the picture and sound themselves, and the engine never re-cuts or trims it. It transcribes the cut, finds the creator's cuts, and adds titles, captions, the CTA, the disclaimer and the end cue, timed to those cuts. Examples: Movira M01, No Crap NC01/05/07/10, the GRILLART turkey baster.
+
+Any of these can come in variants:
+- New hooks for a brand's A/B test, with the body unchanged (Movira hook 2 and hook 3).
+- A sale version and an evergreen version from one recording session. Taste's Black Friday cut is submitted while the sale runs; the standalone cut, with no sale words spoken or on screen, is resubmitted after it ends.
+- Captions on and captions off.
+- Two or three looks of the same cut for the creator to choose from (v1-clean, v2-story, v3-bold).
+- Watermarked preview copies.
+
+Specs:
+- 9:16 frame: 1080x1920 when the brief asks (most TRYBE briefs do), otherwise 2160x3840.
+- 30 fps, H.264 video with AAC audio.
+- Everything that matters (faces, product, titles, captions) stays inside the centred 4:5 area, so the same file can run as a Meta or Instagram ad.
+- Length comes from the brief (Taste 30-59 s, Movira 60-90 s). Our default is under 60 s.
+
+
+2. THE STAGES
+
+Brief > rule sheet > creator profile > angles and scripts > script check > PDFs and teleprompter > voice > timed words > footage intake > shot catalog > music > edit plan > build > stills > render > QA > deliverables > feedback becomes rules.
+
+Each stage has inputs, outputs and a gate. A failed gate stops the line. Nothing is "fixed in the render".
+
+2.1 Brief intake
+
+Read every part of the brief and save the date each part was read:
+- TRYBE's brief text and any linked documents;
+- Notion pages and Discord posts;
+- images (several briefs arrive as screenshots);
+- the brand's notes to creators (Taste's TRYBE note announcing the Black Friday sale);
+- the live product pages.
+
+When the brief and the site disagree, the brief decides what we may say, and the label beats the site for numbers.
+
+A mismatch that changes what the video promises goes to the creator as a question. Never resolve one silently. Some real cases:
+- Movira's brief promised a 60-day money-back guarantee, but the site's policy only gives a replacement pair, not a refund. Seb dropped the guarantee from the video.
+- GRILLART's brief called the product "PrinChef", but the basket itself says GRILLART.
+- Taste's site says "sugar-free" and "all natural", and the brief bans both phrases.
+
+A newer brief can replace an older one (No Crap's Nov 23-29 brief replaced its earlier offer). Keep every version with its date.
+
+2.2 Rule sheet (one per brand, as structured data)
+
+The brief, turned into data that every later stage checks against.
+
+- Names. The exact spelling and capitals on screen: NOBL, BRYN, Movira Bamboo, PureWild, Kings Loot, Taste Flavor Co. (never "Taste Company").
+  - How the voice says a name can differ from how it's written. The voice text says "Brin" and the captions show BRYN; "Noble" shows as NOBL; "Mia" shows as Mya.
+  - The sheet also holds caption replacements, and phrases that must never be split across two caption lines (the product name).
+- Product facts. Only verified facts, each with its source.
+- Say this / never say this.
+  - The approved claim wording.
+  - Word swaps, e.g. "5 to 15 calories per serving", never "all 10 calories or less".
+  - Banned words and topics.
+  - The brand's automatic rejections. Taste's: weight-loss claims, health claims, competitor names, cursing, raw chicken on screen, mirrored footage, duplicates.
+- Supplement and pet claims.
+  - Structure/function wording only: "supports", "helps maintain".
+  - Never treat, cure, prevent or diagnose, and no disease names.
+  - No made-up results.
+  - The disclaimer line goes on screen at the end.
+- Must say and must show, with timing. Examples:
+  - "liver" in the first 3 s (GNGR);
+  - the product on screen and named in the first seconds (Kings Loot: "the first 3 seconds are the ad");
+  - every feature on the brief's list (NOBL's five);
+  - the tear-and-squeeze close-up;
+  - the warm-water soak tip.
+- Offer.
+  - The exact wording, the start and end dates, and where in the video it may be said.
+  - One offer per video.
+  - What never to say: percentages, "limited time", or prices, depending on the brand.
+  - The date it was last checked on the live page.
+  - When a sale ends, its version stops running, so a standalone version has to exist.
+- AI policy: whether AI voices, AI footage and AI music are allowed.
+  - Taste bans all AI, so its videos use only the creators' own voices and footage. The music choice was put to Seb with the risk spelled out.
+  - If a request needs something the brief bans, tell the creator before doing it.
+- Truth policy.
+  - Some brands accept commercial storytelling: the personal story doesn't have to be literal, but product moments must be real.
+  - Others demand true stories only (Hydroh: no invented before-and-after, no pretend purchase).
+- Format.
+  - Size and length.
+  - The caption spec (Movira: Inter Bold, white, centred, on a #5A1F2B box with 40% rounding).
+  - What to deliver (BRYN: captions on, captions off and the raw footage).
+  - Filming rules (natural light, no filters, no other brands visible).
+- Submission.
+  - Where it goes (TRYBE), deadlines, and how many versions per hook.
+  - Whether hook swaps are allowed. Movira asked for them; Taste rejects the same script submitted twice.
+
+2.3 Creator profile
+
+Who's on camera and what's true about them:
+- names and spellings, and voice clone IDs;
+- family and pets. Ellie the cat is 14, a rescue, fussy with every supplement, and she ate the drops without noticing. Walter is our French bulldog; Mya is our daughter.
+- the creator's look preferences and habits to avoid, taken from their feedback.
+
+Only these true facts go into true-story scripts. Never cast a family member as someone else: a shot of the daughter was once cut on "the baby two rows back".
+
+2.4 Angles and scripts
+
+- Start from the brief's angles and hooks. MVP's TRYBE winning hooks can guide the style, but are never copied.
+- Each video gets its own angle, its own words and its own look. Never reword the same story: brands run duplicate checkers.
+- Shape:
+  - a hook in the first 1-3 s;
+  - the product on screen early, when the brief wants it;
+  - a body that proves one angle;
+  - the offer and CTA in the last 10 s;
+  - a closing line that comes back to the hook (P02: "Ellie will always keep her secrets. I'll keep doing my part.").
+  - Never an ending already used in another video.
+- Write for the ear:
+  - short sentences;
+  - numbers spelled as spoken ("thirty-day");
+  - spellings that make the voice say names right.
+  - At about 2.7 words a second, 50 s is roughly 135 words.
+- The rule sheet says where the product comes in. No Crap wants the angle first and the pitch last: no product, brand or bottle until the CTA. Kings Loot wants the bag first.
+- Duets: every line is its own recorded take, written as a complete sentence. Never cut lines out of one long take; Seb said that sounded jumpy and was hard to follow.
+- Output: a script JSON with
+  - id, title, angle, voice;
+  - lines, each with speaker, text, version (both, sale or standalone), on-screen text, on-screen text for the standalone version, and a shot idea;
+  - the CTA and the disclaimer.
+
+2.5 Script check (automatic, before anything is recorded)
+
+A checker per brand runs every rule in the sheet against each version on its own, so the sale and standalone versions are checked separately. It checks:
+- banned words and approved claim wording;
+- required mentions, with their timing estimated from the word count;
+- the offer rules;
+- that flavours come only from the pack on hand;
+- word count against the length range.
+
+A failure means a rewrite. Examples: scripts/taste-scripts.py, scripts/nocrap-scripts.py, scripts/th-scripts.py.
+
+2.6 Documents for the creator
+
+Always PDFs; Seb doesn't open Markdown files. They're made with headless Chrome from Markdown (scripts/doc-pdf.py). The set:
+- Shoot cards: one page per video, with the lines, the shots to film and the must-shows.
+- The script with a claims check: every claim mapped to its line in the brief.
+- A before-posting checklist: check the live offer, turn on TikTok's commercial content toggle.
+- Plain teleprompter text. It starts with the video number and spells brand names the way they're said.
+
+2.7 Voice
+
+- The creator's own recording: read from the teleprompter, line by line, with every sale line followed by its standalone twin. A cuts file lists each line's source seconds at real pauses, and one version's lines are joined from it.
+- A voice clone (only when the brief allows AI): ElevenLabs eleven_v4, one take per script. Every generation costs credits, so no re-rolls without a reason.
+- Level the voice to -19 LUFS.
+
+2.8 Timed words
+
+Every word gets a start and end time: {audio_duration_secs, words: [{text, start, end, speaker?}]}.
+- Generated voices are transcribed with ElevenLabs Scribe.
+- Recordings use local whisper (large-v3-turbo), split at real pauses and transcribed chunk by chunk, because whisper's word times drift by seconds over a long take.
+
+Captions follow what was said, not the script.
+
+Captions must be complete (Seb's rule). Whisper drops short words, and sometimes whole phrases: it missed "on" in "gave up on compression". So:
+1. A dropped-word scan finds speech with no words under it.
+2. A short listen confirms each gap.
+3. The missing words are added before rendering.
+
+Caption replacements:
+- fourteen > 14
+- "eighty-nine dollars" > $89
+- Brin > BRYN
+- "Grill Art" > GRILLART, as one word
+
+Keep-together phrases: the product name is never split across lines.
+
+2.9 Footage intake
+
+- Vertical clips only.
+- Before editing, convert HEVC to H.264 with a keyframe every 10 frames and no B-frames. Remotion mis-seeks HEVC and flashes frames from other shots.
+- Index each file:
+  - frame-accurate scene cuts;
+  - hidden transitions inside a reel (whips, slides);
+  - sudden light changes;
+  - steady and shaky stretches;
+  - the true frame count (some iPhone files report the wrong frame rate).
+- When a brand needs unique footage across videos, take picture hashes at 2 fps. NOBL ran an AI duplicate checker on everything we delivered.
+- Clip sound usually isn't used (people talking, noise). The creator's own cut is the exception.
+
+2.10 Shot catalog
+
+A plain-language description of every scene:
+- in and out seconds;
+- what's visible: the product, whether the label is readable, hands, faces, pets;
+- what the scene is good for;
+- what to avoid. Examples: a flare-up at 5.6-6.0 s, an address on an app screen, another brand's luggage, the daughter in a swimsuit.
+
+Write it by looking at frames, never from file names. The engine looks at the frames again before it uses a shot.
+
+2.11 Music
+
+- One original instrumental per video (vidIQ music generation, about 25 credits a track).
+- Rotate styles so neighbouring videos differ. The old synth beds were rejected as "8-bit".
+- No voices, ever: no lyrics, no talking, no vocal chops.
+  - Put the melody on instruments in the prompt.
+  - Then run whisper over the track. Varied words mean voices, so reject the track.
+- Fit the track to the voice length + 1.25 s. Either time-stretch it slightly, or cut whole bars out of the middle so it still ends on its own ending.
+- Loudnorm it to -20 LUFS, then play it at volume 0.2 under the voice, fading in over 0.3 s and out over 1.4 s.
+- If the brief bans AI, ask the creator before using generated music.
+
+2.12 Edit plan
+
+plan.json holds:
+- the brand and size;
+- the voice file;
+- captions on or off, and caption replacements;
+- music beds;
+- for each script line, its shots: clip, in-point, and optionally speed (above 1), rotate, zoom/focus, or steadyOk (hands moving in front of a still camera).
+
+It also holds the look:
+- font, grade, caption style and colour;
+- titles anchored to a spoken word (style, text, duration, position);
+- accents (circle, spotlight, arrow, confetti);
+- a progress bar;
+- the end cue (pill, ring, chevrons or arrow, with the CTA words);
+- fine print from a given word to the end.
+
+The look kit is src/broll/kit.tsx, and the names it accepts are in scripts/kit-names.mjs.
+
+Picking shots. These are the rules that cost us revisions:
+- The shot must show what the line says.
+  - When a flavour is named, that bottle is on screen.
+  - A flavour we have no bottle for goes on a text panel or over food, never over another flavour's bottle.
+- Each scene once per video, and no callback to the opening shot.
+- No jump cuts: two pieces of the same take sit next to each other only if the second continues the first.
+- Titles never cover a face, the product label at the start, or packaging.
+- Never blur the brand's own packaging, even when its label says something we couldn't say ourselves.
+- Rotate the look: neighbouring videos never share a font, title style or frame.
+  - New styles go into a labelled preview reel for the creator's approval before they join the kit.
+- One or two hero titles for the punchiest moment, and plain label titles for facts.
+  - Typed titles need time to finish (1.1 frames a letter).
+- No speaker name tags, and no caption colours by gender.
+
+2.13 Build (validation)
+
+The build turns the plan plus the words into edit.json, the timeline the renderer plays. It refuses to build when:
+- a shot starts less than 0.4 s before a scene cut or less than 1.5 frames after one;
+- a shot runs past the next cut, is shorter than 0.9 s, or sits on a shaky stretch;
+- two pieces of one take make a jump cut;
+- a title or caption falls outside the 4:5 area;
+- a brand rule is broken. Examples: the product appearing before 18 s for NOBL, sale words where they aren't allowed, a checked-bag line without a checked-bag shot, footage already used in another video when uniqueness is on, an unknown look-kit name.
+
+It warns about a light change just after an in-point, and about too many titles.
+
+Inserts less than 0.6 s apart are joined, so no sliver of the shot underneath flashes between them.
+
+2.14 Stills, then render
+
+- Before the full render, make a contact sheet of stills at every title, accent and shot. Check faces, labels, overlaps, addresses, licence plates and stray logos.
+- Render with Remotion (the BrollEdit composition, with edit.json as its props).
+- Link only the files the edit uses into the render bundle. Copying the whole asset folder once filled the disk with 464 GB of leftover temp copies.
+
+2.15 QA after the render (all of it must pass)
+
+- Flash scan: a frame-by-frame check at every shot boundary for frames from the wrong scene.
+- 4:5 crop sheet: the render cropped to the centred 4:5 area at every title, accent and end cue.
+- Loudness: about -19 LUFS integrated, true peak under -2 dBTP.
+- Length within the brief's range.
+- Talking heads: re-transcribe the finished sound, and list script words that weren't heard and words heard twice (a restart left in).
+- Offer and names re-read against the rule sheet, on screen and in the captions.
+
+Report what was checked and what it found, not what was intended.
+
+2.16 Deliverables
+
+- File names: <code>-<slug>[-version].mp4, for example P02-she-keeps-her-secrets.mp4, T4-not-a-tv-black-friday.mp4, M01-v1-clean-hook2.mp4.
+- A captions-off copy and the raw footage, when the brief asks.
+- The PDF.
+- A watermarked preview copy when the video goes outside before approval.
+
+The creator picks between versions, and the others stay as alternatives. Then it goes to TRYBE; MVP already does that step (lib/trybe-submit.ts).
+
+A fixed video goes up as a revision of its own submission, never as a new upload.
+
+2.17 Feedback becomes rules
+
+Every correction from the creator or the brand becomes a written rule, with the date, the reason and the video that caused it. It's stored for that brand or for everyone, and checked automatically next time where it can be.
+
+The rules for everyone so far:
+- No voices in music beds.
+- Never blur the brand's own packaging.
+- A flavour name needs that bottle on screen.
+- No title over the product in the opening shot.
+- Fonts must read at a glance.
+- Nothing that looks cut off at the frame edges.
+- Tease before the reveal.
+- In talking heads, no chopping. Cut only to swap in a better take, or to shorten a dead pause of 0.7 s or more to about 0.3 s.
+- Endings breathe: hold the last shot 0.5 s after the last word.
+- No freeze-frames with a white flash.
+- Every shot really shows its line.
+- Own footage first: AI clips are rare, and only ones that look plainly real.
+- Any price claim matches every product shown next to it, on the live page, in every colour. Kings Loot's "gifts under $89" video could only show the $45 Tracker Card: the wallet starts at $96.
+- Duet lines are separate takes.
+- Captions are complete.
+
+
+3. WHO DECIDES WHAT
+
+The engine decides alone:
+- shot picks and timing;
+- the look mix within the kit;
+- levels and file names;
+- fixing anything QA finds.
+
+Ask the creator about:
+- conflicts between the brief and the site;
+- anything a brief bans (an AI voice, AI music);
+- true-story facts;
+- spending credits beyond the plan (a re-roll, or a track the music filter withheld);
+- which version to submit.
+
+Never submit, post or message a brand without the creator's yes.
+
+
+4. TOOLS TODAY
+
+- Remotion 4.0 (React) renders. Titles, captions and effects are drawn in Remotion, because Remotion's bundled ffmpeg has no overlay, text or setpts filters.
+- ffmpeg handles conversion, levels and music fitting.
+- ElevenLabs: eleven_v4 voice clones, and Scribe for transcription.
+- whisper.cpp (large-v3-turbo) runs locally.
+- vidIQ generates the music.
+- Headless Chrome prints the PDFs.
+- Node and Python scripts tie it together.
+
+A render takes minutes per video and needs ffmpeg and a real disk. In MVP it belongs on a render worker (like ingest-service, or Remotion Lambda), not on Vercel.
+
+
+5. WHERE TO LOOK IN THE REFERENCE FOLDER (/Users/sebastiengomezveyron/gominplanet-shorts)
+
+- CLAUDE.md: every rule, brand by brand, with dates. The sections are Look kit, TASTE, MOVIRA, PUREWILD, KINGS LOOT, NO CRAP, Talking-head and B-roll.
+- Building and checking:
+  - scripts/broll-build.mjs: plan to edit, with all the build checks;
+  - scripts/th-render.mjs: render plus flash scan;
+  - scripts/broll-flashscan.mjs and scripts/crop45-sheet.mjs: the post-render checks.
+- Footage and sound:
+  - scripts/broll-index.mjs: the footage index;
+  - scripts/th-dropscan.py: the dropped-word scan;
+  - scripts/music-shorten.py: shortening a track to its own ending;
+  - scripts/broll-level.mjs: voice levelling.
+- Scripts: scripts/taste-scripts.py is a full script checker with sale and standalone versions.
+- The look kit: src/broll/kit.tsx.
+- Worked examples:
+  - purewild/ has brief.txt, catalog.json and edits/2026-11-25-p02-she-keeps-her-secrets/ (plan.json, words.json, edit.json), plus the P02 PDF;
+  - taste/ has scripts-t4-t8.json and vo-cuts.json;
+  - movira/ has the creator's own cut and its new hooks.
+
+
+6. WHAT I WANT BACK
+
+Read this and the folder, and compare it with what MVP already does: TRYBE brand pages and briefs, video ideas in lib/trybe-playbook.ts, Scriptwriter, Clip Factory, Shorts Studio's Cloudinary render, and Send to TRYBE. Then reply with:
+1. what MVP already covers, stage by stage;
+2. what's missing;
+3. a phased plan. Start with what can run inside the app (brief > rule sheet > scripts > script check > PDFs and teleprompter), and leave the render worker for later;
+4. the tables it would need. Describe them for now; paste the SQL when we get there.
+
+Don't build anything yet.

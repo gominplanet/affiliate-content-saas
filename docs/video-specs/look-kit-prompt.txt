@@ -1,0 +1,1586 @@
+THE LOOK KIT: EVERY FLOURISH ON OUR
+VIDEOS, FOR MVP AFFILIATE
+You are working in MVP Affiliate (this repo). This file adds to video-production-prompt.txt, the general spec of
+how Seb and Michelle's brand videos are made. Read that one first. It covers the stages from brief to delivery.
+This one covers a single stage in depth: the flourishes laid over the footage. That means titles, captions,
+accents, end cues, fine print, progress bars, stickers, colour grades, shot moves, label strips and fonts. It says
+what each piece looks like and how it moves, which settings it takes, how a video's mix is chosen, where each
+piece may sit, and what has gone wrong before.
+The goal: MVP can give members the same finished look automatically, with the same safety checks, and let
+them pick or tweak it.
+The reference is the local folder /Users/sebastiengomezveyron/gominplanet-shorts (read freely, change nothing):
+
+   src/broll/kit.tsx: every look-kit component (fonts, title styles, accents, caption styles, grades, frames,
+   progress bar, holiday and motion pieces).
+   src/broll/BrollEdit.tsx: the Remotion composition that plays an edit: shots, moves, masks, captions, end cue,
+   fine print, stickers.
+   scripts/kit-names.mjs: the names a plan may use (the builds refuse unknown ones).
+   scripts/broll-build.mjs: plan.json + words.json -> edit.json, with the layout and timing checks.
+   scripts/th-render.mjs: stills sheets and renders; scripts/broll-flashscan.mjs and scripts/crop45-sheet.mjs: the
+   QA checks.
+   kit/look-kit-preview.mp4, kit/motion-kit-preview.mp4, kit/holiday-kit-preview.mp4 (and the -small/-phone
+   copies): labelled reels showing every piece in motion. Watch these before building anything: they are the
+   visual spec.
+   kit/stills/: still frames from the reels.
+   Worked example (2026-12-01): svahausa/edits/genplans-sv01-sv05.py and its five edit folders; the renders
+   are renders/SVAHA/SV01-SV05.
+
+
+1. WHAT THE FLOURISHES ARE FOR
+Every piece has a job. If it doesn't do one of these, leave it out.
+
+   Stop the scroll in the first 3 seconds. On Svaha's live ads, about 30% of viewers made it past second 3, and
+   the best kept 36-41%. Every video opens with a hook title on screen from frame 3 (at 0.1 s), and that title is a
+   different line from the spoken hook or a sharper cut of it.
+   Give the eye something new every 2-3 seconds: a title, a punch zoom, a stamp, a progress tick, a new shot.
+   Name things: the product and brand in words on screen, the print or feature at the moment it's shown
+   ("PRAYING MANTISES" over the close-up).
+   Make the claims readable: facts as plain label titles ("NO TAG", "3/4 CIRCLE SKIRT", "XS-5XL").
+   Point to the action at the end: the end cue (CTA) under the last line, with short words ("SHOP THE MANTIS
+   DRESS").
+   Keep the ad legal: fine print (FDA line, return terms, "Tracker not included."), and label strips over other
+   brands' logos.
+They never cover a face, the product's label in the opening shot, the brand's packaging, or an object the person
+is holding up.
+
+
+2. THE FRAME AND THE GRID
+   The frame is 9:16, 1080x1920 (or 2160x3840 for 4K; every size in the kit is a fraction of the frame width, so it
+   scales).
+   The safe area is the centred 4:5 box, 1080x1350 px: y from 0.148 to 0.852 of the height. Everything that
+   matters stays inside it, so the same file can run as a Meta or Instagram 4:5 ad. The build refuses captions,
+   titles and stickers that reach outside it.
+   Positions are fractions of the frame: x 0-1 across, y 0-1 down, and a title's (x, y) is its centre.
+   The build counts a title as 0.2 of the width tall on each side of its centre, so a title's centre may sit no higher
+   than y 0.265.
+   Where each layer lives by default:
+   word-by-word captions (pop, wordbox, fill, bold): y 0.70; sentence captions (sentence, boxed, karaoke,
+   minimal, brandbox): y 0.79. A plan can set captionY. Use 0.78-0.79 when a hook title sits low, or when the
+   captions would land on product text.
+   end cue: the pill sits at y 0.79. Stacked cues (arrow, chevrons, ring) put their label near 0.69 and anchor by
+   their bottom edge at about 0.815-0.835. While the cue shows, the captions move up to the cue's capY: 0.68
+   for a pill, 0.6 for a stacked cue.
+   fine print: from a chosen word to the end. Its top edge sits at y and it's about 0.023 tall. Use 0.822 under a
+   pill and 0.826 under a stacked cue (0.85 falls outside 4:5).
+   progress bar: a thin bar along the top of the 4:5 box (about y 0.16), so no timer, stamp or title up there while
+   it shows.
+   lower third (name + line): x 0.07, y 0.165-0.5.
+   stickers (transparent PNGs): upper part of the 4:5 box, y 0.28-0.36.
+   Faces decide the rest. Measure where heads are in each shot from stills, then choose:
+   a title over the body or skirt (y 0.55-0.66) when the face is high;
+   over a wall or sky to the side (x 0.17-0.3 or 0.66-0.7) when the person is centred;
+   over a close-up of the product or print when there's no face.
+   In selfie takes, y 0.22-0.28 usually clears the face; check the stills.
+
+
+3. TIMING: EVERYTHING HANGS ON A SPOKEN WORD
+   The voice is transcribed to word times (ElevenLabs Scribe for voiceovers, local whisper.cpp for long takes).
+   Before anything is placed, the words are given the script's spelling:
+   numbers said as words become one caption word ("one hundred percent" -> 100%, "extra small to five X L"
+   -> XS to 5XL, "a thousand dollars" -> $1,000);
+   names get their brand spelling (captionReplace {"Brin": "BRYN"}, {"Mia": "Mya"});
+   a product name stays in one caption (captionKeep ["Mantis Twirl Dress"]).
+   A title, accent, stamp or end cue starts on a word: {"word": "mantises"}. For a later repeat of the word, add
+   "after": seconds (the first match after that time). Or give "at": seconds. Then "dur": seconds on screen.
+   A word that comes up earlier fires too early: "Three" in a hook sets off a later "three" title. Check where every
+   overlay lands in the built edit.json, and use "after" when it's wrong.
+   Each line's shots run from its first spoken word to the next line's first word, cut 2 frames early. The shots split
+   that time by "share".
+   A clip that's too short is slowed, down to 0.8x, and then time moves to the other shots in the line.
+   "speed" above 1 speeds a shot up (a 5 s action played in 2.8 s, a vacuum seal sped up but never cut).
+   Rhythm rules the build enforces:
+   no shot under 0.9 s (warning under 1.2 s);
+   no jump cut: two stretches of one take back to back, less than 2.5 s apart with no camera move between
+   them, are refused. Further apart, it's a warning to check that the framing changes.
+   "cont" carries the previous shot's take on seamlessly. It only works as a line's first shot.
+   The typed styles (typewriter, tape) put in a letter every 1.1 frames, so give them time to finish before the next
+   cut.
+
+
+4. EVERY PIECE, EXACTLY (THE CATALOG)
+This section was read out of the code on 2026-12-01 and quotes its numbers. Rebuild from it, and check
+yourself against the preview reels.
+
+Where to start:
+   In a rush? Rebuild the titles (4.2), the caption styles (4.6), the end cue (4.7), the fine print and progress bar
+   (4.8), the grades (4.5) and the label strip (4.4.5) first.
+   Everything else comes after.
+
+Never to be used, documented only so you recognise them:
+
+   the hand-drawn circle accent (banned 2026-12-01);
+   look.window, the framed 4:5 window (disliked);
+   freezeAt, the freeze with a white flash (disliked);
+   speaker name tags and caption colour by speaker (turned down 2026-11-24).
+
+Mismatches found while cataloguing:
+
+   kit-names.mjs checks fonts, title styles, frames, devices, accents, entrances, route icons, caption styles and
+   grades.
+   It doesn't check end-cue variants, the timer styles, the headline "board" style, fit modes, the before/after
+   grades or the masks.
+   MVP's name lists should cover all of them.
+
+Source of truth (read 2026-12-01): src/broll/kit.tsx (fonts, kit titles, frames, accents, progress bar, three
+caption styles, speaker tag), src/broll/BrollEdit.tsx (the composition: shots, grades, captions, end cue and
+every other overlay), scripts/kit-names.mjs (the official name lists) and scripts/broll-build.mjs (plan →
+ edit.json : defaults, caption grouping, 4:5 checks). Every number below is quoted from that code. Where the
+build and the component disagree on a default, both are given: the build's value is what a real plan gets.
+4.0 Conventions and shared primitives
+4.0.1 Coordinates and units
+   The composition is 1080 x 1920 at 30 fps ( brollDefaults ). The 4K render uses Remotion --scale 2 ,
+   which scales the whole page uniformly, so every value here is in the 1080-wide coordinate system.
+   W = 1080 (frame width), H = 1920 (frame height). "0.074W" means 0.074 x 1080 = 79.9 px. Fixed px values
+   (shadows like 0 10px 22px , blur(22px) , a 6 px float) are also in 1080-frame px and scale with the render.
+    x , y in plans are fractions of W and H. Unless a section says otherwise, (x, y) is the centre of the element
+   ( translate(-50%, -50%) ).
+    f = frames since the component's own start (each overlay sits in a Remotion <Sequence from=…
+   durationInFrames=…> , so f restarts at 0). dur = the overlay's length in frames. Plans give seconds; the
+   build converts with F(s) = round(s * fps) .
+   "round()" is applied only where the code rounds; most kit.tsx sizes are unrounded floats.
+
+4.0.2 The 4:5 safe area Everything important must survive a centred 4:5 crop (Meta/Instagram). At 1080x1920
+the 4:5 area is 1080x1350: safeTop = (H − 1.25W)/2 = 285 px (0.1484H), safeBottom = 1635 px (0.8516H).
+Several components compute safeTop = (height − width*1.25)/2 themselves (PIP bubble, progress bar,
+REC). The build's checks are in §9.
+
+4.0.3 spring() (Remotion 4.0.539), exactly spring({frame, fps, config: {damping, stiffness, mass}})
+animates 0 → 1. Defaults: damping 10, mass 1, stiffness 100, no overshoot clamping. Frame is clamped to ≥ 0,
+so the value is 0 at and before its start frame. With x0 = 1 (distance to target), v0 = 0, t = frame/fps seconds:
+
+   ζ = damping / (2·√(stiffness·mass)), ω0 = √(stiffness/mass), ω1 = ω0·√(1 − ζ²).
+   ζ < 1 (under-damped): value = 1 − e^(−ζω0t)·( cos(ω1t) + (ζω0/ω1)·sin(ω1t) ).
+   ζ ≥ 1: Remotion uses the *critically damped* formula regardless of how large ζ is: value = 1 − e^(−ω0t)·(1 +
+   ω0t). So damping: 200, stiffness: 110 (Reveal) behaves as critically damped with ω0 = √110 ≈ 10.49
+   rad/s; the 200 only selects the branch.
+   It is stepped frame by frame with the exact solution, so the closed form above at t = frame/fps reproduces it.
+   Where this doc says "spring(f − 6, 11, 200)" it means spring({frame: f − 6, fps: 30, config:
+   {damping: 11, stiffness: 200}}) , mass 1 unless a third number is given as mass .
+
+4.0.4 interpolate() and easing
+
+    interpolate(f, [a, b, …], [v0, v1, …], {clamp}) : piecewise linear; with an easing , the easing is
+   applied to each segment's 0..1 progress separately. kit.tsx's C = clamp both ends. Some BrollEdit calls
+   clamp only the right end ( extrapolateRight: 'clamp' ); in practice f ≥ 0 so it doesn't matter.
+   Remotion easings: Easing.quad(t) = t² , Easing.cubic(t) = t³ ; Easing.in(g) = g ; Easing.out(g)
+   (t) = 1 − g(1 − t) ; Easing.inOut(g)(t) = t < 0.5 ? g(2t)/2 : 1 − g(2(1 − t))/2 .
+
+4.0.5 Helpers used everywhere in kit.tsx
+    fadeOut(f, dur, n = 8) = interpolate(f, [dur − n, dur], [1, 0], clamp): a linear fade over the last n frames
+   (default 8).
+    linesOf(s) splits the title text on \n . longest(lines) = max(3, longest line's character count).
+    shadow(size) = 0 0.05·size px 0.18·size px rgba(0,0,0,0.5) .
+
+    random(seed) is Remotion's deterministic PRNG returning [0, 1) for a string seed. Seeds are quoted per
+   component (e.g. sx${f} changes every frame, bar${i} is fixed per bar). Any stable hash-to-[0,1) works for
+    a rebuild; exact values only matter for pixel-identical output.
+    Text outline technique: -webkit-text-stroke: N px color with paint-order: stroke fill . The stroke
+    is centred on the glyph outline and the fill is painted over it, so the visible outline is N/2 px outside the letter.
+    Rebuild as an outside stroke of half the quoted width.
+     At wrapper (all kit titles except cutout, gifttag, ribbon): absolutely positioned at left = W·(x ?? 0.5) + dx, top
+    = H·(y ?? 0.33) + dy; transform: translate(-50%, -50%) rotate(r deg) scale(s) ; flex column, items
+    centred, text centred; plus the style's opacity. Note the build always sets x (default 0.5) and y (default 0.3), so
+    the 0.33 fallback is not seen through broll-build.
+    Font weights: the root sets font-synthesis: none , so asking for a weight that wasn't loaded never fakes
+    bold; the browser uses the nearest loaded weight. E.g. weight 800 on Anton (400 only) renders Anton 400;
+    weight 600 (fine print) on DM Sans (700/800 loaded) renders 700; styles that set no weight (slam, marker,
+    reveal, neon, echo, sticker, burst, ink) render Montserrat at 700 when the kit font is Montserrat.
+
+4.0.6 Layer order (bottom to top) in BrollEdit
+ 1. Background #000 .
+ 2. ( look.window only) blurred copy of the shot layer.
+ 3. Shot layer: all shots, inside one container carrying the global grade's CSS filter, the punch zoom, and
+    (window only) the window clip. Each shot sits in its own container with its per-shot / before-after filter, then
+    its entrance, then the shot component; a per-shot tint follows it.
+ 4. Window border (window only).
+ 5. Global grade tint (soft-light).
+ 6. Vignette.
+ 7. Grain.
+ 8. REC overlay.
+ 9. Headline.
+10. Stamps.
+11. Disclaimer (fine print).
+12. Feature chips.
+13. Timer (stopwatch).
+14. Titles (kit styles or the plain pop title).
+15. End cue (CTA).
+16. Accents.
+17. Progress bar.
+18. Captions.
+19. Speaker tags.
+20. Stickers.
+
+(Then audio: ambience beds and the voice.)
+
+Consequence: the grade, tint, vignette and grain affect only the footage; all text and graphics sit above them,
+ungraded.
+4.1 Fonts and type kits
+4.1.1 Font faces ( FONTS ) All Google Fonts, style normal, subset latin. w = the average width of a capital letter
+in em, used to size titles without measuring text.
+
+ FACE KEY                 GOOGLE FAMILY                             WEIGHTS LOADED                      W
+
+ montserrat               Montserrat                                700, 800                            0.76
+
+ anton                    Anton                                     400                                 0.5
+
+ bebas                    Bebas Neue                                400                                 0.42
+
+ archivo                  Archivo Black                             400                                 0.84
+
+ bricolage                Bricolage Grotesque                       800                                 0.68
+
+ fraunces                 Fraunces                                  800                                 0.76
+
+ serif                    DM Serif Display                          400                                 0.66
+
+ marker                   Permanent Marker                          400                                 0.74
+
+ mono                     Space Mono                                700                                 0.62
+
+ bungee                   Bungee                                    400                                 0.86
+
+ shrikhand                Shrikhand                                 400                                 0.84
+
+ neon                     Tilt Neon                                 400                                 0.66
+
+ stencil                  Black Ops One                             400                                 0.76
+
+ dmsans                   DM Sans                                   700, 800                            0.7
+
+ grotesk                  Space Grotesk                             700                                 0.7
+
+ unbounded                Unbounded                                 800                                 1.02
+
+ lilita                   Lilita One                                400                                 0.6
+
+ bangers                  Bangers                                   400                                 0.56
+
+ syne                     Syne                                      800                                 0.9
+
+ inter                    Inter                                     700, 800                            0.72
+
+BrollEdit.tsx also loads Montserrat 700/800 (its own default, effectively unused once the kit context is set) and
+Caveat 700 (only for the snapshot label).
+4.1.2 Type kits ( look.font → KITS ) A kit is a display face (titles, pop/bold/wordbox/fill captions, headline,
+stamps, end-cue label, lower-third name, chapter strip, callout label, route stop names) and a body face
+(sentence/karaoke/boxed/minimal/brandbox captions, fine print, feature chips, REC, stopwatch, progress label,
+lower-third sub-line, callout sub, route header, gift-list items, gifttag/ribbon/cutout sub-lines, speaker tag).
+kitOf(name) returns {display, body, w: display's w, bw: body's w} ; an unknown or missing name falls
+back to montserrat.
+ LOOK.FONT                        DISPLAY FACE                       BODY FACE                         DISPLAY W
+
+ montserrat (default)             Montserrat                         Montserrat                        0.76
+
+ anton                            Anton                              DM Sans                           0.5
+
+ bebas                            Bebas Neue                         DM Sans                           0.42
+
+ archivo                          Archivo Black                      DM Sans                           0.84
+
+ bricolage                        Bricolage Grotesque                Bricolage Grotesque               0.68
+
+ fraunces                         Fraunces                           DM Sans                           0.76
+
+ serif                            DM Serif Display                   DM Sans                           0.66
+
+ marker                           Permanent Marker                   DM Sans                           0.74
+
+ bungee                           Bungee                             Space Grotesk                     0.86
+
+ shrikhand                        Shrikhand                          DM Sans                           0.84
+
+ unbounded                        Unbounded                          Space Grotesk                     1.02
+
+ grotesk                          Space Grotesk                      Space Grotesk                     0.7
+
+ lilita                           Lilita One                         DM Sans                           0.6
+
+ bangers                          Bangers                            DM Sans                           0.56
+
+ syne                             Syne                               DM Sans                           0.9
+
+ inter                            Inter                              Inter                             0.72
+
+4.1.3 How a title picks its font (two different rules)
+    Kit title styles ( style set) use fontFor(t.font, styleDefault, kit) : t.font === 'kit' → the kit's
+    display face with the kit's w; otherwise a face key from §1.1 (so mono , neon , stencil , dmsans work here
+    too); unknown → the style's default face. Each style's default face is listed in §2.
+    Plain pop title (no style ) uses kitOf(t.font) : a kit name from §1.2, unknown → montserrat.
+    Gotcha: checkKit validates t.font against the 16 kit names, so it warns on the four face-only keys even
+    though kit styles accept them.
+
+4.2 Titles ( look.titles[] )
+4.2.1 Plan parameters and build defaults {text, word | at, after, dur, x, y, rotate, size, style,
+color, accent, font, sub, label, overlay} .
+
+    Timing: at seconds, or word (the first spoken word at or after after seconds, default 0, matched case-
+    and punctuation-insensitively). dur default 2.2 s, cut at the video's end.
+    Position: x default 0.5, y default 0.3 (build). The build warns past two titles per video.
+     rotate : passed only if set, or if there is no style; plain titles default to −3° for even indices, +3° for odd (i
+    % 2 ? 3 : −3). Kit styles use their own default rotation when it's absent.
+    size , color , accent , font , sub , label are passed through. Their meaning differs per style (see each
+   style; e.g. size is a font size for most, the stamp width for ink, the burst radius for burst, the tag width for
+   gifttag).
+   An unknown style renders nothing (KitTitle returns null); checkKit only warns.
+   Text is \n -split into lines by slam, highlight, marker, typewriter, reveal, neon, pass, sticker, burst, cutout,
+   gifttag and ribbon. Echo, tape, ink, strike, bubble, counter and the plain pop title treat it as one block (a \n
+   collapses to a space or, in counter, a static character).
+
+4.2.2 Plain pop title (no style ) — the original title For: the default punchy title, optionally with a PNG overlay.
+   Look: kit display face (or kitOf(t.font) ), weight 800, lineHeight 1.05, uppercase, nowrap . Light text:
+    #fff with stroke round(0.14·size) px #000 and text-shadow 0 round(0.06·size) round(0.2·size)
+   rgba(0,0,0,0.5) . Dark text ( overlay.dark ): #141414 , no stroke, no shadow. Whole box: filter: drop-
+   shadow(0 10px 18px rgba(0,0,0,0.4)) .
+   Size: t.size ? round(W·size) : round(min(W·(behind ? 0.085 : 0.1), room / (chars·0.6·kitW/0.76))), where
+   chars = max(4, text length) and room = behind 0.41W (0.82W·0.5), side 0.56W, otherwise 0.66W.
+   Motion: scale = spring(f, damping 10, stiffness 170, mass 0.7) from 0 (overshoots); opacity = fadeOut(f, dur,
+   8). Transform translate(-50%,-50%) scale(pop) rotate(rotate ?? −3 deg) .
+   Overlays ( overlay : an id in broll/PNG/stickers.json with kind overlay; 30 PNGs in
+   broll/PNG/overlays/ ). The build picks the layout from the file name:
+    behind (marker-circle, notification-banner, speech-bubble, thought-bubble, instant-photo-frame, postage-
+   stamp-frame, boarding-pass, passport-stamp, comic-starburst, viewfinder-brackets): a 0.82W square box,
+   the PNG object-fit: contain filling it, the text centred on top.
+    under (underline-swoosh): column: text, then the PNG at width min(0.8W, size·chars·0.68), margin-top
+   −0.35·size.
+    side (everything else): row with gap 0.3·size: PNG at height 3·size (auto width, margin −0.45·size), then the
+   text.
+    slots (masking-tape): a 0.9W square; one word per strip (extra words join the last strip). Slots (fractions of
+   the square, centre x/y, inner w/h, rotation): (0.468, 0.289, 0.52, 0.088, −6.7°), (0.494, 0.489, 0.52, 0.088, 4.0°),
+   (0.504, 0.691, 0.52, 0.088, −2.9°). Word size = round(min(h·w·0.86, (sw·w)/(max(3, len)·0.64))). Word i scales
+   by spring(f − 5 − 5i, 11, 200, mass 0.6), opacity min(1, 1.5·p).
+   Dark text ( #141414 , no stroke) for notification-banner, speech-bubble, thought-bubble, masking-tape,
+   boarding-pass, comic-starburst.
+   Gotchas: no \n support; uppercase forced.
+
+4.2.3 slam For: one huge word that drops, shakes and throws outline rings.
+
+   Font: default anton . Text forced uppercase, lines nowrap , lineHeight 0.92.
+   Size: t.size ? W·size : min(0.26W, 0.86W / (longest·w)).
+   Look: fill color ?? #ffd400 ; stroke round(0.07·size) px #111 ; text-shadow 0 0.05·size 0 #111 (hard
+   drop) + 0 0.08·size 0.25·size rgba(0,0,0,0.5) .
+   Rings: two outline copies of the text (transparent fill, stroke max(2, 0.025·size) px in accent ?? #fff , no
+   shadow), started at a = 0 and a = 3 (a = f − 5). Ring with age g = a − delay is drawn for 0 ≤ g ≤ 12: scale 1 +
+   0.05·g, opacity 0.6·(1 − g/12).
+   Motion: land = 5. Scale: f < 5 → interpolate(f, [0, 5], [2.6, 1], ease-in cubic) (drops from 2.6x); after → 1 −
+   0.09·e^(−a/2.6)·cos(1.25·a) (a squash to 0.91 that rings out, period ≈ 5 frames). Shake: for 0 ≤ a < 9,
+   amplitude sh = (1 − a/9)·0.07·size; dx = sh·(random( sx${f} ) − 0.5)·2, dy = sh·(random( sy${f} ) − 0.5)·2 (a
+   new random offset each frame). Exit: e = fadeOut(f, dur, 6); scale multiplied by (0.85 + 0.15·e) (shrinks to 0.85
+   while fading); opacity min(1, f/1.5)·e.
+   Rotate default −4°.
+
+4.2.4 highlight For: lines that appear with a highlighter swipe behind them.
+
+   Font: default bricolage , weight 800, lineHeight 1.12, nowrap ; case kept as written.
+   Size: t.size ? W·size : min(0.12W, 0.78W / (longest·w·0.9)).
+   Look per line: wrapper margin 0.04·size vertically, padding 0 0.22·size. Bar: absolute, left 0, right 0, top 8 %,
+   bottom 4 %, background color ?? #ffe14a , border-radius 0.1·size, transform-origin: left center;
+   transform: scaleX(p) skewX(−8deg) . Text colour accent ?? #111 . Whole title filter: drop-shadow(0
+   10px 22px rgba(0,0,0,0.35)) .
+   Motion: line i: p = interpolate(f − 5i, [1, 10], [0, 1], ease-out cubic), so line 0 swipes over frames 1-10, line 1
+   over 6-15, etc. The text is revealed with the bar: clip-path: inset(−20% (100 − 100p)% −20% 0) . Exit
+   fadeOut 8.
+   Rotate default −2°.
+
+4.2.5 marker For: handwritten words that write on, then a wobbly underline.
+   Font: default marker (Permanent Marker), lineHeight 1.05, nowrap ; case kept.
+   Size: t.size ? W·size : min(0.15W, 0.9W / (longest·w)).
+   Look: colour color ?? #fff ; text-shadow 0 0.04·size 0 rgba(0,0,0,0.55) , 0 0.06·size 0.2·size
+   rgba(0,0,0,0.45) . Container padding-bottom 0.32·size. Underline: SVG width 100 %, height 0.32·size,
+   viewBox 0 0 100 20 , preserveAspectRatio="none" , path M2 13 C 20 5, 42 17, 60 10 S 88 6, 98 9 ,
+   stroke accent ?? #ff4d6d , stroke width 0.09·size (non-scaling), round caps.
+   Motion: text write-on p = interpolate(f, [1, 13], ease-in-out quad) as clip-path: inset(−40% (100 − 100p)%
+   −40% −10%) (left to right). Underline q = interpolate(f, [12, 20], ease-out quad), clipped the same way. Exit
+   fadeOut 8.
+   Rotate default −5°.
+
+4.2.6 typewriter For: letters typing onto a paper strip with a block cursor; optional coloured tab.
+   Font: default mono (Space Mono 700), weight 700, lineHeight 1.3, white-space: pre , colour #141414 ,
+   left-aligned.
+   Size: t.size ? W·size : min(0.075W, 0.74W / (longest·0.62)) — uses the fixed 0.62, not the face's w.
+   Paper: background color ?? #fffdf5 ; padding 0.45·size 0.6·size; radius 0.14·size (top-left corner square
+   when there's a label); box-shadow 0 16px 36px rgba(0,0,0,0.4) .
+   Label tab ( label ): above the paper, aligned left; same face 700, font size 0.5·size, letter-spacing 0.08·size,
+   white text on accent ?? #ff2e63 ; padding 0.14·size 0.34·size; radius 0.14·size on the top corners only.
+   Typing: characters shown n = max(0, floor((f − 4)/1.25)) across all lines (newlines not counted): first letter on
+   frame 6, then 0.8 letters a frame (24/s). Hidden letters have opacity 0 but keep their space, so the paper is
+   full size from the start.
+   Cursor: a block 0.55·size wide, 0.98·size tall, placed 0.03·size right of the last typed letter, top −0.84·size
+   from the baseline line box, colour accent ?? #ff2e63 . Solid while typing; once all letters are shown it blinks
+   8 frames on / 8 off (floor(f/8) % 2 === 0). Before the first letter it sits at the start of line 1.
+   Motion: pop = spring(f, 16, 160): scale 0.9 + 0.1·pop, opacity min(1, 2·pop)·fadeOut 8.
+   Rotate default −2°.
+
+4.2.7 reveal For: tall words rising one by one out of an invisible line, with a coloured rule; they sink away at the
+end.
+   Font: default bebas ; uppercase; lines are flex rows of words with gap 0.2·size.
+   Size: t.size ? W·size : min(0.22W, 0.86W / (longest·w)).
+   Look: colour color ?? #fff ; stroke 0.02·size rgba(0,0,0,0.65) ; text-shadow 0 0.03·size 0.06·size
+   rgba(0,0,0,0.6) . Each word sits in an overflow: hidden span (lineHeight 0.94, padding 0.06em 0.03em
+   0). Rule under the text: width 0.46W, height max(6, 0.07·size), margin-top 0.08·size, fully rounded,
+   background accent ?? #ff2e63 , shadow 0 4px 12px rgba(0,0,0,0.4) , scaled horizontally from its
+   centre.
+   Motion: word j (counted across all lines) rises: p = spring(f − 1 − 3j, damping 200, stiffness 110) (critically
+   damped, no overshoot); sinks: q = interpolate(f, [min(dur − 7, dur − 11 + j), min(dur, dur − 5 + j)], [0, 1], ease-
+   in cubic). Inner transform translateY((1 − p)·110% − q·110%) . Rule: scaleX = spring(f − 3 − 3·nWords,
+   200, 120) · (1 − interpolate(f, [dur − 10, dur − 4], [0, 1])). No opacity fade: the exit is the sink.
+   Rotate default 0°.
+
+4.2.8 strike For: a word crossed out by a red marker line, then a handwritten replacement ( sub ) lands under it.
+
+   Fonts: the crossed word uses fontFor(t.font ?? 'kit', 'montserrat') , i.e. the kit's display face by
+   default, weight 800, forced uppercase. The sub is always Permanent Marker (case kept).
+   Sizes (t.size ignored): sa = min(0.15W, 0.8W / (max(3, len A)·fa.w)); sb = min(0.17W, 0.8W / (max(3, len
+   B)·0.74)).
+   Look: A: #fff (fixed), lineHeight 1.05, stroke 0.13·sa #000 , shadow(sa) . Strike line: SVG 112 % of the
+   word's width, 100 % of its height, left −6 %, viewBox 100x100 non-uniform, path M1 62 L99 40 (rising
+   slightly to the right), drawn twice: rgba(0,0,0,0.45) at width 0.2·sa, then #ff2d2d at 0.13·sa, round caps.
+   Sub: colour color ?? #ffe14a , rotated −7°, margin-top −0.04·sa, text-shadow 0 0.05·sb 0
+   rgba(0,0,0,0.6) + shadow(sb) .
+
+   Motion: popA = spring(f, 12, 170): A's wrapper scale 0.7 + 0.3·popA, opacity min(1, 2·popA). The strike
+   draws left to right with q = interpolate(f, [7, 13], ease-out quad) (clip-path), and A dims to opacity 1 − 0.3·q.
+   Sub: scale = spring(f − 14, 10, 190, mass 0.7). Exit fadeOut 8.
+   Rotate default −3°. Gotcha: the sub's colour comes from color ; the crossed word is always white.
+
+4.2.9 neon For: a sign that powers on with two flickers, then hums.
+
+   Font: default neon (Tilt Neon); uppercase; lineHeight 1.08; nowrap .
+   Size: t.size ? W·size : min(0.15W, 0.68W / (longest·w)).
+   Glow level g: f < 10 → interpolate(f, [0, 2, 3, 5, 6, 10], [0, 0.85, 0.35, 1, 0.6, 1]); afterwards 0.95 +
+   0.05·sin(0.7·f).
+   Look: c = color ?? #ff3df2 . Text #fff6ff , opacity 0.45 + 0.55·g, text-shadow 0 0 0.02·size #fff , 0
+   0 0.07·size·g c , 0 0 0.16·size·g c , 0 0 0.34·size·g c . Tube box: padding 0.22·size 0.5·size; radius
+   0.4·size; border 0.045·size solid rgba(255,255,255, 0.45 + 0.5·g) ; background rgba(12,4,20,0.42) ;
+   box-shadow 0 0 0.12·size·g c , 0 0 0.3·size·g c , inset 0 0 0.12·size·g c .
+   Motion: no scale entrance; the flicker is the entrance. Exit fadeOut 8.
+   Rotate default −2°.
+
+4.2.10 bubble For: a comment-reply card (avatar, grey header, the question).
+   Font: the question uses default dmsans , weight 800, lineHeight 1.2, #111 , wraps; header always DM Sans
+   700.
+   Size: question font = t.size ? W·size : 0.058W. Card column width 0.8W, items stretched, text left-aligned.
+   Card: #fff , radius 0.045W, padding 0.035W 0.045W 0.04W, shadow 0 18px 40px rgba(0,0,0,0.4) .
+   Header row: gap 0.02W, margin-bottom 0.018W. Avatar: 0.07W circle, linear-gradient(135deg, color ??
+   #ff7a59, accent ?? #7b61ff) , with a white generic person icon at 62 % (viewBox 24: head circle cx 12 cy
+   8.5 r 4.3; shoulders path M3.5 21.5c1.2-4.6 4.6-6.8 8.5-6.8s7.3 2.2 8.5 6.8z ). Header text: 0.034W,
+    #8a8f98 , label ?? 'Reply to a comment' . Tail: a white 0.065W square rotated 45°, radius 0.008W, at left
+   0.08W, bottom −0.028W.
+   Motion: p = spring(f, 13, 170, mass 0.8): scale 0.6 + 0.4·p; opacity min(1, 1.6·p)·fadeOut 8.
+   Rotate default −2°. color / accent only colour the avatar.
+
+4.2.11 tape For: a label-maker strip that slides in, its embossed letters punching in one by one.
+
+   Font: default mono (Space Mono 700), letter-spacing 0.12·size, white-space: pre , forced uppercase,
+   single line.
+   Size: t.size ? W·size : min(0.08W, 0.78W / (max(4, len)·0.62·1.12)).
+   Strip: background linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0) 40%,
+   rgba(0,0,0,0.18)) over color ?? #141414 ; padding 0.32·size 0.7·size; chamfered corners via clip-
+   path: polygon(0 12%, 1.6% 0, 98.4% 0, 100% 12%, 100% 88%, 98.4% 100%, 1.6% 100%, 0 88%) .
+   Letters accent ?? #fff , emboss text-shadow 0 −0.03·size 0 rgba(0,0,0,0.6) , 0 0.03·size 0
+   rgba(255,255,255,0.3) . Whole title filter: drop-shadow(0 12px 18px rgba(0,0,0,0.45)) .
+
+   Motion: slide = spring(f, 18, 150); dx = −(1 − slide)·W (comes in from the left edge). Letter i: a = f − 5 − 1.1·i;
+   hidden (opacity 0, space kept) while a < 0, then scale interpolate(a, [0, 3], [1.35, 1]) — 1.1 frames a letter
+   from frame 5. Exit fadeOut 8.
+   Rotate default −3°. Gotcha: long texts take 1.1 frames a letter, so a short dur cuts the typing off.
+
+4.2.12 pass For: a boarding pass that slides up: coloured header, the title big, fields, a barcode stub.
+   Font: always Space Grotesk 700 ( t.font and t.size ignored).
+   Card: w = 0.86W, h = 0.44·w, main section 0.73·w; radius 0.035·w; overflow hidden; background #fbfbf8 ;
+   whole title filter: drop-shadow(0 22px 40px rgba(0,0,0,0.45)) .
+   Header: height 0.2h, background color ?? #1d6fff , padding 0 0.04w, space-between: label ??
+   'BOARDING PASS' at 0.085h, letter-spacing 0.025h, white; a white plane icon (Material flight path) 0.12h,
+   rotated 90°.
+   Body: padding 0.06h 0.04w 0.07h, column, space-between, left-aligned. Big lines: text uppercase, \n -split,
+   size bs = min(0.42h / lines, 0.86·mainW / (longest·0.7)), lineHeight 1.0, #101418 , nowrap . Fields from sub :
+   split on · , trimmed; KEY:VALUE (value may contain further colons) or a bare value. Row gap 0.05w; key
+   0.058h #8a929c letter-spacing 1; value 0.092h #101418 nowrap .
+   Stub: remaining 0.27w, left border max(3, 0.006w) px dashed #c3c9d1 , column centred, gap 0.05h: a
+   barcode of 26 bars (height 0.56h, gap 0.004w, bar i width 0.003w·(1 + floor(random( bar${i} )·3.5)),
+   #141414 ), then accent ?? 'ZONE 1' at 0.07h, letter-spacing 2. Gotcha: accent is text here, not a colour.
+   Motion: p = spring(f, 15, 120): rotate = (rotate ?? −4) + (1 − p)·14 degrees; dy = (1 − p)·0.4H (rises from
+   below); opacity min(1, 2p)·fadeOut 8.
+
+4.2.13 ink For: a passport stamp that thuds down, with rough edges and missing ink.
+
+   Font: default stencil (Black Ops One), uppercase; date line ( sub , uppercased) always Space Mono 700.
+   Geometry (SVG viewBox units): W0 = 600, H0 = sub ? 300 : 240. Rendered width w = W·( size ?? 0.62) —
+    size is the stamp's width, height w·H0/W0. Ink colour color ?? #e0262f . Outer rounded rect x 12, y 12,
+   (W0 − 24)x(H0 − 24), rx 28, stroke 14. Inner rect x 34, y 34, (W0 − 68)x(H0 − 68), rx 14, stroke 5. Main text
+   centred at y = sub ? 0.44·H0 : 0.52·H0, font size fs = min(sub ? 140 : 150, 500 / (max(3, len)·w)), letter-
+   spacing 0.04·fs. Sub at y 0.76·H0, size 46, letter-spacing 5.
+   Distress filter (on the whole group, region −5 %/−5 %/110 %/110 %): feTurbulence fractalNoise
+   baseFrequency 0.035 numOctaves 2 seed 7 → feDisplacementMap scale 7, R/G channels (rough
+   edges); feTurbulence fractalNoise 0.75, 2 octaves, seed 3 → feColorMatrix with alpha = 7·R −
+   2.05 (a speckle mask) → feComposite operator in (missing-ink specks).
+   Motion: scale k: f < 4 → interpolate(f, [0, 4], [1.8, 0.95], ease-in quad); then 1 − 0.05·e^(−(f − 4)/2) (lands
+   slightly small, settles to 1). Opacity interpolate(f, [0, 3], [0, 0.94]) · fadeOut 8. Whole stamp filter: drop-
+   shadow(0 0 10px rgba(255,255,255,0.35)) (a faint white halo).
+
+   Rotate default −12°.
+
+4.2.14 echo For: a word filled in the middle with outline copies sliding out above and below.
+
+   Font: default archivo (Archivo Black), uppercase, single line, lineHeight 1, nowrap (a \n is not split).
+   Size: t.size ? W·size : min(0.17W, 0.86W / (max(3, len)·w)). Line step lh = 0.95·size. Box W wide, 5·lh tall.
+   Copies k = −2, −1, +1, +2, then 0 on top. y offset = k·lh·p + (k ≠ 0 ? sin(0.12f + k)·0.03·size : 0). k = 0: fill
+   color ?? #fff , stroke 0.06·size #111 , shadow(size) . Others: transparent fill, stroke max(2, 0.022·size) in
+   accent ?? color ?? #fff , opacity 1 − 0.32·|k| (0.68 and 0.36).
+
+   Motion: p = spring(f − 2, 14, 120) spreads the copies; a slow bob after. Exit fadeOut 8. No scale entrance.
+   Rotate default 0°.
+
+4.2.15 sticker For: a die-cut word sticker (chunky colour, thick white edge) that slaps on with a wobble.
+
+   Font: default shrikhand ; case kept; lineHeight 1.08; nowrap .
+   Size: t.size ? W·size : min(0.16W, 0.76W / (longest·w)).
+   Look: fill color ?? #ff4f8b ; stroke 0.2·size in accent ?? #fff (paint-order stroke fill: a 0.1·size white
+   edge). Filter drop-shadow(0 0 1.5px rgba(0,0,0,0.6)) drop-shadow(0 14px 18px rgba(0,0,0,0.35)) .
+   Motion: p = spring(f, 9, 170, mass 0.7) (bouncy). Rotation = (rotate ?? −7) − (1 − p)·25 + sin(0.13f)·1.2
+   degrees. e = fadeOut(f, dur, 6); scale p·(0.85 + 0.15·e); opacity e.
+
+4.2.16 counter For: digits rolling up like an odometer, with a label under them.
+
+   Font: default grotesk (Space Grotesk 700), white, tabular-nums .
+   Size: t.size ? W·size : 0.2W. Digit cell height ch = 1.1·size.
+   Roll: for the jj-th digit (value d) a column of numerals 0..target with target = (1 + jj)·10 + d (so it spins through
+   1 + jj full turns, then lands on d), inside an overflow-hidden cell; translateY(−p·target·ch) with p = interpolate(f,
+   [2, 18 + 5·jj], ease-out cubic). The first digit lands on frame 18, the second on 23, and so on. Non-digits ( $ ,
+    , , % ) are static.
+   Box: background rgba(12,12,14,0.86) , radius 0.3·size, padding 0.06·size 0.35·size 0.16·size, shadow 0
+   16px 36px rgba(0,0,0,0.45) , column centred. Sub: 0.22·size, letter-spacing 0.04·size, colour color ??
+   #ffd400 , margin-top −0.04·size. Gotcha: color colours the sub, not the digits.
+
+   Motion: pop = spring(f, 14, 160): scale 0.8 + 0.2·pop, opacity min(1, 2·pop)·fadeOut 8.
+   Rotate default −2°.
+
+4.2.17 burst For: a comic starburst spinning behind a punchy word.
+   Font: default bangers ; uppercase; lineHeight 0.95; nowrap .
+   Sizes: R = W·( size ?? 0.3) — size is the burst's radius. Text size = min(0.62R, 1.5R / (longest·w)).
+   Burst: 16 points, 32 vertices in a 2.2R box centred at (1.1R, 1.1R): vertex i at angle i·π/16 − π/2, radius R·(1 +
+   0.08·(random( bu${i} ) − 0.5)) for even i, 0.74R for odd i. Fill color ?? #ffd400 , stroke #141414 0.045R
+   round joins, drop-shadow 0 12px 20px rgba(0,0,0,0.4) . Spins rotate(0.5·f deg) (15°/s).
+   Text: accent ?? #ff3b30 , stroke 0.1·size #141414 , hard shadow 0.04·size 0.05·size 0 #141414 .
+   Motion: p = spring(f, 10, 200, mass 0.7); e = fadeOut(f, dur, 6); scale p·(0.85 + 0.15·e); opacity e.
+   Rotate default −6°.
+
+4.2.18 cutout (motion kit) For: a full-frame colour panel with the word knocked out, so the footage plays inside
+the letters.
+
+   Font: default anton , weight 800, uppercase, centred, \n lines.
+   Size: t.size ? W·size : min(0.52W, 0.94W / (longest·w·1.04), 0.42H / lines). Line step lh = 0.94·size.
+   Position: always centred horizontally (x and rotate ignored). Centre cy = H·(y ?? 0.46); note the build's
+   default y is 0.3, so through broll-build the word sits at 0.3H unless y is set. First line's centre = cy − (lines −
+   1)·lh/2.
+   Look: an SVG the size of the frame: a rect filled color ?? #ffd400 through a mask that is white everywhere
+   and black inside the letters (holes). On top, the same letters as an outline only: no fill, stroke
+    rgba(255,255,255,0.85) width 0.012·size. Sub-line (optional): kit body face 800, 0.05W, letter-spacing
+   0.006W, accent ?? #141414 , uppercase, top edge at firstLineCentre + (lines − 0.5)·lh + 0.12·size, opacity
+   interpolate(f, [8, 14]).
+   Motion: letters (holes and outline together) scale about (W/2, cy) by ts = 1.9 − 0.9·spring(f, 16, 120) (start
+   1.9x, settle to 1x). Layer opacity = min(interpolate(f, [0, 6], ease-out quad), 1 − outK), with outK =
+   interpolate(f, [dur − 9, dur], ease-in cubic); layer scale 1 + 0.9·outK (the panel blows up as it fades, giving the
+   footage back).
+
+4.2.19 gifttag (holiday kit) For: a paper gift tag on a twine loop that swings in from above.
+
+   Font: main words default serif (DM Serif Display), weight 800, lineHeight 1.02, nowrap , case kept. Sub
+   (e.g. "TO: YOU"): kit body face 800, uppercase.
+   Sizes: tag width tw = W·( size ?? 0.62) — size is the tag width; tag height th = tw·(0.42 + 0.16·max(0,
+   lines − 1)) + (sub ? 0.1·tw : 0). Word size = min(0.2·tw, 0.74·tw / (longest·w·0.92)). Hole diameter hole =
+   0.06·tw.
+   Colours: tag color ?? #d9b07c (kraft); twine and eyelet ring accent ?? #d6202f ; text ink chosen by
+   luminance (0.299R + 0.587G + 0.114B)/255 of the tag colour: < 0.5 → #fff8ec , else #3a2414 . Sub colour =
+   twine colour.
+   Geometry: centre (cx, cy) = (W·(x ?? 0.5), H·(y ?? 0.3)). Pivot ("pin") = cy − th/2 − 0.12H. From the pivot, two
+   straight twine lines down to (±0.05·tw, 0.12H + 1.4·hole) — a V — each drawn twice for a candy stripe: twine
+   colour dashed 0.012W 0.008W , then white dashed 0.008W 0.012W offset −0.012W, width 0.006W, round
+   caps. Tag body top = pivot + 0.12H, size tw x th; background linear-gradient(160deg, tag, tag 60%,
+   rgba(0,0,0,0.08)) ; chamfered top corners clip-path: polygon(0.16tw 0, tw − 0.16tw 0, 100%
+   0.12tw, 100% 100%, 0 100%, 0 0.12tw) ; padding-top 1.6·hole; contents column-centred. Eyelet: hole-
+   sized circle at top 0.5·hole, horizontally centred, #2a1a10 , with a 0.28·hole ring in the twine colour. Sub
+   margin-bottom 0.01·tw, font 0.058·tw, letter-spacing 0.012·tw.
+   Motion: drop = spring(f, 12, 110): pivot starts 0.25H higher and falls into place. The whole tag rotates about
+   the pivot by (rotate ?? −4) + 16·e^(−f/14)·cos(f/4.2) + 1.5·sin(f/22) degrees (a damped swing, then a slow
+   sway). Opacity fadeOut 8.
+   Gotcha: the tag's box-shadow and drop-shadow are clipped away by its clip-path, so it renders with no
+   shadow.
+
+4.2.20 ribbon (holiday kit) For: a satin ribbon band that unrolls across the frame with words on it; a bow pops
+on its left end.
+
+   Font: t.font ?? 'kit' (the kit display face; fallback anton), weight 800, uppercase, lineHeight 0.98,
+    nowrap , colour accent ?? #fff , text-shadow 0 0.04·size 0 rgba(0,0,0,0.25) . Sub: kit body 800,
+   0.32·size, letter-spacing 0.05·size, gold #e8c26a , margin-top 0.06·size.
+   Size: t.size ? W·size : min(0.17W, 0.74W / (longest·w)). Band height bh = size·(1.45 + 0.95·(lines − 1)) +
+   (sub ? 0.55·size : 0). Centre cy = H·(y ?? 0.3). x and rotate ignored.
+   Band: spans the full frame width. A polygon with 25 points along the top edge (y = cy − bh/2 + wave(x)) and
+   back along the bottom (cy + bh/2 + wave(x)), wave(x) = sin(x/W·2π + f/10)·0.04·bh. Fill color ?? #c8102e ,
+   then a sheen (vertical gradient: white 0.28 at 0, white 0 at 0.45, black 0.22 at 1), then gold #e8c26a lines
+   (width 0.007W) following the top and bottom edges inset by 0.08·bh. Drop-shadow 0 14px 18px
+   rgba(0,0,0,0.4) . Text block is centred in the band with padding-left 0.13W (clears the bow).
+   Bow: BowSvg (see §3.15) of size 1.55·bh in the ribbon colour at (0.085W, cy + wave(0.085W)),
+    translate(-50%,-50%) scale(max(0, bow)·(1 − close)) rotate(−8deg) .
+   Motion: band and text are clipped to x ∈ [close·W, open·W]: open = interpolate(f, [0, 10], ease-out cubic)
+   (unrolls left to right), close = interpolate(f, [dur − 8, dur], ease-in cubic) (cut away from the left, so it "rolls
+   away to the right"). bow = spring(f − 8, 9, 180, mass 0.6).
+   Gotcha: edge to edge, so it reads as cut off in a 4:5 crop (the user rejected it for that in V04/V08).
+
+4.3 Accents ( look.accents[] )
+Plan: {type, word | at, after, dur, x, y, r, dir, rotate, text, sub, color, stops, icon} . Build:
+ dur default 2 s (cut at the video's end); the rest passes through. An unknown type renders nothing. Every
+accent except lower and chapter is a full-frame layer.
+
+4.3.1 arrow For: a hand-drawn curved arrow that draws itself toward a point, with an optional handwritten label
+at its tail.
+
+   Params: target (x ?? 0.5, y ?? 0.5); dir = where the tail is, relative to the target (default upleft ); length L =
+   W·(r ?? 0.24); text ; color (default #ffe14a ).
+   Direction vectors (normalised before use): left (−1, −0.45), right (1, −0.45), up (0.35, −1), down (0.35, 1),
+   upleft (−0.75, −0.75), upright (0.75, −0.75), downleft (−0.75, 0.75), downright (0.75, 0.75). Unknown → upleft.
+   Geometry: u = unit vector. End E = target + u·0.02W (stops just short). Start S = target + u·L. Control Q =
+   midpoint(S, E) + (−uy, ux)·0.3L. Shaft = quadratic M S Q Q E . Head: two strokes of length 0.2L from E, at
+   ±28° from the incoming tangent (E − Q).
+   Look: stroke width 0.016W, round caps/joins, colour color ; under each stroke a rgba(0,0,0,0.4) copy at
+   1.9x width.
+   Motion: shaft draws (dash offset) with p = interpolate(f, [0, 9], ease-out quad); head draws with q =
+   interpolate(f, [8, 12]) linear. Fade-out over the last 6 frames.
+   Label: Permanent Marker 0.068W, colour = arrow colour, at S + u·(0.6·fs, 0.7·fs); anchored right edge if ux <
+   −0.3, left edge if ux > 0.3, centred otherwise; vertically centred; rotate −4°; opacity p; text-shadow 0
+   0.05·fs 0 rgba(0,0,0,0.6) , 0 0 0.3·fs rgba(0,0,0,0.5) .
+
+4.3.2 circle (banned: user, 2026-12-01) For: a hand-drawn loop around a point. Never use (kit-names warns);
+documented only so it can be recognised.
+   Ellipse rx = W·(r ?? 0.14), ry = 0.82·rx, centre (x ?? 0.5, y ?? 0.5). 71 points, start angle −1.9 rad, 1.12 turns;
+   radius factor 1 + 0.05·sin(3θ + 1) + 0.03·sin(5θ) + 0.07·u (u = 0..1 along the path, so it spirals slightly
+   outward). Stroke color ?? #ff3b30 0.013W plus a rgba(0,0,0,0.4) copy at 1.9x. Draws with
+   interpolate(f, [0, 11], ease-in-out quad); fade-out last 6.
+
+4.3.3 spotlight For: dimming everything but a soft circle.
+
+   Full-frame radial-gradient(circle at x·100% y·100%, rgba(0,0,0,0) r px, rgba(0,0,0,0.64) (r +
+   0.1W) px) with r = W·(r ?? 0.2), centre default (0.5, 0.5).
+   Opacity min(interpolate(f, [0, 6]), fadeOut 6).
+
+4.3.4 confetti For: a small burst of paper bits that falls away (a win moment).
+
+   Params: origin (x ?? 0.5, y ?? 0.45); color = comma list, default
+   #ffd400,#ff3b77,#3bc9ff,#38d96b,#ffffff .
+
+   Physics (t = f/fps seconds, gravity g = 1.9W px/s²), 30 pieces: angle = −π/2 + (random( ca${i} ) − 0.5)·1.15π;
+   speed = W·(0.55 + 0.75·random( cs${i} )) px/s; x = x0 + cos(angle)·speed·t; y = y0 + sin(angle)·speed·t +
+   ½·g·t². Rotation = random( cr${i} )·360 + t·(220 + 420·random( cv${i} ))·(i odd ? 1 : −1) degrees.
+   Pieces: every third (i % 3 = 0) is a 0.018W circle; the rest are 0.016W x 0.0304W (1.9x tall) rectangles, radius
+   2 px, fluttering with scaleY(cos(9t + i)). Colour cols[i % n]. Shadow 0 2px 4px rgba(0,0,0,0.25) .
+   Motion: no fade-in; opacity 1 − interpolate(f, [0.6·dur, dur]).
+
+4.3.5 lower (lower third) For: a name and a line about them.
+   Anchor: top-left corner at (W·(x ?? 0.07), H·(y ?? 0.6)) — not centred.
+   Look: row, gap 0.018W: a colour bar 0.014W wide, full height of the text blocks, color ?? #ffd400 , fully
+   rounded, scaling from the top. Column, gap 0.01W: name block rgba(14,14,16,0.88) , padding 0.1·ns
+   0.3·ns, text kit display 800, ns = 0.075W, white, uppercase, lineHeight 1.08, nowrap . Sub block (if sub ):
+    #fff , padding 0.2·ss 0.45·ss, kit body 700, ss = 0.042W, #141414 , nowrap .
+   Motion: bar = spring(f, 16, 160); e = interpolate(f, [dur − 9, dur − 1], [1, 0]); bar scaleY(bar·e). Name wipes in
+   from the left with clip-path: inset(0 (100 − 100·min(p1, e))% 0 0) , p1 = interpolate(f, [2, 10], ease-out
+   cubic); sub the same with p2 = interpolate(f, [7, 15], ease-out cubic). They wipe back out leftward with e.
+
+4.3.6 chapter For: a tilted colour strip sliding across with a chapter name ("PART 2 · THE FIX").
+
+   Look: strip from −0.05W to 1.05W wide, top edge at H·(y ?? 0.22), height h = 0.13W, background color ??
+   #ffd400 , shadow 0 14px 30px rgba(0,0,0,0.35) , contents centred with gap 0.03W. Text kit display 800,
+   0.5h, #141414 , uppercase, nowrap ; with sub : a 0.12h #141414 dot, then the sub in the same style.
+   Motion: p = spring(f, 18, 140), q = interpolate(f, [dur − 8, dur], ease-in cubic): translateX((1 − p)·W −
+   q·1.1W) rotate((rotate ?? −3) deg) — in from the right, out to the left. No opacity change.
+
+4.3.7 callout (motion kit) For: a spec callout: a pulsing dot on a product part, a line out at 45° then along, a
+label card sliding out of its end.
+
+   Params: point P = (W·(x ?? 0.5), H·(y ?? 0.5)); dir upright | upleft | downright | downleft (default: x < 0.5 ?
+   upright : upleft); line length L = W·(r ?? 0.17); text , sub ; color default #ffd400 .
+   Auto-fit: sy = dir starts with "down" ? +1 : −1; sx = dir ends with "left" ? −1 : +1. The label wraps onto two
+   lines (split after ceil(n/2) words) when it has more than one word and len·0.058W·kit.w·1.15·0.6 > 0.36W. need
+   = max(longestLine·0.058W·kit.w·1.15, len(sub)·0.034W·0.6) + 0.07W. Room on side s for length len: s > 0 →
+   0.97W − (Px + len + 0.012W); s < 0 → Px − len − 0.012W − 0.03W. If the chosen side lacks room and the
+   other side has more, flip sx. If still short, shorten L (to no less than 0.08W). Then font factor k =
+   clamp(room/need, 0.6, 1).
+   Geometry: knee Q = P + (sx, sy)·0.42L; end R = Q + (sx·0.58L, 0). Path P → Q → R, stroke color width sw
+   = 0.008W, round, over a rgba(0,0,0,0.45) copy at 2.2·sw.
+   Dot: radius 0.016W·dot, fill colour, stroke rgba(0,0,0,0.5) 0.5·sw; dot = spring(f, 11, 220). Pulse ring: ring
+   = (f mod 26)/26; radius W·(0.016 + 0.05·ring), stroke colour 0.7·sw, opacity (1 − ring)·dot.
+   Card: at R + sx·0.012W, vertically centred on R; anchored by its left edge (sx > 0) or right edge (sx < 0);
+   background rgba(12,12,14,0.86) , top border 0.006W solid colour, radius 0.012W, padding 0.18·ts 0.32·ts
+   0.22·ts, shadow 0 10px 24px rgba(0,0,0,0.4) , contents aligned to the line side. Label: kit display 800, ts
+   = 0.058W·k, lineHeight 1.05, white, uppercase, white-space: pre . Sub: kit body 700, ss = 0.034W·k,
+   lineHeight 1.2, colour, nowrap , margin-top 0.15·ss.
+   Motion: line draws with interpolate(f, [4, 13], ease-out cubic); card wipes out from the line side with
+   interpolate(f, [11, 19], ease-out cubic); whole accent fadeOut 7.
+
+4.3.8 route (motion kit) For: a trip on a dark glass card: pins for the places, a dashed path drawing itself while a
+vehicle travels it.
+
+   Params: stops (default ['HOME', 'AWAY'] , at most 4), text (optional header, e.g. "KOREA · 2025"), y =
+   card centre (default 0.3), icon plane | train | car | ship (default plane), color default #ffd400 .
+   Card: width 0.86W, height W·(text ? 0.4 : 0.34), centred horizontally, radius 0.04W, background
+    rgba(10,12,16,0.74) , backdrop blur 10 px, shadow 0 18px 40px rgba(0,0,0,0.45) + inset 0 0 0 2px
+   rgba(255,255,255,0.12) . Header: kit body 800, 0.036W, letter-spacing 0.006W, rgba(255,255,255,0.8) ,
+   uppercase, at (0.06·cardW, 0.08·cardH).
+   Pins: midline y = cardTop + cardH·(text ? 0.58 : 0.5). Pin i at x = cardLeft + cardW·(0.12 + 0.76·i/(n − 1)), y =
+   midline + (i odd ? −0.035W : +0.035W) (a zigzag). Base circle r 0.02W rgba(255,255,255,0.25) ; filled circle
+   r 0.02W·p in the colour with a white 0.005W stroke, p = spring(f − arrivalFrame, 10, 220) once the vehicle
+   reaches it.
+   Path: between neighbours a quadratic arc bowing upward (control x = midpoint, y = min(y0, y1) − 0.09W),
+   sampled at 40 steps per leg. Background track: dashed (0.014W dash, 0.012W gap)
+    rgba(255,255,255,0.18) width 0.006W. Drawn part: same dash, colour, width 0.008W, up to the vehicle.
+   Vehicle: u = interpolate(f, [8, max(20, 0.62·dur)], ease-in-out cubic) of the total arc length (constant speed
+   along the path). A colour circle r = 0.04W with a white 0.005W stroke, holding a Material icon (24-unit path,
+   scaled 1.25·r/24, fill #141414 ). The plane turns to its heading (angle + 90°); other icons stay upright.
+   Unknown icon → plane.
+   Stop names: kit display 800, uppercase, white, nowrap , shadow 0 2px 6px rgba(0,0,0,0.6) , size =
+   W·min(n > 3 ? 0.04 : 0.048, 0.5 / max(1, longestStop·kit.w·(n > 2 ? 1.25 : 1))). Placed at pin y + W·(i odd ?
+   −0.075 : +0.07) (outside the zigzag); first name anchored by its left edge −0.03W from the pin, last by its right
+   edge +0.03W, middle ones centred. Opacity 1 once reached, 0.35 before.
+   Motion: card = spring(f, 16, 150): translateY((1 − card)·0.25W) scale(0.9 + 0.1·card) , opacity min(1,
+   1.4·card); the path layer's opacity = card. Whole accent fadeOut 8.
+
+4.3.9 bow (holiday) For: a ribbon bow that pops onto a point.
+   BowSvg of size W·(r ?? 0.3), colour color ?? #c8102e , centred at (x ?? 0.5, y ?? 0.4).
+   Motion: scale = spring(f, 8, 190, mass 0.6); rotation (rotate ?? −6) + sin(f/5)·4·e^(−f/20) degrees; fadeOut 6.
+   BowSvg (also used by ribbon): viewBox −50..50. Two tails M0 4 L±14 44 L±22 36 L±28 46 L±10 2 Z ; two
+   loops M0 0 C±12 −30 ±46 −32 ±44 −8 C±42 10 ±14 8 0 0 Z , each with a crease stroke M±6 −3 C±16 −18
+   ±32 −20 ±34 −8 in rgba(0,0,0,0.25) width 2.2 round; a knot ellipse rx 9 ry 10. Every shape is filled with
+   the colour, then overlaid with a radial gradient (cx 0.35, cy 0.3, r 0.8: white 0.45 at 0, white 0 at 0.5, black 0.3
+   at 1). Drop-shadow 0 6px 8px rgba(0,0,0,0.35) .
+
+4.3.10 giftlist (holiday) For: a paper gift list whose lines get ticked off one after another.
+
+   Params: stops = the items (default ['Mom', 'Dad', 'Walter'] , at most 6); text = heading (default GIFT
+   LIST ); width W·(r ?? 0.66); centre (x ?? 0.5, y ?? 0.4); rotate default −3; color = the ticks (default
+    #1f9d55 ).
+   Paper: line height lh = 0.088W, height lh·(n + 1.25); #fbf6ea , radius 0.012W, shadow 0 22px 44px
+   rgba(0,0,0,0.45) ; ruled lines repeating-linear-gradient with a 2 px rgba(70,120,200,0.25) line
+   every lh, offset 0.62·lh; a 2 px margin line rgba(220,60,60,0.45) at 0.08·width. Heading: Permanent Marker
+   0.62·lh, #c8102e , at left 0.14·width, top 0.12·lh.
+   Items: row i at top lh·(1.25 + i), from 0.14·width to 0.06·width from the right, gap 0.3·lh. Checkbox 0.52·lh
+   square, 0.004W border #3a3a3a , radius 0.08·lh. Tick: SVG 0.9·lh (viewBox 10) offset −0.12·lh left, −0.3·lh up
+   (it overflows the box like a hand tick), path M1.5 5.2 L4 7.8 L9 1.2 , stroke colour 1.5 round. Item text kit
+   body 800, fs = min(0.055W, 0.62·width / (longestItem·0.6)), #2a2a2a , nowrap ; a strike line at 54 % height,
+   0.005W thick, rgba(40,40,40,0.75) , radius 2.
+   Motion: card = spring(f, 13, 140): translate(-50%,-50%) translateY((1 − card)·0.3W)
+   rotate(rotate·card deg) , opacity min(1, 1.5·card). Item i starts at first + i·step with first = 10, step = max(8,
+   (dur − 10 − 14)/n); tick draws over interpolate(tf, [0, 7], ease-out quad), strike-through grows over
+   interpolate(tf, [5, 11]). fadeOut 8.
+
+4.3.11 snow (holiday) For: soft flakes over the whole frame.
+
+   n = round(70·(r ?? 1)) flakes; x, y and colour ignored. t = f/fps.
+   Flake i: z = random( sz${i} ); size W·(0.004 + 0.012z); fall speed H·(0.05 + 0.12z) per second; y =
+   ((random( sy${i} )·1.2H + speed·t) mod 1.2H) − 0.1H; x = random( sx${i} )·W + sin(t·(0.6 + z) + i)·0.025W. A
+   circle with radial-gradient(circle, #fff 0%, rgba(255,255,255,0.85) 45%, transparent 72%) ,
+   opacity 0.55 + 0.4z, blur(0.0015W) when z < 0.25.
+   Opacity min(interpolate(f, [0, 12]), fadeOut 12).
+
+4.3.12 lights (holiday) For: a string of holiday lights swagged across the frame.
+
+   Wire at y0 = H·(y ?? 0.165) (just inside the top of the 4:5 area), 2 swags with sag 0.05W: yAt(x) = y0 +
+   0.05W·sin(frac(2x/W)·π). Wire: 61-point path, stroke #1c2a1c 0.004W.
+   15 bulbs at x = (i + 0.5)/15·W, hanging from the wire, each turned (random( lr${i} ) − 0.5)·30° about its top.
+   Cap 0.55·bw x 0.45·bw #2b2b2b radius 2; bulb bw = 0.022W wide, 1.45·bw tall, border-radius: 50% 50%
+   50% 50% / 40% 40% 60% 60% . Colours cycle through color (default
+    #ff3b3b,#ffd34d,#3ddc84,#5ec8ff,#ff8fc8 ).
+   Motion: bulb i lights with on = interpolate(f, [1.2i, 1.2i + 4]) (left to right); twinkle tw = 0.7 + 0.3·sin(f/6 +
+   random( lt${i} )·2π). Unlit #555 ; opacity 0.35 + 0.65·on·tw; glow 0 0 1.2·bw·tw px 0.5·bw·tw px
+   colour . No fade-in; fadeOut 10.
+
+4.3.13 sparkle (holiday) For: four-point stars twinkling around a point.
+
+   12 stars around (x ?? 0.5, y ?? 0.45) within R = W·(r ?? 0.25): angle random( pa${i} )·2π, distance R·(0.35 +
+   0.65·random( pd${i} )).
+   Twinkle: phase (f + random( pp${i} )·30) mod 30, k = sin(phase/30·π) (a 30-frame grow-shrink cycle); size
+   W·(0.05 + 0.06·random( ps${i} ))·k; rotation 2f + 20i degrees.
+   Star: outer white M0 −10 Q1.6 −1.6 10 0 Q1.6 1.6 0 10 Q−1.6 1.6 −10 0 Q−1.6 −1.6 0 −10 Z (viewBox
+   −10..10) with an inner star of radius 6 in color ?? #ffe08a ; drop-shadow 0 0 0.008W colour . fadeOut 6.
+
+4.4 Shots: framing, inserts and shot-level effects
+4.4.1 Dispatch (which renderer a shot gets) In order: (1) a kit frame if phone is set and ( frame is set and not
+ tilt , or device is android ), or if frame is stage , flat or pair ; (2) rotate → rotated shot; (3) phone →
+the original tilted phone (PhoneShot); (4) split ; (5) snapshot ; (6) kind: image ; (7) fit: blur ; (8) the plain
+cover shot (with masks). Gotchas: pip and duo need phone (the take shown with the recording); without it the
+frame is ignored and the shot plays plain. tilt with an iPhone uses PhoneShot, not the kit's TiltFrame. An
+unknown frame name falls back to flat .
+
+4.4.2 Zoom, focus, fit (every plain shot)
+   zoom [z0, z1]: scale = interpolate(f, [0, max(1, dur − 1)], [z0, z1]) — linear over the shot. Build presets: "in"
+   = [1, 1.07], "out" = [1.07, 1]; still images default to "in" .
+   focus [x %, y %] (default [50, 50]): object-position of the cover crop and the zoom's transform-origin ,
+   so zoom pushes toward the focus point.
+   fit: cover (default): object-fit: cover .
+   fit: blur (video): background copy object-fit: cover; filter: blur(40px) brightness(0.6);
+   transform: scale(1.15) ; foreground object-fit: contain , scaled by the zoom about the centre. No
+   masks.
+   Images: background shot.background ?? #000 ; with fit blur, the same blurred copy behind; image
+    contain for blur or contain, otherwise cover; zoom about the focus.
+   Gotcha: fit: contain only works for images; a video with contain renders as cover.
+
+4.4.3 Shot entrances ( enter , motion kit) For: a shot that comes in with a punch, whip or spin without needing
+frames from the previous shot.
+
+   Only the first 8 frames: u = interpolate(f, [0, 8], [1, 0], ease-out cubic); the effect is removed when u ≤ 0.001.
+   The layer has overflow: hidden , and every variant is scaled up enough to keep the frame covered.
+    zoom : scale(1 + 0.35u) , blur(14u px) .
+    spin : rotate(10u deg) scale(1 + 0.45u) , blur(10u px) .
+    whip : translateX(9u %) scale(1 + 0.2u) , directional Gaussian blur stdDeviation (70u, 0) (horizontal
+   motion blur).
+    whipup : translateY(7u %) scale(1 + 0.2u) , blur (0, 70u) (vertical).
+
+   Not applied to freeze-frame shots.
+
+4.4.4 Punch zoom ( look.punch[] ) For: a quick zoom bump of the whole picture on a word.
+   Plan {word | at, dur (s), amount} ; defaults dur 10 frames, amount 0.08 (0.06-0.12 suggested).
+   d = frame − from; for 0 ≤ d ≤ len: up = interpolate(d, [0, 3, len], [0, 1, 0], ease-out quad per segment) — rises
+   in 3 frames, decays over the rest. Overlapping punches add. The shot layer only (under the grade) is scaled
+   1 + Σ(amount·up) about the frame centre; overlays don't move.
+
+4.4.5 Frosted masks and label strips ( mask[] ) For: hiding addresses, plates, logos or a printed cash stake.
+
+   Plan: [{x, y, w, h, from, to, tone, track, label, rotate, color, ink}] , x/y/w/h in % of the
+   source frame, from/to in source seconds. The build adds size = [source width, height].
+   Placement in a plain cover shot: cover scale k = max(W/sw, H/sh); dw = sw·k, dh = sh·k; ox = (W −
+   dw)·fx/100, oy = (H − dh)·fy/100 (matches the object-position); box = (ox + dw·x/100, oy + dh·y/100,
+   dw·w/100, dh·h/100). Masks sit inside the zoom container, so they follow the zoom.
+   Visibility: source time t = (trimBefore + f·rate)/fps; shown while from ≤ t < to (either bound optional). track
+   [[t, x, y] or [t, x, y, w], ...] moves the box linearly between points (held at the first/last point outside the range);
+   a 4th value sets the width there. A box with width ≤ 0.3 % is hidden.
+   Light frosted (default): backdrop-filter: blur(22px) , background rgba(235,238,242,0.6) , radius 14
+   px. Dark ( tone: 'dark' ): blur 14 px, rgba(22,24,28,0.45) , radius 18 px.
+   Label strip ( label set, instead of frost): fills the box, turned rotate degrees about its centre, filter:
+   drop-shadow(0 6px 10px rgba(0,0,0,0.45)) . Same tape look as the tape title: the white-to-dark gradient
+   over color ?? #141414 , chamfered polygon. Text uppercase Space Mono 700, size = min(0.56·boxH, boxW
+   / (max(4, len)·0.62·1.14 + 1.2)), letter-spacing 0.12·size, ink ?? #fff , emboss shadows. No entrance: it
+   covers from the shot's first frame.
+   Inside phone frames (kit frames and PhoneShot) masks are positioned in % of the screen box with radius 8
+   px. Kit frames honour tone and the track's x and width but not the tracked y; PhoneShot ignores tone and
+   track entirely. Label strips are not drawn inside phones. Masks are ignored in blur-fit, image, rotated, split
+   and snapshot shots.
+
+4.4.6 Rotate ( rotate: 90 | −90 ) For: a shot filmed sideways, turned upright.
+
+   Source size default [9, 16]. turned = |rotate| mod 180 = 90. On-screen width dispW = W·scale (scale from the
+   zoom), dispH = turned ? dispW·(sw/sh) : dispW·(sh/sw). The element is boxW x boxH before turning (turned:
+   boxW = dispH, boxH = dispW), centred, rotate(rotate deg) , object-fit: fill , shadow 0 30px 70px
+   rgba(0,0,0,0.5) .
+
+   Behind it: the same clip object-fit: cover; filter: blur(40px) brightness(0.55) saturate(1.2);
+   transform: scale(1.2) on #000 .
+
+   Zoom widens the turned picture instead of cropping; focus and masks are ignored.
+
+4.4.7 Split ( split: {clip, in, focus} ) For: two clips stacked.
+
+   Background #fff . Top: the shot, height H/2 − 4. Bottom: the layer, height H/2 − 4, top = H/2 + 4 + (1 −
+   slide)·H/2 with slide = spring(f, 16, 140) (rises from below). An 8 px white gap between them. Each half
+    object-fit: cover with its own focus. No zoom, no masks (so a split can't blur anything).
+
+4.4.8 Snapshot ( snapshot: {label, rotate} ) For: a framed instant photo with a handwritten label over a
+blurred copy of itself.
+
+   Background #000 with the clip filter: blur(36px) brightness(0.55); transform: scale(1.15) .
+   Frame width w = round(0.76W), pad = round(0.035w), photo height round(1.28w), bottom strip round(0.15w);
+   total height = photo + pad + bottom; centred; background #fbf8f1 ; padding pad on top/left/right (none at
+   the bottom); shadow 0 30px 60px rgba(0,0,0,0.5) .
+   Label: Caveat 700, round(0.62·bottom), #2b2b2b , centred in the bottom strip.
+   Motion: pop = spring(f, 12, 150, mass 0.8): scale(0.82 + 0.18·pop) rotate((rot + (1 − pop)·7) deg) ,
+   rot = snapshot.rotate ?? −3 (the build alternates −3 / +3 by line).
+
+4.4.9 Freeze frame ( freezeAt , deprecated: user, 2026-11-21)
+   The shot plays to freeze frames, then holds that frame until the cut, with a white flash: #fff overlay,
+   opacity interpolate(f, [0, 7], [0.85, 0]). The build turns freezeAt (source seconds) into frames and refuses
+   one < 4 frames in or < 6 before the end.
+
+4.4.10 Phone inserts: the phone bodies aspect = the recording's width/height (from shot.size), so the screen
+box matches the recording and masks stay on their spot.
+
+   iPhone (default): screen w x h with h = w/(aspect ?? 0.4615); bezel = 0.03w on every side; outer radius
+   0.12w; body #0d0d0f ; shadow 0 40px 80px rgba(0,0,0,0.5) + inset 0 0 0 3px #2a2a2e ; screen
+   radius 0.095w, black, overflow hidden.
+   Android ( device: 'android' ; only around a real Android recording): h = w/(aspect ?? 0.45); bezel 0.022w;
+   radius 0.075w; body linear-gradient(145deg, #2c2e33, #121316) ; shadow 0 40px 80px
+   rgba(0,0,0,0.5) + inset 0 0 0 2px #41444c ; two side buttons on the right edge (right −0.014w, width
+   0.016w, radius 0.01w, linear-gradient(90deg, #1c1d21, #3a3d44) ) at top 0.17h (length 0.08h) and 0.3h
+   (length 0.15h); screen radius 0.056w; a punch-hole camera: 0.042w circle, centred, 0.032w from the top,
+    #050506 with a 2 px inset ring #1f2126 .
+
+   The recording fills the screen with object-fit: cover .
+
+4.4.11 tilt — PhoneShot (the original phone insert) For: an app recording in a floating, tilted phone over the
+dimmed take ( phone: {clip, in, focus} , no frame or frame: 'tilt' , iPhone).
+   Under: the take, cover, filter: brightness(0.62) saturate(1.1) .
+   Phone: pw = round(0.52W), ph = round(pw/0.4615) (fixed aspect, ignores the recording's), bezel
+   round(0.03pw), centred; radius 0.12pw; #0d0d0f ; shadow 0 40px 80px rgba(0,0,0,0.55) + inset 0 0 0
+   3px #2a2a2e ; screen radius 0.095pw.
+   Motion: rise = spring(f, 14, 120): offset (1 − rise)·0.5H from below; float sin(f/22)·6 px; rotation −2 + sin(f/40)
+   degrees.
+   TiltFrame (kit; used for an Android body): the same motion and dimming, phone w = 0.52W with the
+   recording's aspect.
+
+4.4.12 flat For: the phone swinging in from the right, straight, with a glare across its glass.
+
+   Under (if any): the take with brightness(0.5) saturate(1.05) ; otherwise black.
+   Phone w = 0.56W, centred, in a container with perspective: 1800px .
+   Motion: p = spring(f, 15, 110): translateX((1 − p)·0.8W) translateY(sin(f/24)·5 px) rotateY((1 −
+   p)·−35deg) . Glare: over the screen, linear-gradient(115deg, transparent 42%,
+   rgba(255,255,255,0.22) 50%, transparent 58%) , translateX(interpolate(f, [8, 28], [−130, 130])
+   %) — one sweep.
+
+4.4.13 pip For: the recording full screen, the speaker in a round bubble at the top of the 4:5 area.
+
+   Recording: full width W, height W/(aspect ?? 0.4615), vertically centred, scale interpolate(f, [0, 10], [1.06, 1],
+   ease-out cubic).
+   Bubble: diameter d = 0.34W, at left 0.06W, top = safeTop + 0.04W (the top-left of the 4:5 area); border
+   0.012W solid frameColor ?? #fff ; shadow 0 16px 36px rgba(0,0,0,0.5) ; the take inside, cover. Scale
+   = spring(f − 3, 12, 160).
+   Gotcha: the component supports pos (r = right: left 0.94W − d; b = bottom: top H − safeTop − d − 0.03W)
+   but BrollEdit never passes it, so it's always top-left.
+
+4.4.14 duo For: the take squeezing into the left half while the phone rises in a coloured right half.
+
+   p = spring(f, 18, 120). Left width lw = W·(1 − 0.5p) (full width → half); the take inside is full-width and centred,
+   so it's cropped, not squashed.
+   Right panel from lw to W: linear-gradient(160deg, c1, c2) from frameColor "#a,#b" (default
+    #ffb703,#fb5607 ; one colour = solid); left border 0.008W solid #fff ; a dot grid radial-
+   gradient(rgba(255,255,255,0.24) 2.5px, transparent 3px) at 34 px spacing. Phone w = 0.4W, centred
+   in the panel, translateY((1 − p)·0.3H) rotate(3·(1 − p) deg) .
+
+4.4.15 stage For: the phone on a colour gradient with a drifting dot grid and an optional label chip (works for full
+inserts too, no take needed).
+   Background linear-gradient(165deg, c1, c2) (default #7b2ff7,#f107a3 ); dot grid
+    rgba(255,255,255,0.2) 2.5px at 44 px spacing, drifting: background-position (0.6f, 0.6f) px.
+   Column centred, gap 0.03W: optional chip ( frameLabel ): Space Grotesk 700, 0.045W, letter-spacing 2,
+    #141414 on #fff , padding 0.014W 0.04W, pill, shadow 0 10px 24px rgba(0,0,0,0.3) , scale = spring(f −
+   6, 12, 160). Phone w = W·(label ? 0.5 : 0.54), translateY((1 − p)·0.5H + sin(f/22)·6) scale(0.92 +
+   0.08p) , p = spring(f, 14, 110).
+
+4.4.16 pair For: an iPhone and an Android phone side by side for "works with iPhone and Android" (needs a real
+Android recording in pair ).
+   Background: with a take, #000 and the take at brightness(0.45) saturate(1.05) ; without, linear-
+   gradient(165deg, c1, c2) (default #0f172a,#1e3a8a ).
+   Row centred, gap 0.02W. Left: iPhone w = 0.4W (recording aspect), translateY((1 − a)·0.5H) rotate((−5
+   + sin(f/30)) deg) , a = spring(f, 15, 120). Right: Android w = 0.4W (default aspect 0.45, not the
+   recording's), translateY((1 − b)·0.5H) rotate((5 − sin(f/30)) deg) , b = spring(f − 5, 15, 120).
+   Chips under each: "iPhone" / "Android", Space Grotesk 700, 0.042W, letter-spacing 1, #141414 on #fff ,
+   padding 0.01W 0.035W, pill, margin-top 0.03W, shadow 0 8px 20px rgba(0,0,0,0.3) , scale spring(f − 12,
+   12, 170) and spring(f − 16, 12, 170).
+
+4.5 Grades, before/after, grain, vignette, window
+4.5.1 Grades ( look.grade , or grade on one shot) A CSS filter on the footage plus an optional tint layer
+( background-color: tint; mix-blend-mode: soft-light ) above it.
+ GRADE               FILTER                                                                TINT (SOFT-LIGHT)
+
+ natural (default)   none                                                                  none
+
+ warm                saturate(1.06) contrast(1.05) sepia(0.14) brightness(1.03)            rgba(255,150,60,0.12)
+
+ cool                saturate(0.9) contrast(1.06) brightness(1.04) hue-rotate(-6deg)       rgba(70,140,255,0.14)
+
+ neon                saturate(1.3) contrast(1.12) brightness(0.98)                         rgba(120,40,255,0.10)
+
+ bright              saturate(1.2) contrast(1.06) brightness(1.05)                         none
+
+ film                contrast(0.9) saturate(0.82) sepia(0.16) brightness(1.05)             rgba(255,190,120,0.14)
+
+ teal                saturate(1.12) contrast(1.1) brightness(1.02)                         rgba(0,150,170,0.16)
+
+ pastel              saturate(0.78) contrast(0.88) brightness(1.1)                         rgba(255,170,210,0.14)
+
+ punch               saturate(1.38) contrast(1.16) brightness(1.02)                        none
+
+   Global grade: the filter on the whole shot layer; the tint as a full-frame layer above all shots (below vignette,
+   grain and every overlay). Unknown → natural.
+   Per-shot grade: its filter on that shot only (skipped if none ), its tint inside that shot's sequence. It stacks
+   with the global grade (both filters apply).
+    neon also switches boxed captions to the neon palette (§6.6).
+
+4.5.2 Before/after ( look.before ) For: the story half in black-and-white or old-film sepia, colour from a word.
+
+   Plan {grade: 'mono' | 'sepia' (default mono), word | at} ; the build moves the switch to the first shot
+   starting at or after that time (within 2 frames) and stores until (frame).
+   Every shot whose from < until gets, instead of its per-shot filter: mono grayscale(1) contrast(1.12)
+   brightness(1.03) ; sepia sepia(0.8) saturate(0.8) contrast(1.06) brightness(0.97) . The global
+   grade filter and tint still apply on top, and a per-shot tint is still drawn.
+
+4.5.3 Grain ( look.grain , 0.04-0.1 reads as film)
+
+   A tiled texture, public/broll-looks/grain.png (512 x 512, 8-bit RGB noise), background-size: 512px
+   512px , mix-blend-mode: overlay , opacity = look.grain. Every frame the tile jumps to a new offset: x =
+   round(random( gx${f} )·512), y = round(random( gy${f} )·512). Above the vignette, below all overlays.
+
+4.5.4 Vignette ( look.vignette , 0-0.6)
+
+   Full-frame radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,v) 100%) .
+
+4.5.5 Window ( look.window: true ; the user disliked it, don't use)
+
+   Behind: the shot layer again with filter (global grade) + blur(38px) brightness(0.5) , scale 1.15. The main
+   shot layer clipped inset(top side top side round r) with top = round(0.158H), side = round(0.045W), r =
+   round(0.035W). A border on top: box-shadow: inset 0 0 0 4px rgba(255,255,255,0.9), 0 30px 70px
+   rgba(0,0,0,0.45) .
+4.6 Captions
+4.6.1 How the build groups words into captions (broll-build step 3) Input: words.json (each word {text,
+start, end, speaker?} ); output: captions[] = {text, from, to, words?, speaker?} in frames.
+
+1. captionReplace {"from": "to"} : each word's text is run through replace(/\bfrom\b/gi, to) . It works
+   on single words, and a key can't end in punctuation (the \b ). Multi-word displays (e.g. "99.9%") are merged
+   into one word in words.json beforehand.
+2. NOBL only: product words before productFreeUntil (18 s) are dropped from captions.
+3. captionKeep (phrases): consecutive words whose normalised text (lowercase, letters and digits only)
+   matches a phrase are marked as one unit; a kept phrase is never split across captions.
+4. Speaker change always starts a new caption (and a new sentence).
+5. Word styles (pop, wordbox, fill — and any unknown style): a caption is closed after a word that ends a kept
+   phrase, ends with .,;:!? , makes 3 words, or brings the caption to ≥ 14 characters, or when the next word
+   starts a kept phrase. A kept phrase starts its own caption, except that one lone short word (≤ 3 letters, e.g.
+   "a", "the") before it joins it. Trailing punctuation is stripped from the caption text.
+6. bold: one word per caption, except that a word of ≤ 2 letters (not the last word, not ending in punctuation)
+   joins the next one.
+7. Sentence styles (sentence, boxed, karaoke, minimal, brandbox): words collect until a word ends in . , ! or
+    ? (or the last word). A sentence longer than captionMax (default 46 characters, joined with spaces) is cut
+   recursively at the word boundary minimising |left length − total/2| − (0.22·total if the word before ends in
+    ,;: ), never inside a kept phrase. Punctuation is kept.
+8. Word-timed styles (karaoke, wordbox, fill) also get words[] = each word's start frame minus the caption's
+   start frame.
+9. Timing: from = F(first word start); to = min(next caption's from, F(last word end + 0.6 s)).
+
+4.6.2 Where captions sit
+
+    captionY (centre, fraction of H), set by the build for the whole video: plan.captionY ?? (sentence style
+   ? 0.79 : 0.7) . The components' own defaults (0.7 for pop, bold, wordbox, fill; 0.79 for the rest) apply only
+   when captionY is absent.
+   While the end cue is up: a caption starting at or after cta.from − 3 frames sits at min(captionY, cta.capY ??
+   0.6 ).
+   captionScale (e.g. 0.65, 0.455): each caption's layer is scaled by it with transform-origin 50% (yy·100)% ,
+   where yy is the caption's own y (0.7 base for bold/wordbox/fill/pop, 0.79 for the others) — it shrinks about
+   the caption's centre line.
+   Colour: colorOf(c) = look.speakers[c.speaker].color if set, else look.captionText . wordbox and fill
+   use colorOf ?? look.captionColor . boxed uses colorOf as its box colour. brandbox uses colorOf as text
+   and captionColor as the box.
+   Each caption is a sequence from from to to ; f restarts at 0 for each.
+
+4.6.3 pop (default) For: big punchy word captions (1-3 words).
+
+   Kit display face, weight 800, size round(0.074W) = 80 px (fixed, not fitted to the font's width), lineHeight 1.12,
+   uppercase, colour colorOf ?? #fff , stroke round(0.16·size) = 13 px #000 , text-shadow 0 5px 14px
+   rgba(0,0,0,0.55) (round(0.06·size), round(0.18·size)). Each word nowrap ; the block wraps between words
+   inside 0.07W side margins, centred.
+   Motion: translateY(-50%) scale(interpolate(f, [0, 4], [0.86, 1])) ; no opacity change.
+
+4.6.4 bold For: one big word at a time.
+   Kit display 800, uppercase, lineHeight 1.05, size = round(min(0.13W, 0.84W / (max(3, len)·0.8·kitW/0.76))).
+   Colour colorOf ?? #fff , stroke round(0.13·size) #000 , shadow 0 round(0.07·size) round(0.18·size)
+   rgba(0,0,0,0.6) . Side margins 0.06W.
+
+   Motion: pop = spring(f, 9, 220, mass 0.6); scale 0.7 + 0.3·pop.
+
+4.6.5 sentence For: plain sentence subtitles on a translucent box.
+   Kit body 700, round(0.05W) = 54 px, lineHeight 1.3, colour colorOf ?? #fff , background rgba(0,0,0,0.5) ,
+   padding 0.14·size 0.36·size, radius 0.22·size, box-decoration-break: clone (each wrapped line gets its
+   own box). Side margins 0.08W, centred.
+   Motion: opacity interpolate(f, [0, 4], [0, 1]).
+
+4.6.6 boxed For: sentence lines on a solid colour block.
+
+   Kit body 800, round(0.052W) = 56 px, lineHeight 1.38. Text #141414 (or #fff when the global grade is
+   neon). Box colorOf ?? (neon ? #ff2e93 : #ffd400 ), padding 0.12·size 0.34·size, no radius, clone per line,
+   shadow 0 8px 20px rgba(0,0,0,0.35) . Side margins 0.08W. Whole block rotate(−1.5deg) .
+   Motion: opacity 0 → 1 over 4 frames; slides up 12 px → 0 over 5 frames.
+   Gotcha: captionText sets the box colour here, not the text.
+
+4.6.7 karaoke For: sentence subtitles whose words light up as they are spoken.
+   Kit body 800, round(0.054W) = 58 px, lineHeight 1.3, background rgba(0,0,0,0.55) , padding 0.14·size
+   0.36·size, radius 0.22·size, clone per line. Side margins 0.08W.
+   Word i is lit when f ≥ words[i]: colour colorOf ?? #ffe14a ; unlit rgba(255,255,255,0.55) . A hard switch (no
+   transition).
+   Motion: opacity 0 → 1 over 4 frames.
+
+4.6.8 wordbox For: chunks of up to three words, the word being said sitting in a coloured box.
+
+   Kit display 800, uppercase, lineHeight 1.18, white, size = round(0.072W·min(1, (0.76/kit.w)·1.15)) — 78 px for
+   every display face with w ≤ 0.874; smaller for unbounded (1.02) and syne (0.9). Flex-wrap, centred, gap
+   0.08·size (rows) 0.18·size (words), side margins 0.06W. Every word: padding 0 0.14·size, radius 0.18·size,
+   text-shadow 0 0.05·size 0.16·size rgba(0,0,0,0.5) .
+   Active word = the last word whose start ≤ f (none before the first): background colorOf ?? captionColor ??
+   #7b2ff7 , no stroke, shadow 0 8px 18px rgba(0,0,0,0.35) , scale(0.88 + 0.12·bp) rotate(−2deg) ,
+   bp = spring(f − words[i], 12, 220). Other words: transparent box, stroke 0.14·size #000 .
+   Motion: whole caption scale interpolate(f, [0, 4], [0.86, 1]).
+
+4.6.9 minimal For: clean doc-style subtitles, no box.
+
+   Kit body 700, round(0.05W) = 54 px, lineHeight 1.3, colour colorOf ?? #fff , text-shadow 0 2px 3px
+   rgba(0,0,0,0.7) , 0 0 18px rgba(0,0,0,0.5) . Side margins 0.09W.
+
+   Motion: opacity 0 → 1 over 4 frames; rises 8 px → 0 over 5 frames.
+
+4.6.10 fill For: outlined words that fill with colour as they're said.
+   Kit display 800, uppercase, lineHeight 1.12, size = round(0.074W·min(1, (0.76/kit.w)·1.15)) (80 px for most
+   faces). Flex-wrap, gap 0 0.26·size, side margins 0.06W, filter: drop-shadow(0 3px 6px
+   rgba(0,0,0,0.55)) .
+   Said (words[j] ≤ f): fill colorOf ?? captionColor ?? #ffe14a , stroke 0.12·size #000 . Not yet said: transparent
+   fill with a thin 0.035·size #fff stroke (an outline only).
+   No entrance animation.
+   Gotcha: unsaid words are a thin white outline, invisible over white (cards, paper).
+
+4.6.11 brandbox For: a brand's own subtitle box (Movira: white Inter Bold on deep burgundy).
+
+   Kit body 700, round(0.056W) = 60 px, lineHeight 1.55, colour colorOf ?? #FFFFFF , background
+   captionColor ?? #5A1F2B , padding 0.2·size 0.55·size, radius 0.4·size, clone per line, no shadow, no tilt.
+   Side margins 0.07W. Use captionMax: 24 for one-line boxes.
+   Motion: opacity 0 → 1 over 3 frames; scale 0.96 → 1 over 4.
+
+4.6.12 Speaker tags (duets; the user turned these down on 2026-11-24, look.speakers stays unused)
+
+   With look.speakers {id: {name, color}} the captions take each speaker's colour, and unless speakerTags:
+   false , a name chip runs over each run of same-speaker captions (runs merge across gaps < 1.2 s), at
+   caption y − (sentence/boxed/karaoke/minimal ? 0.062 : 0.078).
+   Chip: font size fs = 0.04W; background = the speaker colour, radius fs, padding 0.22fs 0.7fs, shadow 0 8px
+   20px rgba(0,0,0,0.35) ; a 0.5fs dot and the name (kit body 800, letter-spacing 0.12fs, uppercase) in
+    #141414 if the colour starts with #f, #e or #d, else white. Dot opacity 0.55 + 0.45·|sin(t·π·1.6)|.
+   Motion: p = spring(f, 13, 200): perspective(W px) rotateX((1 − p)·85deg) , opacity min(1, 1.6p).
+
+4.7 End cue / CTA ( look.cta )
+For: drawing the eye to the link under the ad during the call to action.
+
+   Plan: {word | at, dur, variant, text, color, y, capY} . Build: variant default pill; dur default = to the
+   end of the video; text refused if it contains free/sale/off/deal/discount/%/$ (with saleOk , only free and %;
+   with saleOk + freeOk , only %).
+   Shared: label size = round(0.058W) = 63 px, kit display face 800, letter-spacing 1, nowrap . pop = spring(f,
+   12, 150) scales the whole cue (from 0); opacity fadeOut(f, dur, 8). bob = sin((f/fps)·2π·1.4)·0.008H (1.4 Hz,
+   ±15.4 px).
+   Colour and ink: colour = color ?? #ffd400 . Ink (text on the colour) = #141414 when the hex starts with
+    f ( /^#(ff|fe|fd|fc|fb|fa|f[0-9a-f])/i ), except #ff2… , #ff3… , #ff4… , #ff5… (saturated reds/pinks),
+   which get white; every other colour gets white. Gotcha: a pale colour that doesn't start with #f gets white
+   text.
+   Generic label pill label(bg, fg) : padding 0.28·size 0.7·size, radius = size (pill), shadow 0 12px 30px
+   rgba(0,0,0,0.4) .
+   Position: a full-width row, contents centred. pill: centre at H·(y ?? 0.79), translateY(-50%) , scale about its
+   centre. arrow, chevrons, ring (stacked): bottom edge at H·(y ?? 0.835), translateY(-100%) , scale about
+   the bottom centre (they're about 0.16H tall; centring them at 0.79 pushed them out of the 4:5 area).
+   Captions move up while it's on: see §6.2 (capY default 0.6).
+
+ VARIANT      BUILD
+ pill         One pill: background = colour, radius 1.2·size, padding 0.25·size 0.35·size 0.25·size 0.8·size,
+              shadow 0 12px 30px rgba(0,0,0,0.4) , row with gap 0.4·size: the text in ink colour, then a
+              1.5·size circle filled with the ink colour holding a down arrow (SVG 0.9·size, viewBox 100, path
+               M50 12 V80 M20 52 L50 84 L80 52 , stroke = the cue colour, width 14, round). The circle bobs
+              by 0.7·bob.
+
+ arrow        Column, gap 0.3·size: a dark label ( rgba(10,10,12,0.85) , white text), then a block down-arrow
+              SVG 0.17W wide x 0.187W tall (viewBox 100x110, path M35 4 H65 V58 H90 L50 104 L10 58
+              H35 Z ), fill = colour, stroke #141414 width 7, round joins, drop-shadow 0 8px 14px
+              rgba(0,0,0,0.45) , bobbing by bob.
+
+ chevrons     Column, gap 0.1·size: a label in the colour with ink text, then 3 chevrons, each SVG 0.17W x
+              0.07W (viewBox 120x50, path M10 8 L60 42 L110 8 ), stroke #fff width 13, round, margin-top
+              −0.012W, drop-shadow 0 4px 8px rgba(0,0,0,0.5) . Chevron i opacity 0.25 + 0.75·max(0,
+              sin(π·ph)), ph = ((f/fps)·2.2 − 0.28i) mod 1 — a pulse running down the three at 2.2 Hz.
+
+ ring         Column, gap 0.35·size: a dark label, then a 3·size box: an expanding ring (border 0.16·size solid
+              colour, scale 0.6 + 0.9·ph, opacity 1 − ph, ph = ((f/fps)·1.1) mod 1) around a solid dot (inset
+              0.55·size, i.e. 1.9·size across, colour, shadow 0 6px 16px rgba(0,0,0,0.4) ).
+
+Gotcha: wide display faces (unbounded, syne, archivo, bungee, bricolage) overflow the frame with a long label;
+the label never wraps.
+
+4.8 Other overlays
+4.8.1 Headline ( look.headline ) For: a big opening line.
+
+   Plan {text, word | at, dur (default 2.5 s), y (default 0.25), style} .
+   Default: kit display 800, round(0.098W) = 106 px, lineHeight 1.08, white, stroke round(0.14·size) #000 , text-
+   shadow 0 round(0.06·size) round(0.2·size) rgba(0,0,0,0.5) . Case as written, wraps inside 0.07W
+   side margins, centred at y. Motion: pop = spring(f, 12, 160): scale 0.8 + 0.2·pop, opacity min(1,
+   1.5·pop)·fadeOut 8.
+    style: 'board' (departures board): text uppercased, split into words (flex-wrap, word gap 0.35·tile, side
+   padding 0.06W). tile = min(round(0.86W / max(8, longest word)), round(0.085W)). Each letter on its own tile
+   0.82·tile x 1.18·tile, #16181c , radius 0.1·tile, shadow 0 6px 14px rgba(0,0,0,0.45) , letter gap 0.08·tile;
+   the letter in the kit display face 800 at 0.78·tile, #ffd23f , lineHeight 1; a split line across the middle, height
+   max(2, 0.03·tile), rgba(0,0,0,0.7) . Letter k (counted across the whole line) flips in: perspective(6·tile
+   px) rotateX(interpolate(f, [2 + 1.5k, 7 + 1.5k], [90, 0]) deg) . Exit fadeOut 8.
+
+4.8.2 Stamps ( look.stamps[] ) For: a small place name in a dashed postcard box.
+
+   Plan {text, word | at, dur (default 2.2 s), x (default 0.08), y (default 0.17), color} . th-
+   build's default y is 0.22. The component also takes size (font size fraction, default 0.05) but broll-build
+   doesn't pass it.
+   Anchor: top-left corner at (W·x, H·y).
+   Look: kit display 800, size round(W·0.05) = 54 px, letter-spacing 0.18·size, colour color ?? #fff , text-
+   shadow 0 2px 6px rgba(0,0,0,0.6) ; padding 0.35·size 0.6·size; border max(3, round(0.08·size)) px
+   dashed in color ?? rgba(255,255,255,0.95) ; radius 0.3·size; background rgba(0,0,0,0.35) ;
+    rotate(−3deg) .
+   Motion: slides in from the left: left = W·x − (1 − inS)·0.3W, inS = spring(f, 15, 150); no fade-in; fadeOut 8.
+
+4.8.3 Feature chips ( look.features[] ) For: writing a product feature on screen (a white chip with a green
+check).
+
+   Plan {text, word | at, dur (default 2.4 s), y (default 0.2; th-build and the component
+   fallback use 0.24), color} .
+
+   Look: a full-width row centred at H·y ( translateY(-50%) ); the chip: max width 0.84W; padding 0.45fs 0.8fs
+   0.45fs 0.5fs with fs = round(0.052W) = 56 px; background rgba(255,255,255,0.96) ; radius 0.9fs; shadow
+    0 14px 34px rgba(0,0,0,0.38) ; row, gap 0.5fs. Check: 1.35fs circle, color ?? #2fbf62 , a white "✓"
+   glyph at 0.85fs, scale = spring(f − 6, 11, 200). Text: kit body 800, fs, lineHeight 1.12, #141414 , uppercase,
+   letter-spacing 0.5, wraps (two lines fit).
+   Motion: slides in from the left, translateX(−(1 − inS)·0.6W), inS = spring(f, 16, 160); no fade-in; fadeOut 7.
+
+4.8.4 Disclaimer / fine print ( look.disclaimer ) For: the FDA line and a product caution, small, to the end of
+the video.
+
+   Plan {text, word | at, y} ; the build runs it from that moment to the video's end. y default 0.822 and is
+   the text's top edge (it's about 0.023H tall).
+   Look: kit body, weight 600 (renders the nearest loaded weight, usually 700), round(0.0165W) = 18 px,
+   lineHeight 1.25, white, text-shadow 0 1px 3px rgba(0,0,0,0.9) , 0 0 8px rgba(0,0,0,0.6) ; centred,
+   wraps inside 0.08W side margins.
+   Motion: opacity 0 → 0.92 over 6 frames; no exit.
+   With a stacked end cue (ring, arrow, chevrons) put the cue at y 0.815 and the fine print at 0.826; with a pill
+   cue, 0.822.
+
+4.8.5 REC ( look.rec ) For: a camcorder look (red dot, REC, running timecode) over the opening.
+
+   Plan true (whole video) or {word | at} : until the first cut at or after that moment. Runs from frame 0.
+   Size = round(0.042W) = 45 px; top = safeTop + 1.6·size. Left group at 0.08W: a 0.7·size dot #ff2d2d with
+   glow 0 0 10px rgba(255,45,45,0.7) , opacity 1 / 0.15 alternating every half second (floor(f/(fps/2)) mod 2);
+   gap 0.4·size; "REC". Right-aligned at 0.08W from the right edge: timecode 00:MM:SS:FF (frames 00-29),
+   tabular-nums . Text: kit body 700, white, letter-spacing 0.08·size, shadow 0 2px 6px rgba(0,0,0,0.7) .
+
+4.8.6 Progress bar ( look.progress ) For: a story bar at the top of the 4:5 area with chapter marks (not with a
+timer or stamps up there).
+
+   Plan {word | at (start, default 0), dur (default to the end), color, marks: [{text, word |
+   at}]} ; marks are stored relative to the bar's start.
+   Position: left 0.07W, width 0.86W, top = safeTop + 0.03W.
+   Label row (height 0.045W): the current chapter (the last mark whose from ≤ f): kit body 800, 0.032W, letter-
+   spacing 2, white, uppercase, shadow 0 2px 6px rgba(0,0,0,0.7) ; fades in over 6 frames at each new
+   mark (the old one is replaced at once).
+   Bar: height h = 0.011W, fully rounded, background rgba(255,255,255,0.3) , shadow 0 2px 8px
+   rgba(0,0,0,0.35) ; fill width = min(1, f/(total − 1)), colour color ?? #ffd400 , linear. Mark dots: 2.2h across
+   at from/total along the bar, top −0.6h, color once passed, else rgba(255,255,255,0.75) , border 0.3h
+    rgba(0,0,0,0.35) .
+4.8.7 Stickers ( stickers[] , PNG) For: a transparent sticker from broll/PNG/ (files about 2172 x 724), at most
+one per video.
+
+   Plan {sticker (id in stickers.json), word | at | after, dur (default 2 s), x (0.5), y (0.32),
+   width (820 px), rotate} .
+
+   Look: the PNG at width px (1080-frame px), height by its own aspect; left = W·x − width/2, centre at H·y;
+   filter: drop-shadow(0 10px 18px rgba(0,0,0,0.45)) .
+   Motion: inS = spring(f, 11, 170, mass 0.7), out = interpolate(f, [dur − 6, dur], [1, 0]); scale(inS·out) (pops in
+   and pops out); rotation (rotate ?? 0) + drift, drift = linear 0 → 1.5° over the sticker's life.
+
+4.8.8 Timer / stopwatch ( look.timer ; built by th-build only, broll-build drops it) For: proving "sets up in
+under a minute" on a timed setup.
+
+   Data {from, dur, seconds, hold (default 45 frames), x (0.5), y (0.22; steps 0.3), style,
+   steps} . Shown for dur + hold frames. t = min(seconds, seconds·f/dur) (the setup may be sped up); done = f
+   ≥ dur; k = min(1, f/dur). pop = spring(f, fps 30 fixed, 13, 160) scales it in; no exit fade. Kit body face 800
+   throughout.
+   pill (default): size round(0.075W); background rgba(10,10,12,0.86) → #14a44d when done; radius = size;
+   padding 0.22·size 0.5·size; shadow 0 14px 34px rgba(0,0,0,0.45) ; "⏱" (then "✓") at 0.62·size and the
+   time m:ss.cc in white, tabular-nums , letter-spacing 1.
+   ring: R = 0.1W, stroke sw = 0.022W; disc rgba(10,10,12,0.82) with a rgba(255,255,255,0.18) track;
+   progress arc (dash C·k, starting at 12 o'clock, round cap) #ffd400 → #2fbf62 when done; centre: whole
+   seconds at 0.75R, "SECONDS" (then "SECONDS ✓") at 0.24R, letter-spacing 2, opacity 0.85; drop-shadow
+    0 12px 26px rgba(0,0,0,0.45) .
+   bar: width 0.7W; header row "SETUP" / "N SEC" (then "{seconds} SEC ✓") at 0.045W, margin-bottom
+   0.012W; track height 0.05W, rgba(10,10,12,0.78) , border 3 px rgba(255,255,255,0.85) , fully rounded;
+   fill #ff2e93 → #2fbf62 when done, width k; drop-shadow 0 10px 22px rgba(0,0,0,0.5) .
+   steps: items default PULL THE TAB , PAIR IN THE APP , INTO THE BAG ; fs = 0.05W; card
+    rgba(255,255,255,0.94) , radius 0.8fs, padding 0.6fs 0.9fs, #141414 , shadow 0 14px 34px
+   rgba(0,0,0,0.4) , nowrap . Row i: a 1.2fs circle ( #2fbf62 with a white ✓ once k ≥ (i + 1)/n − 0.02, else
+    #e9ecef ), row opacity 1 if ticked or k > i/n, else 0.45. Footer 0.8fs: "0:SS" in #495057 , then "DONE IN
+   {seconds} SECONDS" in #2b8a3e .
+
+4.9 The 4:5 checks in broll-build (1080 x 1920: safeTop 285 px, safeBottom 1635 px)
+
+ ELEMENT                    CHECK                                                                        ALLOWED Y
+
+ captions (sentence         captionY·H ± 87.75 px (0.05W·1.3·1.25, half of two lines) inside 4:5         0.194-
+ styles)                                                                                                 0.806
+
+ captions (other styles)    captionY·H ± 107.4 px (0.074W·1.12·1.2)                                      0.204-
+                                                                                                         0.796
+
+ headline                   y·H ± 114.3 px (0.098W·1.08)                                                 0.208-
+                                                                                                         0.792
+
+ stamps                     (y + 0.02)·H ± 54 px                                                         0.157-
+                                                                                                         0.803
+ titles (every style)        y·H ± 216 px (half-height assumed 0.2W)                                       0.261-
+                                                                                                           0.739
+
+ feature chips               y·H ± 75.6 px (0.07W)                                                         0.188-
+                                                                                                           0.812
+
+ stickers                    the whole PNG box (from its real aspect) inside 4:5 and inside the            —
+                             frame width
+
+Not checked by the build: accents, end cue, progress bar, fine print, kit-title real extents (a two-line strike title at
+y 0.3 clips the top of 4:5; use 0.37). scripts/crop45-sheet.mjs checks the finished render by eye.
+
+4.10 Name lists: kit-names.mjs versus the code
+Every list in KIT matches the code exactly: fonts (16 = the KITS keys), titleStyles (18 = TITLE_STYLES), frames
+(6), devices (2), accents (13), enters (4), icons (4), captionStyles (9), grades (9). WORD_TIMED = karaoke, wordbox,
+fill; SENTENCE_STYLES = sentence, boxed, karaoke, minimal, brandbox (karaoke is in both: grouped by sentence,
+timed by word).
+
+In the code but not in kit-names.mjs (no name list, so checkKit never validates them):
+
+   End-cue variants: pill , arrow , chevrons , ring (BrollEdit look.cta.variant ).
+   Timer styles: pill , ring , bar , steps ( look.timer.style , th-build only).
+   Headline style board .
+   Plain-title overlay layouts behind , under , side , slots (picked by the build from the overlay file).
+   Shot fit modes cover , blur , contain ; shot rotate ; split ; snapshot ; phone (the original PhoneShot);
+   freeze /flash.
+
+   Before/after grades mono , sepia .
+   Mask tones (light, dark ), mask track , and the mask label strip (LabelStrip).
+    look.window , look.grain , look.vignette , look.rec , look.stamps , look.features (FeatureChip),
+    look.disclaimer (FinePrint), look.punch , look.progress , look.captionScale , look.captionText ,
+    look.captionColor , stickers.
+    SpeakerTag ( look.speakers , look.speakerTags ).
+   The plain pop title (no style) and BowSvg (shared by bow and ribbon).
+   Font faces usable as a kit-title font but not kit names: mono (Space Mono), neon (Tilt Neon), stencil
+   (Black Ops One), dmsans (DM Sans), and the value kit . checkKit warns on the four faces although kit
+   styles accept them. Caveat (snapshot label) is loaded in BrollEdit and appears nowhere else.
+   The PIP frame's pos option exists in kit.tsx but can't be reached from a plan.
+
+In kit-names but not usable: circle is listed (so it passes the name check) yet checkKit always warns against it
+(user ban, 2026-12-01).
+Stale comment: kit.tsx's header lists only the 2026-11-23 set (no cutout, holiday or motion-kit pieces, accents
+without callout/route) and says caption styles "add wordbox | minimal | fill"; the grades live in BrollEdit.tsx, not
+kit.tsx.
+5. ASSEMBLING ONE VIDEO'S LOOK (THE "MIX")
+Every video gets one mix, written into plan.json as "look":
+
+   1 font kit;
+   1 grade;
+   1 caption style, with one caption colour taken from the product (the coral of the print's flowers, a brand's
+   label colour, Movira's burgundy box);
+   2-4 titles:
+   one hero title for the hook at 0.1 s;
+   one or two label titles for facts and names;
+   at most one more for the payoff (a stamp, a counter, a slam);
+   0-2 accents (confetti on a payoff, a lower third with the product name, a spotlight, a progress bar for a list or
+   a journey);
+   1 end cue with short words, and the captions moved up to its capY;
+   fine print when the brand or a claim needs it;
+   at most one sticker, and not in every video.
+
+Rotate the mixes. Neighbouring videos never share a font, title style or frame, and a batch of five uses five
+different fonts, grades and caption styles. The five Svaha videos of 2026-12-01 are the worked example:
+
+ VIDEO           FONT       GRADE    CAPTIONS     TITLES         ACCENTS                                  END CUE
+
+ SV01            lilita     bright   wordbox,     slam hook,     punch zoom on "whole"                    pill SHOP
+ The vase                            coral        tape label,                                             THE
+ (pocket                             #e4572e      sticker fact                                            MANTIS
+ comedy)                                                                                                  DRESS
+
+ SV02            fraunces   film     karaoke,     typewriter     none                                     arrow SEE
+ Look                                yellow       hook,                                                   IT UP
+ closer                              #f6c945      reveal,                                                 CLOSE
+ (stealth                                         highlight,
+ nerdy)                                           neon
+
+ SV03 Not        anton      warm     boxed,       typewriter     confetti on the twirl; fine print with   chevrons
+ a dress                             white on     hook, slam     the return terms                         30-DAY
+ person                              #111         twist, tape                                             RETURNS
+                                                  fact,
+                                                  sticker
+                                                  sizes
+
+ SV04            grotesk    teal     sentence,    echo hook,     progress bar HOME/ROAD/PATIO;            ring FIND
+ One                                 white        sticker        lower third MANTIS TWIRL DRESS           YOURS
+ dress,                                           joke,          · SVAHA
+ three                                            marker
+ places                                           label
+ SV05         bebas       punch      pop          tape hook,      progress bar                         pill TAKE
+ Four                                             ink stamp       TWIRL/POCKETS/MOVE/CLOSE-            THE
+ tests                                            PASSED,         UP                                   TWIRL
+                                                  counter 4/4                                          TEST
+
+Match the style to the line's job:
+
+   Hooks: slam (a shock), typewriter (a tease that ends in "..."), echo (a number claim), tape or highlight (a bold
+   statement), bubble (only for a real comment, quoted with permission; never a made-up commenter).
+   Reveals and twists: reveal, slam, neon, strike (crosses out the old belief and shows the new one; the user
+   preferred a plain tease-then-twist over strike-through on one video, so use it sparingly).
+   Facts and names: tape (label maker), highlight, marker, sticker, lower third.
+   Numbers: counter (rolling digits), echo, slam.
+   Journeys and lists: progress bar, route card, gift list.
+   Proof moments: ink stamp (PASSED, a date), confetti, punch zoom.
+   Gifts and holidays: gifttag, ribbon (but not edge to edge), bow, snow, lights, sparkle.
+
+The same cut can also come in three ready-made looks for the creator to choose from. This was done for
+Movira and No Crap In It, and both chose v1:
+
+   v1-clean: a brand subtitle box, chapter strips, one label;
+   v2-story: karaoke, strike-throughs, a comment-style bubble, a rolling number;
+   v3-bold: word boxes, stickers, punch zooms, confetti.
+
+
+6. PLACEMENT RULES AND LESSONS (EACH ONE COST A REVISION)
+General:
+
+   Never the hand-drawn circle accent (user, 2026-12-01: "do not use any longer"). Point at details with
+   callouts, arrows, spotlights or titles. MVP's video-production-prompt.txt still lists "circle": drop it.
+   Never cover a face, the product label at the start, the brand's packaging, or an object held up to camera.
+   A stamp over a held-up vase covered the joke and ran off the frame edge, so it was dropped (SV05).
+   Don't repeat the caption's words in a title at the same moment. SV01's "IT TWIRLS" sticker sat over the
+   caption "it twirls", so it became "3/4 CIRCLE SKIRT", a fact the voice doesn't say.
+   Titles and captions must not touch. A low hook title (y 0.57-0.66) means captionY 0.79.
+   A lower third or title still on screen when the end cue starts must sit above the cue's capY. SV04's lower third
+   at y 0.5 covered "Tap Shop Now to find yours." It moved to 0.4.
+   A progress bar needs a dur that ends before the CTA. Otherwise it runs across the end card and through
+   faces in close-ups.
+   Nothing may read as cut off at the frame edge: a full-width band or an edge-to-edge ribbon looks clipped.
+   Keep x so that half the title's width fits.
+   Typed titles (typewriter, tape) need time to finish, at 1.1 frames a letter. Keep them short.
+   Fonts must read at a glance. A thin strike title over the busy basket mesh couldn't be read, so hook titles
+   over busy texture use a solid style (highlight bars, tape, bubble, slam).
+   Two-line strike titles at y 0.3 clip at the top of the 4:5 box; use y 0.37.
+Captions:
+
+   Captions follow what was said, not the script. Whisper drops words, so scan for dropped words and listen
+   before every render.
+   Word-style captions force capitals. "nHA" becomes "NHA", so brands with mixed-case names use a
+   sentence style.
+   fill captions draw the not-yet-spoken words as a thin white outline, which disappears over white products.
+   Use wordbox, boxed or karaoke there.
+   A captionReplace key can't end in punctuation (it's matched with \b).
+   No speaker name tags and no caption colours by speaker or gender. One caption colour per video.
+   brandbox: the brand's own subtitle box (Movira: white Inter Bold on #5A1F2B, rounded), with captionMax 24
+   for one-line boxes.
+
+End cues:
+
+   Short invitations only: SHOP THE MANTIS DRESS, SEE IT UP CLOSE, FIND YOURS, LINK BELOW, TAP
+   BELOW. Never prices, percentages, sale names, "free", scarcity or urgency unless the brand's rules allow it
+   (plan flags saleOk and freeOk).
+   Wide fonts (unbounded, syne, archivo, bungee, bricolage) overflow with long labels: keep those to about 12
+   characters.
+   The pill writes dark text only on colours starting #f. A pale colour that doesn't start with #f gets white text, so
+   use a dark colour or a #f... colour.
+   With a stacked cue (ring, arrow, chevrons) the fine print goes at y 0.826 and the captions at capY 0.6.
+
+Brands and logos:
+
+   Other brands' logos in the footage get covered:
+   a label-maker strip over them, which reads as a deliberate graphic ("WALLET" over a store card and a
+   designer card holder, SV01/SV03; "CLOSEST WINS LUNCH" over a cash line on a game card);
+   or trim, zoom or reframe them out.
+   A frosted blur box looked bad (user, 2026-11-24). Blur only small incidental things like licence plates and
+   street addresses, with a dark box that tracks them.
+   Never blur or cover the brand's own packaging, even where its label says something we can't say ourselves.
+
+Flash scan false alarms:
+
+   A slam title's landing (oversized letters for 4 frames, then the shake) shows up as a "cut" in the first 0.1-0.3 s.
+   Look at the frames and confirm it before moving on.
+
+
+7. MAKING NEW ASSETS
+New title styles, accents or effects:
+
+1. Build the component with the same contract as the others: it takes text, sub, x, y, size, rotate, color, accent,
+   font and dur. Sizes are fractions of the width. Fit the text automatically from its length and the font's capital
+   width, and fade out over the last 6-8 frames.
+2. Add its name to the kit-names list so the build accepts it.
+3. Put it in a labelled preview reel over real footage (scripts/kit-showcase.mjs is the model). Each piece is
+   named at the top of the frame while it plays.
+4. The creator approves the reel, and only then does the piece join the kit. Rejected pieces are written down as
+   banned, the way the circle accent was.
+
+Fonts:
+
+   Google Fonts only (SIL Open Font License, free for commercial video). Load the exact weights used.
+   For each font, measure its average capital width w in em (anton 0.5, bebas 0.42, lilita 0.6, unbounded 1.02).
+   The kit sizes titles with it, as size = min(cap, usable width / (longest line length x w)).
+   Give each font kit a display face (titles, pop captions) and a body face (small text, chips, captions in
+   sentence styles).
+   Check every font renders the symbols you use (♀, ·, curly quotes, ×). Kit fonts rendered ♀ fine.
+   Give the renderer enough time to load fonts: 120 s, not the default 30 s.
+
+Stickers:
+
+   Transparent PNGs about 2172x724, each listed in a catalog with its file, its text and when it fits
+   (broll/PNG/stickers.json).
+   At most one per video, in the upper part of the 4:5 box.
+   Stickers that name the product follow the brand's product-timing rule.
+
+Colours:
+
+   Take the accent colour from the product or print (a flower in the dress, the bottle's label, the brand box).
+   Use one accent colour per video, plus white and a near-black (#111 or #141414) for boxes.
+
+Music and sound (covered in video-production-prompt.txt 2.11):
+   Instrumentals only. Word the prompt so the melody sits on instruments ("melody played on glockenspiel and
+   piano").
+   Whisper-check every track: varied words mean voices, and the track is rejected.
+   Fit the track to the voice length + 1.25 s, level it to -20 LUFS, and play it at bed volume 0.2.
+   Some briefs ban music: Svaha adds its own licensed music, so we deliver voice only.
+   Sound effects (a sizzle bed) play only while the matching thing is on screen.
+
+
+8. QA FOR FLOURISHES (BEFORE AND AFTER THE RENDER)
+Before rendering:
+
+   Build and read every warning. A warning about a jump cut, a short shot or too many titles is a question to
+   answer, not noise.
+   List where every title, accent and cue lands in seconds from the built edit.json, and check each anchor word
+   fired at the right moment.
+   Render stills at 0.7 s into every title, accent and cue, at the pile or logo shots, and 0.3 s before the end. Look
+   at each one:
+   faces covered?
+   titles touching captions?
+   title text the same as the caption?
+   anything clipped at the edge?
+   logos visible?
+   progress bar or lower third still up during the CTA?
+
+After rendering:
+
+   Flash scan: every frame-level jump that isn't a planned cut. Check each flag (title landings are false alarms).
+   4:5 crop sheet: the render cropped to the centred 4:5 box at every title, accent and cue, plus a spread of
+   shots.
+   Length, size and loudness (about -19 LUFS voice).
+
+Report what was checked and what it found.
+
+
+9. HOW MVP COULD OFFER THIS TO MEMBERS
+A proposal for you to refine:
+
+   Store the kit as data: each style's name, family (title, accent, caption, grade, cue), parameters with defaults
+   and limits, and preview stills or GIFs from the reels.
+   Auto-mix: when a member builds a batch, the engine picks one mix per video:
+   it never reuses a font, title style or grade among neighbours;
+   it takes the accent colour from the product photo;
+   it matches title styles to each line's job (section 5).
+   Presets for members who want a choice: Clean, Story and Bold (v1, v2 and v3 in section 5).
+   Anchoring by word: members pick a word in the transcript and a style, and the engine sets at, dur and
+   position (the default slot for the style, moved off faces using the stills).
+   Placement guard: the build checks from sections 2 and 6 run before any render, as blocking errors and
+   warnings shown to the member in plain words.
+   Stills preview: members see the stills sheet before spending a render.
+   Logo cover: a member marks a logo on a still, and the engine places a label strip. Never a blur box, and
+   never over the brand's own packaging.
+   New styles go through the preview-reel approval in section 7 before members see them.
+   Brand rules (no sale words, fine print text, claims) come from the brand's rule sheet (video-production-
+   prompt.txt 2.2), and the look reads them: the end-cue words, saleOk and freeOk, and the fine print.
+
+
+10. WHAT I WANT BACK
+1. What MVP's editor or render worker can already draw, and what's missing, piece by piece against section 4.
+2. A build order. Start with the pieces that carry most videos: the caption styles, the hero title styles (slam,
+   typewriter, tape, highlight, sticker), the pill and stacked end cues, fine print, the label strip and the grades.
+   Then the accents, then the holiday and motion kits.
+3. The data shape for a look (you can start from the plan.json "look" block in the Svaha examples) and for the
+   kit catalog.
+4. How members will see and choose looks in the app.
+
