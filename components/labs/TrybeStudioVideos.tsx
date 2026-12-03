@@ -308,11 +308,11 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         <button className={btn} style={from === 'computer' ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT, border: '1px solid transparent' } : btnSoft} onClick={() => setFrom(from === 'computer' ? null : 'computer')} aria-expanded={from === 'computer'}><UploadCloud size={14} /> From this computer</button>
         <button className={btn} style={from === 'drive' ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT, border: '1px solid transparent' } : btnSoft} onClick={() => setFrom(from === 'drive' ? null : 'drive')} aria-expanded={from === 'drive'}><HardDrive size={14} /> From Google Drive</button>
       </div>
-      {from === 'computer' && <ComputerBatch settings={settings} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} studio={{ brandId: brand.id }} />}
+      {from === 'computer' && <ComputerBatch settings={settings} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} studio={{ brandId: brand.id, projectId: project?.id ?? null }} />}
       {from === 'drive' && (drive === null
         ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking Google Drive...</p>
         : drive.connected
-          ? <DriveBatch drive={drive} loadDrive={loadDrive} settings={settings} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} studio={{ brandId: brand.id }} />
+          ? <DriveBatch drive={drive} loadDrive={loadDrive} settings={settings} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} studio={{ brandId: brand.id, projectId: project?.id ?? null }} />
           : <p className="text-[13px]" style={soft}>{drive.error ? `${drive.error} ` : ''}Google Drive is not connected yet. <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Connect it in the Review Editor</a>, then come back here.</p>)}
       </details>
 

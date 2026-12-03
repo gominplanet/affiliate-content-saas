@@ -144,7 +144,7 @@ check('the studio takes vertical 9:16 only, said in words', /if \(row\.studio_br
 check('every studio video is checked against its brand\'s rules when it is made, a clip-first one as a whole', /else if \(row\.studio_brand_id && row\.studio_role !== 'clip'\)/.test(SRV) && /campaign: rules/.test(SRV) && /checkCut\(\{ words: all\.words, seconds: all\.seconds, campaign: rules \}\)/.test(SRV))
 for (const f of ['components/review-editor/ComputerBatch.tsx', 'components/review-editor/DriveBatch.tsx']) {
   const src2 = read(f)
-  check(`${f}: sideways files are left out and named before uploading`, /filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(src2) && /studio: \{ brandId: studio\.brandId \}/.test(src2))
+  check(`${f}: sideways files are left out and named before uploading`, /filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(src2) && /studio: \{ brandId: studio\.brandId, \.\.\.\(studio\.projectId \? \{ projectId: studio\.projectId \} : \{\}\) \}/.test(src2))
 }
 const VID = read('components/labs/TrybeStudioVideos.tsx')
 check('Send makes the same record and send as Upload', /action: 'create'/.test(VID) && /sendDropToTrybe\(/.test(VID) && /toTrybe: true/.test(VID) && /requestTrybePutFile/.test(VID))

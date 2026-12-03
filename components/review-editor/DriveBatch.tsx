@@ -43,7 +43,8 @@ export default function DriveBatch({ drive, loadDrive, settings, onAdded, left =
    *  TRYBE ad, and MVP finds each one's script from what is said. */
   trybe?: { campaignId: string } | null
   /** An Video Builder brand: every video is a TRYBE ad for it, vertical 9:16 only. */
-  studio?: { brandId: string } | null
+  /** A Video Builder brand, and the set the page is showing (its videos are listed by set). */
+  studio?: { brandId: string; projectId?: string | null } | null
   /** Dead Space (components/dead-space): talking takes only, each cleaned up as a talking head. */
   deadSpace?: boolean
 }) {
@@ -140,7 +141,7 @@ export default function DriveBatch({ drive, loadDrive, settings, onAdded, left =
         const look = cleanSettings({ ...settings, kind: kindOf(v), callouts: v.callouts ?? [] }, settings)
         const r = await fetch('/api/review-edit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), ...addBody(v), product: v.product, settings: look, ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId } } : {}) }),
+          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), ...addBody(v), product: v.product, settings: look, ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId, ...(studio.projectId ? { projectId: studio.projectId } : {}) } } : {}) }),
         })
         const d = await r.json().catch(() => ({}))
         if (r.ok) ok++

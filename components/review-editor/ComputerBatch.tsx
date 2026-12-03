@@ -94,7 +94,8 @@ export default function ComputerBatch({ settings, onAdded, left = null, trybeLef
   trybe?: { campaignId: string } | null
   /** An Video Builder brand (components/labs/TrybeStudio): every video is a
    *  TRYBE ad for it, and only vertical 9:16 files are taken. */
-  studio?: { brandId: string } | null
+  /** A Video Builder brand, and the set the page is showing (its videos are listed by set). */
+  studio?: { brandId: string; projectId?: string | null } | null
   /** Dead Space (components/dead-space): talking takes only, each cleaned up as a talking head. */
   deadSpace?: boolean
 }) {
@@ -242,7 +243,7 @@ export default function ComputerBatch({ settings, onAdded, left = null, trybeLef
         const look = cleanSettings({ ...settings, kind: kindOf(v), callouts: v.callouts ?? [] }, settings)
         const r = await fetch('/api/review-edit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), review: take(v.a), ...(v.b.length ? { broll: take(v.b) } : {}), product: v.product, settings: look, ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId } } : {}) }),
+          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), review: take(v.a), ...(v.b.length ? { broll: take(v.b) } : {}), product: v.product, settings: look, ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId, ...(studio.projectId ? { projectId: studio.projectId } : {}) } } : {}) }),
         })
         const d = await r.json().catch(() => ({})) as { error?: string; allowanceFull?: boolean }
         if (r.ok) {

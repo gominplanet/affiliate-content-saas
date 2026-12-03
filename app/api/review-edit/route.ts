@@ -84,6 +84,8 @@ const STUDIO_SQL = 'The Video Builder needs migration 476 in Supabase first.'
 const studioMissing = (m?: string) => !!m && /studio_brand_id|studio_send|studio_project_id/.test(m)
 /** Video Builder sets need migration 477. */
 const PROJECT_SQL = 'The Video Builder needs migration 477 in Supabase first.'
+/** How far back a set takes back its brand's videos added without a set (see the list below). */
+const ADOPT_DAYS = 7
 
 async function gate() {
   const supabase = await createServerClient()
@@ -244,6 +246,17 @@ export async function GET(request: Request) {
     if (forDeadSpace) q = q.eq('settings->>kind', 'deadspace')
     if (hideCombos) q = q.or('studio_role.is.null,studio_role.neq.combo')
     return q.order('created_at', { ascending: false }).limit(forBatch || forStudio ? 300 : 40)
+  }
+  // ADOPTED INTO THEIR SET (Seb, 2026-12-03: "I added the talking head and then some broll and then nothing else
+  // happens"): until today the one-take upload on a set's page sent only the brand, so its videos were made but
+  // listed under no set. A brand with this one set takes back its videos added without one in the last week.
+  if (forStudio && forProject) {
+    const { data: sets } = await db.from('studio_projects').select('id').eq('user_id', g.userId).eq('brand_id', forStudio).limit(2)
+    if (sets?.length === 1 && sets[0].id === forProject) {
+      await db.from('review_edits').update({ studio_project_id: forProject }).eq('user_id', g.userId).eq('studio_brand_id', forStudio)
+        .is('studio_project_id', null).is('studio_role', null).gte('created_at', new Date(Date.now() - ADOPT_DAYS * 86_400_000).toISOString())
+        .then(() => null, () => null)
+    }
   }
   const plainList = !forBatch && !forStudio && !forProject
   let { data, error } = await listQ(plainList)
