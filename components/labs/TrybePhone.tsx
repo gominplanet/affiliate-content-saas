@@ -623,6 +623,9 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
   const [err, setErr] = useState<string | null>(null)
   // Where MVP found the brand's brief when none was kept for this set (adopt), said on screen.
   const [found, setFound] = useState<string | null>(null)
+  // WHAT THE PRODUCT IS, asked when MVP knows nothing about it (Seb, 2026-12-03: a silicone ring written up as a smart tracker).
+  const [needFacts, setNeedFacts] = useState<string | null>(null)
+  const [facts, setFacts] = useState('')
   useEffect(() => {
     let gone = false
     const known = (f: DirectionFrom | null) => !!f && !!(f.brief || f.briefDoc || f.chat || f.chatLinks || f.added)
@@ -669,9 +672,12 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
         setRules(true)
       }
       setBusy('MVP is writing your scripts and checking them against the brand\u2019s rules. Usually 1 to 2 minutes: keep this screen open.')
+      const told = needFacts ? { facts: facts.trim() } : {}
       const c = await post('/api/labs/trybe-studio', fresh
-        ? { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, fresh: true, direction: context.trim() }
-        : { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim() }, 290_000)
+        ? { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, fresh: true, direction: context.trim(), ...told }
+        : { action: 'scripts', projectId: set.id, videoType: set.videoType, ...counts, context: context.trim(), ...told }, 290_000)
+      if (c.status === 422 && c.d.needsFacts) { setNeedFacts(String(c.d.error || '')); return }
+      setNeedFacts(null)
       const p = c.d.project as { scripts?: ModularScripts | null; check?: { from?: unknown } | null } | undefined
       if (!c.ok || !p?.scripts) throw new Error(String(c.d.error || `MVP answered ${c.status}`))
       onScripts(p.scripts, readDirectionFrom(p.check?.from))
@@ -715,7 +721,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
           {!rules && !inMemory && (
             <label className="grid gap-1">
               <span className="text-[14px] font-semibold">The brief</span>
-              <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={6} disabled={!!busy} placeholder="Paste what the brand asks for: the product, what to show and say, what not to." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+              <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={6} disabled={!!busy} placeholder="Paste what the brand asks for: the product, what to show and say, what not to. No brief? Say what the product is." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
             </label>
           )}
           <div className="grid gap-2">
@@ -727,7 +733,14 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
             <span className="text-[14px] font-semibold">{fresh ? 'What should be different?' : 'Anything MVP should know'} <span style={soft}>(if you want)</span></span>
             <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={fresh ? 3 : 2} disabled={!!busy} placeholder={fresh ? 'Another angle, funnier, shorter hooks, show it in the kitchen.' : 'An angle, a feature to show, how you use it.'} className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} maxLength={2000} />
           </label>
-          <button onClick={() => void write()} disabled={!!busy} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {fresh ? (rules === false && !inMemory ? 'Read it and write a new script' : 'Write a new script') : rules || inMemory ? 'Write my scripts' : 'Read it and write my scripts'}</button>
+          {needFacts && (
+            <label className="grid gap-1.5 rounded-xl p-3" style={{ background: 'rgba(180,83,9,.08)', border: `1px solid ${AMBER}` }}>
+              <span className="text-[14px] font-semibold flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {needFacts}</span>
+              <textarea value={facts} onChange={(e) => setFacts(e.target.value)} rows={4} disabled={!!busy} maxLength={2000} placeholder="e.g. A black silicone ring, the toughest and most durable silicone ring they make. Not a smart ring: no app, no tracking." className="w-full rounded-xl border px-3 py-2.5 text-[16px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+              <span className="text-[13px]" style={soft}>Kept with {brand}&rsquo;s rules, so MVP never asks again.</span>
+            </label>
+          )}
+          <button onClick={() => void write()} disabled={!!busy || (!!needFacts && facts.trim().length < 15)} className={bigBtn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {fresh ? (rules === false && !inMemory ? 'Read it and write a new script' : 'Write a new script') : rules || inMemory ? 'Write my scripts' : 'Read it and write my scripts'}</button>
           {busy && <p className="text-[14px] flex items-start gap-1.5" style={soft}><Loader2 size={15} className="animate-spin mt-0.5 shrink-0" /> {busy}</p>}
           {err && <p className="text-[14px] flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}
           {!busy && <button onClick={() => (fresh ? onCancel?.() : setOpen(false))} className="min-h-[40px] text-[14px] font-semibold" style={soft}>{fresh ? 'Keep the script I have' : 'Record without a script'}</button>}

@@ -57,6 +57,9 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   const [type, setType] = useState<VideoType>(project.videoType)
   const [counts, setCounts] = useState({ hooks: project.scripts?.hooks.length || 3, bodies: project.scripts?.bodies.length || 3, ctas: project.scripts ? project.scripts.ctas.length : 3 })
   const [context, setContext] = useState('')
+  // WHAT THE PRODUCT IS, asked when MVP knows nothing about it (lib/brand-direction knowsProduct).
+  const [needFacts, setNeedFacts] = useState<string | null>(null)
+  const [facts, setFacts] = useState('')
   // Written by MVP from the rules, or the shoot sheet the brand sent (lib/shoot-sheet).
   const [source, setSource] = useState<'write' | 'sheet' | 'writer'>(readFacts(project.options?.sheet) ? 'sheet' : 'write')
   const [busy, setBusy] = useState(false)
@@ -67,9 +70,11 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   async function write() {
     setBusy(true); setErr(null)
     try {
-      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scripts', projectId: project.id, videoType: type, ...counts, context }), signal: AbortSignal.timeout(290_000) })
+      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scripts', projectId: project.id, videoType: type, ...counts, context, ...(needFacts ? { facts: facts.trim() } : {}) }), signal: AbortSignal.timeout(290_000) })
       const j = await r.json().catch(() => ({}))
+      if (r.status === 422 && j.needsFacts) { setNeedFacts(String(j.error || '')); return }
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
+      setNeedFacts(null)
       onProject(j.project as BuilderProject)
     } catch (e) { setErr(e instanceof Error ? (/timeout|abort/i.test(e.message) ? 'No answer in five minutes. Try again.' : e.message) : 'No answer') } finally { setBusy(false) }
   }
@@ -116,8 +121,15 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
       </div>
       <label className="block text-[12.5px]"><span className="font-semibold">Context</span> <span style={soft}>(optional: who is on camera, where you film, what is true about you)</span>
         <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} placeholder="e.g. Michelle films in the kitchen; Walter, our French bulldog, can be in the B-roll." className="mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} /></label>
+      {needFacts && (
+        <label className="block rounded-xl p-3 text-[13px]" style={{ background: 'rgba(180,83,9,.08)', border: `1px solid ${AMBER}` }}>
+          <span className="flex items-start gap-1.5 font-semibold" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {needFacts}</span>
+          <textarea rows={3} value={facts} onChange={(e) => setFacts(e.target.value.slice(0, 2000))} placeholder="e.g. A black silicone ring, the toughest and most durable one the brand makes. Not a smart ring: no app, no tracking." className="mt-2 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} />
+          <span className="block mt-1" style={soft}>Kept with {brand.name}&rsquo;s rules, so MVP never asks again.</span>
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => void write()} disabled={busy || !hasRules} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
+        <button onClick={() => void write()} disabled={busy || !hasRules || (!!needFacts && facts.trim().length < 15)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} {s ? 'Write new scripts' : 'Write the scripts'}
         </button>
         <span className="text-[12.5px]" style={soft}>{busy ? 'Writing and checking them against the rules. Usually 30 to 90 seconds.' : s ? 'Writing new ones replaces these.' : ''}</span>

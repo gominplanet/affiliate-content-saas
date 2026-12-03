@@ -40,7 +40,7 @@ import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { SHEET_SYSTEM, hashText, safeJson, readQuestions, readSheet, sheetFromReply, sheetInput, upsertSource, SOURCE_TEXT_MAX, type OldSource, type RuleQuestion, type RuleSource, type SourceKind } from '@/lib/studio-rules'
 import { readFileBytes, readLinkText, READ_MAX_BYTES } from '@/lib/studio-read'
 import { scriptsSystem, scriptsInput, parseScripts, checkScripts, readScripts, MAX_PARTS, type VideoType, freshBlock, applyScriptEdits, ideasToScripts, type WriterVideo, SCRIPTS_TOOL, scriptsReplyText } from '@/lib/studio-scripts'
-import { directionParts, directionText, directionFrom } from '@/lib/brand-direction'
+import { directionParts, directionText, directionFrom, knowsProduct, factsAsk } from '@/lib/brand-direction'
 import { currentEdits, type ProjectLite } from '@/lib/current-edits'
 import { cleanSettings } from '@/lib/review-edit'
 import { readBrandSheet, checkPairs } from '@/lib/shoot-sheet-ai'
@@ -603,12 +603,24 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (spend) return spend
     const system = scriptsSystem({ type, ...counts, bannedRule: BANNED_RULE })
     const brandName = project.brand_name || row.brand_name || 'the brand'
+    // WHAT THE CREATOR SAYS THE PRODUCT IS, when MVP asked (knowsProduct
+    // below): kept with the brand's rules, so it is never asked again.
+    const facts = typeof body.facts === 'string' ? body.facts.replace(/[\u0000-\u0008]/g, '').trim().slice(0, 2000) : ''
+    if (facts.length >= 15) {
+      const at = new Date().toISOString()
+      const next = upsertSource(row.sources || [], row.history || [], { id: 'facts', kind: 'text', label: `What you said ${project.product} is`, text: facts, readAt: at, hash: hashText(facts), error: null }, at)
+      await db.from('trybe_brand_rules').update(safeJson({ sources: next.sources, history: next.history, updated_at: at })).eq('user_id', g.userId).eq('brand_id', project.brand_id)
+      row.sources = next.sources; row.history = next.history
+    }
     // WHAT THE BRAND ASKED FOR (lib/brand-direction; Seb, 2026-12-02: "the
     // latest information in the chat, especially when it comes to hooks and
     // ideas ... if the brief is there ... always"): its brief and chat word for
     // word, not only the do's and don'ts drawn from them; kept with the
     // scripts so the screen says what they followed.
     const dir = directionParts(row.sources)
+    // NOTHING KNOWN, NOTHING GUESSED (Seb, 2026-12-03): with no brief, no chat
+    // and no notes about the product, MVP asks what it is before writing.
+    if (!knowsProduct(dir, `${context} ${facts}`, project.product)) return NextResponse.json({ error: factsAsk(brandName, project.product), needsFacts: true }, { status: 422 })
     const brandAsks = directionText(dir, brandName)
     const from = directionFrom(dir)
     // WINNING TEMPLATES (lib/trybe-templates; Seb, 2026-11-30: "a few

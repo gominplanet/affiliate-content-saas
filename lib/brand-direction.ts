@@ -195,3 +195,29 @@ export function planFollowedWords(p: { brief?: 'text' | 'link_only' | 'none'; br
   if (!bits.length) return { tone: 'warn', text: `MVP had no brief or chat from ${who}, so these follow the brand and its products only.${noBrief}` }
   return { tone: p.brief === 'text' && p.briefFrom !== 'kept' ? 'ok' : 'warn', text: `Written following ${bits.join(' and ')}.${noBrief}${noChat}` }
 }
+
+// ── WHAT MVP KNOWS ABOUT THE PRODUCT (Seb, 2026-12-03: a Groove Alpha Ring,
+// a silicone ring, was written up as a smart tracker ring: no brief, no chat,
+// no website, only its name. "Should we give MVP the power of stopping and
+// saying, I don't know what this is, ask for more information?") ──
+
+/** Words MVP needs about the product, beyond its name, before it writes. */
+export const KNOWS_PRODUCT_WORDS = 12
+
+/** How many words MVP has about the product from the brand (its brief, its
+ *  document, its chat and the chat's links, what was added to its rules) and
+ *  from the creator, not counting the product's own name. Pure. */
+export function productWords(parts: DirectionParts, context: string, product: string): number {
+  const name = new Set(String(product || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))
+  const all = [parts.brief?.text, parts.briefDoc?.text, parts.chat?.text, parts.chat?.docs, ...parts.chatLinks.map((l) => l.text), ...parts.added.map((a) => a.text), context]
+    .filter((t): t is string => typeof t === 'string' && !!t.trim()).join(' ').toLowerCase()
+  return all.split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !name.has(w)).length
+}
+
+/** Whether MVP knows enough about the product to write about it. Pure. */
+export const knowsProduct = (parts: DirectionParts, context: string, product: string) => productWords(parts, context, product) >= KNOWS_PRODUCT_WORDS
+
+/** What the creator is asked when it does not. Pure. */
+export function factsAsk(brand: string, product: string): string {
+  return `MVP knows nothing about ${product} yet: ${brand} has no brief, no chat with you and no website or notes in its rules, so it would only be guessing. Say in a sentence or two what it is and what is true about it (what it is made of, what it does, what makes it different), and MVP writes from that and nothing else.`
+}
