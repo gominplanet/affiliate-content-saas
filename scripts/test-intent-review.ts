@@ -43,7 +43,7 @@ const r2 = reviewRows(P, RK, 'story', [{ i: 1, remove: true, at: '' }])
 check('taking out one half of a pair shows both as out', r2[0].removed && r2[1].removed && !r2.find((r) => r.device === 'title')!.removed)
 
 // ── THE CHANGES, CLEANED ──
-const ce = cleanEdits([{ i: 2, text: 'FOR LIFE — COVERED', style: 'slam' }, { i: 99, remove: true }, { i: 3, text: '7+' }, { i: 0, device: 'stamp' }, { i: 2, device: 'stamp' }, { i: 4, remove: true }, 'nonsense', { i: 3, sub: 'x'.repeat(90) }], P, 't')
+const ce = cleanEdits([{ i: 2, text: 'FOR LIFE \u2014 COVERED', style: 'slam' }, { i: 99, remove: true }, { i: 3, text: '7+' }, { i: 0, device: 'stamp' }, { i: 2, device: 'stamp' }, { i: 4, remove: true }, 'nonsense', { i: 3, sub: 'x'.repeat(90) }], P, 't')
 check('cleaned: no dashes, no moment the plan lacks, nothing unchanged, a swap only where offered, words at most 60', ce.length === 4 && ce[0].text === 'FOR LIFE , COVERED' && ce[0].style === 'slam' && !ce.some((e) => e.i === 99) && !ce.some((e) => e.i === 0) && ce.some((e) => e.i === 2 && e.device === 'stamp') && ce.some((e) => e.i === 4 && e.remove) && ce.find((e) => e.i === 3)!.sub!.length === 60, ce)
 const sw = withEdits(P, [{ i: 2, device: 'stamp', at: '' }, { i: 0, style: 'slam', at: '' }])
 check('a title made a stamp is drawn as a stamp; a pair keeps its own device', sw.moments[2].device === 'stamp' && sw.moments[0].device === 'strike' && sw.moments[0].style === undefined)
@@ -60,7 +60,7 @@ const many: EditLogEntry[] = [
   ...['a', 'b', 'c'].map((v, k) => ({ at: 'x', video: v, change: 'words' as const, device: 'title' as const, before: `THE BEST ONE EVER ${k}`, after: `BEST ${k}` })),
 ]
 const lr = learnedRules(many)
-check('a style kept, a level kept, shorter words, and their own rewrites as examples', lr.some((x) => /prefer tape for plain titles/.test(x)) && lr.some((x) => /chose Clean on 3 videos/.test(x)) && lr.some((x) => /keep titles shorter/.test(x)) && lr.some((x) => /"THE BEST ONE EVER 0" became "BEST 0"/.test(x)) && lr.every((x) => !/[–—]/.test(x)), lr)
+check('a style kept, a level kept, shorter words, and their own rewrites as examples', lr.some((x) => /prefer tape for plain titles/.test(x)) && lr.some((x) => /chose Clean on 3 videos/.test(x)) && lr.some((x) => /keep titles shorter/.test(x)) && lr.some((x) => /"THE BEST ONE EVER 0" became "BEST 0"/.test(x)) && lr.every((x) => !/[\u2013\u2014]/.test(x)), lr)
 check('the director reads the creator’s rules', /WHAT THIS CREATOR CHANGED ON EARLIER VIDEOS[^]*- They took out the punch zoom/.test(intentInput({ words: RK, cuts: [], rules: {}, product: 'X', learned: learnedRules([punchOut('a'), punchOut('b'), punchOut('c')]) })) && !/WHAT THIS CREATOR/.test(intentInput({ words: RK, cuts: [], rules: {}, product: 'X' })))
 check('the log is kept per creator', editLogKey('u1') === 'intentedits:u1')
 
@@ -74,7 +74,7 @@ const API = read('app/api/review-edit/route.ts'), RES = read('lib/review-edit-se
 check('the card’s action: changes cleaned, kept on the video, logged for the creator, made again from the kept plan on request', /if \(action === 'intent'\) \{/.test(API) && /cleanEdits\(body\.edits, kept\.plan, at\)/.test(API) && /editLogKey\(g\.userId\)/.test(API) && /\.slice\(-LOG_MAX\)/.test(API) && /status: 'waiting', attempts: 0/.test(API) && /sweepCombos\(db, \{ userId: g\.userId, ids: \[row\.id\] \}\)/.test(API))
 check('the card gets the plan, the words and the member’s changes, and the stills sheet', /plan: r\.info\.intent\.plan \?\? null, words: r\.info\.intent\.words \?\? null, edits: r\.info\.intent\.member\?\.edits \?\? null/.test(API) && /r\.studio_role === 'combo' && r\.info\?\.qa\?\.sheet \? \{ qaSheet/.test(API))
 check('the director gets the creator’s learned rules; the video server takes the stills sheet', /intensity: intensityOf\(c\.info\?\.intent, cs\.kit\?\.intensity\), learned,/.test(RES) && /qaStills: Array\.isArray\(it && it\.qaStills\)/.test(SRV) && /qaSheetArgs\(out, at, sheet\)/.test(SRV) && /stillsAt\(intent\.kit, all\.seconds\)/.test(RES))
-check('the panel on the card, for those editing with intent, on videos with a plan', /canIntent && e\.studio\?\.role === 'combo' && e\.studio\.intent\?\.plan && \(/.test(CARD) && /action: 'intent', id: editId, intensity: level/.test(PANEL) && /Save and make it again/.test(PANEL) && /no new AI call/.test(PANEL) && !/[–—]/.test(PANEL.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')))
+check('the panel on the card, for those editing with intent, on videos with a plan', /canIntent && e\.studio\?\.role === 'combo' && e\.studio\.intent\?\.plan && \(/.test(CARD) && /action: 'intent', id: editId, intensity: level/.test(PANEL) && /Save and make it again/.test(PANEL) && /no new AI call/.test(PANEL) && !/[\u2013\u2014]/.test(PANEL.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')))
 check('what MVP left out is listed on the card, never silently gone', /What MVP left out \(/.test(CARD))
 
 if (failures.length) { console.error(`intent review: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

@@ -21,7 +21,7 @@ const t8 = faceTimes(8), t40 = faceTimes(40)
 check('every half second in a short clip, from a quarter second in', t8.length === 16 && t8[0] === 0.25 && t8[1] === 0.75 && t8[15] === 7.75, t8)
 check(`${FACE_STILLS} spread over a long clip, all inside it`, t40.length === FACE_STILLS && t40[t40.length - 1] < 40 && t40[1] - t40[0] > 1.6, t40)
 check('nothing to look at in no clip', faceTimes(0).length === 0)
-check('the look marks boxes only, never who anyone is', /Boxes only: never say who anyone is, and never describe a person/.test(FACE_SYSTEM) && !/[–—]/.test(FACE_SYSTEM))
+check('the look marks boxes only, never who anyone is', /Boxes only: never say who anyone is, and never describe a person/.test(FACE_SYSTEM) && !/[\u2013\u2014]/.test(FACE_SYSTEM))
 
 // ── THE ANSWER, READ ──
 const r = readFaces({ stills: [{ t: 0.25, face: [0.3, 0.2, 0.4, 0.3], product: null }, { t: 0.75, face: [324, 384, 432, 576], product: [0.2, 0.55, 0.3, 0.2] }, { t: 1.25, face: [0.5, 0.5, 0.01, 0.01] }] }, [0.25, 0.75, 1.25])!

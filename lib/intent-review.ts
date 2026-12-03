@@ -86,7 +86,7 @@ export function previewRead(plan: IntentPlan, words: IntentWord[], level: Intens
   return soundOffRead(atIntensity(withEdits(plan, edits), words, level), words)
 }
 
-const clean = (v: unknown, max = 60) => (typeof v === 'string' ? v.replace(/[–—]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max) : null)
+const clean = (v: unknown, max = 60) => (typeof v === 'string' ? v.replace(/[\u2013\u2014]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max) : null)
 
 /** The member's changes as sent, cleaned: only moments the plan has, words
  *  without dashes and at most 60 characters, a swap only where one is
