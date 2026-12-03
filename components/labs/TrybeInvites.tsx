@@ -27,7 +27,7 @@
 // the creator before says New. Accept on TRYBE has SCOUT open the brand on
 // TRYBE, where TRYBE's own Accept is one press.
 //
-// ACCEPT, HERE (SCOUT 1.62.0; Seb, 2026-12-03, with TRYBE's own Accept seen in
+// ACCEPT, HERE (SCOUT 1.62.1; Seb, 2026-12-03, with TRYBE's own Accept seen in
 // his Chrome): one press sends TRYBE's own Accept for that invite
 // (lib/trybe-invite-accept). It says what happened: accepted (and whether
 // TRYBE's list was read again to see it gone), or why not, with Accept on
@@ -86,7 +86,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   onReadDetails?: () => void
   /** The MVP team: show every address tried and what it answered. */
   team?: boolean
-  /** Accept the invite here (SCOUT 1.62.0); absent, Accept on TRYBE only. */
+  /** Accept the invite here (SCOUT 1.62.1); absent, Accept on TRYBE only. */
   accept?: (brandId: string, name: string) => Promise<AcceptResult>
   /** SCOUT is too old to accept here: say to update it. */
   acceptNeedsUpdate?: boolean
@@ -159,7 +159,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
       </h2>
       <p className="text-[12.5px] mt-1" style={soft}>{accept
         ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does. To decline, open it on TRYBE.</>
-        : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.0 to accept right here.'}</>}</p>
+        : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.1 to accept right here.'}</>}</p>
       <ul className="mt-3 grid gap-2">
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
           const name = f.name || 'A brand'

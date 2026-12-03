@@ -211,7 +211,8 @@ interface LiveBrand {
   /** TRYBE's rating: creators' stars of 5, and how many reviews. */
   review_rating?: number | null; review_count?: number | null
 }
-const REQUESTS_KEY = 'mvp.trybe.requests'
+// v2 (2026-12-03): each invite now carries its profile and invite ids, for Accept.
+const REQUESTS_KEY = 'mvp.trybe.requests.v2'
 const INVITE_DETAILS_KEY = 'mvp.trybe.inviteDetails'
 interface RequestsRead { at: number; complete: boolean; pages: number; flags: Record<string, BrandFlags>; invites: BrandFlags[] }
 const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: string }> = {
@@ -1070,12 +1071,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // BRANDS THAT INVITED YOU, NOW (Seb, 2026-12-03): this page's own read of
   // TRYBE's list when it has one, else the number MVP kept from the last read.
   const invitesNow = requests ? requests.invites.length : savedAlerts.invites
-  // ACCEPT, HERE (SCOUT 1.62.0, lib/trybe-invite-accept): TRYBE's own Accept for
+  // ACCEPT, HERE (SCOUT 1.62.1, lib/trybe-invite-accept): TRYBE's own Accept for
   // one invite. Once TRYBE says yes, the brand leaves the list, the count and
   // the menu follow, and This week and Sent see it as a brand that invited you.
   const canAccept = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION)
   const acceptHere = useCallback(async (brandId: string, name: string) => {
-    const res = await acceptInvite({ brandId, name, ask: (m, p, b) => requestTrybeApi(m, p, b) })
+    const f = requests?.invites.find((x) => x.brandId === brandId)
+    const res = await acceptInvite({ brandId, name, profileId: f?.profileId ?? null, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
     if (res.ok && requests) {
       const next: RequestsRead = { ...requests, invites: requests.invites.filter((f) => f.brandId !== brandId), flags: requests.flags[brandId] ? { ...requests.flags, [brandId]: { ...requests.flags[brandId], pendingInvite: false } } : requests.flags }
       setRequests(next)

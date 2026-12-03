@@ -13,11 +13,18 @@
 
 export type RequestState = 'accepted' | 'pending' | 'declined'
 
-export interface BrandFlags { brandId: string; name: string; pendingRequest: boolean; pendingInvite: boolean }
+export interface BrandFlags {
+  brandId: string; name: string; pendingRequest: boolean; pendingInvite: boolean
+  /** The entry's own id: the brand profile TRYBE's invite window reads (lib/trybe-invite-accept). */
+  profileId?: string
+  /** The open invite's id (TRYBE's inviteRequestId), when the entry carries it. */
+  inviteId?: string
+}
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
+const ID_OK = /^[A-Za-z0-9-]{6,80}$/
 
 /** One page of Discover Brands: each brand's two flags, and how many pages
  *  TRYBE says there are (null when it does not say). */
@@ -31,11 +38,16 @@ export function readDiscoveryPage(json: unknown): { flags: BrandFlags[]; listed:
     const brand = isObj(raw.brand) ? raw.brand : null
     const brandId = str(raw.brandId ?? raw.brand_id ?? brand?.id)
     if (!brandId) continue
+    // Seen on a brand profile (Seb's Chrome, 2026-12-03): id is the profile's,
+    // inviteRequestId the open invite's; list entries carry the same fields.
+    const profileId = str(raw.id), inviteId = str(raw.inviteRequestId)
     flags.push({
       brandId,
       name: str(brand?.name ?? brand?.brandName ?? raw.brandName ?? raw.name).slice(0, 120),
       pendingRequest: raw.hasPendingRequest === true,
       pendingInvite: raw.hasPendingInvite === true,
+      ...(ID_OK.test(profileId) && profileId !== brandId ? { profileId } : {}),
+      ...(raw.hasPendingInvite === true && ID_OK.test(inviteId) ? { inviteId } : {}),
     })
   }
   const pg = isObj(json) && isObj(json.pagination) ? json.pagination : null

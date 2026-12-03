@@ -15572,8 +15572,11 @@ const TRYBE_API_ALLOW = [
   // with { action: 'accept' }. Nothing else is ever sent to it
   // (TRYBE_INVITE_ACCEPT_BODY); declining stays on TRYBE.
   { method: 'PATCH', re: /^\/backend\/api\/discovery\/creators\/me\/invites\/[A-Za-z0-9-]{6,80}$/ },
+  // 1.62.1 THE INVITE'S ID: the brand profile TRYBE's own invite window reads
+  // (hasPendingInvite, and inviteRequestId, the id Accept goes to). Read only.
+  { method: 'GET', re: /^\/backend\/api\/discovery\/brands\/[A-Za-z0-9-]{6,80}\/profiles\/[A-Za-z0-9-]{6,80}(\?context=desktop)?$/ },
 ]
-/** The only body an invite is ever sent: TRYBE's own Accept (1.62.0). */
+/** The only body an invite is ever sent: TRYBE's own Accept (1.62.0, released as 1.62.1). */
 const TRYBE_INVITE_ACCEPT_BODY = '{"action":"accept"}'
 /** Requests only SCOUT's own send makes, never one asked for by a page. */
 const TRYBE_SEND_ONLY = /^\/backend\/api\/discovery\/creators\/me\/requests$/
