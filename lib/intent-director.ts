@@ -180,6 +180,19 @@ export function pullHook(plan: IntentPlan, words: IntentWord[]): { plan: IntentP
   return { plan: { ...plan, moments: plan.moments.map((m) => (m === early ? { ...m, word_i: 0 } : m)) }, moved: early.text }
 }
 
+/** A two-part title (a strike, a tease and its twist, BEFORE and AFTER) as
+ *  one title for the look kit: up on its first half's word, turning on its
+ *  second half's word, the turn in seconds after it appears, as the local
+ *  kit's strike takes it (look-kit-prompt.txt 4.2.8, "turn", added
+ *  2026-12-02). K55: up at 0.03 s, turning on "So" at 3.167 s, turn 3.137.
+ *  Pure. */
+export function twoPartTitle(first: IntentMoment, second: IntentMoment, words: IntentWord[]): { style: string; text: string; sub: string; from: number; to: number; turn: number } {
+  const from = momentAt(first, words)
+  const at = Math.max(from, momentAt(second, words))
+  const r = (x: number) => Math.round(x * 1000) / 1000
+  return { style: first.style || 'strike', text: first.text, sub: second.text, from: r(from), to: r(Math.max(at + Math.max(1.2, second.dur), from + first.dur)), turn: r(at - from) }
+}
+
 /** Where a two-part title turns too early: while its first half's own words
  *  are still being said (K55's HE NEEDS THIS during "I don't need
  *  anything"). Null when it waits. Pure. */

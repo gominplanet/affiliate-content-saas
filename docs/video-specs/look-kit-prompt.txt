@@ -439,8 +439,12 @@ end.
    rgba(0,0,0,0.6) + shadow(sb) .
 
    Motion: popA = spring(f, 12, 170): A's wrapper scale 0.7 + 0.3·popA, opacity min(1, 2·popA). The strike
-   draws left to right with q = interpolate(f, [7, 13], ease-out quad) (clip-path), and A dims to opacity 1 − 0.3·q.
-   Sub: scale = spring(f − 14, 10, 190, mass 0.7). Exit fadeOut 8.
+   draws left to right with q = interpolate(f, [T, T + 6], ease-out quad) (clip-path), and A dims to opacity 1 − 0.3·q.
+   Sub: scale = spring(f − T − 7, 10, 190, mass 0.7). Exit fadeOut 8.
+   Turn (turn, added 2026-12-02): T = round(turn · fps) frames after the title appears, default 7 (0.23 s). Without it the
+   cross-out and the new line come in on a fixed clock (0.23-0.47 s), which only works when the fix is said in the same
+   breath. When the twist is said later, set turn to the seconds from the title's start to the turning word. K55's hook is
+   up from her first word and crosses out on 'So this year…' 3.1 s later.
    Rotate default −3°. Gotcha: the sub's colour comes from color ; the crossed word is always white.
 
 4.2.9 neon For: a sign that powers on with two flickers, then hums.

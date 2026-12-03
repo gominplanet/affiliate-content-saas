@@ -1,4 +1,4 @@
-<!-- Spec 3 of 3 from the local Claude session on Seb's Mac (2026-12-03), kept word for word. Specs 1 and 2: video-production-prompt.txt and look-kit-prompt.pdf in this folder. MVP's answer: intent-editing-answer.md. Patched 2026-12-03 with the local session's updates to 4.12, 6, 10.2 and 12. -->
+<!-- Spec 3 of 3 from the local Claude session on Seb's Mac (2026-12-03), kept word for word. Specs 1 and 2: video-production-prompt.txt and look-kit-prompt.pdf in this folder. MVP's answer: intent-editing-answer.md. Patched 2026-12-03 with the local session's updates to 4.12, 6, 10.2 (twice: the slip, then its fix) and 12. The look-kit text copy has its 4.2.8 strike turn patch; the PDF is the original. -->
 
 # EDITING WITH INTENT: VISUALS THAT FOLLOW WHAT'S SAID, FOR MVP AFFILIATE
 
@@ -340,7 +340,7 @@ Shown:
 - A KINGSLOOT.COM pill on the second "For".
 - The callback isn't drawn again: the words already do it.
 
-What we got wrong in K55, found while checking this spec (2026-12-02): the hook title started at 1.4 s, on 'tells', so nothing was on screen for the first 1.4 s. The strike crossed out and showed HE NEEDS THIS at about 1.9 s, while she was still saying 'I don't need anything', a second before the twist ('So this year…' at 3.2 s). The right build: I DON'T NEED ANYTHING on screen from 0.1 s, crossed out with HE NEEDS THIS on 'So'. Use K55 as the example of the treatment, not of its timing.
+What we got wrong in K55, found while checking this spec (2026-12-02): the hook title started at 1.4 s, on 'tells', so nothing was on screen for the first 1.4 s. The strike crossed out and showed HE NEEDS THIS at about 1.9 s, while she was still saying 'I don't need anything', a second before the twist ('So this year…' at 3.2 s). The right build: I DON'T NEED ANYTHING on screen from 0.1 s, crossed out with HE NEEDS THIS on 'So'. Fixed the same day: our kit's strike now takes `turn` (seconds after it appears), and K55 was rendered again that way. The hook is up from her first word, crosses out on 'So this', and HE NEEDS THIS lands on 'year'. The rest of the edit is unchanged.
 
 ### 10.3 Movira M01 v2 "Then vs now" (the creator's own 85 s cut: overlays only)
 

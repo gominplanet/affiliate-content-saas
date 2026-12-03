@@ -105,13 +105,14 @@ The model call has not run on them: it needs step 1's wiring and Seb's go-ahead 
 - **Checks:** what was shipped passes every one. The sound-off read is BEFORE, then AFTER.
 - **Missed:** the "under a minute" stopwatch, because there is no time-claim cue yet.
 
-**K55** (scored against the rule, not against what was shipped)
+**K55** (scored against the rule)
 - **Found:** the turn on "So" at 3.167 s, where HE NEEDS THIS belongs. Also the belief on "tells", the claim on "covered" and the number on "seven". The call to action starts on the second "For" (22.61 s), where the KINGSLOOT.COM pill went.
-- **As shipped, stopped twice:**
-  - the hook title starts at 1.4 s, on "tells";
+- **The fixed render passes every check** (2026-12-03, now in `examples/k55-edit.json`). Its strike is up from frame 1 to 195, with `turn` 3.137 s, so it crosses out on "So" and HE NEEDS THIS lands on "year".
+- **The first render is kept in the test as a case that must be stopped,** and it is, twice:
+  - its hook title starts at 1.4 s, on "tells";
   - HE NEEDS THIS shows by 1.9 s, while "don't" is still being said at 2.1 s.
-- **`pullHook`:** it moves the late hook to the first word by itself. The early turn is still stopped, as it should be.
-- **The right build** (I DON'T NEED ANYTHING from 0.1 s, crossed out with HE NEEDS THIS on "So") passes every check.
+- **`pullHook`:** it moves that late hook to the first word by itself. The early turn is still stopped, as it should be.
+- **MVP's two-part title** (`twoPartTitle`) builds the same strike from the director's plan: up at 0.03 s and turning on "So", giving a turn of 3.137 s. That is the value the local kit's fixed K55 uses. A strike, a tease and its twist, and BEFORE and AFTER all get their turn this way, from the turning word's index.
 - **One more finding:** COVERED FOR LIFE repeats the words said at that moment, so section 12's "title text isn't the caption at the same moment" flags it, as a warning. Svaha's IT TWIRLS became 3/4 CIRCLE SKIRT for the same reason. Whether a claim with terms is an exception is the local session's call.
 
 **Movira M01** (one words file for both cuts)
