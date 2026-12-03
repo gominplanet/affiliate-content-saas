@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from brand invites, through "All of that is free", to both plans and the last card): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from brand invites, through "All of that is free", to both plans and the last card): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. The price line says the 3-day free trial since 2026-12-03 (voiced again from 115.70 s, 2.25 s longer). Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
 <style>
@@ -231,8 +231,9 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
         <div class="card plan" id="planMvp" style="border:3px solid var(--accent)">
           <span class="pill" style="align-self:flex-start">TRYBE MVP Plus</span>
           <div><span class="num" id="mvpPrice" style="display:inline-block;font:800 76px/1 var(--display);letter-spacing:-.03em">$45</span><span style="font:700 28px var(--sans);color:var(--muted)"> a month</span></div>
-          <div class="small" style="font-size:20px">or $450 a year</div>
+          <div class="small" style="font-size:20px">3 days free on the monthly plan, or $450 a year</div>
           <ul><li>Everything in TRYBE MVP Free</li><li>The Video Builder: 250 videos a month, a script for every one</li><li>250 brand scripts a month for ideas</li></ul>
+          <div id="mvpTrial" class="stamp" style="left:auto;right:-26px;top:-30px;transform:rotate(-7deg);color:var(--accentText);border-color:var(--accent);font-size:34px;opacity:0">3 days free</div>
         </div>
       </div>
     </div>
@@ -265,7 +266,7 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
       <div class="ctaBig" id="finHead" style="font-size:118px">Both only on <span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">MVP.</span></div>
       <div id="finPills" style="display:flex;gap:22px;flex-wrap:wrap;justify-content:center;padding:0 40px">
         <span class="chip teal" id="finFree" style="font-size:30px;padding:16px 26px">TRYBE MVP Free: free</span>
-        <span class="chip teal" id="finPlus" style="font-size:30px;padding:16px 26px;background:var(--accent);color:#fff">TRYBE MVP Plus: $45 a month</span>
+        <span class="chip teal" id="finPlus" style="font-size:30px;padding:16px 26px;background:var(--accent);color:#fff">TRYBE MVP Plus: 3 days free, then $45 a month</span>
       </div>
       <div class="ctaBtn" id="ctaBtn">trybemvp.com</div>
     </div>
@@ -309,7 +310,7 @@ const remap = (x) => {
 const v = (x) => sh(remap(x)) + OFF
 const n = (x) => sh(x) + OFF
 // The last words end at 84.12 on this clock, then 3.2 s of music.
-const END = 87.36
+const END = 89.61
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -330,11 +331,11 @@ const SUBS = [
   [33.908, 36.228, 'Then it puts together every mix.'], [36.308, 40.108, 'Three hooks, three bodies and two endings make 18 videos,'], [40.148, 44.188, 'each with captions, B-roll that matches what you say, and music.'],
   [44.228, 46.588, 'Every video is checked against the brand\u2019s rules,'], [46.628, 49.068, 'then sent to the brand in one press.'], [49.074, 53.234, 'You get 250 videos a month, with a script for every one,'],
   [53.394, 56.274, 'plus 250 brand scripts for ideas,'], [56.314, 59.314, '250 suggested replies in your voice,'], [59.394, 61.474, 'and 200 requests a day.'],
-  [61.648, 63.348, 'Start with TRYBE MVP Free.'], [63.773, 67.228, 'Go further with TRYBE MVP Plus, $45 a month.'], [67.776, 68.828, 'Yes, we know.'],
-  [69.071, 70.416, 'That\u2019s more than our competition.'], [70.853, 72.198, 'Others will find you brands.'], [72.514, 75.328, 'We\u2019ll find you brands, vet them, write your scripts,'],
-  [75.438, 77.326, 'cut your videos, and send them to the brand.'], [77.827, 80.488, 'Honestly? MVP is the full package.'], [80.757, 84.124, 'Both only on MVP, at trybemvp.com'],
+  [61.648, 63.348, 'Start with TRYBE MVP Free.'], [63.773, 66.405, 'Go further with TRYBE MVP Plus.'], [66.565, 69.704, 'Try it free for 3 days, then $45 a month.'], [70.026, 71.078, 'Yes, we know.'],
+  [71.321, 72.666, 'That\u2019s more than our competition.'], [73.103, 74.448, 'Others will find you brands.'], [74.764, 77.578, 'We\u2019ll find you brands, vet them, write your scripts,'],
+  [77.688, 79.576, 'cut your videos, and send them to the brand.'], [80.077, 82.738, 'Honestly? MVP is the full package.'], [83.007, 86.374, 'Both only on MVP, at trybemvp.com'],
 ]
-const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['s6', v(35.64), A(61.56)], ['s7', A(61.56), A(67.66)], ['s8', A(67.66), A(80.66)], ['s9', A(80.66), END + 1]]
+const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['s6', v(35.64), A(61.56)], ['s7', A(61.56), A(69.91)], ['s8', A(69.91), A(82.91)], ['s9', A(82.91), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
 const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'Your intro video', 'One inbox', 'Brand invites', 'Brand scripts', 'Uploads and samples', 'Earnings']
 
@@ -429,18 +430,20 @@ function render(t) {
   { const h = pop(t, A(61.61), .5, 22); set($('endHead'), h.o, 0, h.y)
     const f = pop(t, A(61.91), .5, 40); set($('planFree'), f.o, 0, f.y)
     const m = pop(t, A(63.76), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, A(66.21), A(66.91)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})` }
+    const pr = prog(t, A(68.49), A(69.19)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
+    // THE 3 FREE DAYS (Seb, 2026-12-03: "the trial is now a 3-day trial with card"), stamped as the words are said.
+    const ts = back(prog(t, A(66.57), A(67.07))); $('mvpTrial').style.opacity = clamp(prog(t, A(66.57), A(66.77))); $('mvpTrial').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(ts, 0, 1.15)})` }
   // 8: "Yes, we know." The comparison, said with a grin, and only about what MVP does.
-  { const h1 = pop(t, A(67.76), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
-    const h2 = pop(t, A(69.06), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
-    const ca = pop(t, A(70.86), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
-    const cb = pop(t, A(72.41), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
-    ;[72.51, 73.75, 74.48, 75.44, 76.31].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
-    const st = back(prog(t, A(79.56), A(80.06))); $('cmpStamp').style.opacity = clamp(prog(t, A(79.56), A(79.76))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
+  { const h1 = pop(t, A(70.01), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
+    const h2 = pop(t, A(71.31), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
+    const ca = pop(t, A(73.11), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
+    const cb = pop(t, A(74.66), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
+    ;[74.76, 76, 76.73, 77.69, 78.56].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
+    const st = back(prog(t, A(81.81), A(82.31))); $('cmpStamp').style.opacity = clamp(prog(t, A(81.81), A(82.01))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
   // 9: both, only on MVP
-  { const h = pop(t, A(80.81), .5, 26); set($('finHead'), h.o, 0, h.y)
-    const p1 = pop(t, A(81.36), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(81.66), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
-    const c = back(prog(t, A(82.51), A(83.06))); $('ctaBtn').style.opacity = clamp(prog(t, A(82.51), A(82.71))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+  { const h = pop(t, A(83.06), .5, 26); set($('finHead'), h.o, 0, h.y)
+    const p1 = pop(t, A(83.61), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(83.91), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
+    const c = back(prog(t, A(84.76), A(85.31))); $('ctaBtn').style.opacity = clamp(prog(t, A(84.76), A(84.96))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)
