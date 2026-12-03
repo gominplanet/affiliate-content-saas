@@ -30,6 +30,8 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS, type Plan, type Word } from '@/lib/review-edit'
 import { cleanKit } from '@/lib/look-kit'
+import { cleanEdits, isIntensity, logEntries, previewRead, unpackWords, editLogKey, LOG_MAX, type EditLogEntry } from '@/lib/intent-review'
+import { DEFAULT_INTENSITY } from '@/lib/intent-director'
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
 import { promptChange } from '@/lib/review-edit-plan'
@@ -158,7 +160,14 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       // Clip first (lib/studio-clips): a clip and its label, or a video and its clips.
       role: r.studio_role ?? null, part: r.studio_part ?? null, parts: r.studio_parts ?? null,
       // Editing with intent (lib/intent-run): the story with the sound off, what the checks said, or why there is none.
-      ...(r.info?.intent ? { intent: { read: r.info.intent.read, warnings: r.info.intent.warnings, dropped: r.info.intent.dropped, missed: r.info.intent.missed ?? null } } : {}),
+      ...(r.info?.intent ? { intent: {
+        read: r.info.intent.read, warnings: r.info.intent.warnings, dropped: r.info.intent.dropped, missed: r.info.intent.missed ?? null,
+        placedBy: r.info.intent.placedBy ?? null, intensity: r.info.intent.intensity ?? null,
+        // For the member's review on the card (lib/intent-review): the director's plan, the words and their own changes.
+        plan: r.info.intent.plan ?? null, words: r.info.intent.words ?? null, edits: r.info.intent.member?.edits ?? null,
+      } } : {}),
+      // Its stills sheet, one frame 0.7 s into each title the editor placed (the video server's, after the render).
+      ...(r.studio_role === 'combo' && r.info?.qa?.sheet ? { qaSheet: r.info.qa.sheet } : {}),
       // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
       ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null, stills: (r.info.joined.stills ?? []).map((x) => ({ round: x.round, sheet: x.sheet ?? null, pass: x.made ? x.pass ?? null : null, made: x.made, fixed: x.fixed ?? [] })) } : {}),
     } : null,
@@ -649,6 +658,37 @@ export async function POST(request: Request) {
   // clips'. Make it again waits for its clips and puts it together again.
   if (row.studio_role === 'combo') {
     if (['script', 'change', 'reread'].includes(action)) return NextResponse.json({ error: `This video is put together from its clips (${String((row.review_src as { name?: string } | null)?.name || 'its hook, body and CTA')}). Change the cuts of a clip in the Review Editor, and every video with that clip is put together again by itself.` }, { status: 409 })
+    // THE MEMBER'S REVIEW OF ITS TITLES (lib/intent-review; editing with intent, step 7): their level and their
+    // changes to the director's moments, kept on the video and logged for the creator's rules; made again on
+    // request from the plan already kept, with no new call.
+    if (action === 'intent') {
+      const kept = row.info?.intent
+      if (!kept?.plan) return NextResponse.json({ error: 'There is no plan from MVP\u2019s editor on this video to change. Make it again first.' }, { status: 409 })
+      const at = new Date().toISOString()
+      const edits = Array.isArray(body.edits) ? cleanEdits(body.edits, kept.plan, at) : kept.member?.edits ?? []
+      const level = isIntensity(body.intensity) ? body.intensity : kept.member?.intensity ?? null
+      const entries = logEntries({ plan: kept.plan, edits, before: kept.member?.edits ?? [], level, levelBefore: kept.member?.intensity ?? kept.intensity ?? null, video: row.id, at })
+      const member = { ...(level ? { intensity: level } : {}), ...(edits.length ? { edits } : {}) }
+      const words = unpackWords(kept.words)
+      const read = previewRead(kept.plan, words, level ?? kept.intensity ?? DEFAULT_INTENSITY, edits)
+      const make = body.make === true
+      if (make && row.status === 'making' && Date.now() - Date.parse(row.updated_at) <= STUCK_AFTER_MS) return NextResponse.json({ error: 'MVP is putting this one together right now. Change its titles once it is made.' }, { status: 409 })
+      const info = { ...(row.info || {}), intent: { ...kept, member } }
+      const { error } = await db.from('review_edits').update({ info, ...(make ? { status: 'waiting', attempts: 0, note: 'Waiting for its clips' } : {}), updated_at: now }).eq('id', row.id)
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      // Every change logged for the creator, the newest kept (lib/intent-review learnedRules reads it back).
+      if (entries.length) {
+        const key = editLogKey(g.userId)
+        const { data: was } = await db.from('trybe_directory_meta').select('value').eq('key', key).maybeSingle()
+        const log = [...(Array.isArray(was?.value) ? (was!.value as EditLogEntry[]) : []), ...entries].slice(-LOG_MAX)
+        await db.from('trybe_directory_meta').upsert({ key, value: log, updated_at: at }).then(() => null, () => null)
+      }
+      if (make) {
+        await sweepCombos(db, { userId: g.userId, ids: [row.id] })
+        after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
+      }
+      return NextResponse.json({ ok: true, read, logged: entries.length, making: make })
+    }
     if (action === 'make' || action === 'retry') {
       if (row.status === 'making' && Date.now() - Date.parse(row.updated_at) <= STUCK_AFTER_MS) return NextResponse.json({ error: 'MVP is putting this one together right now.' }, { status: 409 })
       await db.from('review_edits').update({ status: 'waiting', attempts: 0, note: 'Waiting for its clips', info: { ...(row.info || {}), clipFailed: false }, updated_at: now }).eq('id', row.id)

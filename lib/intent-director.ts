@@ -281,7 +281,7 @@ export interface IntentRules { neverSay?: string[]; noPrices?: boolean; noPercen
 
 /** The model's input: the words with their indexes and times, the cuts, the
  *  rules, the facts, the hints, the B-roll and the last videos' devices. Pure. */
-export function intentInput(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; facts?: string; broll?: Array<{ clip: string; shows: string; from: number; to: number }>; recent?: Structure[] }): string {
+export function intentInput(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; facts?: string; broll?: Array<{ clip: string; shows: string; from: number; to: number }>; recent?: Structure[]; learned?: string[] }): string {
   const t = (n: number) => n.toFixed(2)
   const hints = spotBeats(o.words, o.product)
   return [
@@ -293,6 +293,7 @@ export function intentInput(o: { words: IntentWord[]; cuts: number[]; rules: Int
     hints.length ? `BEATS THE WORD-CUE PASS SPOTTED (hints):\n${hints.map((h) => `- ${h.type} at ${t(h.at)} s: ${h.anchors.map((a) => `${a.role} "${a.word}" #${a.i}`).join(', ')} (${h.why})`).join('\n')}` : '',
     o.broll?.length ? `B-ROLL:\n${o.broll.map((b) => `- ${b.clip}: ${b.shows} (${t(b.from)} to ${t(b.to)} s)`).join('\n')}` : 'NO B-ROLL: the take itself carries the intent.',
     o.recent?.length ? `THE LAST VIDEOS USED: ${o.recent.join(', ')}. Choose another structural device.` : '',
+    o.learned?.length ? `WHAT THIS CREATOR CHANGED ON EARLIER VIDEOS (their own edits, repeated; follow them):\n${o.learned.slice(0, 8).map((x) => `- ${x}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n')
 }
 
@@ -521,7 +522,7 @@ export function keepPassing(plan: IntentPlan, ctx: Parameters<typeof checkIntent
  *  device are Clean; pairs, numbers, questions and the other titles are
  *  Story; stamps, sticker titles and punch zooms are Bold. A pair goes with
  *  its lower half (a hook that is the first half of a strike keeps its fix). */
-function levelOf(m: IntentMoment, plan: IntentPlan, hook: IntentMoment | null): Intensity {
+export function levelOf(m: IntentMoment, plan: IntentPlan, hook: IntentMoment | null): Intensity {
   const s = plan.structure.device
   const structural = (s === 'grade_split' && (m.device === 'label_pair' || m.device === 'grade_split')) || (s === 'strike_pairs' && m.device === 'strike') || (s === 'list_tags' && m.device === 'tag') || (s === 'progress_bar' && m.device === 'progress')
   if (m === hook || structural) return 'clean'
@@ -534,18 +535,23 @@ const RANK: Record<Intensity, number> = { clean: 0, story: 1, bold: 2 }
  *  adds pairs, numbers and questions, Bold adds stamps, stickers and punches.
  *  Pure. */
 export function atIntensity(plan: IntentPlan, words: IntentWord[], level: Intensity): IntentPlan {
+  const lv = levelsOf(plan, words)
+  return { ...plan, moments: plan.moments.filter((m) => RANK[lv.get(m)!] <= RANK[level]) }
+}
+/** Each moment's level (a pair at its lower half's). Pure. */
+export function levelsOf(plan: IntentPlan, words: IntentWord[]): Map<IntentMoment, Intensity> {
   const titled = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device))
   const firstAt = Math.min(...titled.map((m) => momentAt(m, words)))
   const hook = titled.find((m) => momentAt(m, words) === firstAt && firstAt <= hookLimit(words)) ?? null
   const lv = new Map(plan.moments.map((m) => [m, levelOf(m, plan, hook)]))
   for (const m of plan.moments) if (m.pair) for (const o of plan.moments) if (o.pair === m.pair && RANK[lv.get(o)!] < RANK[lv.get(m)!]) lv.set(m, lv.get(o)!)
-  return { ...plan, moments: plan.moments.filter((m) => RANK[lv.get(m)!] <= RANK[level]) }
+  return lv
 }
 
 /** A change the member made to one of the director's moments on the video's
  *  card: taken out, or its words changed. Kept with the video, and logged so
  *  a change made again and again can become a rule (spec section 13). */
-export interface IntentEdit { i: number; remove?: boolean; text?: string; sub?: string; at: string }
+export interface IntentEdit { i: number; remove?: boolean; text?: string; sub?: string; /** A plain title made a stamp, or a stamp a title. */ device?: 'title' | 'stamp'; /** A title's style swapped (INTENT_TITLE_STYLES). */ style?: string; at: string }
 
 /** The plan with the member's changes: a moment taken out takes its pair
  *  with it (a BEFORE never shows without its AFTER); new words replace the
@@ -562,7 +568,10 @@ export function withEdits(plan: IntentPlan, edits: IntentEdit[] | null | undefin
     if (!e) return [m]
     const text = e.text != null ? str(e.text, 60) : m.text
     const sub = e.sub != null ? str(e.sub, 60) || undefined : m.sub
-    return text || PICTURE_DEVICES.includes(m.device) ? [{ ...m, text, sub }] : []
+    // A swap only between a plain title and a stamp, never inside a pair (a pair's halves share a device).
+    const device = e.device && !m.pair && (m.device === 'title' || m.device === 'stamp') ? e.device : m.device
+    const style = e.style && (INTENT_TITLE_STYLES as readonly string[]).includes(e.style) && device === 'title' ? e.style : m.style
+    return text || PICTURE_DEVICES.includes(m.device) ? [{ ...m, text, sub, device, ...(style ? { style } : {}) }] : []
   })
   return { ...plan, moments }
 }

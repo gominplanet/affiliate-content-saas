@@ -22,6 +22,7 @@ import StudioMixer from '@/components/labs/StudioMixer'
 import StudioMusic from '@/components/labs/StudioMusic'
 import StudioLines from '@/components/labs/StudioLines'
 import StudioLook from '@/components/labs/StudioLook'
+import IntentReview from '@/components/labs/IntentReview'
 import { DEFAULT_KIT, type KitChoice } from '@/lib/look-kit'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
 import { VIDEO_TYPES } from '@/lib/studio-scripts'
@@ -389,9 +390,22 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                   : e.studio.intent.read.length > 0 && (
                     <div className="text-[12.5px] space-y-0.5">
                       <p><span className="font-semibold">With the sound off it reads:</span> <span style={soft}>{e.studio.intent.read.join(' \u203a ')}</span></p>
+                      {e.studio.intent.placedBy && <p style={soft}>{e.studio.intent.placedBy}</p>}
                       {e.studio.intent.warnings.map((w) => <p key={w} className="inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {w}</p>)}
+                      {/* What the checks or the placement left out, said, never silently gone. */}
+                      {e.studio.intent.dropped.length > 0 && (
+                        <details>
+                          <summary className="cursor-pointer" style={{ color: e.studio.intent.dropped.some((d) => d.startsWith('Your change: ')) ? AMBER : 'var(--text-3)' }}>What MVP left out ({e.studio.intent.dropped.length})</summary>
+                          <ul className="mt-1 space-y-0.5 list-disc pl-5" style={soft}>{e.studio.intent.dropped.map((d) => <li key={d}>{d}</li>)}</ul>
+                        </details>
+                      )}
                     </div>
                   ))}
+                {/* THE MEMBER'S REVIEW (lib/intent-review, step 7): how much shows, each title to change or take out, made again with no new call. */}
+                {canIntent && e.studio?.role === 'combo' && e.studio.intent?.plan && (
+                  <IntentReview editId={e.id} plan={e.studio.intent.plan} packed={e.studio.intent.words ?? null} edits={e.studio.intent.edits ?? null} intensity={e.studio.intent.intensity ?? null}
+                    busy={['making', 'waiting', 'ready_to_make'].includes(e.status)} onDone={load} />
+                )}
                 {e.studio?.check && (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1">
                     {e.studio.check.items.map((it) => (

@@ -49,9 +49,10 @@ import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
-import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, type IntentKept } from '@/lib/intent-run'
+import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, type IntentKept } from '@/lib/intent-run'
 import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
 import { mapClipFaces } from '@/lib/face-map-ai'
+import { learnedRules as intentRules, editLogKey, type EditLogEntry } from '@/lib/intent-review'
 import type { IntentRules, Structure } from '@/lib/intent-director'
 
 export const EDIT_BUCKET = 'instagram-videos'
@@ -1114,7 +1115,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
   const clipUrls: string[] = []
   const clipIndex = new Map<string, number>()
-  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown> }[] = []
+  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown>; qaStills?: number[] }[] = []
   const sentIds: string[] = []
   // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
   const timeline = (mine: PartRow[]) => {
@@ -1155,6 +1156,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       parts.set(p.id, { ...p, info })
       return faces
     }), 4, 120_000)
+    // The creator's own changes on earlier videos, repeated, as rules the director follows (lib/intent-review).
+    const { data: logRow } = await db.from('trybe_directory_meta').select('value').eq('key', editLogKey(first.user_id)).maybeSingle()
+    const learned = intentRules(Array.isArray(logRow?.value) ? (logRow!.value as EditLogEntry[]) : [])
     const got = await eachLimited(todo.map((c) => async () => {
       const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
       const { each, all } = timeline(mine)
@@ -1167,7 +1171,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
         style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
         who: { userId: first.user_id, tier }, kept: c.info?.intent ?? null,
         // How much shows: the member's choice on the video's card, else the set's look (Story by default).
-        intensity: intensityOf(c.info?.intent, cs.kit?.intensity),
+        intensity: intensityOf(c.info?.intent, cs.kit?.intensity), learned,
       })
     }), 8, 150_000)
     await faceJobs
@@ -1223,7 +1227,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const smooth = cleanSettings(c.settings).smoothCuts !== false && !(mine as PartRow[]).some((p) => p.info?.voiceover === true)
     // What moves the picture (the grade split, the punches), drawn by the video server under the titles.
     const moves = plan && intent?.kit?.moves ? intent.kit.moves : null
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}) })
+    // The stills sheet: one frame 0.7 s into each title the editor placed, and just after the colour comes back.
+    const qaStills = plan && intent?.kit ? stillsAt(intent.kit, all.seconds) : []
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return
@@ -1318,6 +1324,10 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
       return true
     }
   } else if (info.joined?.k != null) viewer = ' No QA sheet came back from the video server, so MVP could not watch it as a viewer.'
+  // A video put together with the editor's titles: its stills sheet, one frame 0.7 s into each (or why there is none).
+  const sheetMissed = row.studio_role === 'combo' && qa && typeof (qa as { sheetMissed?: unknown }).sheetMissed === 'string' ? String((qa as { sheetMissed: string }).sheetMissed) : null
+  if (row.studio_role === 'combo' && qa?.sheet) info.qa = { ...(info.qa || {}), sheet: qa.sheet }
+  if (sheetMissed) viewer += ` The stills sheet could not be made (${sheetMissed}).`
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
     note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,

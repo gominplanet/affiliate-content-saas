@@ -10,6 +10,8 @@
 
 import type { CutCheck } from './trybe-edit'
 import type { MusicPlaced } from './studio-render'
+import type { IntentPlan, IntentEdit, Intensity } from './intent-director'
+import type { PackedWords } from './intent-review'
 
 export type StudioTone = 'ok' | 'warn' | 'bad' | 'wait'
 export interface StudioSend { state: 'in_review' | 'sent_unconfirmed' | 'failed' | 'sending'; at?: string | null; itemId?: string | null; note?: string | null }
@@ -28,8 +30,10 @@ export interface StudioEdit {
     role?: 'clip' | 'combo' | null; part?: string | null; parts?: string[] | null
     /** A shoot sheet variation: its QA sheet of stills and the viewer check (lib/studio-learned). */
     variation?: boolean; qaSheet?: string | null; viewer?: { pass: boolean; problems: string[] } | null
-    /** Editing with intent (lib/intent-run): the titles in order, the checks' warnings, what they took out, or why there is none. */
-    intent?: { read: string[]; warnings: string[]; dropped: string[]; missed: string | null }
+    /** Editing with intent (lib/intent-run): the titles in order, the checks' warnings, what they took out, or why there is none;
+     *  and, for the member's review (lib/intent-review), the director's plan, the words, the level and their changes. */
+    intent?: { read: string[]; warnings: string[]; dropped: string[]; missed: string | null; placedBy?: string | null; intensity?: Intensity | null
+      plan?: IntentPlan | null; words?: PackedWords | null; edits?: IntentEdit[] | null }
     /** The stills checked before the render, one per look (lib/studio-learned StillRound). */
     stills?: Array<{ round: number; sheet: string | null; pass: boolean | null; made: boolean; fixed: string[] }>
   } | null

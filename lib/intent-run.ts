@@ -13,6 +13,7 @@
 
 import { createAnthropicClient } from '@/lib/anthropic'
 import type { FaceSample } from '@/lib/face-map'
+import { packWords, type PackedWords } from '@/lib/intent-review'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { hashText } from '@/lib/studio-rules'
 import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
@@ -47,6 +48,8 @@ export interface IntentKept {
   intensity?: Intensity
   /** How the titles were placed: off the face from the clips' face maps, or in their usual spots and why (lib/face-map facesSaid). */
   placedBy?: string
+  /** The video's words, small, so its card shows the read and the beat map as the member changes things (lib/intent-review). */
+  words?: PackedWords
   member?: IntentMember
   kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; captionsY: number | null; moves?: KitMoves | null }
 }
@@ -84,10 +87,10 @@ export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: numb
 /** The director, once per video's words: its plan checked, then shown at the
  *  video's level with the member's edits. A plan already kept for the same
  *  words is shaped again without a call. Never throws. */
-export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; who: { userId: string; tier: string }; kept?: IntentKept | null; intensity?: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null }): Promise<IntentKept> {
+export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; who: { userId: string; tier: string }; kept?: IntentKept | null; intensity?: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; learned?: string[] }): Promise<IntentKept> {
   const key = intentKey(o)
   const intensity = o.intensity ?? intensityOf(o.kept, null)
-  const shape = (k: IntentKept) => shapeKept(k, { ...o, intensity })
+  const shape = (k: IntentKept) => ({ ...shapeKept(k, { ...o, intensity }), words: packWords(o.words) })
   // Kept for the same words: shaped again, no call. A call that failed is tried again; a plan with nothing that passed is not.
   if (o.kept && o.kept.key === key && (o.kept.plan || (o.kept.missed && !o.kept.failed))) return o.kept.plan ? shape(o.kept) : o.kept
   // New words: the member's level stays, edits to the old plan's moments go.
@@ -101,7 +104,7 @@ export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules:
       model: INTENT_MODEL, max_tokens: 4000, system: intentSystem(DRAWN_TODAY),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tools: [INTENT_TOOL as any], tool_choice: { type: 'tool', name: INTENT_TOOL.name },
-      messages: [{ role: 'user', content: intentInput({ words: o.words, cuts: o.cuts, rules: o.rules, product: o.product, recent: o.recent }) }],
+      messages: [{ role: 'user', content: intentInput({ words: o.words, cuts: o.cuts, rules: o.rules, product: o.product, recent: o.recent, learned: o.learned }) }],
     }, { signal: AbortSignal.timeout(90_000) })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'intent_edit', model: INTENT_MODEL })
     const tool = (msg.content as Array<{ type: string; input?: unknown }>).find((b) => b.type === 'tool_use')
@@ -158,4 +161,13 @@ export function movesSaid(asked: KitMoves | null | undefined, back: unknown): st
   const n = Array.isArray(b.punches) ? b.punches.length : 0
   if (asked.punches.length) parts.push(n ? `${n} punch ${n === 1 ? 'zoom' : 'zooms'} on ${n === 1 ? 'its word' : 'their words'}` : 'no punch zooms (the server left them out)')
   return ` Picture: ${parts.join('; ')}.`
+}
+
+/** The seconds of a video's stills sheet (spec section 12: "one frame 0.7 s
+ *  into each treatment"): each title the editor placed, and 0.3 s after the
+ *  colour comes back; at most 8, in order, inside the video. Pure. */
+export function stillsAt(kit: NonNullable<IntentKept['kit']>, seconds: number): number[] {
+  const r = (x: number) => Math.round(x * 100) / 100
+  const ts = [...kit.titles.map((t) => r(Math.min(t.to - 0.05, t.from + 0.7))), ...(kit.moves?.mono ? [r(kit.moves.mono.until + 0.3)] : [])]
+  return [...new Set(ts)].filter((t) => t >= 0 && t < seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
 }

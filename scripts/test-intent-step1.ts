@@ -79,7 +79,7 @@ check('once per video where it is put together, 8 at a time within two and a hal
 const KR = read('ingest-service/kit-render.js')
 check('the video server keeps up to 16 titles and the progress bar', /\.slice\(0, 16\)\.map\(/.test(KR) && /if \(pg && marks\.length >= 2\)/.test(KR))
 const CARD = read('components/labs/TrybeStudioVideos.tsx')
-check('the card says the story with the sound off, its warnings, or why there is none', /With the sound off it reads:/.test(CARD) && /No titles from what is said on this one: \{e\.studio\.intent\.missed\}/.test(CARD) && /intent: \{ read: r\.info\.intent\.read/.test(read('app/api/review-edit/route.ts')))
+check('the card says the story with the sound off, its warnings, or why there is none', /With the sound off it reads:/.test(CARD) && /No titles from what is said on this one: \{e\.studio\.intent\.missed\}/.test(CARD) && /read: r\.info\.intent\.read, warnings: r\.info\.intent\.warnings/.test(read('app/api/review-edit/route.ts')))
 
 ;(async () => {
   let live = 0, most = 0

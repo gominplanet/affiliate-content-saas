@@ -2028,11 +2028,24 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       }
       lookSaid = { ...(kitSaid ? { kit: kitSaid } : {}), ...(it.grade ? { grade: it.grade } : {}), captions: kitFile && plan.captions ? 'kit' : ass ? 'subtitles' : 'none', ...(moves ? { moves: { mono: moves.mono ? moves.mono.until : null, punches: moves.punches.map((p) => p.at) } } : {}) }
     }
+    // THE STILLS SHEET (editing with intent, section 12: "one frame 0.7 s into each treatment"), the 4:5 area drawn.
+    let qa = null
+    const at = (Array.isArray(it.qaStills) ? it.qaStills : []).map(Number).filter((t) => Number.isFinite(t) && t >= 0 && t < seconds).slice(0, 8)
+    if (at.length) {
+      try {
+        const sheet = path.join(work, 'qa.jpg')
+        await runFfmpeg(qaSheetArgs(out, at, sheet), 120_000, 'the stills sheet')
+        const qkey = `${userId}/edit-${Date.now()}-${require('crypto').randomUUID().slice(0, 8)}-qa.jpg`
+        await uploadToSupabase(qkey, sheet, 'image/jpeg')
+        qa = { sheet: publicUrl(qkey), sheetAt: at }
+      } catch (e) { qa = { sheetMissed: String((e && e.message) || e).slice(0, 160) } }
+    }
     report('save', 0)
     const key = `${userId}/edit-${Date.now()}-${require('crypto').randomUUID().slice(0, 8)}-vertical.mp4`
     await uploadToSupabase(key, out)
     return {
       ...(lookSaid ? { look: lookSaid } : {}),
+      ...(qa ? { qa } : {}),
       outputs: { vertical: { url: publicUrl(key), seconds } }, seconds, formats: ['vertical'],
       assembled: it.parts.length, joined: remade ? 'made the same first' : 'as they are',
       ...(it.smooth === true ? { smoothed } : {}),
@@ -2067,6 +2080,8 @@ app.post('/assemble-edit', async (req, res) => {
     captionStyle: it && typeof it.captionStyle === 'string' ? it.captionStyle.slice(0, 40) : null,
     // EDITING WITH INTENT: the grade split and punch zooms (edit-filters cleanMoves, kept to what can be drawn).
     moves: it && it.moves && typeof it.moves === 'object' ? it.moves : null,
+    // The seconds of the stills sheet (one frame 0.7 s into each title MVP's editor placed).
+    qaStills: Array.isArray(it && it.qaStills) ? it.qaStills.slice(0, 8) : [],
   })).filter((it) => it.job && it.parts.length)
   if (!items.length) return res.status(400).json({ error: 'items required' })
   for (const it of items) editJobs.set(editIdOf(it.job), { at: Date.now(), stage: 'wait', pct: null, since: Date.now() })
