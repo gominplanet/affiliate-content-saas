@@ -65,13 +65,19 @@ export function trybeIntervalOfPrice(priceId: string | null | undefined): 'month
 
 export const PAID_VIDEOS_MONTHLY = 250
 export const PAID_SCRIPTS_MONTHLY = 25
-export const PAID_BRIEF_READS_MONTHLY = 50
-export const PAID_REPLIES_MONTHLY = 150
+// Raised 2026-12-03 (Seb: "Let's do 250 brief reads as well. Let's do 250 suggested replies as well. Let's do
+// 20 music tracks"), off the real cost per use in ai_usage over 30 days: a brief read $0.019, a suggested reply
+// $0.0075, a set of brand scripts $0.137, a music track about $0.08 with its check.
+export const PAID_BRIEF_READS_MONTHLY = 250
+export const PAID_REPLIES_MONTHLY = 250
 export const PAID_DAILY_SENDS = 200
 /** New music tracks a month; the shared library is open on top. */
-export const PAID_MUSIC_MONTHLY = 10
-/** A circuit breaker on AI spend a calendar month, above what full use of
- *  every allowance costs (about $17). Never shown in dollars. */
+export const PAID_MUSIC_MONTHLY = 20
+/** A circuit breaker on AI spend a calendar month. Full use of every
+ *  allowance, as booked in ai_usage (2026-12-03): about $13 for the scripts,
+ *  brief reads, replies, music and upload notes, plus the Video Builder's
+ *  $12 (filmed in long takes) to $34 (250 separate recordings, each booked
+ *  a $0.10 transcript). Never shown in dollars. */
 export const TRYBE_PLAN_AI_CEILING_USD = 35
 
 /** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */

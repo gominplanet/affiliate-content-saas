@@ -9,7 +9,7 @@
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen } from '../lib/trybe-plan'
+import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen } from '../lib/trybe-plan'
 import { trybeAccess } from '../lib/labs-preview'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
@@ -21,7 +21,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 async function main() {
   // ── The plan ──
   check('$45 a month, $450 a year, and what it includes', TRYBE_PLAN_PRICE.month === 45 && TRYBE_PLAN_PRICE.year === 450 && trybePlanLine('month') === 'TRYBE MVP Plus, $45 a month' && trybePlanLine('year') === 'TRYBE MVP Plus, $450 a year')
-  check('250 Video Builder videos, 25 sets of scripts, 150 replies, 200 requests a day, 10 new tracks', PAID_VIDEOS_MONTHLY === 250 && PAID_SCRIPTS_MONTHLY === 25 && PAID_REPLIES_MONTHLY === 150 && PAID_DAILY_SENDS === 200 && PAID_MUSIC_MONTHLY === 10 && TRYBE_PLAN_INCLUDES.some((x) => /250 finished videos a month/.test(x)))
+  check('250 Video Builder videos, 25 sets of scripts, 250 brief reads, 250 replies, 200 requests a day, 20 new tracks (Seb, 2026-12-03)', PAID_VIDEOS_MONTHLY === 250 && PAID_SCRIPTS_MONTHLY === 25 && PAID_BRIEF_READS_MONTHLY === 250 && PAID_REPLIES_MONTHLY === 250 && PAID_DAILY_SENDS === 200 && PAID_MUSIC_MONTHLY === 20 && TRYBE_PLAN_INCLUDES.some((x) => /250 finished videos a month/.test(x)))
   check('a monthly circuit breaker above full use, never shown in dollars', TRYBE_PLAN_AI_CEILING_USD === 35)
   check('the prices Seb’s Stripe holds, and an env value wins', trybePriceIds().month === 'price_1Uhcg12KmjmdOzcfnzxzBYmu' && trybePriceIds().year === 'price_1Uhcg42KmjmdOzcfQPeV0kvz' && trybeIntervalOfPrice('price_1Uhcg42KmjmdOzcfQPeV0kvz') === 'year' && trybeIntervalOfPrice('price_other') === null && trybeIntervalOfPrice(null) === null)
   check('the first $24 and $240 prices still read as TRYBE MVP Plus, so no subscription loses its plan', trybeIntervalOfPrice('price_1UhVd92KmjmdOzcfzUojVoxv') === 'month' && trybeIntervalOfPrice('price_1UhVdG2KmjmdOzcfF1rSYDHg') === 'year')
@@ -36,7 +36,7 @@ async function main() {
 
   // ── What it may do ──
   check('Free’s actions and suggested replies; AI-written requests stay Pro', paidAllows('browse').ok && paidAllows('draft').ok && paidAllows('suggest_reply').ok && paidAllows('video_plan').ok && !paidAllows('kickoff').ok && !paidAllows('match').ok && !paidAllows('daily_refresh').ok && /part of MVP Pro/.test((paidAllows('kickoff') as { error: string }).error))
-  check('scripts, briefs and replies are counted against the month', PAID_CAPPED.video_plan.monthly === 25 && PAID_CAPPED.suggest_reply.feature === 'trybe_outreach_reply' && PAID_CAPPED.brief_read.monthly === 50)
+  check('scripts, briefs and replies are counted against the month', PAID_CAPPED.video_plan.monthly === 25 && PAID_CAPPED.suggest_reply.feature === 'trybe_outreach_reply' && PAID_CAPPED.brief_read.monthly === 250 && PAID_CAPPED.suggest_reply.monthly === 250)
 
   // ── Checkout ──
   const base = { tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }

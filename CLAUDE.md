@@ -69,7 +69,8 @@ said as TRYBE MVP Free, never as a plan beside Pro. **TRYBE MVP Plus** (named so
 2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): **$45/month or $450/year**
 (raised from $24/$240 the same day, before anyone bought it), no
 free week, TRYBE MVP Free plus the Video Builder (250 videos a month), 25 sets of
-brand scripts, 150 suggested replies and 200 requests a day from the
+brand scripts, 250 brief reads, 250 suggested replies, 20 new music tracks
+and 200 requests a day from the
 creator's own message (AI-written requests stay Pro). It stays $45 when Pro's
 price changes. Pro includes all of TRYBE MVP Plus (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,
