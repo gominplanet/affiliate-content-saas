@@ -8,6 +8,8 @@ import { ytFetch, isQuotaRefusalBody } from '@/lib/youtube-quota'
 import { consumeOAuthState, OAUTH_STATE_EXPIRED_MESSAGE } from '@/lib/oauth-state'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { finishDriveConnect } from '@/lib/google-drive'
+import { clearChannelFailures } from '@/lib/channel-health'
+import { canUpload } from '@/lib/youtube-upload-grant'
 
 export async function GET(request: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL!
@@ -29,6 +31,8 @@ export async function GET(request: NextRequest) {
   // True when the user clicked "Connect ANOTHER channel". Lets us tell a real
   // new-channel add from Google handing back the same channel they already have.
   const wantNew = verified?.data.add === true
+  // True when the member was sent here to add upload access (intent=upload).
+  const wantUpload = verified?.data.up === true
 
   // Build a redirect that returns to the funnel (returnTo) when present, else
   // the existing /setup destination. Appends the marker query param correctly
@@ -91,7 +95,13 @@ export async function GET(request: NextRequest) {
       access_token: string
       refresh_token?: string
       expires_in: number
+      scope?: string
     }
+    // What Google really gave, for an upload grant: Google's page lets the
+    // member untick upload, and that came back looking like success.
+    const uploadGiven = canUpload(tokens.scope)
+    const uploadUnticked = wantUpload && typeof tokens.scope === 'string' && !uploadGiven
+    const UNTICKED = 'Google did not give MVP permission to upload: the box for managing your YouTube videos was left unticked. Press Post again and tick it on Google\u2019s page.'
 
     // Auto-derive the channel ID from the authorized account so the user
     // never has to paste it (2026-06-12 onboarding simplification). The
@@ -141,6 +151,11 @@ export async function GET(request: NextRequest) {
       // A fresh, working token — drop any "YouTube needs reconnecting" flag so
       // the dashboard banner clears at once instead of waiting for the next probe.
       try { const { clearConnectionHealth } = await import('@/lib/connection-probe'); await clearConnectionHealth(supabase, userId, 'youtube') } catch { /* non-fatal */ }
+      // AND ITS FAILED POSTS, as every other platform's reconnect does
+      // (lib/channel-health). Without it the "YouTube needs reconnecting"
+      // alert came back after a good reconnect, until some later post
+      // happened to work (Seb, 2026-12-03: "asking to reconnect youtube every time").
+      await clearChannelFailures(supabase, userId!, 'youtube')
     }
 
     if (!channelId) {
@@ -159,7 +174,8 @@ export async function GET(request: NextRequest) {
       // Couldn't identify the channel — legacy save only (the manual
       // channel-ID field on /connect-youtube remains the fallback).
       await writeIntegrations()
-      return NextResponse.redirect(dest('youtube_oauth_connected=1'))
+      if (uploadUnticked) return NextResponse.redirect(dest(`youtube_error=${encodeURIComponent(UNTICKED)}`))
+      return NextResponse.redirect(dest(`youtube_oauth_connected=1${wantUpload && uploadGiven ? '&yt_up=1' : ''}`))
     }
 
     // ── Multi-channel (migration 127) ──────────────────────────────────────
@@ -227,11 +243,22 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(dest('youtube_error=same_channel'))
     }
 
+    // AN UPLOAD GRANT, SAID AS WHAT HAPPENED. Upload access on a channel
+    // that is not the default does not let MVP post to the default, which
+    // is where Shorts go: say both names, so the next try picks the right one.
+    if (uploadUnticked) return NextResponse.redirect(dest(`youtube_error=${encodeURIComponent(UNTICKED)}`))
+    if (wantUpload && !isDefaultChannel) {
+      const { data: def } = await sb.from('youtube_channels').select('channel_title').eq('user_id', userId).eq('is_default', true).maybeSingle()
+      const defTitle = (def as { channel_title?: string | null } | null)?.channel_title || 'your default channel'
+      const got = channelTitle || 'another channel'
+      return NextResponse.redirect(dest(`youtube_error=${encodeURIComponent(`Google gave upload access to ${got}, but MVP posts to ${defTitle}. Press Post again and choose ${defTitle} in Google\u2019s list.`)}`))
+    }
+
     // Pass the connected channel's name back so the UI can show WHICH channel was
     // connected. Lets a user spot immediately if Google handed back the wrong one
     // (the root of most "second channel won't publish" confusion).
     const chParam = channelTitle ? `&yt_ch=${encodeURIComponent(channelTitle)}` : ''
-    return NextResponse.redirect(dest(`youtube_oauth_connected=1${chParam}`))
+    return NextResponse.redirect(dest(`youtube_oauth_connected=1${chParam}${wantUpload && uploadGiven ? '&yt_up=1' : ''}`))
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     // eslint-disable-next-line no-console

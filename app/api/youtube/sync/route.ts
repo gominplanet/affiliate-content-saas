@@ -3,7 +3,9 @@ import { keepOwnThumbnail } from '@/lib/own-thumbnail'
 import { createServerClient } from '@/lib/supabase/server'
 import { createYouTubeService } from '@/services/youtube'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { resolveSyncChannelId } from '@/lib/youtube-channels'
+import { resolveSyncChannelId, getChannelOAuthToken } from '@/lib/youtube-channels'
+import { detectShorts } from '@/lib/shorts-detect'
+import { shortsAfterSync } from '@/lib/shorts-sync-merge'
 
 const SYNC_CACHE_TTL_MS = 5 * 60 * 1000 // 5 min to prevent spam while allowing fresh data
 
@@ -115,7 +117,7 @@ export async function POST(request: Request) {
     }
 
     const youtube = createYouTubeService(apiKey)
-    const { videos, nextPageToken } = await youtube.getChannelVideos(channelId, 50, pageToken)
+    const { videos, nextPageToken } = await youtube.getChannelVideos(channelId, 50, pageToken, { probeShorts: false })
 
     if (videos.length === 0) {
       return NextResponse.json({ synced: 0, message: 'No videos found', nextPageToken: null })
@@ -132,14 +134,14 @@ export async function POST(request: Request) {
       published_at: v.publishedAt,
       view_count: v.viewCount,
       duration_seconds: v.durationSeconds,
-      is_vertical: v.isVertical,
+      is_vertical: null as boolean | null,
     }))
 
     // Detect truly new videos (not already in DB) before upsert
     const incomingIds = videos.map(v => v.youtubeVideoId)
     const { data: existing } = await supabase
       .from('youtube_videos')
-      .select('youtube_video_id,thumbnail_url')
+      .select('youtube_video_id,thumbnail_url,is_vertical')
       .eq('user_id', ownerId)
       .in('youtube_video_id', incomingIds)
     const existingIds = new Set((existing ?? []).map((r: { youtube_video_id: string }) => r.youtube_video_id))
@@ -147,6 +149,21 @@ export async function POST(request: Request) {
     const ownThumb = new Map(((existing ?? []) as Array<{ youtube_video_id: string; thumbnail_url: string | null }>).map((r) => [r.youtube_video_id, r.thumbnail_url]))
     for (const row of rows) row.thumbnail_url = keepOwnThumbnail(ownThumb.get(row.youtube_video_id), row.thumbnail_url) ?? row.thumbnail_url
     const newVideos = videos.filter(v => !existingIds.has(v.youtubeVideoId))
+
+    // WHICH ARE SHORTS (Seb, 2026-12-03: "New Shorts are not being updated
+    // using clip factory"). This asked youtube.com/shorts/<id> from MVP's
+    // server and wrote "not a Short" for anything youtube.com did not answer
+    // with a page, over what was known before; Clip Factory lists only Shorts,
+    // so new Shorts never reached it. Now YouTube's API answers first, with
+    // the channel's own connection (the real frame size, lib/shorts-detect),
+    // the public page only for what it could not, and an answer neither gave
+    // keeps what MVP knew (lib/shorts-sync-merge).
+    let ownerToken: string | null = null
+    try { ownerToken = await getChannelOAuthToken(supabase, ownerId, channelId) } catch { /* the public page answers alone */ }
+    const detected = await detectShorts(incomingIds, ownerToken).catch(() => new Map<string, boolean | null>())
+    const prevVertical = new Map(((existing ?? []) as Array<{ youtube_video_id: string; is_vertical: boolean | null }>).map((r) => [r.youtube_video_id, r.is_vertical]))
+    const shorts = shortsAfterSync(incomingIds, detected, prevVertical, new Map(videos.map((v) => [v.youtubeVideoId, v.durationSeconds])))
+    for (const row of rows) row.is_vertical = shorts.vertical.get(row.youtube_video_id) ?? null
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await supabase
@@ -163,7 +180,7 @@ export async function POST(request: Request) {
       } catch { /* non-fatal */ }
     }
 
-    return NextResponse.json({ synced: videos.length, newCount: newVideos.length, nextPageToken: nextPageToken ?? null, channelId })
+    return NextResponse.json({ synced: videos.length, newCount: newVideos.length, nextPageToken: nextPageToken ?? null, channelId, shortsFound: shorts.shorts, shortsUnknown: shorts.unknown })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     // Surface a stable error code when the YouTube API itself rejected us

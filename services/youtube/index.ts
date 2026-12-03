@@ -116,6 +116,9 @@ export class YouTubeService {
     channelId: string,
     maxResults = 50,
     pageToken?: string,
+    // The channel sync judges Shorts itself (lib/shorts-detect, with the
+    // owner's own connection), so it skips this public probe.
+    opts: { probeShorts?: boolean } = {},
   ): Promise<{ videos: YouTubeVideo[]; nextPageToken?: string }> {
     const uploadsPlaylistId = await this.getUploadsPlaylistId(channelId)
 
@@ -158,7 +161,7 @@ export class YouTubeService {
       // If duration is unknown (0) we probe anyway; if known and > 180, skip
       return dur === 0 || dur <= 180
     })
-    const shortMap = await probeShortsBatch(candidates)
+    const shortMap = opts.probeShorts === false ? {} as Record<string, boolean> : await probeShortsBatch(candidates)
 
     const videos = items.map((item: any) => {
       const s = item.snippet

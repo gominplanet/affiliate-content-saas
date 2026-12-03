@@ -165,7 +165,9 @@ for (const rel of ['lib/ig-dm.ts', 'lib/instagram-publish.ts']) {
   const { readFileSync: rf } = require('node:fs') as typeof import('node:fs')
   check('a plain YouTube connect asks only for the verified scope; upload is asked for on demand',
     /const addUploadScope = !verifiedOnly && uploadEligible && wantUpload\n/.test(rf('app/api/auth/youtube/route.ts', 'utf8'))
-    && /intent=upload&returnTo=\$\{encodeURIComponent\('\/launchpad'\)\}/.test(rf('app/(dashboard)/launchpad/page.tsx', 'utf8')),
+    // On demand: Launchpad asks through lib/youtube-upload-grant, whose trip is intent=upload.
+    && /startUploadGrant\('\/launchpad'\)/.test(rf('app/(dashboard)/launchpad/page.tsx', 'utf8'))
+    && /\/api\/auth\/youtube\?intent=upload&returnTo=\$\{encodeURIComponent\(returnTo\)\}/.test(rf('lib/youtube-upload-grant.ts', 'utf8')),
     'asking every member for the unverified upload scope shows Google\'s unverified-app warning and spends the 100-user cap')
 }
 

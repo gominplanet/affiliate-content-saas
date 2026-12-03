@@ -29,6 +29,7 @@ import { buildYouTubeTags } from '@/lib/youtube-tags'
 import { youtubeUploadEnabled } from '@/lib/feature-flags'
 import { SUBTITLE_STYLES, type SubtitleStyle, type ShortRow } from '@/lib/shorts-types'
 import { renderingInBackground, waitForBackgroundRender } from '@/lib/background-render'
+import { startUploadGrant } from '@/lib/youtube-upload-grant'
 
 // TikTok publish reuses the existing compliant modal (creator info + privacy
 // picker required by TikTok's API). Lazy — only loads when a creator posts.
@@ -351,10 +352,11 @@ export function ShortsStudioModal({
       const data = await res.json().catch(() => ({ error: `The server did not answer (HTTP ${res.status}). Try again in a moment.` }))
       if (!res.ok) {
         // Missing upload scope — grant it via incremental auth, then retry.
+        // At most once in ten minutes (lib/youtube-upload-grant).
         if (data.reconnectRequired) {
-          toast('One-time step: grant YouTube publishing access…')
-          window.location.href = `/api/auth/youtube?intent=upload&returnTo=${encodeURIComponent(window.location.pathname)}`
-          return
+          const go = startUploadGrant(window.location.pathname)
+          if (go.redirected) { toast('Allow uploads on Google\u2019s page, then you come back here.'); return }
+          throw new Error(go.message)
         }
         throw new Error(data.error || 'YouTube upload failed')
       }

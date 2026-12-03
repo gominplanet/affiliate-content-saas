@@ -21,6 +21,8 @@ import { youtubeUploadEnabled } from '@/lib/feature-flags'
 import { recordUsage } from '@/lib/ai-usage'
 import { recordReachSample } from '@/lib/reach-pulse'
 import { fetchWithTimeout, UPLOAD_TIMEOUT_MS } from '@/lib/fetch-timeout'
+import { grantedScopes } from '@/lib/youtube-token-scopes'
+import { canUpload } from '@/lib/youtube-upload-grant'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -57,6 +59,15 @@ export async function POST(request: Request) {
   const token = await getChannelOAuthToken(supabase, user.id, body.channelId ?? null)
   if (!token) {
     return NextResponse.json({ error: "YouTube isn't connected. Connect it first.", reconnectRequired: true }, { status: 412 })
+  }
+
+  // ASK GOOGLE WHAT THIS CONNECTION MAY DO before uploading (Seb, 2026-12-03:
+  // "asking to reconnect youtube every time"). Only a connection without
+  // upload access is sent to Google for it; any other refusal is said as
+  // YouTube's own words (lib/youtube-upload-grant).
+  const scopes = await grantedScopes(token)
+  if (scopes && !canUpload(scopes)) {
+    return NextResponse.json({ error: 'Your YouTube connection can read your channel but cannot upload to it yet. Allow uploads on Google\u2019s page, then press Post again.', reconnectRequired: true, missingUpload: true }, { status: 412 })
   }
 
   // Pull the video bytes (the render lives on our storage / Cloudinary).
@@ -116,9 +127,12 @@ export async function POST(request: Request) {
     if (/quotaExceeded|dailyLimitExceeded|exceeded your quota|uploadLimitExceeded/i.test(msg)) {
       return NextResponse.json({ error: 'YouTube\u2019s daily upload limit is used up, so nothing was uploaded. It resets at midnight Pacific time.', quotaExceeded: true }, { status: 429 })
     }
-    const reconnectRequired = /403|insufficient|insufficientPermissions|scope/i.test(msg)
+    // Sent to Google only when Google could not say what the connection holds
+    // and YouTube named a missing permission. Any other 403 is said as it is:
+    // upload access cannot fix it, and asking again was the loop.
+    const reconnectRequired = scopes === null && /insufficientPermissions|insufficient (authentication )?scopes?/i.test(msg)
     return NextResponse.json({
-      error: reconnectRequired ? 'Reconnect YouTube to grant upload permission, then try again.' : msg,
+      error: reconnectRequired ? 'Your YouTube connection cannot upload yet. Allow uploads on Google\u2019s page, then press Post again.' : `YouTube refused the upload: ${msg}`,
       reconnectRequired,
     }, { status: reconnectRequired ? 412 : 502 })
   }

@@ -76,7 +76,7 @@ export async function GET(req: Request) {
 
   // RANDOM, ONE-TIME STATE (lib/oauth-state). The return path and the
   // "add another channel" flag ride in the httpOnly state cookie, not the URL.
-  const state = await startOAuthState('youtube', user.id, redirectUri, { rt: returnTo, add: addChannel })
+  const state = await startOAuthState('youtube', user.id, redirectUri, { rt: returnTo, add: addChannel, up: addUploadScope })
 
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.searchParams.set('client_id', clientId)
@@ -106,10 +106,13 @@ export async function GET(req: Request) {
   // drive.file in one request (Seb, 2026-11-16, "Access blocked", Error 400).
   // The upgrade names force-ssl and upload itself, so nothing it needs is lost.
   // 'consent' forces a refresh token; 'select_account' shows the account/channel
-  // chooser so a creator with multiple YouTube channels picks the right one. For
-  // an upload-scope upgrade we skip the chooser — just add the scope to the
-  // account they're already connected with, don't make them re-pick a channel.
-  url.searchParams.set('prompt', wantUpload ? 'consent' : 'select_account consent')
+  // chooser so a creator with multiple YouTube channels picks the right one.
+  // THE UPLOAD GRANT SHOWS IT TOO (Seb, 2026-12-03, "asking to reconnect
+  // youtube every time"). Without the chooser Google gave upload access to
+  // the login's own default channel, which is not always the channel MVP posts
+  // to, so the next post asked again, and again. The callback now says when
+  // the grant landed on another channel (state `up`).
+  url.searchParams.set('prompt', 'select_account consent')
   url.searchParams.set('state', state)
 
   return NextResponse.redirect(url.toString())

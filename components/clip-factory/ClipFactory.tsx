@@ -41,6 +41,8 @@ import { fileFromStudio, serverOrStudio } from '@/lib/studio-file-client'
 import { extractYouTubeVideoId } from '@/lib/youtube-url'
 import { buildYouTubeShortTitle } from '@/lib/youtube-title'
 import { buildYouTubeTags } from '@/lib/youtube-tags'
+import { startUploadGrant } from '@/lib/youtube-upload-grant'
+import { shortsCheckNote } from '@/lib/shorts-sync-merge'
 import {
   CTA_STICKERS, PLATFORM_BADGES, ctaStickerUrl,
   type CtaDestination, type CtaMode,
@@ -397,9 +399,24 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
     })()
   }, [supabase, pickTab])
 
-  const loadShorts = useCallback(async () => {
+  // NEW SHORTS FROM YOUTUBE FIRST (Seb, 2026-12-03: "New Shorts are not
+  // being updated using clip factory"). This list was only what another page
+  // last synced. Now opening it asks YouTube for the latest uploads (once per
+  // visit, or on "Check YouTube again"), then says what it found, or that it
+  // could not look, so an old list never passes for an up to date one.
+  const pulledShorts = useRef(false)
+  const [shortsNote, setShortsNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const loadShorts = useCallback(async (again = false) => {
     setLoadingShorts(true)
     try {
+      if (again || !pulledShorts.current) {
+        pulledShorts.current = true
+        const s = await fetch('/api/youtube/sync', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fresh: true }), signal: AbortSignal.timeout(60_000),
+        }).then((r) => r.json()).catch(() => null) as { error?: string; newCount?: number; shortsUnknown?: number } | null
+        setShortsNote(shortsCheckNote(s, new Date()))
+      }
       const res = await fetch('/api/instagram/burn/shorts')
       const data = await res.json()
       setShorts((data.shorts || []) as ShortItem[])
@@ -407,7 +424,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
     finally { setLoadingShorts(false) }
   }, [])
 
-  useEffect(() => { if (onramp === 'short' && shorts.length === 0) void loadShorts() }, [onramp, shorts.length, loadShorts])
+  useEffect(() => { if (onramp === 'short' && (shorts.length === 0 || !pulledShorts.current)) void loadShorts() }, [onramp, shorts.length, loadShorts])
 
   // Auto-pick the Shorts tab for a creator with no long videos to cut from, so
   // they land right on their Shorts instead of an empty "connect YouTube" screen.
@@ -818,10 +835,12 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
       if (!res.ok) {
         // No upload scope on this connection yet — kick off incremental auth to
         // grant just youtube.upload, then the creator comes back and posts.
+        // At most once in ten minutes (lib/youtube-upload-grant): a second
+        // ask says what happened instead of going round again.
         if (data.reconnectRequired) {
-          toast('One-time step: grant YouTube publishing access…')
-          window.location.href = `/api/auth/youtube?intent=upload&returnTo=${encodeURIComponent('/clip-factory')}`
-          return
+          const go = startUploadGrant('/clip-factory')
+          if (go.redirected) { toast('Allow uploads on Google\u2019s page, then you come back here.'); return }
+          throw new Error(go.message)
         }
         throw new Error(data.error || 'YouTube upload failed')
       }
@@ -1161,6 +1180,13 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
               <div className="relative mb-4 max-w-sm">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]" />
                 <input value={shortQuery} onChange={e => setShortQuery(e.target.value)} placeholder="Search your shorts…" className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent pl-9 pr-3 py-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7]" />
+              </div>
+              {/* What the YouTube check found, or that it could not look. */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 -mt-1">
+                {shortsNote && <p className={`text-[12px] ${shortsNote.ok ? 'text-[#86868b]' : 'text-[#b25000] dark:text-[#ff9f0a]'}`}>{shortsNote.text}</p>}
+                <button type="button" onClick={() => void loadShorts(true)} disabled={loadingShorts} className="text-[12px] font-medium disabled:opacity-50" style={{ color: PURPLE }}>
+                  {loadingShorts ? 'Checking YouTube\u2026' : 'Check YouTube again'}
+                </button>
               </div>
               {loadingShorts ? (
                 <div className="flex items-center justify-center py-12 text-[#86868b]"><Loader2 size={20} className="animate-spin" /></div>

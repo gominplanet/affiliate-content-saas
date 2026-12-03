@@ -28,6 +28,7 @@ import { normalizeAsinInput } from '@/lib/asin'
 import ThumbnailBoostPanel, { useThumbnailBoost } from '@/components/thumbnails/ThumbnailBoostPanel'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { MARKETS, marketByDomain, DUBS_ENABLED } from '@/lib/markets'
+import { startUploadGrant } from '@/lib/youtube-upload-grant'
 
 /** The five stores behind the opt-in check, derived rather than typed. A list
  *  written out here would disagree with lib/markets the first time a market is
@@ -604,10 +605,11 @@ export default function LaunchpadPage() {
       }
       if (j.reconnectRequired) {
         // A plain reconnect no longer asks for upload, so this asks for exactly
-        // that, then brings the creator back here.
-        toast('One-time step: allow YouTube uploads, then press Publish again.')
-        window.location.href = `/api/auth/youtube?intent=upload&returnTo=${encodeURIComponent('/launchpad')}`
-        return
+        // that, then brings the creator back here. At most once in ten
+        // minutes (lib/youtube-upload-grant): a second ask is said, and held.
+        const go = startUploadGrant('/launchpad')
+        if (go.redirected) { toast('Allow YouTube uploads on Google\u2019s page, then press Publish again.'); return }
+        setPublishError(go.message); toast.error(go.message, { duration: 10000 }); return
       }
       if (!r.ok || !j.videoId || !j.url) {
         const detail = j.error || (raw ? raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '') || `HTTP ${r.status}`
