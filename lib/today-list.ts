@@ -240,8 +240,8 @@ export async function gatherToday(sb: Sb, ownerId: string, tier: unknown, now: D
       if (!n || !at) return
       const names = Array.isArray(r.data?.invites_names) ? (r.data.invites_names as string[]) : []
       items.push(item('trybe_invites', 'money', n, `${plural(n, 'brand invited you', 'brands invited you')} on TRYBE`,
-        `${names.length ? `${whoWrote(names)}. ` : ''}Checked ${checkedAgo(at, now.getTime())}. See MVP's read of each and what they said, then answer on TRYBE.`,
-        '/trybe', 'See the invites'))
+        `${names.length ? `${whoWrote(names)}. ` : ''}Checked ${checkedAgo(at, now.getTime())}. See what each pays and said, then Accept on TRYBE.`,
+        '/trybe?tab=invites', 'See the invites'))
     }),
 
     // SAMPLE VIDEOS DUE (lib/trybe-sample-deadlines; Seb, 2026-12-01): the

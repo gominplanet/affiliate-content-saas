@@ -56,7 +56,7 @@ check('a brand badge', initials('Svaha USA') === 'SU' && initials('Groove') === 
 
 // ── WHERE IT SITS ──
 const home = GROUPS_V3[0]
-check('Deadlines is under Home, right after Today, and carries the red number', home.items.map((i) => i.label).join() === 'Today,Deadlines,This week,What changed' && home.items[1].tabs[0] === 'deadlines' && home.items[1].count === 'due')
+check('Deadlines is under Home, after Today and Invites, and carries the red number', home.items.map((i) => i.label).join() === 'Today,Invites,Deadlines,This week,What changed' && home.items[2].tabs[0] === 'deadlines' && home.items[2].count === 'due')
 check('open on TRYBE MVP Free too', FREE_TABS.includes('deadlines'))
 const O = read('components/labs/TrybeOutreach.tsx')
 check('the page, with every way to deal with a sample', /\{tab === 'deadlines' && \(\s*<TrybeDeadlines canRead=\{canMyBrands\} onDue=\{setLiveDue\}/.test(O) && /onAsk=\{\(x\) => \{ setOpenChat/.test(O.slice(O.indexOf("tab === 'deadlines'"))))

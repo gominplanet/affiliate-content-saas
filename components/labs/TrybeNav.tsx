@@ -12,13 +12,13 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { Smartphone, Film, LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
+import { Mail, Smartphone, Film, LayoutDashboard, Search, Rocket, ScanSearch, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
-type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
+type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits' | 'invites'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; items: Item[] }
 const GROUPS: Group[] = [
-  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }] },
+  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Invites', icon: Mail, tabs: ['invites'], count: 'invites' }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }] },
   { id: 'get', label: 'Get brands', icon: Megaphone, hint: 'Find, message, answer', items: [
     { label: 'Find brands', icon: Search, tabs: ['find'] },
     { label: 'Star brands', icon: Rocket, tabs: ['stars'] },
@@ -60,6 +60,11 @@ const GROUPS: Group[] = [
 export const GROUPS_V3: Group[] = [
   { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you', items: [
     { label: 'Today', icon: LayoutDashboard, tabs: ['home'] },
+    // INVITES (Seb, 2026-12-03: "an alert system, just like we do with
+    // messages, just like we do with deadlines, for ... brands that are
+    // requesting to work with us and inviting us"): every brand that invited
+    // the creator on TRYBE, with the same red number.
+    { label: 'Invites', icon: Mail, tabs: ['invites'], count: 'invites' },
     // DEADLINES (Seb, 2026-12-02: "call it Deadlines and have it a sub menu
     // of Home .. super important and needs to be prominent"): the red number
     // for samples late or due within 3 days lives here now.
@@ -129,11 +134,11 @@ export function groupOf(tab: Tab, layout = false): string {
 }
 
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
-export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
+export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
   const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (studio ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && !it.tabs.includes('edited'))) }))
   const open = groupOf(tab, layout)
-  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'edits' && studio ? edits : 0)
+  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'edits' && studio ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
   const active = groups.find((g) => g.id === open)!
   return (
@@ -165,6 +170,8 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, l
                   {/* DEADLINES COMING UP, IN THE SAME RED (Seb, 2026-12-01: "just like
                       messages has a little, red number ... deadlines are coming up"). */}
                   {g.items.some((it) => it.count === 'due') && due > 0 && <UnreadDot n={due} what="due" />}
+                  {/* Brands that invited you, in the same red (Seb, 2026-12-03). */}
+                  {g.items.some((it) => it.count === 'invites') && invites > 0 && <UnreadDot n={invites} what="invites" />}
                   {/* Sets from the phone waiting to be made, on Videos too. */}
                   {studio && g.items.some((it) => it.count === 'edits') && edits > 0 && <UnreadDot n={edits} what="edits" />}
                 </span>
@@ -203,7 +210,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, l
                 <Icon size={16} style={on ? undefined : { color: 'var(--accent-text, var(--accent))' }} />
                 {it.label}
                 {locked?.(firstOf(it)) && <Lock size={12} aria-label="Pro" style={on ? undefined : { color: 'var(--text-3)' }} />}
-                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
+                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
                   : <span className="text-[11px] font-bold rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color: 'var(--accent)' } : { background: 'var(--accent)', color: '#fff' }}>{n}</span>)}
               </button>
             )
@@ -215,11 +222,11 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, go, l
 }
 
 /** Unread replies, or sample videos due soon: the sidebar's red pill, so they read as one number. */
-function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' | 'edits' }) {
+function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' | 'edits' | 'invites' }) {
   return (
     <span className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold inline-flex shrink-0 items-center justify-center text-white"
-      style={{ backgroundColor: '#ff3b30' }} aria-label={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due soon` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} from your phone waiting to be made` : `${n} unread repl${n === 1 ? 'y' : 'ies'}`}
-      title={what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due within 3 days or late` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} you filmed on your phone, waiting to be made into videos` : undefined}>
+      style={{ backgroundColor: '#ff3b30' }} aria-label={what === 'invites' ? `${n} brand${n === 1 ? '' : 's'} invited you` : what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due soon` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} from your phone waiting to be made` : `${n} unread repl${n === 1 ? 'y' : 'ies'}`}
+      title={what === 'invites' ? `${n} brand${n === 1 ? '' : 's'} invited you on TRYBE` : what === 'due' ? `${n} sample video${n === 1 ? '' : 's'} due within 3 days or late` : what === 'edits' ? `${n} set${n === 1 ? '' : 's'} you filmed on your phone, waiting to be made into videos` : undefined}>
       {n > 99 ? '99+' : n}
     </span>
   )

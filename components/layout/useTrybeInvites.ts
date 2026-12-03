@@ -5,7 +5,7 @@
 // "number 2"). The count is read from MVP every two minutes and on each page
 // change, and follows the TRYBE page straight away through its event. For a
 // creator who uses TRYBE in this browser, the dashboard reads TRYBE's brand
-// list for invites itself at most every six hours while a page is in view,
+// list for invites itself at most every three hours while a page is in view,
 // so an invite shows without opening TRYBE. SCOUT reads it from a TRYBE tab
 // behind this one.
 
@@ -61,7 +61,7 @@ export function useTrybeInvites(enabled: boolean, pathname: string): { invites: 
         if (access.state !== 'granted' || !scoutAtLeast(access.version ?? null, SCOUT_TRYBE_INBOX_MIN_VERSION)) return
         const r = await readInvitePages(requestTrybeApi)
         if (r.pages > 0) await reportTrybeInvites(invitesSnapshot(r.invites), r.complete)
-        // Nothing read (signed out of TRYBE, SCOUT busy): try again in half an hour, not six.
+        // Nothing read (signed out of TRYBE, SCOUT busy): try again in half an hour, not three.
         else try { localStorage.setItem(TRYBE_INVITES_CHECK_KEY, String(Date.now() - TRYBE_INVITES_CHECK_MS + 30 * 60_000)) } catch { /* this browser only */ }
       } catch { /* SCOUT busy or gone: the next check tries again */ } finally { busy = false }
     }

@@ -19,7 +19,16 @@
 // A message MVP could not find says so and points to TRYBE, never a blank. The
 // team sees every address MVP tried and what it answered, to pin down where
 // TRYBE keeps invites.
+//
+// ITS OWN PAGE, WITH AN ALERT (Seb, 2026-12-03: "show the invites and be able
+// to quickly accept those invites ... an alert system, just like we do with
+// messages, just like we do with deadlines"): Invites under Home, with the
+// red number, a banner on Today and the Today list. A brand MVP has not shown
+// the creator before says New. Accept on TRYBE has SCOUT open the brand on
+// TRYBE, where TRYBE's own Accept is one press: MVP has never seen the address
+// TRYBE's Accept sends to, so it does not send it itself.
 
+import { useEffect, useState } from 'react'
 import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import type { BrandFlags } from '@/lib/trybe-invites'
@@ -34,6 +43,17 @@ export interface InvitesRead { at: number; complete: boolean; pages: number; inv
 
 /** How many invites the card lists before "and N more". */
 export const INVITES_SHOWN = 12
+/** The brands this browser has shown as invites, so a new one says New. */
+export const INVITES_SEEN_KEY = 'mvp.trybe.invitesSeen'
+
+/** Which invites are new: not shown before in this browser. A browser that
+ *  never showed any (nothing kept) calls none new, so the first visit is not
+ *  all New. Pure. */
+export function newInvites(ids: string[], seen: string[] | null): Set<string> {
+  if (!seen) return new Set()
+  const had = new Set(seen)
+  return new Set(ids.filter((id) => !had.has(id)))
+}
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
@@ -61,6 +81,18 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   /** The MVP team: show every address tried and what it answered. */
   team?: boolean
 }) {
+  // New since this browser last showed the invites; kept for this visit.
+  const ids = (read?.invites || []).map((f) => f.brandId)
+  const idsKey = ids.join(',')
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (!idsKey) return
+    let seen: string[] | null = null
+    try { const v = JSON.parse(localStorage.getItem(INVITES_SEEN_KEY) || 'null'); seen = Array.isArray(v) ? v.map(String) : null } catch { /* this browser only */ }
+    setFresh((was) => { const now = newInvites(idsKey.split(','), seen); was.forEach((id) => now.add(id)); return now })
+    try { localStorage.setItem(INVITES_SEEN_KEY, JSON.stringify([...new Set([...(seen || []), ...idsKey.split(',')])].slice(-300))) } catch { /* this browser only */ }
+  }, [idsKey])
+
   const again = (
     <button type="button" onClick={onReadAgain} disabled={!!reading} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: 'var(--accent-text)' }}>
       {reading ? <><Loader2 size={11} className="animate-spin" /> Checking, {reading}</> : <><RefreshCw size={11} /> Check again</>}
@@ -93,13 +125,16 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
       <h2 className="text-[16px] font-bold inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
         <Mail size={17} style={{ color: GREEN }} /> {n === 1 ? '1 brand invited you on TRYBE' : `${n} brands invited you on TRYBE`}
       </h2>
-      <p className="text-[12.5px] mt-1" style={soft}>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then accept or decline it on TRYBE.</p>
+      <p className="text-[12.5px] mt-1" style={soft}>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.</p>
       <ul className="mt-3 grid gap-2">
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
           const name = f.name || 'A brand'
           return (
             <li key={f.brandId} className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <span className="text-[14.5px] font-semibold flex-1 min-w-[140px]" style={{ color: 'var(--text)' }}>{name}</span>
+              <span className="text-[14.5px] font-semibold flex-1 min-w-[140px] inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
+                {name}
+                {fresh.has(f.brandId) && <span className="text-[10.5px] font-bold uppercase rounded-full px-2 py-0.5 text-white" style={{ background: GREEN, letterSpacing: '0.06em' }}>New</span>}
+              </span>
               <button type="button" onClick={() => onOpen(f.brandId, name)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <Eye size={13} /> MVP&rsquo;s read
               </button>
@@ -107,7 +142,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
                 <PenLine size={13} /> Write scripts
               </button>
               <span className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
-                <TrybeLink brandId={f.brandId} name={name} scout={scout} label="Answer it on TRYBE" />
+                <TrybeLink brandId={f.brandId} name={name} scout={scout} label="Accept on TRYBE" />
               </span>
               <InviteWords name={name} d={details?.byBrand[f.brandId]} busy={detailsBusy} read={!!details} />
             </li>
@@ -152,7 +187,7 @@ function InviteWords({ name, d, busy, read }: { name: string; d?: InviteDetailsR
             <span className="block text-[11px] font-bold uppercase mb-0.5" style={{ ...soft, letterSpacing: '0.06em' }}>Message from {name}{d.sentAt && Number.isFinite(Date.parse(d.sentAt)) ? `, ${new Date(d.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>
             {d.message}
           </blockquote>
-        : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: Answer it on TRYBE opens it.</p>}
+        : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: Accept on TRYBE opens it.</p>}
     </div>
   )
 }

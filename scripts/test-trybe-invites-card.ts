@@ -5,11 +5,16 @@
 // invites TRYBE flags in its brand list lead TRYBE's home, read when the home
 // opens, and every state says what happened: reading, failed, none (with when
 // it was checked), some, and a read that stopped early.
+//
+// ITS OWN PAGE, WITH AN ALERT (Seb, 2026-12-03: "an alert system, just like we
+// do with messages, just like we do with deadlines"): Invites under Home with
+// the red number, a green banner on Today, the Today list opening the page,
+// New on a brand not shown before, and Accept on TRYBE.
 
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import TrybeInvites, { INVITES_SHOWN } from '../components/labs/TrybeInvites'
+import TrybeInvites, { INVITES_SHOWN, newInvites } from '../components/labs/TrybeInvites'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
 
@@ -32,7 +37,12 @@ check('a failed read says so, never "no invites"', /could not check TRYBE for br
 check('none, from a whole read: says so and when', /No brand has invited you on TRYBE right now\. Checked/.test(text(html({ read: { at, complete: true, pages: 80, invites: [] } }))))
 check('none, from a read that stopped early: says there may be some', /No invites in the 12 pages[^.]*stopped early, so there may be some/.test(text(html({ read: { at, complete: false, pages: 12, invites: [] } }))))
 const one = html({ read: { at, complete: true, pages: 80, invites: [roon] } })
-check('one invite: the brand, MVP’s read, scripts, and the answer on TRYBE', /1 brand invited you on TRYBE/.test(text(one)) && /Roon/.test(one) && /MVP’s read/.test(text(one)) && /Write scripts/.test(one) && /Answer it on TRYBE/.test(one))
+check('one invite: the brand, MVP’s read, scripts, and Accept on TRYBE', /1 brand invited you on TRYBE/.test(text(one)) && /Roon/.test(one) && /MVP’s read/.test(text(one)) && /Write scripts/.test(one) && /Accept on TRYBE/.test(one) && !/Answer it on TRYBE/.test(one))
+check('says how accepting works: SCOUT opens the brand on TRYBE, TRYBE’s own Accept is one press, MVP sees it on its next check', /SCOUT opens the brand in your TRYBE tab, where TRYBE’s own Accept is one press\. MVP sees it on its next check\./.test(text(one)))
+
+// ── New: a brand not shown before in this browser ──
+check('a brand not shown before is new; one shown before is not', [...newInvites(['a1', 'b2'], ['a1'])].join() === 'b2')
+check('the first visit in a browser calls none new, so a list is never all New', newInvites(['a1', 'b2'], null).size === 0)
 const many = Array.from({ length: INVITES_SHOWN + 3 }, (_, i) => ({ ...roon, brandId: `b-${i}-xxxx`, name: `Brand ${i}` }))
 const lots = text(html({ read: { at, complete: false, pages: 40, invites: many } }))
 check(`more than ${INVITES_SHOWN}: lists ${INVITES_SHOWN} and counts the rest`, /15 brands invited you on TRYBE/.test(lots) && /and 3 more on TRYBE/.test(lots) && !/Brand 14/.test(lots))
@@ -46,9 +56,13 @@ check('no dashes in what it says', !DASH.test(text(one) + failed + lots))
 
 // ── wired first on TRYBE's home, read when the home opens ──
 const O = read('components/labs/TrybeOutreach.tsx'), H = read('components/labs/TrybeHome.tsx')
-check('the home reads TRYBE’s brand list on opening, as Sent and This week do', /tab === 'sent' \|\| tab === 'week' \|\| tab === 'home'\) && !requests\) void loadRequests\(\)/.test(O))
-check('the home gets the card, never in the preview, with MVP’s read and scripts wired', /invites=\{!preview && canRequests && <TrybeInvites read=\{requests\} failed=\{requestsFailed\} reading=\{requestsPage\}/.test(O) && /onOpen=\{\(id, nm\) => setDossierOf\(\{ id, name: nm \}\)\}/.test(O) && /onScripts=\{\(id, nm\) => \{ setScriptsFor\(\{ id, name: nm \}\); go\('create'\) \}\}/.test(O))
-check('it is the first thing on the creator’s own home', H.indexOf('{mine && invites ?') > 0 && H.indexOf('{mine && invites ?') < H.indexOf('THE WEEK, IN ONE LINE'))
+check('Today and Invites read TRYBE’s brand list on opening, as Sent and This week do', /tab === 'sent' \|\| tab === 'week' \|\| tab === 'home' \|\| tab === 'invites'\) && !requests\) void loadRequests\(\)/.test(O))
+check('the Invites page gets the card, never in the preview, with MVP’s read and scripts wired', /\{tab === 'invites' && !preview && \(canRequests/.test(O) && /<TrybeInvites read=\{requests\} failed=\{requestsFailed\} reading=\{requestsPage\}/.test(O) && /onOpen=\{\(id, nm\) => setDossierOf/.test(O) && !/invites=\{!preview && canRequests && <TrybeInvites/.test(O))
+check('without SCOUT on TRYBE, Invites says how to see them, with the count MVP kept', /MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome/.test(O))
+check('Today opens with a green banner when brands invited you, one press from Invites, after the deadlines one', /\{tab === 'home' && v2 && !preview && invitesNow > 0 && \(/.test(O) && /brand\{invitesNow === 1 \? '' : 's'\} invited you on TRYBE/.test(O) && /onClick=\{\(\) => go\('invites'\)\}/.test(O) && O.indexOf("go('deadlines')") < O.indexOf("go('invites')"))
+check('the count is this page’s own read when it has one, else what MVP kept', /const invitesNow = requests \? requests\.invites\.length : savedAlerts\.invites/.test(O) && /invites=\{preview \? 0 : invitesNow\}/.test(O))
+const N = read('components/labs/TrybeNav.tsx')
+check('Invites sits under Home after Today, in both layouts, with the red number', /\{ label: 'Today', icon: LayoutDashboard, tabs: \['home'\] \},[\s\S]{0,400}\{ label: 'Invites', icon: Mail, tabs: \['invites'\], count: 'invites' \}/.test(N) && /\{ label: 'Home', icon: LayoutDashboard, tabs: \['home'\] \}, \{ label: 'Invites', icon: Mail, tabs: \['invites'\], count: 'invites' \}/.test(N) && /it\.count === 'invites' \? <UnreadDot n=\{n\} what="invites" \/>/.test(N) && /it\.count === 'invites'\) && invites > 0 && <UnreadDot n=\{invites\} what="invites" \/>/.test(N))
 
 if (failures.length) { console.error(`trybe invites card: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('trybe invites card: the brands that invited you lead TRYBE’s home, each state says what happened, accepting stays on TRYBE')

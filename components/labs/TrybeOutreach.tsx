@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, Handshake, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -41,7 +41,7 @@ import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
-import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot } from '@/lib/trybe-alerts'
+import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import { readInviteDetails, type InviteDetailsRead } from '@/lib/trybe-invite-detail'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
@@ -156,7 +156,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -439,6 +439,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'edits', label: 'Current edits', icon: Smartphone, group: 'create', says: 'What you filmed on your phone and sent to MVP, set by set, each one press from making its videos.' },
   // EDITED VIDEOS, UNDER VIDEOS (Seb, 2026-12-02): every Video Builder video, to come back to.
   { id: 'edited', label: 'Edited videos', icon: Film, group: 'create', says: 'Every video the Video Builder made for you: watch, download, change or send it, or remove it, and how long MVP keeps what.' },
+  // INVITES, UNDER HOME (Seb, 2026-12-03): every brand that invited you on TRYBE.
+  { id: 'invites', label: 'Invites', icon: Mail, group: 'brands', says: 'Every brand that invited you on TRYBE: what it pays, what it said, MVP\u2019s read of it, and Accept on TRYBE one press away.' },
   // DEADLINES, UNDER HOME (Seb, 2026-12-02): every sample video owed, soonest first.
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'brands', says: 'Every sample video you owe a brand, soonest first: what is late, what is due in the next 3 days, and the next 14 days at a glance.' },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', says: 'Your samples, ticked as they arrive, and your next 7 days planned from them.' },
@@ -1064,10 +1066,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       else try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(read)) } catch { /* this browser only */ }
     } finally { requestsBusy.current = false; setRequestsPage(null) }
   }, [])
+  // BRANDS THAT INVITED YOU, NOW (Seb, 2026-12-03): this page's own read of
+  // TRYBE's list when it has one, else the number MVP kept from the last read.
+  const invitesNow = requests ? requests.invites.length : savedAlerts.invites
   // Sent reads them; This week also needs them for "accepted brands first"
   // (review 2026-10-24: opened directly, This week had no order); the home
   // leads with the brands that invited you (Seb, 2026-11-30, TrybeInvites).
-  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week' || tab === 'home') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
+  useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week' || tab === 'home' || tab === 'invites') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
   // WHAT EACH INVITING BRAND SAID (Seb, 2026-11-30, lib/trybe-invite-detail):
   // read through SCOUT once the invites are known, kept three hours in this
   // browser, read again when a new brand invites.
@@ -2834,7 +2839,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} go={go} layout={layout} topBoard={topBoard} studio={studio || paid} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} studio={studio || paid} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -2894,6 +2899,20 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         </button>
       )}
 
+      {/* INVITES ON TODAY (Seb, 2026-12-03: "an alert system, just like we do
+          with messages, just like we do with deadlines"): the brands that
+          invited you, one press from the Invites page. */}
+      {tab === 'home' && v2 && !preview && invitesNow > 0 && (
+        <button type="button" onClick={() => go('invites')} className="w-full mb-4 rounded-2xl px-4 py-3.5 flex flex-wrap items-center gap-3 text-left border-2" style={{ borderColor: '#16A34A', background: 'rgba(22,163,74,0.07)' }}>
+          <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: '#16A34A', color: '#fff' }}><Mail size={20} /></span>
+          <span className="flex-1 min-w-[12rem]">
+            <span className="block text-[16px] font-extrabold" style={{ color: '#15803D' }}>{invitesNow} brand{invitesNow === 1 ? '' : 's'} invited you on TRYBE</span>
+            <span className="block text-[13px]" style={soft}>{requests?.invites.length ? `${whoWrote(requests.invites.map(f => f.name || 'A brand'))}. ` : ''}A brand that asks first is the warmest lead there is.</span>
+          </span>
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#16A34A', color: '#fff' }}>See invites <ArrowRight size={15} /></span>
+        </button>
+      )}
+
       {/* SAVE BRAND INFO TO MEMORY (Seb, 2026-12-02: "a button that sends to
           memory all the brand's information ... for later use"): every brand's
           brief and chat, read here through SCOUT, kept for the phone. */}
@@ -2907,11 +2926,21 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Then any brand challenge you are chasing (Seb, 2026-11-20).
         stage={!preview && <><TrybeStage canRead={canMyBrands} onGo={go} /><TrybeChallenges canRead={canMyBrands} /></>}
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
-        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
-        // The brands that invited you, first (Seb, 2026-11-30: "When a brand requests or invites you").
-        invites={!preview && canRequests && <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
-          details={inviteDetails} detailsBusy={inviteDetailsBusy} onReadDetails={() => void readInvites(true)} team={isAdmin}
-          onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)} />} />}
+        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />} />}
+
+      {/* INVITES, ITS OWN PAGE (Seb, 2026-12-03): every brand that invited you
+          on TRYBE, what it pays and said, MVP's read, scripts, and Accept on
+          TRYBE. Read when the page opens, as Today and Sent read it. */}
+      {tab === 'invites' && !preview && (canRequests
+        ? (requests || requestsFailed || requestsPage)
+          ? <TrybeInvites read={requests} failed={requestsFailed} reading={requestsPage} scout={scoutOpens}
+              details={inviteDetails} detailsBusy={inviteDetailsBusy} onReadDetails={() => void readInvites(true)} team={isAdmin}
+              onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadRequests(true)} />
+          : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
+        : <div className={card} style={cardStyle}>
+            <p className="text-[14px] font-semibold">{savedAlerts.invites > 0 ? `${savedAlerts.invites} brand${savedAlerts.invites === 1 ? '' : 's'} invited you on TRYBE, as MVP last checked.` : 'Brands that invite you on TRYBE show here.'}</p>
+            <p className="text-[13px] mt-1" style={soft}>MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome. Sign in to TRYBE on Today, then come back here to see each brand and accept it.</p>
+          </div>)}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
