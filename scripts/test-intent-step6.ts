@@ -65,6 +65,7 @@ const pass = (t: string, w: string): IntentMoment => ({ beat: 'p', device: 'pass
 check('a boarding pass for a place said around it passes; one for a place not said there is stopped', stops(plan([hook, pass('BRITISH COLUMBIA', 'British')]), K).length === 0 && stops(plan([hook, pass('ASPEN', 'skiing')]), K).some((x) => /a place not named around/.test(x.text)))
 const kP = intentToKit(plan([hook, lower('KINGS LOOT CARRY-ON PLUS'), pass('BRITISH COLUMBIA', 'British')]), K, { seconds: 10, ctaFrom: null, style: 'slam' })
 const lt = kP.titles.find((t) => t.style === 'lower')!, ps = kP.titles.find((t) => t.style === 'pass')!
+check('the video server keeps the lower third at its left edge', KR.cleanKitPlan({ titles: [{ style: 'lower', text: 'KINGS LOOT', from: 0, to: 3, x: 0.07, y: 0.6 }] }, 5).titles[0].x === 0.07)
 check('placed: the lower third by its top left corner, the long place on two lines', lt.x === 0.07 && (lt.y ?? 0) > 0.55 && ps.text === 'BRITISH\nCOLUMBIA' && ps.x === 0.5, kP.titles)
 check('the lower third fits the frame however long the name', (() => { const h = KIT.frame({ titles: [{ style: 'lower', text: 'KINGS LOOT CARRY-ON PLUS EXPANDABLE', from: 0, to: 3, x: 0.07, y: 0.6 }] }, 1.5) as string; const fs = Number(/font:800 ([\d.]+)px Montserrat/.exec(h)![1]); return fs * 35 * 0.66 <= 1080 * 0.83 + 1 })())
 

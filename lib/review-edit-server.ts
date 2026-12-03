@@ -1131,6 +1131,16 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // video, 8 at a time, none started after two and a half minutes (a video
   // left without one is made as before and says so); kept, so a video made
   // again from the same words costs nothing.
+  // Each ready video's look number in its set, given before MVP's editor runs, so its titles wear that video's own
+  // look (Auto gives neighbours different title styles), in the order the videos are put together.
+  const kitKs = new Map<string, number>()
+  for (const c of combos) {
+    const cs = cleanSettings(c.settings)
+    if (!(kitAllowed && cs.kind === 'trybe' && cs.kit && cs.kit.mode !== 'classic')) continue
+    if (comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state !== 'ready') continue
+    const k = Number(c.info?.kitK)
+    kitKs.set(c.id, Number.isInteger(k) ? k : first.studio_project_id ? nextK++ : kitKOf(c.id))
+  }
   const intents = new Map<string, IntentKept>()
   if (intentAllowed) {
     const ruleOf: IntentRules = rules ? { neverSay: rules.product.neverSay, noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, approvedClaims: rules.rules.approvedClaims.map((x) => x.text) } : {}
@@ -1155,7 +1165,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       await db.from('review_edits').update({ info }).eq('id', p.id)
       parts.set(p.id, { ...p, info })
       return faces
-    }), 4, 120_000)
+    }), 4, 60_000)
     // The creator's own changes on earlier videos, repeated, as rules the director follows (lib/intent-review).
     const { data: logRow } = await db.from('trybe_directory_meta').select('value').eq('key', editLogKey(first.user_id)).maybeSingle()
     const learned = intentRules(Array.isArray(logRow?.value) ? (logRow!.value as EditLogEntry[]) : [])
@@ -1163,7 +1173,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
       const { each, all } = timeline(mine)
       const cs = cleanSettings(c.settings)
-      const mix = mixFor(cs.kit!, Number.isInteger(Number(c.info?.kitK)) ? Number(c.info?.kitK) : 0)
+      const mix = mixFor(cs.kit!, kitKs.get(c.id) ?? 0)
       return runIntent({
         words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
         cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
@@ -1173,7 +1183,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
         // How much shows: the member's choice on the video's card, else the set's look (Story by default).
         intensity: intensityOf(c.info?.intent, cs.kit?.intensity), learned,
       })
-    }), 8, 150_000)
+    }), 8, 120_000)
     await faceJobs
     todo.forEach((c, i) => {
       const k = got[i]
@@ -1185,7 +1195,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const faces = videoFaces(mine.map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.voiceover === true ? null : p.info?.faces?.samples })))
       const placedBy = facesSaid({ clips: talking.length, read: talking.filter((p) => p.info?.faces?.samples?.length).length, missed: talking.map((p) => p.info?.faces?.missed).filter((x): x is string => !!x) })
       const cs = cleanSettings(c.settings)
-      const mix = mixFor(cs.kit!, Number.isInteger(Number(c.info?.kitK)) ? Number(c.info?.kitK) : 0)
+      const mix = mixFor(cs.kit!, kitKs.get(c.id) ?? 0)
       const shaped = k.plan && faces.length ? shapeKept(k, {
         words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })), cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
         rules: ruleOf, recent, seconds: all.seconds, style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
@@ -1209,7 +1219,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const cs = cleanSettings(c.settings)
     const choice = kitAllowed && cs.kind === 'trybe' && cs.kit && cs.kit.mode !== 'classic' ? cs.kit : null
     const bare = (mine as PartRow[]).every((p) => p.info?.placed?.bare === true)
-    let kitK = Number(c.info?.kitK)
+    let kitK = kitKs.get(c.id) ?? Number(c.info?.kitK)
     if (choice && !Number.isInteger(kitK)) kitK = first.studio_project_id ? nextK++ : kitKOf(c.id)
     const mix = choice ? mixFor(choice, kitK) : null
     const lookWords = bare && cs.captions ? all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) : []

@@ -221,7 +221,8 @@ function cleanKitPlan(raw, seconds) {
   // Up to 16 titles: editing with intent puts them through the whole video (Movira v2 had 12).
   const titles = (Array.isArray(p.titles) ? p.titles : []).slice(0, 16).map((t) => (t && KIT.TITLE_STYLES.includes(t.style) && lines2(t.text, 80) ? {
     style: t.style, text: lines2(t.text, 80), from: num(t.from, 0, end, 0), to: num(t.to, 0, end, 0),
-    ...(t.x != null ? { x: num(t.x, 0.1, 0.9, 0.5) } : {}), ...(t.y != null ? { y: num(t.y, 0.12, 0.88, 0.3) } : {}),
+    // x from 0.05: a lower third is placed by its left edge, at 0.07 (the kit's 4.3.5).
+    ...(t.x != null ? { x: num(t.x, 0.05, 0.95, 0.5) } : {}), ...(t.y != null ? { y: num(t.y, 0.1, 0.88, 0.3) } : {}),
     ...(t.rotate != null ? { rotate: num(t.rotate, -20, 20, 0) } : {}), ...(t.size != null ? { size: num(t.size, 0.03, 0.3, 0.1) } : {}),
     ...(col(t.color) ? { color: col(t.color) } : {}), ...(col(t.accent) ? { accent: col(t.accent) } : {}), ...(str(t.label, 24) ? { label: str(t.label, 24) } : {}),
     // A second line (a strike's fix, a counter's unit, a stamp's date, a lower third's line), and when a two-part title turns.

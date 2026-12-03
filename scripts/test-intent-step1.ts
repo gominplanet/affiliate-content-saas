@@ -75,7 +75,7 @@ check('a video made again from the same words and rules keeps its plan (its look
 // ── WIRED ──
 const SRV = read('lib/review-edit-server.ts')
 check('Labs first: admin only', canUsePreview('intent_edit', 'admin') && !canUsePreview('intent_edit', 'pro'))
-check('once per video where it is put together, 8 at a time within two and a half minutes, kept on the video, laid into its look', /const intentAllowed = kitAllowed && canUsePreview\('intent_edit', tier\)/.test(SRV) && /\}\), 8, 150_000\)/.test(SRV) && /kept: c\.info\?\.intent \?\? null/.test(SRV) && /const plan = withIntent\(mix && choice \? kitPlan\(/.test(SRV) && /\.\.\.\(intent \? \{ intent \} : \{\}\)/.test(SRV))
+check('once per video where it is put together, 8 at a time within two minutes (none started later), kept on the video, laid into its own look', /const intentAllowed = kitAllowed && canUsePreview\('intent_edit', tier\)/.test(SRV) && /\}\), 8, 120_000\)/.test(SRV) && /const mix = mixFor\(cs\.kit!, kitKs\.get\(c\.id\) \?\? 0\)/.test(SRV) && /kept: c\.info\?\.intent \?\? null/.test(SRV) && /const plan = withIntent\(mix && choice \? kitPlan\(/.test(SRV) && /\.\.\.\(intent \? \{ intent \} : \{\}\)/.test(SRV))
 const KR = read('ingest-service/kit-render.js')
 check('the video server keeps up to 16 titles and the progress bar', /\.slice\(0, 16\)\.map\(/.test(KR) && /if \(pg && marks\.length >= 2\)/.test(KR))
 const CARD = read('components/labs/TrybeStudioVideos.tsx')

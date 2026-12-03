@@ -105,7 +105,7 @@ export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules:
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tools: [INTENT_TOOL as any], tool_choice: { type: 'tool', name: INTENT_TOOL.name },
       messages: [{ role: 'user', content: intentInput({ words: o.words, cuts: o.cuts, rules: o.rules, product: o.product, recent: o.recent, learned: o.learned }) }],
-    }, { signal: AbortSignal.timeout(90_000) })
+    }, { signal: AbortSignal.timeout(75_000) })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'intent_edit', model: INTENT_MODEL })
     const tool = (msg.content as Array<{ type: string; input?: unknown }>).find((b) => b.type === 'tool_use')
     raw = tool?.input ?? null

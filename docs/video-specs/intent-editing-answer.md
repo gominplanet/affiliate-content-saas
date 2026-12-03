@@ -43,22 +43,23 @@ The director's contract is code: `lib/intent-director.ts`, tested by `scripts/te
 
 ## 2. Build order
 
-1. **Done 2026-12-03 (Labs, admin):** `lib/intent-run.ts`. It runs once per video at assembly, 8 at a time, within two and a half minutes, and is kept per video. Titles go below the chin, paired labels above the head, and tape tags at the top left, moved in so none runs off the frame. Captions drop to 0.8 under a low title. The video card shows the story with the sound off. **Wire the director into the Video Builder, with what can be drawn today** (Labs first, Clean by default). It runs once per video, where each video is put together from its clips (`startAssembling`), because a beat runs from hook to body to CTA.
+1. **Done 2026-12-03 (Labs, admin):** `lib/intent-run.ts`. It runs once per video at assembly, 8 at a time, none started after two minutes, and is kept per video. Titles go below the chin, paired labels above the head, and tape tags at the top left, moved in so none runs off the frame. Captions drop to 0.8 under a low title. The video card shows the story with the sound off. **Wire the director into the Video Builder, with what can be drawn today** (Labs first; Story by default since step 2). It runs once per video, where each video is put together from its clips (`startAssembling`), because a beat runs from hook to body to CTA.
    - **Input:** the joined words and cuts, the rule sheet, the facts, and the last videos' devices.
    - **Output:** one model call. MVP drops any device it cannot draw, then runs the checks (section 12), then places the titles. A low title pushes the captions down, the end cue pushes them up, and nothing leaves the 4:5 box.
    - **Shown:** the story with the sound off, on the video card before and after the render.
    - **On failure:** if the call fails or every moment is stopped by the checks, the video is made as today and says so.
-2. **The five treatments in the spec's order:**
-   1. **The grade split:** black and white until the turning word, on the video server, under the paired labels that are drawable today.
-   2. **The strike pair:** new code in `kit.js`. It goes solid over busy texture, and a two-line strike sits at y 0.37 or lower.
-   3. **List tags and the progress bar:** both drawable today. The new work is the rules: one list device per video, and the bar ends before the CTA.
-   4. **The question bubble and its answer:** new code in `kit.js`. No username, no avatar, no like count, and it comes off before the cut to the product.
-   5. **The counter:** new code in `kit.js`, rolling digits with the unit under them.
-3. **The face map for talking heads,** so placement moves titles off the face (section 6).
-4. **Punch zooms on turning words and punchlines** instead of on a timer. The zooms exist; their anchor changes.
-5. **Cuts on pointer words, and inserts on named things** for members with B-roll. Each insert starts or ends on a cut, and is never a near match.
-6. **The rest:** stamps and ink, the checklist, the stopwatch, callouts, passes, the gift tag, the lower third, confetti.
-7. **The member review screen** (section 5 below). A first version can ship with step 1.
+2. **Done 2026-12-03 (Labs, admin): the five treatments in the spec's order.**
+   1. **The grade split:** black and white until the turning word (from the first BEFORE word when the before does not open the video), the colour back over 0.1 s ending on the word (204: within 0.02 s of the shipped frame 386). Drawn by the video server in its look pass, under the titles (`edit-filters.js` `cleanMoves`, `monoFilter`).
+   2. **The strike pair:** `kit.js` `strike`, one title that waits for its turning word (`turn`), its fix under it in Permanent Marker. Not done: a solid plate behind it over busy texture.
+   3. **List tags and the progress bar:** plus chapter strips (Movira v1, the creator's pick) and, from step 6, the checklist. One list device per video is a check; the list ends before the CTA.
+   4. **The question card and its answer:** `kit.js` `bubble`, no username, avatar or like count; it holds until its answer lands in the same spot, and an answer before the question is finished is stopped.
+   5. **The counter:** `kit.js` `counter`, rolling digits with the unit under them; a number not said within 4 s of it is stopped.
+   - The director plans once at full strength. **Clean, Story or Bold** (Story by default, since Seb asked for more titles; the spec said Clean) and the member's own edits are applied after, with no new call.
+3. **Done 2026-12-03: the face map for talking heads** (`lib/face-map.ts`): one look per talking clip at stills every half second (24 spread over a longer clip), boxes only, kept on the clip. Each title moves to the nearest spot covering neither the face nor the product held up; what cannot be kept clear is said. K55's strike moves under the chin to 0.665 (shipped 0.67). Video server: `/frames`.
+4. **Done 2026-12-03: punch zooms on turning words and punchlines,** 8 %, up over 0.1 s, peaking on the word, toward the face, at least 4 s apart (Bold). They stack on the clips' slow push-ins, which are still made per clip before the director runs.
+5. **Not built: cuts on pointer words, and inserts on named things.** The clips are made, with their own B-roll, before a video is put together and read for intent; the assembler joins clips and cannot cut B-roll in at a word yet. Without B-roll, a pointer gets a title and a punch on its word.
+6. **Done 2026-12-03, the rest that fits a talking head:** the stamp (`ink`), the checklist, chapter strips, the lower third (the product's name as said), the boarding pass (a place said around it), the gift tag (only where the face map shows it clears the face), confetti (once, on a payoff, Bold). **Left out on purpose:** the stopwatch (MVP cuts dead air, so the video's clock would understate the real setup time) and callouts (they need to know where the part is, which only B-roll shows).
+7. **Done 2026-12-03: the member review on each video's card** (section 5 below): Clean, Story or Bold; the beat map over the transcript; every moment with its time, level and words to change, a title made a stamp or restyled, or taken out (a pair goes whole); the read with the sound off as it will be, before anything is made; save, or save and make it again from the kept plan. Every change is logged per creator, and a change seen on three different videos becomes a rule the director reads. Each video gets a stills sheet after the render, one frame 0.7 s into each title. Not done: the stills before the render for these videos, and the beat map run on the script before filming.
 
 ## 3. The director, adapted to MVP
 

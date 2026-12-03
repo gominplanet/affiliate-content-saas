@@ -20,7 +20,7 @@ export async function mapClipFaces(o: { url: string; seconds: number; who: { use
   const missed = (why: string): ClipFaces => ({ at, url: o.url, samples: [], missed: why })
   const times = faceTimes(o.seconds)
   if (!times.length) return missed('the clip is too short to look at')
-  const got = await o.frames('/frames', { url: o.url, userId: o.who.userId, times, width: 240 }, 90_000)
+  const got = await o.frames('/frames', { url: o.url, userId: o.who.userId, times, width: 240 }, 45_000)
   if (!got.ok) return missed(got.status === 404 ? 'MVP’s video server is being updated' : `its stills could not be taken (${String(got.error).slice(0, 80)})`)
   const stills = (got.data.stills ?? []).filter((s) => s && typeof s.jpg === 'string' && s.jpg.length > 100).slice(0, times.length)
   if (stills.length < Math.min(2, times.length)) return missed('its stills could not be taken')
@@ -36,7 +36,7 @@ export async function mapClipFaces(o: { url: string; seconds: number; who: { use
       tools: [FACE_TOOL as any], tool_choice: { type: 'tool', name: FACE_TOOL.name },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       messages: [{ role: 'user', content: content as any }],
-    }, { signal: AbortSignal.timeout(90_000) })
+    }, { signal: AbortSignal.timeout(60_000) })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'intent_faces', model: FACE_MODEL })
     const tool = (msg.content as Array<{ type: string; input?: unknown }>).find((b) => b.type === 'tool_use')
     const samples = readFaces(tool?.input ?? null, stills.map((s) => s.at))
