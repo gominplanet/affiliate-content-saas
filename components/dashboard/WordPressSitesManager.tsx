@@ -91,7 +91,7 @@ export default function WordPressSitesManager() {
   const pausedCount = data.pausedCount ?? data.sites.filter(s => s.paused).length
 
   return (
-    <div className="card p-5 mt-4">
+    <div data-tour="setup-sites" className="card p-5 mt-4">
       <div className="flex items-start justify-between mb-4">
         <div>
           <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">

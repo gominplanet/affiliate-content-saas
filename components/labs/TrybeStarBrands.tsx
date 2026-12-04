@@ -184,7 +184,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border p-4 sm:p-5 space-y-3" style={{ borderColor: `${COLOR}40`, background: `linear-gradient(120deg, ${COLOR}10 0%, transparent 65%), var(--surface)` }}>
+      <div data-tour="star-filters" className="rounded-2xl border p-4 sm:p-5 space-y-3" style={{ borderColor: `${COLOR}40`, background: `linear-gradient(120deg, ${COLOR}10 0%, transparent 65%), var(--surface)` }}>
         <p className="text-[14px] leading-relaxed max-w-[70ch]" style={{ color: 'var(--text-2)' }}>
           The next big opportunity on TRYBE: brands creators rate highly, ranked by how many Meta ads they run for each creator who has worked with them. A big ad budget shared by few creators means more of it can go to you. Each brand also shows how its website ranks among the world&rsquo;s websites, and whether people search Google for it.
         </p>
@@ -208,7 +208,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
 
       {/* HOW MUCH IS READ, before the list, so a ranking on a few counts says so. */}
       {c && (
-        <div className="rounded-xl border px-4 py-3 text-[13px] space-y-1.5" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="star-counts" className="rounded-xl border px-4 py-3 text-[13px] space-y-1.5" style={{ borderColor: 'var(--border)' }}>
           <p>
             <b>{c.total.toLocaleString()} brand{c.total === 1 ? '' : 's'}</b>{minRating ? ` rated ${minRating} stars or more by creators on TRYBE` : ' on TRYBE'}{maxCreators ? ` with ${maxCreators.toLocaleString()} creators or fewer` : ''}
             {data && data.hiddenMine > 0 ? <span style={soft}> ({data.hiddenMine.toLocaleString()} more you already wrote to, sent or passed on are left out)</span> : null}.
@@ -249,7 +249,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
 
       {brands.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="star-write" className="flex flex-wrap items-center gap-2">
             <button onClick={() => void write(pickedIds)} disabled={writing || !pickedIds.length || !hasCore} className={btn} style={{ background: COLOR, color: '#fff' }}>
               {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write {pickedIds.length || ''} request{pickedIds.length === 1 ? '' : 's'}
             </button>
@@ -274,7 +274,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                 <li key={b.brand_id}>
                   {first && i > 0 && notOwn && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Counts that include other advertisers&rsquo; ads</p>}
                   {first && !known && counted.length > 0 && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Meta ads not counted yet</p>}
-                  <label className="flex gap-3 rounded-xl border p-3 cursor-pointer" title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: picked.has(b.brand_id) ? COLOR : 'var(--border)', background: 'var(--surface)', ...payBasisCard(payBasisOf(b.pay_basis)), ...(picked.has(b.brand_id) ? { borderColor: COLOR } : {}) }}>
+                  <label data-tour="star-row" className="flex gap-3 rounded-xl border p-3 cursor-pointer" title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: picked.has(b.brand_id) ? COLOR : 'var(--border)', background: 'var(--surface)', ...payBasisCard(payBasisOf(b.pay_basis)), ...(picked.has(b.brand_id) ? { borderColor: COLOR } : {}) }}>
                     <input type="checkbox" className="mt-1 accent-[#C026D3]" checked={picked.has(b.brand_id)}
                       onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />
                     <span className="w-7 shrink-0 text-[13px] font-bold tabular-nums mt-0.5" style={{ color: known && !notOwn ? COLOR : 'var(--text-3)' }}>#{i + 1}</span>

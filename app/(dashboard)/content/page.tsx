@@ -4539,7 +4539,7 @@ export default function ContentPage() {
                   </button>
                 ) : (
                   <>
-                    <button type="button" onClick={() => syncVideos()} disabled={syncing} title="Pull your latest YouTube videos into this blog"
+                    <button type="button" data-tour="ct-sync" onClick={() => syncVideos()} disabled={syncing} title="Pull your latest YouTube videos into this blog"
                       className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
                       <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} /> {syncing ? `Pulling${syncProgress ? ` ${syncProgress.pulled}` : ''}…` : 'Sync videos from YouTube'}
                     </button>
@@ -4644,7 +4644,7 @@ export default function ContentPage() {
           Grouped by colour: create (violet), fix (amber/rose), settings
           (blue/violet), data (green). */}
       {teal && <h2 className="text-[20px] font-extrabold mb-3">Tools and settings</h2>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+      <div data-tour="ct-tools" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         <ToolButton tint="violet" icon={<Sparkles size={18} />} label="New post from a link" desc="Product link or ASIN → live post"
           onClick={() => setFromLinkOpen(true)}
           title="No video? Create a post from a product link or ASIN. MVP researches, writes and publishes it." />
@@ -4715,7 +4715,7 @@ export default function ContentPage() {
           and Vertical (9:16 Shorts, Instagram source) since the workflows differ */}
       {teal ? (
         // The new look: round tabs with an icon and their count (once read).
-        <div role="tablist" aria-label="Blog posts and Social Push" className="flex flex-wrap items-center gap-2 mb-4">
+        <div role="tablist" data-tour="ct-tabs" aria-label="Blog posts and Social Push" className="flex flex-wrap items-center gap-2 mb-4">
           {([
             { key: 'horizontal' as const, label: 'Video to Blog', icon: <Youtube size={14} />, count: loading ? null : horizontalVideos.length },
             { key: 'posts' as const, label: 'Blog to Social', icon: <Send size={14} />, count: postsLoaded ? allBlogPosts.length : null },
@@ -4741,7 +4741,7 @@ export default function ContentPage() {
           </a>
         </div>
       ) : (
-      <div className="flex items-center gap-1 border-b border-gray-200 dark:border-white/10 mb-4 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div data-tour="ct-tabs" className="flex items-center gap-1 border-b border-gray-200 dark:border-white/10 mb-4 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
         {([
           { key: 'horizontal' as const, label: 'Video to Blog' },
           { key: 'posts' as const, label: `Blog to Social${postsLoaded ? ` (${allBlogPosts.length})` : ''}` },
@@ -4967,7 +4967,7 @@ export default function ContentPage() {
             const sliced = matched.slice(start, end)
             return (
               <div className="flex flex-col gap-3 mb-3">
-                <div className="flex items-baseline justify-between">
+                <div data-tour="ct-posts" className="flex items-baseline justify-between">
                   <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     {matched.length}{postQuery && matched.length !== stream.length ? ` of ${stream.length}` : ''} post{matched.length !== 1 ? 's' : ''}
                     {totalPages > 1 && (
@@ -5223,7 +5223,7 @@ export default function ContentPage() {
       ) : (
         <div className="flex flex-col gap-3">
           {/* Filter + sort bar — operates on the active video tab */}
-          <div className="flex items-center gap-2 flex-wrap p-2 rounded-lg bg-[#f5f5f7] dark:bg-[#2c2c2e]">
+          <div data-tour="ct-filters" className="flex items-center gap-2 flex-wrap p-2 rounded-lg bg-[#f5f5f7] dark:bg-[#2c2c2e]">
             <input
               type="search"
               value={videoSearch}
@@ -5423,7 +5423,7 @@ export default function ContentPage() {
           {pagedVideos.map((video) => {
             const isSelected = selectedVideoIds.has(video.id as string)
             return (
-              <div key={video.id as string} className="flex items-start gap-2">
+              <div key={video.id as string} data-tour="ct-video" className="flex items-start gap-2">
                 <input
                   type="checkbox"
                   checked={isSelected}

@@ -119,7 +119,7 @@ export function YouTubeDescriptionSettings() {
   }
 
   return (
-    <div className="card p-6 mt-5">
+    <div data-tour="yt-description" className="card p-6 mt-5">
       <div className="flex items-start justify-between gap-3 mb-1">
         <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Every YouTube description</h2>
         <button

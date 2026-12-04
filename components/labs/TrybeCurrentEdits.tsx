@@ -48,7 +48,7 @@ export default function TrybeCurrentEdits({ onOpen, onBuilder, onCount }: {
           <h2 className="text-[20px] font-bold inline-flex items-center gap-2"><Smartphone size={19} style={{ color: ACCENT }} /> Current edits</h2>
           <p className="text-[13px]" style={soft}>What you filmed on your phone and sent to MVP, set by set. Pick one to go straight to making its videos: the brand and product are already chosen.</p>
         </div>
-        <button onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
+        <button data-tour="ced-check" onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again
         </button>
       </div>
@@ -56,14 +56,14 @@ export default function TrybeCurrentEdits({ onOpen, onBuilder, onCount }: {
       {!edits && !err && <p className="text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Looking for what your phone sent...</p>}
       {err && <p className="text-[13.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read what your phone sent: {err}. Press Check again.</p>}
       {edits && edits.length === 0 && (
-        <div className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+        <div data-tour="ced-empty" className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <p className="text-[14px] font-semibold">Nothing from your phone is waiting.</p>
           <p className="text-[13px] mt-1" style={soft}>Takes and B-roll you film on the phone show here as soon as they are sent, ready to make into videos. What you already put into videos is not listed again.</p>
           <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-bold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>
         </div>
       )}
       {edits && edits.length > 0 && (
-        <ul className="grid gap-3">
+        <ul data-tour="ced-list" className="grid gap-3">
           {edits.map((e) => (
             <li key={e.projectId} className="rounded-xl border p-4 flex flex-wrap items-center gap-4" style={{ borderColor: 'var(--border)' }}>
               <div className="flex-1 min-w-[16rem]">

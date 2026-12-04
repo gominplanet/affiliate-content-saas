@@ -69,7 +69,7 @@ export default function SavedFinds({
   const host = (m: string | null) => ({ ca: 'www.amazon.ca', uk: 'www.amazon.co.uk', au: 'www.amazon.com.au' }[m || 'us'] || 'www.amazon.com')
 
   return (
-    <div>
+    <div data-tour="af-saved">
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
           <Bookmark size={14} className="inline -mt-0.5 mr-1.5" style={{ color: '#f59e0b' }} />

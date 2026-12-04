@@ -162,7 +162,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
           <p className="text-[14.5px] font-bold leading-tight">Analytics</p>
           <p className="text-[12px]" style={soft}>Your submissions and how your videos do as ads, the same numbers as TRYBE&rsquo;s Analytics. Read from your TRYBE just now; MVP keeps none of it.</p>
         </div>
-        <div className="flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="Period">
+        <div data-tour="ern-period" className="flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="Period">
           {AD_PERIODS.map((p) => (
             <button key={p} onClick={() => setPeriod(p)} aria-pressed={period === p} className="text-[12px] font-semibold px-2.5 py-1"
               style={period === p ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>{PERIOD_LABEL[p]}</button>
@@ -174,7 +174,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       </div>
 
       {chips.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3" role="group" aria-label="Brand">
+        <div data-tour="ern-brands" className="flex gap-1.5 overflow-x-auto pb-1 mb-3" role="group" aria-label="Brand">
           {[{ id: null as string | null, name: 'All', logo: null as string | null }, ...chips].map((b) => {
             const on = (b.id ?? null) === (brand?.id ?? null)
             return (
@@ -201,7 +201,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       )}
 
       {/* TOTAL SUBMISSIONS, as TRYBE splits them, with its approval rate. */}
-      <div className="rounded-2xl px-4 py-4 mb-3" style={{ background: 'var(--surface-2)' }}>
+      <div data-tour="ern-subs" className="rounded-2xl px-4 py-4 mb-3" style={{ background: 'var(--surface-2)' }}>
         <p className="text-[15px] font-bold">Total submissions{brand ? `, ${brand.name}` : ''}</p>
         {subs.read && !oneUnread ? (
           // THE GAUGE, AS TRYBE'S NEW ANALYTICS DRAWS IT: each status its
@@ -305,7 +305,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
         </p>
       )}
       {t && (!one || one.videos.length > 0) && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div data-tour="ern-tiles" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {TILES.filter((x) => full || x.key === 'earned').map((x) => {
             const v = x.show(t)
             const sub = x.sub?.(t)
@@ -347,7 +347,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
           the videos, what a $0 means yet, and its advertised rate against
           what it paid, every verdict in its own numbers. */}
       {(conc || payRows.length > 0) && (
-        <div className="mb-3 rounded-lg border p-3" style={{ borderColor: 'var(--border-2)' }} aria-label="Who actually pays you">
+        <div data-tour="ern-pays" className="mb-3 rounded-lg border p-3" style={{ borderColor: 'var(--border-2)' }} aria-label="Who actually pays you">
           <p className="text-[13.5px] font-bold">Who actually pays you</p>
           {conc && <p className="text-[13px] mt-1 font-semibold" style={{ color: 'var(--text)' }}>{concentrationWords(conc)}</p>}
           {payRows.length > 0 && (
@@ -408,7 +408,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       )}
 
       {best.length > 0 && (
-        <div className="mt-3">
+        <div data-tour="ern-best" className="mt-3">
           <p className="text-[12px] font-bold mb-1.5">Top earning{brand ? `, ${brand.name}` : ''}: make more like these</p>
           <div className="space-y-1.5">
             {best.map((v) => (

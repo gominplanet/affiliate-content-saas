@@ -222,13 +222,13 @@ export default function AssistantPage() {
         {/* Conversation list: above the thread on a phone, beside it on a
             wider screen (a fixed 224px column left the thread ~100px wide). */}
         <div className="w-full md:w-56 md:flex-shrink-0 flex flex-col gap-2">
-          <button onClick={newChat} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#7C3AED] text-white hover:bg-[#6D28D9]">
+          <button data-tour="ask-new" onClick={newChat} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#7C3AED] text-white hover:bg-[#6D28D9]">
             <Plus size={13} /> New chat
           </button>
-          <button onClick={openMemory} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-[#7C3AED]/40" title="What MVP remembers about you: view, import from another AI tool, or clear">
+          <button data-tour="ask-memory" onClick={openMemory} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-[#7C3AED]/40" title="What MVP remembers about you: view, import from another AI tool, or clear">
             <Brain size={13} /> Memory
           </button>
-          <div className="max-h-36 md:max-h-none md:flex-1 overflow-y-auto flex flex-col gap-1">
+          <div data-tour="ask-chats" className="max-h-36 md:max-h-none md:flex-1 overflow-y-auto flex flex-col gap-1">
             {conversations.map(c => (
               <div key={c.id} className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 cursor-pointer text-xs ${activeId === c.id ? 'bg-[#7C3AED]/10 text-[#7C3AED]' : 'hover:bg-gray-100 dark:hover:bg-white/5 text-[#1d1d1f] dark:text-[#f5f5f7]'}`}>
                 <MessageSquare size={12} className="flex-shrink-0 opacity-60" />
@@ -246,7 +246,7 @@ export default function AssistantPage() {
 
         {/* Thread */}
         <div className="h-[70vh] md:h-auto md:flex-1 min-w-0 flex flex-col rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0a0a0a] overflow-hidden">
-          <div ref={threadRef} className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+          <div ref={threadRef} data-tour="ask-thread" className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
             {messages.length === 0 && !streaming && (
               <div className="m-auto max-w-md text-center">
                 <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/10 flex items-center justify-center mx-auto mb-3">
@@ -299,7 +299,7 @@ export default function AssistantPage() {
           )}
 
           {/* Composer */}
-          <div className="border-t border-gray-200 dark:border-white/10 p-3 flex items-end gap-2">
+          <div data-tour="ask-composer" className="border-t border-gray-200 dark:border-white/10 p-3 flex items-end gap-2">
             <textarea
               value={input}
               onChange={e => setInput(e.target.value)}

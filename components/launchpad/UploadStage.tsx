@@ -298,7 +298,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
   return (
     <div className="space-y-5">
       {/* 1. Upload */}
-      <div className="card p-5">
+      <div data-tour="cta-upload" className="card p-5">
         <h2 className="text-sm font-semibold mb-3" style={label}>Upload your video</h2>
         <input ref={fileRef} type="file" accept="video/*" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) void onPick(f); e.currentTarget.value = '' }} />
@@ -312,7 +312,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
 
       {/* 2. CTA */}
       <div className="card p-5">
-        <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+        <div data-tour="cta-design" className="flex items-center justify-between mb-3 gap-3 flex-wrap">
           <h2 className="text-sm font-semibold" style={label}>Design the CTA <span className="font-normal" style={muted}>(optional)</span></h2>
           <div className="inline-flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border)' }}>
             {(['design', 'words', 'upload'] as Source[]).map(o => (
@@ -429,7 +429,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
             onChange={e => setWidthPct(Number(e.target.value))} className="flex-1 accent-[#7C3AED]" />
           <span className="text-[12px] tabular-nums" style={muted}>{Math.round(widthPct * 100)}%</span>
         </div>
-        <div className="flex gap-2 mt-3">
+        <div data-tour="cta-timing" className="flex gap-2 mt-3">
           {(['lowerthird', 'endcard'] as Style[]).map(s => (
             <button key={s} type="button" onClick={() => setStyle(s)}
               className="flex-1 px-3 py-2 rounded-lg border text-sm font-medium"
@@ -439,7 +439,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
           ))}
         </div>
 
-        <div className="mt-4 flex items-center gap-3 flex-wrap">
+        <div data-tour="cta-render" className="mt-4 flex items-center gap-3 flex-wrap">
           <button onClick={() => void render()} disabled={rendering || !source || !activeBadgeUrl}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
             style={{ background: 'linear-gradient(135deg,#7C3AED,#C026D3)' }}>
@@ -460,7 +460,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
 
       {/* 3. Result */}
       {rendered && (
-        <div className="card p-5">
+        <div data-tour="cta-result" className="card p-5">
           <h2 className="text-sm font-semibold mb-3" style={label}>{hidePublish ? 'Preview' : 'Preview & publish'}</h2>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
           <video src={rendered} controls className="w-full rounded-xl border" style={{ borderColor: 'var(--border)' }} />

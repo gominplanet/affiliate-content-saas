@@ -128,7 +128,7 @@ export default function LtkPage() {
       />
 
       {/* At-a-glance: what it does vs. what it doesn't — so users are clear. */}
-      <div className="grid sm:grid-cols-2 gap-3 mt-5 mb-4">
+      <div data-tour="ltk-scope" className="grid sm:grid-cols-2 gap-3 mt-5 mb-4">
         <div className="rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'rgba(52,199,89,0.30)' }}>
           <p className="text-[12px] font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5" style={{ color: '#34c759' }}>
             <CheckCircle2 size={13} /> What it does
@@ -173,7 +173,7 @@ export default function LtkPage() {
       </details>
 
       {/* Form */}
-      <div className="rounded-xl border p-5 space-y-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--card-shadow)' }}>
+      <div data-tour="ltk-form" className="rounded-xl border p-5 space-y-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--card-shadow)' }}>
         <div>
           <label htmlFor="ltk-url" className="block text-[13px] font-medium mb-1.5 flex items-center gap-2" style={{ color: 'var(--text)' }}>
             Your LTK link
@@ -194,7 +194,7 @@ export default function LtkPage() {
           <label htmlFor="ltk-img" className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--text)' }}>Product image URL <span style={{ color: 'var(--text-faint)' }}>(optional)</span></label>
           <input id="ltk-img" className={input} style={inputStyle} value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://…/product.jpg: used for the hero + CTA image" />
         </div>
-        <div>
+        <div data-tour="ltk-widget">
           <label htmlFor="ltk-widget" className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--text)' }}>LTK &ldquo;Shop the Post&rdquo; widget code <span style={{ color: 'var(--text-faint)' }}>(optional)</span></label>
           <textarea id="ltk-widget" className={`${input} font-mono`} style={{ ...inputStyle, minHeight: 80, resize: 'vertical', fontSize: 12 }} value={widgetCode} onChange={e => setWidgetCode(e.target.value)} placeholder={'Paste the HTML snippet LTK gives you for WordPress (starts with <div…> / <script…>).'} />
           <p className="mt-1.5 text-[12px]" style={{ color: 'var(--text-faint)' }}>
@@ -216,7 +216,7 @@ export default function LtkPage() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 pt-1">
+        <div data-tour="ltk-generate" className="flex items-center justify-between gap-4 pt-1">
           <label className="flex items-center gap-2 text-[13px] cursor-pointer" style={{ color: 'var(--text-soft)' }}>
             <input type="checkbox" checked={publishLive} onChange={e => setPublishLive(e.target.checked)} />
             Publish live now <span style={{ color: 'var(--text-faint)' }}>(off = save as draft)</span>

@@ -196,7 +196,7 @@ export default function AmazonResearchPanel({ canAct = true, onSavedChange }: { 
   return (
     <div className="card mb-5 overflow-hidden" style={{ borderWidth: 2, borderColor: 'rgb(var(--brand-rgb) / 0.30)' }}>
       {/* Filter bar */}
-      <div className="px-3.5 py-3 space-y-2.5" style={{ background: 'linear-gradient(180deg, rgb(var(--brand-rgb) / 0.06), transparent 85%)' }}>
+      <div data-tour="af-filters" className="px-3.5 py-3 space-y-2.5" style={{ background: 'linear-gradient(180deg, rgb(var(--brand-rgb) / 0.06), transparent 85%)' }}>
         {/* Search row — the input is only as wide as it needs to be, with Search
             and Clear right beside it (reads more like a search box). */}
         <div className="flex items-center gap-2">
@@ -293,7 +293,7 @@ export default function AmazonResearchPanel({ canAct = true, onSavedChange }: { 
           )}
         </div>
       ) : (
-        <div className="p-3 border-t" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="af-results" className="p-3 border-t" style={{ borderColor: 'var(--border)' }}>
           {/* items-stretch (grid default) keeps cards in a row the same height
               WITHOUT [grid-auto-rows:1fr], which stretched a single row to fill
               the whole column and left big empty gaps below each card. */}

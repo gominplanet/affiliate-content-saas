@@ -243,7 +243,7 @@ export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
   const readable = (v?.sources ?? []).filter((s) => s.words > 0).length
   useEffect(() => { onState?.({ readable, working: auto || !!busy || (!v && !err) }) }, [readable, auto, busy, v, err, onState])
   return (
-    <section className={card} style={cardStyle} aria-label={`${brand.name} rules`}>
+    <section data-tour="vb-rules" className={card} style={cardStyle} aria-label={`${brand.name} rules`}>
       <div className="flex flex-wrap items-start gap-2 mb-3">
         <div className="flex-1 min-w-[16rem]">
           <h3 className="text-[17px] font-bold inline-flex items-center gap-1.5"><ShieldCheck size={17} style={{ color: ACCENT }} /> {brand.name}&rsquo;s rules</h3>

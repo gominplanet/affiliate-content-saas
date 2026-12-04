@@ -595,7 +595,7 @@ export default function BuyingGuidesPage() {
         {/* CATALOGUE source — type a topic, AI picks from your reviews. */}
         {source === 'catalogue' && (
           <>
-            <form onSubmit={onSubmit} className="flex gap-2">
+            <form data-tour="bg-topic" onSubmit={onSubmit} className="flex gap-2">
               <input
                 type="text"
                 value={topic}
@@ -630,7 +630,7 @@ export default function BuyingGuidesPage() {
         {/* MANUAL source — paste 2-10 YouTube URLs, MVP ranks + writes
             the guide. No catalogue threshold. */}
         {source === 'manual' && (
-          <form onSubmit={generateManual} className="space-y-4">
+          <form data-tour="bg-urls" onSubmit={generateManual} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text)' }}>
                 Topic / title <span style={{ color: 'var(--text-2)' }}>(optional, MVP infers it from your videos)</span>
@@ -801,7 +801,7 @@ export default function BuyingGuidesPage() {
       )}
 
       {/* ── Suggested topics (from clustering) ─────────────────────── */}
-      <div>
+      <div data-tour="bg-suggest">
         <h2 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-2)' }}>
           Suggested topics from your library
         </h2>
@@ -836,7 +836,7 @@ export default function BuyingGuidesPage() {
       </div>
 
       {/* ── Recent guides ──────────────────────────────────────────── */}
-      <div>
+      <div data-tour="bg-recent">
         <h2 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-2)' }}>
           Recent guides
         </h2>

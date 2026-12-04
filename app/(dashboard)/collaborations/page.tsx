@@ -295,7 +295,7 @@ export default function CollaborationsPage() {
           draft (SCOUT ✍️ Draft + the /epc Message modal) so the message replays
           the creator's greeting/credibility/offer/links/sample-address without
           hand-editing. Collapsed by default so it doesn't crowd the pitch form. */}
-      <div className="max-w-3xl mb-5">
+      <div data-tour="co-profile" className="max-w-3xl mb-5">
         <OutreachProfileCard />
       </div>
 
@@ -326,7 +326,7 @@ export default function CollaborationsPage() {
         </div>
       </div>
 
-      <div className="card p-5 mb-5 max-w-3xl">
+      <div data-tour="co-brand" className="card p-5 mb-5 max-w-3xl">
         <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">1 · Your channels & the brand</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -411,7 +411,7 @@ export default function CollaborationsPage() {
         </div>
       </div>
 
-      <div className="card p-5 mb-5 max-w-3xl">
+      <div data-tour="co-offer" className="card p-5 mb-5 max-w-3xl">
         <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">2 · Your offer</p>
 
         <label className={lbl}>Which platforms do you want to offer for this collaboration?</label>
@@ -499,7 +499,7 @@ export default function CollaborationsPage() {
         </div>
       </div>
 
-      <div className="card p-5 mb-5 max-w-3xl">
+      <div data-tour="co-generate" className="card p-5 mb-5 max-w-3xl">
         <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">3 · Track record & extras</p>
         <div className="grid grid-cols-1 gap-3">
           <div>
@@ -562,7 +562,7 @@ export default function CollaborationsPage() {
       </div>
 
       {(subject || emailBody) && (
-        <div className="card p-5 mb-6 max-w-3xl">
+        <div data-tour="co-email" className="card p-5 mb-6 max-w-3xl">
           <div className="flex items-center justify-between mb-2">
             <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Subject</p>
             <button
@@ -597,7 +597,7 @@ export default function CollaborationsPage() {
       )}
 
       {history.length > 0 && (
-        <div className="max-w-3xl">
+        <div data-tour="co-history" className="max-w-3xl">
           <div className="flex items-center justify-between gap-3 mb-2">
             <p className="text-xs font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Past pitches</p>
             <div className="flex items-center gap-3">

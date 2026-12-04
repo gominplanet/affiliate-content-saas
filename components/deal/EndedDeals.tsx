@@ -138,7 +138,7 @@ export default function EndedDeals() {
       <PageHero
         steps={[['See the ended deals', 'Your deal posts whose sale has ended.'], ['Turn one into a review', 'MVP rewrites it as a lasting review at the same address.'], ['It keeps earning', 'Same link, same ranking, no sale needed.']]} guide={<EndedDealsGuide />} title="Ended Deals" subtitle="Deal posts whose sale is over. Turn each into a lasting review at the same address, so it keeps ranking and keeps earning." />
 
-      <div className="card p-4 mb-4 text-[13px] leading-relaxed text-[#3a3a3c] dark:text-[#d1d1d6]">
+      <div data-tour="ed-what-changes" className="card p-4 mb-4 text-[13px] leading-relaxed text-[#3a3a3c] dark:text-[#d1d1d6]">
         When a deal ends, its post still says &quot;Save 27%&quot; and &quot;Active deal&quot;. Making it a lasting review marks the deal
         boxes ended (they then show &quot;This deal has ended&quot; with a working &quot;Check today&apos;s price&quot; button), takes the sale
         wording out of the article, and gives it a title and intro that stay true. The address does not change.
@@ -146,7 +146,7 @@ export default function EndedDeals() {
       </div>
 
       {auto && (
-        <div className="card p-4 mb-4 flex flex-wrap items-center gap-3">
+        <div data-tour="ed-auto" className="card p-4 mb-4 flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 cursor-pointer select-none">
             <input type="checkbox" checked={auto.on} disabled={savingAuto || !auto.column} onChange={(e) => setAutoOn(e.target.checked)} className="w-4 h-4 accent-[#7C3AED]" />
             <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Automatic {auto.on ? 'on' : 'off'}</span>
@@ -160,7 +160,7 @@ export default function EndedDeals() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div data-tour="ed-actions" className="flex flex-wrap gap-2 mb-4">
         <button onClick={convertAll} disabled={!groups.ended.length || !!busy || convertingAll}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-[13px] font-semibold disabled:opacity-40" style={{ background: ACCENT }}>
           {busy || convertingAll ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} Make all {groups.ended.length} ended deals lasting reviews
@@ -197,7 +197,7 @@ function Section({ title, note, posts, busy, results, action }: {
 }) {
   if (!posts.length) return null
   return (
-    <section className="mb-6">
+    <section data-tour={`ed-${title.toLowerCase().replace(/ /g, '-')}`} className="mb-6">
       <h2 className="text-[14px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{title} <span className="text-[#86868b] font-normal">({posts.length})</span></h2>
       <p className="text-[12px] text-[#86868b] mb-2">{note}</p>
       <ul className="flex flex-col gap-2">

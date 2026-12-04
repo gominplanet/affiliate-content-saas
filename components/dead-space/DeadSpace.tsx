@@ -126,7 +126,7 @@ export default function DeadSpace() {
           <Switch on={captions} set={setCaptions} label="Captions" hint="Word by word, on upright videos." />
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="ds-add" className="flex flex-wrap gap-2">
           <button className={btn} style={from === 'computer' ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT, border: '1px solid transparent' } : btnSoft} onClick={() => setFrom(from === 'computer' ? null : 'computer')} aria-expanded={from === 'computer'}><UploadCloud size={14} /> From this computer</button>
           <button className={btn} style={from === 'drive' ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT, border: '1px solid transparent' } : btnSoft} onClick={() => setFrom(from === 'drive' ? null : 'drive')} aria-expanded={from === 'drive'}><HardDrive size={14} /> From Google Drive</button>
         </div>
@@ -147,7 +147,7 @@ export default function DeadSpace() {
       {!edits && !err && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading your videos...</p>}
       {edits && edits.length === 0 && <p className="text-[13px]" style={soft}>No videos yet. Add a talking take above.</p>}
       {edits && edits.length > 0 && (
-        <ul className="space-y-2" aria-label="Your Dead Space videos">
+        <ul data-tour="ds-videos" className="space-y-2" aria-label="Your Dead Space videos">
           {edits.map((e) => {
             const st = stage(e)
             const out = outOf(e)

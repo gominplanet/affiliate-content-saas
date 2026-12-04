@@ -119,7 +119,7 @@ export default function BrandHubPage() {
 
       {/* Totals */}
       {data && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div data-tour="bh-totals" className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
           <Stat label="Brands" value={data.totals.brands} icon={<Users size={14} />} />
           <Stat label="Inbound" value={data.totals.inquiries} icon={<Inbox size={14} />} accent={data.totals.unread > 0 ? `${data.totals.unread} unread` : undefined} />
           <Stat label="Pitches sent" value={data.totals.pitches} icon={<Send size={14} />} />
@@ -128,7 +128,7 @@ export default function BrandHubPage() {
       )}
 
       {/* Controls */}
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center mb-4">
+      <div data-tour="bh-controls" className="flex flex-col sm:flex-row gap-2 sm:items-center mb-4">
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
           <input
@@ -163,7 +163,7 @@ export default function BrandHubPage() {
           <Loader2 size={16} className="animate-spin" /> Loading your brand history…
         </div>
       ) : brands.length === 0 ? (
-        <div className="card p-8 text-center text-[var(--text-3)]">
+        <div data-tour="bh-empty" className="card p-8 text-center text-[var(--text-3)]">
           <Handshake size={28} className="mx-auto mb-2 opacity-60" />
           <p className="text-sm">
             {data && data.totals.brands > 0
@@ -179,7 +179,7 @@ export default function BrandHubPage() {
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div data-tour="bh-brands" className="flex flex-col gap-3">
           {brands.map(b => (
             <BrandCard key={b.key} brand={b} open={open === b.key} onToggle={() => setOpen(open === b.key ? null : b.key)} />
           ))}

@@ -55,11 +55,11 @@ export default function TrybeCoreBrands({ canRead }: { canRead: boolean }) {
     </li>
   )
   return (
-    <section className="rounded-2xl border p-4 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your core brands">
+    <section data-tour="cb-core" className="rounded-2xl border p-4 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your core brands">
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <Target size={16} style={{ color: 'var(--accent)' }} />
         <p className="text-[15px] font-semibold flex-1">Your core brands{read ? `: ${read.core.length} of ${goal}` : ''}</p>
-        <label className="text-[12px] inline-flex items-center gap-1.5" style={soft}>
+        <label data-tour="cb-goal" className="text-[12px] inline-flex items-center gap-1.5" style={soft}>
           Goal
           <select value={goal} onChange={(e) => choose(Number(e.target.value))} className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
             {CORE_GOALS.map((n) => <option key={n} value={n}>{n} brands</option>)}
@@ -75,7 +75,7 @@ export default function TrybeCoreBrands({ canRead }: { canRead: boolean }) {
               <>
                 <p className="text-[13px] font-semibold mb-1" style={{ color: read.core.length >= goal ? GREEN : 'var(--text)' }}>{coreWords(read, goal)}</p>
                 {coreShareWords(read) && <p className="text-[12.5px] mb-1" style={soft}>{coreShareWords(read)}</p>}
-                {read.core.length > 0 && <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>{read.core.map((r) => row(r, 'core'))}</ul>}
+                {read.core.length > 0 && <ul data-tour="cb-list" className="divide-y" style={{ borderColor: 'var(--border)' }}>{read.core.map((r) => row(r, 'core'))}</ul>}
                 {read.rising.length > 0 && (
                   <>
                     <p className="text-[12px] font-bold uppercase mt-3 mb-0.5 inline-flex items-center gap-1" style={{ ...soft, letterSpacing: '0.08em' }}><TrendingUp size={12} /> Could become core</p>

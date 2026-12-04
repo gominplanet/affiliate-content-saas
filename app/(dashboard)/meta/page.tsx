@@ -90,7 +90,7 @@ function Step({ n, title, done, summary, open, onToggle, children }: {
   n: number; title: string; done: boolean; summary?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode
 }) {
   return (
-    <section className="card rounded-2xl border" style={{ borderColor: done ? 'rgba(16,185,129,0.45)' : 'var(--border)' }}>
+    <section data-tour={`mh-step-${n}`} className="card rounded-2xl border" style={{ borderColor: done ? 'rgba(16,185,129,0.45)' : 'var(--border)' }}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="w-full flex items-center gap-3 p-4 text-left">
         <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold flex-shrink-0"
           style={done ? { background: OK, color: '#fff' } : { background: 'var(--surface-2, rgba(0,0,0,0.06))', color: 'var(--text)' }}>
@@ -291,7 +291,7 @@ function MetaHub() {
       />
 
       {/* HOW FACEBOOK WORKS, said once, plainly. */}
-      <div className="rounded-2xl border p-4 flex flex-col gap-2" style={{ borderColor: 'rgba(24,119,242,0.35)', background: 'rgba(24,119,242,0.06)' }}>
+      <div data-tour="mh-rule" className="rounded-2xl border p-4 flex flex-col gap-2" style={{ borderColor: 'rgba(24,119,242,0.35)', background: 'rgba(24,119,242,0.06)' }}>
         <p className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>Your Group holds the link. Your Page points to it.</p>
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
           You run one Page, where your Reels reach new people, and one Group per niche, like Kitchen or Automotive, where your Amazon links live.

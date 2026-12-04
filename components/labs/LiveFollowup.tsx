@@ -191,7 +191,7 @@ export default function LiveFollowup() {
           </select>
         </label>
         <div className="flex items-center gap-3 flex-wrap">
-          <button onClick={readReplay} disabled={reading || !/amazon\.com\/live\//i.test(url)} className={`${btn} text-white bg-[#7C3AED]`}>
+          <button data-tour="lf-read" onClick={readReplay} disabled={reading || !/amazon\.com\/live\//i.test(url)} className={`${btn} text-white bg-[#7C3AED]`}>
             {reading ? <Loader2 size={13} className="animate-spin" /> : <Radio size={13} />} {reading ? (usingScout ? 'SCOUT is reading the replay…' : 'Reading the replay…') : 'Read the replay'}
           </button>
           {reading && usingScout && <span className="text-[12px]" style={{ color: 'var(--text-faint)' }}>A tab opens for a few seconds while the video starts, then closes.</span>}
@@ -282,7 +282,7 @@ export default function LiveFollowup() {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
+      <section data-tour="lf-earlier" className="flex flex-col gap-2">
         <h2 className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Earlier follow-ups</h2>
         {listError && <p className="text-[12.5px] text-[#ff3b30]">{listError}</p>}
         {list === null && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading…</p>}

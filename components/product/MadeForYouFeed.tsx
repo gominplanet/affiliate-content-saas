@@ -50,7 +50,7 @@ export default function MadeForYouFeed() {
   const personalized = !!data?.hasProfile
 
   return (
-    <div className="mb-5">
+    <div data-tour="af-for-you" className="mb-5">
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors hover:brightness-[1.03]"

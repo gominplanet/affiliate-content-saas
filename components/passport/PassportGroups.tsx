@@ -97,7 +97,7 @@ export default function PassportGroups({
   )
 
   return (
-    <div className="card p-0 overflow-hidden mb-5">
+    <div data-tour="pp-groups" className="card p-0 overflow-hidden mb-5">
       <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
         <Layers size={14} style={{ color: 'var(--accent)' }} />
         <span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>Groups</span>

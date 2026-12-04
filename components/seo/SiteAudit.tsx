@@ -114,7 +114,7 @@ export default function SiteAudit({ onGetFound, onChanged }: Props) {
   const soft = { color: 'var(--text-soft)' }
 
   return (
-    <section className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border-bright, var(--border))', background: 'var(--surface)' }} aria-label="Audit my site">
+    <section data-tour="seo-audit" className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border-bright, var(--border))', background: 'var(--surface)' }} aria-label="Audit my site">
       <div className="flex flex-wrap items-start gap-3">
         <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><ScanSearch size={19} /></span>
         <div className="min-w-[14rem] flex-1">

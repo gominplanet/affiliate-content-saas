@@ -1234,7 +1234,7 @@ function SetupPageInner() {
             all-clear while every other screen in the product told her the
             truth. A status card that cannot say "no" is decoration. */}
         {siteCount === null ? (
-          <div className="card p-5">
+          <div data-tour="setup-status" className="card p-5">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[#86868b]/10 flex items-center justify-center flex-shrink-0">
                 <Loader2 size={18} className="text-[#86868b] animate-spin" />
@@ -1246,7 +1246,7 @@ function SetupPageInner() {
             </div>
           </div>
         ) : siteCount === 0 ? (
-          <div className="card p-5 border border-[#ff9500]/40 bg-[#ff9500]/[0.06]">
+          <div data-tour="setup-status" className="card p-5 border border-[#ff9500]/40 bg-[#ff9500]/[0.06]">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-[#ff9500]/15 flex items-center justify-center flex-shrink-0">
                 <AlertTriangle size={18} className="text-[#b45309]" />
@@ -1266,7 +1266,7 @@ function SetupPageInner() {
             </div>
           </div>
         ) : siteCount < 0 ? (
-          <div className="card p-5">
+          <div data-tour="setup-status" className="card p-5">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[#86868b]/10 flex items-center justify-center flex-shrink-0">
                 <AlertTriangle size={18} className="text-[#86868b]" />
@@ -1280,7 +1280,7 @@ function SetupPageInner() {
             </div>
           </div>
         ) : (
-          <div className="card p-5">
+          <div data-tour="setup-status" className="card p-5">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[#34c759]/10 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={18} className="text-[#34c759]" />
@@ -1306,7 +1306,7 @@ function SetupPageInner() {
 
         {/* Connection doctor — pinpoints security plugins / firewalls blocking
             writes. Surfaced here so users self-serve when posting breaks. */}
-        <div className="card p-5 flex items-start gap-3">
+        <div data-tour="setup-doctor" className="card p-5 flex items-start gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Posting trouble?</p>
             <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] mt-0.5 leading-relaxed">
@@ -1322,7 +1322,7 @@ function SetupPageInner() {
             are part of the brand profile, but get pushed to your WordPress
             site on every publish. Surface the link so users know where to
             edit them. */}
-        <div className="card p-5 flex items-start gap-3">
+        <div data-tour="setup-brand" className="card p-5 flex items-start gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Brand customizations</p>
             <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] mt-0.5 leading-relaxed">
@@ -1380,7 +1380,7 @@ function SetupPageInner() {
           <h1 className="text-2xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">Blog Set Up</h1>
           <p className="text-sm text-[#6e6e73] dark:text-[#ebebf0] mt-0.5">Get your WordPress affiliate blog running in a few minutes.</p>
         </div>
-        <div className="card p-7">
+        <div data-tour="setup-mode" className="card p-7">
           <ModePicker onSelect={setMode} />
         </div>
       </div>

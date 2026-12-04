@@ -672,7 +672,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       )}
 
       {/* 1. WHERE YOUR SAMPLES STAND: one sentence, then the four stages in order. */}
-      <div>
+      <div data-tour="wk-stages">
         <p className="text-[14px] font-semibold">{weekSummary(counts)}</p>
         <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">{STAGE_ORDER.map(tile)}</div>
       </div>
@@ -680,7 +680,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       <TrybeSampleGuard samples={rows} />
 
       {/* 2. TODAY, then the rest of the week folded. */}
-      <div className={card} style={cardStyle}>
+      <div data-tour="wk-today" className={card} style={cardStyle}>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <p className="text-[15px] font-semibold inline-flex items-center gap-1.5"><CalendarDays size={16} style={{ color: PURPLE }} /> Today</p>
           <label className="ml-auto text-[12px] inline-flex items-center gap-1.5" style={soft}>
@@ -716,7 +716,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
 
       {/* 3. THE SAMPLES, by stage, in the order you act on them. */}
       <div className={card} style={cardStyle}>
-        <div className="flex flex-wrap items-center gap-2 mb-1">
+        <div data-tour="wk-samples" className="flex flex-wrap items-center gap-2 mb-1">
           <p className="text-[15px] font-semibold inline-flex items-center gap-1.5"><Package size={16} style={{ color: PURPLE }} /> Your samples</p>
           {rows.length > 0 && (
             <button onClick={() => setShowAdd((v) => !v)} className={`${btn} ml-auto`} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}>
@@ -776,7 +776,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
 
       {/* 4. YOUR MONTH, one card: every video in the last 30 days against your
           goal, then each focus brand this month. The settings are folded. */}
-      <div className={card} style={cardStyle}>
+      <div data-tour="wk-month" className={card} style={cardStyle}>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <p className="text-[15px] font-semibold">Your month</p>
           {canRead && joined && joined.length > 0 && (
@@ -849,7 +849,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       </div>
 
       {/* 5. PRINT AND DOWNLOAD, last: tools, not the week itself. */}
-      <div className="rounded-2xl border px-4 py-3" style={cardStyle}>
+      <div data-tour="wk-print" className="rounded-2xl border px-4 py-3" style={cardStyle}>
         <div className="flex flex-wrap items-center gap-2">
           <FileDown size={16} style={{ color: PURPLE }} />
           <p className="text-[13.5px] font-semibold flex-1 min-w-[10rem]">Print and download</p>

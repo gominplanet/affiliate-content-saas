@@ -506,7 +506,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
         <MessageCircle size={15} style={{ color: PURPLE }} />
         <p className="text-[14px] font-semibold">TRYBE inbox</p>
         <span className="text-[12px]" style={soft}>Read live from TRYBE through SCOUT; nothing is stored on MVP.</span>
-        <button onClick={() => { void loadList(); if (openId) void loadMessages(openId) }} disabled={loadingList} className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold disabled:opacity-50" style={{ color: PURPLE }}>
+        <button data-tour="ibx-refresh" onClick={() => { void loadList(); if (openId) void loadMessages(openId) }} disabled={loadingList} className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold disabled:opacity-50" style={{ color: PURPLE }}>
           {loadingList ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Refresh
         </button>
       </div>
@@ -516,11 +516,11 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
           the card cut it off with the Send button. minmax(0,1fr) and min-w-0
           hold it to the card, and long words wrap. */}
       <div className="grid md:grid-cols-[18rem_minmax(0,1fr)] min-h-[28rem]">
-        <div className="border-b md:border-b-0 md:border-r overflow-y-auto max-h-[22rem] md:max-h-[36rem]" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="ibx-list" className="border-b md:border-b-0 md:border-r overflow-y-auto max-h-[22rem] md:max-h-[36rem]" style={{ borderColor: 'var(--border)' }}>
           {convos === null && <p className="p-4 text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your conversations...</p>}
           {listNote && <p className="p-4 text-[12px]" style={{ color: convos?.length ? 'inherit' : AMBER }}>{listNote}</p>}
           {convos !== null && convos.length > 0 && (
-            <div className="sticky top-0 z-[1] px-3 py-2 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+            <div data-tour="ibx-search" className="sticky top-0 z-[1] px-3 py-2 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <div className="relative">
                 <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
                 <input type="search" value={chatQuery} onChange={(e) => setChatQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setChatQuery('') }}
@@ -550,7 +550,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
             </button>
           ))}
         </div>
-        <div ref={paneRef} className="flex flex-col min-w-0">
+        <div ref={paneRef} data-tour="ibx-chat" className="flex flex-col min-w-0">
           {!openConvo && <p className="m-auto text-[13px]" style={soft}>Pick a conversation.</p>}
           {openConvo && (<>
             <div className="px-4 py-3 border-b flex flex-wrap items-center gap-2 min-w-0" style={{ borderColor: 'var(--border)' }}>
@@ -603,7 +603,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 </ul>
               )}
               {/* What is true, ticked by you: a suggestion says a step is done only when it is ticked. */}
-              <fieldset className="mt-2 min-w-0 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
+              <fieldset data-tour="ibx-ticks" className="mt-2 min-w-0 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
                 <legend className="px-1 text-[12px] font-semibold" style={{ color: 'var(--text-soft)' }}>Before MVP suggests a reply, tick what is true</legend>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {REPLY_STEPS.map(s => (
@@ -614,7 +614,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 </div>
                 <p className="text-[11.5px] mt-1" style={{ color: 'var(--text-soft)' }}>The reply only says you did what is ticked here. Anything not ticked, it offers to do next. Remembered for this chat.</p>
               </fieldset>
-              <div className="flex flex-wrap items-center gap-3 mt-2">
+              <div data-tour="ibx-send" className="flex flex-wrap items-center gap-3 mt-2">
                 {/* Not in a group chat or TRYBE's community rooms: a "reply to the
                     brand" there would go to every creator in the room. */}
                 {free && !canSuggest && !/\(group\)/i.test(openConvo?.name || '') && (

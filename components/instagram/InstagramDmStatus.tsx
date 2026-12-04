@@ -88,7 +88,7 @@ export default function InstagramDmStatus({ onAppReviewUrl }: { onAppReviewUrl?:
   ] : []
 
   return (
-    <div className="rounded-2xl border p-4 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+    <div data-tour="igdm-status" className="rounded-2xl border p-4 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
       <div className="flex items-center gap-2">
         <Instagram size={16} className="text-[#E1306C]" />
         <p className="text-sm font-semibold flex-1" style={{ color: 'var(--text)' }}>Instagram status</p>

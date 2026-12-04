@@ -421,7 +421,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
   return (
     <div>
       {/* Header — two actions + a collapsible how-to. */}
-      <div className="card mb-5 overflow-hidden" style={{ borderWidth: 2, borderColor: 'rgb(var(--brand-rgb) / 0.45)', boxShadow: '0 14px 36px -16px rgb(var(--brand-rgb) / 0.45)' }}>
+      <div data-tour="el-intro" className="card mb-5 overflow-hidden" style={{ borderWidth: 2, borderColor: 'rgb(var(--brand-rgb) / 0.45)', boxShadow: '0 14px 36px -16px rgb(var(--brand-rgb) / 0.45)' }}>
         <div className="px-4 py-3" style={{ background: 'linear-gradient(180deg, rgb(var(--brand-rgb) / 0.10), transparent 85%)' }}>
           <div className="flex items-start gap-3 flex-wrap">
             <span className="grid place-items-center w-7 h-7 rounded-lg flex-shrink-0 mt-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.12)' }}>
@@ -540,7 +540,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
       )}
 
       {/* Search + sort */}
-      <div className="flex flex-wrap items-center gap-2 mb-4">
+      <div data-tour="el-search" className="flex flex-wrap items-center gap-2 mb-4">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or brand…" className="input-field w-full pl-9 text-sm" />
@@ -613,7 +613,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
 
       {/* Filters. The on-sale / sales-volume / budget filters need the operator's
           per-scan enrichment, so they only show on the admin's own library. */}
-      <div className="flex flex-wrap items-center gap-2 mb-4">
+      <div data-tour="el-filters" className="flex flex-wrap items-center gap-2 mb-4">
         {isAdmin && (
           <button onClick={() => setFilters((f) => ({ ...f, onSale: !f.onSale }))}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold border transition-colors"
@@ -681,7 +681,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div data-tour="el-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {products.map((p) => (
             <EpcCard
               key={p.asin} p={p} canBlog={canBlog} amazonTag={amazonTag} passportEnabled={passportEnabled}

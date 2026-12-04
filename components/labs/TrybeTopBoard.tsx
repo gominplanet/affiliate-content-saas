@@ -201,7 +201,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div data-tour="top-tiles" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {tiles.map((t) => (
           <div key={t.label} className={`${card} px-4 py-3`} style={cardStyle}>
             <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>{t.label}</p>
@@ -213,7 +213,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* A: worth contacting this week. */}
-        <div className={`${card} overflow-hidden`} style={cardStyle}>
+        <div data-tour="top-worth" className={`${card} overflow-hidden`} style={cardStyle}>
           <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
             <h3 className="text-[16px] font-bold">Worth contacting this week</h3>
             <p className="text-[12.5px]" style={soft}>Rising in the Top 100, a fit for you, and you have not asked yet</p>
@@ -251,7 +251,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
         </div>
 
         {/* C: the race. */}
-        <div className={`${card} p-4 space-y-3`} style={cardStyle}>
+        <div data-tour="top-race" className={`${card} p-4 space-y-3`} style={cardStyle}>
           <div>
             <h3 className="text-[16px] font-bold">The race</h3>
             <p className="text-[12.5px]" style={soft}>Points for every saved day in the Top 100: #1 earns 100, #100 earns 1</p>
@@ -287,7 +287,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
 
       {/* B: this week's movers. */}
       {board.weekDay && movers ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div data-tour="top-movers" className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {[
             { title: 'Biggest climbers', icon: TrendingUp, color: GREEN, list: movers.climbers, none: 'No brand climbed since the week day.' },
             { title: 'Biggest drops', icon: TrendingDown, color: RED, list: movers.drops, none: 'No brand dropped since the week day.' },
@@ -321,7 +321,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
           <h3 className="text-[18px] font-bold tracking-tight">Leaderboard</h3>
           <p className="text-[12.5px]" style={soft}>Every brand in the Top 100 on a saved day, ranked by score: its average points a saved day, so every day at #1 is 100.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="top-filters" className="flex flex-wrap items-center gap-2">
           {PAYS.map((p) => (
             <button key={p.id} onClick={() => { setPay(p.id); setLimit(SHOWN) }} aria-pressed={pay === p.id}
               className="rounded-full px-3 py-1 text-[12.5px] font-semibold border whitespace-nowrap"

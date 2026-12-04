@@ -78,7 +78,7 @@ export default function SocialComposer() {
       {/* Saved finds shelf — order-last so it sits at the BOTTOM, under the
           composer + network tabs (which now sit right under the connections
           strip). Clicking "Make post" scrolls up to the composer. */}
-      <div className="order-last rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-5">
+      <div data-tour="as-saved" className="order-last rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Bookmark size={15} className="text-[color:var(--hub)]" />
@@ -144,7 +144,7 @@ export default function SocialComposer() {
       </div>
 
       {/* Network tabs */}
-      <div className="flex flex-col gap-4">
+      <div data-tour="as-tabs" className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           {TABS.map(t => (
             <button key={t.key} onClick={() => setTab(t.key)}

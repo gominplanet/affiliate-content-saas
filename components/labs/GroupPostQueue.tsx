@@ -298,7 +298,7 @@ export default function GroupPostQueue() {
       )}
 
       {/* ── Pick ─────────────────────────────────────────────────────────── */}
-      <section className={card} style={cardStyle}>
+      <section data-tour="gq-pick" className={card} style={cardStyle}>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setSource('epc')} className={`${btn} ${source === 'epc' ? 'text-white bg-[#7C3AED]' : 'border'}`} style={source === 'epc' ? undefined : ghost}><BadgeDollarSign size={13} /> Sponsored Products</button>
           <button onClick={() => setSource('videos')} className={`${btn} ${source === 'videos' ? 'text-white bg-[#7C3AED]' : 'border'}`} style={source === 'videos' ? undefined : ghost}><Video size={13} /> My Amazon videos</button>
@@ -371,7 +371,7 @@ export default function GroupPostQueue() {
       </section>
 
       {/* ── Queue ────────────────────────────────────────────────────────── */}
-      <section className="flex flex-col gap-3">
+      <section data-tour="gq-queue" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[14px] font-semibold mr-auto" style={{ color: 'var(--text)' }}>Queue {queue.length > 0 ? `(${doneCount} of ${queue.length} done)` : ''}</h2>
           {queue.length > 0 && <button onClick={writeAll} disabled={writing} className={`${btn} text-white bg-[#7C3AED]`}>{writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}{writing ? 'Writing…' : 'Write all posts with AI'}</button>}

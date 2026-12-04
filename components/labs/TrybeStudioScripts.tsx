@@ -88,7 +88,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   const total = counts.hooks * counts.bodies * Math.max(1, counts.ctas)
 
   return (
-    <section className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Scripts">
+    <section data-tour="vb-scripts" className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Scripts">
       <div>
         <h3 className="text-[17px] font-bold">Scripts for {project.product}</h3>
         <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s brief, its chat with you and its rules, and checked against the rules.</p>

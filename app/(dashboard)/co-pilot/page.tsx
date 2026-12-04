@@ -2748,7 +2748,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
   // The new look (lib/look): a solid teal Generate and no emoji on the agents.
   const teal = useLook() === 'teal'
   return (
-    <div id={`copilot-vid-${video.youtubeVideoId}`} className={`card overflow-hidden scroll-mt-24 transition-shadow${teal ? ' rounded-[18px] hover:shadow-[0_8px_22px_rgba(15,30,31,0.08)]' : ''}`}>
+    <div id={`copilot-vid-${video.youtubeVideoId}`} data-tour="cp-card" className={`card overflow-hidden scroll-mt-24 transition-shadow${teal ? ' rounded-[18px] hover:shadow-[0_8px_22px_rgba(15,30,31,0.08)]' : ''}`}>
       {/* Video header */}
       <div className="flex gap-4 p-5">
         {/* Icon placeholder sits BEHIND the thumbnail. PRIVATE YouTube videos
@@ -4932,7 +4932,7 @@ export default function StudioPage() {
                     <Youtube size={16} /> Connect YouTube
                   </a>
                 ) : (
-                  <button type="button" onClick={refresh} disabled={loading} title="Pull your newest uploaded and drafted videos straight from YouTube"
+                  <button type="button" data-tour="cp-refresh" onClick={refresh} disabled={loading} title="Pull your newest uploaded and drafted videos straight from YouTube"
                     className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
                     <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> {loading ? 'Refreshing…' : 'Refresh from YouTube'}
                   </button>
@@ -5059,7 +5059,7 @@ export default function StudioPage() {
       {!needsAuth && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start mb-5">
           {/* Left 2/3 — planning calendar */}
-          <div className="lg:col-span-2">
+          <div data-tour="cp-calendar" className="lg:col-span-2">
             <ContentCalendar channelId={selectedChannelId} refreshNonce={calRefreshNonce} />
           </div>
 
@@ -5067,6 +5067,7 @@ export default function StudioPage() {
               (the new look has both in its header card). */}
           <div className="flex flex-col gap-3">
             {!teal && <button
+              data-tour="cp-refresh"
               onClick={refresh}
               disabled={loading}
               title="Pull your newest uploaded and drafted videos straight from YouTube"
@@ -5143,7 +5144,7 @@ export default function StudioPage() {
 
       {/* Connect YouTube OAuth banner */}
       {needsAuth && (
-        <div className="card p-6 mb-6 flex items-start gap-4">
+        <div data-tour="cp-connect" className="card p-6 mb-6 flex items-start gap-4">
           <div className="w-10 h-10 rounded-full bg-[#ff0000]/10 flex items-center justify-center flex-shrink-0">
             <Youtube size={20} className="text-[#ff0000]" />
           </div>
@@ -5187,7 +5188,7 @@ export default function StudioPage() {
           list, so the failing search could not be cleared, and Refresh ran
           the same search again. */}
       {!needsAuth && (
-          <div className="relative mb-4">
+          <div data-tour="cp-search" className="relative mb-4">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]" />
             <input
               type="search"
@@ -5210,7 +5211,7 @@ export default function StudioPage() {
               via the "Load more" button. */}
           {/* The new look: round tabs with an icon and the count. */}
           {teal && !activeQuery && drafts.length > 0 && (
-            <div role="tablist" aria-label="Which videos" className="flex flex-wrap items-center gap-2 mb-3">
+            <div role="tablist" data-tour="cp-tabs" aria-label="Which videos" className="flex flex-wrap items-center gap-2 mb-3">
               {([
                 { id: 'todo' as const, label: 'Needs metadata', icon: <Wand2 size={14} />, sub: 'Drafts that still need their title, description, tags and thumbnail generated (the orange ASIN tag marks the ones with a detected product)' },
                 { id: 'shipped' as const, label: 'Metadata sent', icon: <CheckCircle size={14} />, sub: 'Handled: MVP generated or pushed the metadata, or the video is already scheduled or live. Generate any of it again anytime.' },
@@ -5228,7 +5229,7 @@ export default function StudioPage() {
             </div>
           )}
           {!teal && !activeQuery && drafts.length > 0 && (
-            <div className="flex items-center gap-1 mb-3 border-b border-gray-200 dark:border-white/10">
+            <div data-tour="cp-tabs" className="flex items-center gap-1 mb-3 border-b border-gray-200 dark:border-white/10">
               {([
                 { id: 'todo' as const, label: '📝 Needs metadata', sub: 'Drafts that still need their title, description, tags and thumbnail generated (the orange ASIN pill marks the ones with a detected product)' },
                 { id: 'shipped' as const, label: '🚀 Metadata sent', sub: 'Handled: MVP generated or pushed the metadata, or the video is already scheduled/live. Re-generate any of it anytime.' },

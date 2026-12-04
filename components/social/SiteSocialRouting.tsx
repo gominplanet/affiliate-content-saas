@@ -105,7 +105,7 @@ export default function SiteSocialRouting() {
   if (routable.length === 0) return null
 
   return (
-    <section className="mt-8 rounded-2xl border border-black/10 dark:border-white/10 p-5">
+    <section data-tour="cs-routing" className="mt-8 rounded-2xl border border-black/10 dark:border-white/10 p-5">
       <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
         Where each blog posts
       </h2>

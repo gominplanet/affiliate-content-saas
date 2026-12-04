@@ -152,7 +152,7 @@ export default function TrybeStudio({ canRead, start = null }: {
           <h2 className="text-[20px] font-bold inline-flex items-center gap-2"><Wand2 size={19} style={{ color: ACCENT }} /> {BUILDER_NAME}</h2>
           {brand && <span className="text-[13px] font-semibold" style={soft}>{brand.name}{project ? `: ${project.product}` : ''}</span>}
         </div>
-        <ol className="flex flex-wrap gap-2" aria-label="Steps">
+        <ol data-tour="vb-steps" className="flex flex-wrap gap-2" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li key={s.id}>
               <button disabled={!reached[s.id]} onClick={() => setStep(s.id)} aria-current={step === s.id ? 'step' : undefined}
@@ -167,7 +167,7 @@ export default function TrybeStudio({ canRead, start = null }: {
       </section>
 
       {step === 'brand' && (
-        <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        <section data-tour="vb-brand" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <div className="flex flex-wrap items-center gap-3 mb-1">
             <h3 className="text-[17px] font-bold">Which brand are these videos for?</h3>
             {(brands?.length ?? 0) > 8 && (
@@ -198,7 +198,7 @@ export default function TrybeStudio({ canRead, start = null }: {
       )}
 
       {step === 'product' && brand && (
-        <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        <section data-tour="vb-product" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <h3 className="text-[17px] font-bold">Which {brand.name} product?</h3>
           <p className="text-[13px] mb-3" style={soft}>The scripts, the rules check and the send are for this product. Each product keeps its own scripts and videos.</p>
           {pageLoading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading {brand.name}&rsquo;s products on TRYBE...</p>}

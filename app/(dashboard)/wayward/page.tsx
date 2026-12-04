@@ -248,14 +248,14 @@ export default function WaywardPage() {
         <PageHero
           title="MVP x Wayward"
           subtitle="Browse Wayward's Amazon Attribution catalog, filter by brand, and make an attributed Amazon link for each product, measured and paid back to your Wayward account."
-          actions={<Link href="/wayward/placement" className={tealLine} style={tealLineStyle}><ClipboardList size={15} /> Build a placement offer</Link>}
+          actions={<Link data-tour="ww-placement" href="/wayward/placement" className={tealLine} style={tealLineStyle}><ClipboardList size={15} /> Build a placement offer</Link>}
         />
       ) : (
         <>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <ShoppingBag size={20} style={{ color: PURPLE }} />
             <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">MVP x Wayward</h1>
-            <Link href="/wayward/placement" className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold border border-[#7C3AED]/40 text-[#7C3AED] hover:bg-[#7C3AED]/5">
+            <Link data-tour="ww-placement" href="/wayward/placement" className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold border border-[#7C3AED]/40 text-[#7C3AED] hover:bg-[#7C3AED]/5">
               <ClipboardList size={13} /> Build a placement offer
             </Link>
           </div>
@@ -266,7 +266,7 @@ export default function WaywardPage() {
       )}
 
       {needsToken ? (
-        <div className="rounded-xl border border-black/10 dark:border-white/10 p-6 text-center">
+        <div data-tour="ww-connect" className="rounded-xl border border-black/10 dark:border-white/10 p-6 text-center">
           <p className="text-sm text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">Connect your Wayward API key to use this tool.</p>
           <Link href="/external-integrations" className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white" style={{ backgroundColor: PURPLE }}><Link2 size={14} /> Connect Wayward</Link>
         </div>
@@ -279,7 +279,7 @@ export default function WaywardPage() {
           </div>
 
           <>
-              <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <div data-tour="ww-controls" className="flex items-center gap-2 mb-4 flex-wrap">
                 <form onSubmit={e => { e.preventDefault(); runSearch() }} className="relative flex-1 min-w-[200px] max-w-sm flex items-center gap-2">
                   <div className="relative flex-1">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]" />
@@ -324,7 +324,7 @@ export default function WaywardPage() {
               ) : shown.length === 0 ? (
                 <p className="text-sm text-[#86868b] py-10 text-center">No products found.</p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div data-tour="ww-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {shown.map(p => <Card key={p.productId} p={p} />)}
                 </div>
               )}

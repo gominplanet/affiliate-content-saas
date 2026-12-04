@@ -443,7 +443,7 @@ export default function PhotoboothPage() {
         ))}
 
         {/* ── Your faces (create/manage) ────────────────────────────────────── */}
-        <div>
+        <div data-tour="booth-faces">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <UserCircle2 size={18} className="text-[#7C3AED]" />
@@ -593,7 +593,7 @@ export default function PhotoboothPage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Controls */}
-              <div className="card p-5 space-y-4">
+              <div data-tour="booth-controls" className="card p-5 space-y-4">
                 {faces.length > 1 && (
                   <div>
                     <label className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">Whose face</label>
@@ -679,7 +679,7 @@ export default function PhotoboothPage() {
               </div>
 
               {/* Results */}
-              <div>
+              <div data-tour="booth-shots">
                 {shots.length === 0 ? (
                   <div className="card p-8 text-center h-full flex flex-col items-center justify-center">
                     <Camera size={28} className="text-[#86868b] mx-auto mb-3" />

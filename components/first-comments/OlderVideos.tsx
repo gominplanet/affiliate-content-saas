@@ -221,12 +221,12 @@ export default function OlderVideos() {
       )}
 
       {counts && (
-        <p className="text-[12px] mb-2 text-[#6e6e73] dark:text-[#aeaeb2] tabular-nums">
+        <p data-tour="fc-counts" className="text-[12px] mb-2 text-[#6e6e73] dark:text-[#aeaeb2] tabular-nums">
           {counts.videos.toLocaleString()} videos: {counts.pinned.toLocaleString()} pinned, {counts.postedNotPinned.toLocaleString()} posted and not pinned, {counts.waiting.toLocaleString()} waiting to go public, {counts.none.toLocaleString()} without one.
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div data-tour="fc-tools" className="flex flex-wrap items-center gap-2 mb-3">
         <label className="flex items-center gap-2 flex-1 min-w-[220px] rounded-lg border border-[var(--border-2,#e5e5e7)] px-2.5 py-1.5">
           <Search size={14} className="text-[#86868b]" />
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Find a video by title" className="bg-transparent outline-none text-[13px] flex-1" />
@@ -237,7 +237,7 @@ export default function OlderVideos() {
         <button type="button" disabled={running || pickable.length === 0} onClick={() => setSelected(new Set(pickable.map((v) => v.youtubeVideoId)))}
           className="btn-secondary text-[12px] disabled:opacity-40">Select all shown ({pickable.length})</button>
         {selected.size > 0 && !running && <button type="button" onClick={() => setSelected(new Set())} className="text-[12px] text-[#86868b]">Clear</button>}
-        <button type="button" disabled={running || chosen === 0} onClick={() => void postAndPin()}
+        <button type="button" data-tour="fc-post" disabled={running || chosen === 0} onClick={() => void postAndPin()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-40" style={{ background: ACCENT }}>
           {running ? <Loader2 size={13} className="animate-spin" /> : <Pin size={13} />} Post and pin {chosen || ''}
         </button>
@@ -284,7 +284,7 @@ export default function OlderVideos() {
             : fc.state === 'failed' ? { t: `Not posted: ${fc.lastError || 'no reason given'}`, c: '#d70015' }
             : { t: 'Cancelled', c: '#86868b' }
           return (
-            <li key={v.youtubeVideoId} className="card p-2.5 flex items-start gap-3">
+            <li key={v.youtubeVideoId} data-tour="fc-video" className="card p-2.5 flex items-start gap-3">
               <input type="checkbox" className="mt-1" disabled={!can || running} checked={selected.has(v.youtubeVideoId)} onChange={() => toggle(v.youtubeVideoId)}
                 aria-label={`Choose ${v.title || v.youtubeVideoId}`} />
               {(v.thumbnailUrl || /^[A-Za-z0-9_-]{11}$/.test(v.youtubeVideoId))

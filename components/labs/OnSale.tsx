@@ -254,7 +254,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
   }
 
   return (
-    <li className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+    <li data-tour="enc-product" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <div className="flex items-start gap-3">
         {onToggle && (
           <input type="checkbox" checked={!!selected} disabled={!selectable} onChange={onToggle}
@@ -608,7 +608,7 @@ export default function OnSale() {
       />
 
       {/* HOW IT WORKS, in the order it happens: a real sequence, so numbered. */}
-      <ol className="grid gap-2 sm:grid-cols-3 mb-6">
+      <ol data-tour="enc-how" className="grid gap-2 sm:grid-cols-3 mb-6">
         {[
           { h: 'MVP watches your products', p: 'The products in your YouTube videos are checked for a real sale every day. The ones only in your Amazon storefront are checked over a few days. The ones on sale now are listed below.' },
           { h: 'You post the comment', p: 'Press Write the promo, then Post it on the video. It is written in your voice with your link and the Amazon disclosure. With SCOUT installed, it is pinned to the top for you.' },
@@ -636,7 +636,7 @@ export default function OnSale() {
 
       {data && !loading && (
         <>
-          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+          <div data-tour="enc-status" className="flex items-center justify-between gap-3 mb-3 flex-wrap">
             <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
               {data.videosCovered} products from your videos, {data.covered} in all. Prices known for {data.checked}.{' '}
               <b style={{ color: 'var(--text)' }}>{data.onSale.length} on sale</b> right now.
@@ -668,7 +668,7 @@ export default function OnSale() {
             </p>
           )}
           {data.onSale.length > 0 && (
-            <div className="rounded-2xl border p-3 mb-3 flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+            <div data-tour="enc-bulk" className="rounded-2xl border p-3 mb-3 flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <span className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>Do several at once</span>
               <span className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
                 Tick the products, and MVP writes, posts and pins each comment in turn.
@@ -711,7 +711,7 @@ export default function OnSale() {
             ))}
           </ul>
           {comments && (comments.missingTable || comments.list.length > 0) && (
-            <section className="mt-6">
+            <section data-tour="enc-comments" className="mt-6">
               <h2 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Your sale comments</h2>
               <p className="text-[12px] mb-2" style={{ color: 'var(--text-soft)' }}>
                 Every few hours MVP checks the price of each one. When the sale is over it edits the comment on YouTube to the version

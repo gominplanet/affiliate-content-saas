@@ -182,7 +182,7 @@ export default function CoverageBoard() {
       )}
 
       {/* ── 1. COUNTRIES ─────────────────────────────────────────────────── */}
-      <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)' }}>
+      <section data-tour="gs-countries" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-baseline justify-between gap-3 flex-wrap">
           <h2 className="text-[15px] font-semibold" style={text}>Countries you sell in</h2>
           <button
@@ -241,7 +241,7 @@ export default function CoverageBoard() {
 
       {/* ── 2. COVERAGE ──────────────────────────────────────────────────── */}
       {head && (
-        <section className="mt-5 rounded-2xl border p-5" style={{ borderColor: 'var(--border)' }}>
+        <section data-tour="gs-coverage" className="mt-5 rounded-2xl border p-5" style={{ borderColor: 'var(--border)' }}>
           {/* THE NUMBER THIS FEATURE EXISTS TO MOVE. Not how many were scanned,
               not a percentage: how many of your videos earn somewhere else. */}
           <p className="text-[15px] font-semibold" style={text}>
@@ -299,7 +299,7 @@ export default function CoverageBoard() {
 
       {/* ── 3. UPLOAD ────────────────────────────────────────────────────── */}
       {board?.ready && (board.ready.total > 0 || board.ready.unreachable > 0) && (
-        <section className="mt-5 rounded-2xl border p-5" style={{ borderColor: 'var(--accent)' }}>
+        <section data-tour="gs-upload" className="mt-5 rounded-2xl border p-5" style={{ borderColor: 'var(--accent)' }}>
           <h2 className="text-[15px] font-semibold" style={text}>
             {board.ready.total} listings ready to go up
           </h2>

@@ -82,7 +82,7 @@ export default function BrandInquiriesPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
         {/* Left column — the message inbox */}
-        <div className="min-w-0">
+        <div data-tour="bi-messages" className="min-w-0">
           <h2 className="text-sm font-semibold text-[var(--text)] mb-3">Messages</h2>
           {loading ? (
         <div className="flex items-center gap-2 text-[var(--text-3)] text-sm">
@@ -136,7 +136,7 @@ export default function BrandInquiriesPage() {
         </div>
 
         {/* Right column — the editable "Work with brands" banner block */}
-        <div className="lg:sticky lg:top-4">
+        <div data-tour="bi-banner" className="lg:sticky lg:top-4">
           <BrandCtaSettings />
         </div>
       </div>

@@ -162,7 +162,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       {/* WHY THE TOP 100 WINS: the templates every script writer uses (lib/trybe-templates). */}
       <TrybeTemplates />
       {playing && <ExamplePlayer entry={playing} isAdmin={isAdmin} onClose={() => setPlaying(null)} />}
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="work-bar" className="flex flex-wrap items-center gap-2">
         <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">
           {[['ww-glance', 'At a glance'], ['ww-hooks', 'Hooks'], ['ww-lengths', 'Video lengths'], ['ww-creators', 'Top creators'], ['ww-ads', 'Longest running ads'], ['ww-library', 'Hook library']].map(([id, label]) => (
             <a key={id} href={`#${id}`} className="rounded-full px-3 py-1 text-[12.5px] font-semibold border hover:border-[#7C3AED]/50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{label}</a>
@@ -184,7 +184,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       </div>
       {cat && entries.length === 0 && <p className="text-[13px]" style={soft}>No Top 100 video right now is from a brand in {cat}. <button onClick={() => setCat(null)} className="font-semibold underline" style={{ color: PURPLE }}>Show all categories</button></p>}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-tour="work-glance" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Glance color={HOOK_TYPES.find((h) => h.type === top?.type)?.color || PURPLE} label="Most common opening"
           big={top && top.n ? `${Math.round(top.share * 100)}%` : 'Not read'}
           title={top && top.n ? HOOK_TYPES.find((h) => h.type === top.type)?.label || '' : ''}

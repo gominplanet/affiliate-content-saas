@@ -347,7 +347,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
       {/* 3. EVERY SAMPLE, by date or by brand. */}
       {items.length > 0 ? (
         <section className={card} style={cardStyle} aria-label="Every sample video owed">
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="dl-view" className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-xl p-1 border" style={{ borderColor: 'var(--border)' }} role="tablist">
               {(['date', 'brand'] as const).map((v) => (
                 <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className="rounded-lg px-3.5 py-1.5 text-[13.5px] font-bold" style={view === v ? { background: ACCENT, color: '#fff' } : soft}>{v === 'date' ? 'By date' : 'By brand'}</button>

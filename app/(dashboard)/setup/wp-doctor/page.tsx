@@ -170,7 +170,7 @@ export default function WpDoctorPage() {
       />
 
       {/* Site picker — hidden by default for single-site users. */}
-      <div className="mb-4">
+      <div data-tour="wpd-site" className="mb-4">
         <SitePicker value={siteId} onChange={setSiteId} label="Diagnose site" />
       </div>
 
@@ -201,6 +201,7 @@ export default function WpDoctorPage() {
         <>
           {/* Hero card — overall verdict + re-test button. */}
           <div
+            data-tour="wpd-verdict"
             className={`card p-5 mb-6 border ${
               data.healthy
                 ? 'border-[#34c759]/30 bg-[#34c759]/5'
@@ -235,7 +236,7 @@ export default function WpDoctorPage() {
           </div>
 
           {/* Test results — one row per check with a clear pass/fail. */}
-          <div className="card p-5 mb-6">
+          <div data-tour="wpd-checks" className="card p-5 mb-6">
             <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">Diagnostic checks</h3>
             <ul className="flex flex-col gap-2">
               {data.tests.map(t => (

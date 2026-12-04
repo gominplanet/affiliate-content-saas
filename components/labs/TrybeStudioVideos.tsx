@@ -239,7 +239,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   const brandAsMine = (brands ?? []).filter((b) => b.id === brand.id)
   return (
     <section className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your videos">
-      <div className="flex flex-wrap items-start gap-2">
+      <div data-tour="vb-make" className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[16rem]">
           <h3 className="text-[17px] font-bold inline-flex items-center gap-1.5"><Film size={17} style={{ color: ACCENT }} /> Your {brand.name} videos</h3>
           <p className="text-[12.5px]" style={soft}>Tick what you want, add your hooks, bodies, CTAs and B-roll, and MVP puts them together into every combination, edits each as a TRYBE ad{hasRules ? `, checks it against ${brand.name}'s rules` : ''} and sends it to {brand.name} when you press Send.</p>

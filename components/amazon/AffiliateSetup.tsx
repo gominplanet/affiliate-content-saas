@@ -65,7 +65,7 @@ export default function AffiliateSetup() {
   })
 
   return (
-    <div className="mb-6">
+    <div data-tour="as-links" className="mb-6">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>Your affiliate links</h2>
         <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style={{ color: 'var(--text-soft)' }}>

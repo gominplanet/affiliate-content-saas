@@ -329,7 +329,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
       {/* A LIVE FROM YOUR TRYBE SAMPLES, up front (Seb, 2026-11-18: "make this
           trybe button more prominent as this is important"). */}
       {!plan && trybe && (
-        <section className="mb-4 rounded-2xl border-2 p-4 sm:p-5 flex flex-wrap items-center gap-4" style={{ borderColor: ACCENT, background: 'linear-gradient(135deg, rgba(14,124,134,0.10), rgba(14,124,134,0.03))' }} aria-label="Go live with your TRYBE samples">
+        <section data-tour="al-trybe" className="mb-4 rounded-2xl border-2 p-4 sm:p-5 flex flex-wrap items-center gap-4" style={{ borderColor: ACCENT, background: 'linear-gradient(135deg, rgba(14,124,134,0.10), rgba(14,124,134,0.03))' }} aria-label="Go live with your TRYBE samples">
           <span className="w-12 h-12 shrink-0 rounded-2xl grid place-items-center" style={{ background: ACCENT, color: '#fff' }}><Package size={22} /></span>
           <div className="flex-1 min-w-[16rem]">
             <h2 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>Go live with your TRYBE samples</h2>
@@ -345,7 +345,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
 
       {!plan && (
         <div className="grid lg:grid-cols-[1fr_320px] gap-4">
-          <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <section data-tour="al-products" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2 flex-wrap mb-3">
               {([['storefront', storefrontSynced ? 'All my storefront' : 'All my products'], ['video', 'Only ones I made a video for'], ['sale', 'On sale today']] as Array<[Filter, string]>).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setFilter(k)} className="px-2.5 py-1 rounded-full text-[12px]" style={chip(filter === k)}>{l}</button>
@@ -438,7 +438,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
           </section>
 
           <aside className="flex flex-col gap-3">
-            <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+            <section data-tour="al-show" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <p className="text-[13px] font-semibold mb-2" style={{ color: 'var(--text)' }}>Your show, in order ({picked.length}/{LIVE_MAX_PRODUCTS})</p>
               {picked.length === 0 && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>Pick products on the left. They go on in the order you pick them; the arrows change it.</p>}
               <ol className="flex flex-col gap-1">
@@ -486,7 +486,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
               <p className="text-[12px] rounded-xl border p-3" style={{ borderColor: 'var(--border)', color: '#ef4444' }}>{savedErr}</p>
             )}
             {saved.length > 0 && (
-              <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+              <section data-tour="al-saved" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <p className="text-[13px] font-semibold mb-2" style={{ color: 'var(--text)' }}>Saved shows</p>
                 <ul className="flex flex-col gap-1">
                   {saved.map((s) => (

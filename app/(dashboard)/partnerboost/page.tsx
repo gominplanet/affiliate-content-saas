@@ -340,7 +340,7 @@ export default function WalmartPBPage() {
 
       {/* Network picker */}
       {!forbidden && !needsToken && (
-        <div data-tour="pb-network" className="flex flex-wrap items-center gap-1.5 mb-3">
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
           {NETWORKS.map((n) => (
             <button key={n}
               onClick={() => { if (n !== network) { setNetwork(n); setOpenBrand(null); setProducts({}); setProdErr({}) } }}
@@ -407,7 +407,7 @@ export default function WalmartPBPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
+      <div data-tour="pb-brands" className="flex flex-col gap-2">
         {brands.map((b) => {
           const rs = relStyle(b.relationship)
           const isJoined = /joined/i.test(b.relationship)

@@ -171,7 +171,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   // 3"). Said before a brand is picked, with what is left when MVP could
   // count it, and on every view of this page.
   const freeBanner = () => free ? (
-        <section className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
+        <section data-tour="cr-allowance" className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
             <p className="text-[14.5px] font-bold">{freeScriptsTitle(free.monthly, free.plan)}</p>
@@ -183,7 +183,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
 
   // WHICH BRAND: the brands you work with on TRYBE (both looks).
   const brandGrid = () => (
-        <section className={card} style={cardStyle}>
+        <section data-tour="cr-brands" className={card} style={cardStyle}>
           {startMiss && <p className="text-[13px] mb-3 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {startMiss} is not one of the brands you work with on TRYBE yet, so MVP cannot open its brief for scripts. Message it first, or pick one of yours below.{missProduct && <> To start filming now, <a href={`/video-scripts?product=${encodeURIComponent(missProduct)}`} className="font-semibold underline">write scripts from its product in Video Scripts</a>.</>}</p>}
           <div className="flex flex-wrap items-center gap-3 mb-3">
             <h2 className="text-[20px] font-bold">Which brand are you making videos for?</h2>
@@ -271,7 +271,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   })()
   const startBatch = (id: string | null) => { setOpenBatch(id); setBatchKey((k) => k + 1); setDoor('batch') }
   const brandHome = () => brand ? (<>
-    <section className={card} style={cardStyle}>
+    <section data-tour="cr-product" className={card} style={cardStyle}>
       <div className="flex flex-wrap items-center gap-3">
         {brand.logo
           // eslint-disable-next-line @next/next/no-img-element
@@ -345,7 +345,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     </section>
 
     {!pageLoading && (
-      <section className={card} style={cardStyle}>
+      <section data-tour="cr-context" className={card} style={cardStyle}>
         <label className="block text-[13.5px]">
           <span className="font-semibold">Context</span> <span style={soft}>(optional: who or what the scripts are about, beyond the product. MVP ties it to {product || 'the product'} in quick scripts and in a batch.)</span>
           <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} className="mt-1.5 w-full rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)' }}
@@ -355,7 +355,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     )}
 
     {!pageLoading && (
-      <div className="grid gap-4 md:grid-cols-2">
+      <div data-tour="cr-doors" className="grid gap-4 md:grid-cols-2">
         <section className={`${card} flex flex-col`} style={cardStyle}>
           <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
           <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
@@ -393,7 +393,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
       </div>
     )}
 
-    <section className={card} style={cardStyle}>
+    <section data-tour="cr-saved" className={card} style={cardStyle}>
       <h2 className="text-[17px] font-bold">Your {brand.name} scripts</h2>
       <p className="text-[13px] mt-0.5" style={soft}>Every script you have for {brand.name}: your batches here, your quick sets below.</p>
       <p className="mt-3 mb-2 text-[12px] font-bold uppercase tracking-wider" style={soft}>Batches</p>

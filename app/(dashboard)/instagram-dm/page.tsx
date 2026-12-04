@@ -275,7 +275,7 @@ function InstagramDm({ team }: { team: boolean }) {
       ) : (
         <>
           {/* ── Settings ───────────────────────────────────────────────────── */}
-          <div className="rounded-2xl border p-5 flex flex-col gap-5"
+          <div data-tour="igdm-settings" className="rounded-2xl border p-5 flex flex-col gap-5"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
             <div>
               <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Settings</p>
@@ -380,7 +380,7 @@ function InstagramDm({ team }: { team: boolean }) {
           </div>
 
           {/* ── Recent comments ────────────────────────────────────────────── */}
-          <div className="rounded-2xl border p-5 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+          <div data-tour="igdm-recent" className="rounded-2xl border p-5 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold flex-1" style={{ color: 'var(--text)' }}>Recent comments</p>
               <button onClick={loadPosts} disabled={postsLoading} className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-faint)' }}>
@@ -410,7 +410,7 @@ function InstagramDm({ team }: { team: boolean }) {
           </div>
 
           {/* ── Your Instagram posts ───────────────────────────────────────── */}
-          <div className="rounded-2xl border p-5 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+          <div data-tour="igdm-posts" className="rounded-2xl border p-5 flex flex-col gap-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
             <div>
               <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Your Instagram posts</p>
               <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
@@ -478,7 +478,7 @@ function InstagramDm({ team }: { team: boolean }) {
           </div>
 
           {/* ── Create an Auto-DM Reel → Clip Factory ───────────────────────── */}
-          <div className="rounded-2xl border p-4 flex items-start gap-3"
+          <div data-tour="igdm-clip" className="rounded-2xl border p-4 flex items-start gap-3"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
             <Flame size={18} className="text-[#7C3AED] flex-shrink-0 mt-0.5" />
             <div className="flex-1">

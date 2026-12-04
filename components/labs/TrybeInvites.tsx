@@ -145,7 +145,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   if (!n) return (
     <>
       {acceptedNote}
-      <p className="text-[12px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={soft}>
+      <p data-tour="inv-check" className="text-[12px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={soft}>
         <Mail size={12} /> {read.complete ? 'No brand has invited you on TRYBE right now.' : `No invites in the ${read.pages} pages of TRYBE’s brand list MVP read; it stopped early, so there may be some.`} Checked {timeOf(read.at)}. {again}
       </p>
     </>
@@ -164,7 +164,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
           const name = f.name || 'A brand'
           return (
-            <li key={f.brandId} className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+            <li key={f.brandId} data-tour="inv-row" className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <span className="text-[14.5px] font-semibold flex-1 min-w-[140px] inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
                 {name}
                 {fresh.has(f.brandId) && <span className="text-[10.5px] font-bold uppercase rounded-full px-2 py-0.5 text-white" style={{ background: GREEN, letterSpacing: '0.06em' }}>New</span>}
@@ -176,12 +176,12 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
                 <PenLine size={13} /> Write scripts
               </button>
               {accept && (
-                <button type="button" onClick={() => void doAccept(f.brandId, name)} disabled={!!acc[f.brandId]?.busy}
+                <button type="button" data-tour="inv-accept" onClick={() => void doAccept(f.brandId, name)} disabled={!!acc[f.brandId]?.busy}
                   className="inline-flex items-center gap-1 text-[13px] font-bold rounded-lg px-3 py-1.5 text-white disabled:opacity-60" style={{ background: GREEN }}>
                   {acc[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Accepting on TRYBE</> : <><Check size={13} /> Accept</>}
                 </button>
               )}
-              <span className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
+              <span data-tour="inv-trybe" className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
                 <TrybeLink brandId={f.brandId} name={name} scout={scout} label={accept ? 'Open on TRYBE' : 'Accept on TRYBE'} />
               </span>
               {acc[f.brandId]?.res && !acc[f.brandId]!.res!.ok && (
@@ -195,7 +195,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
         })}
       </ul>
       {n > INVITES_SHOWN && <p className="text-[12px] mt-2" style={soft}>and {n - INVITES_SHOWN} more on TRYBE.</p>}
-      <p className="text-[11.5px] mt-2.5 inline-flex flex-wrap items-center gap-1.5" style={soft}>
+      <p data-tour="inv-check" className="text-[11.5px] mt-2.5 inline-flex flex-wrap items-center gap-1.5" style={soft}>
         Checked {timeOf(read.at)}.{!read.complete && ' MVP read part of TRYBE’s brand list, so there may be more.'}{failed && ` The latest check failed (${failed}).`} {again}
       </p>
       {team && details && (
@@ -225,7 +225,7 @@ function InviteWords({ name, d, busy, read, openWord }: { name: string; d?: Invi
     return read ? <p className="basis-full text-[12px]" style={soft}>Open it on TRYBE to read what {name} said.</p> : null
   }
   return (
-    <div className="basis-full grid gap-1">
+    <div data-tour="inv-words" className="basis-full grid gap-1">
       {d.pay && <p className="text-[12px]" style={soft}>On TRYBE, {name} pays <b style={{ color: 'var(--text)' }}>{d.pay}</b>.</p>}
       {d.message
         ? <blockquote className="text-[13px] rounded-lg px-3 py-2 m-0" style={{ background: 'var(--surface-2, rgba(0,0,0,0.03))', color: 'var(--text)', borderLeft: `3px solid ${GREEN}` }}>

@@ -314,7 +314,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
           </p>
         )}
 
-        <div className="mt-3 flex items-center gap-2">
+        <div data-tour="upl-add" className="mt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
@@ -344,7 +344,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
         const blocker = choiceBlocker(v.choice)
         const pct = v.size > 0 ? Math.min(100, Math.round((v.sent / v.size) * 100)) : 0
         return (
-          <div key={v.key} className={`${card} flex items-start gap-3`} style={cardStyle}>
+          <div key={v.key} data-tour="upl-video" className={`${card} flex items-start gap-3`} style={cardStyle}>
             {/* A PREVIEW TO PLAY, so the creator remembers which video this is while picking its brand and product (components/labs/DropThumb). From the file on this computer, so it is there before the upload finishes. */}
             <DropThumb file={v.file} src={v.url} vertical={v.width === 0 || v.vertical} size="md" label={v.name} />
             <div className="min-w-0 flex-1">

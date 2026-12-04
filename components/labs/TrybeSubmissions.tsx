@@ -57,7 +57,7 @@ export default function TrybeSubmissions({ canRead, isAdmin = false }: { canRead
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div data-tour="sub-filters" className="flex flex-wrap items-center gap-2 mb-3">
         <div className="flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="When">
           {WINDOWS.map((w) => (
             <button key={w.label} onClick={() => setDays(w.days)} aria-pressed={days === w.days} className="text-[12px] font-semibold px-2.5 py-1"

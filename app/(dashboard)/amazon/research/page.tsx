@@ -85,6 +85,7 @@ export default function AmazonResearchPage() {
           const Icon = t.icon
           return (
             <Link
+              data-tour={`ar-${t.href.slice(1)}`}
               key={t.href}
               href={t.href}
               className="group flex flex-col gap-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-5 hover:border-[rgb(var(--hub-rgb)/0.5)] hover:shadow-sm transition"
@@ -105,7 +106,7 @@ export default function AmazonResearchPage() {
       </div>
 
       {/* SCOUT explainer — Creator Connections + earnings need the extension. */}
-      <div className="mt-6">
+      <div data-tour="ar-scout" className="mt-6">
         <ScoutInfoCard />
       </div>
     </div>

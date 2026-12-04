@@ -424,7 +424,7 @@ export default function LinkInBioPage() {
         </div>
       ) : !page ? (
         /* Claim a handle */
-        <div className="rounded-2xl border bg-card p-6">
+        <div data-tour="lib-claim" className="rounded-2xl border bg-card p-6">
           <div className="text-base font-semibold mb-1">Claim your link</div>
           <p className="text-sm text-muted-foreground mb-4">Pick a handle. Your page will live at <span className="font-mono">{origin}/shop/<span className="text-foreground font-semibold">your-handle</span></span>.</p>
           <div className="flex items-center gap-2 max-w-md">
@@ -439,7 +439,7 @@ export default function LinkInBioPage() {
       ) : (
         <>
           {/* Public link bar */}
-          <div className="rounded-xl border bg-card p-3 flex items-center gap-2 flex-wrap">
+          <div data-tour="lib-public-link" className="rounded-xl border bg-card p-3 flex items-center gap-2 flex-wrap">
             <Globe size={15} className="text-muted-foreground shrink-0" />
             <span className="font-mono text-sm flex-1 min-w-0 truncate">{publicUrl}</span>
             <button onClick={copyUrl} className="inline-flex items-center gap-1 text-xs font-medium rounded-lg border px-2.5 py-1.5 hover:bg-accent"><Copy size={12} /> Copy</button>
@@ -450,7 +450,7 @@ export default function LinkInBioPage() {
           </div>
 
           {/* Settings */}
-          <div className="rounded-2xl border bg-card p-5 space-y-4">
+          <div data-tour="lib-details" className="rounded-2xl border bg-card p-5 space-y-4">
             <div className="text-sm font-semibold">Page details</div>
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="text-xs font-medium text-muted-foreground">Display name
@@ -505,7 +505,7 @@ export default function LinkInBioPage() {
           </div>
 
           {/* Main button + Advertisement */}
-          <div className="rounded-2xl border bg-card p-5 space-y-4">
+          <div data-tour="lib-cta" className="rounded-2xl border bg-card p-5 space-y-4">
             <div>
               <div className="text-sm font-semibold">Main button <span className="text-muted-foreground font-normal">· a big CTA under your name + tagline</span></div>
               <div className="grid sm:grid-cols-2 gap-3 mt-2">
@@ -560,7 +560,7 @@ export default function LinkInBioPage() {
           </div>
 
           {/* Brand links (Linktree-style) */}
-          <div className="rounded-2xl border bg-card p-5 space-y-3">
+          <div data-tour="lib-brand-links" className="rounded-2xl border bg-card p-5 space-y-3">
             <div className="text-sm font-semibold">Brand links <span className="text-muted-foreground font-normal">· tap a platform to port your link, or add your own below</span></div>
             <div className="flex flex-wrap gap-1.5">
               {LINK_PRESETS.map((p) => {
@@ -592,7 +592,7 @@ export default function LinkInBioPage() {
           </div>
 
           {/* Products */}
-          <div className="rounded-2xl border bg-card p-5 space-y-4">
+          <div data-tour="lib-products" className="rounded-2xl border bg-card p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="text-sm font-semibold">Products <span className="text-muted-foreground font-normal">· {items.filter((it) => it.kind !== 'link').length}</span></div>
               <Button size="sm" variant="outline" onClick={importProducts} disabled={importing}>

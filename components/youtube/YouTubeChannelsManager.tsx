@@ -102,7 +102,7 @@ export function YouTubeChannelsManager({ refreshNonce = 0 }: { refreshNonce?: nu
 
   // Zero channels: show just the connect-by-URL option (the OAuth card is above).
   if (channels.length === 0) {
-    return <div className="card p-6 mt-4">{urlConnect()}</div>
+    return <div data-tour="yt-channels" className="card p-6 mt-4">{urlConnect()}</div>
   }
 
   const canAddMore = channels.length < cap
@@ -111,7 +111,7 @@ export function YouTubeChannelsManager({ refreshNonce = 0 }: { refreshNonce?: nu
   const allowance = channelAllowance(tier as Tier, channels.length)
 
   return (
-    <div className="card p-6 mt-4">
+    <div data-tour="yt-channels" className="card p-6 mt-4">
       <div className="flex items-center justify-between gap-3 mb-1">
         <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Your YouTube channels</p>
         {isPro && canAddMore && (

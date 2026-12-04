@@ -173,17 +173,17 @@ export default function PassportPage() {
       )}
 
       {/* Big, obvious ON/OFF switch — the primary control. */}
-      <div className="mb-5">
+      <div data-tour="pp-power" className="mb-5">
         <PassportPowerToggle />
       </div>
 
       {/* Quick create — paste ANY link, get a Passport Link back now. */}
-      <div className="mb-5">
+      <div data-tour="pp-quick-link" className="mb-5">
         <PassportQuickLink onCreated={() => load(days, group)} />
       </div>
 
       {/* Set up (collapsed by default) — networks first, then per-country tags. */}
-      <div className="mb-6 card overflow-hidden p-0">
+      <div data-tour="pp-setup" className="mb-6 card overflow-hidden p-0">
         <button
           onClick={() => setSetupOpen((v) => !v)}
           className="w-full flex items-center gap-3 px-4 py-3 text-left"
@@ -253,7 +253,7 @@ export default function PassportPage() {
       ) : (
         <>
           {/* Stat tiles */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <div data-tour="pp-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
             <Stat icon={<MousePointerClick size={16} />} label="Real clicks" value={total.toLocaleString()} sub={data!.botClicks ? `${data!.botClicks.toLocaleString()} bot ${data!.botClicks === 1 ? 'hit' : 'hits'} excluded` : 'bots excluded'} accent="#7C3AED" />
             <Stat icon={<MapPin size={16} />} label="Countries reached" value={String(countriesReached)} accent="#0a84ff" />
             <Stat icon={<Globe size={16} />} label="Top country" value={topCountry ? `${cn(topCountry.country).flag} ${cn(topCountry.country).name}` : '—'} sub={topCountry ? `${topCountry.count.toLocaleString()} clicks` : ''} accent="#34c759" />

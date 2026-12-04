@@ -1036,7 +1036,7 @@ export default function BrandPage() {
         <div className="lg:col-span-2 flex flex-col gap-5">
 
           {/* Basic info */}
-          <div className="card p-6">
+          <div data-tour="bp-identity" className="card p-6">
             <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-4">Brand Identity</h2>
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
@@ -1160,7 +1160,7 @@ export default function BrandPage() {
           </div>
 
           {/* Niches */}
-          <div className="card p-6">
+          <div data-tour="bp-niches" className="card p-6">
             <div className="flex items-center gap-1.5 mb-1">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Affiliate Niches</h2>
               <InfoTip>The Researcher and Outline Architect agents use this to pull niche-relevant comparisons, FAQs, and SEO terms when drafting your reviews. Pick the categories that match the products you actually cover.</InfoTip>
@@ -1995,7 +1995,7 @@ export default function BrandPage() {
           </div>
 
           {/* Tone */}
-          <div className="card p-5">
+          <div data-tour="bp-tone" className="card p-5">
             <div className="flex items-center gap-1.5 mb-1">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Brand Tone</h2>
               <InfoTip>Combine 2 to 3 for a richer voice. The Voice Matcher agent blends them: e.g. &quot;Conversational + Bold&quot; reads punchier than either alone. Skip this and posts default to neutral-professional.</InfoTip>
@@ -2275,7 +2275,7 @@ export default function BrandPage() {
 
       {/* Bottom save bar — mirrors the top action so users don't have to
           scroll back up to save a long form. */}
-      <div className="mt-8 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-white/10 pt-5">
+      <div data-tour="bp-save" className="mt-8 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-white/10 pt-5">
         {saved && <span className="text-xs text-[#34c759] font-medium">Saved!</span>}
         <button onClick={save} disabled={saving} className="btn-primary">
           {saved

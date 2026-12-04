@@ -102,7 +102,7 @@ export default function ConnectYouTubePage() {
       />
 
       <div className="max-w-2xl">
-        <div className="card p-6">
+        <div data-tour="yt-connect" className="card p-6">
           <div className="flex items-center gap-3 mb-4">
             <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#ff0000]/10 text-[#ff0000]">
               <Youtube size={20} />

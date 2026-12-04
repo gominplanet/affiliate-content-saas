@@ -404,7 +404,7 @@ export default function AdsPage() {
             title="Google AdSense"
             description="Earn ad revenue alongside your affiliate links. Paste your AdSense Publisher ID and MVP verifies your site, adds Google's official Auto-ads code to every page, and serves your ads.txt: no WordPress editing. Google then places ads automatically across your posts."
           >
-            <div className="flex flex-col gap-2">
+            <div data-tour="ads-adsense" className="flex flex-col gap-2">
               {/* Auto-injection works on the MVP theme OR the MVP plugin (so
                   any MVP-connected site, including bring-your-own-theme ones).
                   Only sites running NEITHER have to add Google's snippet. */}
@@ -488,7 +488,7 @@ export default function AdsPage() {
                 </span>
               </div>
             )}
-            <div className="flex flex-col gap-3">
+            <div data-tour="ads-sidebar" className="flex flex-col gap-3">
               {data.sidebar.map(block => (
                 <BannerBlockEditor
                   key={block.id} block={block}
@@ -523,7 +523,7 @@ export default function AdsPage() {
                   : 'Off: strip is hidden from the homepage.'}
               </span>
             </label>
-            <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 transition-opacity ${data.homepageAdsEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
+            <div data-tour="ads-homepage" className={`grid grid-cols-1 sm:grid-cols-3 gap-4 transition-opacity ${data.homepageAdsEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
               {data.homepageAds.map((ad, i) => (
                 <div key={ad.id} className="flex flex-col gap-2.5 p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-2)]">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-3)]">Slot {i + 1}</p>
@@ -571,7 +571,7 @@ export default function AdsPage() {
             title="In-Content Banners"
             description="Affiliate banners injected inside each blog post. Use an image upload or paste HTML embed code. Choose which paragraph they appear after."
           >
-            <div className="flex flex-col gap-3">
+            <div data-tour="ads-incontent" className="flex flex-col gap-3">
               {data.incontent.map(block => (
                 <BannerBlockEditor
                   key={block.id} block={block}
@@ -588,7 +588,7 @@ export default function AdsPage() {
           </Section>
           </>)}
 
-          <div className="flex justify-end pt-1"><SaveButton /></div>
+          <div data-tour="ads-save" className="flex justify-end pt-1"><SaveButton /></div>
         </div>
       )}
     </div>

@@ -177,7 +177,7 @@ export default function PlacementBuilderPage() {
       </p>
 
       {/* How it works — the Wayward process, explained. */}
-      <div className="rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/[0.04] p-4 mb-5">
+      <div data-tour="wp-how" className="rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/[0.04] p-4 mb-5">
         <p className="text-[12px] font-semibold uppercase tracking-wide mb-2" style={{ color: PURPLE }}>How a Wayward placement works</p>
         <ol className="grid sm:grid-cols-3 gap-3 text-[12px]">
           {[
@@ -201,7 +201,7 @@ export default function PlacementBuilderPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
+      <div data-tour="wp-questions" className="flex flex-col gap-4">
         {/* 01 Content type */}
         <Section n="01" title="What will you make?" sub="Content type(s) for this placement. Pick all that apply.">
           <div className="flex flex-wrap gap-2">
@@ -296,7 +296,7 @@ export default function PlacementBuilderPage() {
             className="w-full px-3 py-2 rounded-lg text-sm bg-transparent border border-black/10 dark:border-white/15 outline-none focus:border-[#7C3AED]" />
         </Section>
 
-        <button onClick={generate} disabled={busy}
+        <button data-tour="wp-write" onClick={generate} disabled={busy}
           className="self-start inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ backgroundColor: PURPLE }}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {busy ? 'Writing your placement…' : result ? 'Regenerate' : 'Write my placement'}
         </button>

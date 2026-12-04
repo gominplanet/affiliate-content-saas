@@ -51,7 +51,7 @@ export default function SocialLaunchKitPage() {
         media={walkthroughId(WALKTHROUGH_ID) ? <HeroVideo videoId={WALKTHROUGH_ID} title="Social Launch Kit walkthrough" /> : undefined}
       />
 
-      <div className="flex items-start gap-2.5 rounded-xl px-3 py-2.5 mt-4 mb-5"
+      <div data-tour="slk-note" className="flex items-start gap-2.5 rounded-xl px-3 py-2.5 mt-4 mb-5"
         style={{ background: 'rgb(var(--brand-rgb) / 0.06)', border: '1px solid var(--border)' }}>
         <Rocket size={16} className="text-[#7C3AED] flex-shrink-0 mt-0.5" />
         <p className="text-[12px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>

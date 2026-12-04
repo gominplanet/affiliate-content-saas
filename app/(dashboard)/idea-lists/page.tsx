@@ -408,7 +408,7 @@ export default function IdeaListsPage() {
         </div>
       )}
       {/* Your synced idea lists (from SCOUT) */}
-      <div className="mt-4">
+      <div data-tour="il-lists" className="mt-4">
         <div className="flex items-center justify-between mb-2">
           <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1.5"><ListChecks size={14} /> Your idea lists</p>
           <div className="flex items-center gap-3">

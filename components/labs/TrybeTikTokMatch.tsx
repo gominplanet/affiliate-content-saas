@@ -237,7 +237,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         {/* The account. */}
-        <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="tt-account" className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
           {lib ? (
             <div className="flex items-center gap-3">
               {lib.avatar
@@ -265,7 +265,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
         </div>
 
         {/* The scan. */}
-        <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="tt-scan" className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[14px] font-bold mb-2">Your TikTok videos</p>
           <div className="flex flex-col sm:flex-row gap-2">
             <label className="flex-1 flex items-center gap-1.5 rounded-lg border px-3 py-2 focus-within:ring-2 focus-within:ring-[#7C3AED]/40" style={{ borderColor: 'var(--border-2)' }}>
@@ -314,7 +314,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
       {/* The matches. */}
       {lib && !running && lib.kept > 0 && (
         <div className="mt-5">
-          <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div data-tour="tt-pick" className="flex flex-wrap items-center gap-2 mb-3">
             <h3 className="text-[15px] font-bold">TRYBE brands you filmed</h3>
             <span className="text-[12px] rounded-full px-2 py-0.5 font-semibold bg-[rgba(13,148,136,0.14)] text-[#0F766E] dark:text-[#2DD4BF]">{shown.length}</span>
             <button type="button" onClick={() => void post({ action: 'rematch' }).then(load).catch((e) => toast.error(e.message))} className="text-[12px] inline-flex items-center gap-1 underline" style={soft}><RefreshCw size={11} /> Match again</button>
@@ -581,7 +581,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
   const joined = m.joinedTrybeAt && Date.now() - Date.parse(m.joinedTrybeAt) < 30 * 86_400_000 ? day(m.joinedTrybeAt) : null
   const vids = m.videoIds.map((id) => videos[id]).filter(Boolean).slice(0, 4)
   return (
-    <div className="min-w-0 rounded-xl border p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3" style={{ borderColor: picked ? ACCENT : 'var(--border)' }}>
+    <div data-tour="tt-card" className="min-w-0 rounded-xl border p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3" style={{ borderColor: picked ? ACCENT : 'var(--border)' }}>
       <input type="checkbox" className="mt-3 accent-[#7C3AED]" checked={picked} disabled={!!asked} onChange={(e) => onPick(e.target.checked)} aria-label={`Pick ${m.name}`} />
       <BrandMark name={m.name} website={brand?.website ?? null} />
       <div className="flex-1 min-w-0">

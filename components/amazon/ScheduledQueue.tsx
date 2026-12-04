@@ -117,7 +117,7 @@ export default function ScheduledQueue() {
   if (rows !== null && rows.length === 0 && !loadError) return null
 
   return (
-    <div className="mb-6">
+    <div data-tour="as-queue" className="mb-6">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
           Scheduled &amp; sent

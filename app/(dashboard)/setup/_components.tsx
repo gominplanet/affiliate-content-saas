@@ -923,7 +923,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
           Facebook, Pinterest, Instagram, Threads, LinkedIn, X, Telegram,
           Bluesky, TikTok). Parent is flex-col, so order applies. Keep the
           order-N values contiguous (1..9) if you add or remove a card. */}
-      <div className="flex flex-col gap-5">
+      <div data-tour="cs-platforms" className="flex flex-col gap-5">
       {/* LinkedIn */}
       <div className="card p-6 order-5">
         <div className="flex items-center gap-3 mb-4 pb-4 border-b border-gray-100 dark:border-white/10">

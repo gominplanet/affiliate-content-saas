@@ -89,12 +89,12 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
           {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again
         </button>
       </div>
-      <p className="rounded-xl px-3.5 py-3 text-[13px] flex items-start gap-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}><Info size={15} className="mt-0.5 shrink-0" style={{ color: ACCENT }} /> <span>{KEEP_NOTICE}</span></p>
+      <p data-tour="edv-keep" className="rounded-xl px-3.5 py-3 text-[13px] flex items-start gap-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}><Info size={15} className="mt-0.5 shrink-0" style={{ color: ACCENT }} /> <span>{KEEP_NOTICE}</span></p>
 
       {!videos && !err && <p className="text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your videos...</p>}
       {err && <p className="text-[13.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read your videos: {err}. Press Check again.</p>}
       {videos && videos.length === 0 && (
-        <div className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+        <div data-tour="edv-empty" className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <p className="text-[14px] font-semibold">No edited videos yet.</p>
           <p className="text-[13px] mt-1" style={soft}>Videos the Video Builder makes show here, so you can come back to them.</p>
           <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-bold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>
@@ -102,7 +102,7 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
       )}
 
       {groups.map((g) => (
-        <div key={g.setId || g.brandId} className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+        <div key={g.setId || g.brandId} data-tour="edv-set" className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
             <p className="flex-1 min-w-[14rem] text-[15.5px] font-bold">{g.brandName}{g.product ? <><span className="font-normal" style={soft}> · </span>{g.product}</> : null} <span className="text-[12.5px] font-normal" style={soft}>{g.videos.length} video{g.videos.length === 1 ? '' : 's'}</span></p>
             {g.product && g.brandId && (
@@ -132,7 +132,7 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
                   {takes && <p className="text-[12.5px]" style={{ color: TONE[takes.tone] }}>{takes.text}</p>}
                   {/* WHEN MVP DELETES IT (Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
                   {v.deleteAt && (() => { const d = deleteWords(v.deleteAt); return <p className="text-[12.5px] font-semibold" style={{ color: TONE[d.tone] }}>{d.text}</p> })()}
-                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <div data-tour="edv-actions" className="flex flex-wrap items-center gap-2 mt-0.5">
                     {out && <button onClick={() => setWatching(watching === v.id ? null : v.id)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}>{watching === v.id ? <X size={13} /> : <Play size={13} />} {watching === v.id ? 'Close' : 'Watch'}</button>}
                     {out && <a href={downloadHref(out.url, downloadName(v.keep || name, out.url))} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}><Download size={13} /> Download</a>}
                     {asked === v.id ? (

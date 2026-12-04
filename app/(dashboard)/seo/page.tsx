@@ -635,6 +635,7 @@ export default function SeoPage() {
               </>
             )}
             <button
+              data-tour="seo-tools"
               onClick={() => setToolsOpen(v => !v)}
               className="px-3 py-2 rounded-lg border text-[13px] font-semibold inline-flex items-center gap-1 transition-colors"
               style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-bright)', color: 'var(--text)' }}
@@ -656,7 +657,7 @@ export default function SeoPage() {
 
       {/* THE GUIDE, FIRST THING ON THE PAGE (Seb, 2026-10-12: "a guide for
           confused users ... clickable at the top of that page"). */}
-      <Link href="/seo/guide"
+      <Link href="/seo/guide" data-tour="seo-guide"
         className="mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors hover:border-[#7C3AED]/60"
         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-bright)' }}>
         <span className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}><BookOpen size={17} /></span>
@@ -671,7 +672,7 @@ export default function SeoPage() {
 
       <SiteAudit onGetFound={runGetFound} onChanged={() => void load()} />
 
-      <button onClick={toggleAllTools} aria-expanded={allTools}
+      <button data-tour="seo-all" onClick={toggleAllTools} aria-expanded={allTools}
         className="mb-4 w-full flex items-center gap-2 rounded-xl border px-4 py-3 text-left transition-colors hover:border-[#7C3AED]/60"
         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-bright)' }}>
         <span className="flex-1 min-w-0">

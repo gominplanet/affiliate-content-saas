@@ -49,7 +49,7 @@ export default function RecapPage() {
           <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>{back === 0 ? 'Your week' : `The week of ${week.label.split(' to ')[0]}`}</h1>
           <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{week.label} (UTC). Everything here happened; nothing is planned or estimated.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div data-tour="rcp-weeks" className="flex items-center gap-2">
           <button onClick={() => setBack((b) => Math.min(8, b + 1))} disabled={back >= 8} className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             <ChevronLeft size={14} /> Earlier
           </button>
@@ -76,7 +76,7 @@ export default function RecapPage() {
           </p>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div data-tour="rcp-tiles" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Tile label="Videos on YouTube" value={data.videos?.count} />
           <Tile label="Blog posts published" value={data.posts?.count} />
           <Tile label="Social posts sent" value={data.social?.sent} sub={data.social?.failed ? `${data.social.failed} failed` : undefined} warn={!!data.social?.failed} />
@@ -89,7 +89,7 @@ export default function RecapPage() {
 
         {data.social && data.social.byPlatform.length > 0 && (
           <Section title="Where the social posts went">
-            <div className="flex flex-wrap gap-2">
+            <div data-tour="rcp-platforms" className="flex flex-wrap gap-2">
               {data.social.byPlatform.map((p) => (
                 <span key={p.platform} className="text-[12.5px] rounded-full border px-3 py-1" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{p.platform}: <b className="tabular-nums">{p.count}</b></span>
               ))}
@@ -143,7 +143,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function LinkList({ title, items, more }: { title: string; items: RecapLink[]; more: number }) {
   return (
     <Section title={title}>
-      <ul className="rounded-xl border divide-y" style={{ borderColor: 'var(--border)' }}>
+      <ul data-tour="rcp-list" className="rounded-xl border divide-y" style={{ borderColor: 'var(--border)' }}>
         {items.map((it, i) => (
           <li key={i} className="px-4 py-2.5 text-[13px] flex items-center justify-between gap-3" style={{ borderColor: 'var(--border)' }}>
             <span className="min-w-0 truncate" style={{ color: 'var(--text)' }}>{it.title}</span>
