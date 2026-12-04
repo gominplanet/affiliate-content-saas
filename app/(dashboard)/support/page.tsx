@@ -98,7 +98,7 @@ function Thread({ ticket, onReplied }: { ticket: SupportTicket; onReplied: (tick
   }
 
   return (
-    <div className="card p-5">
+    <div data-tour="sup-ticket" className="card p-5">
       <div className="flex items-start justify-between gap-3 mb-3">
         <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex-1">{ticket.subject}</p>
         <StatusBadge status={ticket.status} />
@@ -143,7 +143,7 @@ function Thread({ ticket, onReplied }: { ticket: SupportTicket; onReplied: (tick
       )}
 
       {/* Reply box — a message on a closed ticket reopens it. */}
-      <div className="mt-4 flex items-end gap-2">
+      <div data-tour="sup-reply" className="mt-4 flex items-end gap-2">
         <textarea
           value={reply}
           onChange={e => setReply(e.target.value)}
@@ -244,7 +244,7 @@ export default function SupportPage() {
       />
 
       {/* New ticket */}
-      <div className="card p-5 mb-6">
+      <div data-tour="sup-new" className="card p-5 mb-6">
         <div className="flex items-center gap-2 mb-4">
           <LifeBuoy size={16} className="text-[#7C3AED]" />
           <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">New ticket</p>
@@ -302,7 +302,7 @@ export default function SupportPage() {
       </div>
 
       {!loading && tickets.length === 0 && (
-        <div className="card p-6 text-center">
+        <div data-tour="sup-empty" className="card p-6 text-center">
           <p className="text-sm text-[#86868b] dark:text-[#8e8e93]">No tickets yet. Send your first one above.</p>
         </div>
       )}

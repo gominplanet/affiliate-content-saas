@@ -122,9 +122,14 @@ export default function SpotlightTour({ tour, open, onClose, auto = false }: { t
         className="absolute rounded-2xl p-5 shadow-2xl"
         style={{ width, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', transition: move,
           ...(place ? { top: place.top, left: place.left } : { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }) }}>
-        {place && place.side !== 'over' && (
+        {place && (place.side === 'below' || place.side === 'above') && (
           <span aria-hidden="true" className="absolute w-3.5 h-3.5 rotate-45"
             style={{ left: place.arrowX - 7, background: 'var(--surface)', border: '1px solid var(--border)', ...(place.side === 'below' ? { top: -8, borderRight: 'none', borderBottom: 'none' } : { bottom: -8, borderLeft: 'none', borderTop: 'none' }) }} />
+        )}
+        {/* Beside a tall part (the menu), the arrow points sideways at it. */}
+        {place && (place.side === 'right' || place.side === 'left') && (
+          <span aria-hidden="true" className="absolute w-3.5 h-3.5 rotate-45"
+            style={{ top: place.arrowY - 7, background: 'var(--surface)', border: '1px solid var(--border)', ...(place.side === 'right' ? { left: -8, borderRight: 'none', borderTop: 'none' } : { right: -8, borderLeft: 'none', borderBottom: 'none' }) }} />
         )}
         <div className="flex items-center justify-between gap-3">
           <span className="rounded-full px-2.5 py-0.5 text-[12.5px] font-bold tabular-nums" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text, var(--accent))' }}>{i + 1} of {steps.length}</span>

@@ -93,6 +93,7 @@ export default function TutorialsPage() {
         href={MVP_YOUTUBE_CHANNEL_URL}
         target="_blank"
         rel="noopener noreferrer"
+        data-tour="tut-subscribe"
         className="mb-8 flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border p-5 transition-opacity hover:opacity-95"
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
       >
@@ -156,6 +157,7 @@ export default function TutorialsPage() {
           up showing screens that no longer look like this. */}
       {TUTORIAL_VIDEOS_PAUSED && (
         <div
+          data-tour="tut-soon"
           className="rounded-2xl border p-6 sm:p-8 flex flex-col sm:flex-row gap-5 sm:items-center"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
         >
@@ -181,7 +183,7 @@ export default function TutorialsPage() {
 
       {/* Video grid */}
       {!TUTORIAL_VIDEOS_PAUSED && (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div data-tour="tut-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {TUTORIALS.map((t) => (
           <article
             key={t.id}

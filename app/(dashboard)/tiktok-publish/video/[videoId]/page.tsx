@@ -255,13 +255,13 @@ export default function TikTokDirectVideoPublishPage() {
           </div>
 
           {meta.videoUrl ? (
-            <div className="mb-4 rounded-xl overflow-hidden bg-[#000] aspect-[9/16] max-w-[240px] mx-auto">
+            <div data-tour="ttv-preview" className="mb-4 rounded-xl overflow-hidden bg-[#000] aspect-[9/16] max-w-[240px] mx-auto">
               {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
               <video src={meta.videoUrl} controls playsInline className="w-full h-full" />
             </div>
           ) : null}
 
-          <div className="mb-4">
+          <div data-tour="ttv-caption" className="mb-4">
             <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
               Caption (AI-generated, edit freely)
             </label>
@@ -275,7 +275,7 @@ export default function TikTokDirectVideoPublishPage() {
             <p className="text-[11px] text-[#86868b] mt-1">{caption.length} / 2200 · Niche hashtags + affiliate disclaimer included.</p>
           </div>
 
-          <div className="mb-4">
+          <div data-tour="ttv-privacy" className="mb-4">
             <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
               Who can view this video <span className="text-[#ff3b30]">*</span>
             </label>
@@ -300,7 +300,7 @@ export default function TikTokDirectVideoPublishPage() {
             )}
           </div>
 
-          <div className="mb-4">
+          <div data-tour="ttv-allow" className="mb-4">
             <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-2">
               Allow viewers to
             </p>
@@ -311,7 +311,7 @@ export default function TikTokDirectVideoPublishPage() {
             </div>
           </div>
 
-          <div className="mb-4 rounded-lg border border-gray-200 dark:border-white/10 p-3">
+          <div data-tour="ttv-commercial" className="mb-4 rounded-lg border border-gray-200 dark:border-white/10 p-3">
             <Toggle icon={<Lock size={14} />} label="This post is commercial content" value={isCommercial} onChange={setIsCommercial} />
             {isCommercial && (
               <div className="mt-3 pl-6 flex flex-col gap-2 border-l border-gray-200 dark:border-white/10">
@@ -376,6 +376,7 @@ export default function TikTokDirectVideoPublishPage() {
           )}
 
           <button
+            data-tour="ttv-post"
             onClick={() => void submit()}
             disabled={!canPost}
             title={commercialNeedsChoice

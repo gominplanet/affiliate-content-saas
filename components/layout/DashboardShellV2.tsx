@@ -86,7 +86,7 @@ import AnnouncementModal from '@/components/dashboard/AnnouncementModal'
 import MvpNews from '@/components/dashboard/MvpNews'
 import ReconnectCheckup from '@/components/dashboard/ReconnectCheckup'
 import YouTubeReturnNotice from '@/components/layout/YouTubeReturnNotice'
-import TourHost from '@/components/tour/TourHost'
+import TourHost, { AppTourButton } from '@/components/tour/TourHost'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
 
 // Wrapper to handle context safely
@@ -1126,6 +1126,9 @@ export default function DashboardShellV2({
     <ShellNavContext.Provider value={jobGroups}>
     <ShellSectionsContext.Provider value={navSections}>
     <ShellActiveContext.Provider value={activeNav}>
+    {/* TOURS (components/tour/TourHost; Seb, 2026-12-04): the tour of MVP from
+        the menu, and each page's own tour, never on a locked preview. */}
+    <TourHost off={!!amazonLocked || !!proLocked}>
     <div
       data-look={teal ? 'teal' : undefined}
       style={{
@@ -1241,7 +1244,7 @@ export default function DashboardShellV2({
 
         {/* Nav groups */}
         {/* A thin scrollbar: the wide one took a label's last letters. */}
-        <nav className="flex-1 px-2 flex flex-col gap-3 overflow-y-auto pb-3 [scrollbar-width:thin]">
+        <nav data-tour="app-menu" className="flex-1 px-2 flex flex-col gap-3 overflow-y-auto pb-3 [scrollbar-width:thin]">
           {/* THE MAIN AREAS ONLY (section_nav): one row each, its tools inside. */}
           {sectionNav && (
             <div className="flex flex-col gap-0.5">
@@ -1422,8 +1425,10 @@ export default function DashboardShellV2({
         </nav>
 
 
+        {/* The tour of MVP, any time (components/tour/TourHost). */}
+        <AppTourButton collapsed={railCollapsed} />
         {/* User pill */}
-        <div className="border-t p-3" style={{ borderColor: 'var(--border)' }}>
+        <div data-tour="app-account" className="border-t p-3" style={{ borderColor: 'var(--border)' }}>
           <div
             className={`flex items-center gap-2 px-2 py-1.5 rounded-lg group ${railCollapsed ? 'justify-center' : ''}`}
             style={{ backgroundColor: 'transparent' }}
@@ -1473,6 +1478,7 @@ export default function DashboardShellV2({
               a walled-off /setup — a confusing dead-end. Hide it for Amazon. */}
           <button
             onClick={() => setMobileOpen(true)}
+            data-tour="app-menu-phone"
             className="md:hidden p-2 -ml-1 rounded-lg flex-shrink-0"
             style={{ color: 'var(--text)' }}
             aria-label="Open the menu"
@@ -1484,15 +1490,15 @@ export default function DashboardShellV2({
               visible, and the search box slid over it and took every click:
               a Pro member's blog switcher "stopped working". The chip keeps its
               width; the search box is what gives way. */}
-          {!amazonView && <div className="hidden sm:block flex-shrink-0"><SiteSwitcherChip currentHostname={wpHostname} /></div>}
+          {!amazonView && <div data-tour="app-site" className="hidden sm:block flex-shrink-0"><SiteSwitcherChip currentHostname={wpHostname} /></div>}
 
           {/* Search MVP — jump to any page or section (Geniuslink, upload
               brand logo, AdSense…). ⌘K focuses it from anywhere. */}
           {/* The new look asks the question the menu answers: a wide box that
               says "What do you want to do?". */}
-          <div className={cn('min-w-0 flex-1', teal ? 'md:max-w-xl' : 'md:flex-initial md:basis-72 md:min-w-[11rem]')}><TopbarSearch isAdmin={isAdmin} wide={teal} /></div>
+          <div data-tour="app-search" className={cn('min-w-0 flex-1', teal ? 'md:max-w-xl' : 'md:flex-initial md:basis-72 md:min-w-[11rem]')}><TopbarSearch isAdmin={isAdmin} wide={teal} /></div>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          <div data-tour="app-alerts" className="ml-auto flex items-center gap-2 sm:gap-3 flex-shrink-0">
             {/* Week recap: flashes until this week's recap is opened. */}
             <RecapTopbarButton />
             {/* Get / Update SCOUT — a load-unpacked extension never auto-
@@ -1656,8 +1662,6 @@ export default function DashboardShellV2({
           <ReconnectCheckup />
           {/* What Google answered after a YouTube trip (lib/youtube-upload-grant). */}
           <YouTubeReturnNotice />
-          {/* TOURS ON EVERY PAGE (components/tour/TourHost; Seb, 2026-12-04): never on a locked preview. */}
-          <TourHost off={!!amazonLocked || !!proLocked}>
           <div className="max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-12">
             {!amazonLocked && sectionNav && activeSection && !activeSection.direct && activeSection.rows.length > 0 && (
               <SectionStrip section={activeSection} rows={activeSection.rows} onHub={pathname === activeSection.href} itemActive={itemActive} />
@@ -1678,10 +1682,10 @@ export default function DashboardShellV2({
               )
               : children}
           </div>
-          </TourHost>
         </main>
       </div>
     </div>
+    </TourHost>
     </ShellActiveContext.Provider>
     </ShellSectionsContext.Provider>
     </ShellNavContext.Provider>

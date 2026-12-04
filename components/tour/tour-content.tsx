@@ -80,7 +80,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
 
       {/* ── Sticky TOC ───────────────────────────────────────────────── */}
       <aside className="hidden lg:block">
-        <nav className="sticky top-24">
+        <nav data-tour="pt-toc" className="sticky top-24">
           <p className="text-[10px] font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-soft)' }}>
             In this tour
           </p>
@@ -105,6 +105,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
 
         {/* Opening — the philosophy */}
         <section
+          data-tour="pt-promise"
           className="rounded-2xl border p-6"
           style={{
             backgroundColor: 'var(--surface)',
@@ -716,6 +717,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
 
         {/* ── Closing CTA — differs by audience ────────────────────── */}
         <section
+          data-tour="pt-why"
           className="rounded-2xl border p-7 sm:p-8"
           style={{
             background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.10), rgba(168, 85, 247, 0.06))',

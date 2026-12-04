@@ -61,19 +61,29 @@ export function resolveSteps(steps: TourStep[], has: (name: string) => boolean):
 }
 
 export interface Box { top: number; left: number; width: number; height: number }
-export interface CardPlace { top: number; left: number; side: 'below' | 'above' | 'over'; arrowX: number }
+export interface CardPlace { top: number; left: number; side: 'below' | 'above' | 'right' | 'left' | 'over'; arrowX: number; /** Where the arrow sits on a card beside the part. */ arrowY: number }
 
 /** Where the card goes for a lit box: below it when there is room, else
- *  above, else over the bottom of the screen; never off the side; the arrow
- *  under the middle of the box. Pure. */
+ *  above, else beside it (right, then left: a tall menu), else over the
+ *  bottom of the screen; never off the screen; the arrow at the middle of
+ *  the box. Pure. */
 export function placeCard(box: Box, card: { width: number; height: number }, view: { width: number; height: number }, gap = 14, edge = 12): CardPlace {
   const left = Math.min(Math.max(edge, box.left + box.width / 2 - card.width / 2), Math.max(edge, view.width - card.width - edge))
   const arrowX = Math.min(Math.max(22, box.left + box.width / 2 - left), card.width - 22)
   const below = box.top + box.height + gap
-  if (below + card.height <= view.height - edge) return { top: below, left, side: 'below', arrowX }
+  if (below + card.height <= view.height - edge) return { top: below, left, side: 'below', arrowX, arrowY: 0 }
   const above = box.top - gap - card.height
-  if (above >= edge) return { top: above, left, side: 'above', arrowX }
-  return { top: Math.max(edge, view.height - card.height - edge), left, side: 'over', arrowX }
+  if (above >= edge) return { top: above, left, side: 'above', arrowX, arrowY: 0 }
+  // Beside it, level with the middle of the part that shows on screen.
+  const shownTop = Math.max(box.top, 0), shownBottom = Math.min(box.top + box.height, view.height)
+  const mid = (shownTop + shownBottom) / 2
+  const top = Math.min(Math.max(edge, mid - card.height / 2), Math.max(edge, view.height - card.height - edge))
+  const arrowY = Math.min(Math.max(22, mid - top), card.height - 22)
+  const right = box.left + box.width + gap
+  if (right + card.width <= view.width - edge) return { top, left: right, side: 'right', arrowX: 0, arrowY }
+  const leftSide = box.left - gap - card.width
+  if (leftSide >= edge) return { top, left: leftSide, side: 'left', arrowX: 0, arrowY }
+  return { top: Math.max(edge, view.height - card.height - edge), left, side: 'over', arrowX, arrowY: 0 }
 }
 
 // ── TRYBE's home, for a new member ───────────────────────────────────────

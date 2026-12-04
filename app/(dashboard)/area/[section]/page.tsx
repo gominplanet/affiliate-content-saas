@@ -68,12 +68,12 @@ export default function SectionPage() {
           Nothing here is open on your plan yet.
         </p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div data-tour="area-tools" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {area.items.map((f) => {
             const line = featureLine(f.href)
             const on = pinned(f)
             return (
-              <div key={f.href + f.label} className="relative rounded-[18px] border overflow-hidden transition-shadow hover:shadow-md" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+              <div key={f.href + f.label} data-tour={f.locked ? undefined : 'area-card'} className="relative rounded-[18px] border overflow-hidden transition-shadow hover:shadow-md" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <Link href={f.href} className="flex items-start gap-3 px-4 py-4 pr-12 h-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--accent)]">
                   <span className="shrink-0 w-10 h-10 rounded-xl inline-flex items-center justify-center" style={{ background: area.tint, color: area.color }} aria-hidden="true">{f.icon}</span>
                   <span className="min-w-0 flex-1">

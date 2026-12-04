@@ -381,12 +381,12 @@ export default function TikTokPublishPage() {
 
           {/* ── Video preview ─────────────────────────────────────────── */}
           {meta.videoUrl ? (
-            <div className="mb-4 rounded-xl overflow-hidden bg-[#000] aspect-[9/16] max-w-[240px] mx-auto">
+            <div data-tour="ttp-preview" className="mb-4 rounded-xl overflow-hidden bg-[#000] aspect-[9/16] max-w-[240px] mx-auto">
               {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
               <video src={meta.videoUrl} controls playsInline className="w-full h-full" />
             </div>
           ) : (
-            <div className="mb-4 rounded-xl border border-dashed border-[#d2d2d7] dark:border-white/15 bg-[#f5f5f7]/60 dark:bg-white/[0.03] p-4">
+            <div data-tour="ttp-add-video" className="mb-4 rounded-xl border border-dashed border-[#d2d2d7] dark:border-white/15 bg-[#f5f5f7]/60 dark:bg-white/[0.03] p-4">
               <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">Add a vertical video to post</p>
               <p className="text-xs text-[#86868b] mb-3">
                 TikTok needs a 9:16 video. Add one here. It&apos;s shared with Instagram, so you only do this once.
@@ -473,7 +473,7 @@ export default function TikTokPublishPage() {
           )}
 
           {/* ── Caption (editable, prefilled) ─────────────────────────── */}
-          <div className="mb-4">
+          <div data-tour="ttp-caption" className="mb-4">
             <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
               Caption
             </label>
@@ -488,7 +488,7 @@ export default function TikTokPublishPage() {
           </div>
 
           {/* ── Privacy dropdown — NO default — TikTok hard rule ─────── */}
-          <div className="mb-4">
+          <div data-tour="ttp-privacy" className="mb-4">
             <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
               Who can view this video <span className="text-[#ff3b30]">*</span>
             </label>
@@ -514,7 +514,7 @@ export default function TikTokPublishPage() {
           </div>
 
           {/* ── Interaction toggles ──────────────────────────────────── */}
-          <div className="mb-4">
+          <div data-tour="ttp-allow" className="mb-4">
             <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-2">
               Allow viewers to
             </p>
@@ -547,7 +547,7 @@ export default function TikTokPublishPage() {
           </div>
 
           {/* ── Commercial content disclosure ────────────────────────── */}
-          <div className="mb-4 rounded-lg border border-gray-200 dark:border-white/10 p-3">
+          <div data-tour="ttp-commercial" className="mb-4 rounded-lg border border-gray-200 dark:border-white/10 p-3">
             <Toggle
               icon={<Lock size={14} />}
               label="This post is commercial content"
@@ -665,6 +665,7 @@ export default function TikTokPublishPage() {
 
           {/* ── Post button ──────────────────────────────────────────── */}
           <button
+            data-tour="ttp-post"
             onClick={() => void submit()}
             disabled={!canPost}
             title={commercialNeedsChoice

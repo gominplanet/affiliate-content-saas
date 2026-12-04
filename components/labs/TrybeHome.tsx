@@ -338,7 +338,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── THE MARKET, IN NUMBERS ────────────────────────────────────────── */}
       {d && (
-        <Section title="TRYBE this week, in numbers" aside={view === 'today' ? <button type="button" onClick={() => go('changes')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Every change, in What changed</button> : 'Last 7 days next to the 7 before. The line is 30 days.'}>
+        <Section id="trybe-numbers" title="TRYBE this week, in numbers" aside={view === 'today' ? <button type="button" onClick={() => go('changes')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Every change, in What changed</button> : 'Last 7 days next to the 7 before. The line is 30 days.'}>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Pulse label="New brands" k="new" d={d} good="up" />
             <Pulse label="Left TRYBE" k="left" d={d} good="down" />
@@ -352,7 +352,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── POURING MONEY INTO META ───────────────────────────────────────── */}
       {market && d && (
-        <Section title="Pouring money into Meta ads" aside="Most new Meta ads in the last 14 days, counted in Meta’s Ad Library">
+        <Section id="trybe-meta-ads" title="Pouring money into Meta ads" aside="Most new Meta ads in the last 14 days, counted in Meta’s Ad Library">
           {d.movers.length ? (
             <div className="rounded-2xl overflow-hidden" style={ui.card}>
               {d.movers.map((m, i) => {
@@ -385,7 +385,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── PAY ───────────────────────────────────────────────────────────── */}
       {market && d && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div data-tour="chg-pay" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Section title="Pay raised" aside="Last 14 days">
             <MoveList rows={d.pays.filter((p) => p.dir === 'up').slice(0, 8)} empty="No pay raises in the last 14 days." icon="up" />
           </Section>
@@ -397,7 +397,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── TIERS AND TOP 100 ─────────────────────────────────────────────── */}
       {market && d && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div data-tour="chg-tiers" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Section title="Climbed a payout tier" aside="What TRYBE shows it has paid creators">
             {d.tiers.length ? (
               <div className="rounded-2xl overflow-hidden" style={ui.card}>
@@ -445,7 +445,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── WHAT TRYBE BRANDS PAY ─────────────────────────────────────────── */}
       {market && d?.payIndex && d.payIndex.rows.length > 0 && (
-        <Section title="What TRYBE brands pay" aside={`From the pay of ${d.payIndex.read.toLocaleString()} of ${d.payIndex.brands.toLocaleString()} listed brands MVP could read`}>
+        <Section id="trybe-pay-index" title="What TRYBE brands pay" aside={`From the pay of ${d.payIndex.read.toLocaleString()} of ${d.payIndex.brands.toLocaleString()} listed brands MVP could read`}>
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">
             <div className="rounded-2xl overflow-x-auto" style={ui.card}>
               <table className="w-full text-[13px]" style={{ fontVariantNumeric: 'tabular-nums' }}>

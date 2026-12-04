@@ -32,7 +32,11 @@ check('below the lit part when there is room, its arrow under the middle', below
 const above = placeCard({ top: 600, left: 200, width: 400, height: 150 }, card, view)
 check('above when below does not fit', above.side === 'above' && above.top === 600 - 14 - 220, above)
 const tall = placeCard({ top: 40, left: 0, width: 1280, height: 720 }, card, view)
-check('over the bottom of the screen when neither fits', tall.side === 'over' && tall.top === 800 - 220 - 12, tall)
+check('over the bottom of the screen when nothing fits', tall.side === 'over' && tall.top === 800 - 220 - 12, tall)
+const menu = placeCard({ top: 60, left: 0, width: 260, height: 900 }, card, view)
+check('beside a tall menu, level with the middle of what shows, its arrow pointing at it', menu.side === 'right' && menu.left === 274 && menu.top === Math.round((60 + 800) / 2 - 110) && menu.arrowY === 110, menu)
+const rightMenu = placeCard({ top: 0, left: 1000, width: 280, height: 800 }, card, view)
+check('on its left when the tall part is on the right', rightMenu.side === 'left' && rightMenu.left === 1000 - 14 - 360, rightMenu)
 const edge = placeCard({ top: 100, left: 1200, width: 60, height: 40 }, card, view)
 check('never off the side, the arrow still pointing at the lit part', edge.left === 1280 - 360 - 12 && edge.arrowX === 322, edge)
 const phone = placeCard({ top: 100, left: 10, width: 80, height: 40 }, { width: 351, height: 240 }, { width: 375, height: 700 })
@@ -59,13 +63,22 @@ const H = read('components/labs/TrybeHome.tsx'), N = read('components/labs/Trybe
 const HOST = read('components/tour/TourHost.tsx'), HERO = read('components/layout/PageHero.tsx'), SHELL = read('components/layout/DashboardShellV2.tsx')
 check('Home marks the week line, the tiles and Do this next', ['your-week', 'home-tiles', 'do-next'].every((n) => H.includes(`data-tour="${n}"`)))
 check('each job in the menu is marked by its id', N.includes('data-tour={`nav-${g.id}`}'))
-check('the shell hosts the tours, never on a locked preview', /<TourHost off=\{!!amazonLocked \|\| !!proLocked\}>/.test(SHELL))
+check('the shell hosts the tours around the whole frame (menu included), never a page tour on a locked preview', /<ShellActiveContext\.Provider value=\{activeNav\}>[\s\S]{0,260}<TourHost off=\{!!amazonLocked \|\| !!proLocked\}>/.test(SHELL) && /<\/TourHost>\n    <\/ShellActiveContext\.Provider>/.test(SHELL))
 check('a page is its address; TRYBE names each tab, never on its preview', /placeOfPath\(pathname\)/.test(HOST) && /useTourPlace\(v2 && !preview \? `trybe:\$\{tab\}` : null\)/.test(O))
-check('by itself once per tour, for an account made in the last 14 days, unless tours were turned off', /tourSeen\(tour\.id\) \|\| toursOff\(\)/.test(HOST) && /isNewAccount\(data\.user\?\.created_at\)/.test(HOST) && /setAuto\(true\); setOpen\(true\)/.test(HOST))
+check('by itself once per tour, for an account made in the last 14 days, unless tours were turned off', /asked\.current\.has\(first\.id\) \|\| toursOff\(\)/.test(HOST) && /isNewAccount\(data\.user\?\.created_at\)/.test(HOST) && /setAuto\(true\); setOpen\(first === app \? 'app' : 'page'\)/.test(HOST))
 check('Take the tour in every page header that has a tour, and in TRYBE’s own header', /const guide = hasTour \? <div className="flex items-center gap-2"><TourButton \/>\{ownGuide\}<\/div> : ownGuide/.test(HERO) && /<TourButton \/>/.test(O) && /data-tour="tour-again"/.test(HOST))
 check('a tour that opened by itself offers to stop that', /\{auto && <button[^>]*onClick=\{\(\) => \{ turnToursOff\(\); close\('skip'\) \}\}/.test(T) && /Stop opening tours by themselves/.test(T))
 check('a target is a data-tour name or a CSS selector, and a bad selector finds nothing', tourSelector('do-next') === '[data-tour="do-next"]' && tourSelector('section[aria-label="Needs attention"]') === 'section[aria-label="Needs attention"]' && /try \{ return document\.querySelector<HTMLElement>\(tourSelector\(name\)\) \} catch \{ return null \}/.test(T))
 check('a page’s place is its address, without a trailing slash or query', placeOfPath('/clip-factory/') === 'page:/clip-factory' && placeOfPath('/amazon/research?x=1') === 'page:/amazon/research' && placeOfPath('') === 'page:/')
+check('a page whose address carries an id or a section has one tour for all of them', placeOfPath('/area/find-products') === 'page:/area/[section]' && placeOfPath('/tiktok-publish/abc-123') === 'page:/tiktok-publish/[blogPostId]' && placeOfPath('/tiktok-publish/video/xyz') === 'page:/tiktok-publish/video/[videoId]')
+// ── the tour of MVP itself ──
+check('the tour of MVP walks the frame: the menu (or its phone button), search, the blog, alerts, the account, page tours, and how to see it again', TOURS.app?.id === 'app-v1' && JSON.stringify(TOURS.app.steps.map((x) => x.target?.[0] ?? null)) === JSON.stringify([null, 'app-menu', 'app-search', 'app-site', 'app-alerts', 'app-account', 'tour-again', 'app-tour-start']) && TOURS.app.steps[1].target?.[1] === 'app-menu-phone')
+check('Tour of MVP sits in the menu above the account, and the frame carries its markers', /<AppTourButton collapsed=\{railCollapsed\} \/>\n        \{\/\* User pill \*\/\}\n        <div data-tour="app-account"/.test(SHELL) && ['app-menu', 'app-search', 'app-site', 'app-alerts', 'app-menu-phone'].every((n) => SHELL.includes(`data-tour="${n}"`)) && /data-tour="app-tour-start" onClick=\{c\.startApp\}/.test(HOST))
+// ── easy to find (Seb: "make the tour button bigger and visible so people that are lost know where to get info") ──
+check('Take the tour is a big filled button that pulses until that page’s tour is taken (still for less motion)', /rounded-xl px-4 py-2\.5 text-\[14px\] font-bold shadow-md/.test(HOST) && /\{!c\.seen\.page && <span aria-hidden="true" className="absolute inset-0 rounded-xl motion-safe:animate-ping"/.test(HOST) && />Take the tour<\/span>/.test(HOST))
+check('Lost? Take the tour floats in the corner of every page: this page’s tour, else the tour of MVP; one button at a time', /<FloatingTourButton \/>/.test(HOST) && /if \(!c \|\| c\.showing \|\| \(c\.tour && c\.headerInView\) \|\| \(!c\.tour && !c\.app\)\) return null/.test(HOST) && /onClick=\{page \? c\.start : c\.startApp\}/.test(HOST) && /Lost\? \{page \? 'Take the tour' : 'Tour of MVP'\}/.test(HOST) && /className="fixed z-30 right-4 bottom-20 sm:right-6 sm:bottom-6/.test(HOST))
+check('the header tells the host when its button is on screen', /new IntersectionObserver\(\(\[e\]\) => report\(e\.isIntersecting\)/.test(HOST))
+check('by itself the tour of MVP comes first, then each page’s', /const first = app && !tourSeen\(app\.id\) \? app : tour && !tourSeen\(tour\.id\) \? tour : null/.test(HOST))
 
 // ── every tour, checked ──
 // The markers in the code: data-tour="name" anywhere in the app, plus the menu's nav-<job>.
@@ -89,7 +102,7 @@ const built = (t: string) => PREFIXES.some((p) => t.startsWith(p) && t.length > 
 const ids = new Set<string>()
 const PLAN_WRONG = /\b(Amazon|Creator|Studio) plan\b/i
 for (const [key, tour] of Object.entries(TOURS)) {
-  check(`${key}: named as a page or a TRYBE tab`, /^(page:\/[a-z0-9/-]*|trybe:[a-z0-9]+)$/.test(key), key)
+  check(`${key}: named as a page, a TRYBE tab, or the tour of MVP`, key === 'app' || /^(page:\/[a-z0-9/\[\]A-Za-z-]*|trybe:[a-z0-9]+)$/.test(key), key)
   check(`${key}: its own id`, /^[a-z0-9-]+-v\d+$/.test(tour.id) && !ids.has(tour.id), tour.id)
   ids.add(tour.id)
   check(`${key}: 2 to 10 steps`, tour.steps.length >= 2 && tour.steps.length <= 10, tour.steps.length)

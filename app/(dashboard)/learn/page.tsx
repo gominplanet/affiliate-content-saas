@@ -190,7 +190,7 @@ export default function LearnPage() {
 
 
       <div className="max-w-3xl mb-4">
-        <div className="card p-4 flex items-start gap-3" style={{ background: 'linear-gradient(180deg, rgba(88,86,214,0.05) 0%, transparent 100%)', borderColor: 'rgba(88,86,214,0.25)' }}>
+        <div data-tour="lrn-gaps" className="card p-4 flex items-start gap-3" style={{ background: 'linear-gradient(180deg, rgba(88,86,214,0.05) 0%, transparent 100%)', borderColor: 'rgba(88,86,214,0.25)' }}>
           <div className="w-8 h-8 rounded-full bg-[#5856d6]/15 flex items-center justify-center flex-shrink-0">
             <Sparkles size={16} className="text-[#5856d6]" />
           </div>
@@ -223,7 +223,7 @@ export default function LearnPage() {
           once the learner has read at least one transcript. */}
       {learned && (
         <div className="max-w-3xl mb-4">
-          <div className="card p-5" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.06), rgba(52,199,89,0.05))', borderColor: 'rgb(var(--brand-rgb) / 0.25)' }}>
+          <div data-tour="lrn-learned" className="card p-5" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.06), rgba(52,199,89,0.05))', borderColor: 'rgb(var(--brand-rgb) / 0.25)' }}>
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-[#7C3AED]/15 flex items-center justify-center flex-shrink-0">
                 <Sparkles size={16} className="text-[#7C3AED]" />
@@ -313,7 +313,7 @@ export default function LearnPage() {
           creator's videos now instead of waiting for them to publish. */}
       {!learned && (
         <div className="max-w-3xl mb-4">
-          <div className="card p-4 flex items-start gap-3" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.06), rgba(52,199,89,0.05))', borderColor: 'rgb(var(--brand-rgb) / 0.25)' }}>
+          <div data-tour="lrn-scan" className="card p-4 flex items-start gap-3" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.06), rgba(52,199,89,0.05))', borderColor: 'rgb(var(--brand-rgb) / 0.25)' }}>
             <div className="w-8 h-8 rounded-full bg-[#7C3AED]/15 flex items-center justify-center flex-shrink-0">
               <Sparkles size={16} className="text-[#7C3AED]" />
             </div>
@@ -344,7 +344,7 @@ export default function LearnPage() {
       <div className="max-w-3xl space-y-6 pb-28">
 
         {/* Foundational free-text */}
-        <div className="card p-5 space-y-5">
+        <div data-tour="lrn-basics" className="card p-5 space-y-5">
           {TEXT_FIELDS.map(f => (
             <div key={f.key}>
               <label className="block text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">{f.label}</label>
@@ -361,7 +361,7 @@ export default function LearnPage() {
         </div>
 
         {/* Voice calibration */}
-        <div className="card p-5">
+        <div data-tour="lrn-calibrate" className="card p-5">
           <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">Voice calibration</h2>
           <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mb-4">
             The agents avoid everything you call fake / weak / cringe and lean into what you call intelligent / trustworthy.
@@ -383,7 +383,7 @@ export default function LearnPage() {
         </div>
 
         {/* Communicative style — either/or */}
-        <div className="card p-5">
+        <div data-tour="lrn-style" className="card p-5">
           <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">Your communicative style</h2>
           <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mb-4">Pick a side, or leave neutral. Tap a selected side again to clear it.</p>
           <div className="space-y-2.5">
@@ -428,7 +428,7 @@ export default function LearnPage() {
       </div>
 
       {/* Sticky save bar */}
-      <div className="fixed bottom-0 left-0 right-0 sm:left-64 border-t border-gray-200 dark:border-white/10 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur px-6 py-3 flex items-center justify-end gap-3">
+      <div data-tour="lrn-save" className="fixed bottom-0 left-0 right-0 sm:left-64 border-t border-gray-200 dark:border-white/10 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur px-6 py-3 flex items-center justify-end gap-3">
         {saved && <span className="text-xs text-[#1f8a3a] flex items-center gap-1"><Check size={12} /> Saved</span>}
         <button
           onClick={save}
