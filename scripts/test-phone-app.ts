@@ -17,7 +17,7 @@ check('TRYBE adds no second side padding on a phone', O.includes('<div className
 check('brand cards put Message and Pass on their own line on a phone', /className=\{`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3\.5/.test(O) && O.includes('<span className="flex gap-2 basis-full sm:basis-auto justify-end shrink-0 self-start">'))
 
 const I = read('components/labs/TrybeInbox.tsx')
-check('a chat opened on a phone is brought into view, only on a phone, moving the page alone', /if \(window\.matchMedia\('\(max-width: 767px\)'\)\.matches\) requestAnimationFrame\(\(\) => \{\s*const pane = paneRef\.current\s*if \(pane\) window\.scrollTo\(/.test(I) && /<div ref=\{paneRef\} className="flex flex-col min-w-0">/.test(I))
+check('a chat opened on a phone is brought into view, only on a phone, moving the page alone', /if \(window\.matchMedia\('\(max-width: 767px\)'\)\.matches\) requestAnimationFrame\(\(\) => \{\s*const pane = paneRef\.current\s*if \(pane\) window\.scrollTo\(/.test(I) && /<div ref=\{paneRef\} (data-tour="ibx-chat" )?className="flex flex-col min-w-0">/.test(I))
 check('the chat list is shorter on a phone', /max-h-\[22rem\] md:max-h-\[36rem\]/.test(I))
 
 const G = read('app/globals.css')

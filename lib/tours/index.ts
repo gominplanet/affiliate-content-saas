@@ -12,6 +12,7 @@ import { TOURS as MVP_VIDEO } from '@/lib/tours/mvp-video'
 import { TOURS as MVP_CONTENT } from '@/lib/tours/mvp-content'
 import { TOURS as MVP_PRODUCTS } from '@/lib/tours/mvp-products'
 import { TOURS as MVP_BRANDS } from '@/lib/tours/mvp-brands'
+import { TOURS as MVP_SOCIAL } from '@/lib/tours/mvp-social'
 
 export const TOURS: Record<string, Tour> = {
   'trybe:home': TRYBE_HOME_TOUR,
@@ -21,4 +22,5 @@ export const TOURS: Record<string, Tour> = {
   ...MVP_CONTENT,
   ...MVP_PRODUCTS,
   ...MVP_BRANDS,
+  ...MVP_SOCIAL,
 }
