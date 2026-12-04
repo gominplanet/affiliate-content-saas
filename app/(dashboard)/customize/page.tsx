@@ -540,7 +540,7 @@ export default function CustomizePage() {
         title="Blog design"
         subtitle={<>Edit the bits of your site that Brand Profile does not cover: featured posts, Pick of the Day, the reviewer box, footer links and tracking.<span className="block mt-1 text-[12px]">Formerly Customize Blog.</span></>}
         actions={
-          <div className="flex items-center gap-2">
+          <div data-tour="cz-save" className="flex items-center gap-2">
             <button onClick={purgeCache} disabled={purging || saving} className="btn-secondary flex items-center gap-2"
               title="Clear cache so your latest changes appear immediately">
               {purging ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
@@ -570,7 +570,7 @@ export default function CustomizePage() {
         {/* Connection only — the master "leave my design alone" switch. Pinned to
             the very top in an accent card so a creator who only wants MVP's
             posting/connection (not the blog restyle) can't miss it. */}
-        <div className="rounded-2xl border-2 p-5" style={{ borderColor: 'var(--accent)', background: 'linear-gradient(160deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02))' }}>
+        <div data-tour="cz-connection-only" className="rounded-2xl border-2 p-5" style={{ borderColor: 'var(--accent)', background: 'linear-gradient(160deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02))' }}>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1">
@@ -631,7 +631,7 @@ export default function CustomizePage() {
           title="Reviewer Trust Block"
           description={`Shown at the top of every blog post, right under the headline. Tells Google + AI Overviews who's actually behind the review (E-E-A-T signal, big ranking lift), and tells readers "this is a real human" so they don't bounce. Defaults pull from your Brand Profile; override here per blog if you want.`}
         >
-          <div className="flex flex-col gap-4">
+          <div data-tour="cz-trust" className="flex flex-col gap-4">
             <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-2)]">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">Show on every post</p>
@@ -1020,7 +1020,7 @@ export default function CustomizePage() {
           title="Pick of the Day"
           description="A featured post that rotates automatically every 24 hours. Shows in the sidebar, the homepage, or both. Picked randomly from all published posts: same pick all day for every visitor, different pick each day."
         >
-          <div className="flex flex-col gap-4">
+          <div data-tour="cz-pick" className="flex flex-col gap-4">
             <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-2)]">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">Enable Pick of the Day</p>
@@ -1143,7 +1143,7 @@ export default function CustomizePage() {
           title="Featured posts (Editor's Picks)"
           description="Hand-pick what leads your homepage. Slot 1 is the big Editor's Pick hero; slots 2 to 5 fill the Editor's Picks row. Anything left on Automatic shows your newest post. Pin your best reviews so a fresh batch of posts can never bump them off the top."
         >
-          <div className="flex flex-col gap-3">
+          <div data-tour="cz-featured" className="flex flex-col gap-3">
             {data.featuredPosts.map((url, i) => (
               <div key={i}>
                 <label className="block text-xs font-medium text-[var(--text-2)] mb-1.5">
@@ -1259,7 +1259,7 @@ export default function CustomizePage() {
           title="Analytics & Tracking"
           description="See your blog traffic in Google Analytics. Most people only need the simple GA4 path below. Paste one ID and you're done. No code to copy anywhere."
         >
-          <div className="flex flex-col gap-6">
+          <div data-tour="cz-analytics" className="flex flex-col gap-6">
 
             {/* ── Easy path: GA4 Measurement ID (injects gtag.js directly) ── */}
             <div className="flex flex-col gap-2">

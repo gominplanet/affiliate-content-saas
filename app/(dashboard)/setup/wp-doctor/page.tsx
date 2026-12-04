@@ -269,7 +269,7 @@ export default function WpDoctorPage() {
               draw it. The last one is the common answer on a site converted
               from another purpose, and it is the one that sends people hunting
               through security plugins for a fault that is not there. */}
-          <div className="card p-5 mb-6">
+          <div data-tour="wpd-pictures" className="card p-5 mb-6">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div>
                 <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Pictures</h3>
@@ -373,7 +373,7 @@ export default function WpDoctorPage() {
               user actually needs to do — block-severity fixes are
               surfaced first by the API. */}
           {data.fixes.length > 0 && (
-            <div className="flex flex-col gap-4">
+            <div data-tour="wpd-fixes" className="flex flex-col gap-4">
               <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Recommended fixes ({data.fixes.length})
               </h3>
@@ -503,7 +503,7 @@ function PostingKeyPanel({ siteId, onSaved }: { siteId: string | null; onSaved: 
   }
 
   return (
-    <div className="card p-4 mb-6 border border-[#7C3AED]/20 bg-[#7C3AED]/[0.03]">
+    <div data-tour="wpd-key" className="card p-4 mb-6 border border-[#7C3AED]/20 bg-[#7C3AED]/[0.03]">
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between gap-3 text-left"

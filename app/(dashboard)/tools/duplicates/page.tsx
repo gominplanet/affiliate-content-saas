@@ -113,7 +113,7 @@ export default function DuplicatesPage() {
         <DuplicateCategoriesCard />
 
         <h2 className="text-[15px] font-semibold mb-3" style={{ color: 'var(--text)' }}>Duplicate posts</h2>
-        <div className="flex items-center gap-3 mb-4 flex-wrap">
+        <div data-tour="dup-scan" className="flex items-center gap-3 mb-4 flex-wrap">
           <button onClick={runScan} disabled={scanning || anyMerging}
             className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white bg-[#7C3AED] hover:bg-[#6d28d9] disabled:opacity-60">
             {scanning ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
@@ -157,7 +157,7 @@ export default function DuplicatesPage() {
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div data-tour="dup-groups" className="space-y-4">
               {groups.map(g => {
                 const kid = keeperIdFor(g)
                 const busy = merging.has(g.key)
@@ -213,7 +213,7 @@ export default function DuplicatesPage() {
         )}
 
         {!ran && !scanning && (
-          <div className="card p-8 text-center" style={{ color: 'var(--text-faint)' }}>
+          <div data-tour="dup-start" className="card p-8 text-center" style={{ color: 'var(--text-faint)' }}>
             <Copy size={26} className="mx-auto mb-2 opacity-60" />
             Scan your published posts for duplicates (same product reviewed twice).
           </div>
@@ -267,7 +267,7 @@ function DuplicateCategoriesCard() {
   const totalDupes = groups.reduce((n, g) => n + g.remove.length, 0)
 
   return (
-    <div className="card p-5 mb-8">
+    <div data-tour="dup-categories" className="card p-5 mb-8">
       <h2 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Duplicate categories</h2>
       <p className="text-[13px] mb-4" style={{ color: 'var(--text-faint)' }}>
         Two categories with the same name (e.g. two &ldquo;Home &amp; Kitchen&rdquo;) split your posts and clutter your menus and footer. This keeps the one with the most posts, moves every post onto it, and deletes the empty duplicate. Your posts are never deleted.

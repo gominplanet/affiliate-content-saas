@@ -31,7 +31,7 @@ export const TOURS: Record<string, Tour> = {
     id: 'articles-v1',
     steps: [
       { title: 'Write a researched article', body: 'An informational article, not a product review. MVP researches your topic on the web and writes the sections you tick, from key facts to an FAQ.' },
-      { target: ['art-topic'], title: 'Start with a topic', body: 'Type the topic you want covered. Not sure? Suggest topics from my content offers ideas tied to your own reviews and niche.' },
+      { target: ['art-topic'], title: 'Start with a topic', body: 'Type the topic you want covered, or press Suggest topics from my content for ideas tied to your own reviews and niche.' },
       { target: ['art-sections'], title: 'Pick the sections', body: 'Tick what the article should include: history, key facts, stats with a table and chart, tips, myths, an FAQ and more.' },
       { target: ['art-voice'], title: 'Sound like you', body: 'With this on, the article uses your Voice Training so it reads in your voice. Turn it off to use a plain tone preset instead.' },
       { target: ['art-actions'], title: 'Preview or publish', body: 'Generate preview shows the article here first so you can check it. Generate and publish sends it straight to your blog.' },

@@ -3725,7 +3725,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <div className={card} style={cardStyle}>
           <div className="flex flex-wrap items-center gap-3 mb-2">
             <p className="text-[14px] font-semibold">Ready to send ({queue.length})</p>
-            <div className="ml-auto flex items-center gap-2">
+            <div data-tour="rts-actions" className="ml-auto flex items-center gap-2">
               {running && (scoutRun?.on ? (scoutRun.current ? null : scoutRun.nextAt) : waitUntil) ? <span className="text-[12px]" style={soft}>Next request in {Math.max(0, Math.ceil(((scoutRun?.on ? scoutRun.nextAt : waitUntil) as number - now) / 1000))}s</span> : null}
               {running
                 ? <button onClick={() => void stopRun()} className={btn} style={{ border: '1px solid var(--border)' }}><Square size={13} /> Stop</button>
@@ -3745,7 +3745,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 </>}
             </div>
           </div>
-          <p className="text-[12px] mb-3" style={soft}>
+          <p data-tour="rts-daily" className="text-[12px] mb-3" style={soft}>
             {dailyFind && (!saved?.core.trim() || savedKey === prefsKey([], []))
               ? <>The daily messages are on, but they wait for a saved core message and a saved niche or keyword. Save both in Find brands.</>
               : dailyFind
@@ -3780,7 +3780,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               ))}
             </div>
           )}
-          {!queue.length && <p className="text-[13px]" style={soft}>No messages ready yet. <button onClick={() => setTab('find')} className="font-semibold underline" style={{ color: PURPLE }}>Pick brands in Find brands</button> and press Write messages.</p>}
+          {!queue.length && <p data-tour="rts-empty" className="text-[13px]" style={soft}>No messages ready yet. <button onClick={() => setTab('find')} className="font-semibold underline" style={{ color: PURPLE }}>Pick brands in Find brands</button> and press Write messages.</p>}
           <div className="space-y-3">
             {queue.map(b => <QueueRow key={b.brand_id} b={b} stale={!!coreSavedAt && !!b.drafted_at && Date.parse(b.drafted_at) < Date.parse(coreSavedAt)} amazon={amz.brand(b.brand_id)} promotes={promotes(b)} busy={current === b.brand_id || scoutRun?.current?.id === b.brand_id} disabled={running} onSave={t => void saveDraft(b, t)} onRemove={() => void remove(b)} onRewrite={() => void rewrite([b])} rewriting={!!finding} scoutOpens={scoutOpens} onSendNow={t => void saveDraft(b, t).then(ok => { if (ok) void sendOne({ ...b, draft: t }) })} canSend={access === 'granted' && remaining > 0 && !finding} sendReason={finding ? `Busy: ${finding.stage}.` : sendBlocked} />)}
           </div>
@@ -3870,7 +3870,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           {/* WHO ANSWERED (Seb, 2026-10-07). Read from the TRYBE inbox: a brand
               whose conversation's last message is theirs has replied. A brand
               with no conversation has not answered on TRYBE yet. */}
-          <p className="text-[12px] mb-3" style={soft}>
+          <p data-tour="snt-replies" className="text-[12px] mb-3" style={soft}>
             {inbox ? `${repliedCount} of ${wentCount} sent replied. Replies are read from your TRYBE inbox.`
               : inboxError ? `Replies could not be read from TRYBE: ${inboxError}`
               : canInbox ? 'Reading replies from your TRYBE inbox...' : 'Allow SCOUT on TRYBE to see which brands replied.'}
@@ -3910,7 +3910,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             const notListed = requests.complete ? went.filter(r => !requests.flags[r.b.brand_id]).length : 0
             const needInbox = went.filter(r => { const f = requests.flags[r.b.brand_id]; return f && !f.pendingRequest && !inbox }).length
             return (
-              <div className="text-[12px] mb-3 space-y-1">
+              <div data-tour="snt-standing" className="text-[12px] mb-3 space-y-1">
                 <p>
                   On TRYBE: <b style={{ color: GREEN }}>{n('accepted')} accepted</b>, <b style={{ color: AMBER }}>{n('pending')} pending</b>, <b style={{ color: RED }}>{n('declined')} declined or expired</b>
                   {rate != null ? `. ${rate}% of the brands that answered said yes` : ''}.{' '}
@@ -3935,7 +3935,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             )
           })()}
           {(inbox || requests) && history.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-3">
+            <div data-tour="snt-filters" className="flex flex-wrap gap-1.5 mb-3">
               {([
                 ['all', `All (${history.length})`],
                 ...(inbox ? [['replied', `Replied (${repliedCount})`], ['waiting', `No reply yet (${sentRows.filter(r => r.reply !== 'replied' && WENT.includes(r.b.status)).length})`]] : []),
@@ -3953,7 +3953,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
             </div>
           )}
-          {!history.length && <p className="text-[13px]" style={soft}>Nothing sent yet.</p>}
+          {!history.length && <p data-tour="snt-empty" className="text-[13px]" style={soft}>Nothing sent yet.</p>}
           {(() => {
             const shown = sentRows.filter(r => sentShows(r, sentFilter, sentQuery))
             if (!history.length || shown.length) return null
@@ -3961,7 +3961,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           })()}
           <div className="space-y-2">
             {sentRows.filter(r => sentShows(r, sentFilter, sentQuery)).map(({ b, c, reply, lastMine, rq }) => (
-              <div key={b.brand_id} className="flex items-start gap-3 rounded-xl border p-3" style={{ borderColor: reply === 'replied' ? 'rgba(22,163,74,0.45)' : 'var(--border)' }}>
+              <div key={b.brand_id} data-tour="snt-row" className="flex items-start gap-3 rounded-xl border p-3" style={{ borderColor: reply === 'replied' ? 'rgba(22,163,74,0.45)' : 'var(--border)' }}>
                 <BrandMark name={b.name} website={b.website} size={36} />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
@@ -4046,7 +4046,7 @@ function QueueRow({ b, busy, disabled, onSave, onRemove, onRewrite, rewriting, o
   const researched = !!(b.site_summary || (b.site_products && b.site_products.length))
   const soft = { color: 'var(--text-soft)' }
   return (
-    <div className="rounded-xl border p-3.5" style={{ borderColor: busy ? PURPLE : 'var(--border)', background: 'var(--surface)' }}>
+    <div data-tour="rts-row" className="rounded-xl border p-3.5" style={{ borderColor: busy ? PURPLE : 'var(--border)', background: 'var(--surface)' }}>
       <div className="flex items-start gap-3">
         <BrandMark name={b.name} website={b.website} size={36} />
         <div className="flex-1 min-w-0">

@@ -63,7 +63,7 @@ export default function CleanLinksPage() {
       />
       <SeoHubTabs />
 
-      <div className="card p-5 mt-4">
+      <div data-tour="cl-scan" className="card p-5 mt-4">
         <div className="flex items-start gap-2.5 rounded-xl bg-[#34c759]/10 border border-[#34c759]/30 p-3 mb-4">
           <ShieldCheck size={16} className="text-[#34c759] flex-shrink-0 mt-0.5" />
           <p className="text-xs text-[#3a3a3c] dark:text-[#ebebf0] leading-relaxed">
@@ -85,7 +85,7 @@ export default function CleanLinksPage() {
           className="input-field h-9 px-3 text-sm w-full mb-4"
         />
 
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="cl-actions" className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => run(true)} loading={busy === 'preview'} disabled={!!busy}
             leftIcon={<Wand2 size={14} />}>
             Preview (dry run)
@@ -99,7 +99,7 @@ export default function CleanLinksPage() {
       </div>
 
       {result && (
-        <div className="card p-5 mt-4">
+        <div data-tour="cl-results" className="card p-5 mt-4">
           <div className="flex items-center gap-2 mb-3">
             {result.dryRun
               ? <Wand2 size={16} className="text-[#7C3AED]" />

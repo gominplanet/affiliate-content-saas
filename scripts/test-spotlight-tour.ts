@@ -78,6 +78,8 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 const CODE = [...walk('components'), ...walk('app')].map((p) => read(p)).join('\n')
 const MARKS = new Set([...CODE.matchAll(/data-tour="([a-z0-9-]+)"/g)].map((m) => m[1]))
+// A marker set only on some rows (data-tour={current ? 'lo-step-now' : undefined}).
+for (const m of CODE.matchAll(/data-tour=\{([^}]*)\}/g)) for (const q of m[1].matchAll(/'([a-z0-9-]+)'/g)) MARKS.add(q[1])
 for (const m of N.matchAll(/\{ id: '([a-z]+)', label:/g)) MARKS.add(`nav-${m[1]}`)
 const ids = new Set<string>()
 const PLAN_WRONG = /\b(Amazon|Creator|Studio) plan\b/i

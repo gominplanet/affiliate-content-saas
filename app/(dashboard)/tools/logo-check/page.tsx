@@ -140,7 +140,7 @@ export default function LogoCheckPage() {
       />
       <SeoHubTabs />
 
-      <div className="card p-5 mb-6">
+      <div data-tour="logo-check" className="card p-5 mb-6">
         <p className="text-[13px] text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed">
           Amazon and the other retailers set rules about where an affiliate may show their logo, and a picture with
           one on it can put your account at risk. Every new picture MVP makes is checked and any with a store logo is
@@ -190,6 +190,7 @@ export default function LogoCheckPage() {
 
       {stored?.ok && (
         <div
+          data-tour="logo-summary"
           className="card p-5 mb-6"
           style={{ backgroundColor: withLogos.length > 0 ? '#ff3b3012' : unchecked.length > 0 || waiting > 0 ? '#f59e0b12' : '#34c75912' }}
         >
@@ -219,7 +220,7 @@ export default function LogoCheckPage() {
       )}
 
       {withLogos.length > 0 && (
-        <div className="card p-5 mb-6">
+        <div data-tour="logo-fix" className="card p-5 mb-6">
           <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">
             Posts to fix
           </h3>

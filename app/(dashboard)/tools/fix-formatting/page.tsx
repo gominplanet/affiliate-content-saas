@@ -75,7 +75,7 @@ export default function FixFormattingPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="ff-actions" className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => run(true)} loading={busy === 'preview'} disabled={!!busy}
             leftIcon={<Wand2 size={14} />}>
             Preview (dry run)
@@ -95,7 +95,7 @@ export default function FixFormattingPage() {
       </div>
 
       {result && (
-        <div className="card p-5 mt-4">
+        <div data-tour="ff-results" className="card p-5 mt-4">
           <div className="flex items-center gap-2 mb-3">
             {result.dryRun
               ? <Wand2 size={16} className="text-[#7C3AED]" />
