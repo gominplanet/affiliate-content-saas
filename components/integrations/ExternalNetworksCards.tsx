@@ -111,7 +111,7 @@ export default function ExternalNetworksCards() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-tour="extint-networks" className="flex flex-col gap-3">
       {PROVIDERS.map((p) => {
         const st = status[p.id] || { connected: false, last4: null, viaEnv: false }
         return (
