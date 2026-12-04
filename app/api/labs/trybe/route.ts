@@ -36,6 +36,7 @@ import { CONTEXT_SYSTEM, contextInput, contextFromReply, readCampaign as readBat
 import { linkKind, cleanReviews, reviewsBlock, reviewCorpus } from '@/lib/product-scripts'
 import { followShort, readTikTok } from '@/lib/buyer-sources'
 import { winnersForPlan, winnersBlock, readScript } from '@/lib/trybe-mybrands'
+import { myHooksForPlan, myHooksBlock } from '@/lib/trybe-my-hooks'
 import { directoryChanges, adsChange, poolBrands, type Change, type MemberRow } from '@/lib/trybe-changes'
 import { topDayKey, topDayOf, TOP_DAYS_KEEP, type TopDay } from '@/lib/trybe-topdays'
 import { readDailySearch } from '@/lib/trybe-daily'
@@ -1782,6 +1783,9 @@ export async function POST(request: Request) {
     if (spend) return spend
     // COPY WHAT WINS: the words of the brand's own best videos on TRYBE.
     const winners = winnersForPlan(body.winners)
+    // AND HOW THE CREATOR'S OWN BEST VIDEOS OPEN (lib/trybe-my-hooks; Seb,
+    // 2026-12-04): the hooks with the best hook rate on TRYBE's ads.
+    const myHooks = myHooksForPlan(body.myHooks)
     const site = await researchBrandSite(row.website).catch(() => null)
     const products = site?.products?.length ? site.products : (Array.isArray(row.site_products) ? row.site_products : [])
     const onSale = site?.onSale || []
@@ -1927,7 +1931,7 @@ export async function POST(request: Request) {
     try {
       const userContent = [
           ...(shot ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: `image/${shot[1]}` as 'image/jpeg' | 'image/png' | 'image/webp', data: shot[2] } }] : []),
-          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE${briefFrom === 'kept' ? ', as MVP last read it' : ''}):\n${briefText}` : ''}${chatWords ? `\n\nWHAT THE BRAND SAID IN CHAT (its own messages to this creator, oldest first, the LATEST LAST${chatFrom?.live ? ', read just now' : ', as MVP last read them'}). Use every hook, idea and request in them; the latest wins where they differ:\n${chatWords}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${templatesText ? `\n\n${templatesText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
+          { type: 'text' as const, text: `${contextText ? `${contextText}\n\n` : ''}BRAND:\n${brandBlock({ name: row.name, categories: row.categories || [], about: row.about, siteSummary: summary, products, onSale, payText: row.pay_text })}${briefText ? `\n\nBRIEF (the brand's own creative brief on TRYBE${briefFrom === 'kept' ? ', as MVP last read it' : ''}):\n${briefText}` : ''}${chatWords ? `\n\nWHAT THE BRAND SAID IN CHAT (its own messages to this creator, oldest first, the LATEST LAST${chatFrom?.live ? ', read just now' : ', as MVP last read them'}). Use every hook, idea and request in them; the latest wins where they differ:\n${chatWords}` : ''}${sentText ? `\n\nWHAT THE BRAND SENT (its own documents: PDFs the creator added and documents linked in its messages, read by MVP). Follow every instruction in them exactly, like the brief: words to say or never say, claims, shots, length, format, music, on-screen text, disclosure. Where they differ from anything else here, they win:\n${sentText}` : ''}${product ? `\n\nTHE PRODUCT ON HAND: ${product}. The creator has this one in hand, so every video is about it and shows it.` : ''}${trybeText ? `\n\n${trybeText}` : ''}${amazonText ? `\n\n${amazonText}` : ''}${metaAdsText ? `\n\n${metaAdsText}` : ''}${rivalAdsText ? `\n\n${rivalAdsText}` : ''}${winners.length ? `\n\n${winnersBlock(winners)}` : ''}${examplesText ? `\n\n${examplesText}` : ''}${hooksText ? `\n\n${hooksText}` : ''}${myHooks.length ? `\n\n${myHooksBlock(myHooks)}` : ''}${templatesText ? `\n\n${templatesText}` : ''}${shot ? '\n\nSCREENSHOT: attached above, of the product or its reviews. Read the product and anything buyers say in it.' : ''}${buyersText ? `\n\n${buyersText}` : ''}${contextText ? `\n\nREMEMBER: every one of the ${VIDEO_IDEAS} videos follows THE CREATOR'S CONTEXT at the top, each from its own CONTEXT IDEA${ctxPlan?.places.length ? `, every shot filmed where it says` : ''}.` : ''}` },
       ]
       const msg = await createAnthropicClient().messages.create({
         // Room for ten scripts, their B-roll (2026-10-22) and why each hook
@@ -1987,7 +1991,7 @@ export async function POST(request: Request) {
           if (smUp) kept = false
         } catch { kept = false }
         const ideaId = await keepIdea({ ...plan, onSale, products: products.slice(0, 15) })
-        return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: kept || !!ideaId, ideaId, onList: true, fromWinners: winners.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
+        return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: kept || !!ideaId, ideaId, onList: true, fromWinners: winners.length, fromMyHooks: myHooks.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
       }
       // KEPT FOR EVERY BRAND (migration 429): a brand joined on TRYBE directly
       // has no row on the MVP list, and its ideas used to be lost.
@@ -2001,7 +2005,7 @@ export async function POST(request: Request) {
           if (upErr) saved = false
         } catch { saved = false }
       }
-      return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: saved || ideasKept, ideaId, onList: !!own || ideasKept, fromWinners: winners.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
+      return NextResponse.json({ ok: true, plan, onSale, products: products.slice(0, 15), saved: saved || ideasKept, ideaId, onList: !!own || ideasKept, fromWinners: winners.length, fromMyHooks: myHooks.length, fromTop100: examples.length, fromTemplates, templatesOffered: templatesRead?.templates.length ?? 0, fromRanked: examples.filter((x) => x.best_rank != null).length, fromMetaAds: metaAds.length, metaAdsLongest: metaAds[0]?.days ?? null, fromTrybeProducts: trybeProducts.length, builtOn, examplesGiven: examples.length, fromCompetitors: rivalAds.length, fromAmazonListing: !!amazonText })
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? `MVP could not plan the videos: ${e.message}` : 'MVP could not plan the videos.' }, { status: 502 })
     }

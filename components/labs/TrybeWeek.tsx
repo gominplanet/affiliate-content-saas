@@ -23,6 +23,7 @@ import { readBrandStats, byBrandName, withSubmissions, judgeBrands, readTopVideo
 import { buildPlanner, readMonthlyEarnings, type MonthMoney, type PlannerProduct } from '@/lib/trybe-planner'
 import { brandPageUrl, readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
 import { settleWithTrybe } from '@/lib/trybe-sample-settle'
+import { readMyHooks } from '@/components/labs/trybe-my-hooks-read'
 import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, needsAlert, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
 import type { VideoPlan } from '@/lib/trybe-playbook'
 import type { Pooled } from '@/lib/trybe-changes'
@@ -358,7 +359,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
         if (!plan?.videos?.length) {
           setExporting(`Writing video guidelines for ${s.product} (${i + 1} of ${onHand.length}). About a minute.`)
           try {
-            const d = await post({ action: 'video_plan', brandId, sampleId: s.id, ...(page?.brief ? { brief: page.brief } : page && page.state !== 'unread' ? { briefState: page.state } : {}) }, 240_000)
+            const myHooks = canRead ? await readMyHooks() : []
+            const d = await post({ action: 'video_plan', myHooks, brandId, sampleId: s.id, ...(page?.brief ? { brief: page.brief } : page && page.state !== 'unread' ? { briefState: page.state } : {}) }, 240_000)
             plan = d.plan as VideoPlan
             setRows((xs) => (xs || []).map((x) => (x.id === s.id ? { ...x, ideas: d.plan } : x)))
           }

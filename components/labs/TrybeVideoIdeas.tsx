@@ -30,6 +30,7 @@ import { planFollowedWords } from '@/lib/brand-direction'
 import { scriptFor, ideaText, planText, HOOK_STYLE_WORDS, VIDEO_IDEAS, OPENER_VIDEOS, BUILT_ON_VIDEOS, type VideoPlan } from '@/lib/trybe-playbook'
 import { readBrandCard, readPromotedProducts, mergeProducts, readSampleRequests, sampleStage, brandPageUrl, type PromotedProduct } from '@/lib/trybe-brand-page'
 import { readTopVideos, readScript, keysOf, type TopVideo } from '@/lib/trybe-mybrands'
+import { readMyHooks } from '@/components/labs/trybe-my-hooks-read'
 import { withTeamWords, type WinnerVideo } from '@/lib/trybe-scripts'
 
 const PURPLE = 'var(--accent)'
@@ -354,7 +355,9 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       setStep(`Writing ${VIDEO_IDEAS} scripts${product ? ` for ${product}` : ''} from ${b?.brief ? 'the brief, ' : ''}${got?.kind === 'amazon' || got?.kind === 'tiktok' ? 'what its buyers say, ' : ''}the brand and its website. This takes about a minute.`)
       // What TRYBE's own page says about the brand goes too, so a brand MVP's
       // directory has not collected yet is still planned, not refused.
-      const d = await api({ action: 'video_plan', brandId, brandName: name, ...(b?.website ? { website: b.website } : {}), ...(b?.products.length ? { knownProducts: b.products.slice(0, 15).map((x) => x.name) } : {}), ...(sampleId ? { sampleId } : {}), ...(product ? { product } : {}), winners: bestWords, ...(b?.brief ? { brief: b.brief } : state !== 'unread' ? { briefState: state } : {}) , ...buyerBits, ...(buyerShot ? { image: buyerShot } : {}), ...(context.trim() ? { context: context.trim().slice(0, 2000) } : {}), ...(chatLines.length ? { chat: { messages: chatLines } } : {}) })
+      // Your own best hooks on TRYBE's ads (lib/trybe-my-hooks): none is fine.
+      const myHooks = canRead ? await readMyHooks() : []
+      const d = await api({ action: 'video_plan', myHooks, brandId, brandName: name, ...(b?.website ? { website: b.website } : {}), ...(b?.products.length ? { knownProducts: b.products.slice(0, 15).map((x) => x.name) } : {}), ...(sampleId ? { sampleId } : {}), ...(product ? { product } : {}), winners: bestWords, ...(b?.brief ? { brief: b.brief } : state !== 'unread' ? { briefState: state } : {}) , ...buyerBits, ...(buyerShot ? { image: buyerShot } : {}), ...(context.trim() ? { context: context.trim().slice(0, 2000) } : {}), ...(chatLines.length ? { chat: { messages: chatLines } } : {}) })
       setPicking(false)
       const s0 = state as string
       const b0 = { state: s0 }
@@ -387,7 +390,9 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       // THE WINNING TEMPLATES (lib/trybe-templates), said the same way: how many stand on one.
       const tpl = Number(d.fromTemplates) || 0
       const fromTpl = tpl ? `${tpl} written on this week\u2019s winning Top 100 templates.` : Number(d.templatesOffered) ? 'None named a winning Top 100 template this time.' : ''
-      const from = [briefSaid, fromWin, fromTop, fromTpl, fromMeta, fromRivals, fromTrybe, fromListing].filter(Boolean).join(' ')
+      // Said only when they went in, so a plan without them never reads as one with them.
+      const fromMine = d.fromMyHooks ? `Opened the way your ${d.fromMyHooks} best-hooking video${d.fromMyHooks === 1 ? ' opens' : 's open'} on TRYBE.` : ''
+      const from = [briefSaid, fromWin, fromMine, fromTop, fromTpl, fromMeta, fromRivals, fromTrybe, fromListing].filter(Boolean).join(' ')
       // A plan that did not save says so: every brand's plans are kept now
       // (migration 429), so "not on your list" was never the reason.
       if (!d.saved) setPlanNote({ tone: 'warn', text: `${from ? `${from} ` : ''}These scripts are shown but could not be saved, so they will be gone next visit. Copy or print what you want to keep.` })
