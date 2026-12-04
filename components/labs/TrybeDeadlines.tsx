@@ -27,6 +27,8 @@ import { scoreLine, scoreLift, needsAttention, samplePill, type PillTone } from 
 import { StatusPill } from '@/components/labs/trybe-look'
 import { ScoreRing } from '@/components/labs/trybe-ui'
 import { settleWithTrybe } from '@/lib/trybe-sample-settle'
+import { asSampleScore, applyTrybeDue, trybeAttentionRows } from '@/lib/trybe-sample-score'
+import { readTrybeScore, scoreReadNote, type TrybeScoreResult } from '@/components/labs/trybe-sample-score-read'
 import { deadlineItems, bucketCounts, headline, countdownWords, dueLine, deadlineStrip, byBrand, initials, BUCKETS, BUCKET_WORDS, BUCKET_COLOR, type Bucket, type DeadlineItem, type SavedSample } from '@/lib/trybe-deadline-board'
 
 const ACCENT = 'var(--accent)'
@@ -65,6 +67,11 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   // The sample score, TRYBE's own when its answer carries one (lib/trybe-sample-deadlines).
   const [score, setScore] = useState<SampleScore | null>(null)
   const [allSamples, setAllSamples] = useState(false)
+  // TRYBE's own score answer (lib/trybe-sample-score): the score, the counts,
+  // each sample that needs attention with TRYBE's date, and its rules.
+  const [trybeScore, setTrybeScore] = useState<TrybeScoreResult | null>(null)
+  const [showRules, setShowRules] = useState(false)
+  const tread = trybeScore?.why === 'ok' ? trybeScore.read : null
 
   const loadSaved = useCallback(async () => {
     setSavedErr(null)
@@ -82,7 +89,12 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
     if (!canRead || reading) return
     setReading(true)
     try {
-      const r = await requestTrybeApi('GET', '/backend/api/creator/sample-requests?limit=100').catch(() => null)
+      // TRYBE'S OWN SCORE, read beside the samples (Seb, 2026-12-04: "read it
+      // straight from Tribe. So we are exact").
+      const [r, ts] = await Promise.all([requestTrybeApi('GET', '/backend/api/creator/sample-requests?limit=100').catch(() => null), readTrybeScore()])
+      setTrybeScore(ts)
+      const exactScore = ts.why === 'ok' ? ts.read : null
+      if (exactScore) setScore(asSampleScore(exactScore))
       if (!r || !r.ok) {
         setReadNote({ ok: false, text: r?.error === 'not-allowed' ? 'Update SCOUT to read your sample deadlines from TRYBE. Showing what MVP kept last time.' : `MVP could not read your sample requests on TRYBE${r?.status ? ` (TRYBE answered ${r.status})` : ''}. Showing what MVP kept last time.` })
         return
@@ -93,11 +105,14 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
       // submissions settle its samples (lib/trybe-sample-settle).
       const before = readSampleDeadlines(r.json)
       const settled = await settleWithTrybe(before, requestTrybeApi)
-      const dl: Live = settled.samples.map((d) => ({ ...d, brand: d.brand || (d.brandId ? names.get(d.brandId) ?? null : null), cancelled: sampleStage(d.status) === 'no' }))
+      // A sample TRYBE lists as needing attention is owed, by TRYBE's own date.
+      const exact = applyTrybeDue(settled.samples, exactScore)
+      const dl: Live = exact.map((d) => ({ ...d, brand: d.brand || (d.brandId ? names.get(d.brandId) ?? null : null), cancelled: sampleStage(d.status) === 'no' }))
       setLive(dl)
-      setScore(sampleScoreOf(r.json, settled.samples))
-      const nSettled = settled.samples.filter((d) => d.settledBy).length
-      setReadNote({ ok: settled.failed === 0, text: `Read from TRYBE at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.${nSettled ? ` ${nSettled} sample${nSettled === 1 ? '' : 's'} already have a video on TRYBE, so ${nSettled === 1 ? 'it is' : 'they are'} not owed.` : ''}${settled.failed ? ` MVP could not read your videos for ${settled.failed} brand${settled.failed === 1 ? '' : 's'}, so a sample you already sent there may still show here.` : ''}` })
+      setScore(asSampleScore(exactScore) ?? sampleScoreOf(r.json, settled.samples))
+      const nSettled = exact.filter((d) => d.settledBy && d.fulfilled === true).length
+      const nExact = exact.filter((d) => d.dueFromTrybe).length
+      setReadNote({ ok: settled.failed === 0, text: `Read from TRYBE at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.${exactScore ? ` Score${nExact ? ' and due dates' : ''} as TRYBE counts them.` : ''}${nSettled ? ` ${nSettled} sample${nSettled === 1 ? '' : 's'} already have a video on TRYBE, so ${nSettled === 1 ? 'it is' : 'they are'} not owed.` : ''}${settled.failed ? ` MVP could not read your videos for ${settled.failed} brand${settled.failed === 1 ? '' : 's'}, so a sample you already sent there may still show here.` : ''}` })
       const items = dl.filter((d) => d.brand && (d.dueAt || d.deliveredAt)).map((d) => ({ brandName: d.brand, brandId: d.brandId, product: d.product, dueAt: d.dueAt, dueEstimated: !d.dueFromTrybe, deliveredAt: d.deliveredAt, status: d.status, fulfilled: d.fulfilled }))
       if (items.length) await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'due', items }), signal: AbortSignal.timeout(30_000) }).catch(() => null)
     } finally { setReading(false) }
@@ -119,9 +134,12 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   // 30 out of 37 fulfilled, needs attention list ... a submit video button on
   // every row"): the score and how far it rises, the videos owed soonest
   // first, and every sample with its status.
-  const att = useMemo(() => needsAttention(items, 5), [items])
+  // TRYBE's own list when TRYBE answered (its words, its dates), else MVP's.
+  const att = useMemo(() => (tread ? trybeAttentionRows(tread, items, 5) : needsAttention(items, 5)), [tread, items])
   const sl = scoreLine(score)
-  const lift = scoreLift(score, items.length)
+  // The videos TRYBE says are owed in time; else MVP's own list.
+  const lift = scoreLift(score, tread ? tread.attention.length : items.length)
+  const whyNot = scoreReadNote(trybeScore)
   const yours = useMemo(() => {
     const rank: Record<PillTone, number> = { approved: 0, pending: 1, done: 2, denied: 3, cancelled: 4 }
     const rows = live
@@ -219,19 +237,35 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
               <div className="min-w-0">
                 <p className="text-[19px] font-extrabold leading-tight">Sample score</p>
                 <p className="text-[14.5px] mt-0.5" style={{ color: 'var(--text-2)' }}>{sl.line}</p>
-                {sl.from && <p className="text-[12px] mt-0.5" style={soft}>{sl.from}</p>}
-                {!score && <p className="text-[12px] mt-0.5" style={soft}>{reading ? 'Reading it from TRYBE...' : canRead ? 'TRYBE did not send a score with your samples.' : 'Read when SCOUT can reach TRYBE.'}</p>}
+                {tread?.impact && score?.from === 'trybe' && <p className="text-[13px] font-semibold mt-0.5" style={{ color: tread.attention.length || (score.total ?? 0) > (score.fulfilled ?? 0) ? '#B45309' : GREEN }}>{tread.impact}</p>}
+                {sl.from && <p className="text-[12px] mt-0.5" style={soft}>{sl.from}{score?.from === 'mvp' && whyNot ? `. ${whyNot}` : ''}</p>}
+                {!score && <p className="text-[12px] mt-0.5" style={soft}>{reading ? 'Reading it from TRYBE...' : whyNot || (canRead ? 'TRYBE did not send a score with your samples.' : 'Read when SCOUT can reach TRYBE.')}</p>}
               </div>
             </div>
             {/* BETTER THAN THE SCREEN IT COPIES: where the score goes, not only where it is. */}
             {lift && <p className="mt-3 text-[13.5px] font-semibold rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: 'var(--accent-text, var(--accent))' }}>Send the {lift.n} video{lift.n === 1 ? '' : 's'} you owe and your score goes up to {lift.after}.</p>}
+            {/* TRYBE's own rules, as TRYBE sent them: what counts, and by when. */}
+            {tread && tread.rules.length > 0 && (
+              <div className="mt-3">
+                <button onClick={() => setShowRules((v) => !v)} aria-expanded={showRules} className="text-[12.5px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>How TRYBE counts it <ChevronRight size={13} style={{ transform: showRules ? 'rotate(90deg)' : 'none' }} /></button>
+                {showRules && (
+                  <div className="mt-2 space-y-2">
+                    {tread.explainer && <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>{tread.explainer}</p>}
+                    <ul className="space-y-1.5">
+                      {tread.rules.map((x) => <li key={x.title} className="text-[12.5px]"><span className="font-bold">{x.title}.</span> <span style={soft}>{x.body}</span></li>)}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           <section className={card} style={cardStyle} aria-label="Needs attention">
             <p className="text-[17px] font-extrabold inline-flex items-center gap-2">Needs attention
               <span className="rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums" style={{ background: att.total ? 'rgba(245,158,11,0.18)' : 'var(--surface-2)', color: att.total ? '#B45309' : 'var(--text-3)' }}>{att.total}</span>
             </p>
-            {att.rows.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>No sample video owed. Nice.</p> : (
+            <p className="text-[12px] mt-0.5" style={soft}>{tread ? 'TRYBE’s own list, with TRYBE’s due dates.' : 'Worked out by MVP from your samples.'}</p>
+            {att.rows.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>{tread ? 'TRYBE lists nothing that needs attention. Nice.' : 'No sample video owed. Nice.'}</p> : (
               <ul className="mt-2 divide-y" style={{ borderColor: 'var(--border)' }}>
                 {att.rows.map((x) => (
                   <li key={x.key} className="py-3 flex flex-wrap items-start gap-3" style={{ borderColor: 'var(--border)' }}>
@@ -247,6 +281,8 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                       {/* The step before Submit video, which TRYBE leaves to you. */}
                       {onMake ? <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><Clapperboard size={13} /> Make it with MVP</button>
                         : onScripts ? <button onClick={() => onScripts({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><PenLine size={13} /> Write the scripts</button> : null}
+                      {/* Close to the date: a note to the brand asking for a few more days. */}
+                      {onAsk && x.tone !== 'later' && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, null) })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><MessageCircle size={13} /> Ask for more time</button>}
                     </div>
                   </li>
                 ))}

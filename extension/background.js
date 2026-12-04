@@ -15535,6 +15535,11 @@ const TRYBE_API_ALLOW = [
   // The creator's own sample requests (1.46.5, Seb 2026-10-13): what they
   // asked each brand for and where it stands. Read only.
   { method: 'GET', re: /^\/backend\/api\/creator\/sample-requests(\?[\w=&%.-]*)?$/ },
+  // 1.63.0 (Seb, 2026-12-04: "read it straight from Tribe. So we are exact"):
+  // the creator's own sample score, the request TRYBE's Samples page makes
+  // (sample-score: the score, the fulfilled count, what needs attention).
+  // Read only.
+  { method: 'GET', re: /^\/backend\/api\/creator\/(v2\/)?(sample-requests\/)?sample-score(\?[\w=&%.-]*)?$/ },
   // 1.47.0 (Your ads, live; Seb 2026-10-14): the creator's own results on
   // TRYBE (earned, live ads, impressions, clicks, hook rate, watch time) for
   // 7, 14 or 30 days, per video and per brand. Read only.

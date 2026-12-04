@@ -74,7 +74,7 @@ check('Home: the submissions are the same shared read as Analytics', /useTrybeSu
 const OUT = read('components/labs/TrybeOutreach.tsx')
 check('Home gets the invites from TRYBE’s own inbox and the videos due soon', /inviteCount=\{boxInvites \? boxInvites\.invites\.length : null\} owedSoon=\{dueSoon\}/.test(OUT))
 const DL = read('components/labs/TrybeDeadlines.tsx')
-check('Deadlines: the score, TRYBE’s own when sent, how far it rises, Needs attention with Submit video on every row, and every sample with its status', /setScore\(sampleScoreOf\(r\.json, settled\.samples\)\)/.test(DL) && /<ScoreRing score=\{sl\.score\}/.test(DL) && /Send the \{lift\.n\} video/.test(DL) && /Needs attention/.test(DL) && /<UploadCloud size=\{14\} \/> Submit video<\/button>/.test(DL) && /Make it with MVP/.test(DL) && /Write the scripts/.test(DL) && /<StatusPill pill=\{x\.pill\} \/>/.test(DL))
+check('Deadlines: the score, TRYBE’s own when sent, how far it rises, Needs attention with Submit video on every row, and every sample with its status', /setScore\(asSampleScore\(exactScore\) \?\? sampleScoreOf\(r\.json, settled\.samples\)\)/.test(DL) && /<ScoreRing score=\{sl\.score\}/.test(DL) && /Send the \{lift\.n\} video/.test(DL) && /Needs attention/.test(DL) && /<UploadCloud size=\{14\} \/> Submit video<\/button>/.test(DL) && /Make it with MVP/.test(DL) && /Write the scripts/.test(DL) && /<StatusPill pill=\{x\.pill\} \/>/.test(DL))
 check('free members get Write the scripts; Plus and Pro make it in the Video Builder', /onScripts=\{\(\) => setTab\('create'\)\}/.test(OUT))
 
 if (failures.length) { console.error(`trybe look: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

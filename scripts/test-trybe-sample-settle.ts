@@ -75,9 +75,9 @@ const ask = async (_m: 'GET', path: string) => {
 
   // ── both pages settle before they save ──
   const DL = read('components/labs/TrybeDeadlines.tsx'), WK = read('components/labs/TrybeWeek.tsx')
-  check('Deadlines settles the samples before showing and saving them', /const settled = await settleWithTrybe\(before, requestTrybeApi\)/.test(DL) && /const dl: Live = settled\.samples\.map\(/.test(DL))
+  check('Deadlines settles the samples before showing and saving them', /const settled = await settleWithTrybe\(before, requestTrybeApi\)/.test(DL) && /const exact = applyTrybeDue\(settled\.samples, exactScore\)/.test(DL) && /const dl: Live = exact\.map\(/.test(DL))
   check('Deadlines says how many were settled and how many brands could not be read', /already have a video on TRYBE, so/.test(DL) && /MVP could not read your videos for \$\{settled\.failed\} brand/.test(DL) && /ok: settled\.failed === 0/.test(DL))
-  check('This week settles too, so it never saves a settled sample back as owed', /const dl = \(await settleWithTrybe\(readSampleDeadlines\(r\.json\), requestTrybeApi\)\)\.samples\.map\(/.test(WK))
+  check('This week settles too, so it never saves a settled sample back as owed', /const dl = applyTrybeDue\(\(await settleWithTrybe\(readSampleDeadlines\(r\.json\), requestTrybeApi\)\)\.samples, exactScore\)\.map\(/.test(WK))
   check('what both pages save carries fulfilled, which the alerts read', /fulfilled: d\.fulfilled/.test(DL) && /fulfilled: d\.fulfilled/.test(WK))
 
   if (failures.length) { console.error(`trybe sample settle: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

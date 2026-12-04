@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
 import { acceptInvite, inviteAcceptPath, openInvite } from '../lib/trybe-invite-accept'
 import { readInboxInvites, TRYBE_INVITES_INBOX_PATH } from '../lib/trybe-invites-inbox'
-import { SCOUT_LATEST_VERSION, SCOUT_TRYBE_ACCEPT_MIN_VERSION } from '../lib/scout-version'
+import { SCOUT_LATEST_VERSION, SCOUT_TRYBE_ACCEPT_MIN_VERSION, scoutAtLeast } from '../lib/scout-version'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 import TrybeInvites from '../components/labs/TrybeInvites'
 
@@ -90,8 +90,10 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   const BG = read('extension/background.js'), MF = JSON.parse(read('extension/manifest.json'))
   check('SCOUT reads TRYBE’s box (allowed since 1.45.0)', BG.includes("{ method: 'GET', re: /^\\/backend\\/api\\/discovery\\/creators\\/me\\/(requests|sent-requests|invites|inbox)(\\?[\\w=&%.-]*)?$/ },"))
   check('SCOUT allows the one PATCH, to an invite, and only TRYBE’s own Accept body', BG.includes("{ method: 'PATCH', re: /^\\/backend\\/api\\/discovery\\/creators\\/me\\/invites\\/[A-Za-z0-9-]{6,80}$/ },") && BG.includes(`const TRYBE_INVITE_ACCEPT_BODY = '{"action":"accept"}'`) && BG.includes("if (m === 'PATCH' && JSON.stringify(body) !== TRYBE_INVITE_ACCEPT_BODY) return { ok: false, error: 'not-allowed' }") && (BG.match(/method: 'PATCH'/g) || []).length === 1)
-  check('SCOUT 1.62.1 everywhere it is named', MF.version === '1.62.1' && SCOUT_LATEST_VERSION === '1.62.1' && SCOUT_TRYBE_ACCEPT_MIN_VERSION === '1.62.1' && SCOUT_RELEASES[0]?.version === '1.62.1' && /Latest release: \*\*1\.62\.1\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
-  check('its news line is short and has no dashes', SCOUT_RELEASES[0].notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
+  // Accept needs 1.62.1; a later SCOUT (1.63.0 reads the sample score) still has it.
+  const r1621 = SCOUT_RELEASES.find((x) => x.version === '1.62.1')
+  check('SCOUT 1.62.1 or later everywhere it is named, and Accept needs 1.62.1', scoutAtLeast(MF.version, '1.62.1') && MF.version === SCOUT_LATEST_VERSION && SCOUT_TRYBE_ACCEPT_MIN_VERSION === '1.62.1' && SCOUT_RELEASES[0]?.version === SCOUT_LATEST_VERSION && !!r1621 && /\*\*1\.62\.1\*\*: accept a brand/.test(read('extension/CHROME-WEB-STORE.md')))
+  check('its news line is short and has no dashes', !!r1621 && r1621.notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
 
   // ── on the Invites page ──
   const h = React.createElement

@@ -23,6 +23,8 @@ import { readBrandStats, byBrandName, withSubmissions, judgeBrands, readTopVideo
 import { buildPlanner, readMonthlyEarnings, type MonthMoney, type PlannerProduct } from '@/lib/trybe-planner'
 import { brandPageUrl, readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
 import { settleWithTrybe } from '@/lib/trybe-sample-settle'
+import { asSampleScore, applyTrybeDue } from '@/lib/trybe-sample-score'
+import { readTrybeScore } from '@/components/labs/trybe-sample-score-read'
 import { readMyHooks } from '@/components/labs/trybe-my-hooks-read'
 import { readSampleDeadlines, sampleScoreOf, sampleFieldNames, dueState, dueWords, moreTimeNote, needsAlert, OVERDUE_KEEP_DAYS, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
 import type { VideoPlan } from '@/lib/trybe-playbook'
@@ -194,7 +196,10 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
     if (!canRead || !rows || joined === null || syncTried.current) return
     syncTried.current = true
     void (async () => {
-      const r = await requestTrybeApi('GET', '/backend/api/creator/sample-requests?limit=100').catch(() => null)
+      // TRYBE's own score and due dates (lib/trybe-sample-score), read beside the samples.
+      const [r, ts] = await Promise.all([requestTrybeApi('GET', '/backend/api/creator/sample-requests?limit=100').catch(() => null), readTrybeScore()])
+      const exactScore = ts.why === 'ok' ? ts.read : null
+      if (exactScore) setScore(asSampleScore(exactScore))
       if (!r || !r.ok) {
         // Said either way: a sync that failed is not "nothing new on TRYBE".
         setSynced({ ok: false, text: r?.error === 'not-allowed'
@@ -206,8 +211,9 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       const have = new Map((rows || []).map((x) => [key(x.brand_name, x.product), x]))
       // A sample whose video went to the brand is done, read from the creator's
       // own submissions (lib/trybe-sample-settle; Seb, 2026-12-03, Alejandro's 25 late).
-      const dl = (await settleWithTrybe(readSampleDeadlines(r.json), requestTrybeApi)).samples.map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
-      const sc = sampleScoreOf(r.json, dl)
+      // A sample TRYBE lists as needing attention is owed, by TRYBE's own date.
+      const dl = applyTrybeDue((await settleWithTrybe(readSampleDeadlines(r.json), requestTrybeApi)).samples, exactScore).map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
+      const sc = asSampleScore(exactScore) ?? sampleScoreOf(r.json, dl)
       setDeadlines(dl); setScore(sc); setFieldNames(sampleFieldNames(r.json))
       let added = 0, ticked = 0, dropped = 0
       for (const q of readSampleRequests(r.json)) {
