@@ -10,7 +10,7 @@
 // Every brand's name opens its page. Every figure says the window it covers.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail } from 'lucide-react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
 import { StatTiles } from '@/components/labs/trybe-look'
 import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
@@ -18,6 +18,8 @@ import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import { useTrybeAds } from '@/components/labs/useTrybeAds'
 import { changeLine, CHANGE_WORDS, type ChangeKind } from '@/lib/trybe-changes'
+import { nextSteps, restStep, yourWeek, type NextStep, type NextTone } from '@/lib/trybe-next-step'
+import { deadlineItems, type SavedSample } from '@/lib/trybe-deadline-board'
 
 interface Card { brand_id: string; name: string; website: string | null; categories: string[]; pay: string | null; metaAds: number | null; bucket: string | null; top100: number | null; rating: number | null; /** Whether the count is the brand's own (lib/trybe-pick metaTrustOf). */ metaTrust?: 'own' | 'capped' | 'mixed' | 'unchecked' }
 interface HomeRead {
@@ -101,7 +103,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   const [d, setD] = useState<HomeRead | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [samples, setSamples] = useState<{ here: number; coming: number; late: number } | null>(null)
+  // undefined while reading, null when the read failed (never 0).
+  const [samples, setSamples] = useState<{ here: number; coming: number; late: number; soonest: { brand: string; product: string; days: number } | null; urgent: number } | null | undefined>(undefined)
 
   const load = useCallback(async (fresh = false) => {
     setLoading(true); setErr(null)
@@ -119,13 +122,32 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       if (!j || !Array.isArray(j.samples)) { setSamples(null); return }
       const list = j.samples as Array<{ received_at: string | null; filmed_at: string | null; submitted_at: string | null; requested_at: string | null; done?: boolean | null }>
       const open = list.filter((s) => !s.submitted_at && !s.done)
+      // The videos owed, soonest first (TRYBE's own date once Deadlines read it).
+      const owed = deadlineItems(j.samples as SavedSample[], null)
       setSamples({
+        soonest: owed[0] ? { brand: owed[0].brand, product: owed[0].product, days: owed[0].days } : null,
+        urgent: owed.filter((x) => x.days <= 3).length,
         here: open.filter((s) => s.received_at && !s.filmed_at).length,
         coming: open.filter((s) => !s.received_at).length,
         late: open.filter((s) => !s.received_at && s.requested_at && Date.now() - Date.parse(s.requested_at) > 21 * 86_400_000).length,
       })
     }).catch(() => setSamples(null))
   }, [])
+
+  // DO THIS NEXT (lib/trybe-next-step; Seb, 2026-12-04): the one thing that
+  // matters most now, then the two after it. Worked out once the samples are read.
+  const steps = samples === undefined ? null : nextSteps({
+    soonest: samples?.soonest ?? null, urgent: samples?.urgent ?? 0,
+    invites: inviteCount, unread: inboxRead ? unread : null, toFilm: samples ? samples.here : null,
+    queue, bestBet: forYou[0]?.name ? { name: String(forYou[0].name) } : null,
+  })
+  const first: NextStep | null = steps ? (steps[0] ?? restStep({ unread: inboxRead ? unread : null, invites: inviteCount, toFilm: samples ? samples.here : null })) : null
+  // YOUR WEEK, IN ONE LINE: your brands that changed, and the best bets for you.
+  const week = yourWeek(yours, forYou.length)
+  const jump = (id: string) => {
+    const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+  }
 
   const t = d?.totals || {}
   // Today's headline is what waits for the creator; the market's is the week.
@@ -156,11 +178,51 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
   return (
     <div className="flex flex-col gap-8">
+      {/* ── YOUR WEEK, IN ONE LINE: each count jumps to its list below ── */}
+      {mine && week && (
+        <div className="rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px]" style={{ border: '1px solid rgb(var(--brand-rgb) / 0.30)', background: 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Your week">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--accent)' }} aria-hidden="true" />
+          <span className="font-bold" style={{ color: 'var(--accent-text, var(--accent))' }}>Your week</span>
+          {week.brands > 0 && <button type="button" onClick={() => jump('trybe-your-brands')} className="font-semibold hover:underline" style={ui.text}>{week.brands} of your brands changed</button>}
+          {week.brands > 0 && week.picks > 0 && <span style={ui.soft} aria-hidden="true">&middot;</span>}
+          {week.picks > 0 && <button type="button" onClick={() => jump('trybe-best-bets')} className="font-semibold hover:underline" style={ui.text}>{week.picks} best bet{week.picks === 1 ? '' : 's'} for you</button>}
+        </div>
+      )}
       {mine && (
         <div className="flex flex-col gap-2.5">
           <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
           <StatTiles tiles={tiles} />
         </div>
+      )}
+      {/* ── DO THIS NEXT: one thing first, the two after it under Then ── */}
+      {mine && (
+        <section className="rounded-[22px] p-5 sm:p-6" style={ui.card} aria-label="Do this next">
+          <p className="text-[11px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.1em' }}>Do this next</p>
+          {!first ? <p className="text-[13.5px] mt-2 inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Working out what needs you first&hellip;</p> : (
+            <>
+              <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: TONE_BG[first.tone], color: TONE_FG[first.tone] }} aria-hidden="true">{stepIcon(first)}</span>
+                <div className="min-w-0 flex-1 basis-[14rem]">
+                  <p className="text-[19px] font-extrabold leading-tight" style={{ ...ui.text, textWrap: 'balance' as never }}>{first.title}</p>
+                  <p className="text-[13.5px] mt-1" style={ui.mid}>{first.line}</p>
+                </div>
+                <button type="button" onClick={() => go(first.tab)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[13.5px] font-bold shrink-0" style={{ background: 'var(--accent)', color: '#fff' }}>{first.cta} <ArrowUpRight size={14} /></button>
+              </div>
+              {steps && steps.length > 1 && (
+                <div className="mt-4 pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid var(--border)' }}>
+                  <p className="text-[11.5px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>Then</p>
+                  {steps.slice(1, 3).map((s) => (
+                    <button key={s.key} type="button" onClick={() => go(s.tab)} className="text-left flex items-center gap-2.5 rounded-lg py-1.5 hover:underline">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: TONE_FG[s.tone] }} aria-hidden="true" />
+                      <span className="text-[13.5px] font-semibold min-w-0 flex-1" style={ui.text}>{s.title}</span>
+                      <span className="text-[12.5px] inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }}>{s.cta} <ChevronRight size={13} /></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </section>
       )}
       {/* ── BRANDS THAT INVITED YOU: the warmest leads, before anything else ── */}
       {mine && invites ? <div className="-mb-3">{invites}</div> : null}
@@ -227,7 +289,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── BEST BETS FOR YOU ─────────────────────────────────────────────── */}
       {mine && forYou.length > 0 && (
-        <Section title="Best bets for you" aside={forYouWhy ? `For ${forYouWhy}, not on your list yet` : 'Not on your list yet'}>
+        <Section id="trybe-best-bets" title="Best bets for you" aside={forYouWhy ? `For ${forYouWhy}, not on your list yet` : 'Not on your list yet'}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {forYou.map((b) => (
               <BrandOpen key={b.brand_id} id={b.brand_id} name={b.name} lift className="rounded-2xl p-4 flex flex-col gap-2.5" style={ui.card}>
@@ -256,7 +318,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {/* ── YOUR BRANDS THIS WEEK ─────────────────────────────────────────── */}
       {mine && yours.length > 0 && (
-        <Section title="Your brands this week" aside={<button type="button" onClick={() => go('changes')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Every change</button>}>
+        <Section id="trybe-your-brands" title="Your brands this week" aside={<button type="button" onClick={() => go('changes')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Every change</button>}>
           <div className="rounded-2xl overflow-hidden" style={ui.card}>
             {yours.slice(0, 8).map((c, i) => (
               <BrandOpen key={`${c.brand_id}${c.kind}${i}`} id={c.brand_id} name={c.name || ''} className="flex items-start gap-3 px-4 py-3" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
@@ -433,6 +495,19 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       )}
     </div>
   )
+}
+
+// The colour of each kind of step: late red, soon amber, warm the accent, calm plain.
+const TONE_FG: Record<NextTone, string> = { late: '#DC2626', soon: '#D97706', warm: 'var(--accent)', calm: 'var(--text-2)' }
+const TONE_BG: Record<NextTone, string> = { late: 'rgba(220,38,38,0.12)', soon: 'rgba(217,119,6,0.13)', warm: 'rgb(var(--brand-rgb) / 0.12)', calm: 'var(--surface-2)' }
+function stepIcon(s: NextStep) {
+  if (s.key === 'due' || s.key === 'due-later') return <CalendarClock size={22} />
+  if (s.key === 'chats') return <Inbox size={22} />
+  if (s.key === 'invites') return <Mail size={22} />
+  if (s.key === 'film') return <Package size={22} />
+  if (s.key === 'queue') return <Send size={22} />
+  if (s.key === 'rest') return <CircleCheck size={22} />
+  return <Search size={22} />
 }
 
 function Desk({ icon: Icon, label, value, line, hot, onClick, cta }: { icon: typeof Inbox; label: string; value: string; line: string; hot?: boolean; onClick: () => void; cta: string }) {
