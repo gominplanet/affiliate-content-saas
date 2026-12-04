@@ -30,6 +30,7 @@ export default function CommunityPage() {
       <div className="max-w-3xl mx-auto flex flex-col gap-6">
         {/* Facebook group — the community hub */}
         <div
+          data-tour="com-group"
           className="card p-6"
           style={{ background: 'linear-gradient(180deg, rgba(24,119,242,0.07) 0%, transparent 100%)', borderColor: 'rgba(24,119,242,0.3)' }}
         >
@@ -56,7 +57,7 @@ export default function CommunityPage() {
         </div>
 
         {/* What the group is for */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div data-tour="com-inside" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {WHATS_INSIDE.map(({ icon: Icon, title, body }) => (
             <div key={title} className="card p-5">
               <div className="flex items-center gap-2 mb-1.5">
@@ -68,7 +69,7 @@ export default function CommunityPage() {
           ))}
         </div>
 
-        <div className="card p-5 text-xs text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed">
+        <div data-tour="com-rules" className="card p-5 text-xs text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed">
           <p className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">House rules</p>
           <p>Be kind, keep self-promo to wins/showcases, and don&apos;t DM members without consent. We&apos;re a focused community. Keep it useful for everyone.</p>
         </div>

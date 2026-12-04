@@ -324,7 +324,7 @@ export default function AgencyPage() {
           SELECT on the content tables). The credential row is deliberately not
           shared, and that is worth stating here rather than only in a
           migration nobody reads. */}
-      <div className="bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg p-3 text-xs text-emerald-900 dark:text-emerald-100">
+      <div data-tour="team-sharing" className="bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg p-3 text-xs text-emerald-900 dark:text-emerald-100">
         <b>Workspace sharing is live:</b> VAs you invite see your videos, posts, WordPress sites,
         brand voice and face library, so they can ship content. Usage caps and AI cost bill
         against your single Pro plan. VAs cannot reach your brand profile editor, billing,
@@ -346,7 +346,7 @@ export default function AgencyPage() {
       </div>
 
       {/* Invite form */}
-      <div className="border rounded-xl p-5 space-y-4">
+      <div data-tour="team-invite" className="border rounded-xl p-5 space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           Invite someone to your team
         </h2>
@@ -381,7 +381,7 @@ export default function AgencyPage() {
           />
 
           {/* Permissions grid */}
-          <div className="border border-gray-200 rounded-lg p-3 space-y-2">
+          <div data-tour="team-perms" className="border border-gray-200 rounded-lg p-3 space-y-2">
             <p className="text-xs font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-300">
               What this VA can do
             </p>
@@ -428,7 +428,7 @@ export default function AgencyPage() {
       </div>
 
       {/* Active VAs */}
-      <div className="border rounded-xl p-5">
+      <div data-tour="team-active" className="border rounded-xl p-5">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3 dark:text-gray-400">
           Active VAs ({state.members.length})
         </h2>
@@ -513,7 +513,7 @@ export default function AgencyPage() {
       </div>
 
       {/* Pending invites */}
-      <div className="border rounded-xl p-5">
+      <div data-tour="team-pending" className="border rounded-xl p-5">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3 dark:text-gray-400">
           Pending invites ({state.invites.length})
         </h2>

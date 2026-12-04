@@ -217,7 +217,7 @@ export default function TitleAuditPage() {
         </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-3 flex-wrap">
+      <div data-tour="ta-scan" className="mt-4 flex items-center gap-3 flex-wrap">
         <button
           onClick={runScan}
           disabled={scan.scanning}
@@ -262,7 +262,7 @@ export default function TitleAuditPage() {
       )}
 
       {scan.mismatches.length > 0 && (
-        <div className="mt-6 flex flex-col gap-3">
+        <div data-tour="ta-results" className="mt-6 flex flex-col gap-3">
           {scan.mismatches.map(m => {
             const isApplied = applied.has(m.postId)
             const isApplying = applying.has(m.postId)
@@ -347,7 +347,7 @@ export default function TitleAuditPage() {
       )}
 
       {scan.scannedCount === 0 && !scan.scanning && (
-        <div className="mt-8 card p-6 text-center">
+        <div data-tour="ta-start" className="mt-8 card p-6 text-center">
           <p className="text-sm text-[#1d1d1f] dark:text-[#f5f5f7]">Click <strong>Run scan</strong> to walk your archive.</p>
           <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] mt-1">
             Each post costs one Haiku call (~$0.0001). For 126 posts: roughly $0.013 + ~20 seconds (parallel scan).

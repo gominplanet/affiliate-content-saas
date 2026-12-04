@@ -71,7 +71,7 @@ export default function LiveTitleCheck() {
 
   const open = res ? res.differs.filter((d) => !done[d.postId]).length : 0
   return (
-    <div className="mb-6 card p-5">
+    <div data-tour="ta-live" className="mb-6 card p-5">
       <div className="flex items-start gap-3">
         <Globe size={18} className="text-[#7C3AED] flex-shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">

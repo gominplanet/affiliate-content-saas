@@ -81,6 +81,11 @@ const MARKS = new Set([...CODE.matchAll(/data-tour="([a-z0-9-]+)"/g)].map((m) =>
 // A marker set only on some rows (data-tour={current ? 'lo-step-now' : undefined}).
 for (const m of CODE.matchAll(/data-tour=\{([^}]*)\}/g)) for (const q of m[1].matchAll(/'([a-z0-9-]+)'/g)) MARKS.add(q[1])
 for (const m of N.matchAll(/\{ id: '([a-z]+)', label:/g)) MARKS.add(`nav-${m[1]}`)
+// A marker named from the page's data (data-tour={`ed-${title...}`}): its prefix,
+// and the rest of the name must be in the code too (a section title, a link).
+const PREFIXES = [...CODE.matchAll(/data-tour=\{`([a-z0-9-]+)\$\{/g)].map((m) => m[1])
+const LOWER = CODE.toLowerCase()
+const built = (t: string) => PREFIXES.some((p) => t.startsWith(p) && t.length > p.length && (LOWER.includes(t.slice(p.length)) || LOWER.includes(t.slice(p.length).replace(/-/g, ' '))))
 const ids = new Set<string>()
 const PLAN_WRONG = /\b(Amazon|Creator|Studio) plan\b/i
 for (const [key, tour] of Object.entries(TOURS)) {
@@ -93,7 +98,7 @@ for (const [key, tour] of Object.entries(TOURS)) {
     check(`${key}: "${st.title}" short and plain`, st.title.length > 0 && st.title.length <= 60 && st.body.length > 0 && st.body.length <= 300, words)
     check(`${key}: "${st.title}" has no dash, year or wrong plan`, !DASH.test(words) && !/\b20\d\d\b/.test(words) && !PLAN_WRONG.test(words), words)
     for (const t of st.target ?? []) {
-      if (/^[a-z0-9-]+$/.test(t)) check(`${key}: points at data-tour="${t}", which is in the code`, MARKS.has(t), t)
+      if (/^[a-z0-9-]+$/.test(t)) check(`${key}: points at data-tour="${t}", which is in the code`, MARKS.has(t) || built(t), t)
       else {
         const aria = /aria-label="([^"]+)"/.exec(t)?.[1]
         if (aria) check(`${key}: points at aria-label="${aria}", which is in the code`, CODE.includes(`aria-label="${aria}"`) || CODE.includes(`aria-label={'${aria}'}`), t)

@@ -277,7 +277,7 @@ export default function LogoCheckPage() {
           somebody concludes their back catalogue is clear when part of it
           was never looked at. */}
       {unchecked.length > 0 && (
-        <div className="card p-5 mb-6">
+        <div data-tour="logo-unchecked" className="card p-5 mb-6">
           <h3 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
             Not checked
           </h3>

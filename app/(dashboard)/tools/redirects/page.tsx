@@ -183,6 +183,7 @@ export default function RedirectsPage() {
           {/* Step 1 — the list lives in Search Console, so make getting there
               one click instead of a set of directions people have to follow. */}
           <div
+            data-tour="rd-gsc"
             className="flex items-center justify-between gap-3 flex-wrap rounded-lg px-3 py-2.5 mb-3"
             style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)' }}
           >
@@ -207,7 +208,7 @@ export default function RedirectsPage() {
           </div>
 
           <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-2)' }}>Step 2: paste or upload it here</label>
-          <textarea value={input} onChange={e => setInput(e.target.value)} rows={5}
+          <textarea data-tour="rd-paste" value={input} onChange={e => setInput(e.target.value)} rows={5}
             placeholder={`Paste 404 URLs, one per line, or the exported CSV's contents:\nhttps://yoursite.com/old-review/\nhttps://yoursite.com/another-review-2/`}
             className="w-full rounded-lg px-3 py-2 text-[13px] font-mono outline-none"
             style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)' }} />
@@ -233,7 +234,7 @@ export default function RedirectsPage() {
         {/* Results */}
         {matches && matches.length > 0 && (
           <>
-            <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+            <div data-tour="rd-apply" className="flex items-center justify-between gap-3 mb-2 flex-wrap">
               <span className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
                 {matches.length} URLs · {pending.length} selected to redirect · {appliedFroms.size} applied
               </span>
@@ -246,7 +247,7 @@ export default function RedirectsPage() {
 
             {/* Bulk actions — the fast path. Most 404s with no live match just
                 want to point at the homepage; do it in one click. */}
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
+            <div data-tour="rd-bulk" className="flex items-center gap-2 mb-3 flex-wrap">
               <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Bulk:</span>
               {unmatchedCount > 0 && (
                 <button onClick={sendUnmatchedToHome}
@@ -271,7 +272,7 @@ export default function RedirectsPage() {
               </button>
             </div>
 
-            <div className="card divide-y divide-gray-100 dark:divide-white/10">
+            <div data-tour="rd-matches" className="card divide-y divide-gray-100 dark:divide-white/10">
               {matches.map(m => {
                 const done = appliedFroms.has(m.from)
                 const b = confBadge(m.confidence)

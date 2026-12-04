@@ -343,7 +343,7 @@ export default function BillingPage() {
           {/* TRYBE MVP Plus (lib/trybe-plan): what this member pays for, how to
               manage it, and that Pro replaces it with the difference charged. */}
           {trybePlan && (
-            <div className="rounded-2xl p-5 border" style={{ borderColor: 'rgb(var(--brand-rgb) / .30)', background: 'rgb(var(--brand-rgb) / .05)' }}>
+            <div data-tour="bill-trybe" className="rounded-2xl p-5 border" style={{ borderColor: 'rgb(var(--brand-rgb) / .30)', background: 'rgb(var(--brand-rgb) / .05)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED] mb-1">Your plan</p>
               <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{trybePlanLine(trybePlan)}</p>
               <ul className="mt-2 text-[13px] text-[#3a3a3c] dark:text-[#ebebf0] list-disc pl-5 space-y-0.5">
@@ -487,7 +487,7 @@ export default function BillingPage() {
           )}
 
           {/* Current plan + usage */}
-          <div className="card p-6">
+          <div data-tour="bill-current" className="card p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Current Plan</h2>
               {isPaid && (
@@ -572,7 +572,7 @@ export default function BillingPage() {
 
           {/* Plans */}
           {tier !== 'admin' && !awaitingWebhook && (
-            <div ref={planPickerRef} className="card p-6">
+            <div ref={planPickerRef} data-tour="bill-plans" className="card p-6">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-4">
                 {isPaid ? 'Change plan' : 'Upgrade your plan'}
               </h2>
@@ -649,7 +649,7 @@ export default function BillingPage() {
                   own "Add promotion code" field never appears for them — which
                   used to make promo codes impossible on any upgrade. New
                   subscribers get that field on the Checkout page instead. */}
-              <div className="mt-4 pt-4 border-t border-gray-100 dark:border-white/10">
+              <div data-tour="bill-promo" className="mt-4 pt-4 border-t border-gray-100 dark:border-white/10">
                 <label htmlFor="promo-code" className="block text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                   Have a promo code?
                 </label>

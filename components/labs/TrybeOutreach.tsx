@@ -3024,7 +3024,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         {layout ? (
           // ONE SEARCH ROW (trybe_layout): what you review, or a brand by name.
           // The niches are in the filter column beside the brands.
-          <div className={card} style={cardStyle}>
+          <div data-tour="find-search" className={card} style={cardStyle}>
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <div className="min-w-0">
                 <label htmlFor="trybe-kw" className="text-[13px] font-semibold">Search what you review</label>
@@ -3067,7 +3067,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             )}
           </div>
         ) : (
-        <div className={card} style={cardStyle}>
+        <div data-tour="find-search" className={card} style={cardStyle}>
           <p className="text-[14px] font-semibold">{preview ? '' : '2. '}Find brands for your channel</p>
 
           <div className="mt-3 rounded-2xl border-2 p-4" style={{ borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.05)' }}>
@@ -3193,7 +3193,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           </>)
           if (!(v2 && !preview && core.trim() && !editingCore)) return setup
           return (
-            <details className={card} style={cardStyle}>
+            <details data-tour="find-setup" className={card} style={cardStyle}>
               <summary className="cursor-pointer flex flex-wrap items-center gap-x-3 gap-y-1 list-none [&::-webkit-details-marker]:hidden">
                 <span className="text-[14px] font-semibold">Your outreach setup</span>
                 <span className="text-[12px]" style={soft}>Core message saved. Your intro video and your stage are in here too.</span>
@@ -3231,7 +3231,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   <Lock size={12} /> Message brands on Pro
                 </a>
               )}
-              {!preview && <div className={layout ? 'w-full flex flex-wrap gap-2' : 'ml-auto flex flex-wrap gap-2'}>
+              {!preview && <div data-tour="find-actions" className={layout ? 'w-full flex flex-wrap gap-2' : 'ml-auto flex flex-wrap gap-2'}>
                 <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ background: GREEN, color: '#fff' }}
                   title="MVP reads your blog posts, social pushes, TRYBE submissions and the brands you work with, then finds 100 TRYBE brands new to you that spend on ads and send samples.">
                   {top100Busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} My top 100
@@ -3484,7 +3484,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             )}
             {/* THE TABLE (the new TRYBE): the same search as rows to compare. */}
             {v2 && (live?.brands || []).length > 0 && (
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div data-tour="find-view" className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[12px]" style={soft}>{listView === 'table' ? 'Press a heading to sort. Press a name to see everything MVP knows about the brand.' : 'Press a name to see everything MVP knows about the brand.'}</span>
                 {/* WHAT GREEN AND RED MEAN (Seb, 2026-11-25). */}
                 <PayBasisKey />

@@ -170,7 +170,7 @@ export default function YourUsage() {
 
           {/* WHAT NEEDS ATTENTION, first: the limits used up or nearly so. */}
           {out.length > 0 ? (
-            <div className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'rgba(220,38,38,0.35)', background: 'rgba(220,38,38,0.06)' }}>
+            <div data-tour="use-alert" className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'rgba(220,38,38,0.35)', background: 'rgba(220,38,38,0.06)' }}>
               <XCircle size={18} style={{ color: '#DC2626' }} className="shrink-0 mt-0.5" />
               <div className="text-[13px]" style={{ color: 'var(--text)' }}>
                 <b>Used up: {out.map((a) => a.label).join(', ')}.</b>{' '}
@@ -179,7 +179,7 @@ export default function YourUsage() {
               </div>
             </div>
           ) : close.length > 0 ? (
-            <div className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'rgba(217,119,6,0.35)', background: 'rgba(217,119,6,0.06)' }}>
+            <div data-tour="use-alert" className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'rgba(217,119,6,0.35)', background: 'rgba(217,119,6,0.06)' }}>
               <AlertTriangle size={18} style={{ color: '#D97706' }} className="shrink-0 mt-0.5" />
               <div className="text-[13px]" style={{ color: 'var(--text)' }}>
                 <b>Almost used up: {close.map((a) => a.label).join(', ')}.</b> Over 80% used.
@@ -187,13 +187,13 @@ export default function YourUsage() {
               </div>
             </div>
           ) : all.length > 0 ? (
-            <div className="rounded-2xl border p-4 flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
+            <div data-tour="use-alert" className="rounded-2xl border p-4 flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
               <CheckCircle2 size={18} style={{ color: '#10B981' }} className="shrink-0" />
               <p className="text-[13px]" style={{ color: 'var(--text)' }}>Plenty left on everything.</p>
             </div>
           ) : null}
 
-          <section>
+          <section data-tour="use-month">
             <div className="flex items-baseline justify-between gap-3 mb-2">
               <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>{summary.lifetime ? 'Your trial' : 'This month'}</h2>
               <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-soft)' }}>
@@ -212,7 +212,7 @@ export default function YourUsage() {
           </section>
 
           {daily && daily.length > 0 && (
-            <section>
+            <section data-tour="use-daily">
               <h2 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Every 24 hours</h2>
               <p className="text-[12.5px] mb-2" style={{ color: 'var(--text-soft)' }}>
                 These share an allowance an outside service gives all of MVP, so they count the last 24 hours, and each one comes back 24 hours after you used it.
