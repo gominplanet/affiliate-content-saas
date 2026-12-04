@@ -22,7 +22,7 @@ check('an admin viewing as Free sees TRYBE MVP Free', trybeAccess('trial', { adm
 check('Pro keeps all of it, the Amazon plan its preview', trybeAccess('pro') === 'full' && trybeAccess('admin') === 'full' && trybeAccess('amazon') === 'preview' && trybeAccess('amazon', { adminPreview: true }) === 'preview')
 
 // 2. What is open
-for (const t of ['find', 'top100', 'queue', 'sent', 'inbox', 'upload', 'create', 'analytics', 'brands', 'submissions', 'week', 'home']) check(`the ${t} tab is open`, FREE_TABS.includes(t))
+for (const t of ['find', 'top100', 'queue', 'sent', 'inbox', 'upload', 'create', 'analytics', 'brands', 'submissions', 'week', 'home', 'deadlines', 'invites']) check(`the ${t} tab is open`, FREE_TABS.includes(t))
 for (const t of ['stars', 'filmed', 'working', 'changes']) check(`the ${t} tab shows what Pro adds`, !FREE_TABS.includes(t))
 for (const a of ['browse', 'adopt', 'draft', 'claim', 'result', 'settings', 'top_board', 'my_stats', 'upload_note', 'video_plan']) check(`${a} is allowed`, freeAllows(a).ok)
 for (const a of ['match', 'suggest_reply', 'kickoff', 'followup', 'message_links', 'top100_profile', 'intro_script', 'daily_refresh', 'directory_refresh', 'meta_ads']) check(`${a} is Pro`, !freeAllows(a).ok && !FREE_ACTIONS.has(a))

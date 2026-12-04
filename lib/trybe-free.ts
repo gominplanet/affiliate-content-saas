@@ -66,8 +66,11 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
   return `${base}${TRYBE_SALES_PAGE}${q ? `?${q}` : ''}`
 }
 
-/** The tabs open on TRYBE MVP Free; the others show what Pro adds. */
-export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
+/** The tabs open on TRYBE MVP Free; the others show what Pro adds. Invites
+ *  too (2026-12-04): the tour says brand invites are free, the Today banner
+ *  and the menu count them, and they are TRYBE's own inbox read by SCOUT, so
+ *  a locked Invites tab was a free feature shown as Pro. */
+export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands']
 
 /** The server actions TRYBE MVP Free may call (POST). The GET that loads the
  *  page is allowed too. Everything else answers that it is on Pro. */
