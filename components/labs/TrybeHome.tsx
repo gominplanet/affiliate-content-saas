@@ -10,7 +10,7 @@
 // Every brand's name opens its page. Every figure says the window it covers.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck, Compass } from 'lucide-react'
 import { StatTiles } from '@/components/labs/trybe-look'
 import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
@@ -53,7 +53,9 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0 }: {
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0, onTour }: {
+  /** Start the guided tour of this page (components/tour/SpotlightTour). */
+  onTour?: () => void
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
@@ -180,7 +182,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     <div className="flex flex-col gap-8">
       {/* ── YOUR WEEK, IN ONE LINE: each count jumps to its list below ── */}
       {mine && week && (
-        <div className="rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px]" style={{ border: '1px solid rgb(var(--brand-rgb) / 0.30)', background: 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Your week">
+        <div data-tour="your-week" className="rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px]" style={{ border: '1px solid rgb(var(--brand-rgb) / 0.30)', background: 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Your week">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--accent)' }} aria-hidden="true" />
           <span className="font-bold" style={{ color: 'var(--accent-text, var(--accent))' }}>Your week</span>
           {week.brands > 0 && <button type="button" onClick={() => jump('trybe-your-brands')} className="font-semibold hover:underline" style={ui.text}>{week.brands} of your brands changed</button>}
@@ -190,13 +192,17 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       )}
       {mine && (
         <div className="flex flex-col gap-2.5">
-          <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
-          <StatTiles tiles={tiles} />
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
+            {/* THE GUIDED TOUR, AGAIN (Seb, 2026-12-04): new members get it by themselves once. */}
+            {onTour && <button type="button" data-tour="tour-again" onClick={onTour} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5" style={{ color: 'var(--accent-text, var(--accent))', border: '1px solid rgb(var(--brand-rgb) / 0.30)' }}><Compass size={14} /> Take the tour</button>}
+          </div>
+          <div data-tour="home-tiles"><StatTiles tiles={tiles} /></div>
         </div>
       )}
       {/* ── DO THIS NEXT: one thing first, the two after it under Then ── */}
       {mine && (
-        <section className="rounded-[22px] p-5 sm:p-6" style={ui.card} aria-label="Do this next">
+        <section data-tour="do-next" className="rounded-[22px] p-5 sm:p-6" style={ui.card} aria-label="Do this next">
           <p className="text-[11px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.1em' }}>Do this next</p>
           {!first ? <p className="text-[13.5px] mt-2 inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Working out what needs you first&hellip;</p> : (
             <>

@@ -150,7 +150,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invit
           const waiting = g.items.reduce((n, it) => n + countOf(it), 0)
           const Icon = g.icon
           return (
-            <button key={g.id} type="button" aria-current={on ? 'true' : undefined}
+            <button key={g.id} type="button" data-tour={`nav-${g.id}`} aria-current={on ? 'true' : undefined}
               onClick={() => { if (!on) go(firstOf(g.items[0])) }}
               className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 hover:brightness-[1.03]"
               style={on
