@@ -19,10 +19,13 @@
 // and the phone), else as MVP kept it last time, and said which.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, RotateCcw, AlertTriangle, Check, CalendarClock, Clapperboard, UploadCloud, MessageCircle, CircleCheck, Undo2 } from 'lucide-react'
+import { Loader2, RotateCcw, AlertTriangle, Check, CalendarClock, Clapperboard, UploadCloud, MessageCircle, CircleCheck, Undo2, PenLine, ChevronRight } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { sampleStage } from '@/lib/trybe-brand-page'
-import { readSampleDeadlines, moreTimeNote, type SampleDeadline } from '@/lib/trybe-sample-deadlines'
+import { readSampleDeadlines, moreTimeNote, sampleScoreOf, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
+import { scoreLine, scoreLift, needsAttention, samplePill, type PillTone } from '@/lib/trybe-look'
+import { StatusPill } from '@/components/labs/trybe-look'
+import { ScoreRing } from '@/components/labs/trybe-ui'
 import { settleWithTrybe } from '@/lib/trybe-sample-settle'
 import { deadlineItems, bucketCounts, headline, countdownWords, dueLine, deadlineStrip, byBrand, initials, BUCKETS, BUCKET_WORDS, BUCKET_COLOR, type Bucket, type DeadlineItem, type SavedSample } from '@/lib/trybe-deadline-board'
 
@@ -37,10 +40,12 @@ const tint = (hex: string, a: number) => `${hex}${Math.round(a * 255).toString(1
 type Live = Array<SampleDeadline & { cancelled?: boolean }>
 type Filter = { kind: 'bucket'; b: Bucket } | { kind: 'day'; key: string; label: string } | null
 
-export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue, onWeek }: {
+export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, onAsk, onDue, onWeek }: {
   /** SCOUT can read TRYBE: the deadlines are read fresh. */
   canRead: boolean
   onMake?: (s: { brandId: string | null; brand: string; product: string }) => void
+  /** Write the brand's scripts (every plan; the Video Builder is Plus and Pro). */
+  onScripts?: (s: { brandId: string | null; brand: string; product: string }) => void
   onUpload?: () => void
   onAsk?: (s: { brandId: string | null; brand: string; note: string }) => void
   /** How many are late or due within 3 days, for the red number in the menu. */
@@ -57,6 +62,9 @@ export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue
   const [filter, setFilter] = useState<Filter>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<{ text: string; undo?: { id: string } } | null>(null)
+  // The sample score, TRYBE's own when its answer carries one (lib/trybe-sample-deadlines).
+  const [score, setScore] = useState<SampleScore | null>(null)
+  const [allSamples, setAllSamples] = useState(false)
 
   const loadSaved = useCallback(async () => {
     setSavedErr(null)
@@ -87,6 +95,7 @@ export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue
       const settled = await settleWithTrybe(before, requestTrybeApi)
       const dl: Live = settled.samples.map((d) => ({ ...d, brand: d.brand || (d.brandId ? names.get(d.brandId) ?? null : null), cancelled: sampleStage(d.status) === 'no' }))
       setLive(dl)
+      setScore(sampleScoreOf(r.json, settled.samples))
       const nSettled = settled.samples.filter((d) => d.settledBy).length
       setReadNote({ ok: settled.failed === 0, text: `Read from TRYBE at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.${nSettled ? ` ${nSettled} sample${nSettled === 1 ? '' : 's'} already have a video on TRYBE, so ${nSettled === 1 ? 'it is' : 'they are'} not owed.` : ''}${settled.failed ? ` MVP could not read your videos for ${settled.failed} brand${settled.failed === 1 ? '' : 's'}, so a sample you already sent there may still show here.` : ''}` })
       const items = dl.filter((d) => d.brand && (d.dueAt || d.deliveredAt)).map((d) => ({ brandName: d.brand, brandId: d.brandId, product: d.product, dueAt: d.dueAt, dueEstimated: !d.dueFromTrybe, deliveredAt: d.deliveredAt, status: d.status, fulfilled: d.fulfilled }))
@@ -106,6 +115,23 @@ export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue
   }, [items, filter, strip])
   const brands = useMemo(() => byBrand(shown), [shown])
   const worst = BUCKETS.find((b) => counts[b].n > 0 && b !== 'later' && b !== 'week') ?? null
+  // TRYBE'S SAMPLES PAGE, BROUGHT IN (Seb, 2026-12-04: "The samples, scoring,
+  // 30 out of 37 fulfilled, needs attention list ... a submit video button on
+  // every row"): the score and how far it rises, the videos owed soonest
+  // first, and every sample with its status.
+  const att = useMemo(() => needsAttention(items, 5), [items])
+  const sl = scoreLine(score)
+  const lift = scoreLift(score, items.length)
+  const yours = useMemo(() => {
+    const rank: Record<PillTone, number> = { approved: 0, pending: 1, done: 2, denied: 3, cancelled: 4 }
+    const rows = live
+      ? live.map((d) => ({ key: `${d.id ?? ''}${d.brand}${d.product}`, brand: d.brand || 'A brand', product: d.product, pill: samplePill(d) }))
+      : (saved ?? []).map((s) => ({ key: s.id, brand: s.brand_name, product: s.product, pill: samplePill({ status: s.trybe_status || '', deliveredAt: s.delivered_at, fulfilled: s.trybe_fulfilled === true || !!s.submitted_at }) }))
+    // Owed first (delivered, then on its way, then waiting to ship), then pending, sent, denied, cancelled.
+    const ship = (x: string | null) => (x?.startsWith('Delivered') ? 0 : x === 'On its way' ? 1 : 2)
+    return rows.sort((a, b) => rank[a.pill.tone] - rank[b.pill.tone] || ship(a.pill.ship) - ship(b.pill.ship))
+  }, [live, saved])
+  const toneColor = (t: string) => (t === 'late' ? '#DC2626' : t === 'today' || t === 'soon' ? '#B45309' : 'var(--text-2)')
 
   // I SENT IT: ticked Submitted on MVP (This week shows it too), with an undo.
   async function tickSent(id: string, on: boolean): Promise<SavedSample> {
@@ -183,6 +209,78 @@ export default function TrybeDeadlines({ canRead, onMake, onUpload, onAsk, onDue
           })}
         </div>
       </section>
+
+      {/* 1b. THE SCORE, WHAT NEEDS ATTENTION, AND EVERY SAMPLE (TRYBE's new Samples page, in MVP). */}
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4 min-w-0">
+          <section className={card} style={{ ...cardStyle, background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.09), rgb(var(--brand-rgb) / 0.02) 70%), var(--surface)' }} aria-label="Sample score">
+            <div className="flex items-center gap-4">
+              <ScoreRing score={sl.score} size={92} />
+              <div className="min-w-0">
+                <p className="text-[19px] font-extrabold leading-tight">Sample score</p>
+                <p className="text-[14.5px] mt-0.5" style={{ color: 'var(--text-2)' }}>{sl.line}</p>
+                {sl.from && <p className="text-[12px] mt-0.5" style={soft}>{sl.from}</p>}
+                {!score && <p className="text-[12px] mt-0.5" style={soft}>{reading ? 'Reading it from TRYBE...' : canRead ? 'TRYBE did not send a score with your samples.' : 'Read when SCOUT can reach TRYBE.'}</p>}
+              </div>
+            </div>
+            {/* BETTER THAN THE SCREEN IT COPIES: where the score goes, not only where it is. */}
+            {lift && <p className="mt-3 text-[13.5px] font-semibold rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: 'var(--accent-text, var(--accent))' }}>Send the {lift.n} video{lift.n === 1 ? '' : 's'} you owe and your score goes up to {lift.after}.</p>}
+          </section>
+
+          <section className={card} style={cardStyle} aria-label="Needs attention">
+            <p className="text-[17px] font-extrabold inline-flex items-center gap-2">Needs attention
+              <span className="rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums" style={{ background: att.total ? 'rgba(245,158,11,0.18)' : 'var(--surface-2)', color: att.total ? '#B45309' : 'var(--text-3)' }}>{att.total}</span>
+            </p>
+            {att.rows.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>No sample video owed. Nice.</p> : (
+              <ul className="mt-2 divide-y" style={{ borderColor: 'var(--border)' }}>
+                {att.rows.map((x) => (
+                  <li key={x.key} className="py-3 flex flex-wrap items-start gap-3" style={{ borderColor: 'var(--border)' }}>
+                    <span className="w-11 h-11 shrink-0 rounded-xl inline-flex items-center justify-center text-[14px] font-extrabold" style={{ background: 'var(--surface-2)', color: 'var(--text)' }} aria-hidden="true">{initials(x.brand)}</span>
+                    <div className="min-w-0 flex-1 basis-[12rem]">
+                      <p className="text-[15px] font-bold leading-tight">{x.brand}</p>
+                      <p className="text-[13px] truncate" style={{ color: 'var(--text-2)' }}>{x.product}</p>
+                      <p className="text-[13px] font-semibold" style={{ color: toneColor(x.tone) }}>{x.due}</p>
+                      <p className="text-[12.5px]" style={soft}>{x.detail}</p>
+                    </div>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      {onUpload && <button onClick={onUpload} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[13.5px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.14)', color: 'var(--accent-text, var(--accent))' }}><UploadCloud size={14} /> Submit video</button>}
+                      {/* The step before Submit video, which TRYBE leaves to you. */}
+                      {onMake ? <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><Clapperboard size={13} /> Make it with MVP</button>
+                        : onScripts ? <button onClick={() => onScripts({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><PenLine size={13} /> Write the scripts</button> : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {att.total > att.rows.length && <p className="text-[12.5px] mt-1" style={soft}>{att.total - att.rows.length} more below, by date.</p>}
+          </section>
+        </div>
+
+        <section className={`${card} min-w-0`} style={cardStyle} aria-label="Your samples">
+          <div className="flex items-center gap-2">
+            <p className="text-[17px] font-extrabold">Your samples</p>
+            <span className="text-[12.5px]" style={soft}>{yours.length}</span>
+            {onWeek && <button onClick={onWeek} className="ml-auto text-[12.5px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>Plan them on This week <ChevronRight size={13} /></button>}
+          </div>
+          {yours.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>{live || saved ? 'No sample requests yet.' : 'Reading...'}</p> : (
+            <ul className="mt-2 divide-y" style={{ borderColor: 'var(--border)' }}>
+              {(allSamples ? yours : yours.slice(0, 8)).map((x) => (
+                <li key={x.key} className="py-2.5 flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
+                  <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center text-[13px] font-extrabold" style={{ background: 'var(--surface-2)' }} aria-hidden="true">{initials(x.brand)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14.5px] font-bold leading-tight truncate">{x.brand}</p>
+                    <p className="text-[12.5px] truncate" style={{ color: 'var(--text-2)' }}>{x.product}</p>
+                    {x.pill.ship && <p className="text-[12.5px] font-semibold" style={{ color: x.pill.ship.startsWith('Delivered') ? '#B45309' : '#2563EB' }}>{x.pill.ship}</p>}
+                  </div>
+                  <StatusPill pill={x.pill} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {yours.length > 8 && <button onClick={() => setAllSamples((v) => !v)} className="mt-1 text-[12.5px] font-semibold underline" style={soft}>{allSamples ? 'Show fewer' : `Show all ${yours.length}`}</button>}
+          {!live && saved && saved.length > 0 && <p className="text-[11.5px] mt-1" style={soft}>As MVP kept them last time; read again from TRYBE for where each one is now.</p>}
+        </section>
+      </div>
 
       {/* 2. THE NEXT 14 DAYS, late first: each day with how many are due, coloured by the worst. */}
       {items.length > 0 && (

@@ -29,7 +29,9 @@ import { useTrybeSubmissions, useTrybeSubList } from '@/components/labs/useTrybe
 import TrybeSubList from '@/components/labs/TrybeSubList'
 import type { SubFilter } from '@/lib/trybe-sub-list'
 import { paceOf, adBrands, adWinners, bestVideos, notRunning, diagnose, remixOf, whoPays, concentrationOf, concentrationWords, DIAGNOSIS_WORDS, AD_PERIODS, type AdPeriod, type AdTotals, type PayFact, type Delivery, type ZeroRead } from '@/lib/trybe-ads'
-import { approvalRateOf, brandAdTotals, sameBrand, NO_COUNTS } from '@/lib/trybe-analytics'
+import { brandAdTotals, sameBrand, NO_COUNTS } from '@/lib/trybe-analytics'
+import { decidedApproval, SUB_COLORS } from '@/lib/trybe-look'
+import { SegmentGauge } from '@/components/labs/trybe-look'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -62,10 +64,10 @@ function Chip({ word, color }: { word: string; color: string }) {
 }
 
 const SUB_ROWS = [
-  { key: 'approved', label: 'Approved', color: '#16A34A' },
-  { key: 'pending', label: 'Pending', color: '#3B82F6' },
-  { key: 'revision', label: 'Revision', color: '#EAB308' },
-  { key: 'rejected', label: 'Rejected', color: '#DC2626' },
+  { key: 'approved', label: 'Approved', color: SUB_COLORS.approved },
+  { key: 'pending', label: 'Pending', color: SUB_COLORS.pending },
+  { key: 'revision', label: 'Revision', color: SUB_COLORS.revision },
+  { key: 'rejected', label: 'Rejected', color: SUB_COLORS.rejected },
 ] as const
 
 export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolean; isAdmin?: boolean; onPlan?: () => void }) {
@@ -141,7 +143,10 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
     : { ...NO_COUNTS }
   // One brand whose list could not be read is "not read", never 0.
   const oneUnread = !!brand && (!oneSubs || !oneSubs.read)
-  const rate = approvalRateOf(counts)
+  // THE APPROVAL RATE AS TRYBE COUNTS IT (Seb, 2026-12-04, TRYBE's new
+  // Analytics: 80 approved, 3 revision, 0 rejected, "96% approval rate"):
+  // approved out of the videos brands decided, so MVP and TRYBE agree.
+  const rate = decidedApproval(counts)
 
   return (
     <section className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Analytics">
@@ -179,30 +184,32 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       )}
 
       {/* TOTAL SUBMISSIONS, as TRYBE splits them, with its approval rate. */}
-      <div className="rounded-lg px-3 py-2.5 mb-3" style={{ background: 'var(--surface-2)' }}>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <div>
-            <p className="text-[10.5px] font-bold uppercase tracking-wider" style={soft}>Total submissions{brand ? `, ${brand.name}` : ''}</p>
-            {subs.read && !oneUnread
-              ? <p className="text-[24px] font-extrabold tabular-nums leading-tight">{counts.total}</p>
-              : <p className="text-[13px] font-semibold" style={soft}>{subs.loading ? 'Reading...' : 'not read'}</p>}
-            {subs.read && !oneUnread && <p className="text-[11.5px]" style={soft}>Approval rate (approved out of all sent): <b style={{ color: rate ? GREEN : 'var(--text-2)' }}>{rate == null ? 'none yet' : `${Math.round(rate * 100)}%`}</b></p>}
-          </div>
-          {subs.read && !oneUnread && (
-            <ul className="flex flex-wrap gap-x-5 gap-y-1">
+      <div className="rounded-2xl px-4 py-4 mb-3" style={{ background: 'var(--surface-2)' }}>
+        <p className="text-[15px] font-bold">Total submissions{brand ? `, ${brand.name}` : ''}</p>
+        {subs.read && !oneUnread ? (
+          // THE GAUGE, AS TRYBE'S NEW ANALYTICS DRAWS IT: each status its
+          // share of the half circle, the total inside, the approval rate under it.
+          <div className="mt-2 flex flex-wrap items-center gap-x-8 gap-y-3">
+            <SegmentGauge size={220} label={`${counts.total} submissions: ${counts.approved} approved, ${counts.pending} pending, ${counts.revision} revision, ${counts.rejected} rejected`}
+              parts={SUB_ROWS.map((r) => ({ key: r.key, value: counts[r.key], color: r.color }))}
+              big={counts.total.toLocaleString()}
+              caption={rate == null ? 'None decided yet' : `${Math.round(rate * 100)}% approval rate`} />
+            <ul className="flex-1 min-w-[14rem] max-w-sm flex flex-col gap-1">
               {SUB_ROWS.map((r) => (
                 <li key={r.key}>
                   <button type="button" onClick={() => setSubFilter(subFilter === r.key ? null : r.key)} aria-pressed={subFilter === r.key} title={`See your ${r.label.toLowerCase()} videos`}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] rounded-md px-1 -mx-1" style={subFilter === r.key ? { background: 'rgb(var(--brand-rgb) / 0.12)' } : undefined}>
-                    <span className="w-1 h-4 rounded-full" style={{ background: r.color }} />
-                    <b className="tabular-nums">{counts[r.key]}</b><span className="underline decoration-dotted underline-offset-2" style={soft}>{r.label}</span>
+                    className="w-full flex items-center gap-2.5 text-[14px] rounded-lg px-2 py-1.5" style={subFilter === r.key ? { background: 'rgb(var(--brand-rgb) / 0.12)' } : undefined}>
+                    <span className="w-1 h-5 rounded-full shrink-0" style={{ background: r.color }} />
+                    <span className="underline decoration-dotted underline-offset-2" style={{ color: 'var(--text)' }}>{r.label}</span>
+                    <b className="ml-auto tabular-nums">{counts[r.key]}</b>
                   </button>
                 </li>
               ))}
-              {counts.other > 0 && <li className="text-[12px]" style={soft}>{counts.other} with a status MVP could not place</li>}
+              {counts.other > 0 && <li className="text-[12px] px-2" style={soft}>{counts.other} with a status MVP could not place</li>}
+              {rate != null && <li className="text-[11.5px] px-2 pt-1" style={soft}>Approval rate (approved out of the videos brands decided, as TRYBE counts it){counts.pending > 0 ? `; ${counts.pending} still in review are not in it yet` : ''}.</li>}
             </ul>
-          )}
-        </div>
+          </div>
+        ) : <p className="text-[13px] font-semibold mt-1" style={soft}>{subs.loading ? 'Reading...' : 'not read'}</p>}
         {subs.error && <p className="text-[12px] mt-1.5" style={{ color: RED }}>{subs.error}</p>}
         {subs.read && (subs.read.partial ?? 0) > 0 && (
           <p className="text-[12px] mt-1.5" style={soft}>{subs.read.partial} brand{subs.read.partial === 1 ? '' : 's'} counted in the total but not split by status: MVP reads 25 brand lists at a time.</p>

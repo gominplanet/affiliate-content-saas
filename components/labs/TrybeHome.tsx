@@ -10,7 +10,9 @@
 // Every brand's name opens its page. Every figure says the window it covers.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw } from 'lucide-react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail } from 'lucide-react'
+import { StatTiles } from '@/components/labs/trybe-look'
+import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
 import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
@@ -49,7 +51,7 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null }: {
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0 }: {
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
@@ -61,7 +63,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
    *  the warmest leads, first on the creator's own home. */
   invites?: React.ReactNode
   /** Open a TRYBE tab. */
-  go: (tab: 'find' | 'queue' | 'inbox' | 'week' | 'changes' | 'stars' | 'sent' | 'analytics') => void
+  go: (tab: 'find' | 'queue' | 'inbox' | 'week' | 'changes' | 'stars' | 'sent' | 'analytics' | 'submissions' | 'brands' | 'invites' | 'deadlines') => void
+  /** Brands inviting you on TRYBE now (TRYBE's own inbox), null when not read. */
+  inviteCount?: number | null
+  /** Sample videos late or due within 3 days. */
+  owedSoon?: number
   unread: number
   queue: number
   repliedWeek: number
@@ -90,6 +96,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   // YOUR TRYBE, LAST 30 DAYS: the same read as Earnings, shared, so opening
   // Earnings after this reads nothing twice.
   const ads = useTrybeAds(canMoney, '30d')
+  // The tiles' submissions: the same read as Analytics, shared and kept 5 minutes.
+  const subs = useTrybeSubmissions(canMoney && view !== 'market', '30d')
   const [d, setD] = useState<HomeRead | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -133,8 +141,27 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     t.top100?.now ? `${t.top100.now} entered the Top 100` : null,
   ].filter(Boolean) : []
 
+  // THE ROW OF TILES, AS TRYBE'S NEW HOME HAS IT (Seb, 2026-12-04: "the row
+  // of tiles at the top. I think that's good"): your last 30 days, each one
+  // opening its page. A number not read says so, never 0.
+  const money = (n: number | null | undefined) => (n == null ? null : `$${Math.round(n).toLocaleString()}`)
+  const all = subs.read?.all ?? null
+  const tiles = [
+    { key: 'earned', icon: <DollarSign size={16} />, label: 'Earned', value: canMoney ? money(ads.month?.earned) : null, line: ads.week?.earned != null ? `${money(ads.week.earned)} in the last 7 days` : null, onClick: () => go('analytics') },
+    { key: 'subs', icon: <Clapperboard size={16} />, label: 'Submissions', value: all ? all.total.toLocaleString() : null, line: all ? `${all.approved} approved, ${all.pending} in review` : subs.loading ? 'Reading from TRYBE' : null, onClick: () => go('submissions') },
+    { key: 'brands', icon: <Store size={16} />, label: 'Brands', value: subs.read ? subs.read.brands.length.toLocaleString() : null, line: 'You sent videos to', onClick: () => go('brands') },
+    { key: 'invites', icon: <Mail size={16} />, label: 'Invites', value: inviteCount == null ? null : String(inviteCount), line: inviteCount ? 'Brands asking you to join' : 'None waiting', onClick: () => go('invites'), accent: !!inviteCount },
+    { key: 'owed', icon: <Package size={16} />, label: 'Videos owed', value: samples ? String(samples.here) : null, line: owedSoon ? `${owedSoon} late or due within 3 days` : samples ? 'Samples here, not filmed' : 'From your samples', onClick: () => go('deadlines'), hot: owedSoon > 0 },
+  ]
+
   return (
     <div className="flex flex-col gap-8">
+      {mine && (
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
+          <StatTiles tiles={tiles} />
+        </div>
+      )}
       {/* ── BRANDS THAT INVITED YOU: the warmest leads, before anything else ── */}
       {mine && invites ? <div className="-mb-3">{invites}</div> : null}
       {/* ── THE WEEK, IN ONE LINE ─────────────────────────────────────────── */}

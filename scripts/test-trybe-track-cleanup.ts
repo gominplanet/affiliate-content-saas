@@ -47,7 +47,7 @@ check('a rate from read numbers still drops', j({ earnings: 0, submitted: 11, ap
 
 // Words.
 check('My brands says all time and never adds an unread figure as 0', /label="Earned on TRYBE, all time"/.test(MB) && /TRYBE gave no figure for/.test(MB) && /label="Earned, all time"/.test(MB))
-check('both approval rates are named', /'Approved of sent' : 'Approved of decided'/.test(MB) && /Approval rate \(approved out of all sent\)/.test(read('components/labs/TrybeAds.tsx')))
+check('both approval rates are named', /'Approved of sent' : 'Approved of decided'/.test(MB) && /Approval rate \(approved out of the videos brands decided, as TRYBE counts it\)/.test(read('components/labs/TrybeAds.tsx')))
 const ADS = read('components/labs/TrybeAds.tsx')
 check('one brand not read is "not read", never 0', /const oneUnread = !!brand && \(!oneSubs \|\| !oneSubs\.read\)/.test(ADS) && /subs\.read && !oneUnread/.test(ADS))
 check('ad videos or totals not read are said, never "no ads"', /read\.videosRead !== false/.test(ADS) && /TRYBE&rsquo;s totals did not answer/.test(ADS) && /if \(ads\.videosRead === false\)/.test(MB))

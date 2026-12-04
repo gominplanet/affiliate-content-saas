@@ -2952,7 +2952,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Then any brand challenge you are chasing (Seb, 2026-11-20).
         stage={!preview && <><TrybeStage canRead={canMyBrands} onGo={go} /><TrybeChallenges canRead={canMyBrands} /></>}
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
-        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />} />}
+        hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
+        // The row of tiles (Seb, 2026-12-04): invites from TRYBE's own inbox, and the videos due soon.
+        inviteCount={boxInvites ? boxInvites.invites.length : null} owedSoon={dueSoon} />}
 
       {/* INVITES, ITS OWN PAGE (Seb, 2026-12-03): every brand that invited you
           on TRYBE, what it pays and said, MVP's read, scripts, and Accept on
@@ -3833,7 +3835,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* DEADLINES (Seb, 2026-12-02: "super important and needs to be prominent"). */}
       {tab === 'deadlines' && (
-        <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')}
+        <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')} onScripts={() => setTab('create')}
           onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
           onUpload={() => setTab('upload')}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }} />
