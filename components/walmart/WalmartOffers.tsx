@@ -198,7 +198,7 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
   }
 
   return (
-    <div className="rounded-xl border mb-5 overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+    <div data-tour="walmart-offers" className="rounded-xl border mb-5 overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       {/* Header */}
       <div className="flex items-center gap-2.5 p-4 border-b" style={{ borderColor: 'var(--border)', background: `linear-gradient(90deg, ${WM_BLUE}14 0%, transparent 60%)` }}>
         <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: WM_BLUE }}>

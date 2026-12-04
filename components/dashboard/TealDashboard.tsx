@@ -141,7 +141,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
     <>
       {/* ── PINNED: the tools this member pinned, first. ── */}
       {groups && groups.length > 0 && (
-        <section aria-labelledby="pinned-h" className="flex flex-col gap-3">
+        <section data-tour="db-pinned" aria-labelledby="pinned-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="pinned-h" className="text-[20px] font-extrabold inline-flex items-center gap-2"><Pin size={18} style={{ color: 'var(--accent-text)' }} /> Pinned</h2>
             <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>
@@ -186,7 +186,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
     <>
       {/* ── 2. This month ── */}
       {(buckets.length > 0 || usageFailed || usage === null) && (
-        <section aria-labelledby="month-h" className="flex flex-col gap-3">
+        <section data-tour="db-month" aria-labelledby="month-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="month-h" className="text-[20px] font-extrabold">This month</h2>
             <p className="text-[13px] flex items-center gap-3" style={{ color: 'var(--text-faint)' }}>
@@ -230,7 +230,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
     <>
       {/* ── 3. Needs you ── */}
       {!todayShut && (
-        <section aria-labelledby="needs-h" className="flex flex-col gap-3">
+        <section data-tour="db-needs" aria-labelledby="needs-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="needs-h" className="text-[20px] font-extrabold">Needs you</h2>
@@ -335,7 +335,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           {!todayError && unread.length > 0 && (
             <p className="text-[13.5px]" style={{ color: '#FDBA74' }}>Could not check {unread.join(', ')}. Anything waiting there is not counted.</p>
           )}
-          <div className="mt-1.5 flex flex-wrap gap-2.5">
+          <div data-tour="db-start" className="mt-1.5 flex flex-wrap gap-2.5">
             <Link
               href={primary.href}
               className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold transition-colors bg-[#14B8A6] hover:bg-[#2DD4BF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4]"
@@ -370,7 +370,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
 
       {/* ── 4. Everything MVP does ── */}
       {groups && groups.length > 0 && (
-        <section aria-labelledby="all-h" className="flex flex-col gap-3">
+        <section data-tour="db-all" aria-labelledby="all-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="all-h" className="text-[20px] font-extrabold">Everything MVP does</h2>
             <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>Pick a job, then the tool. Each one says what it does. Pin the ones you use most to the top.</p>

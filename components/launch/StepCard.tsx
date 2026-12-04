@@ -40,6 +40,7 @@ export default function StepCard({
   const accent = done ? '#10B981' : current ? '#0EA5A4' : 'var(--border)'
   return (
     <section
+      data-tour={current ? 'lo-step-now' : undefined}
       className="rounded-2xl border transition-colors"
       style={{
         borderColor: current ? accent : 'var(--border)',

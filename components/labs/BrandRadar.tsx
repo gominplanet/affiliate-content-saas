@@ -119,7 +119,7 @@ export default function BrandRadar() {
       )}
 
       {/* ── Your brands: unified + searchable ─────────────────────────────── */}
-      <section className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <section data-tour="br-brands" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Tag size={16} style={{ color: ACCENT }} />
           <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Brands you’ve worked with</h2>
@@ -166,7 +166,7 @@ export default function BrandRadar() {
       </section>
 
       {/* ── TRYBE cross-check ─────────────────────────────────────────────── */}
-      <section className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <section data-tour="br-check" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Search size={16} style={{ color: ACCENT }} />
           <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Check brands against your history</h2>
@@ -213,7 +213,7 @@ export default function BrandRadar() {
       </section>
 
       {/* ── Sync controls ─────────────────────────────────────────────────── */}
-      <section className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <section data-tour="br-sync" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--text)' }}>Sync your sources</h2>
 
         {/* Amazon */}

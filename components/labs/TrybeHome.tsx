@@ -10,7 +10,7 @@
 // Every brand's name opens its page. Every figure says the window it covers.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck, Compass } from 'lucide-react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
 import { StatTiles } from '@/components/labs/trybe-look'
 import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
@@ -53,9 +53,7 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0, onTour }: {
-  /** Start the guided tour of this page (components/tour/SpotlightTour). */
-  onTour?: () => void
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0 }: {
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
@@ -194,8 +192,6 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
-            {/* THE GUIDED TOUR, AGAIN (Seb, 2026-12-04): new members get it by themselves once. */}
-            {onTour && <button type="button" data-tour="tour-again" onClick={onTour} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5" style={{ color: 'var(--accent-text, var(--accent))', border: '1px solid rgb(var(--brand-rgb) / 0.30)' }}><Compass size={14} /> Take the tour</button>}
           </div>
           <div data-tour="home-tiles"><StatTiles tiles={tiles} /></div>
         </div>

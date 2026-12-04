@@ -74,7 +74,7 @@ export default function DropResults({ drops, batches, sending, canSendTrybe, onB
   if (drops.length === 0) return null
   const now = Date.now()
   return (
-    <section className="flex flex-col gap-3">
+    <section data-tour="dr-results" className="flex flex-col gap-3">
       <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Your drops</h2>
       {drops.map((d) => {
         const b = d.batch_id ? batches[d.batch_id] : undefined

@@ -78,7 +78,7 @@ export default function LevantaSaved({ reloadKey }: { reloadKey: number }) {
   if (items !== null && items.length === 0) return null
 
   return (
-    <div className="mb-6">
+    <div data-tour="lev-saved" className="mb-6">
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
           <Bookmark size={14} className="inline -mt-0.5 mr-1.5" style={{ color: '#f59e0b' }} />

@@ -283,7 +283,7 @@ export default function BrandRecap() {
         Instagram, TikTok and Deal Radar posts from before this page existed may be missing: MVP only kept their links from now on. Everything posted from here on is included.
       </Notice>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div data-tour="brc-tools" className="flex flex-wrap items-center gap-2 mb-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a brand or product"
@@ -303,7 +303,7 @@ export default function BrandRecap() {
       {error && <Notice tone="error">Could not load your brands: {error}</Notice>}
       {loading && !data && <div className="flex items-center gap-2 text-[13px] text-[#86868b] py-10 justify-center"><Loader2 size={14} className="animate-spin" /> Gathering every link you published…</div>}
       {data && brands.length === 0 && !loading && (
-        <div className="card p-6 text-[13px] text-[#6e6e73] dark:text-[#aeaeb2]">
+        <div data-tour="brc-empty" className="card p-6 text-[13px] text-[#6e6e73] dark:text-[#aeaeb2]">
           {query ? 'No brand or product matches that.' : 'No Creator Connections brand has content from you yet. Once a video, post or social post about one of their products is live, the brand shows up here.'}
         </div>
       )}
@@ -318,7 +318,7 @@ export default function BrandRecap() {
           })()}
         </p>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul data-tour="brc-brands" className="flex flex-col gap-3">
         {brands.map((b) => (
           <li key={b.brandKey} className="card overflow-hidden">
             <button type="button" onClick={() => setOpenKey(openKey === b.brandKey ? null : b.brandKey)}

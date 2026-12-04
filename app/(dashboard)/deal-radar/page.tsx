@@ -147,7 +147,7 @@ function DigestToggle() {
   }
   if (enabled === null) return null
   return (
-    <div className="relative inline-flex items-center gap-1">
+    <div data-tour="dr-digest" className="relative inline-flex items-center gap-1">
       <button onClick={toggle} disabled={saving}
         className={`text-xs rounded-lg border px-2.5 py-2 inline-flex items-center gap-1.5 transition ${enabled ? 'bg-violet-600 text-white border-violet-600' : 'bg-background hover:bg-accent'}`}>
         <Mail size={13} /> Weekly digest{enabled ? ': On' : ''}
@@ -456,7 +456,7 @@ export default function DealRadarPage() {
 
       {/* Marketplace source toggle — Amazon (cached Keepa feed) vs Walmart (live
           time-boxed PartnerBoost boosts). */}
-      <div className="inline-flex rounded-full border p-0.5 bg-background">
+      <div data-tour="dr-source" className="inline-flex rounded-full border p-0.5 bg-background">
         {([['amazon', 'Amazon'], ['walmart', 'Walmart']] as const).map(([key, label]) => (
           <button key={key} onClick={() => setSource(key)}
             className={`px-4 h-8 text-sm font-semibold rounded-full transition-colors ${source === key ? (key === 'walmart' ? 'bg-[#0071CE] text-white' : 'bg-orange-500 text-white') : 'text-muted-foreground hover:text-foreground'}`}>
@@ -486,7 +486,7 @@ export default function DealRadarPage() {
       {source === 'amazon' && (<>
       {/* Double-win ticker */}
       {ticker.length > 0 && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+        <div data-tour="dr-double-wins" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2">
             <TrendingUp size={14} /> Double wins: on sale AND paying a bounty
           </div>
@@ -501,7 +501,7 @@ export default function DealRadarPage() {
       {/* Filter bar — a prominent search field, then one tidy row of filters
           with sort pinned right. Dropdowns are grouped as a soft-filled cluster;
           the on/off toggles are color-toned pills that read as one family. */}
-      <div className="rounded-2xl border bg-card p-3.5 space-y-3 shadow-sm">
+      <div data-tour="dr-filters" className="rounded-2xl border bg-card p-3.5 space-y-3 shadow-sm">
         {/* Search — the hero of the bar: taller, with a violet focus ring. */}
         <div className="group relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground transition-colors group-focus-within:text-violet-500" />
@@ -592,7 +592,7 @@ export default function DealRadarPage() {
         <EmptyState hasFilters={!!hasFilters} isAdmin={tier === 'admin'} onClear={clearFilters} onRefresh={() => void load()} />
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div data-tour="dr-deals" className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {deals.map((d) => <DealCard key={d.asin} deal={d} onQuickPost={setQuickPostDeal} selected={selected.has(d.asin)} onToggleSelect={isPaid && !isAmazonSocial ? toggleSelect : undefined} locked={!isPaid} socialOnly={isAmazonSocial} />)}
           </div>
           {hasMore && (

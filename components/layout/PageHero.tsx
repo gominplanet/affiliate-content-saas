@@ -22,6 +22,7 @@ import type { ReactNode } from 'react'
 import { useLook, useActiveNav } from './shell-nav-context'
 import { TealHeader, TealSteps } from './teal-ui'
 import { bannerFor } from '@/lib/banner-art'
+import { TourButton, useTour } from '@/components/tour/TourHost'
 
 interface PageHeroProps {
   title: string
@@ -47,9 +48,13 @@ interface PageHeroProps {
   steps?: Array<[string, string]>
 }
 
-export default function PageHero({ title, subtitle, actions, accent, media, guide, steps }: PageHeroProps) {
+export default function PageHero({ title, subtitle, actions, accent, media, guide: ownGuide, steps }: PageHeroProps) {
   const look = useLook()
   const active = useActiveNav()
+  // TAKE THE TOUR, TOP RIGHT, ON EVERY PAGE THAT HAS ONE (components/tour/TourHost;
+  // Seb, 2026-12-04: "add tours to it all where you can"), beside the page's guide.
+  const hasTour = !!useTour()?.tour
+  const guide = hasTour ? <div className="flex items-center gap-2"><TourButton />{ownGuide}</div> : ownGuide
   if (look === 'teal') {
     return (
       <>

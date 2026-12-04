@@ -156,6 +156,7 @@ export default function LevantaFinder({ onSavedChange }: { onSavedChange?: () =>
 
   return (
     <div
+      data-tour="lev-finder"
       className="rounded-2xl overflow-hidden mb-5"
       style={{ border: '2px solid rgba(14,116,144,0.45)', boxShadow: '0 14px 36px -16px rgba(14,116,144,0.45)', background: 'var(--surface)' }}>
       <div className="px-4 py-3" style={{ background: 'linear-gradient(180deg, rgba(34,211,238,0.12), transparent 85%)' }}>

@@ -824,7 +824,7 @@ export default function ReviewEditor() {
           </header>
           {tips}
           {/* THE THREE STEPS, in the order they happen. */}
-          <section aria-label="How it works" className="grid sm:grid-cols-3 gap-3">
+          <section data-tour="re-steps" aria-label="How it works" className="grid sm:grid-cols-3 gap-3">
             {[
               ['Film two takes', 'You talking about the product, then the product on its own.'],
               ['Add them', 'A batch from Google Drive, or one video. MVP pairs each talk with its B-roll.'],
@@ -852,7 +852,7 @@ export default function ReviewEditor() {
       {needsSql && <p className="text-[13px] rounded-xl border p-3" style={{ borderColor: AMBER, color: AMBER }}>{loadError}</p>}
 
       {/* 1. YOUR LOOK: set once, saved, shown as a summary until edited. */}
-      <section className={card} style={cardStyle} aria-label="Your look">
+      <section data-tour="re-look" className={card} style={cardStyle} aria-label="Your look">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className={h2}>Your look</h2>
@@ -897,7 +897,7 @@ export default function ReviewEditor() {
       </section>
 
       {/* 2. ADD VIDEOS: a batch from Google Drive or from this computer, or one video. */}
-      <section ref={addRef} id="add-videos" className={cn(card, 'scroll-mt-20')} style={cardStyle} aria-label="Add videos">
+      <section data-tour="re-add" ref={addRef} id="add-videos" className={cn(card, 'scroll-mt-20')} style={cardStyle} aria-label="Add videos">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className={h2}>Add videos</h2>
@@ -986,7 +986,7 @@ export default function ReviewEditor() {
       </section>
 
       {/* 3. YOUR VIDEOS */}
-      <section aria-label="Your videos" className="flex flex-col gap-3">
+      <section data-tour="re-videos" aria-label="Your videos" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={h2}>Your videos</h2>
           {list.length > 0 && (teal ? (

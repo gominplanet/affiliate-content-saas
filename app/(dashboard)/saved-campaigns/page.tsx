@@ -173,7 +173,7 @@ export default function SavedCampaignsPage() {
           <button onClick={() => { setItems(null); load() }} className="btn-secondary text-xs">Try again</button>
         </div>
       ) : items.length === 0 ? (
-        <div className="card p-8 max-w-md mx-auto flex flex-col items-center text-center gap-3">
+        <div data-tour="sc-empty" className="card p-8 max-w-md mx-auto flex flex-col items-center text-center gap-3">
           <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-500/15 flex items-center justify-center">
             <Bookmark size={22} className="text-amber-500" />
           </div>
@@ -185,7 +185,7 @@ export default function SavedCampaignsPage() {
       ) : (
         <>
         {ccItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mb-4 text-[12px]">
+          <div data-tour="sc-select" className="flex flex-wrap items-center gap-2 mb-4 text-[12px]">
             <span style={{ color: 'var(--text-3)' }}>Select:</span>
             {[25, 50, 100].map((n) => (
               <button key={n} onClick={() => selectTop(n)} className="px-2.5 py-1.5 rounded-md border font-medium" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>Top {n}</button>
@@ -207,7 +207,7 @@ export default function SavedCampaignsPage() {
             )}
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div data-tour="sc-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {items.map((s) => (
             <div key={s.id} className="card p-4 flex flex-col gap-3 relative" style={selected.has(s.id) ? { outline: '2px solid #7C3AED', outlineOffset: -1 } : undefined}>
               {s.source !== 'wayward' && (

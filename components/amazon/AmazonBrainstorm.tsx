@@ -489,6 +489,7 @@ export default function AmazonBrainstorm() {
         subtitle="Your proven Amazon sellers, ranked by what they actually earn."
         actions={
           <button
+            data-tour="sf-sync"
             onClick={() => void syncFromAmazon()}
             disabled={syncing}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white disabled:opacity-60"
@@ -502,7 +503,7 @@ export default function AmazonBrainstorm() {
       {/* Period toggle — hidden on the Brands tab, whose data is all-time (a dead
           control there would just confuse). */}
       {tab !== 'brands' && (
-      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+      <div data-tour="sf-period" className="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <div className="inline-flex rounded-xl border overflow-hidden" style={{ borderColor: 'var(--border)' }}>
           {([['ytd', 'Year to date'], ['monthly', 'Monthly'], ['weekly', 'Weekly']] as const).map(([p, label]) => {
             const has = (data?.available?.[p] ?? 0) > 0
@@ -652,7 +653,7 @@ export default function AmazonBrainstorm() {
           A persistent earnings anchor keeps status above the fold on every tab. */}
       {!loading && !error && data?.hasData && (
         <>
-          <div className="flex items-center justify-between gap-3 border-b" style={{ borderColor: 'var(--border)' }}>
+          <div data-tour="sf-tabs" className="flex items-center justify-between gap-3 border-b" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-center gap-1 overflow-x-auto">
               {([['performance', 'Performance'], ['optimize', 'Optimize'], ['brands', 'Brands']] as const).map(([k, label]) => {
                 const badge = k === 'optimize' ? optimizeCount : k === 'brands' ? brandsCcCount : null
@@ -793,7 +794,7 @@ export default function AmazonBrainstorm() {
 
           {/* Per-product table */}
           {tab === 'performance' && (
-          <div className="rounded-2xl border overflow-hidden mb-8" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <div data-tour="sf-products" className="rounded-2xl border overflow-hidden mb-8" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="px-4 py-3 border-b flex items-center justify-between gap-2 flex-wrap" style={{ borderColor: 'var(--border)' }}>
               <p className="font-bold text-[14px]" style={{ color: 'var(--text)' }}>Your products this period <span className="font-normal" style={{ color: 'var(--text-soft)' }}>({products.length}) · tap a row for stats &amp; actions</span></p>
               <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-soft)' }}>
@@ -918,7 +919,7 @@ export default function AmazonBrainstorm() {
       {/* AI next moves — grounded in the numbers above. On the Optimize tab (and
           in the no-data state so it still greets a fresh account). */}
       {!loading && !error && (tab === 'optimize' || !data?.hasData) && (
-        <div className="rounded-2xl border p-5 sm:p-6" style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}>
+        <div data-tour="sf-next" className="rounded-2xl border p-5 sm:p-6" style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}>
           <div className="flex items-start gap-3 mb-4">
             <span className="w-9 h-9 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}><Sparkles size={16} /></span>
             <div>

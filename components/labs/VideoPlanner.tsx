@@ -70,7 +70,7 @@ export default function VideoPlanner() {
 
       {plansError && <p className="text-[12.5px] text-[#ff3b30]">{plansError}</p>}
       {plans && plans.length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section data-tour="pv-plans" className="flex flex-col gap-3">
           <h2 className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>Your plans</h2>
           {plans.map((p) => {
             const key = p.id ?? p.asin
@@ -103,7 +103,7 @@ export default function VideoPlanner() {
         </section>
       )}
 
-      <section className="flex flex-col gap-3">
+      <section data-tour="pv-campaigns" className="flex flex-col gap-3">
         <h2 className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>Open campaigns with no video yet</h2>
         {campError && <p className="text-[12.5px] text-[#ff3b30]">Your campaigns could not load: {campError}</p>}
         {campaigns === null && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading your joined campaigns…</p>}

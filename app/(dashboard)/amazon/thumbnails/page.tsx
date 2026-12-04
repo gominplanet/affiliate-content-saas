@@ -227,7 +227,7 @@ export default function AmazonThumbnailsPage() {
 
       <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-5 flex flex-col gap-5">
         {/* Product input */}
-        <label className="flex flex-col gap-1.5">
+        <label data-tour="at-product" className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Amazon product link or ASIN</span>
           <input
             value={product}
@@ -259,7 +259,7 @@ export default function AmazonThumbnailsPage() {
         )}
 
         {/* Mode toggle */}
-        <div className="flex flex-col gap-2">
+        <div data-tour="at-who" className="flex flex-col gap-2">
           <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Who&apos;s in the thumbnail?</span>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -326,7 +326,7 @@ export default function AmazonThumbnailsPage() {
 
         {/* YOUR TAKE: what MVP writes the headline from, when it writes it. */}
         {!headline.trim() && (
-          <label className="flex flex-col gap-1.5">
+          <label data-tour="at-take" className="flex flex-col gap-1.5">
             <span className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.08em] text-[11px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
               Your take on it <span className="font-normal normal-case tracking-normal">(optional)</span>
             </span>
@@ -367,6 +367,7 @@ export default function AmazonThumbnailsPage() {
         )}
 
         <button
+          data-tour="at-generate"
           onClick={generate}
           disabled={busy}
           className={teal
@@ -384,7 +385,7 @@ export default function AmazonThumbnailsPage() {
       </div>
 
       {result && (
-        <div className="mt-6 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
+        <div data-tour="at-result" className="mt-6 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={result.url} alt="Generated thumbnail" className="w-full rounded-xl border border-gray-200 dark:border-white/10" />
           <div className="flex flex-wrap items-center gap-3 mt-3">

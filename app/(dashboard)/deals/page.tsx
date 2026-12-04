@@ -793,7 +793,7 @@ create index if not exists blog_posts_deal_meta_gin
         )}
 
         {/* ── Mode toggle ────────────────────────────────────────────── */}
-        <div className="flex items-center gap-2 self-start">
+        <div data-tour="dh-mode" className="flex items-center gap-2 self-start">
           <button
             type="button"
             onClick={() => pickMode('auto')}
@@ -827,7 +827,7 @@ create index if not exists blog_posts_deal_meta_gin
             see pair: those two choose how the BLOG post gets made, and this one
             decides whether there is a blog post at all. Putting it in the same
             group would read as a third way to publish an article. */}
-        <div className="flex items-center gap-2 mb-4">
+        <div data-tour="dh-socials-only" className="flex items-center gap-2 mb-4">
           <label className="inline-flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -994,7 +994,7 @@ create index if not exists blog_posts_deal_meta_gin
 
         {/* ── Input form (hide when previewing) ───────────────────────── */}
         {!preview && (
-          <form onSubmit={handleSubmit} className="card p-6 flex flex-col gap-4">
+          <form data-tour="dh-form" onSubmit={handleSubmit} className="card p-6 flex flex-col gap-4">
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-product">
                 Product link or Amazon ASIN
@@ -1081,7 +1081,7 @@ create index if not exists blog_posts_deal_meta_gin
             {/* Schedule publish (optional) — the "deal only starts on a date"
                 flow. Writes the post now, holds it as a WP 'future' post, and
                 WordPress flips it live at exactly the picked time. */}
-            <div className="rounded-lg border p-3" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
+            <div data-tour="dh-schedule" className="rounded-lg border p-3" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
               <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-schedule">
                 <Clock size={11} className="inline mr-1" /> Schedule publish (optional)
               </label>
@@ -1126,7 +1126,7 @@ create index if not exists blog_posts_deal_meta_gin
         )}
 
         {/* ── Recent deals list ──────────────────────────────────────── */}
-        <div className="card p-6">
+        <div data-tour="dh-recent" className="card p-6">
           <div className="flex items-baseline justify-between gap-3 mb-3">
             <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Recent deals</h2>
           </div>

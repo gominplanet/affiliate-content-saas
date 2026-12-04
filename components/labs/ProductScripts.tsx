@@ -112,7 +112,7 @@ export default function ProductScripts() {
         </p>
       </header>
 
-      <section className={card} style={cardStyle}>
+      <section data-tour="vs-product" className={card} style={cardStyle}>
         <label htmlFor="ps-input" className="text-[12px] font-bold uppercase tracking-wider" style={soft}>The product</label>
         <div className="mt-1.5 flex flex-col sm:flex-row gap-2">
           <input id="ps-input" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void write() }}
@@ -140,7 +140,7 @@ export default function ProductScripts() {
             className="mt-1.5 w-full rounded-lg border px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
         )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-bold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
+          <button data-tour="vs-write" type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-bold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Clapperboard size={15} />} Write {PRODUCT_VIDEOS} scripts
           </button>
           {step && <span className="text-[12.5px]" style={soft}>{step}</span>}
@@ -149,7 +149,7 @@ export default function ProductScripts() {
       </section>
 
       {recent.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div data-tour="vs-recent" className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Recent</span>
           {recent.map((k) => {
             const on = result?.at === k.at

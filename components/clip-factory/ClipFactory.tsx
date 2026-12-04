@@ -1028,7 +1028,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
       </>)}
 
       {/* Stepper */}
-      <div className="flex items-center gap-2 mb-6">
+      <div data-tour="cf-steps" className="flex items-center gap-2 mb-6">
         {STEPS.map((s, i) => {
           const active = s.key === stage
           const done = i < stageIndex
@@ -1054,7 +1054,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
             </div>
           )
         })}
-        <button onClick={() => setLibraryOpen((v) => !v)} aria-pressed={libraryOpen}
+        <button data-tour="cf-library" onClick={() => setLibraryOpen((v) => !v)} aria-pressed={libraryOpen}
           className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold border transition-colors ${libraryOpen ? 'text-white border-transparent' : 'text-[#7C3AED] border-[#7C3AED]/50 hover:bg-[#7C3AED]/10'}`}
           style={libraryOpen ? { backgroundColor: PURPLE } : undefined}
           title="Every clip MVP made for you, ready to post">
@@ -1082,7 +1082,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
       {/* ---------------- CREATE ---------------- */}
       {!libraryOpen && stage === 'create' && (
         <div>
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div data-tour="cf-source" className="flex flex-wrap gap-2 mb-4">
             <button onClick={() => pickTab('long')} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold border transition-colors ${onramp === 'long' ? PILL_ON : PILL_IDLE}`} style={onramp === 'long' ? { backgroundColor: PURPLE } : undefined}>
               <Scissors size={13} /> Pick a regular YouTube video
             </button>
@@ -1119,7 +1119,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
           ) : onramp === 'long' ? (
             <div>
               {/* Paste a link */}
-              <div className="rounded-xl border border-black/5 dark:border-white/10 p-4 mb-5 bg-white dark:bg-[#1c1c1e]">
+              <div data-tour="cf-link" className="rounded-xl border border-black/5 dark:border-white/10 p-4 mb-5 bg-white dark:bg-[#1c1c1e]">
                 <div className="flex items-center gap-2 mb-2">
                   <Link2 size={15} style={{ color: PURPLE }} />
                   <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Paste a YouTube link</p>
@@ -1155,7 +1155,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                   <Link href="/content" className="text-sm font-medium" style={{ color: PURPLE }}>Go to Content →</Link>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div data-tour="cf-videos" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {filteredVideos.map(v => (
                     <button key={v.id} onClick={() => setSelectedVideo(v)} className="group text-left rounded-xl border border-black/5 dark:border-white/10 overflow-hidden hover:border-[#7C3AED]/50 transition-colors bg-white dark:bg-[#1c1c1e]">
                       <div className="relative aspect-video bg-black/5 dark:bg-white/5">

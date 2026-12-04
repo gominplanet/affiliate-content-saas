@@ -833,7 +833,7 @@ export default function DropBoard() {
       ) : showSetup ? (
         <DropSetup plans={plans} settings={settings} why={whyNot} onSave={saveSetup} onClose={() => setSetupOpen(false)} first={!plans.settings} />
       ) : (
-        <section className="rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" style={cardStyle}>
+        <section data-tour="dr-setup" className="rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" style={cardStyle}>
           <div className="min-w-0 flex-1 grid gap-1.5 text-[12.5px]">
             <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-2)' }}>Your setup</p>
             <p className="min-w-0" style={{ color: 'var(--text)' }}><span className="font-semibold">Long videos:</span> <span style={{ color: 'var(--text-2)' }}>{planLine('long')}</span></p>
@@ -860,6 +860,7 @@ export default function DropBoard() {
 
       {/* ── the drop zone: big when empty, a bar once videos are in ───────── */}
       <section
+        data-tour="dr-zone"
         onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => { e.preventDefault(); setDragOver(false); void addFiles(e.dataTransfer.files) }}
@@ -1069,7 +1070,7 @@ export default function DropBoard() {
 
       {/* ── the one button, always in reach ───────────────────────────────── */}
       {vids.length > 0 && (
-        <div className="sticky bottom-3 z-10 rounded-xl border px-3 py-2.5 flex items-center gap-3 flex-wrap"
+        <div data-tour="dr-launch" className="sticky bottom-3 z-10 rounded-xl border px-3 py-2.5 flex items-center gap-3 flex-wrap"
           style={{ borderColor: blocker ? 'var(--border)' : TEAL, background: 'var(--surface)', boxShadow: '0 6px 24px rgba(0,0,0,0.18)' }}>
           <button type="button" onClick={() => void launch()} disabled={!!blocker || launching}
             className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-45 shrink-0"

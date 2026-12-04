@@ -186,7 +186,7 @@ export default function PartnerBoostFinder({ onSavedChange }: { onSavedChange?: 
   const chip = (active: boolean) => ({ background: active ? CYAN : 'transparent', color: active ? '#fff' : 'var(--text-soft)' })
 
   return (
-    <div className="rounded-2xl overflow-hidden mb-5"
+    <div data-tour="pb-finder" className="rounded-2xl overflow-hidden mb-5"
       style={{ border: '2px solid rgba(14,116,144,0.45)', boxShadow: '0 14px 36px -16px rgba(14,116,144,0.45)', background: 'var(--surface)' }}>
       <div className="px-4 py-3" style={{ background: 'linear-gradient(180deg, rgba(34,211,238,0.12), transparent 85%)' }}>
         <div className="flex items-start gap-3 flex-wrap">

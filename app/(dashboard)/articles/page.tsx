@@ -357,7 +357,7 @@ export default function ArticlesPage() {
       {/* ── Form ─────────────────────────────────────────────────────── */}
       <form onSubmit={onSubmit} className="rounded-xl border p-6 space-y-5" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
         {/* Topic */}
-        <div>
+        <div data-tour="art-topic">
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text)' }}>
             Topic <span style={{ color: '#dc2626' }}>*</span>
           </label>
@@ -416,7 +416,7 @@ export default function ArticlesPage() {
         </div>
 
         {/* Sections */}
-        <div>
+        <div data-tour="art-sections">
           <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text)' }}>
             Include these sections
           </label>
@@ -452,7 +452,7 @@ export default function ArticlesPage() {
         </div>
 
         {/* Voice: the creator's trained voice vs a generic tone preset. */}
-        <div>
+        <div data-tour="art-voice">
           <div className="flex items-start gap-3 rounded-xl border p-3.5"
             style={{ borderColor: useMyVoice ? 'rgb(var(--brand-rgb) / 0.35)' : 'var(--border)', background: useMyVoice ? 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.07), rgba(52,199,89,0.04))' : 'var(--bg)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
@@ -640,7 +640,7 @@ export default function ArticlesPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap gap-3 pt-1">
+        <div data-tour="art-actions" className="flex flex-wrap gap-3 pt-1">
           <Button
             type="submit"
             disabled={generating || !topic.trim()}
@@ -695,7 +695,7 @@ export default function ArticlesPage() {
       </form>
 
       {/* ── Bulk generate ────────────────────────────────────────────── */}
-      <div className="rounded-xl border" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
+      <div data-tour="art-bulk" className="rounded-xl border" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
         <button onClick={() => setBulkOpen(o => !o)} className="w-full flex items-center justify-between gap-2 p-4 text-left">
           <span className="inline-flex items-center gap-2 min-w-0">
             <Layers className="w-4 h-4" style={{ color: 'var(--accent)' }} />
@@ -740,7 +740,7 @@ export default function ArticlesPage() {
       </div>
 
       {/* ── Refresh published articles ───────────────────────────────── */}
-      <div className="rounded-xl border" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
+      <div data-tour="art-refresh" className="rounded-xl border" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
         <button onClick={() => setRefreshOpen(o => !o)} className="w-full flex items-center justify-between gap-2 p-4 text-left">
           <span className="inline-flex items-center gap-2 min-w-0">
             <RefreshCw className="w-4 h-4" style={{ color: 'var(--accent)' }} />

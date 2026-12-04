@@ -8,11 +8,13 @@
 // closes, the arrows move. The card takes the keyboard focus and keeps it
 // while open. Nothing on the page can be pressed under it, so a tour never
 // does anything by itself. People who ask for less motion get no movement.
+// A tour that opened by itself also offers to stop tours opening by
+// themselves (Take the tour still works on every page).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { placeCard, resolveSteps, tourSeenKey, type Box, type Tour } from '@/lib/spotlight-tour'
+import { placeCard, resolveSteps, tourSeenKey, tourSelector, TOURS_OFF_KEY, type Box, type Tour } from '@/lib/spotlight-tour'
 
 const PAD = 8
 const CARD_W = 360
@@ -24,11 +26,19 @@ export function tourSeen(id: string): boolean {
 function markSeen(id: string) {
   try { window.localStorage.setItem(tourSeenKey(id), new Date().toISOString()) } catch { /* kept for this visit only */ }
 }
+/** Tours no longer open by themselves in this browser. */
+export function toursOff(): boolean {
+  try { return !!window.localStorage.getItem(TOURS_OFF_KEY) } catch { return false }
+}
+function turnToursOff() {
+  try { window.localStorage.setItem(TOURS_OFF_KEY, new Date().toISOString()) } catch { /* this visit only */ }
+}
 
-const find = (name: string) => (typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(`[data-tour="${name}"]`))
+// A data-tour name or a CSS selector (lib/spotlight-tour tourSelector); a selector the browser refuses finds nothing.
+const find = (name: string) => { if (typeof document === 'undefined') return null; try { return document.querySelector<HTMLElement>(tourSelector(name)) } catch { return null } }
 const visible = (el: HTMLElement | null) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
 
-export default function SpotlightTour({ tour, open, onClose }: { tour: Tour; open: boolean; onClose: (how: 'done' | 'skip') => void }) {
+export default function SpotlightTour({ tour, open, onClose, auto = false }: { tour: Tour; open: boolean; onClose: (how: 'done' | 'skip') => void; /** It opened by itself: offer to stop that. */ auto?: boolean }) {
   const [i, setI] = useState(0)
   const [box, setBox] = useState<Box | null>(null)
   const [view, setView] = useState({ width: 1280, height: 800 })
@@ -127,6 +137,7 @@ export default function SpotlightTour({ tour, open, onClose }: { tour: Tour; ope
           {i > 0 && <button type="button" onClick={back} className="rounded-full px-4 py-2 text-[14px] font-bold" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>Back</button>}
           <button ref={nextRef} type="button" onClick={next} className="rounded-full px-5 py-2 text-[14px] font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: 'var(--accent)', color: '#fff', outlineColor: 'var(--accent)' }}>{i >= steps.length - 1 ? 'Done' : 'Next'}</button>
         </div>
+        {auto && <button type="button" onClick={() => { turnToursOff(); close('skip') }} className="mt-3 text-[12px] underline" style={{ color: 'var(--text-3, var(--text-2))' }}>Stop opening tours by themselves</button>}
       </div>
     </div>,
     document.body,

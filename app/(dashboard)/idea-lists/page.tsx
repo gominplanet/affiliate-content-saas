@@ -293,7 +293,7 @@ export default function IdeaListsPage() {
       )}
 
       {/* Paste a list URL — primary path */}
-      <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1c1c1e] p-4 mt-4">
+      <div data-tour="il-paste" className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1c1c1e] p-4 mt-4">
         <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">Paste an idea-list link</p>
         <div className="flex flex-col sm:flex-row gap-2">
           <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void runScan() }} placeholder="https://www.amazon.com/shop/yourhandle/list/…" className="flex-1 rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7]" />
@@ -307,7 +307,7 @@ export default function IdeaListsPage() {
 
       {/* Selected list → pick count → generate */}
       {active && (
-        <div className="mt-4">
+        <div data-tour="il-builder" className="mt-4">
           <div className="flex items-baseline justify-between mb-2">
             <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{active.title || 'Your list'}</p>
             <p className="text-[12px] text-[#86868b]">{available} products available</p>

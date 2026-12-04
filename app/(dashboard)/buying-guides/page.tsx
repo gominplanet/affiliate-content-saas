@@ -486,6 +486,7 @@ export default function BuyingGuidesPage() {
           are about to fill in. */}
       <div
         role="tablist"
+        data-tour="bg-source"
         aria-label="Where do the products come from?"
         className="inline-flex items-center rounded-lg border p-1 text-xs font-semibold"
         style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}
@@ -554,6 +555,7 @@ export default function BuyingGuidesPage() {
               {source === 'catalogue' && (
                 <div
                   role="radiogroup"
+                  data-tour="bg-mode"
                   aria-label="Generation mode"
                   className="inline-flex items-center rounded-lg border p-1 text-xs font-semibold flex-shrink-0"
                   style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}

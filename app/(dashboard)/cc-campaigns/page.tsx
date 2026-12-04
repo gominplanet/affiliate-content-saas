@@ -1020,7 +1020,7 @@ export default function CcCampaignsPage() {
       )}
 
       {locked ? (
-        <div className="card p-8 max-w-lg flex flex-col items-center text-center gap-4">
+        <div data-tour="cc-locked" className="card p-8 max-w-lg flex flex-col items-center text-center gap-4">
           <div className="w-12 h-12 rounded-full bg-[#7C3AED]/10 flex items-center justify-center">
             <Lock size={22} className="text-[#7C3AED]" />
           </div>
@@ -1043,13 +1043,13 @@ export default function CcCampaignsPage() {
 
       {/* Favorite brands watchlist — track brands, MVP checks them, accept/message
           every open campaign in a click. */}
-      <div className="mb-5 max-w-2xl">
+      <div data-tour="cc-favorites" className="mb-5 max-w-2xl">
         <FavoriteBrandsPanel onChanged={loadStatus} />
       </div>
 
       {/* Browse (intelligence catalog) vs Smart-Scan (live SCOUT sweep). EPC now
           has its own page in the nav, so it's no longer a tab here. */}
-      <div className="flex rounded-lg border border-[var(--border-2)] overflow-hidden w-fit mb-5">
+      <div data-tour="cc-mode" className="flex rounded-lg border border-[var(--border-2)] overflow-hidden w-fit mb-5">
         {([['browse', 'Browse all', Grid3x3], ['scan', 'Smart-Scan (live)', Radar]] as const).map(([m, label, Ic]) => (
           <button key={m} onClick={() => setMode(m)}
             className={`px-4 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${mode === m ? 'bg-[#7C3AED] text-white' : 'text-[var(--text-3)] hover:text-[var(--text)] bg-[var(--surface-2)]'}`}>
@@ -1063,7 +1063,7 @@ export default function CcCampaignsPage() {
       ) : (<>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      <div data-tour="cc-filters" className="flex flex-wrap items-center gap-2 mb-5">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search brand or product…" className="input-field w-full pl-9 text-sm" />
@@ -1254,14 +1254,14 @@ export default function CcCampaignsPage() {
               {!joinedOnly && latestUpload && <span> · checked against Amazon&rsquo;s list synced {new Date(latestUpload).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
               {shown.length < visible.length && <span> · showing {shown.length.toLocaleString()}</span>}
             </p>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div data-tour="cc-select" className="flex items-center gap-2 text-[11px]">
               <span style={{ color: 'var(--text-3)' }}>Quick select:</span>
               {[25, 50, 100].map(n => (
                 <button key={n} onClick={() => selectTop(n, visible)} className="px-2 py-1 rounded-md border font-medium" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>Top {n}</button>
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-tour="cc-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {shown.map((c) => (
               <CampaignCard key={c.campaignId} c={c}
                 status={c.repAsin ? statusByAsin[c.repAsin] : undefined}

@@ -94,7 +94,7 @@ export default function ExternalKeyConnect({ provider, onConnected }: Props) {
   const showForm = !connected || editing
 
   return (
-    <div className="rounded-xl border mb-4"
+    <div data-tour="ext-key" className="rounded-xl border mb-4"
       style={{ background: 'var(--surface)', borderColor: connected && !editing ? 'rgba(16,185,129,0.35)' : 'rgba(34,211,238,0.35)' }}>
       {!showForm ? (
         // Collapsed "connected" bar.

@@ -1446,6 +1446,7 @@ export default function LaunchBoard() {
           video its own product, then press Launch and leave it.
         </p>
         <button
+          data-tour="lo-start"
           onClick={() => void startBatch()} disabled={busy === 'new'}
           className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
           style={{ background: 'linear-gradient(135deg,#0EA5A4,#0891B2)' }}
@@ -1652,7 +1653,7 @@ export default function LaunchBoard() {
           videos scheduled across ten days, and the page that scheduled them
           showed an empty "start a batch" screen. */}
       {batches.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap">
+        <div data-tour="lo-batches" className="flex items-center gap-2 flex-wrap">
           {batches.map((b) => {
             const on = b.id === batchId
             return (
@@ -1695,7 +1696,7 @@ export default function LaunchBoard() {
           left. A creator three steps in could not tell whether they were
           nearly finished or had barely started, which is the difference
           between carrying on and giving up. */}
-      <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <div data-tour="lo-progress" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2.5 flex-wrap">
           {steps.map((st, i) => (
             <span key={st.id} className="flex items-center gap-2.5">
@@ -2570,7 +2571,7 @@ export default function LaunchBoard() {
 
       {/* ── the board: what is actually happening to each video ────────────── */}
       {items.length > 0 && (
-        <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        <section data-tour="lo-board" className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
             <h2 className="text-[13px] font-semibold" style={text}>Where each video is</h2>
             {/* ONE AT A TIME, ON PURPOSE. Each run takes over a Studio tab for

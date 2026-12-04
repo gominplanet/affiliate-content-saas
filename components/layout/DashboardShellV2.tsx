@@ -86,6 +86,7 @@ import AnnouncementModal from '@/components/dashboard/AnnouncementModal'
 import MvpNews from '@/components/dashboard/MvpNews'
 import ReconnectCheckup from '@/components/dashboard/ReconnectCheckup'
 import YouTubeReturnNotice from '@/components/layout/YouTubeReturnNotice'
+import TourHost from '@/components/tour/TourHost'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
 
 // Wrapper to handle context safely
@@ -1655,6 +1656,8 @@ export default function DashboardShellV2({
           <ReconnectCheckup />
           {/* What Google answered after a YouTube trip (lib/youtube-upload-grant). */}
           <YouTubeReturnNotice />
+          {/* TOURS ON EVERY PAGE (components/tour/TourHost; Seb, 2026-12-04): never on a locked preview. */}
+          <TourHost off={!!amazonLocked || !!proLocked}>
           <div className="max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-12">
             {!amazonLocked && sectionNav && activeSection && !activeSection.direct && activeSection.rows.length > 0 && (
               <SectionStrip section={activeSection} rows={activeSection.rows} onHub={pathname === activeSection.href} itemActive={itemActive} />
@@ -1675,6 +1678,7 @@ export default function DashboardShellV2({
               )
               : children}
           </div>
+          </TourHost>
         </main>
       </div>
     </div>

@@ -13,11 +13,21 @@
 // with no target is a card in the middle of the screen (the welcome).
 
 export interface TourStep {
-  /** data-tour names to light up, the first one on the page wins; none for a card in the middle. */
+  /** What to light up, the first one on the page wins; none for a card in
+   *  the middle. A plain lowercase name ("do-next") is an element's data-tour
+   *  name; anything else is a CSS selector (section[aria-label="Needs attention"]). */
   target?: string[]
   title: string
   body: string
 }
+
+/** The CSS selector for a target: a plain name is a data-tour name. Pure. */
+export function tourSelector(target: string): string {
+  return /^[a-z0-9-]+$/.test(target) ? `[data-tour="${target}"]` : target
+}
+
+/** Where the browser remembers that tours should not open by themselves. */
+export const TOURS_OFF_KEY = 'mvp_tours_off'
 
 export interface Tour { id: string; steps: TourStep[] }
 

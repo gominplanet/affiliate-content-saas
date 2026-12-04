@@ -283,7 +283,7 @@ export default function LevantaPage() {
 
       {/* Controls */}
       {!forbidden && !needsToken && (
-        <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div data-tour="lev-controls" className="flex flex-wrap items-center gap-2 mb-4">
           <div className="flex items-center gap-1">
             {[{ k: true, label: 'Partnered' }, { k: false, label: 'All' }].map((f) => (
               <button key={String(f.k)} onClick={() => { if (f.k !== partneredOnly) { setPartneredOnly(f.k); setOpenBrand(null) } }}
@@ -331,7 +331,7 @@ export default function LevantaPage() {
       )}
 
       {/* Brand list */}
-      <div className="flex flex-col gap-2">
+      <div data-tour="lev-brands" className="flex flex-col gap-2">
         {brands.map((b) => {
           const open = openBrand === b.brandId
           const prods = products[b.brandId]

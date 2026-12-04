@@ -48,7 +48,7 @@ export default function LevantaFirst() {
   const soft = { color: 'var(--text-soft)' }
   const on = !!data?.on
   return (
-    <section className="rounded-xl border p-4 mb-5" style={{ background: 'var(--surface)', borderColor: on ? 'rgba(8,145,178,0.45)' : 'var(--border)' }} aria-label="Use Levanta links when they pay more">
+    <section data-tour="lev-first" className="rounded-xl border p-4 mb-5" style={{ background: 'var(--surface)', borderColor: on ? 'rgba(8,145,178,0.45)' : 'var(--border)' }} aria-label="Use Levanta links when they pay more">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[16rem]">
           <p className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Use Levanta links when they pay more</p>

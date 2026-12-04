@@ -5,8 +5,11 @@
 // to help new users"). lib/spotlight-tour, the tour of TRYBE's home, and
 // where it opens.
 
-import { readFileSync } from 'node:fs'
-import { resolveSteps, placeCard, isNewAccount, tourSeenKey, TRYBE_HOME_TOUR, TOUR_NEW_DAYS } from '../lib/spotlight-tour'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { resolveSteps, placeCard, isNewAccount, tourSeenKey, tourSelector, TRYBE_HOME_TOUR, TOUR_NEW_DAYS } from '../lib/spotlight-tour'
+import { TOURS } from '../lib/tours'
+import { placeOfPath } from '../lib/tours/place'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 400)}` : ''}`) }
@@ -51,12 +54,52 @@ check('"2 of 9", Skip tour, Back, Next, and Done on the last', /\{i \+ 1\} of \{
 check('still for people who ask for less motion', /prefers-reduced-motion: reduce/.test(T) && /const move = still \? undefined/.test(T))
 check('seen or skipped is remembered, and a browser that will not keep it never breaks', /function markSeen[\s\S]*?try \{ window\.localStorage\.setItem/.test(T) && /try \{ return !!window\.localStorage\.getItem/.test(T))
 
-// ── where it is ──
+// ── where it is: one host for every page ──
 const H = read('components/labs/TrybeHome.tsx'), N = read('components/labs/TrybeNav.tsx'), O = read('components/labs/TrybeOutreach.tsx')
-check('Home marks the week line, the tiles, Do this next and Take the tour', ['your-week', 'home-tiles', 'do-next', 'tour-again'].every((n) => H.includes(`data-tour="${n}"`)) && /Take the tour<\/button>/.test(H))
+const HOST = read('components/tour/TourHost.tsx'), HERO = read('components/layout/PageHero.tsx'), SHELL = read('components/layout/DashboardShellV2.tsx')
+check('Home marks the week line, the tiles and Do this next', ['your-week', 'home-tiles', 'do-next'].every((n) => H.includes(`data-tour="${n}"`)))
 check('each job in the menu is marked by its id', N.includes('data-tour={`nav-${g.id}`}'))
-check('it opens by itself once, on Home, for an account made in the last 14 days', /if \(tourSeen\(TRYBE_HOME_TOUR\.id\)\)/.test(O) && /isNewAccount\(data\.user\?\.created_at\)/.test(O) && /if \(!v2 \|\| preview \|\| tab !== 'home' \|\| tourAsked\.current\) return/.test(O) && /<SpotlightTour tour=\{TRYBE_HOME_TOUR\} open=\{tourOpen && tab === 'home'\}/.test(O))
-check('and Take the tour starts it again', /onTour=\{preview \? undefined : \(\) => setTourOpen\(true\)\}/.test(O))
+check('the shell hosts the tours, never on a locked preview', /<TourHost off=\{!!amazonLocked \|\| !!proLocked\}>/.test(SHELL))
+check('a page is its address; TRYBE names each tab, never on its preview', /placeOfPath\(pathname\)/.test(HOST) && /useTourPlace\(v2 && !preview \? `trybe:\$\{tab\}` : null\)/.test(O))
+check('by itself once per tour, for an account made in the last 14 days, unless tours were turned off', /tourSeen\(tour\.id\) \|\| toursOff\(\)/.test(HOST) && /isNewAccount\(data\.user\?\.created_at\)/.test(HOST) && /setAuto\(true\); setOpen\(true\)/.test(HOST))
+check('Take the tour in every page header that has a tour, and in TRYBE’s own header', /const guide = hasTour \? <div className="flex items-center gap-2"><TourButton \/>\{ownGuide\}<\/div> : ownGuide/.test(HERO) && /<TourButton \/>/.test(O) && /data-tour="tour-again"/.test(HOST))
+check('a tour that opened by itself offers to stop that', /\{auto && <button[^>]*onClick=\{\(\) => \{ turnToursOff\(\); close\('skip'\) \}\}/.test(T) && /Stop opening tours by themselves/.test(T))
+check('a target is a data-tour name or a CSS selector, and a bad selector finds nothing', tourSelector('do-next') === '[data-tour="do-next"]' && tourSelector('section[aria-label="Needs attention"]') === 'section[aria-label="Needs attention"]' && /try \{ return document\.querySelector<HTMLElement>\(tourSelector\(name\)\) \} catch \{ return null \}/.test(T))
+check('a page’s place is its address, without a trailing slash or query', placeOfPath('/clip-factory/') === 'page:/clip-factory' && placeOfPath('/amazon/research?x=1') === 'page:/amazon/research' && placeOfPath('') === 'page:/')
+
+// ── every tour, checked ──
+// The markers in the code: data-tour="name" anywhere in the app, plus the menu's nav-<job>.
+function walk(dir: string, out: string[] = []): string[] {
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f)
+    if (statSync(p).isDirectory()) { if (f !== 'node_modules' && !f.startsWith('.')) walk(p, out) } else if (/\.tsx?$/.test(f)) out.push(p)
+  }
+  return out
+}
+const CODE = [...walk('components'), ...walk('app')].map((p) => read(p)).join('\n')
+const MARKS = new Set([...CODE.matchAll(/data-tour="([a-z0-9-]+)"/g)].map((m) => m[1]))
+for (const m of N.matchAll(/\{ id: '([a-z]+)', label:/g)) MARKS.add(`nav-${m[1]}`)
+const ids = new Set<string>()
+const PLAN_WRONG = /\b(Amazon|Creator|Studio) plan\b/i
+for (const [key, tour] of Object.entries(TOURS)) {
+  check(`${key}: named as a page or a TRYBE tab`, /^(page:\/[a-z0-9/-]*|trybe:[a-z0-9]+)$/.test(key), key)
+  check(`${key}: its own id`, /^[a-z0-9-]+-v\d+$/.test(tour.id) && !ids.has(tour.id), tour.id)
+  ids.add(tour.id)
+  check(`${key}: 2 to 10 steps`, tour.steps.length >= 2 && tour.steps.length <= 10, tour.steps.length)
+  for (const st of tour.steps) {
+    const words = `${st.title} ${st.body}`
+    check(`${key}: "${st.title}" short and plain`, st.title.length > 0 && st.title.length <= 60 && st.body.length > 0 && st.body.length <= 300, words)
+    check(`${key}: "${st.title}" has no dash, year or wrong plan`, !DASH.test(words) && !/\b20\d\d\b/.test(words) && !PLAN_WRONG.test(words), words)
+    for (const t of st.target ?? []) {
+      if (/^[a-z0-9-]+$/.test(t)) check(`${key}: points at data-tour="${t}", which is in the code`, MARKS.has(t), t)
+      else {
+        const aria = /aria-label="([^"]+)"/.exec(t)?.[1]
+        if (aria) check(`${key}: points at aria-label="${aria}", which is in the code`, CODE.includes(`aria-label="${aria}"`) || CODE.includes(`aria-label={'${aria}'}`), t)
+      }
+    }
+  }
+}
+check('Home’s tour is TRYBE’s home place', TOURS['trybe:home'] === TRYBE_HOME_TOUR)
 
 if (failures.length) { console.error(`spotlight tour: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('spotlight tour: one part lit at a time with its card beside it, steps the page lacks left out, by itself once for new members on TRYBE Home, and Take the tour again')
+console.log(`spotlight tour: one part lit at a time with its card beside it, steps a page lacks left out, ${Object.keys(TOURS).length} tours each checked (words, and every marker they point at is in the code), by itself once for new members, and Take the tour on every page that has one`)

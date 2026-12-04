@@ -306,7 +306,7 @@ export default function JoinedCampaignsPage() {
             </div>
           )}
           {/* The verdict, in the creator's terms, before any list. */}
-          <div className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <div data-tour="jc-summary" className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <p className="text-[14px] font-bold leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
             <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.doThis}</p>
             {s && s.joined > 0 && (
@@ -334,7 +334,7 @@ export default function JoinedCampaignsPage() {
           </div>
 
           {s && s.joined > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-3">
+            <div data-tour="jc-filters" className="flex flex-wrap items-center gap-1.5 mb-3">
               {([['all', `All ${s.joined}`], ['due', `${STATE.due.tab} ${s.due}`], ['made', `${STATE.made.tab} ${s.made - s.earning}`], ['earning', `${STATE.earning.tab} ${s.earning}`], ['missed', `${STATE.missed.tab} ${s.missed}`]] as const).map(([k, label]) => (
                 <button key={k} onClick={() => setFilter(k as Filter)}
                   className="px-3 py-1.5 rounded-lg text-[12px] font-semibold border"
@@ -358,7 +358,7 @@ export default function JoinedCampaignsPage() {
           {/* What are you making? The question that turns "days left" into an
               answer, because the three routes have opposite shapes. */}
           {s && s.due > 0 && (filter === 'all' || filter === 'due') && (
-            <div className="rounded-xl border p-3 mb-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+            <div data-tour="jc-route" className="rounded-xl border p-3 mb-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-faint)' }}>
                 What are you making?
               </p>
@@ -386,7 +386,7 @@ export default function JoinedCampaignsPage() {
                 : 'Nothing in this group.'}
             </p>
           ) : (
-            <div className="space-y-2">
+            <div data-tour="jc-list" className="space-y-2">
               {rows.map(r => {
                 const st = STATE[r.state]
                 const Icon = st.icon

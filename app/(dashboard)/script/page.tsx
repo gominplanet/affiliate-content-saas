@@ -304,6 +304,7 @@ export default function ScriptPage() {
           <div className="card p-5 mb-5">
             <label className="block text-xs font-medium text-[#3a3a3c] dark:text-[#d2d2d7] mb-1">Product</label>
             <input
+              data-tour="sc-product"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -323,7 +324,7 @@ export default function ScriptPage() {
             </div>
 
             <label className="block text-xs font-medium text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Style</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+            <div data-tour="sc-style" className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
               {NEW_STYLES.map(s => {
                 const meta = STYLE_META[s]
                 const Icon = meta.icon
@@ -370,6 +371,7 @@ export default function ScriptPage() {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <p className="text-xs text-[#86868b] dark:text-[#8e8e93] max-w-md leading-relaxed">Written in your brand voice, using a UGC review playbook from seasoned creators, grounded in the real product info we scrape.</p>
               <button
+                data-tour="sc-generate"
                 onClick={() => void generate()}
                 disabled={generating || !input.trim()}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50"
@@ -395,7 +397,7 @@ export default function ScriptPage() {
       {/* ── Recent scripts (still shown to Trial / Creator if they have any
           legacy rows from earlier access) ─────────────────────────────────── */}
       {recent.length > 0 && (
-        <div className="card p-5 mt-6">
+        <div data-tour="sc-recent" className="card p-5 mt-6">
           <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">Recent scripts</p>
           <p className="text-xs text-[#86868b] dark:text-[#8e8e93] mb-3">Click any to re-open it. The script body stays exactly as MVP wrote it: no re-generation, no token cost.</p>
           <div className="flex flex-col gap-1.5">

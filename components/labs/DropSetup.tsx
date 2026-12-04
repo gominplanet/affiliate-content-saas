@@ -89,7 +89,7 @@ export default function DropSetup({ plans, settings, why, onSave, onClose, first
   const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 
   return (
-    <div className="rounded-2xl border p-4 sm:p-5 flex flex-col gap-4" style={{ borderColor: TEAL, background: 'var(--surface)' }}>
+    <div data-tour="dr-setup-form" className="rounded-2xl border p-4 sm:p-5 flex flex-col gap-4" style={{ borderColor: TEAL, background: 'var(--surface)' }}>
       <div>
         <h3 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>{first ? 'Set up Drop once' : 'Your setup'}</h3>
         <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-2)' }}>

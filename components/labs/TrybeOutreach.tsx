@@ -102,9 +102,7 @@ import { type FinderFilters, type FilterId, type DirStats, type CrowdRead, type 
 import type { SellsRead } from '@/lib/trybe-sells'
 import { useLook } from '@/components/layout/shell-nav-context'
 import PageHero from '@/components/layout/PageHero'
-import SpotlightTour, { tourSeen } from '@/components/tour/SpotlightTour'
-import { TRYBE_HOME_TOUR, isNewAccount } from '@/lib/spotlight-tour'
-import { createBrowserClient } from '@/lib/supabase/client'
+import { useTourPlace, TourButton } from '@/components/tour/TourHost'
 import { tealMain } from '@/components/layout/teal-ui'
 
 /** A website link names where it goes: its address, not "Website". */
@@ -652,23 +650,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [loading, setLoading] = useState(true)
   // Make videos first (Seb, 2026-10-13: brand, product, scripts, streamlined).
   const [tab, setTab] = useState<Tab>(preview ? 'find' : v2 ? 'home' : 'create')
-  // THE GUIDED TOUR OF HOME (lib/spotlight-tour; Seb, 2026-12-04: "to help
-  // new users"): by itself once for an account made in the last 14 days,
-  // on Home, in this browser; Take the tour starts it again any time.
-  const [tourOpen, setTourOpen] = useState(false)
-  const tourAsked = useRef(false)
-  useEffect(() => {
-    if (!v2 || preview || tab !== 'home' || tourAsked.current) return
-    if (tourSeen(TRYBE_HOME_TOUR.id)) { tourAsked.current = true; return }
-    let gone = false
-    let wait: ReturnType<typeof setTimeout> | undefined
-    void createBrowserClient().auth.getUser().then(({ data }) => {
-      if (gone) return
-      tourAsked.current = true
-      if (isNewAccount(data.user?.created_at)) wait = setTimeout(() => { if (!gone) setTourOpen(true) }, 1500)
-    }).catch(() => { /* not known: no tour by itself */ })
-    return () => { gone = true; if (wait) clearTimeout(wait) }
-  }, [v2, preview, tab])
+  // GUIDED TOURS, ONE PER TAB (components/tour/TourHost, lib/tours; Seb,
+  // 2026-12-04: "add tours to it all where you can"): each tab is its own
+  // place, so Take the tour shows that tab's tour, and a new member's first
+  // visit to a tab opens it by itself once. None on the locked preview.
+  useTourPlace(v2 && !preview ? `trybe:${tab}` : null)
   // A Pro tab opened on the Amazon plan: said, with the way to Pro.
   const [lockedTab, setLockedTab] = useState<Tab | null>(null)
   // The tab goes into the address too, so a reload stays on it.
@@ -2625,6 +2611,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               {/* The referral is said on the link itself, not only on hover. */}
               New to TRYBE? Join free on TRYBE <span className="font-normal">(MVP&rsquo;s referral link)</span> <ExternalLink size={11} />
             </a>
+            {/* The tour of the tab you are on (components/tour/TourHost). */}
+            <TourButton />
             {/* DAILY REFRESH: the MVP team only (Seb, 2026-10-21). */}
             {isAdmin && !preview && (
               daily?.running
@@ -2974,9 +2962,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
         hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
         // The row of tiles (Seb, 2026-12-04): invites from TRYBE's own inbox, and the videos due soon.
-        inviteCount={boxInvites ? boxInvites.invites.length : null} owedSoon={dueSoon}
-        onTour={preview ? undefined : () => setTourOpen(true)} />}
-      {v2 && <SpotlightTour tour={TRYBE_HOME_TOUR} open={tourOpen && tab === 'home'} onClose={() => setTourOpen(false)} />}
+        inviteCount={boxInvites ? boxInvites.invites.length : null} owedSoon={dueSoon} />}
 
       {/* INVITES, ITS OWN PAGE (Seb, 2026-12-03): every brand that invited you
           on TRYBE, what it pays and said, MVP's read, scripts, and Accept on

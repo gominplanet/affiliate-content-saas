@@ -120,7 +120,7 @@ export default function DeadSpace() {
         </div>
         {allowance?.introNote && <p className="text-[12px]" style={soft}>{allowance.introNote}</p>}
 
-        <div className="grid sm:grid-cols-3 gap-2">
+        <div data-tour="ds-options" className="grid sm:grid-cols-3 gap-2">
           <Switch on={smooth} set={setSmooth} label="Smooth cuts" hint="Each cut blends over a sixth of a second instead of jumping." />
           <Switch on={zooms} set={setZooms} label="Slow zooms" hint="A slow push in on your strongest points." />
           <Switch on={captions} set={setCaptions} label="Captions" hint="Word by word, on upright videos." />

@@ -180,7 +180,7 @@ export default function TikTokShop() {
 
       <div className="max-w-5xl mx-auto flex flex-col gap-6">
         {/* ── Add a product ─────────────────────────────────────────────── */}
-        <div className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        <div data-tour="tts-add" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <p className="text-[13px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Add a product</p>
           {/* Said plainly, because the alternative is a creator hunting for an
               "import all" button that cannot exist. */}
@@ -244,13 +244,13 @@ export default function TikTokShop() {
             <Loader2 size={16} className="animate-spin" />
           </div>
         ) : rows.length === 0 ? (
-          <div className="rounded-2xl border p-10 text-center" style={{ borderColor: 'var(--border)' }}>
+          <div data-tour="tts-empty" className="rounded-2xl border p-10 text-center" style={{ borderColor: 'var(--border)' }}>
             <ShoppingBag size={22} className="mx-auto mb-2" style={{ color: 'var(--text-3)' }} />
             <p className="text-[13px] font-medium" style={{ color: 'var(--text)' }}>No products yet</p>
             <p className="text-[12px] mt-1" style={muted}>Paste your first product link above.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-tour="tts-products" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {rows.map(p => (
               <div key={p.id} className="rounded-2xl border overflow-hidden flex flex-col"
                 style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
