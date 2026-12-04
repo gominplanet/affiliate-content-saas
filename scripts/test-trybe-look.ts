@@ -67,7 +67,7 @@ check('a status pill says its word', /Approved/.test(renderToString(React.create
 
 // ── where it is ──
 const ADS = read('components/labs/TrybeAds.tsx')
-check('Analytics: the gauge with the four counts, and the rate counted as TRYBE counts it', /const rate = decidedApproval\(counts\)/.test(ADS) && /<SegmentGauge size=\{220\}/.test(ADS) && /% approval rate`/.test(ADS) && !/approved out of all sent/.test(ADS) && /Approval rate \(approved out of the videos brands decided, as TRYBE counts it\)/.test(ADS) && /still in review are not in it yet/.test(ADS))
+check('Analytics: the gauge with the four counts, and the rate counted as TRYBE counts it', /const rate = !brand && ex\?\.approvalRate != null && subs\.read\?\.source === 'analytics' \? ex\.approvalRate \/ 100 : decidedApproval\(counts\)/.test(ADS) && /<SegmentGauge size=\{220\}/.test(ADS) && /% approval rate`/.test(ADS) && !/approved out of all sent/.test(ADS) && /Approval rate \(approved out of the videos brands decided, as TRYBE counts it\)/.test(ADS) && /still in review are not in it yet/.test(ADS))
 const HOME = read('components/labs/TrybeHome.tsx')
 check('Home: the row of tiles first, earned, submissions, brands, invites and videos owed, each opening its page', /Your last 30 days on TRYBE<\/p>\s*<StatTiles tiles=\{tiles\} \/>/.test(HOME) && ["key: 'earned'", "key: 'subs'", "key: 'brands'", "key: 'invites'", "key: 'owed'"].every((k) => HOME.includes(k)) && /go\('deadlines'\)/.test(HOME) && /go\('invites'\)/.test(HOME))
 check('Home: the submissions are the same shared read as Analytics', /useTrybeSubmissions\(canMoney && view !== 'market', '30d'\)/.test(HOME))

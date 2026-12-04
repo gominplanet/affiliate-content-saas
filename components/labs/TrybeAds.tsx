@@ -31,7 +31,8 @@ import type { SubFilter } from '@/lib/trybe-sub-list'
 import { paceOf, adBrands, adWinners, bestVideos, notRunning, diagnose, remixOf, whoPays, concentrationOf, concentrationWords, DIAGNOSIS_WORDS, AD_PERIODS, type AdPeriod, type AdTotals, type PayFact, type Delivery, type ZeroRead } from '@/lib/trybe-ads'
 import { brandAdTotals, sameBrand, NO_COUNTS } from '@/lib/trybe-analytics'
 import { decidedApproval, SUB_COLORS } from '@/lib/trybe-look'
-import { SegmentGauge } from '@/components/labs/trybe-look'
+import { SegmentGauge, StatTiles, RetentionChart } from '@/components/labs/trybe-look'
+import { spendAdvice, retentionRead, spendColor } from '@/lib/trybe-ad-extras'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -146,7 +147,12 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
   // THE APPROVAL RATE AS TRYBE COUNTS IT (Seb, 2026-12-04, TRYBE's new
   // Analytics: 80 approved, 3 revision, 0 rejected, "96% approval rate"):
   // approved out of the videos brands decided, so MVP and TRYBE agree.
-  const rate = decidedApproval(counts)
+  // TRYBE's own rate when its answer carries it, for all brands; MVP's sum
+  // otherwise (the same sum: 342 approved of 360 decided is TRYBE's 95).
+  const ex = read?.extras ?? null
+  const rate = !brand && ex?.approvalRate != null && subs.read?.source === 'analytics' ? ex.approvalRate / 100 : decidedApproval(counts)
+  const adv = ex ? spendAdvice(ex.spendShare) : null
+  const ret = ex ? retentionRead(ex.retention) : null
 
   return (
     <section className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Analytics">
@@ -180,6 +186,17 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
               </button>
             )
           })}
+        </div>
+      )}
+
+      {/* HOOK RATE AND HOLD RATE, as TRYBE's new Analytics puts them first,
+          with TRYBE's own words for the networks that do not report them. */}
+      {!brand && read?.source === 'full' && (
+        <div className="mb-3">
+          <StatTiles tiles={[
+            { key: 'hook', icon: null, label: 'Hook rate', value: read.totals.hookRate == null ? null : `${read.totals.hookRate.toFixed(1)}%`, line: ex?.notReported.thumbstopRate ?? 'Stopped scrolling to watch' },
+            { key: 'hold', icon: null, label: 'Hold rate', value: ex?.holdRate == null ? null : `${ex.holdRate.toFixed(1)}%`, line: ex?.notReported.holdRate ?? 'Kept watching past the hook' },
+          ]} />
         </div>
       )}
 
@@ -231,6 +248,42 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
           <p className="text-[11px] mt-1.5" style={soft}>Counted from {subs.read.source === 'analytics' ? 'TRYBE\u2019s analytics totals' : subs.read.source === 'brand totals' ? 'your brand totals for the period' : 'each brand\u2019s submissions list'}. What TRYBE sent: {subs.read.keys}</p>
         )}
       </div>
+
+      {/* WHERE YOUR ADS RAN, AND HOW FAR PEOPLE WATCH (TRYBE sends both;
+          MVP says what to film for them). All brands only: they are
+          TRYBE's totals, never split by brand. */}
+      {!brand && ex && (ex.spendShare.length > 0 || ex.retention.length > 2) && (
+        <div className="grid lg:grid-cols-2 gap-3 mb-3">
+          {ex.spendShare.length > 0 && (
+            <div className="rounded-2xl px-4 py-4" style={{ background: 'var(--surface-2)' }}>
+              <p className="text-[15px] font-bold">Where your ads ran</p>
+              <p className="text-[12.5px]" style={soft}>{ex.spendTitle || 'Share of ad spend'}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <SegmentGauge size={190} label={ex.spendShare.map((s) => `${s.label} ${s.percent}%`).join(', ')}
+                  parts={ex.spendShare.map((s, i) => ({ key: s.platform || s.label, value: s.percent, color: spendColor(s.platform, i) }))}
+                  big={`${ex.spendShare[0].percent}%`} caption={`on ${ex.spendShare[0].label}`} />
+                <ul className="flex-1 min-w-[10rem] flex flex-col gap-1">
+                  {ex.spendShare.map((s, i) => (
+                    <li key={s.platform || s.label} className="flex items-center gap-2.5 text-[14px] px-1">
+                      <span className="w-1 h-5 rounded-full shrink-0" style={{ background: spendColor(s.platform, i) }} />
+                      <span>{s.label}</span><b className="ml-auto tabular-nums">{s.percent}%</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {adv && <p className="text-[13px] mt-3 rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.09)', color: 'var(--text)' }}><b>What to film: </b>{adv.text}</p>}
+            </div>
+          )}
+          {ex.retention.length > 2 && (
+            <div className="rounded-2xl px-4 py-4" style={{ background: 'var(--surface-2)' }}>
+              <p className="text-[15px] font-bold">How far people watch</p>
+              <p className="text-[12.5px]" style={soft}>Viewers still watching at each point of your videos, from TRYBE</p>
+              <div className="mt-2"><RetentionChart points={ex.retention} /></div>
+              {ret && <p className="text-[13px] mt-2 rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.09)', color: 'var(--text)' }}><b>Where they leave: </b>{ret.text}</p>}
+            </div>
+          )}
+        </div>
+      )}
 
       {listOpen && (
         <TrybeSubList state={subList.state} filter={subFilter ?? 'all'} setFilter={setSubFilter} query={subQuery}

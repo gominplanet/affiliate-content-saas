@@ -34,7 +34,7 @@ export function StatTiles({ tiles }: { tiles: Tile[] }) {
         const inner = (
           <>
             <span className="flex items-center gap-2 text-[13px] font-semibold" style={t.accent ? { color: 'var(--accent-text, var(--accent))' } : ui.mid}>
-              <span aria-hidden="true" className="shrink-0 inline-flex">{t.icon}</span>
+              {t.icon ? <span aria-hidden="true" className="shrink-0 inline-flex">{t.icon}</span> : null}
               <span className="truncate">{t.label}</span>
               {t.onClick && <ChevronRight size={14} className="ml-auto shrink-0" style={ui.soft} />}
             </span>
@@ -80,6 +80,37 @@ export function SegmentGauge({ parts, big, caption, size = 240, label }: { parts
         {caption && <span className="text-[12.5px] mt-1.5" style={ui.mid}>{caption}</span>}
       </div>
     </div>
+  )
+}
+
+/** HOW FAR PEOPLE WATCH (TRYBE sends it, its page does not draw it): the
+ *  share of viewers still watching at each point of a video. */
+export function RetentionChart({ points, height = 130 }: { points: Array<{ at: number; pct: number }>; height?: number }) {
+  if (points.length < 2) return null
+  const W = 520, H = height, L = 34, R = 10, T = 10, B = 22
+  const x = (at: number) => L + (at / 100) * (W - L - R)
+  const y = (pct: number) => T + (1 - Math.min(100, Math.max(0, pct)) / 100) * (H - T - B)
+  const line = points.map((p) => `${x(p.at)},${y(p.pct)}`).join(' ')
+  const area = `${x(points[0].at)},${y(0)} ${line} ${x(points[points.length - 1].at)},${y(0)}`
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Viewers still watching: ${points.map((p) => `${Math.round(p.pct)}% at ${p.at}%`).join(', ')}`}>
+      {[0, 50, 100].map((g) => (
+        <g key={g}>
+          <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--border)" strokeDasharray={g ? '3 4' : undefined} />
+          <text x={L - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="var(--text-3)">{g}%</text>
+        </g>
+      ))}
+      <polygon points={area} fill="rgb(var(--brand-rgb) / 0.12)" />
+      <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" />
+      {points.map((p) => (
+        <g key={p.at}>
+          <circle cx={x(p.at)} cy={y(p.pct)} r={3.5} fill="var(--accent)" />
+          {p.at > 0 && <text x={x(p.at)} y={y(p.pct) - 8} textAnchor="middle" fontSize="11" fontWeight={600} fill="var(--text-2)">{Math.round(p.pct)}%</text>}
+          {/* Quarter marks only along the bottom: 95% sat on top of End. */}
+          {p.at % 25 === 0 && <text x={x(p.at)} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--text-3)">{p.at === 0 ? 'Start' : p.at === 100 ? 'End' : `${p.at}%`}</text>}
+        </g>
+      ))}
+    </svg>
   )
 }
 

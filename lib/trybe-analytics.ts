@@ -97,8 +97,8 @@ const SUB_KEYS: Record<'total' | 'approved' | 'pending' | 'revision' | 'rejected
   total: ['totalSubmissions', 'total_submissions', 'submissionsTotal', 'submissionCount', 'submissionsCount', 'submissions_count', 'totalSubmissionCount'],
   approved: ['approvedSubmissions', 'approved_submissions', 'approvedCount', 'approved'],
   pending: ['pendingSubmissions', 'pending_submissions', 'pendingCount', 'inReviewSubmissions', 'pending', 'inReview', 'underReview'],
-  revision: ['revisionSubmissions', 'revision_submissions', 'revisionRequestedSubmissions', 'revisionCount', 'revisions', 'revision', 'needsRevision', 'changesRequested'],
-  rejected: ['rejectedSubmissions', 'rejected_submissions', 'rejectedCount', 'declinedSubmissions', 'rejected', 'declined'],
+  revision: ['revisionSubmissions', 'revision_submissions', 'revisionRequestedSubmissions', 'revisionCount', 'revisionRequested', 'revisions', 'revision', 'needsRevision', 'changesRequested'],
+  rejected: ['rejectedSubmissions', 'rejected_submissions', 'rejectedCount', 'declinedSubmissions', 'deniedSubmissions', 'rejected', 'declined', 'denied'],
 }
 // Where a dashboard answer keeps its counts: the answer itself, or an object
 // named for submissions or statuses, one or two levels in.
@@ -126,6 +126,22 @@ function holders(root: Obj): Obj[] {
 export function readSubmissionTotals(json: unknown): SubmissionCounts | null {
   const root = isObj(json) && isObj(json.data) ? json.data : json
   if (!isObj(root)) return null
+  // TRYBE'S OWN BREAKDOWN FIRST (Seb's paste, 2026-12-04): its answer has
+  // submissions {total: 369, pending: 9, approved: 342, revisionRequested:
+  // 18, denied: 0, approvalRate: 95}, what its own gauge shows, and beside it
+  // a top-level approvedSubmissions: 367 that is another count. Read
+  // together they made more approved than the total, so MVP fell back to
+  // adding up brands. The breakdown is read alone when it adds up.
+  const sb = isObj(root.submissions) ? root.submissions : null
+  if (sb) {
+    const g = (keys: string[]) => { for (const k of keys) if (num(sb[k]) != null) return num(sb[k]); return null }
+    const total = g(['total', 'totalSubmissions'])
+    const parts = { approved: g(['approved']), pending: g(['pending', 'inReview']), revision: g(['revisionRequested', 'revision', 'revisions']), rejected: g(['denied', 'rejected', 'declined']) }
+    const known = Object.values(parts).reduce<number>((n, v) => n + (v ?? 0), 0)
+    if (total != null && Object.values(parts).filter((v) => v != null).length >= 2 && known <= total) {
+      return { total, approved: parts.approved ?? 0, pending: parts.pending ?? 0, revision: parts.revision ?? 0, rejected: parts.rejected ?? 0, other: total - known }
+    }
+  }
   const places = holders(root)
   const find = (keys: string[], plain?: string[]) => {
     for (const p of places) for (const k of keys) {

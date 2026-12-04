@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { requestTrybeApi, type TrybeApiResult } from '@/lib/extension-frame'
 import { readBrandStats, keysOf } from '@/lib/trybe-mybrands'
+import { readAdExtras, type AdExtras } from '@/lib/trybe-ad-extras'
 import { readAdTotals, readAdVideos, adVideoRows, fillTotals, readCount, adBrands, adWinners, NO_TOTALS, PERIOD_DAYS, type AdPeriod, type AdTotals, type AdVideo, type AdWinner } from '@/lib/trybe-ads'
 
 export interface AdsRead {
@@ -30,6 +31,10 @@ export interface AdsRead {
   videosWhy?: string | null
   /** For an admin when the answer had nothing MVP knows: its keys. */
   keys: string | null
+  /** TRYBE's new Analytics parts (lib/trybe-ad-extras): hold rate, where the
+   *  ads ran, how far people watch, its own approval rate. Absent on an
+   *  older SCOUT and on kept reads from before. */
+  extras?: AdExtras | null
   at: number
 }
 
@@ -101,7 +106,7 @@ export async function readAds(period: AdPeriod, fresh = false): Promise<{ read: 
     const videosRead = (v.ok && !unreadForm) || fromTotals.length > 0
     const totals = fillTotals(t.ok ? readAdTotals(t.json) : { ...NO_TOTALS }, videos)
     const rowsSent = v.ok ? adVideoRows(v.json).length : 0
-    const read: AdsRead = { period, totals, videos, source: 'full', totalsRead: t.ok, videosRead, videosWhy: videosRead ? null : unreadForm ? (rowsSent === 0 ? `TRYBE sent an empty list of videos for these ${PERIOD_DAYS[period]} days${hookEmpty ? ', by earnings and by hook rate,' : ''} while counting ${liveCounted} live ads` : `TRYBE sent the list, but in a form MVP does not read yet: ${keysOf(v.json)}`) : whyNot(v), keys: readCount(totals) ? null : `analytics: ${t.ok ? keysOf(t.json) : 'not read'}; submissions: ${v.ok ? keysOf(v.json) : 'not read'}`, at: Date.now() }
+    const read: AdsRead = { period, totals, videos, source: 'full', extras: t.ok ? readAdExtras(t.json) : null, totalsRead: t.ok, videosRead, videosWhy: videosRead ? null : unreadForm ? (rowsSent === 0 ? `TRYBE sent an empty list of videos for these ${PERIOD_DAYS[period]} days${hookEmpty ? ', by earnings and by hook rate,' : ''} while counting ${liveCounted} live ads` : `TRYBE sent the list, but in a form MVP does not read yet: ${keysOf(v.json)}`) : whyNot(v), keys: readCount(totals) ? null : `analytics: ${t.ok ? keysOf(t.json) : 'not read'}; submissions: ${v.ok ? keysOf(v.json) : 'not read'}`, at: Date.now() }
     cache.set(period, read)
     return { read, problem: null }
   }
