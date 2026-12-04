@@ -6,7 +6,7 @@
 // lib/trybe-sample-score; then where the pages use it, and SCOUT 1.63.0.
 
 import { readFileSync } from 'node:fs'
-import { readTrybeSampleScore, asSampleScore, withoutYear, dueFromDaysLeft, trybeDueDates, applyTrybeDue, trybeAttentionRows, SAMPLE_SCORE_PATHS } from '../lib/trybe-sample-score'
+import { readTrybeSampleScore, asSampleScore, withoutYear, dueFromDaysLeft, trybeDueDates, applyTrybeDue, trybeAttentionRows, SAMPLE_SCORE_PATH } from '../lib/trybe-sample-score'
 import { scoreLine, scoreLift } from '../lib/trybe-look'
 import { dueState, type SampleDeadline } from '../lib/trybe-sample-deadlines'
 import { SCOUT_LATEST_VERSION } from '../lib/scout-version'
@@ -50,7 +50,7 @@ const SEB = {
 // ── read exactly ──
 const r = readTrybeSampleScore(SEB)
 check('TRYBE’s score and counts, as TRYBE sent them', r?.state === 'scored' && r.score === 84 && r.fulfilled === 31 && r.total === 37 && r.headline === '31 of 37 samples fulfilled' && r.impact === '6 samples impacting your score', r)
-check('also inside a data wrapper', readTrybeSampleScore({ success: true, data: SEB })?.score === 84)
+check('as TRYBE sends it, inside its wrapper', readTrybeSampleScore({ success: true, data: SEB, message: 'Sample score retrieved successfully', requestId: 'e01207d0-fbb9-4983-b7ab-60640a8b80a2' })?.score === 84)
 check('each sample that needs attention: its request, brand, product, box, state, TRYBE’s words and days left', r?.attention.length === 5 && r.attention[0].sampleRequestId === '75938c4c-9cd9-4cca-ad29-b0322f8237fd' && r.attention[0].brand === 'Cheeky' && r.attention[0].brandId === '583a6e94-10c3-48e9-bbd3-55e2f5276f62' && r.attention[0].product === 'Custom Night Guard' && r.attention[0].itemCount === 4 && r.attention[0].state === 'in_grace' && r.attention[0].label === 'Submission due by Dec. 7' && r.attention[0].daysLeft === 3, r?.attention[0])
 check('TRYBE’s sentence without its year (MVP never writes the year)', r?.attention[0].detail === 'Submit a video for this brand by December 7. 3 days left.' && !(r?.attention ?? []).some((a) => /20\d\d/.test(a.detail + a.label)), r?.attention[0].detail)
 check('TRYBE’s own rules, all four', r?.rules.length === 4 && r.rules[1].title === 'Submit fast' && /21 days of approval/.test(r.rules[1].body) && /share of your approved samples/.test(r.explainer))
@@ -92,7 +92,7 @@ check('nothing MVP writes here has a dash', !rows.rows.some((x) => DASH.test(x.d
 
 // ── where it is read ──
 const RD = read('components/labs/trybe-sample-score-read.ts')
-check('read through SCOUT, the addresses tried in turn, an old SCOUT said as such, never throwing', /requestTrybeApi\('GET', p\)/.test(RD) && /r\.error === 'not-allowed'\) return \{ read: null, why: 'update-scout' \}/.test(RD) && /r\.status !== 404 && r\.status !== 405/.test(RD) && /catch \{\s*return \{ read: null, why: 'failed'/.test(RD))
+check('read through SCOUT at TRYBE’s own address, an old SCOUT said as such, never throwing', SAMPLE_SCORE_PATH === '/backend/api/creator/v2/sample-score' && /requestTrybeApi\('GET', SAMPLE_SCORE_PATH\)/.test(RD) && /r\.error === 'not-allowed'\) return \{ read: null, why: 'update-scout' \}/.test(RD) && /catch \{\s*return \{ read: null, why: 'failed'/.test(RD))
 const D = read('components/labs/TrybeDeadlines.tsx')
 check('Deadlines reads it beside the samples and puts TRYBE first', /Promise\.all\(\[requestTrybeApi\('GET', '\/backend\/api\/creator\/sample-requests\?limit=100'\)\.catch\(\(\) => null\), readTrybeScore\(\)\]\)/.test(D) && /const exact = applyTrybeDue\(settled\.samples, exactScore\)/.test(D) && /setScore\(asSampleScore\(exactScore\) \?\? sampleScoreOf\(r\.json, settled\.samples\)\)/.test(D))
 check('Needs attention is TRYBE’s list when TRYBE answered, and says whose', /tread \? trybeAttentionRows\(tread, items, 5\) : needsAttention\(items, 5\)/.test(D) && /TRYBE’s own list, with TRYBE’s due dates\./.test(D) && /Worked out by MVP from your samples\./.test(D))
@@ -106,7 +106,7 @@ const allow = BG.slice(BG.indexOf('const TRYBE_API_ALLOW = ['), BG.indexOf('\n]\
 const scoreRule = "{ method: 'GET', re: /^\\/backend\\/api\\/creator\\/(v2\\/)?(sample-requests\\/)?sample-score(\\?[\\w=&%.-]*)?$/ },"
 check('SCOUT allows reading the sample score, GET only', allow.includes(scoreRule))
 const re = /^\/backend\/api\/creator\/(v2\/)?(sample-requests\/)?sample-score(\?[\w=&%.-]*)?$/
-check('every address MVP tries is allowed, and nothing next to it', SAMPLE_SCORE_PATHS.every((p) => re.test(p)) && !re.test('/backend/api/creator/sample-score/x') && !re.test('/backend/api/creator/samples-score') && !re.test('/backend/api/brand/sample-score'))
+check('the address MVP reads is allowed, and nothing next to it', re.test(SAMPLE_SCORE_PATH) && !re.test('/backend/api/creator/sample-score/x') && !re.test('/backend/api/creator/samples-score') && !re.test('/backend/api/brand/sample-score'))
 check('SCOUT 1.63.0 everywhere it is named', MF.version === '1.63.0' && SCOUT_LATEST_VERSION === '1.63.0' && SCOUT_RELEASES[0]?.version === '1.63.0' && /Latest release: \*\*1\.63\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
 check('its news line is short and has no dashes', SCOUT_RELEASES[0].notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
 

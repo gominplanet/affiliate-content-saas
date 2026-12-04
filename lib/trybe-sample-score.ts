@@ -3,7 +3,8 @@
 // TRYBE'S OWN SAMPLE SCORE, READ STRAIGHT FROM TRYBE (Seb, 2026-12-04: "Tribe's
 // own fulfilled sample count. Yeah, let's read it straight from Tribe. So we
 // are exact"). TRYBE's Samples page asks for it separately from the sample
-// list (its request is named sample-score; Seb's capture):
+// list, GET /backend/api/creator/v2/sample-score (Seb's capture; the answer
+// comes inside { success, data, message, requestId }):
 //
 //   { state: 'scored', score: 84, numerator: 31, denominator: 37,
 //     summary: { headline: '31 of 37 samples fulfilled', impact: '6 samples impacting your score' },
@@ -33,14 +34,9 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const DAY = 86_400_000
 
-/** Where TRYBE's Samples page reads the score. DevTools names the request
- *  sample-score; it sits beside /backend/api/creator/sample-requests. Tried
- *  in this order until one answers; SCOUT allows only these (1.63.0). */
-export const SAMPLE_SCORE_PATHS = [
-  '/backend/api/creator/sample-score',
-  '/backend/api/creator/v2/sample-score',
-  '/backend/api/creator/sample-requests/sample-score',
-] as const
+/** Where TRYBE's Samples page reads the score, as Seb copied it from TRYBE's
+ *  own request (2026-12-04). SCOUT allows it from 1.63.0. */
+export const SAMPLE_SCORE_PATH = '/backend/api/creator/v2/sample-score'
 
 export interface TrybeAttention {
   sampleRequestId: string | null
