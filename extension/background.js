@@ -15540,6 +15540,10 @@ const TRYBE_API_ALLOW = [
   // (sample-score: the score, the fulfilled count, what needs attention).
   // Read only.
   { method: 'GET', re: /^\/backend\/api\/creator\/(v2\/)?(sample-requests\/)?sample-score(\?[\w=&%.-]*)?$/ },
+  // 1.64.0 (Seb, 2026-12-05): the creator's own TRYBE wallet, what is
+  // available, processing and upcoming, the request TRYBE's earnings page
+  // makes. Read only.
+  { method: 'GET', re: /^\/backend\/api\/creator\/wallet\/balance(\?[\w=&%.-]*)?$/ },
   // 1.47.0 (Your ads, live; Seb 2026-10-14): the creator's own results on
   // TRYBE (earned, live ads, impressions, clicks, hook rate, watch time) for
   // 7, 14 or 30 days, per video and per brand. Read only.

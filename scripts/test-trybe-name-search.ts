@@ -69,7 +69,7 @@ check('a whole collection stamps the collector\'s requested brands as seen first
 check('requested means sent through MVP or already asked on TRYBE, the collector\'s own only', /const REQUESTED_STATUSES = \['sent', 'already'\] as const/.test(R) && /\.eq\('user_id', ownerId\)\.in\('status', REQUESTED_STATUSES/.test(R))
 check('a wrong "left" is cleared, and its change entry with it', /update\(\{ last_seen_at: now, left_at: null \}\)\.in\('brand_id', part\)/.test(R) && /delete\(\)\.eq\('kind', 'left'\)\.in\('brand_id', part\)/.test(R))
 check('a route exports nothing but its handlers, or the build fails', !/^export const REQUESTED_STATUSES/m.test(R))
-check('a greyed brand says why it cannot be ticked', /function takenWhy\(/.test(U) && /\{taken && takenWhy\(b\.status\) && <span/.test(U) && /MVP already sent this brand a request from your account, so it cannot be ticked again/.test(U))
+check('a greyed brand says why it cannot be ticked', /function takenWhy\(/.test(U) && /\{taken && (takenWhy\(b\.status\)|\(takenWhy\(b\.status\) \|\| blockedWhy\(st\)\)) && <span/.test(U) && /MVP already sent this brand a request from your account, so it cannot be ticked again/.test(U))
 
 if (fails.length) {
   console.error(`\n❌ trybe-name-search: ${fails.length} failure(s)\n`)

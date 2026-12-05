@@ -20,6 +20,9 @@ import { useTrybeAds } from '@/components/labs/useTrybeAds'
 import { changeLine, CHANGE_WORDS, type ChangeKind } from '@/lib/trybe-changes'
 import { nextSteps, restStep, yourWeek, type NextStep, type NextTone } from '@/lib/trybe-next-step'
 import { deadlineItems, type SavedSample } from '@/lib/trybe-deadline-board'
+import { useTrybeWallet, walletWhyNot } from '@/components/labs/useTrybeWallet'
+import { walletLine } from '@/lib/trybe-wallet'
+import { Wallet as WalletIcon } from 'lucide-react'
 
 interface Card { brand_id: string; name: string; website: string | null; categories: string[]; pay: string | null; metaAds: number | null; bucket: string | null; top100: number | null; rating: number | null; /** Whether the count is the brand's own (lib/trybe-pick metaTrustOf). */ metaTrust?: 'own' | 'capped' | 'mixed' | 'unchecked' }
 interface HomeRead {
@@ -100,6 +103,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   const ads = useTrybeAds(canMoney, '30d')
   // The tiles' submissions: the same read as Analytics, shared and kept 5 minutes.
   const subs = useTrybeSubmissions(canMoney && view !== 'market', '30d')
+  // COMING TO YOU (lib/trybe-wallet; Seb, 2026-12-05): TRYBE's own wallet, live.
+  const wallet = useTrybeWallet(canMoney && view !== 'market')
   const [d, setD] = useState<HomeRead | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -169,6 +174,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   const money = (n: number | null | undefined) => (n == null ? null : `$${Math.round(n).toLocaleString()}`)
   const all = subs.read?.all ?? null
   const tiles = [
+    // TRYBE's wallet: the total coming to you, and Available, Processing and Upcoming in TRYBE's words.
+    { key: 'wallet', icon: <WalletIcon size={16} />, label: 'Coming to you', value: canMoney && wallet?.why === 'ok' && wallet.wallet.total != null ? money(wallet.wallet.total) : null, line: canMoney ? (wallet?.why === 'ok' ? walletLine(wallet.wallet) : walletWhyNot(wallet)) : 'Needs SCOUT on TRYBE', onClick: () => go('analytics'), accent: wallet?.why === 'ok' && (wallet.wallet.available ?? 0) > 0 },
     { key: 'earned', icon: <DollarSign size={16} />, label: 'Earned', value: canMoney ? money(ads.month?.earned) : null, line: ads.week?.earned != null ? `${money(ads.week.earned)} in the last 7 days` : null, onClick: () => go('analytics') },
     { key: 'subs', icon: <Clapperboard size={16} />, label: 'Submissions', value: all ? all.total.toLocaleString() : null, line: all ? `${all.approved} approved, ${all.pending} in review` : subs.loading ? 'Reading from TRYBE' : null, onClick: () => go('submissions') },
     { key: 'brands', icon: <Store size={16} />, label: 'Brands', value: subs.read ? subs.read.brands.length.toLocaleString() : null, line: 'You sent videos to', onClick: () => go('brands') },

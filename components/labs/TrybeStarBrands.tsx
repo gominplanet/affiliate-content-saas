@@ -34,6 +34,7 @@ import { BrandMark, PayChip, StarButton, PopularityChips, RatingChip, NO_FILTERS
 import { readMetaAdsAll, metaAdsWords, metaBrandOf } from '@/components/labs/metaAdsRead'
 import { metaTrustWords, adLibraryUrl, type MetaTrust } from '@/lib/trybe-pick'
 import { standingOf, noNewRequest, withoutWorking, standingGaps, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
+import StandingBadges from '@/components/labs/StandingBadges'
 
 const COLOR = '#C026D3'
 const GREEN = '#16A34A'
@@ -321,11 +322,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                         <RatingChip stars={b.review_rating} reviews={b.review_count} />
                         <StarButton on={!!b.starred} onClick={() => void star(b)} />
                         {/* Where you already stand with it (lib/trybe-standing). */}
-                        {st.map((x) => (
-                          x === 'invited' && onInvites
-                            ? <button key={x} type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onInvites() }} title={STANDING_WORDS[x].why} className="rounded-full px-2 py-0.5 text-[11.5px] font-bold underline" style={{ color: STANDING_WORDS[x].color, background: STANDING_WORDS[x].bg }}>{STANDING_WORDS[x].label}</button>
-                            : <span key={x} title={STANDING_WORDS[x].why} className="rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ color: STANDING_WORDS[x].color, background: STANDING_WORDS[x].bg }}>{STANDING_WORDS[x].label}</span>
-                        ))}
+                        <StandingBadges st={st} onInvites={onInvites} />
                       </span>
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                         {!known

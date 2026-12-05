@@ -103,7 +103,8 @@ import type { SellsRead } from '@/lib/trybe-sells'
 import { useLook } from '@/components/layout/shell-nav-context'
 import PageHero from '@/components/layout/PageHero'
 import { useTourPlace, TourButton } from '@/components/tour/TourHost'
-import type { StandingSources } from '@/lib/trybe-standing'
+import { standingOf, noNewRequest, standingGaps, type StandingSources } from '@/lib/trybe-standing'
+import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
 import { tealMain } from '@/components/layout/teal-ui'
 
 /** A website link names where it goes: its address, not "Website". */
@@ -1082,13 +1083,16 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // list did not flag them (129 pages read, none found while TRYBE showed 2).
   // Each invite carries the brand's own message and the id Accept goes to.
   const [boxInvites, setBoxInvites] = useState<{ at: number; invites: BrandFlags[]; details: InviteDetailsRead } | null>(null)
-  // Star brands' badges (lib/trybe-standing): each source null until read, never taken as none.
-  const starStanding = useMemo<StandingSources>(() => ({
+  // Where you stand with each brand, for Star brands and Find brands (lib/trybe-standing):
+  // each source null until read, never taken as none.
+  const myStanding = useMemo<StandingSources>(() => ({
     working: joinedIds,
     invited: boxInvites ? boxInvites.invites.map((i) => i.brandId) : null,
     requested: requests ? Object.values(requests.flags).filter((f) => f.pendingRequest).map((f) => f.brandId) : null,
     chats: inbox ? inbox.convos.map((c) => c.name) : null,
   }), [joinedIds, boxInvites, requests, inbox])
+  const standingOfBrand = useCallback((b: { brand_id: string; name: string }) => standingOf(b, myStanding), [myStanding])
+  const standingNote = standingGaps(myStanding)
   const [boxFailed, setBoxFailed] = useState<string | null>(null)
   const [boxBusy, setBoxBusy] = useState(false)
   const boxBusyRef = useRef(false)
@@ -1112,7 +1116,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       void reportTrybeInvites(invitesSnapshot(invites), true)
     } finally { boxBusyRef.current = false; setBoxBusy(false) }
   }, [boxInvites])
-  useEffect(() => { if (canRequests && !preview && (tab === 'home' || tab === 'invites' || tab === 'stars')) void loadBoxInvites() }, [canRequests, preview, tab, loadBoxInvites])
+  useEffect(() => { if (canRequests && !preview && (tab === 'home' || tab === 'invites' || tab === 'stars' || tab === 'find')) void loadBoxInvites() }, [canRequests, preview, tab, loadBoxInvites])
   const invitesNow = boxInvites ? boxInvites.invites.length : savedAlerts.invites
   // ACCEPT, HERE (SCOUT 1.62.1, lib/trybe-invite-accept): TRYBE's own Accept for
   // one invite. Once TRYBE says yes and the invite leaves its box, the brand
@@ -1134,7 +1138,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Star brands uses the requests read this browser kept (3 hours) and never
   // starts the long read by itself: it offers it (Read your requests from TRYBE).
   useEffect(() => {
-    if (tab !== 'stars' || requests) return
+    if ((tab !== 'stars' && tab !== 'find') || requests) return
     try {
       const c = JSON.parse(localStorage.getItem(REQUESTS_KEY) || 'null') as RequestsRead | null
       if (c && Date.now() - c.at < 3 * 3600_000) setRequests(c)
@@ -1804,8 +1808,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** Put these brands on the list and write their requests. Returns the ids
    *  written, so a list they leave (Star brands) can say where they went. */
   async function draftPicked(only?: string[]): Promise<string[]> {
-    const ids = only || Array.from(livePick)
-    if (!ids.length) { toast.message('Tick the brands to draft first.'); return [] }
+    const asked = only || Array.from(livePick)
+    // NEVER A SECOND REQUEST (lib/trybe-standing): a brand you work with, that
+    // invited you, or that you already asked on TRYBE is never written to.
+    const ids = asked.filter((id) => !noNewRequest(standingOf({ brand_id: id, name: '' }, myStanding)))
+    if (ids.length < asked.length) toast.message(`${asked.length - ids.length} left out: you already work with ${asked.length - ids.length === 1 ? 'it, it invited you, or you already asked it' : 'them, they invited you, or you already asked them'} on TRYBE.`)
+    if (!ids.length) { if (!asked.length) toast.message('Tick the brands to draft first.'); return [] }
     if (!core.trim()) { toast.error('Write your core message first'); return [] }
     if (!(await saveSettings(true))) return []
     unsavedCoreSaid()
@@ -3017,7 +3025,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens}
           // WHERE YOU ALREADY STAND WITH EACH BRAND (Seb, 2026-12-05): from your own
           // TRYBE: brands you work with, invites, requests waiting, and chats.
-          standing={starStanding} onInvites={() => go('invites')}
+          standing={myStanding} onInvites={() => go('invites')}
           onReadRequests={canRequests ? () => void loadRequests(true) : undefined} readingRequests={requestsPage} />
       )}
 
@@ -3479,6 +3487,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               </div>
             )}
             {liveError && <p className="text-[12px] mb-3" style={{ color: RED }}>{liveError}</p>}
+            {/* A badge MVP could not read is said, never shown as none (lib/trybe-standing). */}
+            {live && live.brands.length > 0 && standingNote && !preview && (
+              <p className="text-[12px] mb-3 flex flex-wrap items-center gap-x-2" style={{ color: AMBER }}>
+                <span>{standingNote}</span>
+                {myStanding.requested == null && canRequests && (requestsPage
+                  ? <span className="inline-flex items-center gap-1 font-semibold"><Loader2 size={12} className="animate-spin" /> Reading your requests on TRYBE, {requestsPage}</span>
+                  : <button type="button" onClick={() => void loadRequests(true)} className="underline font-semibold" style={{ color: PURPLE }}>Read your requests from TRYBE</button>)}
+              </p>
+            )}
             {live && !live.brands.length && !liveLoading && (
               <p className="text-[13px]" style={soft}>
                 {payType !== 'any' && (live.payOther ?? 0) > 0
@@ -3523,12 +3540,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               </div>
             )}
             {v2 && listView === 'table' ? (
-              <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview}
+              <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview} standingOf={standingOfBrand} onInvites={() => go('invites')}
                 onPick={(id, yes) => setLivePick(p => { const n = new Set(p); if (yes) n.add(id); else n.delete(id); return n })}
                 whereOf={(b) => liveWhere(b as LiveBrand)} />
             ) : v2 && listView === 'deck' ? (
               // FOR YOU (Huntr's, Seb 2026-11-30): this search, one brand at a time.
-              <TrybeForYou brands={live?.brands || []} picked={livePick} niche={[...cats, ...kws].slice(0, 4).join(', ')}
+              <TrybeForYou brands={live?.brands || []} picked={livePick} niche={[...cats, ...kws].slice(0, 4).join(', ')} standingOf={standingOfBrand} onInvites={() => go('invites')}
                 locked={preview ? 'This is a preview: picking, starring and passing open with your own TRYBE on MVP.' : null}
                 onWrite={() => void draftPicked()}
                 writeWait={!busy ? null : running ? 'Send all is running. Writing unlocks when it finishes.' : `Busy: ${finding?.stage || 'working'}${finding?.total ? ` (${finding.done ?? 0} of ${finding.total})` : ''}. Writing unlocks when this finishes; your picks are kept.`}
@@ -3540,8 +3557,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             ) : (
             <div className="space-y-2">
               {(live?.brands || []).map(b => {
-                const taken = TAKEN.includes(b.status as Brand['status'])
-                const on = livePick.has(b.brand_id)
+                const st = standingOfBrand(b)
+                const blocked = noNewRequest(st)
+                const taken = TAKEN.includes(b.status as Brand['status']) || blocked
+                const on = livePick.has(b.brand_id) && !blocked
                 const where = liveWhere(b)
                 const hits = (p: string) => kws.some(k => p.toLowerCase().includes(k.toLowerCase()))
                 return (
@@ -3559,6 +3578,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         {sweetSpot(b) && <SweetChip words={sweetWords(b)} />}
                         {(() => { const tc = testCallOf(b); return tc ? <TestChip call={tc} /> : null })()}
                         <StarButton on={!!b.starred} onClick={() => void star(b)} />
+                        {/* Where you already stand with it (lib/trybe-standing; Seb, 2026-12-05). */}
+                        <StandingBadges st={st} onInvites={() => go('invites')} />
                         <CompareButton on={compare.some(x => x.brand_id === b.brand_id)} full={compare.length >= COMPARE_MAX} onClick={() => flipCompare(b)} />
                         {where && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{where}</span>}
                         {b.not_listed && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(217,119,6,0.12)', color: '#B45309' }} title="TRYBE's Discover list did not have it at the last check: it may have left TRYBE, or be a brand you joined.">Not on TRYBE&rsquo;s list at the last check</span>}
@@ -3566,7 +3587,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         <a href={adLibraryUrl(b.name)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[12px] inline-flex items-center gap-0.5" style={soft} title="Its ads in Meta's Ad Library">Meta ads <ExternalLink size={10} /></a>
                         {b.website && <a href={b.website} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[12px] inline-flex items-center gap-0.5" style={soft}><Globe size={11} /> {siteName(b.website)} <ExternalLink size={10} /></a>}
                       </span>
-                      {taken && takenWhy(b.status) && <span className="block text-[12.5px] mt-1" style={{ color: 'var(--text)' }}>{takenWhy(b.status)}</span>}
+                      {taken && (takenWhy(b.status) || blockedWhy(st)) && <span className="block text-[12.5px] mt-1" style={{ color: 'var(--text)' }}>{takenWhy(b.status) || blockedWhy(st)}</span>}
                       {b.proof && (
                         <span className="block text-[12px] mt-1" style={{ color: GREEN }}>
                           <Check size={11} className="inline -mt-0.5" /> Ad spend: {b.proof.spend.join(', ')}. {b.proof.app

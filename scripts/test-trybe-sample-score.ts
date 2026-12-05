@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { readTrybeSampleScore, asSampleScore, withoutYear, dueFromDaysLeft, trybeDueDates, applyTrybeDue, trybeAttentionRows, SAMPLE_SCORE_PATH } from '../lib/trybe-sample-score'
 import { scoreLine, scoreLift } from '../lib/trybe-look'
 import { dueState, type SampleDeadline } from '../lib/trybe-sample-deadlines'
-import { SCOUT_LATEST_VERSION } from '../lib/scout-version'
+import { SCOUT_LATEST_VERSION, scoutAtLeast } from '../lib/scout-version'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 
 const failures: string[] = []
@@ -107,8 +107,9 @@ const scoreRule = "{ method: 'GET', re: /^\\/backend\\/api\\/creator\\/(v2\\/)?(
 check('SCOUT allows reading the sample score, GET only', allow.includes(scoreRule))
 const re = /^\/backend\/api\/creator\/(v2\/)?(sample-requests\/)?sample-score(\?[\w=&%.-]*)?$/
 check('the address MVP reads is allowed, and nothing next to it', re.test(SAMPLE_SCORE_PATH) && !re.test('/backend/api/creator/sample-score/x') && !re.test('/backend/api/creator/samples-score') && !re.test('/backend/api/brand/sample-score'))
-check('SCOUT 1.63.0 everywhere it is named', MF.version === '1.63.0' && SCOUT_LATEST_VERSION === '1.63.0' && SCOUT_RELEASES[0]?.version === '1.63.0' && /Latest release: \*\*1\.63\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
-check('its news line is short and has no dashes', SCOUT_RELEASES[0].notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
+const r163 = SCOUT_RELEASES.find((x) => x.version === '1.63.0')
+check('SCOUT 1.63.0 or later everywhere it is named, and 1.63.0 kept in the news', scoutAtLeast(MF.version, '1.63.0') && MF.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES[0]?.version === SCOUT_LATEST_VERSION && !!r163 && /\*\*1\.63\.0\*\*: the creator's TRYBE sample score/.test(read('extension/CHROME-WEB-STORE.md')))
+check('its news line is short and has no dashes', !!r163 && r163.notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
 
 if (failures.length) { console.error(`trybe sample score: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('trybe sample score: TRYBE’s own score, counts, Needs attention and rules read exactly, its dates put on MVP’s samples, and read through SCOUT 1.63.0')

@@ -22,6 +22,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { X, Star, Send, Undo2, ExternalLink, PenLine } from 'lucide-react'
 import { BrandMark, VerdictChip, PayChip, RoomPayChip, MomentumChip, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
+import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
+import { noNewRequest, type Standing } from '@/lib/trybe-standing'
 import { deckOf, swipeOf, SWIPE_PX, type DeckMove } from '@/lib/trybe-foryou'
 import type { PickReason } from '@/lib/trybe-pick'
 import type { AdMomentum } from '@/lib/trybe-momentum'
@@ -39,7 +41,11 @@ export interface DeckBrand {
   pay_est?: LivePayEst | null; pay_text: string | null; room_pay?: RoomPayRead | null; crowd?: CrowdRead | null; momentum?: AdMomentum | null
 }
 
-export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, locked = null, onWrite, writeWait = null, niche }: {
+export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, locked = null, onWrite, writeWait = null, niche, standingOf, onInvites }: {
+  /** Where the creator already stands with each brand (lib/trybe-standing). */
+  standingOf?: (b: { brand_id: string; name: string }) => Standing[]
+  /** Open Invites, where an invite is accepted. */
+  onInvites?: () => void
   brands: DeckBrand[]
   /** The brands ticked for Write messages. */
   picked: Set<string>
@@ -75,12 +81,16 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
   useEffect(() => { setAt(0); setDone([]); setNote(null) }, [allKey])
 
   const card = deck[at] ?? null
+  // Never a second request: a brand you work with, that invited you, or that you asked.
+  const cardSt = card && standingOf ? standingOf(card) : []
+  const cardBlocked = blockedWhy(cardSt)
   const act = useCallback(async (move: DeckMove) => {
     if (!card || working.current) return
     if (locked) { setNote({ text: locked, tone: 'bad' }); return }
     working.current = true
     try {
       if (move === 'request') {
+        if (noNewRequest(cardSt)) { setNote({ text: `${card.name}: ${cardBlocked}`, tone: 'bad' }); return }
         onRequest(card.brand_id)
         setNote({ text: `${card.name} picked for your requests. Press Write messages below when you are done.`, tone: 'ok' })
       } else if (move === 'star') {
@@ -95,7 +105,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       setDone((d) => [...d, { id: card.brand_id, move }])
       setAt((i) => i + 1)
     } finally { working.current = false }
-  }, [card, locked, onRequest, onStar, onPass])
+  }, [card, locked, onRequest, onStar, onPass, cardSt, cardBlocked])
 
   const undo = useCallback(async () => {
     const last = done[done.length - 1]
@@ -161,6 +171,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
+            <StandingBadges st={cardSt} onInvites={onInvites} />
             <VerdictChip score={card.pick} read={card.pick_read} untouched={card.standing === 'untouched'} />
             <PayChip est={card.pay_est} payText={card.pay_text} />
             <RoomPayChip roomPay={card.room_pay} crowd={card.crowd} />
@@ -181,7 +192,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
         <div className="grid grid-cols-3 gap-2 mt-3">
           <button type="button" onClick={() => void act('pass')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: RED }} aria-label={`Pass on ${card.name}`}><X size={15} /> Pass</button>
           <button type="button" onClick={() => void act('star')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: AMBER }} aria-label={`Star ${card.name}`}><Star size={15} /> {card.starred ? 'Starred' : 'Star'}</button>
-          <button type="button" onClick={() => void act('request')} disabled={!!locked} className="rounded-xl py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
+          <button type="button" onClick={() => void act('request')} disabled={!!locked || !!cardBlocked} title={cardBlocked ?? undefined} className="rounded-xl py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
         </div>
       )}
       {/* THE NEXT STEP, RIGHT UNDER THE BUTTONS (Seb, 2026-11-30: "we should have the count and the write message button right there lower so they don't have to look for it"): the brands picked are written to in one go. */}

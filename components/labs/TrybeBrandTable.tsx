@@ -14,6 +14,8 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Trophy } from 'lucide-react'
 import { BrandMark, proofTitle, MaxPerChip, MomentumChip } from '@/components/labs/TrybeFinderControls'
 import { retainerSource } from '@/lib/trybe-evidence'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
+import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
+import { noNewRequest, type Standing } from '@/lib/trybe-standing'
 import { GRADE, AppChip, SWEET, SweetChip, TestChip, PAY_BASIS, payBasisOf, payBasisTitle } from '@/components/labs/trybe-ui'
 import { testCallOf } from '@/lib/trybe-test-call'
 import { verdictOf, verdictLine, VERDICT_FROM } from '@/lib/trybe-pick'
@@ -88,7 +90,11 @@ const colOf = (c: Col) => COLS.find((x) => x.id === c)!
 const muted: CSSProperties = { color: 'var(--text-3)' }
 const Unknown = ({ children = 'Not read' }: { children?: string }) => <span className="text-[11.5px]" style={muted}>{children}</span>
 
-export default function TrybeBrandTable({ brands, picked, onPick, taken, preview, whereOf }: {
+export default function TrybeBrandTable({ brands, picked, onPick, taken, preview, whereOf, standingOf, onInvites }: {
+  /** Where the creator already stands with each brand (lib/trybe-standing). */
+  standingOf?: (b: { brand_id: string; name: string }) => Standing[]
+  /** Open Invites, where an invite is accepted. */
+  onInvites?: () => void
   brands: Row[]
   picked: Set<string>
   onPick: (id: string, on: boolean) => void
@@ -184,8 +190,10 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
         </thead>
         <tbody>
           {rows.map((b) => {
-            const isTaken = taken.includes(b.status)
-            const on = picked.has(b.brand_id)
+            const st = standingOf ? standingOf({ brand_id: String(b.brand_id), name: String(b.name ?? "") }) : []
+            const blocked = noNewRequest(st)
+            const isTaken = taken.includes(b.status) || blocked
+            const on = picked.has(b.brand_id) && !blocked
             const where = whereOf(b)
             const meta = metaOf(b)
             // An app or online service in My top 100: blue, said in words too.
@@ -220,7 +228,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
               <tr key={b.brand_id} className={`transition-colors hover:bg-[rgb(var(--brand-rgb)/0.04)]${onOpen ? ' cursor-pointer' : ''}`} onClick={onOpen?.(b.brand_id, b.name)} title={payBasisTitle(basis)} style={{ borderTop: '1px solid var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : basis ? PAY_BASIS[basis].soft : sweet ? SWEET.soft : undefined, opacity: isTaken ? 0.62 : 1 }}>
                 {!preview && (
                   <td className="pl-4 pr-1 py-2.5 align-top sticky left-0 z-[1]" style={{ ...edge, background: ground, width: 40, minWidth: 40, maxWidth: 40, boxSizing: 'border-box' }} data-own-click>
-                    <input type="checkbox" className="w-4 h-4 mt-1.5" style={{ accentColor: 'var(--accent)' }} checked={on} disabled={isTaken} aria-label={`Pick ${b.name}`} onChange={(e) => onPick(b.brand_id, e.target.checked)} />
+                    <input type="checkbox" className="w-4 h-4 mt-1.5" style={{ accentColor: 'var(--accent)' }} checked={on} disabled={isTaken} aria-label={`Pick ${b.name}`} title={blockedWhy(st) ?? undefined} onChange={(e) => onPick(b.brand_id, e.target.checked)} />
                   </td>
                 )}
                 {/* BRAND, with its MVP pick */}
@@ -229,6 +237,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                     <BrandMark name={b.name} website={b.website} size={30} />
                     <div className="min-w-0 flex-1">
                       <BrandName id={b.brand_id} name={b.name} className="text-[13.5px] font-semibold block truncate" style={{ color: 'var(--text)', ...hl('brand') }} />
+                      {st.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1" data-own-click><StandingBadges st={st} onInvites={onInvites} small /></span>}
                       {sweet && <span className="block mt-0.5"><SweetChip words={sweetWords(b)} /></span>}
                       {(() => { const tc = testCallOf(b); return tc ? <span className="block mt-0.5"><TestChip call={tc} /></span> : null })()}
                       <span className="text-[11px] block truncate" style={muted}>

@@ -29,7 +29,7 @@ export interface Tile {
 /** A row of tiles, each one a number and what it opens. */
 export function StatTiles({ tiles }: { tiles: Tile[] }) {
   return (
-    <div className={`grid grid-cols-2 sm:grid-cols-3 ${tiles.length >= 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3`}>
+    <div className={`grid grid-cols-2 sm:grid-cols-3 ${tiles.length >= 6 ? 'xl:grid-cols-6' : tiles.length >= 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3`}>
       {tiles.map((t) => {
         const inner = (
           <>
