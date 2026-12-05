@@ -103,6 +103,7 @@ import type { SellsRead } from '@/lib/trybe-sells'
 import { useLook } from '@/components/layout/shell-nav-context'
 import PageHero from '@/components/layout/PageHero'
 import { useTourPlace, TourButton } from '@/components/tour/TourHost'
+import type { StandingSources } from '@/lib/trybe-standing'
 import { tealMain } from '@/components/layout/teal-ui'
 
 /** A website link names where it goes: its address, not "Website". */
@@ -1056,7 +1057,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         pages = p
         total = page.totalPages ?? total
         for (const f of page.flags) {
-          if (brandIdsRef.current.has(f.brandId)) flags[f.brandId] = f
+          // Every brand still waiting on a request too, for Star brands' badges (lib/trybe-standing).
+          if (brandIdsRef.current.has(f.brandId) || f.pendingRequest || f.pendingInvite) flags[f.brandId] = f
           if (f.pendingInvite && !invites.some(x => x.brandId === f.brandId)) invites.push(f)
         }
         if (!page.listed || (total && p >= total)) { complete = true; break }
@@ -1080,6 +1082,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // list did not flag them (129 pages read, none found while TRYBE showed 2).
   // Each invite carries the brand's own message and the id Accept goes to.
   const [boxInvites, setBoxInvites] = useState<{ at: number; invites: BrandFlags[]; details: InviteDetailsRead } | null>(null)
+  // Star brands' badges (lib/trybe-standing): each source null until read, never taken as none.
+  const starStanding = useMemo<StandingSources>(() => ({
+    working: joinedIds,
+    invited: boxInvites ? boxInvites.invites.map((i) => i.brandId) : null,
+    requested: requests ? Object.values(requests.flags).filter((f) => f.pendingRequest).map((f) => f.brandId) : null,
+    chats: inbox ? inbox.convos.map((c) => c.name) : null,
+  }), [joinedIds, boxInvites, requests, inbox])
   const [boxFailed, setBoxFailed] = useState<string | null>(null)
   const [boxBusy, setBoxBusy] = useState(false)
   const boxBusyRef = useRef(false)
@@ -1103,7 +1112,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       void reportTrybeInvites(invitesSnapshot(invites), true)
     } finally { boxBusyRef.current = false; setBoxBusy(false) }
   }, [boxInvites])
-  useEffect(() => { if (canRequests && !preview && (tab === 'home' || tab === 'invites')) void loadBoxInvites() }, [canRequests, preview, tab, loadBoxInvites])
+  useEffect(() => { if (canRequests && !preview && (tab === 'home' || tab === 'invites' || tab === 'stars')) void loadBoxInvites() }, [canRequests, preview, tab, loadBoxInvites])
   const invitesNow = boxInvites ? boxInvites.invites.length : savedAlerts.invites
   // ACCEPT, HERE (SCOUT 1.62.1, lib/trybe-invite-accept): TRYBE's own Accept for
   // one invite. Once TRYBE says yes and the invite leaves its box, the brand
@@ -1122,6 +1131,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Sent reads TRYBE's brand list for where each request stands; This week
   // also needs it for "accepted brands first" (review 2026-10-24).
   useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
+  // Star brands uses the requests read this browser kept (3 hours) and never
+  // starts the long read by itself: it offers it (Read your requests from TRYBE).
+  useEffect(() => {
+    if (tab !== 'stars' || requests) return
+    try {
+      const c = JSON.parse(localStorage.getItem(REQUESTS_KEY) || 'null') as RequestsRead | null
+      if (c && Date.now() - c.at < 3 * 3600_000) setRequests(c)
+    } catch { /* not kept: Star brands offers the read */ }
+  }, [tab, requests])
   // REPLY ALERTS (upgrade 4): every fresh read of the inbox is noted on MVP,
   // so the menu count and the Today list show it on other pages.
   const [alertsError, setAlertsError] = useState<string | null>(null)
@@ -2996,7 +3014,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {tab === 'stars' && !lockedTab && (
-        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens} />
+        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens}
+          // WHERE YOU ALREADY STAND WITH EACH BRAND (Seb, 2026-12-05): from your own
+          // TRYBE: brands you work with, invites, requests waiting, and chats.
+          standing={starStanding} onInvites={() => go('invites')}
+          onReadRequests={canRequests ? () => void loadRequests(true) : undefined} readingRequests={requestsPage} />
       )}
 
 

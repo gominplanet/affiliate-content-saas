@@ -33,6 +33,7 @@ import { payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe
 import { BrandMark, PayChip, StarButton, PopularityChips, RatingChip, NO_FILTERS, type LivePayEst, type LivePopularity } from '@/components/labs/TrybeFinderControls'
 import { readMetaAdsAll, metaAdsWords, metaBrandOf } from '@/components/labs/metaAdsRead'
 import { metaTrustWords, adLibraryUrl, type MetaTrust } from '@/lib/trybe-pick'
+import { standingOf, noNewRequest, withoutWorking, standingGaps, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
 
 const COLOR = '#C026D3'
 const GREEN = '#16A34A'
@@ -68,7 +69,15 @@ async function api(body: Record<string, unknown>) {
   return d
 }
 
-export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore, onWrite, onOpenQueue, scoutOpens = false }: {
+export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore, onWrite, onOpenQueue, scoutOpens = false, standing, onInvites, onReadRequests, readingRequests = null }: {
+  /** Read the creator's requests from TRYBE's brand list now (a long read, never started by itself). */
+  onReadRequests?: () => void
+  /** Where that read is ("page 12 of 129"), null when not reading. */
+  readingRequests?: string | null
+  /** Where the creator already stands with each brand, from their own TRYBE (lib/trybe-standing). */
+  standing?: StandingSources
+  /** Open Invites, where an invite is accepted. */
+  onInvites?: () => void
   /** SCOUT can read Meta's Ad Library here (allowed on TRYBE, recent enough). */
   canCount: boolean
   /** The MVP team: the ads themselves are copied for What's working too. */
@@ -102,6 +111,8 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
   // NO RATING IN MVP'S COPY: the rating filter could only empty the list, so
   // it is taken off and the page says why, instead of "no brand matches".
   const [ratingMissing, setRatingMissing] = useState<number | null>(null)
+  // Brands you already work with leave the list unless asked for (Seb, 2026-12-05).
+  const [showWorking, setShowWorking] = useState(false)
   const left = useRef(false)
   useEffect(() => () => { left.current = true }, [])
 
@@ -171,7 +182,12 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
   const brands = data?.brands || []
   const counted = brands.filter((b) => b.meta_fresh)
   const perReview = c?.rankedBy === 'perReview'
-  const pickedIds = brands.filter((b) => picked.has(b.brand_id)).map((b) => b.brand_id)
+  // WHERE YOU STAND WITH EACH BRAND: working with, invited, requested, messaged.
+  const stOf = (b: StarBrand) => (standing ? standingOf(b, standing) : [])
+  const { shown, working } = withoutWorking(brands, stOf, showWorking)
+  const gaps = standing ? standingGaps(standing) : null
+  // Never a second request: a brand you work with, that invited you or that you asked is never written to.
+  const pickedIds = brands.filter((b) => picked.has(b.brand_id) && !noNewRequest(stOf(b))).map((b) => b.brand_id)
   const numberBox = (label: string, after: string, value: number | null, set: (n: number | null) => void, placeholder: string, max?: number, step?: number) => (
     <label className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] focus-within:ring-2" style={{ borderColor: 'var(--border-2)', ['--tw-ring-color' as string]: COLOR } as React.CSSProperties}>
       <span style={soft}>{label}</span>
@@ -214,6 +230,14 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
             {data && data.hiddenMine > 0 ? <span style={soft}> ({data.hiddenMine.toLocaleString()} more you already wrote to, sent or passed on are left out)</span> : null}.
             {minRating ? <span style={soft}> Only brands creators have reviewed on TRYBE have a rating, about 600 of TRYBE&rsquo;s brands.</span> : null}
           </p>
+          {/* BRANDS YOU ALREADY WORK WITH (Seb, 2026-12-05): left out, said, and shown on asking. */}
+          {working > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2">
+              <span className="rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ color: STANDING_WORDS.working.color, background: STANDING_WORDS.working.bg }}>{STANDING_WORDS.working.label}</span>
+              <span>{showWorking ? `${working.toLocaleString()} brand${working === 1 ? '' : 's'} you already work with on TRYBE ${working === 1 ? 'is' : 'are'} in the list, marked.` : `${working.toLocaleString()} brand${working === 1 ? '' : 's'} you already work with on TRYBE ${working === 1 ? 'is' : 'are'} left out.`}</span>
+              <button type="button" onClick={() => setShowWorking((v) => !v)} className="underline font-semibold" style={{ color: COLOR }}>{showWorking ? 'Leave them out' : 'Show them'}</button>
+            </p>
+          )}
           <p style={{ color: c.meta < c.total ? AMBER : GREEN }}>
             Meta ads counted for {c.meta.toLocaleString()} of {c.total.toLocaleString()}.{c.notOwn ? ` ${c.notOwn.toLocaleString()} of those ${c.notOwn === 1 ? 'is' : 'are'} not the brand\u2019s own (a common-word name), listed after the rest.` : ''}{c.meta < c.total ? ' The ones not counted yet are listed after the rest, best rated first.' : ' Every brand on this list is ranked on its own count.'}
           </p>
@@ -239,6 +263,15 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
             </div>
           )}
           {note && <p style={{ color: note.tone === 'ok' ? GREEN : note.tone === 'warn' ? AMBER : RED }}>{note.text}</p>}
+          {/* A badge MVP could not read is said, never shown as none. */}
+          {gaps && (
+            <p className="flex flex-wrap items-center gap-x-2" style={{ color: AMBER }}>
+              <span>{gaps}</span>
+              {standing?.requested == null && onReadRequests && (readingRequests
+                ? <span className="inline-flex items-center gap-1 font-semibold"><Loader2 size={12} className="animate-spin" /> Reading your requests on TRYBE, {readingRequests}</span>
+                : <button type="button" onClick={onReadRequests} className="underline font-semibold" style={{ color: COLOR }}>Read your requests from TRYBE</button>)}
+            </p>
+          )}
         </div>
       )}
 
@@ -262,20 +295,23 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
             </p>
           )}
           <ol className="space-y-2">
-            {brands.map((b, i) => {
+            {shown.map((b, i) => {
+              const st = stOf(b)
+              const blocked = noNewRequest(st)
               const ratio = b.ads_per_creator
               const perRev = b.ads_per_review ?? null
               const known = !!b.meta_fresh
               const notOwn = known && (b.meta_trust === 'capped' || b.meta_trust === 'mixed')
               const groupOf = (x: StarBrand) => !x.meta_fresh ? 2 : x.meta_trust === 'capped' || x.meta_trust === 'mixed' ? 1 : 0
-              const first = i === 0 || groupOf(brands[i - 1]) !== groupOf(b)
+              const first = i === 0 || groupOf(shown[i - 1]) !== groupOf(b)
               const trustSaid = notOwn && b.meta_trust ? metaTrustWords(b.meta_trust, { name: b.name, count: b.meta_ads ?? 0, own: b.meta_ads_own, sample: b.meta_ads_sample }) : null
               return (
                 <li key={b.brand_id}>
                   {first && i > 0 && notOwn && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Counts that include other advertisers&rsquo; ads</p>}
                   {first && !known && counted.length > 0 && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Meta ads not counted yet</p>}
                   <label data-tour="star-row" className="flex gap-3 rounded-xl border p-3 cursor-pointer" title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: picked.has(b.brand_id) ? COLOR : 'var(--border)', background: 'var(--surface)', ...payBasisCard(payBasisOf(b.pay_basis)), ...(picked.has(b.brand_id) ? { borderColor: COLOR } : {}) }}>
-                    <input type="checkbox" className="mt-1 accent-[#C026D3]" checked={picked.has(b.brand_id)}
+                    <input type="checkbox" className="mt-1 accent-[#C026D3] disabled:opacity-40" checked={picked.has(b.brand_id) && !blocked} disabled={blocked}
+                      title={blocked ? STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].why : 'Tick to write this brand a request'} aria-label={blocked ? `${b.name}: ${STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].label}, no new request` : `Write ${b.name} a request`}
                       onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />
                     <span className="w-7 shrink-0 text-[13px] font-bold tabular-nums mt-0.5" style={{ color: known && !notOwn ? COLOR : 'var(--text-3)' }}>#{i + 1}</span>
                     <BrandMark name={b.name} website={b.website} size={36} />
@@ -284,6 +320,12 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                         <BrandName id={b.brand_id} name={b.name} className="text-[15px] font-bold" />
                         <RatingChip stars={b.review_rating} reviews={b.review_count} />
                         <StarButton on={!!b.starred} onClick={() => void star(b)} />
+                        {/* Where you already stand with it (lib/trybe-standing). */}
+                        {st.map((x) => (
+                          x === 'invited' && onInvites
+                            ? <button key={x} type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onInvites() }} title={STANDING_WORDS[x].why} className="rounded-full px-2 py-0.5 text-[11.5px] font-bold underline" style={{ color: STANDING_WORDS[x].color, background: STANDING_WORDS[x].bg }}>{STANDING_WORDS[x].label}</button>
+                            : <span key={x} title={STANDING_WORDS[x].why} className="rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ color: STANDING_WORDS[x].color, background: STANDING_WORDS[x].bg }}>{STANDING_WORDS[x].label}</span>
+                        ))}
                       </span>
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                         {!known
