@@ -6,7 +6,7 @@
 // templates, and every script writer writing a few scripts on them, named.
 
 import { readFileSync } from 'node:fs'
-import { withoutBrand, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, templatesSystem, TEMPLATES_MAX, TEMPLATES_FRESH_MS, type TemplateSource } from '../lib/trybe-templates'
+import { withoutBrand, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, templatesSystem, templatesWrittenToday, TEMPLATES_MAX, TEMPLATES_FRESH_MS, TEMPLATES_REWRITE_MS, type TemplateSource } from '../lib/trybe-templates'
 import { heardOnlyPart } from '../lib/trybe-top-hear'
 import { scriptsInput, parseScripts } from '../lib/studio-scripts'
 import { emptySheet } from '../lib/studio-rules'
@@ -64,6 +64,17 @@ check('the Video Builder\'s writer is given the block and keeps the template a b
 const O = read('components/labs/TrybeOutreach.tsx')
 check('Refresh everything hears every Top 100 video, then works out the templates, each saying what happened', /\{ id: 'listen', label: 'Every Top 100 video heard'/.test(O) && /\{ id: 'templates', label: 'Why the Top 100 wins'/.test(O) && /api\(\{ action: 'top100_listen' \}\)/.test(O) && /api\(\{ action: 'top100_templates' \}\)/.test(O) && /could not be heard \(tried again next time\)/.test(O) && /only as TRYBE\\u2019s preview/.test(O))
 check('members see the templates in Make videos and What\'s working', /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeWorking.tsx')) && /written on this week\\u2019s winning Top 100 templates/.test(read('components/labs/TrybeVideoIdeas.tsx')))
+// Once a day (Seb, 2026-12-06, the Anthropic bill: 63 Opus 5.5 rewrites in a week).
+{
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  const value = { at: '2026-12-06T08:00:00Z', scripts: 40, summary: 's', templates: [{ name: 'Problem, then the fix' }] }
+  check('templates written 4 hours ago are kept, not written again', templatesWrittenToday({ value, updated_at: '2026-12-06T08:00:00Z' }, now)?.scripts === 40)
+  check('written 21 hours ago, they are written again', templatesWrittenToday({ value, updated_at: '2026-12-05T15:00:00Z' }, now) === null)
+  check('none kept, none in them, or no readable date: written again', templatesWrittenToday(null, now) === null && templatesWrittenToday({ value: { ...value, templates: [] }, updated_at: '2026-12-06T08:00:00Z' }, now) === null && templatesWrittenToday({ value, updated_at: null }, now) === null && templatesWrittenToday({ value, updated_at: 'soon' }, now) === null)
+  check('the 20 hours are 20 hours', TEMPLATES_REWRITE_MS === 20 * 3600_000)
+  check('the server keeps today\u2019s templates before any Opus call, and says so', API.indexOf('templatesWrittenToday(keptRow ?? null)') > 0 && API.indexOf('templatesWrittenToday(keptRow ?? null)') < API.indexOf('model: TEMPLATE_MODEL, max_tokens: 6000') && /skipped: true, writtenAt: keptRow\.updated_at/.test(API))
+  check('Refresh everything says the templates were kept, not that it worked them out', /else if \(r\.skipped\) step\('templates', 'skipped', `Worked out \$\{/.test(O) && /not needed again yet \(\$\{r\.templates\} winning templates kept\)/.test(O))
+}
 const C = read('components/labs/TrybeTemplates.tsx')
 check('not worked out yet is said, never an empty card', /Not worked out yet\./.test(C) && /MVP could not load the templates/.test(C))
 

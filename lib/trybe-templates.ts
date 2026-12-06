@@ -43,6 +43,23 @@ export const TEMPLATES_READ_MAX = 100
 /** Older templates are not given to the writers. */
 export const TEMPLATES_FRESH_MS = 10 * 86_400_000
 
+/** ONCE A DAY (Seb, 2026-12-06, the Anthropic bill): every Refresh everything
+ *  wrote the templates again on Opus 5.5, 63 times in a week for about $14,
+ *  though they read only the last 3 days of scripts. Written within this long
+ *  ago, the kept ones stand and are not written again. */
+export const TEMPLATES_REWRITE_MS = 20 * 3600_000
+
+/** The kept templates, when they were written recently enough not to be
+ *  written again; null when they are due (none kept, none in them, a date
+ *  that cannot be read, or older than TEMPLATES_REWRITE_MS). Pure. */
+export function templatesWrittenToday(kept: { value: unknown; updated_at: string | null } | null, now = Date.now()): TemplatesRead | null {
+  const at = kept?.updated_at ? Date.parse(kept.updated_at) : NaN
+  const v = kept?.value as TemplatesRead | null | undefined
+  if (!Number.isFinite(at) || now - at < 0 || now - at >= TEMPLATES_REWRITE_MS) return null
+  if (!v || !Array.isArray(v.templates) || !v.templates.length) return null
+  return v
+}
+
 export interface TemplateSource { submission_id: string; brand_name: string | null; category: string | null; best_rank: number | null; seconds: number | null; script: string }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

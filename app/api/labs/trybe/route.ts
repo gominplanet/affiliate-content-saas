@@ -47,7 +47,7 @@ import { GALLERY_KEY, readCardsBody, readAdCard, mergeGallery, type Gallery, typ
 import { hearMetaAds } from '@/lib/meta-ad-hear'
 import { transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { hearTopVideo, listensToday } from '@/lib/trybe-top-hear'
-import { templatesSystem, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, TEMPLATES_READ_MAX, TEMPLATES_MIN_SCRIPTS, type TemplateSource, type TemplatesRead } from '@/lib/trybe-templates'
+import { templatesSystem, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, TEMPLATES_READ_MAX, TEMPLATES_MIN_SCRIPTS, type TemplateSource, type TemplatesRead, templatesWrittenToday } from '@/lib/trybe-templates'
 import {
   cleanScript, toTranscribe, coverageWords, openingOf, bestRank, whyNoWords, noWordsSentence, pickExamples, examplesBlock, type TopScript,
 } from '@/lib/trybe-scripts'
@@ -4047,6 +4047,13 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
   // up as winning templates, kept for every script writer. The team's.
   if (action === 'top100_templates') {
     if (tier !== 'admin') return NextResponse.json({ error: 'Working out the winning templates is for the MVP team.' }, { status: 403 })
+    // Written today already: kept, not written again (lib/trybe-templates
+    // TEMPLATES_REWRITE_MS). A kept copy that cannot be read is written again.
+    {
+      const { data: keptRow } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', 'top100_templates').maybeSingle()
+      const kept = templatesWrittenToday(keptRow ?? null)
+      if (kept) return NextResponse.json({ ok: true, skipped: true, writtenAt: keptRow.updated_at, scripts: kept.scripts, templates: kept.templates.length, names: kept.templates.map((t) => t.name) })
+    }
     const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
     const { data, error } = await admin.from('trybe_top_scripts').select('submission_id, brand_name, category, best_rank, seconds, script, detail')
       .eq('state', 'ready').not('best_rank', 'is', null).gte('updated_at', since).order('best_rank', { ascending: true }).limit(TEMPLATES_READ_MAX * 2)

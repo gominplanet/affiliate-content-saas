@@ -2059,6 +2059,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         step('templates', 'running', 'Reading every Top 100 script for the skeletons they share...')
         const r = await api({ action: 'top100_templates' }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
         if (r.error) step('templates', 'failed', `Not worked out: ${r.error}`)
+        else if (r.skipped) step('templates', 'skipped', `Worked out ${r.writtenAt ? ago(String(r.writtenAt)) : 'today'}: not needed again yet (${r.templates} winning templates kept).`)
         else step('templates', 'done', `${r.templates} winning templates from ${r.scripts} Top 100 scripts${Array.isArray(r.names) && r.names.length ? `: ${r.names.slice(0, 4).join(', ')}${r.names.length > 4 ? ', and more' : ''}` : ''}. Every script writer uses them now.`)
       }
       if (dailyStop.current) { stopRest(['list', 'products', 'sites', 'meta'], 'Stopped.'); return }
