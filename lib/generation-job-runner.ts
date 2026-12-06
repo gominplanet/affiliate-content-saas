@@ -157,7 +157,18 @@ async function cascadeAutopilotSocials(
 // which is harmless. The stale-reclaim window (720s, see lib/generation-jobs.ts)
 // sits safely above the 600s route cap in every combination, so raising this
 // can never cause a job to be reclaimed into a concurrent double-Opus-bill.
-const LONG_RUN = process.env.GENERATION_LONG_RUN === 'true'
+//
+// THE LONG WAIT IS THE DEFAULT (Seb, 2026-12-06, looking into the Anthropic
+// bill). The flag was never set, so the worker stopped waiting at 290s while
+// the route, which DOES run past 300s here (Fluid Compute is on), finished on
+// its own. Of 117 queued blog posts in two weeks, 99 took a second or third
+// try, and every one of those 99 had its post saved by the FIRST try, about
+// six minutes in. The second try came at minute 13 (the stale reclaim) and
+// spent about three more minutes checking and publishing a live post again;
+// 14 needed a third, and 3 ended 'failed' with their post live since minute
+// 5. A post takes about five minutes, inside 560s. GENERATION_LONG_RUN=false
+// turns it back to 290s, for a deployment without Fluid Compute.
+const LONG_RUN = process.env.GENERATION_LONG_RUN !== 'false'
 const RUNNER_ABORT_MS = LONG_RUN ? 560_000 : 290_000
 
 

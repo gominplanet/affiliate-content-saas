@@ -87,8 +87,9 @@ async function maybeAlertFailSpike(admin: ReturnType<typeof createAdminClient>):
 // Must be ≥ the generate route's own maxDuration — this worker holds the
 // in-flight self-call fetch and awaits it. Raised to 600 in lockstep with the
 // route (Vercel clamps to 300 without Fluid Compute, so it's safe to ship
-// ahead of that toggle). With GENERATION_LONG_RUN=true the runner awaits up to
-// 560s; the worker must outlive that.
+// ahead of that toggle). The runner awaits up to 560s by default (lib/
+// generation-job-runner, GENERATION_LONG_RUN=false for 290s); the worker
+// must outlive that.
 export const maxDuration = 600
 const CONCURRENCY = Math.max(1, Math.min(10, Number(process.env.GENERATION_WORKER_CONCURRENCY) || 3))
 
