@@ -12,6 +12,7 @@ import { useState, useEffect } from 'react'
 import { Play, X as XIcon, Plus, Minus, Sparkles, ArrowRight } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL, FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, freeWeekUnderButton } from '@/lib/guarantee'
+import { newPricesLive } from '@/lib/price-schedule'
 
 /** Intro video section — large centered video frame with a clickable
  *  play overlay. Click opens a fullscreen modal lightbox that plays the
@@ -509,8 +510,9 @@ export const SALES_VIDEOS: Array<{ id: string; tag: string; caption: string }> =
 ]
 export const SALES_CHANNEL_URL = 'https://www.youtube.com/@MVPaffiliate/videos'
 
-function SalesVideo({ id, tag, caption, big, eager }: { id: string; tag: string; caption: string; big?: boolean; eager?: boolean }) {
-  const [playing, setPlaying] = useState(false)
+function SalesVideo({ id, tag, caption, big, eager, startPlaying }: { id: string; tag: string; caption: string; big?: boolean; eager?: boolean; startPlaying?: boolean }) {
+  // startPlaying: the visitor already pressed a button asking for this video.
+  const [playing, setPlaying] = useState(!!startPlaying)
   return (
     <figure className="flex flex-col">
       <div className="relative w-full overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '16 / 9' }}>
@@ -542,12 +544,39 @@ function SalesVideo({ id, tag, caption, big, eager }: { id: string; tag: string;
   )
 }
 
-/** THE WALKTHROUGH IS THE HERO (Seb, 2026-10-18: "this video should be the
- *  hero video instead of the bad design we have on the right"). The first
- *  thing a visitor can do is watch the whole product, and its cover loads
- *  with the page because it is the first screen. */
+/** THE HERO TOUR (Seb, 2026-12-07: "build a new video similar to the one
+ *  created for MVP Trybe ... it's too long"): MVP Affiliate in 68 seconds, in
+ *  Seb's voice (scripts/mvp-tour), wide on a computer and upright on a phone,
+ *  with the long walkthrough one press away (the walkthrough was the hero from
+ *  2026-10-18). Nothing loads but the cover until play is pressed.
+ *  ITS LAST LINE IS THE PRICE LOCK ("From March fifteenth, new members pay two
+ *  ninety-nine"), so from the change on (lib/price-schedule newPricesLive) the
+ *  hero shows the walkthrough again, until the ending is voiced anew. */
+export const HERO_TOUR = '/videos/mvp-tour'
 export function HeroVideo() {
-  return <SalesVideo {...SALES_VIDEOS[0]} big eager />
+  const [walkthrough, setWalkthrough] = useState(false)
+  if (newPricesLive() || walkthrough) return <SalesVideo {...SALES_VIDEOS[0]} big eager startPlaying={walkthrough} />
+  return (
+    <figure className="flex flex-col">
+      <div className="hidden sm:block relative w-full overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '16 / 9' }}>
+        <video className="absolute inset-0 w-full h-full" controls playsInline preload="none" poster={`${HERO_TOUR}-wide.jpg`} width={1920} height={1080} aria-label="MVP Affiliate in about a minute">
+          <source src={`${HERO_TOUR}-wide.mp4`} type="video/mp4" />
+        </video>
+      </div>
+      <div className="sm:hidden relative mx-auto w-full max-w-[320px] overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '9 / 16' }}>
+        <video className="absolute inset-0 w-full h-full" controls playsInline preload="none" poster={`${HERO_TOUR}-tall.jpg`} width={1080} height={1920} aria-label="MVP Affiliate in about a minute">
+          <source src={`${HERO_TOUR}-tall.mp4`} type="video/mp4" />
+        </video>
+      </div>
+      <figcaption className="mt-2.5">
+        <span className="text-[10.5px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>Start here</span>
+        <p className="text-[17px] font-semibold leading-snug mt-0.5" style={{ color: 'var(--text)' }}>MVP Affiliate in about a minute, sound on</p>
+        <button type="button" onClick={() => setWalkthrough(true)} className="mt-1.5 inline-flex items-center gap-1.5 text-[14px] font-semibold hover:opacity-75" style={{ color: 'var(--accent)' }}>
+          Watch the full walkthrough instead (a YouTube video) <ArrowRight size={14} />
+        </button>
+      </figcaption>
+    </figure>
+  )
 }
 
 /** The feature videos. The walkthrough is in the hero, so it is not shown

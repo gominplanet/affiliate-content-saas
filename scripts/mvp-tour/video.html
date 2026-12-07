@@ -1,0 +1,549 @@
+<!doctype html>
+<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to voice.mp3 (Seb's own ElevenLabs voice, its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
+<style>
+:root{
+  --bg:#FBF7F2; --band:#F6EDE4; --card:#FFFFFF; --text:#1C1917; --muted:#57534E; --soft:#78716C; --faint:#A8A29E;
+  --line:rgba(28,25,23,0.09); --accent:#008080; --accentText:#0C6E6B; --accentSoft:rgba(0,128,128,0.10);
+  --ok:#15803D; --okSoft:rgba(22,163,74,0.13); --amber:#B45309; --amberSoft:rgba(217,119,6,0.13); --red:#B91C1C; --greySoft:rgba(28,25,23,0.07);
+  --display:'Plus Jakarta Sans', Inter, system-ui, sans-serif; --sans:Inter, system-ui, sans-serif;
+  --grad:linear-gradient(135deg,#2DD4BF,#008080);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);overflow:hidden}
+#stage{position:relative;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.wide#stage{width:1920px;height:1080px}
+.tall#stage{width:1080px;height:1920px}
+.blob{position:absolute;border-radius:50%;opacity:.55;filter:blur(80px);will-change:transform}
+#b1{width:900px;height:900px;background:radial-gradient(circle,#BFEDE6 0%,rgba(191,237,230,0) 70%)}
+#b2{width:800px;height:800px;background:radial-gradient(circle,#F6D9C4 0%,rgba(246,217,196,0) 70%)}
+.mark{position:absolute;display:flex;align-items:center;gap:14px;z-index:5}
+.wide .mark{left:72px;top:56px}
+.tall .mark{left:64px;top:72px}
+.logo{height:44px;padding:0 16px;border-radius:14px;background:var(--text);color:#fff;font:800 22px/44px var(--display);letter-spacing:.02em;white-space:nowrap}
+.logo b{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}
+.pill{display:inline-block;height:36px;padding:0 16px;border-radius:999px;background:var(--grad);color:#fff;font:800 15px/36px var(--sans);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.scene{position:absolute;inset:0;opacity:0}
+.copy{position:absolute}
+.wide .copy{left:96px;top:300px;width:700px}
+.tall .copy{left:72px;right:72px;top:210px}
+.eyebrow{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font:800 17px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+h1{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:1.03;margin-top:26px;color:var(--text);text-wrap:balance}
+.wide h1{font-size:76px}
+.tall h1{font-size:78px}
+h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.stack{display:grid}
+.stack>*{grid-area:1/1}
+.box{position:absolute}
+.wide .box{left:880px;top:150px;width:930px;height:780px}
+.tall .box{left:60px;top:470px;width:740px;height:890px;transform-origin:0 0}
+.card{position:absolute;background:var(--card);border-radius:28px;box-shadow:0 1px 3px rgba(28,25,23,.06),0 24px 60px -24px rgba(28,25,23,.30);border:1px solid var(--line)}
+.tile{border-radius:16px;display:grid;place-items:center;color:#fff;font:800 26px var(--display);flex:none}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;font:700 17px/1 var(--sans);white-space:nowrap}
+.ok{background:var(--okSoft);color:var(--ok)} .look{background:var(--amberSoft);color:var(--amber)} .grey{background:var(--greySoft);color:var(--muted)} .teal{background:var(--accentSoft);color:var(--accentText)} .solid{background:var(--accent);color:#fff}
+.small{font:500 17px/1.3 var(--sans);color:var(--soft)}
+.name{font:800 28px/1.1 var(--display);letter-spacing:-.02em}
+.hd{font:800 24px/1.15 var(--display);letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:999px;background:var(--greySoft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}
+.subs{position:absolute;left:0;right:0;display:flex;justify-content:center;z-index:8;pointer-events:none}
+.wide .subs{bottom:52px}
+.tall .subs{bottom:120px}
+.subs span{max-width:86%;text-align:center;background:rgba(28,25,23,.86);color:#fff;border-radius:18px;font:700 38px/1.25 var(--sans);padding:14px 26px;letter-spacing:-.01em}
+.tall .subs span{font-size:44px}
+.note{position:absolute;z-index:8;font:500 17px var(--sans);color:var(--soft)}
+.wide .note{right:72px;top:66px}
+.tall .note{left:0;right:0;text-align:center;bottom:52px}
+.ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tk{flex:none;width:28px;height:28px;border-radius:50%;background:var(--okSoft);color:var(--ok);display:inline-grid;place-items:center;font:800 15px/1 var(--sans)}
+.stamp{position:absolute;font:800 40px var(--display);border:5px solid;border-radius:18px;padding:8px 22px;background:rgba(255,255,255,.94);white-space:nowrap}
+/* 1: ten jobs */
+.job{position:absolute;display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px -22px rgba(28,25,23,.35);padding:0 22px;font:700 26px var(--sans);white-space:nowrap}
+.job .n{width:44px;height:44px;border-radius:50%;background:var(--amberSoft);color:var(--amber);display:grid;place-items:center;font:800 19px var(--sans);flex:none}
+#mvpTicks{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin-top:26px}
+.tick{display:flex;align-items:center;gap:12px;font:600 22px var(--sans);color:var(--muted);white-space:nowrap}
+/* 2: find */
+.search{display:flex;align-items:center;gap:14px;height:66px;border-radius:18px;border:2px solid var(--accent);padding:0 20px;font:600 25px var(--sans);background:#fff;margin-top:16px}
+.res{display:flex;align-items:center;gap:16px;background:var(--bg);border-radius:16px;padding:12px 16px}
+.res .tile{width:56px;height:56px;font-size:20px}
+.price{font:800 28px var(--display);letter-spacing:-.02em}
+/* 3: review editor */
+.frame{position:absolute;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#35524F,#173F3C 55%,#0F2F2E)}
+.brtile{position:relative;flex:1;border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.brtile span{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 9px;font:800 13px var(--sans);color:var(--text)}
+/* 4: drop */
+.dz{position:absolute;border-radius:28px;border:3px dashed rgba(0,128,128,.45);background:rgba(255,255,255,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.file{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;font:700 18px var(--sans);box-shadow:0 14px 30px -16px rgba(28,25,23,.4);white-space:nowrap}
+.dest{padding:24px 26px}
+.vt{border-radius:12px;background:linear-gradient(170deg,#9FE3D8,#0F766E);position:relative;overflow:hidden;flex:none}
+.vt b{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:800 13px var(--sans);color:#fff;letter-spacing:.06em;text-transform:uppercase}
+/* 5: blog and socials */
+.urlbar{display:flex;align-items:center;gap:10px;background:var(--greySoft);border-radius:999px;padding:10px 16px;font:600 18px var(--sans);color:var(--muted)}
+.dots{display:flex;gap:7px}.dots i{width:12px;height:12px;border-radius:50%;background:rgba(28,25,23,.15)}
+.ln{height:12px;border-radius:999px;background:var(--greySoft);margin-top:12px}
+.net{display:flex;flex-direction:column;justify-content:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.net b{font:800 21px var(--display);letter-spacing:-.01em}
+.net span{font:700 15px var(--sans);color:var(--ok);display:flex;align-items:center;gap:6px}
+/* 6: passport */
+.route{position:absolute;left:0;right:0;height:92px;display:flex;align-items:center;gap:18px}
+.route .from{flex:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0 20px;height:72px;display:flex;align-items:center;font:700 21px var(--sans);color:var(--muted)}
+.route .to{flex:none;background:#fff;border:2px solid var(--accent);border-radius:18px;padding:0 20px;height:72px;display:flex;flex-direction:column;justify-content:center;font:800 23px var(--display)}
+.route .to small{font:600 15px var(--sans);color:var(--soft)}
+.route .line{flex:1;height:4px;border-radius:2px;background:var(--grad);transform-origin:0 50%}
+/* 8, 9: the offer */
+.ctaWrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:30px}
+#offer{display:flex;gap:28px;align-items:stretch;justify-content:center}
+.tall #offer{flex-direction:column;align-items:center;gap:22px}
+.offer{position:relative;width:520px;padding:34px 36px;text-align:left;display:flex;flex-direction:column;gap:14px}
+.tall .offer{width:920px;padding:30px 36px}
+.offer ul{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.offer li{font:600 24px/1.3 var(--sans);color:var(--muted);display:flex;gap:12px;align-items:flex-start}
+.offer li:before{content:"\2713";color:var(--ok);font-weight:800}
+.oBig{font:800 54px/1 var(--display);letter-spacing:-.03em;color:var(--accentText)}
+.oSub{font:700 24px var(--sans);color:var(--text)}
+.oHead{font:800 34px/1.05 var(--display);letter-spacing:-.02em}
+.oNew{font:700 25px/1.3 var(--sans);color:var(--muted)}
+.oKeep{font:800 27px/1.3 var(--sans);color:var(--text);border-radius:14px;padding:10px 14px;margin:0 -14px}
+.tall .oBig{font-size:64px}.tall .oSub{font-size:30px}.tall .oHead{font-size:42px}.tall .oNew{font-size:31px}.tall .oKeep{font-size:33px}.tall .offer li{font-size:30px}
+.tall #offerHead{font-size:116px !important}
+.tall #finPills .chip{font-size:34px !important}
+.ctaBig{font:800 120px/1.02 var(--display);letter-spacing:-.045em;text-wrap:balance;padding:0 40px}
+.tall .ctaBig{font-size:124px}
+#finPills .chip{text-wrap:balance;justify-content:center}
+.ctaBtn{background:var(--accent);color:#fff;border-radius:999px;padding:30px 60px;font:800 48px var(--sans);box-shadow:0 20px 50px -18px rgba(0,128,128,.6)}
+</style></head>
+<body>
+<div id="stage" class="wide">
+  <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
+  <div class="mark" id="mark"><div class="logo">MVP <b>Affiliate</b></div></div>
+  <div class="note" id="note">Example products and prices, for illustration</div>
+
+  <!-- 1: ten jobs, one MVP -->
+  <section class="scene" id="s1">
+    <div class="copy"><span class="eyebrow">Affiliate videos</span>
+      <div class="stack"><h1 id="h1a">Ten jobs, <em>all at once.</em></h1><h1 id="h1b">MVP does them <em>for you.</em></h1></div>
+    </div>
+    <div class="box"><div id="jobs"></div>
+      <div class="card" id="mvpCard" style="padding:36px 38px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><div class="logo" style="height:52px;font-size:26px;line-height:52px">MVP <b>Affiliate</b></div><span class="chip ok" id="allDone" style="font-size:19px">&#10003; All 10, done for you</span></div>
+        <div id="mvpTicks"></div>
+        <div id="voiceChip" class="chip teal" style="margin-top:28px;font-size:21px;padding:12px 18px"><svg class="ico" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>In your own voice</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2: find what to film -->
+  <section class="scene" id="s2">
+    <div class="copy"><span class="eyebrow">Find</span><h1>Find what to film. <em>Spot real deals.</em></h1></div>
+    <div class="box">
+      <div class="card" id="findCard" style="padding:28px 28px">
+        <div style="display:flex;align-items:center;justify-content:space-between"><div class="hd">Search the whole Amazon catalogue</div></div>
+        <div class="search"><svg class="ico" viewBox="0 0 24 24" style="color:var(--accent)"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="q"></span></div>
+        <div id="filters" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"></div>
+        <div id="results" style="display:flex;flex-direction:column;gap:10px;margin-top:16px"></div>
+      </div>
+      <div class="card" id="dealCard" style="padding:24px 28px">
+        <div style="display:flex;align-items:center;gap:16px">
+          <div class="tile" style="width:58px;height:58px;font-size:22px;background:linear-gradient(135deg,#FDBA74,#EA580C)">A</div>
+          <div style="flex:1;min-width:0"><div class="hd">Air fryer, 6 quart</div><div class="small" style="margin-top:3px"><b style="color:var(--accentText)">Deal Radar</b> &middot; typical price $99</div></div>
+          <div style="text-align:right"><div class="price num" id="dealNow" style="font-size:40px;color:var(--ok)">$99</div></div>
+        </div>
+        <svg id="dealChart" viewBox="0 0 860 150" style="width:100%;margin-top:10px;overflow:visible">
+          <line id="typLine" x1="0" x2="860" stroke="#A8A29E" stroke-width="2" stroke-dasharray="8 8"/>
+          <text id="typText" x="860" text-anchor="end" font-family="Inter" font-weight="600" font-size="17" fill="#78716C">Typical $99</text>
+          <path id="pLine" fill="none" stroke="#008080" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d=""/>
+          <circle id="pEnd" r="9" fill="#008080" stroke="#fff" stroke-width="4"/>
+          <text x="0" y="150" font-family="Inter" font-size="16" fill="#78716C">90 days ago</text>
+          <text x="860" y="150" font-family="Inter" font-size="16" fill="#78716C" text-anchor="end">Today</text>
+        </svg>
+        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><span class="chip teal" id="checked">&#10003; Checked against price history</span><span class="chip ok" id="realDeal">Real drop: lowest in 90 days</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3: film once, the Review Editor cuts it -->
+  <section class="scene" id="s3">
+    <div class="copy"><span class="eyebrow">Review Editor</span><h1>Film it once. <em>MVP edits it.</em></h1></div>
+    <div class="box">
+      <div class="card" id="take" style="padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:14px"><div class="tile" style="width:52px;height:52px;background:var(--grad)"><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div><div class="hd">Your take</div><div class="small">One talking take</div></div></div>
+        <div id="wave" style="position:relative;height:46px"></div>
+      </div>
+      <div class="card" id="broll" style="padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between">
+        <div class="hd">Your B-roll</div>
+        <div id="brTiles" style="display:flex;gap:12px;height:86px"></div>
+      </div>
+      <div id="cutRow" style="position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px">
+        <span class="chip solid" id="cutChip" style="font-size:20px;padding:12px 20px"><svg class="ico" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M12 4v16M5 13l7 7 7-7"/></svg><span id="cutWord">Review Editor</span></span>
+        <div class="bar" style="width:220px;height:12px"><i id="cutBar" style="width:0%"></i></div>
+      </div>
+      <div class="frame" id="frame">
+        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+          <ellipse cx="80" cy="74" rx="46" ry="6" fill="rgba(0,0,0,.25)"/>
+          <circle cx="80" cy="44" r="34" fill="rgba(45,212,191,.12)"/>
+          <rect x="74" y="14" width="10" height="52" rx="5" fill="#E7E5E4" transform="rotate(14 79 40)"/>
+          <rect x="66" y="62" width="34" height="11" rx="5.5" fill="#F5F5F4"/>
+          <rect x="70" y="38" width="16" height="20" rx="6" fill="#2DD4BF" transform="rotate(14 78 48)"/>
+        </svg>
+        <div id="ovTitle" style="position:absolute;left:28px;top:26px;max-width:62%;font:800 36px/1.08 var(--display);color:#fff;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.35)">Cordless vacuum: 30 days later</div>
+        <div id="ovLogo" style="position:absolute;right:24px;top:24px;border:2px solid rgba(255,255,255,.85);border-radius:999px;padding:8px 14px;font:800 15px var(--sans);color:#fff;letter-spacing:.1em">YOUR LOGO</div>
+        <div id="ovCap" style="position:absolute;left:0;right:0;bottom:26px;text-align:center"><span style="display:inline-block;background:rgba(0,0,0,.72);color:#fff;border-radius:12px;padding:10px 18px;font:800 24px var(--sans)">It picked up everything, even pet hair.</span></div>
+        <span class="chip ok" id="ovDone" style="position:absolute;left:28px;bottom:84px;font-size:16px;background:#fff">&#10003; Finished video</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4: drop it in, sent everywhere -->
+  <section class="scene" id="s4">
+    <div class="copy"><span class="eyebrow">Drop it in</span><h1>One drop.<br><em>MVP sends it out.</em></h1></div>
+    <div class="box">
+      <svg id="fan" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible"></svg>
+      <div class="dz" id="dz"><div class="small" id="dzWord" style="font-weight:700;font-size:19px">Drop your video here</div><div class="file" id="file"><svg class="ico" viewBox="0 0 24 24" style="color:var(--accent)"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>vacuum-review.mp4</div></div>
+      <div class="card dest" id="dYT">
+        <div style="display:flex;align-items:center;justify-content:space-between"><div class="hd">YouTube</div><span class="chip ok" id="ytDone">&#10003; Uploaded</span></div>
+        <div style="display:flex;gap:18px;margin-top:16px;align-items:center">
+          <div class="vt" style="width:168px;height:94px;background:linear-gradient(160deg,#35524F,#0F2F2E)"><b style="bottom:auto;top:12px;left:10px;right:auto;font-size:15px;text-align:left">30 DAYS<br>LATER</b></div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div class="tick" id="yt0"><span class="tk">&#10003;</span>Title</div><div class="tick" id="yt1"><span class="tk">&#10003;</span>Description</div><div class="tick" id="yt2"><span class="tk">&#10003;</span>Thumbnail</div>
+          </div>
+        </div>
+      </div>
+      <div class="card dest" id="dAZ">
+        <div style="display:flex;align-items:center;justify-content:space-between"><div class="hd">Amazon storefront</div><span class="chip ok" id="azDone">&#10003; Added</span></div>
+        <div style="display:flex;gap:12px;margin-top:16px" id="azRow"></div>
+        <div class="small" style="margin-top:10px;font-size:15px">US storefronts</div>
+      </div>
+      <div class="card dest" id="dSR">
+        <div class="hd">Shorts and Reels</div>
+        <div style="display:flex;gap:14px;margin-top:14px" id="srRow"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5: a blog post and nine networks -->
+  <section class="scene" id="s5">
+    <div class="copy"><span class="eyebrow">Blog and socials</span><h1>A blog post. <em>Nine networks.</em></h1></div>
+    <div class="box">
+      <div class="card" id="blog" style="padding:22px 26px">
+        <div style="display:flex;align-items:center;gap:14px"><div class="dots"><i></i><i></i><i></i></div><div class="urlbar" style="flex:1;min-width:0"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>yoursite.com/vacuum-review</div></div>
+        <div class="name" style="font-size:34px;margin-top:22px">Cordless vacuum review: 30 days in</div>
+        <div class="ln" style="width:94%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:72%"></div>
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="chip teal" id="bc0">In your real voice</span><span class="chip teal" id="bc1">On a site you own</span><span class="chip ok" id="bc2">&#10003; Built to rank</span></div>
+      </div>
+      <div class="card" id="nets" style="padding:22px 26px">
+        <div class="hd">Posted to 9 social networks</div>
+        <div id="netGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6: Passport -->
+  <section class="scene" id="s6">
+    <div class="copy"><span class="eyebrow">Passport links</span><h1>Every shopper, <em>their own Amazon.</em></h1></div>
+    <div class="box">
+      <div class="card" id="pp" style="left:0;right:0;top:0;padding:28px 30px">
+        <div class="hd">Your Passport link</div>
+        <div style="display:flex;align-items:center;gap:18px;margin-top:18px;flex-wrap:wrap">
+          <div id="ppBtn" style="background:var(--accent);color:#fff;border-radius:999px;padding:18px 30px;font:800 26px var(--sans);box-shadow:0 14px 30px -14px rgba(0,128,128,.6)">See it on Amazon</div>
+          <div class="small" style="font-size:19px">Goes to Amazon, in the shopper&apos;s own country</div>
+        </div>
+      </div>
+      <div id="routes"></div>
+      <div id="noFees" class="stamp" style="color:var(--ok);border-color:var(--ok);transform:rotate(-6deg)">No click fees</div>
+    </div>
+  </section>
+
+  <!-- 7: TRYBE MVP Free -->
+  <section class="scene" id="s7">
+    <div class="copy"><span class="eyebrow">Brand deals</span><h1>Brand deals <em>on TRYBE.</em></h1></div>
+    <div class="box">
+      <div class="card" id="trybe" style="padding:40px 44px;display:flex;flex-direction:column;gap:18px">
+        <span class="pill" style="align-self:flex-start;height:44px;line-height:44px;font-size:18px;padding:0 20px">TRYBE MVP Free</span>
+        <div style="font:800 96px/1 var(--display);letter-spacing:-.04em">Free</div>
+        <div id="trybeList" style="display:flex;flex-direction:column;gap:16px;margin-top:8px"></div>
+        <div id="trybeStamp" class="stamp" style="right:-24px;top:-30px;color:var(--accentText);border-color:var(--accent);transform:rotate(-7deg)">Costs nothing</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8: MVP Pro, the 7 free days and the price lock -->
+  <section class="scene" id="s8">
+    <div class="ctaWrap" id="s8wrap" style="gap:40px">
+      <div id="offerHead" style="font:800 96px/1 var(--display);letter-spacing:-.04em">MVP <span class="g">Pro</span></div>
+      <div id="offer">
+        <div class="card offer" id="oPro" style="border:3px solid var(--accent);justify-content:center">
+          <span class="pill" style="align-self:flex-start">MVP Pro</span>
+          <div><span class="num" id="proPrice" style="display:inline-block;font:800 104px/1 var(--display);letter-spacing:-.04em">$199</span><span style="font:700 32px var(--sans);color:var(--muted)">/month</span></div>
+        </div>
+        <div class="card offer" id="oFree">
+          <div class="oBig">7 days free</div>
+          <div class="oSub">on the monthly plan</div>
+          <ul><li id="of0">Nothing charged until day 8</li><li id="of1">Cancel before and you pay nothing</li></ul>
+        </div>
+        <div class="card offer" id="oLock">
+          <div style="display:flex;align-items:center;gap:14px"><span class="tile" style="width:52px;height:52px;background:var(--grad)"><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div class="oHead">From March 15</div></div>
+          <div class="oNew" id="olNew">$299/month for new members.</div>
+          <div class="oKeep" id="olKeep">Join before and keep $199 for as long as you stay.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9: start your free week -->
+  <section class="scene" id="s9">
+    <div class="ctaWrap" style="gap:36px">
+      <div class="ctaBig" id="finHead">Start your <span class="g">free week.</span></div>
+      <div id="finPills" style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 60px">
+        <span class="chip teal" id="finA" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">MVP Pro: 7 days free on the monthly plan, then $199 a month</span>
+        <span class="chip ok" id="finB" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">Join before March 15 and keep $199</span>
+      </div>
+      <div class="ctaBtn" id="ctaBtn">mvpaffiliate.io</div>
+    </div>
+  </section>
+
+  <div class="subs"><span id="sub"></span></div>
+</div>
+
+<script>
+// THE VOICE'S CLOCK. Seb's own voice (ElevenLabs "Seb", voice.mp3, 64.03 s),
+// its words timed by ElevenLabs' transcriber. Every time below is on the
+// voice's clock; the picture starts OFF seconds before the voice, so w()
+// turns a voice time into a video time.
+const OFF = 0.5
+const w = (x) => x + OFF
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const prog = (t, a, b) => clamp((t - a) / (b - a))
+const lerp = (a, b, k) => a + (b - a) * k
+const eo = (x) => 1 - Math.pow(1 - x, 3)
+const eio = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+const back = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2) }
+const $ = (id) => document.getElementById(id)
+const set = (el, o, tx = 0, ty = 0, sc = 1, rot = 0) => { el.style.opacity = o; el.style.transform = `translate(${tx}px,${ty}px) scale(${sc}) rotate(${rot}deg)` }
+const pop = (t, at, dur = .45, dist = 30) => { const p = eo(prog(t, at, at + dur)); return { o: p, y: (1 - p) * dist } }
+const popIn = (el, t, at, s0 = .6) => { const q = back(prog(t, at, at + .5)); el.style.opacity = clamp(prog(t, at, at + .2)); el.style.transform = `scale(${s0 + (1 - s0) * clamp(q, 0, 1.15)})` }
+const tall = () => document.getElementById('stage').classList.contains('tall')
+
+// What Seb says, each line's first and last word on the voice's clock.
+const SUBS = [
+  [0.0, 1.76, 'Making money with affiliate videos'], [1.84, 4.16, 'means doing ten jobs at once.'],
+  [4.2, 6.32, 'MVP Affiliate does them for you,'], [6.36, 7.68, 'in your own voice.'],
+  [7.92, 9.76, 'Start by finding what to film:'], [9.84, 11.84, 'search the whole Amazon catalogue,'],
+  [11.92, 14.0, 'and Deal Radar shows you real deals,'], [14.12, 15.68, 'checked against price history.'],
+  [15.8, 16.96, 'Film it once.'], [17.08, 19.2, 'Hand MVP your take and your B-roll,'],
+  [19.24, 21.44, 'and the Review Editor cuts a finished video,'], [21.52, 24.0, 'with titles, captions and your logo.'],
+  [24.12, 25.44, 'Then drop it in.'], [25.48, 26.88, 'MVP sends it to YouTube'],
+  [26.92, 29.6, 'with the title, description and thumbnail done,'], [29.68, 31.04, 'to your Amazon storefront,'],
+  [31.08, 33.04, 'and cuts Shorts and Reels from it.'],
+  [33.16, 35.2, 'Every video also becomes a blog post'], [35.28, 36.56, 'in your real voice,'], [36.6, 38.96, 'on a site you own, built to rank.'],
+  [39.08, 41.36, 'And it posts to nine social networks,'], [41.48, 42.48, 'each with your link.'],
+  [42.72, 44.48, 'Passport links send every shopper'], [44.56, 46.08, 'to their own Amazon store,'], [46.16, 47.28, 'with no click fees.'],
+  [47.52, 48.72, 'Brand deals on TRYBE?'], [48.88, 51.44, 'TRYBE MVP Free costs nothing.'],
+  [51.48, 53.68, 'MVP Pro is $199 a month,'], [53.72, 56.4, 'and the monthly plan starts with 7 days free.'],
+  [56.44, 59.28, 'From March 15, new members pay $299.'],
+  [59.36, 61.04, 'Join before, and you keep your price'], [61.08, 62.48, 'for as long as you stay.'],
+  [62.6, 64.08, 'Start your free week today.'],
+]
+/** The end: the last word ends at 64.08 on the voice's clock (64.58 on the
+ *  video's), then 3.42 s of music on the last card. */
+const END = 68.0
+/** The poster: the last card, every line on it, no caption. */
+const POSTER = 67.4
+// One scene per job, each starting on its first words (video clock).
+const SCENES = [[0, w(7.8)], [w(7.8), w(15.74)], [w(15.74), w(24.06)], [w(24.06), w(33.1)], [w(33.1), w(42.6)], [w(42.6), w(47.4)], [w(47.4), w(51.46)], [w(51.46), w(62.54)], [w(62.54), END + 1]]
+
+// ── made up, as the note says: generic products, no brands ──
+const JOBS = ['Find products', 'Film', 'Edit', 'Thumbnail', 'YouTube upload', 'Storefront', 'Shorts', 'Blog post', 'Social posts', 'Links']
+const FILTERS = ['Category: Home', 'Under $200', '4 stars and up', '1,000+ reviews']
+const RESULTS = [['Cordless stick vacuum', '4.6 stars · 3,214 reviews', '$179', '#93C5FD', '#2563EB'], ['Cordless vacuum for pet hair', '4.5 stars · 1,870 reviews', '$149', '#C4B5FD', '#7C3AED']]
+const PRICES = [99, 101, 99, 98, 100, 99, 102, 99, 98, 99, 100, 99, 97, 99, 101, 99, 98, 99, 100, 99, 98, 99, 100, 99, 99, 98, 94, 85, 74, 69]
+const NETS = ['Facebook', 'Instagram', 'X', 'LinkedIn', 'Threads', 'Bluesky', 'Telegram', 'Pinterest', 'TikTok']
+const ROUTES = [['Shopper in the US', 'Amazon US', 'amazon.com'], ['Shopper in the UK', 'Amazon UK', 'amazon.co.uk'], ['Shopper in Canada', 'Amazon CA', 'amazon.ca'], ['Shopper in Germany', 'Amazon DE', 'amazon.de']]
+const TRYBE_LIST = ['Find brands that pay', 'Send your requests', 'Track earnings']
+let PILE = [], CENTER = [0, 0]
+
+function place(id, r) { const e = $(id); e.style.left = r[0] + 'px'; e.style.top = r[1] + 'px'; e.style.width = r[2] + 'px'; e.style.height = r[3] + 'px' }
+
+function build() {
+  const T = tall(), W = T ? 740 : 930, H = T ? 890 : 780
+  // 1: the pile of jobs, and the one card they become
+  const jw = T ? 350 : 420, jh = T ? 92 : 100
+  PILE = JOBS.map((_, i) => { const c = i % 2, r = Math.floor(i / 2); return [(c ? W - jw : 0) + (r % 2 ? 14 : -6) * (c ? -1 : 1), (T ? 40 : 10) + r * (T ? 165 : 152) + (c ? 34 : 0), ((i * 37) % 9) - 4] })
+  $('jobs').innerHTML = JOBS.map((j, i) => `<div class="job" id="j${i}" style="width:${jw}px;height:${jh}px;${T ? 'font-size:24px;padding:0 18px' : ''}"><span class="n">${i + 1}</span>${j}</div>`).join('')
+  const mw = T ? 740 : 720, mh = 430, my = T ? 120 : (H - mh) / 2
+  place('mvpCard', [(W - mw) / 2, my, mw, mh])
+  CENTER = [(W - jw) / 2, my + (mh - jh) / 2]
+  $('mvpTicks').innerHTML = JOBS.map((j, i) => `<div class="tick" id="mt${i}"><span class="tk">&#10003;</span>${j}</div>`).join('')
+  // 2: search and Deal Radar
+  place('findCard', T ? [0, 0, W, 440] : [0, 0, W, 404])
+  place('dealCard', T ? [0, 460, W, 380] : [0, 424, W, 356])
+  $('filters').innerHTML = FILTERS.map((f, i) => `<span class="chip grey" id="fl${i}" style="font-size:18px;padding:10px 16px">${f}</span>`).join('')
+  $('results').innerHTML = RESULTS.map((r, i) => `<div class="res" id="rs${i}"><div class="tile" style="background:linear-gradient(135deg,${r[3]},${r[4]})">${r[0][0]}</div><div style="flex:1;min-width:0"><div style="font:700 22px var(--sans)">${r[0]}</div><div class="small" style="margin-top:3px">${r[1]}</div></div><div class="price num">${r[2]}</div></div>`).join('')
+  // 3: take, B-roll and the finished video
+  place('take', T ? [0, 0, W, 170] : [0, 0, 440, 196])
+  place('broll', T ? [0, 186, W, 170] : [460, 0, 470, 196])
+  $('cutRow').style.top = (T ? 372 : 212) + 'px'; $('cutRow').style.height = '64px'
+  place('frame', T ? [0, 452, W, 416] : [0, 292, W, 488])
+  let bars = ''; const nb = T ? 60 : 36
+  for (let i = 0; i < nb; i++) { const h = 8 + Math.abs(Math.sin(i * 1.3) * 22 + Math.sin(i * .41) * 14) % 38; bars += `<i style="position:absolute;bottom:${(46 - h) / 2}px;left:${(i / nb) * 100}%;width:${62 / nb}%;height:${h}px;border-radius:3px;background:rgba(0,128,128,.35)"></i>` }
+  $('wave').innerHTML = bars
+  $('brTiles').innerHTML = [[200, 'B-roll 1'], [30, 'B-roll 2'], [150, 'B-roll 3']].map((b, i) => `<div class="brtile" id="br${i}" style="background:linear-gradient(160deg,hsl(${b[0]} 60% 80%),hsl(${b[0] + 25} 50% 52%))"><svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M8 5l11 7-11 7z" fill="#fff"/></svg><span>${b[1]}</span></div>`).join('')
+  // 4: the drop zone and where it goes
+  if (T) {
+    place('dz', [0, 0, W, 170]); place('dYT', [100, 222, W - 100, 214]); place('dAZ', [100, 456, W - 100, 196]); place('dSR', [100, 672, W - 100, 200])
+    $('fan').innerHTML = [329, 554, 772].map((y, i) => `<path id="fp${i}" d="M50 170 V${y - 24} Q50 ${y} 74 ${y} H100" pathLength="1" fill="none" stroke="#008080" stroke-width="4" stroke-linecap="round" stroke-dasharray="1" stroke-dashoffset="1"/>`).join('')
+    $('dz').style.flexDirection = 'row'; $('dz').style.gap = '22px'
+  } else {
+    place('dz', [0, 227, 300, 260]); place('dYT', [380, 33, 550, 214]); place('dAZ', [380, 265, 550, 214]); place('dSR', [380, 497, 550, 250])
+    $('fan').innerHTML = [140, 372, 622].map((y, i) => `<path id="fp${i}" d="M300 357 C 340 357, 340 ${y}, 380 ${y}" pathLength="1" fill="none" stroke="#008080" stroke-width="4" stroke-linecap="round" stroke-dasharray="1" stroke-dashoffset="1"/>`).join('')
+    $('dz').style.flexDirection = 'column'; $('dz').style.gap = '14px'
+  }
+  $('azRow').innerHTML = [0, 1, 2, 3].map((i) => i === 1 ? `<div class="vt" id="azVid" style="width:84px;height:84px;display:grid;place-items:center;border:3px solid var(--accent)"><svg viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M8 5l11 7-11 7z" fill="#fff"/></svg></div>` : `<div style="width:84px;height:84px;border-radius:12px;background:hsl(${[30, 0, 200, 280][i]} 40% 90%)"></div>`).join('')
+  $('srRow').innerHTML = ['Short', 'Reel', 'Short', 'Reel'].map((s, i) => `<div class="vt" id="sr${i}" style="width:${T ? 82 : 78}px;height:${T ? 120 : 138}px;background:linear-gradient(170deg,hsl(${[170, 20, 200, 330][i]} 55% 78%),hsl(${[170, 20, 200, 330][i] + 20} 50% 45%))"><b>${s}</b></div>`).join('')
+  // 5: the blog post and the nine networks
+  place('blog', T ? [0, 0, W, 316] : [0, 30, W, 300])
+  place('nets', T ? [0, 336, W, 440] : [0, 350, W, 370])
+  $('netGrid').innerHTML = NETS.map((n, i) => `<div class="net" id="nt${i}" style="height:${T ? 104 : 84}px"><b>${n}</b><span id="nl${i}"><span class="tk" style="width:20px;height:20px;font-size:11px">&#10003;</span>with your link</span></div>`).join('')
+  // 6: the routes
+  $('pp').style.height = (T ? 200 : 180) + 'px'
+  $('routes').innerHTML = ROUTES.map((r, i) => `<div class="route" id="ro${i}" style="top:${(T ? 236 : 214) + i * (T ? 118 : 104)}px"><div class="from" style="width:${T ? 260 : 290}px">${r[0]}</div><div class="line" id="rl${i}"></div><div class="to" id="rt${i}" style="width:${T ? 230 : 250}px">${r[1]}<small>${r[2]}</small></div></div>`).join('')
+  $('noFees').style.left = (T ? 180 : 300) + 'px'; $('noFees').style.top = (T ? 730 : 650) + 'px'
+  // 7: TRYBE MVP Free
+  place('trybe', T ? [0, 70, W, 440] : [105, 170, 720, 430])
+  $('trybeList').innerHTML = TRYBE_LIST.map((x, i) => `<div class="tick" id="tl${i}" style="font-size:30px;gap:16px;color:var(--text)"><span class="tk" style="width:38px;height:38px;font-size:20px">&#10003;</span>${x}</div>`).join('')
+}
+
+function render(t) {
+  const T = tall()
+  set($('b1'), .55, (T ? -260 : -200) + Math.sin(t / 9) * 80, (T ? 1100 : 300) + Math.cos(t / 11) * 60)
+  set($('b2'), .5, (T ? 500 : 1300) + Math.cos(t / 10) * 90, (T ? -200 : -300) + Math.sin(t / 8) * 70)
+  SCENES.forEach(([a, b], i) => {
+    const el = $('s' + (i + 1))
+    const fin = i === 0 ? 1 : eo(prog(t, a - .15, a + .35)), fout = i === SCENES.length - 1 ? 1 : 1 - eio(prog(t, b - .05, b + .3))
+    el.style.opacity = Math.min(fin, fout)
+    el.style.visibility = fin * fout > 0.001 ? 'visible' : 'hidden'
+  })
+  for (let i = 1; i <= 7; i++) {
+    const s = SCENES[i - 1][0], c = document.querySelector(`#s${i} .copy`)
+    const p = i === 1 ? 1 : eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
+    const bx = document.querySelector(`#s${i} .box`); const q = i === 1 ? 1 : eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
+  }
+  $('mark').style.opacity = 1 - eo(prog(t, SCENES[8][0], SCENES[8][0] + .4))
+  // The note is for the made-up products; Pro's prices on the offer are real, so it goes as the offer comes.
+  $('note').style.opacity = 1 - eo(prog(t, SCENES[7][0] - .2, SCENES[7][0] + .2))
+
+  // 1: the jobs pile up ("ten jobs at once"), then fold into MVP ("MVP Affiliate does them for you")
+  { const shake = prog(t, w(2.5), w(2.9)) * (1 - prog(t, w(4.1), w(4.3)))
+    JOBS.forEach((_, i) => {
+      const at = w(-0.3) + i * .27, e = $('j' + i), [px, py, rot] = PILE[i]
+      const q = back(prog(t, at, at + .45)), fold = eio(prog(t, w(4.2) + i * .025, w(4.85) + i * .025))
+      const jig = shake * Math.sin(t * 17 + i * 1.7) * 2.2
+      e.style.left = lerp(px, CENTER[0], fold) + 'px'; e.style.top = lerp(py - (1 - clamp(q, 0, 1.2)) * 50, CENTER[1], fold) + 'px'
+      e.style.opacity = clamp(prog(t, at, at + .2)) * (1 - prog(t, w(4.55) + i * .025, w(4.85) + i * .025))
+      e.style.transform = `rotate(${(rot + jig) * (1 - fold)}deg) scale(${1 - .55 * fold})`
+    })
+    popIn($('mvpCard'), t, w(4.62), .7)
+    $('allDone').style.opacity = clamp(prog(t, w(5.6), w(5.8)))
+    JOBS.forEach((_, i) => { const q = pop(t, w(4.85) + i * .07, .35, 10); set($('mt' + i), q.o, 0, q.y) })
+    popIn($('voiceChip'), t, w(6.45))
+    const hs = eio(prog(t, w(4.15), w(4.6))); set($('h1a'), 1 - hs, 0, -20 * hs); set($('h1b'), hs, 0, 20 * (1 - hs)) }
+
+  // 2: the search types, the filters land, the results show; Deal Radar checks a price against its history
+  { const s = SCENES[1][0]
+    const qs = 'Cordless vacuum', n = Math.round(qs.length * prog(t, w(8.35), w(9.4)))
+    $('q').textContent = qs.slice(0, n) + (n > 0 && n < qs.length ? '|' : '')
+    FILTERS.forEach((_, i) => popIn($('fl' + i), t, w(9.84) + i * .42))
+    RESULTS.forEach((_, i) => { const q = pop(t, w(10.9) + i * .3, .45, 20); set($('rs' + i), q.o, 0, q.y) })
+    const dc = pop(t, w(11.95), .5, 30); set($('dealCard'), dc.o, 0, dc.y)
+    const W = 860, y = (p) => 12 + (104 - p) / (104 - 66) * 110
+    $('typLine').setAttribute('y1', y(99)); $('typLine').setAttribute('y2', y(99)); $('typText').setAttribute('y', y(99) - 14)
+    const p = eio(prog(t, w(12.6), w(14.9))), nn = PRICES.length, fr = p * (nn - 1), i0 = Math.floor(fr), f = fr - i0
+    const pts = PRICES.map((v, i) => [i / (nn - 1) * W, y(v)])
+    const shown = pts.slice(0, i0 + 1); if (i0 < nn - 1) shown.push([lerp(pts[i0][0], pts[i0 + 1][0], f), lerp(pts[i0][1], pts[i0 + 1][1], f)])
+    $('pLine').setAttribute('d', shown.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' '))
+    const last = shown[shown.length - 1]; $('pEnd').setAttribute('cx', last[0]); $('pEnd').setAttribute('cy', last[1]); $('pEnd').style.opacity = p > 0 ? 1 : 0
+    const cur = Math.round(lerp(PRICES[i0], PRICES[Math.min(nn - 1, i0 + 1)], f)); $('dealNow').textContent = '$' + (i0 >= 25 ? cur : 99)
+    popIn($('checked'), t, w(14.1)); popIn($('realDeal'), t, w(15.05)) }
+
+  // 3: the take and the B-roll go in, the Review Editor cuts, titles, captions and the logo land
+  { const tk = pop(t, w(17.9), .45, 24); set($('take'), tk.o, 0, tk.y)
+    const brc = pop(t, w(18.55), .45, 24); set($('broll'), brc.o, 0, brc.y)
+    ;[0, 1, 2].forEach((i) => popIn($('br' + i), t, w(18.7) + i * .12, .5))
+    const cr = pop(t, w(19.3), .4, 14); set($('cutRow'), cr.o, 0, cr.y)
+    $('cutBar').style.width = (100 * eio(prog(t, w(19.5), w(20.75)))) + '%'
+    $('cutWord').textContent = t >= w(20.8) ? 'Cut by the Review Editor' : 'Review Editor'
+    const fr = pop(t, w(20.6), .5, 30); set($('frame'), fr.o, 0, fr.y)
+    popIn($('ovDone'), t, w(20.9))
+    const ti = pop(t, w(21.8), .4, 18); set($('ovTitle'), ti.o, 0, ti.y)
+    const ca = pop(t, w(22.34), .4, 18); set($('ovCap'), ca.o, 0, ca.y)
+    popIn($('ovLogo'), t, w(23.25), .4) }
+
+  // 4: the video drops in, then fans out to YouTube, the Amazon storefront, Shorts and Reels
+  { const dz = pop(t, w(24.1), .4, 20); set($('dz'), dz.o, 0, dz.y)
+    const fd = eo(prog(t, w(24.45), w(25.0))); set($('file'), clamp(prog(t, w(24.4), w(24.6))), 0, (1 - fd) * -140, 1 - .1 * (1 - fd))
+    const got = t >= w(25.0); $('dzWord').textContent = got ? '✓ Got it' : 'Drop your video here'; $('dzWord').style.color = got ? 'var(--ok)' : ''
+    $('dz').style.borderColor = got ? 'rgba(21,128,61,.6)' : 'rgba(0,128,128,.45)'
+    ;[w(25.6), w(29.75), w(31.1)].forEach((at, i) => { const p = $('fp' + i); if (p) p.setAttribute('stroke-dashoffset', 1 - eo(prog(t, at, at + .45))) })
+    const yt = pop(t, w(26.4), .45, 24); set($('dYT'), yt.o, 0, yt.y)
+    ;[27.2, 27.88, 28.56].forEach((at, i) => { const q = pop(t, w(at), .35, 10); set($('yt' + i), .25 + .75 * q.o, 0, q.y) })
+    popIn($('ytDone'), t, w(29.1))
+    const az = pop(t, w(29.85), .45, 24); set($('dAZ'), az.o, 0, az.y)
+    popIn($('azVid'), t, w(30.3), .4); popIn($('azDone'), t, w(30.6))
+    const sr = pop(t, w(31.15), .45, 24); set($('dSR'), sr.o, 0, sr.y)
+    ;[31.5, 31.8, 32.06, 32.35].forEach((at, i) => popIn($('sr' + i), t, w(at), .4)) }
+
+  // 5: the blog post in your voice, on your site, built to rank; then nine networks, each with your link
+  { const bl = pop(t, w(33.2), .5, 30); set($('blog'), bl.o, 0, bl.y)
+    ;[35.28, 36.8, 38.4].forEach((at, i) => popIn($('bc' + i), t, w(at)))
+    const nt = pop(t, w(39.1), .45, 30); set($('nets'), nt.o, 0, nt.y)
+    NETS.forEach((_, i) => { popIn($('nt' + i), t, w(39.55) + i * .17, .6); const q = pop(t, w(41.6) + i * .05, .3, 8); set($('nl' + i), q.o, 0, q.y) }) }
+
+  // 6: one Amazon link, each shopper to their own Amazon store, no click fees
+  { const pp = pop(t, w(42.75), .45, 24); set($('pp'), pp.o, 0, pp.y)
+    const press = prog(t, w(43.3), w(43.7)); $('ppBtn').style.transform = `scale(${press > 0 && press < 1 ? 1 - .07 * Math.sin(press * Math.PI) : 1})`
+    ROUTES.forEach((_, i) => { const at = w(43.75) + i * .38, q = pop(t, at, .4, 16); set($('ro' + i), q.o, 0, q.y)
+      $('rl' + i).style.transform = `scaleX(${eo(prog(t, at + .1, at + .5))})`; popIn($('rt' + i), t, at + .4, .6) })
+    const nf = back(prog(t, w(46.35), w(46.85))); $('noFees').style.opacity = clamp(prog(t, w(46.35), w(46.55))); $('noFees').style.transform = `rotate(-6deg) scale(${.5 + .5 * clamp(nf, 0, 1.15)})` }
+
+  // 7: TRYBE MVP Free costs nothing
+  { const c = pop(t, w(47.6), .5, 30); set($('trybe'), c.o, 0, c.y)
+    TRYBE_LIST.forEach((_, i) => { const q = pop(t, w(48.9) + i * .3, .4, 14); set($('tl' + i), q.o, 0, q.y) })
+    const st = back(prog(t, w(50.15), w(50.65))); $('trybeStamp').style.opacity = clamp(prog(t, w(50.15), w(50.35))); $('trybeStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
+
+  // 8: MVP Pro at $199, the 7 free days, and the price kept by anyone who joins before March 15
+  { const h = pop(t, w(51.5), .5, 24); set($('offerHead'), h.o, 0, h.y)
+    // The row stays centred on the cards shown: Pro alone, then with the free week, then with the lock.
+    const g = T ? 22 : 28, k1 = eio(prog(t, w(55.0), w(55.5))), k2 = eio(prog(t, w(56.3), w(56.8)))
+    if (T) { $('offer').style.transform = ''; $('s8wrap').style.transform = `translateY(${(($('oFree').offsetHeight + g) * (1 - k1) + ($('oLock').offsetHeight + g) * (1 - k2)) / 2}px)` }
+    else { $('s8wrap').style.transform = ''; $('offer').style.transform = `translateX(${(($('oFree').offsetWidth + g) * (1 - k1) + ($('oLock').offsetWidth + g) * (1 - k2)) / 2}px)` }
+    const a = pop(t, w(51.85), .5, 40); set($('oPro'), a.o, 0, a.y)
+    const pr = prog(t, w(52.6), w(53.3)); $('proPrice').style.transform = `scale(${1 + .1 * Math.sin(pr * Math.PI)})`
+    const b = pop(t, w(55.15), .5, 40); set($('oFree'), b.o, 0, b.y)
+    ;[0, 1].forEach((i) => { const q = pop(t, w(55.6) + i * .35, .35, 12); set($('of' + i), q.o, 0, q.y) })
+    const c = pop(t, w(56.45), .5, 40); set($('oLock'), c.o, 0, c.y)
+    const nw = pop(t, w(57.5), .4, 12); set($('olNew'), nw.o, 0, nw.y)
+    const kp = pop(t, w(59.36), .45, 12); set($('olKeep'), kp.o, 0, kp.y)
+    $('olKeep').style.background = `rgba(22,163,74,${.13 * eo(prog(t, w(61.05), w(61.6)))})` }
+
+  // 9: start your free week
+  { const s = SCENES[8][0]
+    const h = pop(t, s + .05, .55, 26); set($('finHead'), h.o, 0, h.y)
+    const a = pop(t, w(63.0), .45, 20); set($('finA'), a.o, 0, a.y)
+    const b = pop(t, w(63.35), .45, 20); set($('finB'), b.o, 0, b.y)
+    const c = back(prog(t, w(63.7), w(64.25))); $('ctaBtn').style.opacity = clamp(prog(t, w(63.7), w(63.9))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+
+  // captions: the line being said, held 0.15 s after its last word
+  const vt = t - OFF
+  let cur = null
+  for (const s of SUBS) if (vt >= s[0] - .05) cur = s
+  if (cur && vt > cur[1] + .15) cur = null
+  const sub = $('sub'); sub.textContent = cur ? cur[2] : ''; sub.style.visibility = cur ? 'visible' : 'hidden'
+}
+
+window.setup = (shape) => { document.getElementById('stage').className = shape; build(); render(0) }
+window.render = render
+window.END = END
+window.POSTER = POSTER
+</script>
+</body></html>

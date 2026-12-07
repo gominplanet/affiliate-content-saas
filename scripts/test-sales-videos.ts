@@ -8,7 +8,7 @@
 // real MVP Affiliate channel video; nothing from YouTube loads until a visitor
 // presses play; the captions are ours, plain, with no dashes or year; the
 // section is on the page and in its navigation.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { SALES_VIDEOS } from '../components/landing/islands'
 
 const fails: string[] = []
@@ -25,9 +25,18 @@ const PAGE = read('app/page.tsx')
 check('the section is on the sales page, after the features, and in its navigation', PAGE.indexOf('<SalesVideosSection />') > PAGE.indexOf('<FeaturesGridCondensed />') && PAGE.indexOf('<FeaturesGridCondensed />') > 0 && /\{ label: 'Videos', href: '#videos' \}/.test(PAGE) && /id="videos"/.test(SEC))
 // The walkthrough moved to the hero (Seb, 2026-10-18), so the section below
 // holds the six feature videos and does not show it a second time.
-check('the walkthrough plays in the hero, its cover loaded with the page',
-  /export function HeroVideo\(\) \{\s*return <SalesVideo \{\.\.\.SALES_VIDEOS\[0\]\} big eager \/>/.test(ISL) && /<HeroVideo \/>/.test(PAGE)
-    && /loading=\{eager \? 'eager' : 'lazy'\}/.test(ISL))
+// THE HERO TOUR (Seb, 2026-12-07): the 68 second tour in the hero, the
+// walkthrough one press away, and the walkthrough again from the price change
+// on, because the tour's last line is the price lock.
+check('the hero plays the short tour, wide and upright, only the cover loading until play',
+  /<source src=\{`\$\{HERO_TOUR\}-wide\.mp4`\}/.test(ISL) && /<source src=\{`\$\{HERO_TOUR\}-tall\.mp4`\}/.test(ISL)
+    && (ISL.match(/preload="none" poster=\{`\$\{HERO_TOUR\}-(wide|tall)\.jpg`\}/g) || []).length === 2 && /<HeroVideo \/>/.test(PAGE)
+    && ['wide', 'tall'].every((k) => ['mp4', 'jpg'].every((x) => existsSync(`public/videos/mvp-tour-${k}.${x}`))))
+check('the walkthrough is one press away, says it is a YouTube video, and plays without a second press',
+  /onClick=\{\(\) => setWalkthrough\(true\)\}/.test(ISL) && /Watch the full walkthrough instead \(a YouTube video\)/.test(ISL)
+    && /startPlaying=\{walkthrough\}/.test(ISL) && /useState\(!!startPlaying\)/.test(ISL) && /loading=\{eager \? 'eager' : 'lazy'\}/.test(ISL))
+check('from the price change on, the hero shows the walkthrough again (the tour ends on the price lock)',
+  /if \(newPricesLive\(\) \|\| walkthrough\) return <SalesVideo \{\.\.\.SALES_VIDEOS\[0\]\} big eager/.test(ISL))
 check('and the section below does not repeat it', /const rest = SALES_VIDEOS\.slice\(1\)/.test(SEC) && !/SALES_VIDEOS\[0\]\} big \/>|\{\.\.\.first\} big/.test(SEC.slice(SEC.indexOf('export function SalesVideosSection'))))
 check('a link to the whole channel', /https:\/\/www\.youtube\.com\/@MVPaffiliate\/videos/.test(SEC) && /More on the MVP Affiliate channel/.test(SEC))
 
