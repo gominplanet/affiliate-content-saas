@@ -12,8 +12,9 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import {
   BLOG_LOOKS, BLOG_LOOK_IDS, BLOG_LOOK_DEFAULT, BLOG_LOOKS_THEME_VERSION,
-  asBlogLook, asBlogLookColors, themeShowsLooks, lookPreviewUrl,
+  asBlogLook, asBlogLookColors, themeShowsLooks, themeAtLeast, lookPreviewUrl, blogLookInfo,
 } from '../lib/blog-looks'
+import { existsSync } from 'node:fs'
 import { canUsePreview } from '../lib/labs-preview'
 import { WP_VERSIONS } from '../lib/wp-versions'
 
@@ -43,19 +44,60 @@ check('Editorial is the theme as it was: no class, no extra file', !CSS.includes
 check('a preview or saved value becomes a class only when it is a known theme', /\$want = sanitize_key\(wp_unslash\(\(string\) \$_GET\['mvp_look'\]\)\);\s*if \(isset\(\$looks\[\$want\]\)\) return \$want;/.test(FN) && /return isset\(\$looks\[\$saved\]\) \? \$saved : 'editorial';/.test(FN))
 check('Night keeps a brand color readable on dark, from the brand color under its own name', /--mvp-brand-primary:%s/.test(FN) && /body\.mvp-look-night:not\(\.mvp-look-own-colors\) \{ --mvp-primary: color-mix\(in srgb, var\(--mvp-brand-primary/.test(CSS))
 check('Night keeps text dark inside a post box that brings its own light background', /body\.mvp-look-night \.gr-cta-card,[\s\S]*?\{ color: #1a1a1a; \}/.test(CSS))
-// Nothing that earns or discloses is ever hidden by a theme.
-const hidden = Array.from(CSS.matchAll(/([^{}]+)\{[^}]*(display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s])/g)).map((m) => m[1].trim())
-check('no theme hides anything at all (disclosure, buy buttons, ads included)', hidden.length === 0, hidden)
+// Nothing that earns or discloses is ever hidden by a theme. The one thing
+// any theme hides is Night's search: the open bar on phones, where its
+// search button opens the same search, and that button on computers, where
+// the bar is open.
+const hidden = Array.from(CSS.matchAll(/([^{}]+)\{[^}]*(display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s])/g)).map((m) => m[1].trim().replace(/^@media[^{]*\{\s*/, ''))
+check('a theme hides only Night\'s search bar or its button, never anything that earns or discloses', hidden.length === 2 && hidden.every((sel) => sel === 'body.mvp-look-night .mvp-n-search-toggle' || sel === 'body.mvp-look-night .mvp-n-search'), hidden)
+check('Night\'s search is always reachable: the button shows exactly where the bar is hidden', /@media \(max-width: 900px\) \{[^}]*\}\s*body\.mvp-look-night \.mvp-n-search \{ display: none; \}\s*body\.mvp-look-night \.mvp-n-search-toggle \{ display: inline-flex;/.test(CSS))
 check('no dashes in the theme’s comments meant for people', !/[–—]/.test(CSS.replace(/\/\*[\s\S]*?\*\//g, '')))
+
+// ── Night's own layout ──
+const THEME = 'wp-plugin/mvp-affiliate-theme'
+const NIGHT_FILES = ['looks/night/front-page.php', 'looks/night/single.php', 'looks/night/header-bar.php', 'template-parts/sidebar-single.php', 'front-page.php', 'single.php', 'header.php']
+check('Night\'s layout files are all there', NIGHT_FILES.every((f) => existsSync(`${THEME}/${f}`)))
+const NF = read(`${THEME}/looks/night/front-page.php`)
+const NS = read(`${THEME}/looks/night/single.php`)
+const NH = read(`${THEME}/looks/night/header-bar.php`)
+const SINGLE = read(`${THEME}/single.php`)
+check('only Night has its own layout, for its homepage, posts and header, and a missing file falls back to the usual one',
+  /\$layouts = \['night' => \['front-page', 'single', 'header-bar'\]\];/.test(FN) && /file_exists\(get_template_directory\(\) \. '\/' \. \$slug \. '\.php'\) \? \$slug : ''/.test(FN))
+check('the homepage, posts and header hand over to the theme\'s layout before drawing anything',
+  /^<\?php[^\n]*\n(?:[^\n]*\n){0,2}if \(function_exists\('mvp_affiliate_look_template'\) && \(\$mvp_look_tpl = mvp_affiliate_look_template\('front-page'\)\) !== ''\) \{\s*get_template_part\(\$mvp_look_tpl\);\s*return;/.test(read(`${THEME}/front-page.php`))
+  && /if \(function_exists\('mvp_affiliate_look_template'\) && \(\$mvp_look_tpl = mvp_affiliate_look_template\('single'\)\) !== ''\) \{\s*get_template_part\(\$mvp_look_tpl\);\s*return;/.test(SINGLE)
+  && /mvp_affiliate_look_template\('header-bar'\)\) !== ''\): \?>\s*<\?php get_template_part\(\$mvp_look_hdr/.test(read(`${THEME}/header.php`)))
+check('Night\'s header keeps what the theme script and the plugin look for',
+  /class="mvp-header mvp-n-header/.test(NH) && /mvp-header-inner/.test(NH) && /class="mvp-nav-menu/.test(NH) && /data-mvp-search-toggle/.test(NH) && /data-mvp-search hidden/.test(NH))
+check('Night\'s homepage keeps the plugin\'s hooks on its top tiles', /<section class="mvp-lead mvp-section-picks mvp-n-tiles"/.test(NF))
+check('no link inside another link on Night\'s tiles and cards (categories are text)',
+  Array.from(NF.matchAll(/<a [^>]*class="mvp-n-(?:tile|card|row)[^"]*"[^>]*>([\s\S]*?)<\/a>/g)).every((m) => !/<a\s/.test(m[1])))
+check('Night\'s homepage keeps the newsletter, Pick of the Day and the ad strip',
+  /mvp_affiliate_render_pick_of_day\('homepage'\)/.test(NF) && /mvp-ad-strip/.test(NF) && /newsletter/i.test(NF))
+check('Night\'s Where to buy shows only for a known store, names it, and says it is an affiliate link',
+  /<\?php if \(\$buy_url && \$buy_store\): \?>/.test(NS) && /Check today&rsquo;s price on <\?php echo esc_html\(\$buy_store\); \?>/.test(NS) && /Affiliate link: this site may earn a commission/.test(NS) && /rel="noopener sponsored nofollow"/.test(NS))
+check('Night\'s posts keep the phone buy bar naming the store', /mvp-mobile-buy-bar/.test(NS) && /'Check today&rsquo;s price on ' \. esc_html\(\$buy_store\)/.test(NS))
+check('every post uses the one shared sidebar, so Night\'s posts keep the same banners and newsletter',
+  /get_template_part\('template-parts\/sidebar-single'\)/.test(SINGLE) && /get_template_part\('template-parts\/sidebar-single'\)/.test(NS))
+check('no dashes in what Night\'s templates say', !DASH.test([NF, NS, NH].join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/<\?php[\s\S]*?\?>/g, ' ').match(/>[^<>]{3,}</g)?.join(' ') ?? ''))
+try {
+  for (const f of NIGHT_FILES) execFileSync('php', ['-l', `${THEME}/${f}`], { stdio: 'pipe' })
+} catch (e) {
+  const err = e as NodeJS.ErrnoException & { stdout?: Buffer }
+  if (err.code !== 'ENOENT') check('Night\'s templates are valid PHP', false, String(err.stdout ?? err.message))
+}
+check('a theme version is compared by number, and an unread one stays unknown', themeAtLeast('1.4.47', '1.4.47') === true && themeAtLeast('1.4.46', '1.4.47') === false && themeAtLeast('1.4.100', '1.4.47') === true && themeAtLeast(null, '1.4.47') === null)
 
 // ── the release that carries it ──
 const STYLE = read('wp-plugin/mvp-affiliate-theme/style.css')
-check('theme 1.4.46 everywhere it is named', /Version: 1\.4\.46/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.46' && BLOG_LOOKS_THEME_VERSION === '1.4.46')
+check('theme 1.4.47 everywhere it is named; colors from 1.4.46, Night\'s layout from 1.4.47', /Version: 1\.4\.47/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.47' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47')
 try {
   const zipStyle = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/style.css'], { encoding: 'utf8' })
   const zipCss = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/assets/css/looks.css'], { encoding: 'utf8' })
   const zipFn = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/functions.php'], { encoding: 'utf8' })
-  check('the download members update from is this theme', /Version: 1\.4\.46/.test(zipStyle) && zipCss === CSS && zipFn === FN)
+  const zipOf = (f: string) => execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', `mvp-affiliate-theme/${f}`], { encoding: 'utf8' })
+  check('the download members update from is this theme', /Version: 1\.4\.47/.test(zipStyle) && zipCss === CSS && zipFn === FN)
+  check('the download carries Night\'s layout files as they are here', NIGHT_FILES.every((f) => zipOf(f) === read(`${THEME}/${f}`)))
 } catch (e) {
   check('the theme zip can be read', false, e instanceof Error ? e.message : String(e))
 }
@@ -77,7 +119,12 @@ check('what happened is said: on the blog, refused by the blog, no blog, or a th
   /Saved and sent to your blog: /.test(PICK) && /Saved in MVP, but your blog did not take it: /.test(PICK) && /No WordPress blog is connected, so nothing changed on a blog/.test(PICK) && /which has no themes: update the MVP Affiliate theme/.test(PICK))
 check('the picker’s cards are real buttons that say which is on', /<button key=\{l\.id\} type="button" aria-pressed=\{on\}/.test(PICK) && /On your blog/.test(PICK))
 check('its preview button names the store', /Check price on Amazon/.test(PICK))
+check('a theme with its own layout says so, and says when the blog\'s theme is too old for it rather than calling it on',
+  /const layoutReady = chosen\.layout \? themeAtLeast\(themeVersion, chosen\.layout\.from\) : true/.test(PICK)
+  && /\{chosen\.name\} changes the layout too: \{chosen\.layout\.what\}\./.test(PICK)
+  && /own layout shows once the MVP Affiliate theme is updated to \$\{chosen\.layout\.from\}/.test(PICK)
+  && /result\?\.kind === 'ok' && ready !== false && layoutReady !== false \? '#15803d'/.test(PICK))
 check('no dashes in what the picker says', !DASH.test((PICK.match(/>[^<>{}]{3,}</g) || []).join(' ')))
 
 if (failures.length) { console.error(`blog looks: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('blog looks: six one-click themes, the same in MVP, the theme and its stylesheet; Labs only, a known theme only, nothing hidden, released as theme 1.4.46')
+console.log('blog looks: six one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; Labs only, a known theme only, nothing that earns or discloses hidden, released as theme 1.4.47')

@@ -133,6 +133,9 @@ if (function_exists('mvp_affiliate_data')) {
 <?php endif; ?>
 
 <!-- Main header -->
+<?php if (function_exists('mvp_affiliate_look_template') && ($mvp_look_hdr = mvp_affiliate_look_template('header-bar')) !== ''): ?>
+<?php get_template_part($mvp_look_hdr, null, ['brand' => $brand, 'sticky' => $mvp_sticky_header]); ?>
+<?php else: ?>
 <header class="mvp-header<?php echo $mvp_sticky_header ? '' : ' mvp-header--static'; ?>">
   <div class="mvp-container mvp-header-inner">
     <a href="<?php echo esc_url(home_url('/')); ?>" class="mvp-header-brand">
@@ -189,3 +192,4 @@ if (function_exists('mvp_affiliate_data')) {
     </div>
   </div>
 </header>
+<?php endif; ?>

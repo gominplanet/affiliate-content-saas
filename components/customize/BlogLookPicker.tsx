@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ExternalLink, FlaskConical, Loader2 } from 'lucide-react'
 import {
-  BLOG_LOOKS, BLOG_LOOKS_THEME_VERSION, blogLookInfo, lookPreviewUrl, themeShowsLooks,
+  BLOG_LOOKS, BLOG_LOOKS_THEME_VERSION, blogLookInfo, lookPreviewUrl, themeAtLeast, themeShowsLooks,
   type BlogLook, type BlogLookColors, type BlogLookInfo,
 } from '@/lib/blog-looks'
 
@@ -75,6 +75,8 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
 
   const ready = themeShowsLooks(themeVersion)
   const chosen = blogLookInfo(look)
+  // A theme with its own layout needs a newer theme than its colors do.
+  const layoutReady = chosen.layout ? themeAtLeast(themeVersion, chosen.layout.from) : true
   const changed = look !== savedLook || colors !== savedColors
   const homePreview = lookPreviewUrl(siteUrl, look)
   const postPreview = lookPreviewUrl(samplePostUrl, look)
@@ -104,7 +106,10 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
       const old = ready === false
         ? ` Your blog still runs MVP theme ${themeVersion}, which has no themes: update the MVP Affiliate theme in WordPress (Appearance, Themes) to ${BLOG_LOOKS_THEME_VERSION} and it shows.`
         : ready === null ? ' MVP could not read which MVP theme version your blog runs; themes need ' + BLOG_LOOKS_THEME_VERSION + ' or later.' : ''
-      setResult({ kind: 'ok', text: `Saved and sent to your blog: ${chosen.name}${colors === 'brand' ? ', with your brand color' : ''}.${old}` })
+      const layoutOld = ready === true && chosen.layout && layoutReady === false
+        ? ` Its colors and fonts show now. ${chosen.name}'s own layout shows once the MVP Affiliate theme is updated to ${chosen.layout.from} (WordPress, Appearance, Themes).`
+        : ''
+      setResult({ kind: 'ok', text: `Saved and sent to your blog: ${chosen.name}${colors === 'brand' ? ', with your brand color' : ''}.${old}${layoutOld}` })
     } catch (e) {
       setResult({ kind: 'error', text: `Not saved: ${e instanceof Error && e.name === 'TimeoutError' ? 'MVP took too long to answer' : 'the request did not reach MVP'}.` })
     } finally {
@@ -112,7 +117,7 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
     }
   }
 
-  const tone = result?.kind === 'ok' && ready !== false ? '#15803d' : result?.kind === 'error' ? '#dc2626' : '#b45309'
+  const tone = result?.kind === 'ok' && ready !== false && layoutReady !== false ? '#15803d' : result?.kind === 'error' ? '#dc2626' : '#b45309'
 
   return (
     <div data-tour="cz-themes" className="card p-6">
@@ -149,6 +154,13 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
           )
         })}
       </div>
+
+      {chosen.layout && (
+        <p className="mt-3 text-[11.5px] text-[var(--text-3)]">
+          {chosen.name} changes the layout too: {chosen.layout.what}.
+          {layoutReady === false && <> Your blog runs MVP theme {themeVersion}; this layout needs {chosen.layout.from}. Until then it shows {chosen.name}&rsquo;s colors and fonts on the usual layout.</>}
+        </p>
+      )}
 
       <fieldset className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--text)]">
         <legend className="sr-only">Colors</legend>

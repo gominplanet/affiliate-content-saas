@@ -27,6 +27,8 @@ export interface BlogLookInfo {
     accent: string; header: string; headerInk: string
     headFont: string; bodyFont: string; radius: number
   }
+  /** A theme that also changes the page layout, not only colors and fonts: what changes, and the MVP theme version that has it. */
+  layout?: { from: string; what: string }
 }
 
 export const BLOG_LOOK_DEFAULT: BlogLook = 'editorial'
@@ -50,6 +52,7 @@ export const BLOG_LOOKS: readonly BlogLookInfo[] = [
   {
     id: 'night', name: 'Night', forWho: 'Tech, audio, gaming and desk setups',
     preview: { bg: '#14161a', ink: '#eef0f3', muted: '#a3a9b3', card: '#1c1f25', line: '#2a2e36', accent: '#ff8a65', header: '#14161a', headerInk: '#eef0f3', headFont: 'Manrope, system-ui, sans-serif', bodyFont: 'Inter, system-ui, sans-serif', radius: 12 },
+    layout: { from: '1.4.47', what: 'a homepage of tiles and a shelf per category, a search bar with category chips, and posts with Where to buy beside the title' },
   },
   {
     id: 'home', name: 'Warm Home', forWho: 'Kitchen, home, family and gift blogs',
@@ -80,9 +83,14 @@ export function blogLookInfo(id: BlogLook): BlogLookInfo {
 /** Does this installed theme version understand blogLook? null when the
  *  version could not be read (said as not known, never as yes). Pure. */
 export function themeShowsLooks(installed: string | null | undefined): boolean | null {
+  return themeAtLeast(installed, BLOG_LOOKS_THEME_VERSION)
+}
+
+/** Whether the installed MVP theme is this version or newer; null when the version could not be read. */
+export function themeAtLeast(installed: string | null | undefined, version: string): boolean | null {
   if (!installed || !/^\d+(\.\d+)*$/.test(String(installed).trim())) return null
   const a = String(installed).trim().split('.').map((n) => parseInt(n, 10) || 0)
-  const b = BLOG_LOOKS_THEME_VERSION.split('.').map((n) => parseInt(n, 10) || 0)
+  const b = version.split('.').map((n) => parseInt(n, 10) || 0)
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i] ?? 0, y = b[i] ?? 0
     if (x !== y) return x > y

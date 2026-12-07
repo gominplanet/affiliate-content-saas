@@ -1,4 +1,9 @@
 <?php if (!defined('ABSPATH')) exit;
+// A look with its own layout (looks/<look>/) takes over this page.
+if (function_exists('mvp_affiliate_look_template') && ($mvp_look_tpl = mvp_affiliate_look_template('front-page')) !== '') {
+    get_template_part($mvp_look_tpl);
+    return;
+}
 get_header();
 
 // ─── Build a pool of all published posts so each section can exclude

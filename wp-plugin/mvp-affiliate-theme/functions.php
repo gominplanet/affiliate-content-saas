@@ -133,6 +133,19 @@ if (!function_exists('mvp_affiliate_look_own_colors')) {
         return (string) ($data['blogLookColors'] ?? 'theme') !== 'brand';
     }
 }
+if (!function_exists('mvp_affiliate_look_template')) {
+    /** The look's own template for a page ('front-page', 'single',
+     *  'header-bar'), as a get_template_part slug, or '' when the look has
+     *  none and the standard template draws the page. Only looks listed
+     *  here have layouts; a file that is missing never breaks a page. */
+    function mvp_affiliate_look_template(string $page): string {
+        $layouts = ['night' => ['front-page', 'single', 'header-bar']];
+        $look = mvp_affiliate_current_look();
+        if (empty($layouts[$look]) || !in_array($page, $layouts[$look], true)) return '';
+        $slug = 'looks/' . $look . '/' . $page;
+        return file_exists(get_template_directory() . '/' . $slug . '.php') ? $slug : '';
+    }
+}
 add_filter('body_class', function ($classes) {
     $look = mvp_affiliate_current_look();
     if ($look !== 'editorial') {
