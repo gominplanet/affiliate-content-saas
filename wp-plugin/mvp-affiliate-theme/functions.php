@@ -223,14 +223,14 @@ add_action('wp_enqueue_scripts', function () {
     if ($header_bg !== '') {
         $fg = mvp_affiliate_readable_fg($header_bg);
         $chrome_css .= sprintf(
-            '--mvp-header-bg:%s;--mvp-header-fg:%s;--mvp-header-muted:color-mix(in srgb, %s 60%%, transparent);--mvp-header-border:color-mix(in srgb, %s 14%%, transparent);',
+            '--mvp-header-bg:%s;--mvp-header-fg:%s;--mvp-header-muted:color-mix(in srgb, %s 72%%, transparent);--mvp-header-border:color-mix(in srgb, %s 14%%, transparent);',
             esc_html($header_bg), $fg, $fg, $fg
         );
     }
     if ($footer_bg !== '') {
         $fg = mvp_affiliate_readable_fg($footer_bg);
         $chrome_css .= sprintf(
-            '--mvp-footer-bg:%s;--mvp-footer-fg:%s;--mvp-footer-muted:color-mix(in srgb, %s 58%%, transparent);--mvp-footer-faint:color-mix(in srgb, %s 42%%, transparent);--mvp-footer-border:color-mix(in srgb, %s 10%%, transparent);',
+            '--mvp-footer-bg:%s;--mvp-footer-fg:%s;--mvp-footer-muted:color-mix(in srgb, %s 78%%, transparent);--mvp-footer-faint:color-mix(in srgb, %s 64%%, transparent);--mvp-footer-border:color-mix(in srgb, %s 10%%, transparent);',
             esc_html($footer_bg), $fg, $fg, $fg, $fg
         );
     }
@@ -249,9 +249,11 @@ add_action('wp_enqueue_scripts', function () {
 
     // Inline CSS variable overrides
     $css = sprintf(
-        ':root {--mvp-primary:%s;--mvp-brand-primary:%s;--mvp-secondary:%s;--mvp-font-serif:%s;--mvp-font-sans:%s;%s}',
+        ':root {--mvp-primary:%s;--mvp-brand-primary:%s;--mvp-on-primary:%s;--mvp-on-primary-lifted:%s;--mvp-secondary:%s;--mvp-font-serif:%s;--mvp-font-sans:%s;%s}',
         esc_html($primary),
         esc_html($primary),
+        mvp_affiliate_readable_fg($primary),
+        mvp_affiliate_readable_fg(mvp_affiliate_mix_white($primary, 0.6)),
         esc_html($secondary),
         $fonts['heading'],
         $fonts['body'],
@@ -286,7 +288,24 @@ if (!function_exists('mvp_affiliate_readable_fg')) {
         $L = 0.2126 * $lin(hexdec(substr($hex, 0, 2)))
            + 0.7152 * $lin(hexdec(substr($hex, 2, 2)))
            + 0.0722 * $lin(hexdec(substr($hex, 4, 2)));
-        return $L > 0.42 ? $dark : $light;
+        // Whichever of the two reads better on this colour. The old fixed cut-off
+        // (L > 0.42) put white on mid colours such as pink or orange at 2 to 4:1.
+        $lin_hex = function (string $h) use ($lin) { $h = ltrim($h, '#'); if (strlen($h) === 3) $h = $h[0].$h[0].$h[1].$h[1].$h[2].$h[2]; return 0.2126 * $lin(hexdec(substr($h, 0, 2))) + 0.7152 * $lin(hexdec(substr($h, 2, 2))) + 0.0722 * $lin(hexdec(substr($h, 4, 2))); };
+        $Ll = $lin_hex($light); $Ld = $lin_hex($dark);
+        $with_light = (max($L, $Ll) + 0.05) / (min($L, $Ll) + 0.05);
+        $with_dark  = (max($L, $Ld) + 0.05) / (min($L, $Ld) + 0.05);
+        return $with_dark > $with_light ? $dark : $light;
+    }
+}
+if (!function_exists('mvp_affiliate_mix_white')) {
+    /** The colour a look gets from color-mix(in srgb, $hex $pct%, #ffffff), as hex. */
+    function mvp_affiliate_mix_white(string $hex, float $pct): string {
+        $hex = ltrim(trim($hex), '#');
+        if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        if (strlen($hex) !== 6 || !ctype_xdigit($hex)) return '#ffffff';
+        $out = '#';
+        foreach ([0, 2, 4] as $i) $out .= sprintf('%02x', (int) round(hexdec(substr($hex, $i, 2)) * $pct + 255 * (1 - $pct)));
+        return $out;
     }
 }
 

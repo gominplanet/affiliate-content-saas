@@ -10,7 +10,7 @@
   --mvp-secondary:      #34c759;
   --mvp-text:           #1a1a1a;
   --mvp-text-muted:     #5d5d65;
-  --mvp-text-dim:       #8a8a93;
+  --mvp-text-dim:       #6e6e76;
   --mvp-bg:             #ffffff;
   --mvp-bg-soft:        #f7f7f8;
   --mvp-border:         #e5e5ea;
@@ -873,7 +873,24 @@ a.mvp-ad-slot-filled:hover {
   padding: 12px 14px; text-align: left;
   border-bottom: 1px solid var(--mvp-border);
 }
-.mvp-single-body th { background: var(--mvp-bg-soft); font-weight: 700; }
+.mvp-single-body th { background: var(--mvp-bg-soft); color: var(--mvp-text); font-weight: 700; }
+/* The At a glance specs table (plugin markup). Tables here are display:block so a wide one
+   scrolls; that left the rows hugging their text at 60% width. The rows fill the box again,
+   on phones too (two columns fit, so they stay a table rather than becoming cards), and
+   every cell carries its own colours so no page colour can make it unreadable. */
+.mvp-single-body table.gr-specs-table { background: #ffffff; color: #1d1d1f; }
+.mvp-single-body table.gr-specs-table > tbody { display: table; width: 100%; border-collapse: collapse; }
+.mvp-single-body table.gr-specs-table::before { color: #5d5d65; background: transparent; }
+.mvp-single-body table.gr-specs-table tr { display: table-row; margin: 0; padding: 0; border: 0; border-top: 1px solid #ececef; border-radius: 0; background: #ffffff; }
+.mvp-single-body table.gr-specs-table tr:nth-child(odd) { background: #fafafa; }
+.mvp-single-body table.gr-specs-table th { display: table-cell; background: #f3f3f5; color: #1d1d1f; }
+.mvp-single-body table.gr-specs-table td,
+.mvp-single-body table.gr-specs-table tr td:first-child { display: table-cell; margin: 0; padding: 10px 16px; font-size: 14px; font-weight: 400; color: #3a3a3c; border: 0; }
+body .mvp-single-body table.gr-specs-table tr td:nth-child(n)::before { content: none; }
+/* Scorecard small print and stars: darker than the generator's grey and gold, which read at 3.6:1 and 1.6:1 on white. */
+.mvp-single-body .gr-scorecard .gr-sc-out,
+.mvp-single-body .gr-scorecard .gr-sc-label { color: #5d5d65; }
+.mvp-single-body .gr-scorecard .gr-sc-stars { color: #a16207; }
 
 .mvp-single-tags {
   margin-top: 32px;
@@ -890,7 +907,7 @@ a.mvp-ad-slot-filled:hover {
   border-radius: 999px;
   text-decoration: none;
 }
-.mvp-tag:hover { background: var(--mvp-primary); color: #fff; opacity: 1; }
+.mvp-tag:hover { background: var(--mvp-primary); color: var(--mvp-on-primary, #fff); opacity: 1; }
 
 /* ─── Sidebar ────────────────────────────────────────────────────────────── */
 .mvp-single-sidebar {
@@ -1033,7 +1050,7 @@ a.mvp-ad-slot-filled:hover {
   font-weight: 500;
 }
 .mvp-pagination .page-numbers:hover,
-.mvp-pagination .current { background: var(--mvp-primary); color: #fff; border-color: var(--mvp-primary); opacity: 1; }
+.mvp-pagination .current { background: var(--mvp-primary); color: var(--mvp-on-primary, #fff); border-color: var(--mvp-primary); opacity: 1; }
 
 /* ─── About Us band (sits just above the footer) ─────────────────────────── */
 .mvp-about-band {
@@ -1137,7 +1154,7 @@ a.mvp-ad-slot-filled:hover {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--mvp-footer-faint, rgba(255,255,255,0.5));
+  color: var(--mvp-footer-faint, rgba(255,255,255,0.64));
   margin: 0 0 16px;
 }
 
@@ -1153,7 +1170,7 @@ a.mvp-ad-slot-filled:hover {
   color: var(--mvp-footer-fg, #fff); text-decoration: none;
 }
 .mvp-footer-brand-tagline {
-  color: var(--mvp-footer-faint, rgba(255,255,255,0.5));
+  color: var(--mvp-footer-faint, rgba(255,255,255,0.64));
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1181,7 +1198,7 @@ a.mvp-ad-slot-filled:hover {
   background: color-mix(in srgb, var(--mvp-footer-fg, #fff) 12%, transparent);
   color: var(--mvp-footer-fg, #fff);
 }
-.mvp-footer-social:hover { background: var(--mvp-primary); color: #fff; opacity: 1; }
+.mvp-footer-social:hover { background: var(--mvp-primary); color: var(--mvp-on-primary, #fff); opacity: 1; }
 
 /* Slim bottom bar — copyright left, FTC disclosure right, on one row. */
 .mvp-footer-bottom {
@@ -1195,12 +1212,12 @@ a.mvp-ad-slot-filled:hover {
 .mvp-footer-copyright {
   margin: 0;
   font-size: 12px;
-  color: var(--mvp-footer-faint, rgba(255,255,255,0.5));
+  color: var(--mvp-footer-faint, rgba(255,255,255,0.64));
 }
 .mvp-footer-disclosure {
   margin: 0;
   font-size: 12px;
-  color: var(--mvp-footer-faint, rgba(255,255,255,0.4));
+  color: var(--mvp-footer-faint, rgba(255,255,255,0.6));
   max-width: 62ch;
 }
 
@@ -1263,7 +1280,7 @@ a.mvp-ad-slot-filled:hover {
   gap: 8px;
   padding: 12px 22px;
   background: var(--mvp-primary);
-  color: #fff;
+  color: var(--mvp-on-primary, #fff);
   border-radius: 999px;
   text-decoration: none;
   font-weight: 600;
@@ -1323,7 +1340,7 @@ a.mvp-ad-slot-filled:hover {
 .gr-video-wrap { margin: 0 0 32px; width: 100%; }
 .gr-video-wrap .gr-video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 4px; background: #111; box-shadow: 0 4px 20px rgba(0,0,0,.15); }
 .gr-video-wrap .gr-video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
-.gr-video-label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #555; }
+.gr-video-label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mvp-text-muted); }
 .gr-video-label::before { content: '▶'; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: #FF0000; color: #fff; border-radius: 4px; font-size: 10px; }
 
 /* ── Newsletter homepage hero ─────────────────────────────────────────────
@@ -1465,7 +1482,7 @@ a.mvp-ad-slot-filled:hover {
     min-height: 48px;
     padding: 12px 16px;
     background: #ff9500;
-    color: #fff;
+    color: #1d1d1f;
     text-decoration: none;
     border-radius: 12px;
     font-size: 15px;
@@ -1594,7 +1611,7 @@ a.mvp-ad-slot-filled:hover {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #8e8e93;
+    color: #5d5d65;
   }
 }
 

@@ -134,15 +134,36 @@ try {
 }
 check('a theme version is compared by number, and an unread one stays unknown', themeAtLeast('1.4.47', '1.4.47') === true && themeAtLeast('1.4.46', '1.4.47') === false && themeAtLeast('1.4.100', '1.4.47') === true && themeAtLeast(null, '1.4.47') === null)
 
+// ── every word readable on every look (1.4.51) ──
+// The full measure is scripts/theme-audit (every text against what is really behind it, all 22
+// looks, home and post, computer and phone). These pin the fixes it led to.
+const MAIN = read(`${THEME}/assets/css/main.css`)
+check('a post table header cell sets its text colour with its background (Arcade showed dark on dark)', /\.mvp-single-body th \{ background: var\(--mvp-bg-soft\); color: var\(--mvp-text\);/.test(MAIN))
+check('the At a glance rows fill the box and keep two columns on phones, every cell with its own colours',
+  /\.mvp-single-body table\.gr-specs-table > tbody \{ display: table; width: 100%;/.test(MAIN)
+  && /\.mvp-single-body table\.gr-specs-table th \{ display: table-cell; background: #f3f3f5; color: #1d1d1f; \}/.test(MAIN)
+  && /body\[class\*="mvp-look-"\] \.mvp-single-body table\.gr-specs-table th \{ background: var\(--pk-th-bg, [^;]+\); color: var\(--pk-th-ink, var\(--pk-box-ink, #1a1a1a\)\);/.test(CSS)
+  && /body\[class\*="mvp-look-"\] \.mvp-single-body table\.gr-specs-table tr td:first-child \{ background: transparent; color: var\(--pk-box-ink, #1a1a1a\); \}/.test(CSS))
+check('dark looks draw their header cells light with dark words, like their boxes', /--pk-th-bg: #e4e7ec; --pk-th-ink: #1a1a1a;/.test(CSS) && /--pk-th-bg: #e2ddff; --pk-th-ink: #14112b;/.test(CSS))
+check('phone table cards on Night and Arcade carry light words', ['night', 'arcade'].every((id) => new RegExp(`body\\.mvp-look-${id} \\.mvp-single-body table tr td \\{ color: #[cd]`).test(CSS)))
+check('words on the brand colour are worked out for it, dark on light colours', /--mvp-on-primary:%s;--mvp-on-primary-lifted:%s;/.test(FN) && /mvp_affiliate_readable_fg\(\$primary\),\s*mvp_affiliate_readable_fg\(mvp_affiliate_mix_white\(\$primary, 0\.6\)\),/.test(FN)
+  && /return \$with_dark > \$with_light \? \$dark : \$light;/.test(FN) && /\.mvp-p-buy-btn \{[^}]*background: var\(--mvp-primary\); color: var\(--mvp-on-primary, #ffffff\);/.test(CSS)
+  && /body\.mvp-look-own-colors \{ --mvp-on-primary: #ffffff; \}/.test(CSS) && /body\.mvp-look-arcade\.mvp-look-own-colors \{ --mvp-on-primary: #14112b; \}/.test(CSS))
+check('the phone buy bar has dark words on its orange', /background: #ff9500;\s*color: #1d1d1f;/.test(MAIN))
+check('the title band colours every byline piece, the read time and date too', /\.mvp-p--hero \.mvp-p-hero \.mvp-byline-readtime,/.test(CSS) && /\.mvp-p--hero \.mvp-p-hero \.mvp-byline-date,/.test(CSS))
+check('overlay headlines sit on a shade behind the words as well as over the picture', /\.mvp-ls--overlay \.mvp-ls-text \{[^}]*background: linear-gradient\(180deg, rgba\(0, 0, 0, 0\) 0, rgba\(0, 0, 0, 0\.45\) 24px/.test(CSS))
+check('the muted grey reads on white and the soft grey', /--mvp-text-dim: {7}#6e6e76;/.test(MAIN) && !/#8a8a93/.test(MAIN))
+check('the video label follows the page text, not a fixed grey', /\.gr-video-label \{[^}]*color: var\(--mvp-text-muted\); \}/.test(MAIN))
+
 // ── the release that carries it ──
 const STYLE = read('wp-plugin/mvp-affiliate-theme/style.css')
-check('theme 1.4.50 everywhere it is named; each look\'s layout from the release that added it', /Version: 1\.4\.50/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.50' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49') && (['pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.50'))
+check('theme 1.4.51 everywhere it is named; each look\'s layout from the release that added it', /Version: 1\.4\.51/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.51' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49') && (['pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.50'))
 try {
   const zipStyle = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/style.css'], { encoding: 'utf8' })
   const zipCss = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/assets/css/looks.css'], { encoding: 'utf8' })
   const zipFn = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/functions.php'], { encoding: 'utf8' })
   const zipOf = (f: string) => execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', `mvp-affiliate-theme/${f}`], { encoding: 'utf8' })
-  check('the download members update from is this theme', /Version: 1\.4\.50/.test(zipStyle) && zipCss === CSS && zipFn === FN)
+  check('the download members update from is this theme', /Version: 1\.4\.51/.test(zipStyle) && zipCss === CSS && zipFn === FN && zipOf('assets/css/main.css') === MAIN)
   check('the download carries every layout file as it is here', NIGHT_FILES.every((f) => zipOf(f) === read(`${THEME}/${f}`)))
 } catch (e) {
   check('the theme zip can be read', false, e instanceof Error ? e.message : String(e))
@@ -174,4 +195,4 @@ check('a theme with its own layout says so, and says when the blog\'s theme is t
 check('no dashes in what the picker says', !DASH.test((PICK.match(/>[^<>{}]{3,}</g) || []).join(' ')))
 
 if (failures.length) { console.error(`blog looks: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('blog looks: twenty-two one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, sixteen masthead looks with their own homepage, posts in every look, released as theme 1.4.50')
+console.log('blog looks: twenty-two one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, sixteen masthead looks with their own homepage, posts in every look, every word readable on every look, released as theme 1.4.51')
