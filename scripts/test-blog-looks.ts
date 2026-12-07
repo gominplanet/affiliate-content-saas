@@ -21,11 +21,11 @@ const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 300)}` : ''}`) }
 const read = (p: string) => readFileSync(p, 'utf8')
 const DASH = /[–—]| - /
-const MASTHEAD_IDS = ['ledger', 'pop', 'guide', 'glow', 'luxe', 'trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const
+const MASTHEAD_IDS = ['ledger', 'pop', 'guide', 'glow', 'luxe', 'trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse', 'pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const
 
 // ── the list ──
-check('seventeen themes, Editorial first and the default', BLOG_LOOK_IDS.join(',') === 'editorial,magazine,clean,night,home,deals,ledger,pop,guide,glow,luxe,trail,playroom,notebook,board,workshop,pulse' && BLOG_LOOK_DEFAULT === 'editorial')
-check('a look with its own layout says what changes and the theme release that has it', BLOG_LOOKS.filter((l) => l.layout).map((l) => l.id).join(',') === 'night,ledger,pop,guide,glow,luxe,trail,playroom,notebook,board,workshop,pulse' && BLOG_LOOKS.every((l) => !l.layout || (/^\d+\.\d+\.\d+$/.test(l.layout.from) && l.layout.what.length > 20 && !DASH.test(l.layout.what))))
+check('twenty-two themes, Editorial first and the default', BLOG_LOOK_IDS.join(',') === 'editorial,magazine,clean,night,home,deals,ledger,pop,guide,glow,luxe,trail,playroom,notebook,board,workshop,pulse,pantry,greenhouse,arcade,paws,grid' && BLOG_LOOK_DEFAULT === 'editorial')
+check('a look with its own layout says what changes and the theme release that has it', BLOG_LOOKS.filter((l) => l.layout).map((l) => l.id).join(',') === 'night,ledger,pop,guide,glow,luxe,trail,playroom,notebook,board,workshop,pulse,pantry,greenhouse,arcade,paws,grid' && BLOG_LOOKS.every((l) => !l.layout || (/^\d+\.\d+\.\d+$/.test(l.layout.from) && l.layout.what.length > 20 && !DASH.test(l.layout.what))))
 check('each says who it suits, in words with no dashes', BLOG_LOOKS.every((l) => l.name && l.forWho.length > 8 && !DASH.test(l.forWho + l.name)))
 check('a saved or posted value is read as a known theme, else Editorial', asBlogLook('night') === 'night' && asBlogLook('Night') === 'editorial' && asBlogLook('x" onload="y') === 'editorial' && asBlogLook(undefined) === 'editorial')
 check('the theme’s own colors unless brand is chosen', asBlogLookColors('brand') === 'brand' && asBlogLookColors('theme') === 'theme' && asBlogLookColors(undefined) === 'theme' && asBlogLookColors('red') === 'theme')
@@ -63,7 +63,7 @@ check('no dashes in the theme’s comments meant for people', !/[–—]/.test(C
 const THEME = 'wp-plugin/mvp-affiliate-theme'
 const NIGHT_FILES = ['looks/night/front-page.php', 'looks/night/single.php', 'looks/night/header-bar.php', 'template-parts/sidebar-single.php', 'front-page.php', 'single.php', 'header.php',
   'inc/looks-layout.php', 'looks/shared/header-masthead.php', 'looks/shared/single.php',
-  ...['ledger', 'pop', 'guide', 'glow', 'luxe', 'trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'].map((id) => `looks/${id}/front-page.php`)]
+  ...MASTHEAD_IDS.map((id) => `looks/${id}/front-page.php`)]
 check('every layout file is there', NIGHT_FILES.every((f) => existsSync(`${THEME}/${f}`)))
 // ── the five masthead looks ──
 const LL = read(`${THEME}/inc/looks-layout.php`)
@@ -87,8 +87,16 @@ check('a masthead post shows Where to buy only for a known store, names it, says
   && /mvp-mobile-buy-bar/.test(PS) && /get_template_part\('template-parts\/sidebar-single'\)/.test(PS))
 check('a masthead post keeps the featured image off, like the usual post (the review video shows it)', !/the_post_thumbnail|get_the_post_thumbnail/.test(PS))
 check('no dashes in what the masthead looks say', !DASH.test([LL, MH, PS, ...FRONTS.map(([, s]) => s)].join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\/\*\*[\s\S]*?\*\//g, '').match(/(?:__|esc_html_e|esc_html__)\('[^']*'/g)?.join(' ') ?? ''))
+// ── posts take the look too (1.4.50) ──
+const VARIANTS = PS.slice(PS.indexOf('$mvp_post_variants = ['), PS.indexOf('];', PS.indexOf('$mvp_post_variants = [')))
+check('every masthead look picks how its post title sits: band, center or hero', MASTHEAD_IDS.every((id) => new RegExp(`'${id}' => '(band|center|hero)'`).test(VARIANTS)) && /<main class="mvp-main mvp-single mvp-p-single mvp-p--<\?php echo esc_attr\(\$mvp_post_variant\); \?>">/.test(PS))
+check('every look but Editorial frames the post boxes and styles quotes, lists and links its own way', /body\[class\*="mvp-look-"\] \.mvp-single-body \.gr-verdict-box,\s*body\[class\*="mvp-look-"\] \.mvp-single-body \.gr-scorecard,\s*body\[class\*="mvp-look-"\] \.mvp-single-body \.gr-cta-card \{/.test(CSS) && /\.mvp-single-body blockquote \{/.test(CSS) && /\.mvp-single-body ul li::marker/.test(CSS))
+check('each look with its own layout sets its own post headings', MASTHEAD_IDS.every((id) => CSS.includes(`body.mvp-look-${id} .mvp-single-body h2`)))
+check('the buy buttons inside posts keep the creator\'s own color and words: no look restyles them', !/\.gr-cta-btn[^{]*\{[^}]*(background|color)/.test(CSS.slice(CSS.indexOf('POSTS: every look restyles'))) && !/\.gr-price-strip-btn[^{]*\{[^}]*background/.test(CSS))
+check('a dark look keeps the post boxes light with dark text', /body\.mvp-look-night \{ --pk-box-bg: #f4f5f7; --pk-box-ink: #1a1a1a;/.test(CSS) && /--pk-box-bg: #f3f1ff; --pk-box-ink: #14112b;/.test(CSS) && /body\.mvp-look-arcade \.gr-cta-card,[\s\S]*?\{ color: #14112b; \}/.test(CSS))
+check('the first heading is a tinted card only for the looks that keep the usual post headings', /:is\(body\.mvp-look-magazine, body\.mvp-look-clean, body\.mvp-look-home, body\.mvp-look-deals, body\.mvp-look-night\) \.mvp-single-body > h2:first-of-type \{/.test(CSS) && MASTHEAD_IDS.every((id) => CSS.includes(`body.mvp-look-${id}, `) || CSS.includes(`body.mvp-look-${id})`)))
 const PICKSRC = read('components/customize/BlogLookPicker.tsx')
-check('each look with its own layout is drawn with that layout on its card', BLOG_LOOKS.filter((l) => l.layout).every((l) => l.preview.sketch && l.preview.sketch !== 'standard') && ['tiles', 'paper', 'pop', 'trio', 'tall', 'wide', 'fullbleed', 'bubbles', 'column', 'masonry', 'log', 'split'].every((s) => PICKSRC.includes(`sketch === '${s}'`)))
+check('each look with its own layout is drawn with that layout on its card', BLOG_LOOKS.filter((l) => l.layout).every((l) => l.preview.sketch && l.preview.sketch !== 'standard') && ['tiles', 'paper', 'pop', 'trio', 'tall', 'wide', 'fullbleed', 'bubbles', 'column', 'masonry', 'log', 'split', 'plates', 'arches', 'neon', 'stickers', 'index'].every((s) => PICKSRC.includes(`sketch === '${s}'`)))
 const NF = read(`${THEME}/looks/night/front-page.php`)
 const NS = read(`${THEME}/looks/night/single.php`)
 const NH = read(`${THEME}/looks/night/header-bar.php`)
@@ -128,13 +136,13 @@ check('a theme version is compared by number, and an unread one stays unknown', 
 
 // ── the release that carries it ──
 const STYLE = read('wp-plugin/mvp-affiliate-theme/style.css')
-check('theme 1.4.49 everywhere it is named; colors from 1.4.46, Night\'s layout from 1.4.47, five from 1.4.48, six from 1.4.49', /Version: 1\.4\.49/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.49' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49'))
+check('theme 1.4.50 everywhere it is named; each look\'s layout from the release that added it', /Version: 1\.4\.50/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.50' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49') && (['pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.50'))
 try {
   const zipStyle = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/style.css'], { encoding: 'utf8' })
   const zipCss = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/assets/css/looks.css'], { encoding: 'utf8' })
   const zipFn = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/functions.php'], { encoding: 'utf8' })
   const zipOf = (f: string) => execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', `mvp-affiliate-theme/${f}`], { encoding: 'utf8' })
-  check('the download members update from is this theme', /Version: 1\.4\.49/.test(zipStyle) && zipCss === CSS && zipFn === FN)
+  check('the download members update from is this theme', /Version: 1\.4\.50/.test(zipStyle) && zipCss === CSS && zipFn === FN)
   check('the download carries every layout file as it is here', NIGHT_FILES.every((f) => zipOf(f) === read(`${THEME}/${f}`)))
 } catch (e) {
   check('the theme zip can be read', false, e instanceof Error ? e.message : String(e))
@@ -166,4 +174,4 @@ check('a theme with its own layout says so, and says when the blog\'s theme is t
 check('no dashes in what the picker says', !DASH.test((PICK.match(/>[^<>{}]{3,}</g) || []).join(' ')))
 
 if (failures.length) { console.error(`blog looks: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('blog looks: seventeen one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, eleven masthead looks with their own homepage, released as theme 1.4.49')
+console.log('blog looks: twenty-two one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, sixteen masthead looks with their own homepage, posts in every look, released as theme 1.4.50')

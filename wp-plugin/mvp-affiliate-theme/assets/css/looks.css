@@ -8,14 +8,21 @@
    visible: nothing here hides them (scripts/test-blog-looks.ts checks). */
 
 /* ── Every look ───────────────────────────────────────────────────────────── */
-body[class*="mvp-look-"] .mvp-single-body > h2:first-of-type {
+/* The post's first heading as a tinted card, in the look's color, for the
+   looks that keep the usual post headings. */
+:is(body.mvp-look-magazine, body.mvp-look-clean, body.mvp-look-home, body.mvp-look-deals, body.mvp-look-night) .mvp-single-body > h2:first-of-type {
   background: color-mix(in srgb, var(--mvp-primary) 9%, transparent);
   border-left-color: var(--mvp-primary);
 }
-body[class*="mvp-look-"] .mvp-single-body > h2:first-of-type + p {
+:is(body.mvp-look-magazine, body.mvp-look-clean, body.mvp-look-home, body.mvp-look-deals, body.mvp-look-night) .mvp-single-body > h2:first-of-type + p {
   background: none;
   color: var(--mvp-text);
 }
+/* Looks with their own post headings (1.4.50): the first heading is a
+   heading like the rest, in the look's style (kept low in weight, so each
+   look's own heading rule wins). */
+:where(body.mvp-look-ledger, body.mvp-look-pop, body.mvp-look-guide, body.mvp-look-glow, body.mvp-look-luxe, body.mvp-look-trail, body.mvp-look-playroom, body.mvp-look-notebook, body.mvp-look-board, body.mvp-look-workshop, body.mvp-look-pulse, body.mvp-look-pantry, body.mvp-look-greenhouse, body.mvp-look-arcade, body.mvp-look-paws, body.mvp-look-grid) .mvp-single-body > h2:first-of-type { padding: 0; background: none; border-left: 0; border-radius: 0; }
+:where(body.mvp-look-ledger, body.mvp-look-pop, body.mvp-look-guide, body.mvp-look-glow, body.mvp-look-luxe, body.mvp-look-trail, body.mvp-look-playroom, body.mvp-look-notebook, body.mvp-look-board, body.mvp-look-workshop, body.mvp-look-pulse, body.mvp-look-pantry, body.mvp-look-greenhouse, body.mvp-look-arcade, body.mvp-look-paws, body.mvp-look-grid) .mvp-single-body > h2:first-of-type + p { padding: 0; background: none; font-size: inherit; color: inherit; }
 
 /* ════ MAGAZINE: masthead, condensed headlines, black rules ═══════════════ */
 body.mvp-look-magazine {
@@ -909,14 +916,14 @@ body.mvp-look-playroom .mvp-play-hero .mvp-ls-title { font-size: clamp(30px, 3.4
 .mvp-play-three .mvp-ls-link { padding: 12px 12px 16px; border-radius: 22px; background: #ffe0e8; }
 .mvp-play-picks .mvp-ls:nth-child(4n+2) .mvp-ls-link,
 .mvp-play-three .mvp-ls:nth-child(3n+2) .mvp-ls-link,
-.mvp-ct-list .mvp-ct:nth-child(5n+2) { background: #dcefff; }
+body.mvp-look-playroom .mvp-ct-list .mvp-ct:nth-child(5n+2) { background: #dcefff; }
 .mvp-play-picks .mvp-ls:nth-child(4n+3) .mvp-ls-link,
 .mvp-play-three .mvp-ls:nth-child(3n) .mvp-ls-link,
-.mvp-ct-list .mvp-ct:nth-child(5n+3) { background: #fff1b8; }
+body.mvp-look-playroom .mvp-ct-list .mvp-ct:nth-child(5n+3) { background: #fff1b8; }
 .mvp-play-picks .mvp-ls:nth-child(4n) .mvp-ls-link,
-.mvp-ct-list .mvp-ct:nth-child(5n+4) { background: #dff5d6; }
-.mvp-ct-list .mvp-ct:nth-child(5n+1) { background: #ffe0e8; }
-.mvp-ct-list .mvp-ct:nth-child(5n) { background: #ece2ff; }
+body.mvp-look-playroom .mvp-ct-list .mvp-ct:nth-child(5n+4) { background: #dff5d6; }
+body.mvp-look-playroom .mvp-ct-list .mvp-ct:nth-child(5n+1) { background: #ffe0e8; }
+body.mvp-look-playroom .mvp-ct-list .mvp-ct:nth-child(5n) { background: #ece2ff; }
 .mvp-play-picks .mvp-ls-text,
 .mvp-play-three .mvp-ls-text { padding: 0 4px; }
 body.mvp-look-playroom .mvp-lh { padding-top: 0; border-top: 0; }
@@ -1158,3 +1165,406 @@ body.mvp-look-pulse .mvp-lh-title { padding-left: 12px; border-left: 8px solid v
   .mvp-pulse-three { grid-template-columns: minmax(0, 1fr); }
   body.mvp-look-pulse .mvp-m-brand .mvp-header-title { font-size: 28px; }
 }
+
+/* ════ POSTS: every look restyles the inside of a post (1.4.50) ═══════════════
+   Seb, 2026-12-07: "not just the main page ... the theme gets supplied and
+   changes a little bit of what the blog posts look like". The boxes MVP writes
+   into every post (Quick verdict, scorecard, product card, specs, tags) take
+   the look's frame and colors; headings, quotes, lists and links take its
+   type. Buy buttons keep the creator's own button color and their words that
+   name the store; nothing here hides anything. */
+body[class*="mvp-look-"] .mvp-single-body .gr-verdict-box,
+body[class*="mvp-look-"] .mvp-single-body .gr-scorecard,
+body[class*="mvp-look-"] .mvp-single-body .gr-cta-card {
+  background: var(--pk-box-bg, var(--mvp-bg-soft));
+  border: var(--pk-box-border, 2px solid var(--mvp-text));
+  border-radius: var(--pk-radius, var(--mvp-radius));
+  box-shadow: var(--pk-box-shadow, none);
+}
+body[class*="mvp-look-"] .mvp-single-body .gr-verdict-box h3,
+body[class*="mvp-look-"] .mvp-single-body .gr-cta-card .gr-cta-eyebrow { font-family: var(--mvp-font-sans); color: var(--pk-box-ink, var(--mvp-text)); border-bottom-color: var(--pk-accent, var(--mvp-primary)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-verdict-text,
+body[class*="mvp-look-"] .mvp-single-body .gr-cta-card .gr-cta-product-name,
+body[class*="mvp-look-"] .mvp-single-body .gr-scorecard .gr-sc-num { font-family: var(--mvp-font-serif); color: var(--pk-box-ink, var(--mvp-text)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-cta-card .gr-cta-thumb-wrap { border-color: var(--pk-box-ink, var(--mvp-text)); border-radius: var(--pk-radius, var(--mvp-radius)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-scorecard .gr-sc-sub-bar > span { background: var(--pk-accent, var(--mvp-primary)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-scorecard .gr-sc-stars { color: var(--pk-accent, var(--mvp-primary)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-specs { border-radius: var(--pk-radius, var(--mvp-radius)); }
+body[class*="mvp-look-"] .mvp-single-body .gr-specs th { background: var(--pk-th-bg, var(--mvp-bg-soft)); color: var(--pk-th-ink, var(--mvp-text-dim)); font-family: var(--mvp-font-sans); }
+/* Specs rows in the look's own text color, so a dark look never shows dark text on its dark page. */
+body[class*="mvp-look-"] .mvp-single-body .gr-specs td { color: var(--mvp-text); }
+body[class*="mvp-look-"] .mvp-single-body .gr-tags span { background: var(--pk-tag-bg, var(--mvp-bg-soft)); color: var(--pk-tag-ink, var(--mvp-text-muted)); border-radius: var(--pk-tag-radius, 999px); }
+body[class*="mvp-look-"] .mvp-single-body blockquote { margin: 28px 0; padding: 4px 0 4px 22px; border-left: 4px solid var(--pk-accent, var(--mvp-primary)); background: none; font-family: var(--mvp-font-serif); font-size: 1.2em; line-height: 1.45; color: var(--mvp-text); }
+body[class*="mvp-look-"] .mvp-single-body ul li::marker { color: var(--pk-accent, var(--mvp-primary)); }
+body[class*="mvp-look-"] .mvp-single-body p a:not([class]) { text-decoration-color: var(--pk-accent, var(--mvp-primary)); text-decoration-thickness: 2px; }
+
+/* Title areas: band (the default), centered, or a colored band across the page. */
+.mvp-p--center .mvp-p-hero-inner { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 24px; text-align: center; }
+.mvp-p--center .mvp-p-hero-text { max-width: 880px; }
+.mvp-p--center .mvp-p-hero .mvp-byline { justify-content: center; }
+.mvp-p--center .mvp-p-buy { width: min(100%, 520px); text-align: left; }
+.mvp-p--hero .mvp-p-hero { background: var(--pk-hero-bg, var(--mvp-text)); border-bottom: 0; }
+.mvp-p--hero .mvp-p-hero .mvp-single-title,
+.mvp-p--hero .mvp-p-hero .mvp-single-dek,
+.mvp-p--hero .mvp-p-hero .mvp-byline,
+.mvp-p--hero .mvp-p-hero .mvp-byline-author,
+.mvp-p--hero .mvp-p-hero .mvp-category-badge { color: var(--pk-hero-ink, #ffffff); }
+.mvp-p--hero .mvp-p-hero .mvp-single-dek { opacity: 0.85; }
+.mvp-p--hero .mvp-p-buy { background: #ffffff; border-color: transparent; }
+.mvp-p--hero .mvp-p-buy-label,
+.mvp-p--hero .mvp-p-buy-note { color: #555555; }
+
+/* A big first letter, for the looks that set one. */
+body.mvp-look-ledger .mvp-single-body > p:first-of-type::first-letter,
+body.mvp-look-pop .mvp-single-body > p:first-of-type::first-letter,
+body.mvp-look-luxe .mvp-single-body > p:first-of-type::first-letter,
+body.mvp-look-trail .mvp-single-body > p:first-of-type::first-letter,
+body.mvp-look-notebook .mvp-single-body > p:first-of-type::first-letter { float: left; margin: 6px 10px 0 0; font-family: var(--mvp-font-serif); font-size: 4.1em; line-height: 0.82; color: var(--pk-accent, var(--mvp-primary)); }
+
+/* Each look's own post details. */
+body.mvp-look-ledger { --pk-box-bg: #ffffff; --pk-box-border: 1px solid #111111; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-ledger .mvp-single-body h2 { padding-top: 14px; border-top: 1px solid #111111; font-size: 30px; font-weight: 500; }
+body.mvp-look-pop { --pk-box-bg: #ffffff; --pk-box-border: 3px solid #111111; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-pop .mvp-single-body h2 { display: inline-block; padding-bottom: 2px; border-bottom: 6px solid var(--mvp-primary); font-size: 40px; text-transform: uppercase; letter-spacing: 0.01em; }
+body.mvp-look-pop .mvp-single-body blockquote { border-left-width: 10px; font-family: Anton, Impact, sans-serif; font-size: 1.7em; line-height: 1.1; }
+body.mvp-look-guide { --pk-box-bg: #eef5f5; --pk-box-border: 0; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-guide .mvp-single-body .gr-verdict-box,
+body.mvp-look-guide .mvp-single-body .gr-scorecard,
+body.mvp-look-guide .mvp-single-body .gr-cta-card { border-top: 4px solid var(--mvp-primary); }
+body.mvp-look-guide .mvp-single-body h2 { padding-left: 14px; border-left: 6px solid var(--mvp-primary); font-size: 34px; font-weight: 700; line-height: 1.05; }
+body.mvp-look-glow { --pk-box-bg: #fbf1f5; --pk-box-border: 0; --pk-radius: 0px; }
+body.mvp-look-glow .mvp-single-body h2 { font-size: 36px; }
+body.mvp-look-glow .mvp-single-body h2::before { content: ""; display: block; width: 44px; height: 3px; margin-bottom: 12px; background: var(--mvp-primary); }
+body.mvp-look-glow .mvp-single-body blockquote { border-left: 0; padding: 0; font-style: italic; font-size: 1.5em; color: var(--mvp-primary); }
+body.mvp-look-luxe { --pk-box-bg: #f5f2ec; --pk-box-border: 1px solid #e3ddd2; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-luxe .mvp-single-body h2 { text-align: center; font-size: 28px; text-transform: uppercase; letter-spacing: 0.12em; }
+body.mvp-look-luxe .mvp-single-body h2::after { content: ""; display: block; width: 48px; height: 1px; margin: 14px auto 0; background: var(--mvp-primary); }
+body.mvp-look-luxe .mvp-single-body blockquote { border-left: 0; padding: 0; text-align: center; font-style: italic; font-size: 1.5em; }
+body.mvp-look-trail { --pk-box-bg: #e6e4da; --pk-box-border: 2px solid #1c2a22; --pk-radius: 4px; --pk-hero-bg: #1c2a22; --pk-hero-ink: #f2f1ec; }
+body.mvp-look-trail .mvp-single-body h2 { display: inline-block; padding-bottom: 4px; border-bottom: 4px solid var(--mvp-primary); font-size: 32px; }
+body.mvp-look-playroom { --pk-box-bg: #ffffff; --pk-box-border: 3px solid #2b2340; --pk-radius: 22px; --pk-box-shadow: 6px 6px 0 #ffd3c4; --pk-tag-bg: #ffe3d6; }
+body.mvp-look-playroom .mvp-single-body h2 { display: inline-block; padding: 6px 18px; border-radius: 999px; background: #ffe3d6; font-size: 28px; }
+body.mvp-look-playroom .mvp-single-body blockquote { padding: 18px 22px; border-left: 0; border-radius: 22px; background: #dcefff; }
+body.mvp-look-notebook { --pk-box-bg: transparent; --pk-box-border: 1px solid #e4e2dc; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-notebook .mvp-single-body h2 { font-size: 28px; }
+body.mvp-look-notebook .mvp-single-body h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 12px 0.2em 0; background: var(--mvp-primary); vertical-align: middle; }
+body.mvp-look-board { --pk-box-bg: #ffffff; --pk-box-border: 0; --pk-radius: 16px; --pk-box-shadow: 0 1px 0 #e0dcd5; --pk-tag-bg: #ffffff; }
+body.mvp-look-board .mvp-single-body h2 { display: inline-block; padding: 6px 16px; border-radius: 999px; background: #ffffff; font-size: 28px; }
+body.mvp-look-workshop { --pk-box-bg: #ffffff; --pk-box-border: 2px solid #161616; --pk-radius: 2px; --pk-tag-radius: 0px; --pk-hero-bg: #1b1b1b; --pk-hero-ink: #f1f1ef; }
+body.mvp-look-workshop .mvp-p-hero::after { content: ""; display: block; height: 6px; background: repeating-linear-gradient(-45deg, #f2b705 0 12px, #1b1b1b 12px 24px); }
+body.mvp-look-workshop .mvp-single-body h2 { display: inline; padding: 2px 8px; background: #f2b705; color: #161616; font-size: 26px; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.6; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+body.mvp-look-workshop .mvp-single-body h2 + * { margin-top: 18px; }
+body.mvp-look-workshop .mvp-single-body .gr-tags span { font-family: "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; }
+body.mvp-look-pulse { --pk-box-bg: #ffffff; --pk-box-border: 2px solid #0f0f0f; --pk-radius: 6px; --pk-hero-bg: #0f0f0f; --pk-hero-ink: #ffffff; }
+body.mvp-look-pulse .mvp-single-body h2 { padding-left: 12px; border-left: 8px solid var(--mvp-primary); font-size: 32px; text-transform: uppercase; }
+body.mvp-look-pulse .mvp-single-body .gr-verdict-box,
+body.mvp-look-pulse .mvp-single-body .gr-cta-card { border-top: 6px solid var(--mvp-primary); }
+body.mvp-look-night { --pk-box-bg: #f4f5f7; --pk-box-ink: #1a1a1a; --pk-box-border: 1px solid #2a2e36; --pk-radius: 12px; --pk-th-bg: #1c1f25; --pk-th-ink: #a3a9b3; --pk-tag-bg: #1c1f25; --pk-tag-ink: #b3b9c2; }
+body.mvp-look-night .mvp-single-body h2::after { content: ""; display: block; width: 40px; height: 3px; margin-top: 10px; border-radius: 3px; background: var(--mvp-primary); }
+body.mvp-look-magazine { --pk-box-bg: #ffffff; --pk-box-border: 2px solid #111111; --pk-radius: 0px; --pk-tag-radius: 0px; }
+body.mvp-look-clean { --pk-box-bg: #ffffff; --pk-box-border: 1px solid #e6e6e6; --pk-radius: 0px; }
+body.mvp-look-home { --pk-box-bg: #ffffff; --pk-box-border: 1px solid #e6ddd2; --pk-radius: 16px; }
+body.mvp-look-deals { --pk-box-bg: #fff7d1; --pk-box-border: 2px solid #111111; --pk-radius: 10px; --pk-box-shadow: 4px 4px 0 #111111; }
+/* Display faces stay on headings: the boxes' own lines read in the body face. */
+body.mvp-look-pop .mvp-single-body .gr-verdict-text,
+body.mvp-look-pop .mvp-single-body .gr-cta-card .gr-cta-product-name { font-family: var(--mvp-font-sans); font-weight: 700; }
+
+/* ════ FIVE MORE: Pantry, Greenhouse, Arcade, Paws, Grid (1.4.50) ═══════════ */
+
+/* ── PANTRY: food and kitchen. A friendly serif, a checked strip over the
+   lead's recipe card, round pictures like plates. ─────────────────────────── */
+body.mvp-look-pantry {
+  --mvp-font-serif: "Young Serif", Georgia, "Times New Roman", serif;
+  --mvp-font-sans: Mulish, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #2a1d17;
+  --mvp-text-muted: #4f3f36;
+  --mvp-text-dim: #6e5c52;
+  --mvp-bg: #fbf6ee;
+  --mvp-bg-soft: #f3eadb;
+  --mvp-border: #e6d8c3;
+  --mvp-border-strong: #2a1d17;
+  --mvp-radius: 14px;
+  --mvp-radius-sm: 8px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #fbf6ee;
+  --mvp-header-fg: #2a1d17;
+  --mvp-header-muted: #6e5c52;
+  --mvp-header-border: #e6d8c3;
+  --mvp-footer-bg: #2a1d17;
+  --mvp-footer-fg: #fbf6ee;
+  --pk-box-bg: #fffaf3; --pk-box-border: 2px dashed #c0331d; --pk-radius: 14px;
+}
+body.mvp-look-pantry.mvp-look-own-colors { --mvp-primary: #b8301b; --mvp-secondary: #2a1d17; }
+body.mvp-look-pantry h1, body.mvp-look-pantry h2, body.mvp-look-pantry h3, body.mvp-look-pantry h4 { font-weight: 400; letter-spacing: -0.005em; }
+body.mvp-look-pantry .mvp-m-brand .mvp-header-title { font-size: 40px; font-weight: 400; }
+body.mvp-look-pantry .mvp-m-header::after,
+.mvp-pantry-hero::before { content: ""; display: block; height: 10px; background: repeating-conic-gradient(#c0331d 0 25%, #fbf6ee 0 50%) 0 0 / 20px 20px; }
+body.mvp-look-pantry .mvp-m-header { border-bottom: 0; }
+body.mvp-look-pantry .mvp-m-nav-list a { font-weight: 700; }
+body.mvp-look-pantry .mvp-ls-kicker { color: var(--mvp-primary); }
+.mvp-pantry-hero { overflow: hidden; border: 2px solid #2a1d17; border-radius: 18px; background: #fffaf3; }
+.mvp-pantry-hero > .mvp-ls { padding: 24px; }
+.mvp-pantry-hero .mvp-ls-img { border-radius: 12px; }
+body.mvp-look-pantry .mvp-pantry-hero .mvp-ls-title { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.08; }
+.mvp-pantry-plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; text-align: center; }
+.mvp-lk-top .mvp-pantry-plates { margin-top: 36px; }
+.mvp-pantry-plates .mvp-ls-img { width: 78%; margin: 0 auto; aspect-ratio: 1 / 1; border-radius: 50%; border: 6px solid #ffffff; box-shadow: 0 0 0 2px #e6d8c3; }
+.mvp-pantry-plates .mvp-ls-text { align-items: center; }
+body.mvp-look-pantry .mvp-pantry-plates .mvp-ls-title { font-size: 21px; }
+.mvp-pantry-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 40px; }
+.mvp-pantry-list .mvp-ls-img { border-radius: 50%; }
+body.mvp-look-pantry .mvp-lh { border-top: 2px dashed #c0331d; }
+body.mvp-look-pantry .mvp-lh-title { font-size: 30px; }
+body.mvp-look-pantry .mvp-single-body h2 { font-size: 32px; }
+body.mvp-look-pantry .mvp-single-body h2::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: var(--mvp-primary); vertical-align: 0.05em; }
+@media (max-width: 1000px) { .mvp-pantry-plates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .mvp-pantry-list { grid-template-columns: minmax(0, 1fr); }
+  .mvp-pantry-hero > .mvp-ls { padding: 14px; }
+  body.mvp-look-pantry .mvp-m-brand .mvp-header-title { font-size: 28px; }
+}
+
+/* ── GREENHOUSE: garden and outdoor living. Pictures with arched tops on a
+   pale green ground, moss accents. ──────────────────────────────────────── */
+body.mvp-look-greenhouse {
+  --mvp-font-serif: Lora, Georgia, "Times New Roman", serif;
+  --mvp-font-sans: Jost, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #1f2a1f;
+  --mvp-text-muted: #435043;
+  --mvp-text-dim: #5f6b5f;
+  --mvp-bg: #f4f6ef;
+  --mvp-bg-soft: #e7ecdd;
+  --mvp-border: #d6decb;
+  --mvp-border-strong: #1f2a1f;
+  --mvp-radius: 18px;
+  --mvp-radius-sm: 10px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #f4f6ef;
+  --mvp-header-fg: #1f2a1f;
+  --mvp-header-muted: #5f6b5f;
+  --mvp-header-border: #d6decb;
+  --mvp-footer-bg: #1f2a1f;
+  --mvp-footer-fg: #f4f6ef;
+  --pk-box-bg: #e7ecdd; --pk-box-border: 0; --pk-radius: 24px;
+}
+body.mvp-look-greenhouse.mvp-look-own-colors { --mvp-primary: #3d6a37; --mvp-secondary: #1f2a1f; }
+body.mvp-look-greenhouse h1, body.mvp-look-greenhouse h2, body.mvp-look-greenhouse h3, body.mvp-look-greenhouse h4 { font-weight: 600; letter-spacing: -0.01em; }
+body.mvp-look-greenhouse .mvp-m-brand .mvp-header-title { font-size: 38px; font-style: italic; font-weight: 600; }
+body.mvp-look-greenhouse .mvp-m-nav-list a { font-size: 15px; font-weight: 500; letter-spacing: 0.04em; }
+body.mvp-look-greenhouse .mvp-ls-kicker { color: var(--mvp-primary); letter-spacing: 0.12em; }
+.mvp-gh-front .mvp-ls-img { border-radius: 999px 999px 14px 14px; }
+.mvp-gh-front .mvp-ls--row .mvp-ls-img { aspect-ratio: 4 / 5; border-radius: 999px 999px 10px 10px; }
+.mvp-gh-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+.mvp-gh-lead .mvp-ls-img { aspect-ratio: 4 / 4.4; }
+body.mvp-look-greenhouse .mvp-gh-lead .mvp-ls-title { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.08; }
+.mvp-gh-picks { display: flex; flex-direction: column; gap: 22px; padding-top: 8px; }
+.mvp-gh-picks .mvp-ls + .mvp-ls { padding-top: 22px; border-top: 1px solid var(--mvp-border); }
+body.mvp-look-greenhouse .mvp-gh-picks .mvp-ls-title { font-size: 22px; }
+body.mvp-look-greenhouse .mvp-ct { padding: 10px 18px; border-radius: 999px; background: #e7ecdd; }
+body.mvp-look-greenhouse .mvp-ct-name { font-size: 16px; }
+.mvp-gh-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.mvp-gh-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+body.mvp-look-greenhouse .mvp-lh { border-top: 1px solid var(--mvp-primary); }
+body.mvp-look-greenhouse .mvp-lh-title { font-size: 30px; font-style: italic; }
+body.mvp-look-greenhouse .mvp-single-body h2 { display: inline-block; padding-bottom: 6px; border-bottom: 2px solid var(--mvp-primary); font-size: 32px; font-style: italic; }
+body.mvp-look-greenhouse .mvp-single-body blockquote { padding: 20px 24px; border-left: 0; border-radius: 24px; background: #e7ecdd; font-style: italic; }
+@media (max-width: 1000px) { .mvp-gh-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) { .mvp-gh-top, .mvp-gh-three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { body.mvp-look-greenhouse .mvp-m-brand .mvp-header-title { font-size: 28px; } }
+
+/* ── ARCADE: gaming and PC gear on a dark page. Squared heavy headings, a lit
+   frame round the lead, tiles that glow on hover. ─────────────────────────── */
+body.mvp-look-arcade {
+  color-scheme: dark;
+  --mvp-font-serif: "Russo One", "Arial Black", Arial, sans-serif;
+  --mvp-font-sans: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #ecebff;
+  --mvp-text-muted: #b9b6dc;
+  --mvp-text-dim: #9693bd;
+  --mvp-bg: #0d0b1a;
+  --mvp-bg-soft: #171430;
+  --mvp-border: #2a2650;
+  --mvp-border-strong: #4a4480;
+  --mvp-radius: 10px;
+  --mvp-radius-sm: 6px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: 0 0 24px rgba(108, 92, 255, 0.35);
+  --mvp-header-bg: rgba(13, 11, 26, 0.97);
+  --mvp-header-fg: #ecebff;
+  --mvp-header-muted: #9693bd;
+  --mvp-header-border: #2a2650;
+  --mvp-footer-bg: #08070f;
+  --mvp-footer-fg: #ecebff;
+  --pk-box-bg: #f3f1ff; --pk-box-ink: #14112b; --pk-box-border: 2px solid #6c5cff; --pk-radius: 10px; --pk-box-shadow: 0 0 0 4px rgba(108, 92, 255, 0.25);
+  --pk-th-bg: #171430; --pk-th-ink: #b9b6dc; --pk-tag-bg: #171430; --pk-tag-ink: #b9b6dc;
+}
+body.mvp-look-arcade.mvp-look-own-colors { --mvp-primary: #ff4fae; --mvp-secondary: #6c5cff; }
+/* The creator's own color, lifted so it reads on a dark page. */
+body.mvp-look-arcade:not(.mvp-look-own-colors) { --mvp-primary: color-mix(in srgb, var(--mvp-brand-primary, #0071e3) 60%, #ffffff); }
+body.mvp-look-arcade h1, body.mvp-look-arcade h2, body.mvp-look-arcade h3, body.mvp-look-arcade h4 { font-weight: 400; letter-spacing: 0.01em; }
+body.mvp-look-arcade .mvp-utilitybar { background: #08070f; border-bottom-color: #2a2650; }
+body.mvp-look-arcade .mvp-header-search,
+body.mvp-look-arcade .mvp-searchform { background: #171430; }
+body.mvp-look-arcade .mvp-searchform input[type="search"] { color: #ecebff; }
+body.mvp-look-arcade .mvp-header-search-toggle { color: #ecebff; }
+body.mvp-look-arcade .mvp-m-search { background: #171430; border-color: #4a4480; color: #9693bd; }
+body.mvp-look-arcade .mvp-card,
+body.mvp-look-arcade .mvp-category-card,
+body.mvp-look-arcade .mvp-ad-slot,
+body.mvp-look-arcade .mvp-ad-slot-empty,
+body.mvp-look-arcade .mvp-toc,
+body.mvp-look-arcade .mvp-ourpick,
+body.mvp-look-arcade .mvp-about-band { background: #171430; }
+body.mvp-look-arcade .mvp-button { color: #0d0b1a; }
+body.mvp-look-arcade .mvp-newsletter-input,
+body.mvp-look-arcade .mvp-comments .comment-form input,
+body.mvp-look-arcade .mvp-comments .comment-form textarea { background: #171430; color: #ecebff; border-color: #4a4480; }
+body.mvp-look-arcade .mvp-mobile-buy-bar { background: rgba(13, 11, 26, 0.97); border-top-color: #2a2650; }
+/* Boxes inside a post that bring their own light background keep dark text. */
+body.mvp-look-arcade .gr-cta-card,
+body.mvp-look-arcade .gr-verdict-box,
+body.mvp-look-arcade .gr-scorecard,
+body.mvp-look-arcade .mvp-single-body [style*="background:#f"],
+body.mvp-look-arcade .mvp-single-body [style*="background: #f"],
+body.mvp-look-arcade .mvp-single-body [style*="background-color:#f"],
+body.mvp-look-arcade .mvp-single-body [style*="background-color: #f"],
+body.mvp-look-arcade .mvp-single-body [style*="background:white"],
+body.mvp-look-arcade .mvp-single-body [style*="background: white"] { color: #14112b; }
+@media (max-width: 768px) { body.mvp-look-arcade .mvp-single-body table tr { background: #171430; } }
+body.mvp-look-arcade .mvp-m-brand .mvp-header-title { font-size: 36px; text-transform: uppercase; letter-spacing: 0.04em; }
+body.mvp-look-arcade .mvp-m-nav-list a { font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px; color: #ecebff; }
+body.mvp-look-arcade .mvp-m-nav-list a:hover,
+body.mvp-look-arcade .mvp-m-nav-list .current-menu-item > a { background: rgba(108, 92, 255, 0.18); color: #ffffff; }
+body.mvp-look-arcade .mvp-ls-kicker { color: var(--mvp-primary); letter-spacing: 0.12em; }
+body.mvp-look-arcade .mvp-ls-img { border-radius: 10px; }
+.mvp-arc-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.mvp-arc-hero .mvp-ls-link { border-radius: 14px; box-shadow: 0 0 0 2px #6c5cff, 0 0 32px rgba(108, 92, 255, 0.45); }
+.mvp-arc-hero .mvp-ls--overlay .mvp-ls-img { aspect-ratio: 16 / 10; }
+body.mvp-look-arcade .mvp-arc-hero .mvp-ls-title { font-size: clamp(28px, 3vw, 42px); line-height: 1.08; }
+.mvp-arc-side { display: flex; flex-direction: column; gap: 16px; padding: 18px; border: 1px solid #2a2650; border-radius: 14px; background: #171430; }
+.mvp-arc-side-title { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--mvp-primary); }
+.mvp-arc-side .mvp-ls--row .mvp-ls-link { grid-template-columns: 84px minmax(0, 1fr); }
+body.mvp-look-arcade .mvp-arc-side .mvp-ls-title { font-family: var(--mvp-font-sans); font-size: 16px; font-weight: 700; }
+.mvp-arc-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.mvp-lk-top .mvp-arc-tiles { margin-top: 28px; }
+.mvp-arc-tiles .mvp-ls-link { padding: 10px 10px 14px; border: 1px solid #2a2650; border-radius: 14px; background: #171430; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.mvp-arc-tiles .mvp-ls-link:hover { border-color: #6c5cff; box-shadow: 0 0 24px rgba(108, 92, 255, 0.4); }
+body.mvp-look-arcade .mvp-arc-tiles .mvp-ls-title { font-size: 18px; line-height: 1.2; }
+.mvp-arc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 36px; }
+body.mvp-look-arcade .mvp-lh { border-top: 2px solid #6c5cff; }
+body.mvp-look-arcade .mvp-lh-title { font-size: 26px; text-transform: uppercase; letter-spacing: 0.04em; }
+body.mvp-look-arcade .mvp-single-body h2 { padding-left: 14px; border-left: 4px solid var(--mvp-primary); font-size: 28px; text-transform: uppercase; }
+body.mvp-look-arcade { --pk-hero-bg: #171430; --pk-hero-ink: #ecebff; }
+body.mvp-look-arcade .mvp-p--hero .mvp-p-hero { border-bottom: 2px solid #6c5cff; }
+@media (max-width: 1000px) { .mvp-arc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) { .mvp-arc-top, .mvp-arc-list { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { body.mvp-look-arcade .mvp-m-brand .mvp-header-title { font-size: 26px; } }
+
+/* ── PAWS: pets. A chunky rounded grotesque, a sticker card with a thick
+   outline for the lead, snapshots that sit a little tilted. ─────────────── */
+body.mvp-look-paws {
+  --mvp-font-serif: "Bricolage Grotesque", "Arial Rounded MT Bold", Arial, sans-serif;
+  --mvp-font-sans: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #2c2418;
+  --mvp-text-muted: #4f4536;
+  --mvp-text-dim: #6c6150;
+  --mvp-bg: #fdf7ec;
+  --mvp-bg-soft: #f6ead3;
+  --mvp-border: #eadbc0;
+  --mvp-border-strong: #2c2418;
+  --mvp-radius: 18px;
+  --mvp-radius-sm: 10px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #fdf7ec;
+  --mvp-header-fg: #2c2418;
+  --mvp-header-muted: #6c6150;
+  --mvp-header-border: #2c2418;
+  --mvp-footer-bg: #2c2418;
+  --mvp-footer-fg: #fdf7ec;
+  --pk-box-bg: #ffffff; --pk-box-border: 3px solid #2c2418; --pk-radius: 18px; --pk-box-shadow: 6px 6px 0 #2c2418;
+}
+body.mvp-look-paws.mvp-look-own-colors { --mvp-primary: #b45309; --mvp-secondary: #2c2418; }
+body.mvp-look-paws h1, body.mvp-look-paws h2, body.mvp-look-paws h3, body.mvp-look-paws h4 { font-weight: 800; letter-spacing: -0.02em; }
+body.mvp-look-paws .mvp-m-header { border-bottom-width: 3px; }
+body.mvp-look-paws .mvp-m-brand .mvp-header-title { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
+body.mvp-look-paws .mvp-m-search { border: 2px solid #2c2418; border-radius: 999px; }
+body.mvp-look-paws .mvp-m-nav-list a { font-weight: 700; border-radius: 999px; }
+body.mvp-look-paws .mvp-m-nav-list a:hover,
+body.mvp-look-paws .mvp-m-nav-list .current-menu-item > a { background: #2c2418; color: #fdf7ec; }
+body.mvp-look-paws .mvp-ls-kicker { color: var(--mvp-primary); }
+.mvp-paws-hero { padding: 24px; border: 3px solid #2c2418; border-radius: 26px; background: #ffffff; box-shadow: 8px 8px 0 #2c2418; transform: rotate(-0.6deg); }
+.mvp-paws-hero .mvp-ls-img { border-radius: 16px; }
+body.mvp-look-paws .mvp-paws-hero .mvp-ls-title { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.02; }
+.mvp-paws-snaps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; }
+.mvp-lk-top .mvp-paws-snaps { margin-top: 40px; }
+.mvp-paws-snaps .mvp-ls-link { padding: 10px 10px 16px; border: 2px solid #2c2418; border-radius: 6px; background: #ffffff; box-shadow: 4px 4px 0 #2c2418; transform: rotate(-1.2deg); transition: transform 0.2s ease; }
+.mvp-paws-snaps .mvp-ls:nth-child(even) .mvp-ls-link { transform: rotate(1.2deg); }
+.mvp-paws-snaps .mvp-ls-link:hover { transform: rotate(0deg); }
+.mvp-paws-snaps .mvp-ls-img { aspect-ratio: 1 / 1; border-radius: 2px; }
+body.mvp-look-paws .mvp-paws-snaps .mvp-ls-title { font-size: 19px; line-height: 1.15; }
+body.mvp-look-paws .mvp-ct { border: 2px solid #2c2418; background: #ffffff; box-shadow: 3px 3px 0 #2c2418; }
+body.mvp-look-paws .mvp-lh { padding-top: 0; border-top: 0; }
+body.mvp-look-paws .mvp-lh-title { font-size: 32px; }
+body.mvp-look-paws .mvp-single-body h2 { font-size: 34px; text-decoration: underline wavy var(--mvp-primary); text-decoration-thickness: 2px; text-underline-offset: 8px; }
+body.mvp-look-paws .mvp-single-body blockquote { padding: 18px 22px; border: 3px solid #2c2418; border-radius: 18px; background: #ffffff; box-shadow: 5px 5px 0 #2c2418; }
+@media (prefers-reduced-motion: reduce) { .mvp-paws-snaps .mvp-ls-link { transition: none; } }
+@media (max-width: 1000px) { .mvp-paws-snaps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .mvp-paws-hero { padding: 14px; transform: none; }
+  body.mvp-look-paws .mvp-m-brand .mvp-header-title { font-size: 28px; }
+}
+
+/* ── GRID: design-minded. Black, white and one red on a strict grid: a very
+   large lead headline over its picture, an index under thin rules, each
+   category as a row with its name on the left. ─────────────────────────── */
+body.mvp-look-grid {
+  --mvp-font-serif: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --mvp-font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #111111;
+  --mvp-text-muted: #3a3a3a;
+  --mvp-text-dim: #5e5e5e;
+  --mvp-bg: #ffffff;
+  --mvp-bg-soft: #f2f2f2;
+  --mvp-border: #111111;
+  --mvp-border-strong: #111111;
+  --mvp-radius: 0px;
+  --mvp-radius-sm: 0px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #ffffff;
+  --mvp-header-fg: #111111;
+  --mvp-header-muted: #5e5e5e;
+  --mvp-header-border: #111111;
+  --mvp-footer-bg: #111111;
+  --mvp-footer-fg: #ffffff;
+  --pk-box-bg: #ffffff; --pk-box-border: 0; --pk-radius: 0px; --pk-tag-radius: 0px;
+}
+body.mvp-look-grid.mvp-look-own-colors { --mvp-primary: #d61f14; --mvp-secondary: #111111; }
+body.mvp-look-grid h1, body.mvp-look-grid h2, body.mvp-look-grid h3, body.mvp-look-grid h4 { font-weight: 800; letter-spacing: -0.03em; }
+body.mvp-look-grid .mvp-m-brand .mvp-header-title { font-size: 30px; font-weight: 800; letter-spacing: -0.04em; }
+body.mvp-look-grid .mvp-m-nav-list a { font-size: 13px; font-weight: 600; }
+body.mvp-look-grid .mvp-m-nav-list a:hover,
+body.mvp-look-grid .mvp-m-nav-list .current-menu-item > a { background: transparent; color: var(--mvp-primary); }
+body.mvp-look-grid .mvp-ls-kicker { color: var(--mvp-primary); font-size: 11px; letter-spacing: 0.08em; }
+.mvp-grid-lead .mvp-ls-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.mvp-grid-lead .mvp-ls-img { order: 2; aspect-ratio: 21 / 9; }
+body.mvp-look-grid .mvp-grid-lead .mvp-ls-title { max-width: 1000px; font-size: clamp(40px, 6.4vw, 88px); line-height: 0.95; }
+.mvp-grid-lead .mvp-ls-dek { max-width: 680px; font-size: 19px; }
+.mvp-grid-index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; margin-top: 40px; }
+.mvp-grid-index .mvp-ls { padding-top: 12px; border-top: 2px solid #111111; }
+body.mvp-look-grid .mvp-grid-index .mvp-ls-title { font-size: 19px; line-height: 1.15; }
+.mvp-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 24px; }
+.mvp-grid-row .mvp-lh { flex-direction: column; justify-content: flex-start; gap: 6px; border-top-width: 2px; }
+.mvp-grid-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-top: 12px; border-top: 2px solid #111111; }
+body.mvp-look-grid .mvp-grid-three .mvp-ls-title { font-size: 20px; }
+body.mvp-look-grid .mvp-lh-title { font-size: 26px; }
+body.mvp-look-grid .mvp-single-body h2 { font-size: 34px; }
+body.mvp-look-grid .mvp-single-body h2::before { content: ""; display: block; width: 16px; height: 16px; margin-bottom: 12px; background: var(--mvp-primary); }
+body.mvp-look-grid .mvp-single-body .gr-verdict-box,
+body.mvp-look-grid .mvp-single-body .gr-scorecard,
+body.mvp-look-grid .mvp-single-body .gr-cta-card { border-top: 3px solid #111111; }
+@media (max-width: 1000px) { .mvp-grid-index { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) { .mvp-grid-row, .mvp-grid-three { grid-template-columns: minmax(0, 1fr); } }

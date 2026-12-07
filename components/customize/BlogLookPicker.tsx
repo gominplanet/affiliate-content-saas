@@ -14,7 +14,7 @@ import {
   type BlogLook, type BlogLookColors, type BlogLookInfo,
 } from '@/lib/blog-looks'
 
-const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500;700;800&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800&family=Newsreader:opsz,wght@6..72,500&family=Public+Sans:wght@600&family=Anton&family=Source+Serif+4:wght@400&family=Barlow+Condensed:wght@700&family=Barlow:wght@600&family=DM+Serif+Display&family=Cormorant+Garamond:wght@700&family=Montserrat:wght@600&family=Zilla+Slab:wght@700&family=Work+Sans:wght@500&family=Fredoka:wght@600&family=Nunito:wght@600&family=Literata:wght@600&family=IBM+Plex+Sans:wght@500&family=Outfit:wght@600&family=Karla:wght@500&family=Chakra+Petch:wght@700&family=Kanit:ital,wght@1,800&family=Figtree:wght@600'
+const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500;700;800&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800&family=Newsreader:opsz,wght@6..72,500&family=Public+Sans:wght@600&family=Anton&family=Source+Serif+4:wght@400&family=Barlow+Condensed:wght@700&family=Barlow:wght@600&family=DM+Serif+Display&family=Cormorant+Garamond:wght@700&family=Montserrat:wght@600&family=Zilla+Slab:wght@700&family=Work+Sans:wght@500&family=Fredoka:wght@600&family=Nunito:wght@600&family=Literata:wght@600&family=IBM+Plex+Sans:wght@500&family=Outfit:wght@600&family=Karla:wght@500&family=Chakra+Petch:wght@700&family=Kanit:ital,wght@1,800&family=Figtree:wght@600&family=Young+Serif&family=Mulish:wght@600&family=Lora:wght@600&family=Jost:wght@500&family=Russo+One&family=Exo+2:wght@600&family=Bricolage+Grotesque:wght@800&family=Inter+Tight:wght@800'
 
 type Result = { kind: 'ok' | 'wp-failed' | 'not-connected' | 'error'; text: string } | null
 
@@ -125,6 +125,47 @@ function Drawing({ look }: { look: BlogLookInfo }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: `2px solid ${p.accent}`, paddingTop: 2 }}><div style={{ height: 10, borderRadius: r, background: soft }} /></div>)}</div>
       </>
     )
+  } else if (sketch === 'plates') {
+    body = (
+      <>
+        <div style={{ height: 4, margin: '-8px -8px 0', background: `repeating-conic-gradient(${p.accent} 0 25%, ${p.bg} 0 50%) 0 0 / 6px 6px` }} />
+        <div style={{ display: 'flex', gap: 5, padding: 4, border: `1px solid ${p.ink}`, borderRadius: 8, background: p.card, alignItems: 'center' }}><Pic h={24} flex="1.3 1 0" /><Col><Head size={8.5} /></Col></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, justifyItems: 'center' }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ width: '80%', aspectRatio: '1 / 1', borderRadius: '50%', background: soft, border: '2px solid #fff', boxShadow: `0 0 0 1px ${p.line}` }} />)}</div>
+      </>
+    )
+  } else if (sketch === 'arches') {
+    const arch = '999px 999px 4px 4px'
+    body = (
+      <div style={{ display: 'flex', gap: 6, flexGrow: 1 }}>
+        <Col flex="1.2 1 0"><div style={{ minHeight: 42, borderRadius: arch, background: pic }} /><Head size={8.5} /></Col>
+        <Col>{[0, 1, 2].map((i) => <div key={i} style={{ display: 'flex', gap: 3 }}><div style={{ width: 10, height: 13, borderRadius: arch, background: soft, flexShrink: 0 }} /><div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={2} /></div></div>)}<div style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 16, height: 6, borderRadius: 999, background: p.card }} />)}</div></Col>
+      </div>
+    )
+  } else if (sketch === 'neon') {
+    body = (
+      <>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <div style={{ flex: '2 1 0', minHeight: 40, borderRadius: 6, background: pic, boxShadow: '0 0 0 1px #6c5cff, 0 0 8px rgba(108,92,255,0.6)', padding: 4, display: 'flex', alignItems: 'flex-end' }}><Head size={8} /></div>
+          <Col><span style={{ fontSize: 6.5, color: p.accent, letterSpacing: '0.1em' }}>LATEST</span><Lines n={4} /></Col>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ height: 14, borderRadius: 4, background: p.card, border: `1px solid ${i === 1 ? '#6c5cff' : p.line}` }} />)}</div>
+      </>
+    )
+  } else if (sketch === 'stickers') {
+    body = (
+      <>
+        <div style={{ display: 'flex', gap: 5, padding: 4, border: `2px solid ${p.ink}`, borderRadius: 10, background: '#fff', boxShadow: `3px 3px 0 ${p.ink}`, transform: 'rotate(-1deg)', alignItems: 'center' }}><Pic h={22} flex="1.3 1 0" /><Col><Head size={8.5} /></Col></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ padding: 2, paddingBottom: 5, background: '#fff', border: `1px solid ${p.ink}`, boxShadow: `2px 2px 0 ${p.ink}`, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}><div style={{ aspectRatio: '1 / 1', background: soft }} /></div>)}</div>
+      </>
+    )
+  } else if (sketch === 'index') {
+    body = (
+      <>
+        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: 13, lineHeight: 0.95, letterSpacing: '-0.03em' }}>The vacuum we would buy again</span>
+        <div style={{ height: 16, background: pic }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: `1.5px solid ${p.ink}`, paddingTop: 2, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={2} /></div>)}</div>
+      </>
+    )
   } else if (sketch === 'wide') {
     body = (
       <>
@@ -163,7 +204,7 @@ function Drawing({ look }: { look: BlogLookInfo }) {
       </div>
       <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
         {body}
-        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' || look.id === 'glow' || look.id === 'playroom' || look.id === 'board' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
+        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' || look.id === 'glow' || look.id === 'playroom' || look.id === 'board' || look.id === 'paws' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : look.id === 'arcade' ? '#0d0b1a' : '#ffffff' }}>Check price on Amazon</span>
       </div>
     </div>
   )
@@ -276,7 +317,7 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
 
       {chosen.layout && (
         <p className="mt-3 text-[11.5px] text-[var(--text-3)]">
-          {chosen.name} changes the layout too: {chosen.layout.what}.
+          {chosen.name} changes the layout too: {chosen.layout.what}. Posts take its look as well: the title area, headings, quotes and the boxes inside each post.
           {layoutReady === false && <> Your blog runs MVP theme {themeVersion}; this layout needs {chosen.layout.from}. Until then it shows {chosen.name}&rsquo;s colors and fonts on the usual layout.</>}
         </p>
       )}

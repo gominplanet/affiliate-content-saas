@@ -14,9 +14,11 @@
 
 export type BlogLook = 'editorial' | 'magazine' | 'clean' | 'night' | 'home' | 'deals' | 'ledger' | 'pop' | 'guide' | 'glow' | 'luxe'
   | 'trail' | 'playroom' | 'notebook' | 'board' | 'workshop' | 'pulse'
+  | 'pantry' | 'greenhouse' | 'arcade' | 'paws' | 'grid'
 
 /** How the picker card draws the homepage: the usual page, or a look's own layout. */
 export type BlogLookSketch = 'standard' | 'tiles' | 'paper' | 'pop' | 'trio' | 'tall' | 'wide' | 'fullbleed' | 'bubbles' | 'column' | 'masonry' | 'log' | 'split'
+  | 'plates' | 'arches' | 'neon' | 'stickers' | 'index'
 
 /** Whose colors a theme uses: its own palette, or the member's Brand Profile color as the accent. */
 export type BlogLookColors = 'theme' | 'brand'
@@ -126,6 +128,32 @@ export const BLOG_LOOKS: readonly BlogLookInfo[] = [
     id: 'pulse', name: 'Pulse', forWho: 'Fitness, sports and active gear',
     preview: { bg: '#ffffff', ink: '#0f0f0f', muted: '#5c5c5c', card: '#ffffff', line: '#e2e2e2', accent: '#d02a14', header: '#0f0f0f', headerInk: '#ffffff', headFont: 'Kanit, "Arial Black", sans-serif', bodyFont: 'Figtree, system-ui, sans-serif', radius: 6, sketch: 'split' },
     layout: { from: '1.4.49', what: 'slanted heavy capitals, the lead split between a dark panel and its picture, and a red bar on every pick' },
+  },
+  // Five more (theme 1.4.50, Seb 2026-12-07: "add more themes").
+  {
+    id: 'pantry', name: 'Pantry', forWho: 'Food, recipes, kitchen gear and cookware',
+    preview: { bg: '#fbf6ee', ink: '#2a1d17', muted: '#6e5c52', card: '#fffaf3', line: '#e6d8c3', accent: '#b8301b', header: '#fbf6ee', headerInk: '#2a1d17', headFont: '"Young Serif", Georgia, serif', bodyFont: 'Mulish, system-ui, sans-serif', radius: 14, sketch: 'plates' },
+    layout: { from: '1.4.50', what: 'a checked strip over the lead\u2019s recipe card, round pictures like plates, and a row of plates for each category' },
+  },
+  {
+    id: 'greenhouse', name: 'Greenhouse', forWho: 'Garden, plants, patio and outdoor living',
+    preview: { bg: '#f4f6ef', ink: '#1f2a1f', muted: '#5f6b5f', card: '#e7ecdd', line: '#d6decb', accent: '#3d6a37', header: '#f4f6ef', headerInk: '#1f2a1f', headFont: 'Lora, Georgia, serif', bodyFont: 'Jost, system-ui, sans-serif', radius: 18, sketch: 'arches' },
+    layout: { from: '1.4.50', what: 'pictures with arched tops, the lead beside three picks and the categories as buttons, and three arched stories for each category' },
+  },
+  {
+    id: 'arcade', name: 'Arcade', forWho: 'Gaming, consoles, PC and streaming gear',
+    preview: { bg: '#0d0b1a', ink: '#ecebff', muted: '#9693bd', card: '#171430', line: '#2a2650', accent: '#ff4fae', header: '#0d0b1a', headerInk: '#ecebff', headFont: '"Russo One", "Arial Black", sans-serif', bodyFont: '"Exo 2", system-ui, sans-serif', radius: 10, sketch: 'neon' },
+    layout: { from: '1.4.50', what: 'a dark page, the lead in a lit frame beside the latest, and tiles that glow when you point at them' },
+  },
+  {
+    id: 'paws', name: 'Paws', forWho: 'Pets, pet food, toys and gear',
+    preview: { bg: '#fdf7ec', ink: '#2c2418', muted: '#6c6150', card: '#ffffff', line: '#2c2418', accent: '#b45309', header: '#fdf7ec', headerInk: '#2c2418', headFont: '"Bricolage Grotesque", Arial, sans-serif', bodyFont: '"Nunito Sans", system-ui, sans-serif', radius: 18, sketch: 'stickers' },
+    layout: { from: '1.4.50', what: 'the lead on a sticker card with a thick outline, picks as tilted snapshots, and every category as a big button' },
+  },
+  {
+    id: 'grid', name: 'Grid', forWho: 'Design, minimal setups and tech',
+    preview: { bg: '#ffffff', ink: '#111111', muted: '#5e5e5e', card: '#ffffff', line: '#111111', accent: '#d61f14', header: '#ffffff', headerInk: '#111111', headFont: '"Inter Tight", "Helvetica Neue", sans-serif', bodyFont: 'Inter, system-ui, sans-serif', radius: 0, sketch: 'index' },
+    layout: { from: '1.4.50', what: 'a very large lead headline over its picture, an index of stories under thin rules, and each category as a row with its name on the left' },
   },
 ]
 

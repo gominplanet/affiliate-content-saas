@@ -5,11 +5,19 @@
    the article with the same sidebar as every post, then four more stories.
    The featured image stays off the post, as on the standard post page: the
    review video right under the title shows the same picture. The phone's
-   sticky buy bar stays. Each look styles the same markup its own way. */
+   sticky buy bar stays. Each look styles the same markup its own way, and
+   picks how the title area sits: beside Where to buy (band), centered
+   (center), or on a colored band across the page (hero). */
 get_header();
+$mvp_post_variants = [
+    'ledger' => 'band', 'pop' => 'center', 'guide' => 'band', 'glow' => 'center', 'luxe' => 'center',
+    'trail' => 'hero', 'playroom' => 'center', 'notebook' => 'center', 'board' => 'band', 'workshop' => 'hero', 'pulse' => 'hero',
+    'pantry' => 'band', 'greenhouse' => 'center', 'arcade' => 'hero', 'paws' => 'center', 'grid' => 'band',
+];
+$mvp_post_variant = $mvp_post_variants[function_exists('mvp_affiliate_current_look') ? mvp_affiliate_current_look() : ''] ?? 'band';
 ?>
 
-<main class="mvp-main mvp-single mvp-p-single">
+<main class="mvp-main mvp-single mvp-p-single mvp-p--<?php echo esc_attr($mvp_post_variant); ?>">
   <?php while (have_posts()): the_post();
     $buy_html  = get_the_content();
     $buy_url   = mvp_affiliate_extract_affiliate_link($buy_html);

@@ -21,6 +21,11 @@ $styles = [
     'board'    => ['search' => 'box',    'nav' => 'below', 'date' => false],
     'workshop' => ['search' => 'button', 'nav' => 'below', 'date' => true],
     'pulse'    => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'pantry'     => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'greenhouse' => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'arcade'     => ['search' => 'box',    'nav' => 'below', 'date' => false],
+    'paws'       => ['search' => 'box',    'nav' => 'below', 'date' => false],
+    'grid'       => ['search' => 'button', 'nav' => 'top',   'date' => true],
 ];
 $st = $styles[$look] ?? $styles['ledger'];
 

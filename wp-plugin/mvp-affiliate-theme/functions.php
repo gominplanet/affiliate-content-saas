@@ -119,6 +119,11 @@ if (!function_exists('mvp_affiliate_blog_looks')) {
             'board'     => 'family=Outfit:wght@500;600;700&family=Karla:wght@400;500;600',
             'workshop'  => 'family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500',
             'pulse'     => 'family=Kanit:ital,wght@0,500;0,700;1,700;1,800&family=Figtree:wght@400;500;600;700',
+            'pantry'    => 'family=Young+Serif&family=Mulish:wght@400;600;700',
+            'greenhouse'=> 'family=Lora:wght@500;600;700&family=Jost:wght@400;500;600',
+            'arcade'    => 'family=Russo+One&family=Exo+2:wght@400;500;600;700',
+            'paws'      => 'family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito+Sans:wght@400;600;700',
+            'grid'      => 'family=Inter+Tight:wght@500;700;800&family=Inter:wght@400;500;600',
         ];
     }
 }
@@ -164,6 +169,11 @@ if (!function_exists('mvp_affiliate_look_template')) {
             'board'    => ['front-page' => 'looks/board/front-page'] + $masthead,
             'workshop' => ['front-page' => 'looks/workshop/front-page'] + $masthead,
             'pulse'    => ['front-page' => 'looks/pulse/front-page'] + $masthead,
+            'pantry'     => ['front-page' => 'looks/pantry/front-page'] + $masthead,
+            'greenhouse' => ['front-page' => 'looks/greenhouse/front-page'] + $masthead,
+            'arcade'     => ['front-page' => 'looks/arcade/front-page'] + $masthead,
+            'paws'       => ['front-page' => 'looks/paws/front-page'] + $masthead,
+            'grid'       => ['front-page' => 'looks/grid/front-page'] + $masthead,
         ];
         $look = mvp_affiliate_current_look();
         $slug = (string) ($layouts[$look][$page] ?? '');
