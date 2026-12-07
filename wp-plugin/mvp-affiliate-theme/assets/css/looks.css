@@ -1,0 +1,266 @@
+/* MVP Affiliate theme — one-click looks (1.4.46).
+   Blog design → Themes in MVP sends one word (blogLook); functions.php turns it
+   into a body class (mvp-look-<name>), loads its fonts and this file. Editorial
+   is the theme as it always was and has no class. With the theme's own colors
+   the body also carries mvp-look-own-colors; without it, buttons and links keep
+   the creator's Brand Profile color.
+   Every look keeps the store-named buy buttons, the disclosure and the ad slots
+   visible: nothing here hides them (scripts/test-blog-looks.ts checks). */
+
+/* ── Every look ───────────────────────────────────────────────────────────── */
+body[class*="mvp-look-"] .mvp-single-body > h2:first-of-type {
+  background: color-mix(in srgb, var(--mvp-primary) 9%, transparent);
+  border-left-color: var(--mvp-primary);
+}
+body[class*="mvp-look-"] .mvp-single-body > h2:first-of-type + p {
+  background: none;
+  color: var(--mvp-text);
+}
+
+/* ════ MAGAZINE: masthead, condensed headlines, black rules ═══════════════ */
+body.mvp-look-magazine {
+  --mvp-font-serif: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --mvp-font-sans: Archivo, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #111111;
+  --mvp-text-muted: #444444;
+  --mvp-text-dim: #666666;
+  --mvp-bg-soft: #f4f4f2;
+  --mvp-border: #dddddd;
+  --mvp-border-strong: #111111;
+  --mvp-radius: 0px;
+  --mvp-radius-sm: 0px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #ffffff;
+  --mvp-header-fg: #111111;
+  --mvp-header-muted: #555555;
+  --mvp-header-border: #111111;
+  --mvp-footer-bg: #111111;
+  --mvp-footer-fg: #ffffff;
+}
+body.mvp-look-magazine.mvp-look-own-colors { --mvp-primary: #d7263d; --mvp-secondary: #111111; }
+body.mvp-look-magazine .mvp-header { border-bottom-width: 3px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.mvp-look-magazine .mvp-header-title { font-size: 30px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.01em; }
+body.mvp-look-magazine .mvp-header-tagline { letter-spacing: 0.08em; }
+body.mvp-look-magazine .mvp-nav-menu a { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+body.mvp-look-magazine .mvp-section-header { border-bottom: 3px solid #111111; }
+body.mvp-look-magazine .mvp-section-title { font-size: 26px; text-transform: uppercase; letter-spacing: 0.01em; }
+body.mvp-look-magazine .mvp-lead-title { font-size: 54px; line-height: 1; letter-spacing: -0.01em; }
+body.mvp-look-magazine .mvp-card:hover { transform: none; }
+body.mvp-look-magazine .mvp-card-title { font-size: 21px; line-height: 1.1; }
+body.mvp-look-magazine .mvp-recent-title { font-family: var(--mvp-font-sans); font-weight: 700; font-size: 17px; }
+body.mvp-look-magazine .mvp-single-title { line-height: 1.05; }
+body.mvp-look-magazine .mvp-single-body h2 { border-bottom: 3px solid #111111; }
+body.mvp-look-magazine .mvp-single-body > h2:first-of-type { border-bottom: 0; border-radius: 0; }
+body.mvp-look-magazine .mvp-pick,
+body.mvp-look-magazine .mvp-ourpick { border: 2px solid #111111; background: #ffffff; }
+body.mvp-look-magazine .mvp-tag { border-radius: 0; }
+@media (max-width: 900px) {
+  body.mvp-look-magazine .mvp-header-title { font-size: 24px; }
+  body.mvp-look-magazine .mvp-lead-title { font-size: 36px; }
+}
+
+/* ════ CLEAN: one ink, thin rules, nothing extra ══════════════════════════ */
+body.mvp-look-clean {
+  --mvp-font-serif: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #111111;
+  --mvp-text-muted: #555555;
+  --mvp-text-dim: #6b6b6b;
+  --mvp-bg-soft: #f6f6f6;
+  --mvp-border: #e6e6e6;
+  --mvp-border-strong: #111111;
+  --mvp-radius: 0px;
+  --mvp-radius-sm: 4px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: none;
+  --mvp-header-bg: #ffffff;
+  --mvp-header-fg: #111111;
+  --mvp-header-muted: #6b6b6b;
+  --mvp-header-border: #e6e6e6;
+  --mvp-footer-bg: #ffffff;
+  --mvp-footer-fg: #111111;
+  --mvp-footer-muted: #555555;
+  --mvp-footer-faint: #6b6b6b;
+  --mvp-footer-border: #e6e6e6;
+}
+body.mvp-look-clean.mvp-look-own-colors { --mvp-primary: #111111; --mvp-secondary: #111111; }
+body.mvp-look-clean h1, body.mvp-look-clean h2, body.mvp-look-clean h3 { letter-spacing: -0.02em; }
+body.mvp-look-clean .mvp-utilitybar { background: #ffffff; color: #111111; border-bottom: 1px solid #e6e6e6; }
+body.mvp-look-clean .mvp-utilitybar-social { color: #555555; }
+body.mvp-look-clean .mvp-utilitybar-social:hover { color: #111111; background: #f2f2f2; }
+body.mvp-look-clean .mvp-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.mvp-look-clean .mvp-header-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+body.mvp-look-clean .mvp-header-tagline { text-transform: none; letter-spacing: 0; font-size: 12px; }
+body.mvp-look-clean .mvp-section-header { border-bottom: 1px solid #111111; }
+body.mvp-look-clean .mvp-section-title { font-size: 20px; }
+body.mvp-look-clean .mvp-lead-title { font-size: 42px; letter-spacing: -0.03em; }
+body.mvp-look-clean .mvp-lead-eyebrow { letter-spacing: 0.08em; }
+body.mvp-look-clean .mvp-card:hover { transform: none; }
+body.mvp-look-clean .mvp-card-title { font-size: 17px; font-weight: 600; }
+body.mvp-look-clean .mvp-recent-title { font-weight: 600; font-size: 17px; }
+body.mvp-look-clean .mvp-single-body h2 { font-size: 24px; border-bottom: 0; }
+body.mvp-look-clean .mvp-pick { background: #ffffff; }
+body.mvp-look-clean .mvp-ourpick { background: #ffffff; border-width: 1px; border-color: #111111; }
+body.mvp-look-clean .mvp-button { border-radius: 4px; }
+body.mvp-look-clean .mvp-about-band { background: #f6f6f6; color: #111111; border-color: #e6e6e6; }
+body.mvp-look-clean .mvp-about-name { color: #111111; }
+body.mvp-look-clean .mvp-about-eyebrow { color: #6b6b6b; }
+body.mvp-look-clean .mvp-about-bio { color: #444444; }
+body.mvp-look-clean .mvp-about-headshot { border-color: #e6e6e6; }
+body.mvp-look-clean .mvp-footer { border-top: 1px solid #111111; }
+@media (max-width: 900px) {
+  body.mvp-look-clean .mvp-lead-title { font-size: 30px; }
+}
+
+/* ════ NIGHT: dark pages, light accent ════════════════════════════════════ */
+body.mvp-look-night {
+  color-scheme: dark;
+  --mvp-font-serif: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #eef0f3;
+  --mvp-text-muted: #b3b9c2;
+  --mvp-text-dim: #8f96a1;
+  --mvp-bg: #14161a;
+  --mvp-bg-soft: #1c1f25;
+  --mvp-border: #2a2e36;
+  --mvp-border-strong: #3a3f49;
+  --mvp-radius: 14px;
+  --mvp-radius-sm: 8px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --mvp-header-bg: rgba(20, 22, 26, 0.96);
+  --mvp-header-fg: #eef0f3;
+  --mvp-header-muted: #a3a9b3;
+  --mvp-header-border: #2a2e36;
+  --mvp-footer-bg: #0e1013;
+  --mvp-footer-fg: #eef0f3;
+}
+body.mvp-look-night.mvp-look-own-colors { --mvp-primary: #ff8a65; --mvp-secondary: #7cc4ff; }
+/* The creator's own color, lifted so it reads on a dark page. */
+body.mvp-look-night:not(.mvp-look-own-colors) { --mvp-primary: color-mix(in srgb, var(--mvp-brand-primary, #0071e3) 60%, #ffffff); }
+body.mvp-look-night h1, body.mvp-look-night h2, body.mvp-look-night h3 { font-weight: 800; }
+body.mvp-look-night .mvp-utilitybar { background: #0e1013; border-bottom-color: #2a2e36; }
+body.mvp-look-night .mvp-header-search,
+body.mvp-look-night .mvp-searchform { background: #1c1f25; }
+body.mvp-look-night .mvp-searchform input[type="search"] { color: #eef0f3; }
+body.mvp-look-night .mvp-header-search-toggle,
+body.mvp-look-night .mvp-header-menu-toggle { color: #eef0f3; }
+body.mvp-look-night .mvp-card { background: #1c1f25; border: 1px solid #2a2e36; }
+body.mvp-look-night .mvp-card-body { padding: 14px 16px; }
+body.mvp-look-night .mvp-category-card,
+body.mvp-look-night .mvp-ad-slot,
+body.mvp-look-night .mvp-ad-slot-empty,
+body.mvp-look-night .mvp-toc,
+body.mvp-look-night .mvp-ourpick,
+body.mvp-look-night .mvp-tag { background: #1c1f25; }
+body.mvp-look-night .mvp-tag:hover { color: #14161a; }
+body.mvp-look-night .mvp-button { color: #14161a; }
+body.mvp-look-night .mvp-newsletter-input,
+body.mvp-look-night .mvp-comments .comment-form input,
+body.mvp-look-night .mvp-comments .comment-form textarea { background: #1c1f25; color: #eef0f3; border-color: #3a3f49; }
+body.mvp-look-night .mvp-about-band { background: #1c1f25; }
+body.mvp-look-night .mvp-mobile-buy-bar { background: rgba(20, 22, 26, 0.97); border-top-color: #2a2e36; }
+@media (max-width: 768px) {
+  body.mvp-look-night .mvp-single-body table tr { background: #1c1f25; }
+}
+/* Boxes inside a post that bring their own light background keep dark text,
+   so nothing written for a white page turns unreadable here. */
+body.mvp-look-night .gr-cta-card,
+body.mvp-look-night .mvp-single-body [style*="background:#f"],
+body.mvp-look-night .mvp-single-body [style*="background: #f"],
+body.mvp-look-night .mvp-single-body [style*="background-color:#f"],
+body.mvp-look-night .mvp-single-body [style*="background-color: #f"],
+body.mvp-look-night .mvp-single-body [style*="background:white"],
+body.mvp-look-night .mvp-single-body [style*="background: white"] { color: #1a1a1a; }
+
+/* ════ WARM HOME: soft ground, round cards, friendly type ═════════════════ */
+body.mvp-look-home {
+  --mvp-font-serif: Fraunces, Georgia, "Times New Roman", serif;
+  --mvp-font-sans: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #2d2a26;
+  --mvp-text-muted: #6b645b;
+  --mvp-text-dim: #857d72;
+  --mvp-bg: #f8f4ef;
+  --mvp-bg-soft: #f1ebe3;
+  --mvp-border: #e6ddd2;
+  --mvp-border-strong: #d6cabb;
+  --mvp-radius: 18px;
+  --mvp-radius-sm: 12px;
+  --mvp-shadow: 0 1px 2px rgba(45, 42, 38, 0.05);
+  --mvp-shadow-hover: 0 10px 24px rgba(45, 42, 38, 0.08);
+  --mvp-header-bg: rgba(248, 244, 239, 0.97);
+  --mvp-header-fg: #2d2a26;
+  --mvp-header-muted: #6b645b;
+  --mvp-header-border: #e6ddd2;
+  --mvp-footer-bg: #3a332c;
+  --mvp-footer-fg: #f8f4ef;
+}
+body.mvp-look-home.mvp-look-own-colors { --mvp-primary: #4f7a63; --mvp-secondary: #c9a27e; }
+body.mvp-look-home .mvp-utilitybar { background: #3a332c; }
+body.mvp-look-home .mvp-header-title { font-weight: 700; }
+body.mvp-look-home .mvp-header-tagline { text-transform: none; letter-spacing: 0; font-size: 12px; }
+body.mvp-look-home .mvp-nav-menu a { font-weight: 700; border-radius: 999px; }
+body.mvp-look-home .mvp-section-header { border-bottom: 0; padding-bottom: 0; }
+body.mvp-look-home .mvp-section-title { font-size: 30px; }
+body.mvp-look-home .mvp-lead-image { border-radius: 22px; }
+body.mvp-look-home .mvp-card { background: #ffffff; padding: 10px; box-shadow: var(--mvp-shadow); }
+body.mvp-look-home .mvp-card-image { border-radius: 12px; }
+body.mvp-look-home .mvp-card-body { padding: 12px 6px 6px; }
+body.mvp-look-home .mvp-recent-link:hover { background: #ffffff; border-radius: 12px; }
+body.mvp-look-home .mvp-pick,
+body.mvp-look-home .mvp-ourpick { background: #ffffff; }
+body.mvp-look-home .mvp-pick { border-color: #e6ddd2; }
+body.mvp-look-home .mvp-tag { background: #ffffff; }
+body.mvp-look-home .mvp-button { border-radius: 999px; }
+body.mvp-look-home .mvp-searchform,
+body.mvp-look-home .mvp-header-search { background: #ffffff; }
+body.mvp-look-home .mvp-about-band { background: #efe6da; color: #2d2a26; border-color: #e6ddd2; }
+body.mvp-look-home .mvp-about-name { color: #2d2a26; }
+body.mvp-look-home .mvp-about-eyebrow { color: #857d72; }
+body.mvp-look-home .mvp-about-bio { color: #4a443d; }
+body.mvp-look-home .mvp-about-headshot { border-color: #ffffff; }
+
+/* ════ DEAL HUNTER: bright header, bold cards, store buttons up front ═════ */
+body.mvp-look-deals {
+  --mvp-font-serif: Rubik, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-font-sans: Rubik, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mvp-text: #111111;
+  --mvp-text-muted: #555555;
+  --mvp-text-dim: #666666;
+  --mvp-bg-soft: #f6f6f6;
+  --mvp-border: #e3e3e3;
+  --mvp-border-strong: #111111;
+  --mvp-radius: 12px;
+  --mvp-radius-sm: 8px;
+  --mvp-shadow: none;
+  --mvp-shadow-hover: 4px 4px 0 #111111;
+  --mvp-header-bg: #ffd23f;
+  --mvp-header-fg: #111111;
+  --mvp-header-muted: #333333;
+  --mvp-header-border: #111111;
+  --mvp-footer-bg: #111111;
+  --mvp-footer-fg: #ffffff;
+}
+body.mvp-look-deals.mvp-look-own-colors { --mvp-primary: #111111; --mvp-secondary: #ffd23f; }
+body.mvp-look-deals h1, body.mvp-look-deals h2, body.mvp-look-deals h3 { font-weight: 800; letter-spacing: -0.015em; }
+body.mvp-look-deals .mvp-header { border-bottom-width: 2px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.mvp-look-deals .mvp-header-title { font-weight: 800; }
+body.mvp-look-deals .mvp-nav-menu a { font-weight: 700; }
+body.mvp-look-deals .mvp-nav-menu a:hover,
+body.mvp-look-deals .mvp-nav-menu .current-menu-item > a { color: #111111; background: rgba(0, 0, 0, 0.08); }
+body.mvp-look-deals .mvp-header-search-toggle,
+body.mvp-look-deals .mvp-header-menu-toggle { color: #111111; }
+body.mvp-look-deals .mvp-section-header { border-bottom: 3px solid #111111; }
+body.mvp-look-deals .mvp-section-title { font-weight: 800; }
+body.mvp-look-deals .mvp-lead-eyebrow { color: #d62839; }
+body.mvp-look-deals .mvp-category-badge { color: #ffffff; background: #d62839; padding: 3px 8px; border-radius: 6px; }
+body.mvp-look-deals .mvp-card { border: 2px solid #111111; padding: 10px; }
+body.mvp-look-deals .mvp-card:hover { transform: translate(-2px, -2px); }
+body.mvp-look-deals .mvp-card-image { border-radius: 8px; }
+body.mvp-look-deals .mvp-card-body { padding: 12px 4px 4px; }
+body.mvp-look-deals .mvp-card-title { font-weight: 700; }
+body.mvp-look-deals .mvp-pick,
+body.mvp-look-deals .mvp-ourpick { border: 2px solid #111111; background: #fff7d1; }
+body.mvp-look-deals .mvp-button { border-radius: 10px; }
+body.mvp-look-deals .mvp-utilitybar { background: #111111; }

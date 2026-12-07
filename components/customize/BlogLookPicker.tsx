@@ -1,0 +1,186 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// THEMES IN BLOG DESIGN (lib/blog-looks; Seb, 2026-12-07). Labs, admin first.
+// Pick a theme, choose its colors or your brand color, Save: MVP sends the one
+// word with the rest of Blog design and clears the blog's cache. What happened
+// is said as it happened: saved and on the blog, saved but the blog refused,
+// or saved but the blog's theme is too old to show it yet.
+'use client'
+
+import { useEffect, useState } from 'react'
+import { Check, ExternalLink, FlaskConical, Loader2 } from 'lucide-react'
+import {
+  BLOG_LOOKS, BLOG_LOOKS_THEME_VERSION, blogLookInfo, lookPreviewUrl, themeShowsLooks,
+  type BlogLook, type BlogLookColors, type BlogLookInfo,
+} from '@/lib/blog-looks'
+
+const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800'
+
+type Result = { kind: 'ok' | 'wp-failed' | 'not-connected' | 'error'; text: string } | null
+
+function Drawing({ look }: { look: BlogLookInfo }) {
+  const p = look.preview
+  const r = `${Math.min(p.radius, 10)}px`
+  return (
+    <div aria-hidden="true" style={{ background: p.bg, color: p.ink, borderRadius: 10, overflow: 'hidden', border: `1px solid ${p.line === p.ink ? '#d4d4d8' : p.line}`, aspectRatio: '16 / 11', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ background: p.header, color: p.headerInk, padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `${look.id === 'magazine' ? 2 : 1}px solid ${p.line}` }}>
+        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: 10, letterSpacing: look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' ? 'uppercase' : 'none' }}>Your blog</span>
+        <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 12, height: 3, borderRadius: 2, background: p.headerInk, opacity: 0.45 }} />)}</span>
+      </div>
+      <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ flex: '1 1 55%', borderRadius: r, background: `color-mix(in srgb, ${p.accent} 22%, ${p.card})`, minHeight: 34 }} />
+          <div style={{ flex: '1 1 45%', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span style={{ fontFamily: p.headFont, fontWeight: 700, fontSize: 9.5, lineHeight: 1.15 }}>The vacuum we would buy again</span>
+            <span style={{ fontFamily: p.bodyFont, fontSize: 7.5, color: p.muted }}>Six weeks of testing</span>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} style={{ background: p.card, border: p.card === p.bg ? 'none' : `1px solid ${p.line}`, borderRadius: r, padding: p.card === p.bg ? 0 : 3 }}>
+              <div style={{ height: 14, borderRadius: r, background: `color-mix(in srgb, ${p.muted} 18%, ${p.bg})` }} />
+              <div style={{ height: 3, marginTop: 3, width: '80%', borderRadius: 2, background: p.ink, opacity: 0.6 }} />
+            </div>
+          ))}
+        </div>
+        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
+      </div>
+    </div>
+  )
+}
+
+export default function BlogLookPicker({ initialLook, initialColors, themeVersion, siteUrl, samplePostUrl }: {
+  initialLook: BlogLook
+  initialColors: BlogLookColors
+  /** The MVP theme version on the blog; undefined while it is read, null when it could not be. */
+  themeVersion: string | null | undefined
+  siteUrl: string | null
+  samplePostUrl: string | null
+}) {
+  const [look, setLook] = useState<BlogLook>(initialLook)
+  const [colors, setColors] = useState<BlogLookColors>(initialColors)
+  const [savedLook, setSavedLook] = useState<BlogLook>(initialLook)
+  const [savedColors, setSavedColors] = useState<BlogLookColors>(initialColors)
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<Result>(null)
+
+  useEffect(() => {
+    if (document.getElementById('mvp-look-preview-fonts')) return
+    const link = document.createElement('link')
+    link.id = 'mvp-look-preview-fonts'
+    link.rel = 'stylesheet'
+    link.href = `https://fonts.googleapis.com/css2?${PREVIEW_FONTS}&display=swap`
+    document.head.appendChild(link)
+  }, [])
+
+  const ready = themeShowsLooks(themeVersion)
+  const chosen = blogLookInfo(look)
+  const changed = look !== savedLook || colors !== savedColors
+  const homePreview = lookPreviewUrl(siteUrl, look)
+  const postPreview = lookPreviewUrl(samplePostUrl, look)
+
+  async function save() {
+    setSaving(true)
+    setResult(null)
+    try {
+      const res = await fetch('/api/wordpress/customizations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blogLook: look, blogLookColors: colors }),
+        signal: AbortSignal.timeout(60_000),
+      })
+      const json = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; wordpress?: string; wordpressError?: string }
+      if (!res.ok || json.error) { setResult({ kind: 'error', text: `Not saved: ${json.error || `MVP answered ${res.status}`}.` }); return }
+      setSavedLook(look); setSavedColors(colors)
+      if (json.wordpress === 'failed') {
+        setResult({ kind: 'wp-failed', text: `Saved in MVP, but your blog did not take it: ${json.wordpressError || 'WordPress refused the change'}.` })
+        return
+      }
+      if (json.wordpress === 'not_connected') {
+        setResult({ kind: 'not-connected', text: 'Saved in MVP. No WordPress blog is connected, so nothing changed on a blog.' })
+        return
+      }
+      await fetch('/api/wordpress/purge-cache', { method: 'POST', signal: AbortSignal.timeout(30_000) }).catch(() => null)
+      const old = ready === false
+        ? ` Your blog still runs MVP theme ${themeVersion}, which has no themes: update the MVP Affiliate theme in WordPress (Appearance, Themes) to ${BLOG_LOOKS_THEME_VERSION} and it shows.`
+        : ready === null ? ' MVP could not read which MVP theme version your blog runs; themes need ' + BLOG_LOOKS_THEME_VERSION + ' or later.' : ''
+      setResult({ kind: 'ok', text: `Saved and sent to your blog: ${chosen.name}${colors === 'brand' ? ', with your brand color' : ''}.${old}` })
+    } catch (e) {
+      setResult({ kind: 'error', text: `Not saved: ${e instanceof Error && e.name === 'TimeoutError' ? 'MVP took too long to answer' : 'the request did not reach MVP'}.` })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const tone = result?.kind === 'ok' && ready !== false ? '#15803d' : result?.kind === 'error' ? '#dc2626' : '#b45309'
+
+  return (
+    <div data-tour="cz-themes" className="card p-6">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
+            Themes
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(220,38,38,0.1)', color: '#dc2626' }}><FlaskConical size={11} /> Labs</span>
+          </h2>
+          <p className="text-xs text-[var(--text-3)] mt-0.5">One click changes how your whole blog looks. Your posts, logo and settings stay as they are. Buy buttons keep naming the store, and the Amazon disclosure stays on every page.</p>
+        </div>
+      </div>
+
+      {ready === false && (
+        <p className="mb-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(180,83,9,0.08)', color: '#92400e' }}>
+          Your blog runs MVP theme {themeVersion}. Themes show from {BLOG_LOOKS_THEME_VERSION}: in WordPress, open Appearance, then Themes, and update MVP Affiliate.
+        </p>
+      )}
+
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+        {BLOG_LOOKS.map((l) => {
+          const on = l.id === look
+          return (
+            <button key={l.id} type="button" aria-pressed={on} onClick={() => { setLook(l.id); setResult(null) }}
+              className="text-left rounded-xl p-2 transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              style={{ border: `2px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: 'var(--surface, transparent)' }}>
+              <Drawing look={l} />
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold text-[var(--text)]">{l.name}</span>
+                {l.id === savedLook && <span className="text-[11px] font-semibold flex items-center gap-1" style={{ color: 'var(--accent)' }}><Check size={12} /> On your blog</span>}
+              </div>
+              <span className="block text-[11.5px] text-[var(--text-3)] leading-snug">{l.forWho}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <fieldset className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--text)]">
+        <legend className="sr-only">Colors</legend>
+        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+          <input type="radio" name="blog-look-colors" checked={colors === 'theme'} onChange={() => { setColors('theme'); setResult(null) }} />
+          The theme&rsquo;s own colors
+        </label>
+        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+          <input type="radio" name="blog-look-colors" checked={colors === 'brand'} onChange={() => { setColors('brand'); setResult(null) }} />
+          My Brand Profile color for buttons and links
+        </label>
+      </fieldset>
+      <p className="mt-1 text-[11.5px] text-[var(--text-3)]">A theme brings its own fonts, header and footer colors, in place of the ones set in Brand Profile. Pick Editorial to go back.</p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={save} disabled={saving || !changed} className="btn-primary flex items-center gap-2">
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {saving ? 'Saving…' : changed ? `Use ${chosen.name} on my blog` : `${chosen.name} is on your blog`}
+        </button>
+        {homePreview && (
+          <a href={homePreview} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold inline-flex items-center gap-1" style={{ color: 'var(--accent)' }}>
+            Preview {chosen.name} on your blog&rsquo;s home page <ExternalLink size={12} />
+          </a>
+        )}
+        {postPreview && (
+          <a href={postPreview} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold inline-flex items-center gap-1" style={{ color: 'var(--accent)' }}>
+            Preview it on one of your posts <ExternalLink size={12} />
+          </a>
+        )}
+      </div>
+      {(homePreview || postPreview) && <p className="mt-1 text-[11.5px] text-[var(--text-3)]">A preview opens your blog with that theme for that one page, without saving{ready === false ? ', once the theme is updated' : ''}.</p>}
+      {result && <p role="status" className="mt-3 text-xs font-medium" style={{ color: tone }}>{result.text}</p>}
+    </div>
+  )
+}

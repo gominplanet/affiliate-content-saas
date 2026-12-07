@@ -96,6 +96,52 @@ function mvp_affiliate_font_theme_config(string $key): array {
     return $map[$key] ?? $map['editorial'];
 }
 
+// ── One-click looks (MVP → Blog design → Themes) ────────────────────────────
+// Keys must match BLOG_LOOK_IDS in the dashboard's lib/blog-looks.ts; each
+// maps to its Google Fonts query. 'editorial' is the theme as it always was.
+if (!function_exists('mvp_affiliate_blog_looks')) {
+    function mvp_affiliate_blog_looks(): array {
+        return [
+            'editorial' => '',
+            'magazine'  => 'family=Archivo+Narrow:wght@600;700&family=Archivo:wght@400;500;600;700',
+            'clean'     => 'family=Inter:wght@400;500;600;700',
+            'night'     => 'family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600',
+            'home'      => 'family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700',
+            'deals'     => 'family=Rubik:wght@400;500;700;800',
+        ];
+    }
+}
+if (!function_exists('mvp_affiliate_current_look')) {
+    /** The look for this page: a one-page preview from Blog design
+     *  (?mvp_look=night, never saved), else the saved one, else Editorial.
+     *  Only a known look is ever used, so the class is never free text. */
+    function mvp_affiliate_current_look(): string {
+        $looks = mvp_affiliate_blog_looks();
+        if (isset($_GET['mvp_look'])) {
+            $want = sanitize_key(wp_unslash((string) $_GET['mvp_look']));
+            if (isset($looks[$want])) return $want;
+        }
+        $data  = function_exists('mvp_affiliate_data') ? mvp_affiliate_data() : [];
+        $saved = isset($data['blogLook']) ? sanitize_key((string) $data['blogLook']) : 'editorial';
+        return isset($looks[$saved]) ? $saved : 'editorial';
+    }
+}
+if (!function_exists('mvp_affiliate_look_own_colors')) {
+    /** The look's own palette, unless the creator chose their Brand Profile color. */
+    function mvp_affiliate_look_own_colors(): bool {
+        $data = function_exists('mvp_affiliate_data') ? mvp_affiliate_data() : [];
+        return (string) ($data['blogLookColors'] ?? 'theme') !== 'brand';
+    }
+}
+add_filter('body_class', function ($classes) {
+    $look = mvp_affiliate_current_look();
+    if ($look !== 'editorial') {
+        $classes[] = 'mvp-look-' . $look;
+        if (mvp_affiliate_look_own_colors()) $classes[] = 'mvp-look-own-colors';
+    }
+    return $classes;
+});
+
 // ── Asset loading ───────────────────────────────────────────────────────────
 add_action('wp_enqueue_scripts', function () {
     wp_enqueue_style(
@@ -141,8 +187,10 @@ add_action('wp_enqueue_scripts', function () {
         );
     }
 
-    // Google Fonts (if needed) — load BEFORE main.css so font-family is available
-    if (!empty($fonts['google'])) {
+    // Google Fonts (if needed) — load BEFORE main.css so font-family is available.
+    // A look brings its own fonts, so the font theme's are not loaded under one.
+    $look = mvp_affiliate_current_look();
+    if (!empty($fonts['google']) && $look === 'editorial') {
         wp_enqueue_style(
             'mvp-affiliate-fonts',
             'https://fonts.googleapis.com/css2?' . $fonts['google'] . '&display=swap',
@@ -153,7 +201,8 @@ add_action('wp_enqueue_scripts', function () {
 
     // Inline CSS variable overrides
     $css = sprintf(
-        ':root {--mvp-primary:%s;--mvp-secondary:%s;--mvp-font-serif:%s;--mvp-font-sans:%s;%s}',
+        ':root {--mvp-primary:%s;--mvp-brand-primary:%s;--mvp-secondary:%s;--mvp-font-serif:%s;--mvp-font-sans:%s;%s}',
+        esc_html($primary),
         esc_html($primary),
         esc_html($secondary),
         $fonts['heading'],
@@ -161,6 +210,20 @@ add_action('wp_enqueue_scripts', function () {
         $chrome_css
     );
     wp_add_inline_style('mvp-affiliate-main', $css);
+
+    // The look's stylesheet and fonts, after main.css so they win.
+    if ($look !== 'editorial') {
+        $look_fonts = mvp_affiliate_blog_looks()[$look] ?? '';
+        if ($look_fonts !== '') {
+            wp_enqueue_style('mvp-affiliate-look-fonts', 'https://fonts.googleapis.com/css2?' . $look_fonts . '&display=swap', [], null);
+        }
+        wp_enqueue_style(
+            'mvp-affiliate-looks',
+            get_template_directory_uri() . '/assets/css/looks.css',
+            ['mvp-affiliate-main'],
+            MVP_AFFILIATE_THEME_VERSION
+        );
+    }
 });
 
 // Pick a readable text color (near-black or white) for a given background hex,

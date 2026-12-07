@@ -124,6 +124,8 @@ export async function GET(req: Request) {
     const pluginLatest = WP_VERSIONS.plugin.version
     return NextResponse.json({
       connected: true,
+      // The blog's address, for Blog design's theme preview links (lib/blog-looks).
+      siteUrl: wpBase,
       theme: {
         installed: s.theme_version,
         latest: themeLatest,

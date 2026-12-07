@@ -7,6 +7,9 @@ import { CustomizeGuide } from '@/components/guide/tool-guides'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
+import { canUsePreview } from '@/lib/labs-preview'
+import { asBlogLook, asBlogLookColors } from '@/lib/blog-looks'
+import BlogLookPicker from '@/components/customize/BlogLookPicker'
 import {
   Plus, Trash2, Save, Loader2, ToggleLeft, ToggleRight,
   RefreshCw, Sparkles, AlertCircle, Check,
@@ -281,13 +284,22 @@ export default function CustomizePage() {
   // the card can tell the creator whether any WordPress step is required.
   // undefined = still checking, null = couldn't read (assume needs update).
   const [pluginVer, setPluginVer] = useState<string | null | undefined>(undefined)
+  // The blog's MVP theme version and address, for Themes (lib/blog-looks):
+  // undefined while read, null when they could not be.
+  const [themeVer, setThemeVer] = useState<string | null | undefined>(undefined)
+  const [siteUrl, setSiteUrl] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
     fetch('/api/wordpress/wp-status')
       .then(r => (r.ok ? r.json() : null))
-      .then((d: { plugin?: { installed?: string | null } } | null) => { if (alive) setPluginVer(d?.plugin?.installed ?? null) })
-      .catch(() => { if (alive) setPluginVer(null) })
+      .then((d: { plugin?: { installed?: string | null }; theme?: { installed?: string | null }; siteUrl?: string | null } | null) => {
+        if (!alive) return
+        setPluginVer(d?.plugin?.installed ?? null)
+        setThemeVer(d?.theme?.installed ?? null)
+        setSiteUrl(typeof d?.siteUrl === 'string' ? d.siteUrl : null)
+      })
+      .catch(() => { if (alive) { setPluginVer(null); setThemeVer(null) } })
     return () => { alive = false }
   }, [])
 
@@ -469,10 +481,15 @@ export default function CustomizePage() {
     setSaving(true)
     setWpPushError(null)
     try {
+      // Themes (BlogLookPicker) saves blogLook on its own; the copy loaded
+      // with this page is left out, so this Save never undoes a theme picked since.
+      const body: Record<string, unknown> = { ...data }
+      delete body.blogLook
+      delete body.blogLookColors
       const res = await fetch('/api/wordpress/customizations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(body),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok || json.error) { toast.error(json.error || `Save failed (${res.status})`); return }
@@ -608,6 +625,17 @@ export default function CustomizePage() {
             </p>
           ) : null}
         </div>
+
+        {/* THEMES (Labs): one-click looks for the whole blog (lib/blog-looks). */}
+        {canUsePreview('blog_looks', viewerTier) && !loading && (
+          <BlogLookPicker
+            initialLook={asBlogLook((data as unknown as Record<string, unknown>).blogLook)}
+            initialColors={asBlogLookColors((data as unknown as Record<string, unknown>).blogLookColors)}
+            themeVersion={themeVer}
+            siteUrl={siteUrl}
+            samplePostUrl={pubPosts[0]?.url ?? null}
+          />
+        )}
 
         {/* Cross-link banner */}
         <div className="rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/5 px-4 py-3 flex items-start gap-3">

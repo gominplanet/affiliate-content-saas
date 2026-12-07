@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { canUsePreview } from '@/lib/labs-preview'
+import { asBlogLook, asBlogLookColors } from '@/lib/blog-looks'
 import { createServerClient } from '@/lib/supabase/server'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import { tryWpProxy } from '@/lib/wp-proxy'
@@ -55,6 +57,17 @@ export async function POST(req: Request) {
   const existing = (existingRow?.blog_customizations && typeof existingRow.blog_customizations === 'object')
     ? existingRow.blog_customizations as Record<string, unknown>
     : {}
+  // BLOG THEMES (lib/blog-looks): only from someone Labs opens them to, and
+  // only a theme the MVP theme knows; anything else keeps what was saved.
+  if ('blogLook' in posted || 'blogLookColors' in posted) {
+    if (!canUsePreview('blog_looks', (existingRow as { tier?: string } | null)?.tier)) {
+      delete posted.blogLook
+      delete posted.blogLookColors
+    } else {
+      if ('blogLook' in posted) posted.blogLook = asBlogLook(posted.blogLook)
+      if ('blogLookColors' in posted) posted.blogLookColors = asBlogLookColors(posted.blogLookColors)
+    }
+  }
   const customizations = { ...existing, ...posted }
 
   // Save to Supabase. brand_profiles + integrations always hold the ACTIVE
