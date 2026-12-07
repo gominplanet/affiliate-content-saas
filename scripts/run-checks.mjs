@@ -66,7 +66,19 @@ const cpus = cgroupCpus() ?? (os.availableParallelism?.() ?? os.cpus().length)
 const memGb = Math.min(cgroupMemGb() ?? Infinity, os.totalmem() / 2 ** 30)
 const width = Math.max(1, Number(process.env.CHECKS_PARALLEL) || Math.min(cpus, Math.floor(memGb / 0.5), 6))
 console.log(`run-checks: ${jobs.length} checks, ${width} at a time (${cpus} processors, ${memGb.toFixed(1)} GB for this build)`)
+// NO CHECK SEES A SECRET (2026-12-07). Vercel's build has the real keys
+// (Keepa, the Creators API, Stripe, Supabase's service key, the AI services),
+// a laptop or a cloud session has none. A check whose code path reached a real
+// service with them passed or failed on that service's answer that minute, so
+// five of the day's eleven deploys failed after the checks ran, on trees that
+// passed every check here, and a redeploy of the same tree passed. Checks are
+// held to the code alone: every secret is left out of their environment, the
+// same on every machine. Public values (NEXT_PUBLIC_*) and plain settings stay.
+const SECRET_NAME = /(KEY|SECRET|TOKEN|PASSWORD)$|SERVICE_ROLE/
 const env = { ...process.env, PATH: `${path.resolve('node_modules/.bin')}${path.delimiter}${process.env.PATH ?? ''}` }
+const heldBack = Object.keys(env).filter((k) => SECRET_NAME.test(k) && !k.startsWith('NEXT_PUBLIC_'))
+for (const k of heldBack) delete env[k]
+if (heldBack.length) console.log(`run-checks: ${heldBack.length} secret value${heldBack.length === 1 ? '' : 's'} held back from the checks (names only: ${heldBack.sort().join(', ')})`)
 const started = Date.now()
 const failed = []
 // Checks the system stopped (a signal, or exit 137 when memory ran out)
