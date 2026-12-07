@@ -201,7 +201,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               </video>
             </div>
             <figcaption className="mt-3 text-center text-[13.5px] inline-flex w-full items-center justify-center gap-1.5" style={{ color: C.soft }}>
-              <Play size={13} style={{ color: C.accentText }} /> {showPlan ? 'Two minute tour' : 'One minute tour'}, sound on.{showPlan ? ` TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : ''}
+              <Play size={13} style={{ color: C.accentText }} /> {showPlan ? 'Three minute tour' : 'One minute tour'}, sound on.{showPlan ? ` TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : ''}
             </figcaption>
           </figure>
         </div>

@@ -19,7 +19,7 @@
 //     public/videos/trybe-free-tour-wide.mp4
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
-//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (89.61 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (112.61 s)
 //   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
 //   under the voice (sidechaincompress threshold 0.05, ratio 3), the track's first 112 s
 //   crossfaded (4 s) into its 24-119 s so it outlasts the voice, faded in 1.2 s and out
@@ -35,7 +35,28 @@
 //   The 3-day trial (2026-12-03, Seb: "the trial is now a 3-day trial with card"):
 //   "Go further with TRYBE MVP Plus. Try it free for three days, then forty-five
 //   dollars a month.", voiced again from 115.70 s to 119.70 s; it runs 2.25 s longer,
-//   so the tour is 142.11 s (the music's fade out at 139.11, poster at 139.4 s).
+//   so the tour was 142.11 s (the music's fade out at 139.11, poster at 139.4 s).
+//   The habits that pay on TRYBE (2026-12-07, Seb: "add it to the tour video"): the
+//   eight cards of the sales page section (components/trybe/TrybeHabits.tsx) as a
+//   recap before the plan line, each lit as it is named, said in one new take
+//   (voice-habits.mp3, eleven_v4, word for word by the transcriber): "Here's what
+//   creators who earn on TRYBE do every day, and MVP does the slow part for you. Start
+//   from what already wins in the Top 100. Pick brands that pay. Ask, then follow up.
+//   Know your core brands. Post every day without starting from scratch, follow each
+//   brand's rules, keep up with your samples, and post one video in more places."
+//   Spliced into voice-full.mp3 at 100.90 s (the quiet between "in one press." and
+//   "You get 250 videos"): 0.49 s of quiet, the take's first 22.00 s at -2.8 dB (from
+//   -18.5 to -21.2 LUFS, the voice around it is -21.0 to -21.3), 0.51 s of quiet, so
+//   23.00 s longer and the words after it moved exactly 23.00 s. Encoded VBR (-q:a 2):
+//   LAME at 128k CBR lowers the whole file about 0.45 dB. In part2.html the scene runs
+//   from 49.088 s to 72.088 s of its clock (101.588 s to 124.588 s of the tour), its
+//   captions on the transcriber's word times (two starts, "Ask" and "Post", on the sound
+//   itself, which the transcriber put 0.2 s late), and every moment and caption after it
+//   moved 23.00 s later. The tour is 165.11 s (the music's fade out at 162.11; it still
+//   outlasts the voice, its bed is 203 s), poster at 162.4 s
+//   (ffmpeg -ss 162.4 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 for
+//   the tall one; the same settings remake the old poster byte for byte).
+//   The picture is encoded -c:v libx264 -preset slow -crf 23, the sound -c:a aac -b:a 160k.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
 const { chromium } = require('playwright')

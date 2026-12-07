@@ -476,7 +476,7 @@ function TrybeFreeBand() {
                 <source src={`${tour}-tall.mp4`} type="video/mp4" />
               </video>
             </div>
-            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Two minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
+            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Three minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
           </figure>
         </div>
       </div>
