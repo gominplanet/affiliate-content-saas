@@ -70,7 +70,7 @@ export function renderPriceStrip(opts: PriceStripOptions): string {
       : `🔗 Get the best price today →`
 
   const disclaimer = opts.isAmazon
-    ? 'Clicking takes you to Amazon. As an Amazon Associate we earn from qualifying purchases — pricing and availability subject to change.'
+    ? 'Clicking takes you to Amazon. As an Amazon Associate we earn from qualifying purchases; pricing and availability subject to change.'
     : store
       ? `Clicking takes you to ${store}. We may earn a small commission if you purchase, at no extra cost to you.`
       : 'Clicking takes you to the seller\'s website. We may earn a small commission if you purchase, at no extra cost to you.'

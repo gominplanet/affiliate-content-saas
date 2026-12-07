@@ -3,7 +3,7 @@
  * Plugin Name: MVP Affiliate Platform
  * Plugin URI: https://www.mvpaffiliate.io
  * Description: Connects this WordPress site to the MVP Affiliate dashboard. Provides REST endpoints, blog customizations, banners, social bar, footer, logo header, and "You might also like" section.
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: MVP Affiliate
  * Author URI: https://www.mvpaffiliate.io
  * License: GPLv2 or later
@@ -982,7 +982,43 @@ add_action('dynamic_sidebar_after', function () {
     }
 }, 10, 2);
 
+// ─── Top-level paragraphs of the post body (1.1.4) ───────────────────────────
+// Where "after paragraph N" lands. Both the in-content ad and the mid-article
+// newsletter used to count EVERY </p> in the content, including the ones inside
+// the boxes MVP adds: with the Reviewer Trust Block on, the default ad position
+// (2) was the reviewer's name, so the ad sat inside the author box, between the
+// name and the tagline. Only a paragraph that is not inside any container (div,
+// section, aside, figure, table, quote, list, form) counts, which is exactly a
+// paragraph of the article itself; every .gr-* / .mvp-* box is a container.
+// Comments (Gutenberg block delimiters) and <script>/<style> bodies are skipped.
+// Returns the byte offset just after each such </p>, in order.
+if (!function_exists('mvp_affiliate_top_level_p_ends')) {
+    function mvp_affiliate_top_level_p_ends($html) {
+        $ends = [];
+        if (!is_string($html) || $html === '') return $ends;
+        $re = '#<(script|style)\b[^>]*>.*?</\1\s*>'
+            . '|<!--.*?-->'
+            . '|<(/?)(div|section|aside|figure|table|blockquote|ul|ol|dl|li|form|header|footer|nav|details|main|article)\b[^>]*>'
+            . '|</p\s*>#is';
+        if (!preg_match_all($re, $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL)) return $ends;
+        $depth = 0;
+        foreach ($m as $t) {
+            if ($t[1][0] !== null) continue;                        // <script>/<style>: opaque
+            if (strncmp($t[0][0], '<!--', 4) === 0) continue;       // comment / block delimiter
+            if ($t[3][0] !== null) {                                // a container opens or closes
+                if ($t[2][0] === '/') $depth = max(0, $depth - 1);
+                elseif (substr(rtrim($t[0][0]), -2) !== '/>') $depth++;
+                continue;
+            }
+            if ($depth === 0) $ends[] = $t[0][1] + strlen($t[0][0]); // a top-level </p>
+        }
+        return $ends;
+    }
+}
+
 // ─── 7. In-content blocks ─────────────────────────────────────────────────────
+// Placed after the Nth TOP-LEVEL paragraph (see mvp_affiliate_top_level_p_ends),
+// never inside the author box, the verdict, a CTA card or any other box.
 add_filter('the_content', mvp_affiliate_safe(function ($content) {
     $incontent = mvp_affiliate_get_data()['incontent'] ?? [];
     if (empty($incontent) || !is_single()) return $content;
@@ -995,19 +1031,19 @@ add_filter('the_content', mvp_affiliate_safe(function ($content) {
     }
     if (empty($by_position)) return $content;
 
-    $parts = preg_split('/(<\/p>)/i', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
-    $output = '';
-    $para_count = 0;
-    for ($i = 0; $i < count($parts); $i++) {
-        $output .= $parts[$i];
-        if (isset($parts[$i]) && strtolower($parts[$i]) === '</p>') {
-            $para_count++;
-            if (isset($by_position[$para_count])) {
-                foreach ($by_position[$para_count] as $block) $output .= mvp_affiliate_render_block($block);
-            }
-        }
+    $ends = mvp_affiliate_top_level_p_ends($content);
+    $inserts = [];
+    foreach ($by_position as $pos => $blocks) {
+        if ($pos < 1 || !isset($ends[$pos - 1])) continue; // fewer paragraphs than the position: as before, no ad
+        $html = '';
+        foreach ($blocks as $block) $html .= mvp_affiliate_render_block($block);
+        if ($html === '') continue;
+        $at = $ends[$pos - 1];
+        $inserts[$at] = ($inserts[$at] ?? '') . $html;
     }
-    return $output;
+    krsort($inserts); // back to front, so earlier offsets stay valid
+    foreach ($inserts as $at => $html) $content = substr_replace($content, $html, $at, 0);
+    return $content;
 }));
 
 // ─── 7c. Mid-article newsletter form (every single post, configurable) ───────
@@ -1166,28 +1202,19 @@ add_filter('the_content', mvp_affiliate_safe(function ($content) {
     if ($verdict_end !== false && $verdict_end > $body_start) {
         $body_start = $verdict_end;
     }
-    $prefix = substr($content, 0, $body_start);
-    $body   = substr($content, $body_start);
-
-    // Walk body paragraphs and inject after the Nth </p>
-    $parts = preg_split('/(<\/p>)/i', $body, -1, PREG_SPLIT_DELIM_CAPTURE);
-    $output = '';
-    $para_count = 0;
-    $inserted = false;
-    for ($i = 0; $i < count($parts); $i++) {
-        $output .= $parts[$i];
-        if (!$inserted && isset($parts[$i]) && strtolower($parts[$i]) === '</p>') {
-            $para_count++;
-            if ($para_count === $after_para) {
-                $output .= $form;
-                $inserted = true;
-            }
-        }
+    // Walk the body's TOP-LEVEL paragraphs and inject after the Nth (1.1.4):
+    // a </p> inside any box (improvements, also consider, a CTA card) is not
+    // an article paragraph, and the form must never land inside a box.
+    $body_ends = array_values(array_filter(
+        mvp_affiliate_top_level_p_ends($content),
+        function ($at) use ($body_start) { return $at > $body_start; }
+    ));
+    if (isset($body_ends[$after_para - 1])) {
+        return substr_replace($content, $form, $body_ends[$after_para - 1], 0);
     }
     // If the body had fewer paragraphs than the threshold, append at the
     // end of the body (still before the FAQ) so the form has a shot.
-    if (!$inserted) $output .= $form;
-    return $prefix . $output;
+    return $content . $form;
 }), 8);
 
 // ─── 7b. Reviewer Trust Block (top of every single post) ──────────────────────
@@ -1337,8 +1364,16 @@ add_filter('the_content', mvp_affiliate_safe(function ($content) {
 
     // Match "<h2>Pros</h2><ul>...</ul>" — case-insensitive, tolerant of
     // attributes on the h2/h3 and either heading level. Same for Cons.
-    if (!preg_match('/<(h2|h3)[^>]*>\s*pros\s*<\/\1>\s*(<ul[^>]*>.*?<\/ul>)/is', $content, $pm)) return $content;
-    if (!preg_match('/<(h2|h3)[^>]*>\s*cons\s*<\/\1>\s*(<ul[^>]*>.*?<\/ul>)/is', $content, $cm)) return $content;
+    //
+    // 1.1.4: AND tolerant of Gutenberg block comments between the heading and
+    // the list. This filter runs at priority 6, before do_blocks (9) removes
+    // them, and the generator writes every Pros/Cons as
+    //   <!-- wp:heading --><h2>Pros</h2><!-- /wp:heading -->
+    //   <!-- wp:list --><ul>…
+    // The old `\s*` allowed only whitespace there, so the hero never matched a
+    // generated post (only hand-written or classic-editor ones).
+    if (!preg_match('/<(h2|h3)[^>]*>\s*pros\s*<\/\1>(?:\s|<!--.*?-->)*(<ul[^>]*>.*?<\/ul>)/is', $content, $pm)) return $content;
+    if (!preg_match('/<(h2|h3)[^>]*>\s*cons\s*<\/\1>(?:\s|<!--.*?-->)*(<ul[^>]*>.*?<\/ul>)/is', $content, $cm)) return $content;
 
     $pros_ul = $pm[2];
     $cons_ul = $cm[2];
@@ -1745,7 +1780,7 @@ add_action('template_redirect', function () {
 <main class="gr-how-we-test" style="max-width:760px;margin:48px auto;padding:0 20px;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
   <p style="margin:0 0 8px;font-size:12px;font-weight:800;color:#7C3AED;text-transform:uppercase;letter-spacing:.8px">Methodology</p>
   <h1 style="margin:0 0 16px;font-size:36px;line-height:1.1;font-weight:800">How we test products at <?php echo esc_html($brand_name); ?></h1>
-  <p style="font-size:18px;color:#3a3a3c;margin:0 0 32px">Every review on this site comes from a product we've actually had in our hands. No press releases. No specs read off a website. But not every review is the same kind of test — some are deep dives, some are first impressions, some are first-time tries. The review itself will tell you which kind it is, and the score reflects that.</p>
+  <p style="font-size:18px;color:#3a3a3c;margin:0 0 32px">Every review on this site comes from a product we've actually had in our hands. No press releases. No specs read off a website. But not every review is the same kind of test: some are deep dives, some are first impressions, some are first-time tries. The review itself will tell you which kind it is, and the score reflects that.</p>
 
   <?php if ($author_name && $author_photo): ?>
   <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 32px;border:1px solid #e5e5e7;border-left:4px solid #FFC200;border-radius:6px;background:#fafafa">
@@ -1759,14 +1794,14 @@ add_action('template_redirect', function () {
   <?php endif; ?>
 
   <h2 style="font-size:22px;margin:32px 0 12px;font-weight:700">What we test</h2>
-  <p>Products in our catalogue are purchased, requested, or accepted as samples under a clear policy: we keep editorial control of every word. Reviews are not paid placements. Affiliate links are how the site stays free for readers — they never change what we say about a product.</p>
+  <p>Products in our catalogue are purchased, requested, or accepted as samples under a clear policy: we keep editorial control of every word. Reviews are not paid placements. Affiliate links are how the site stays free for readers. They never change what we say about a product.</p>
 
   <h2 style="font-size:22px;margin:32px 0 12px;font-weight:700">The four kinds of reviews you'll see</h2>
   <p>Not every product gets the same kind of test. We use four review types depending on the product, the question we're trying to answer, and how much time we've spent with it. Every review says at the top how it was made: from our own video, from our own notes, or from research.</p>
   <div style="display:grid;gap:14px;margin:18px 0 8px">
     <div style="padding:14px 16px;border:1px solid #e5e5e7;border-left:4px solid #7C3AED;border-radius:6px;background:#fafafa">
       <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#7C3AED;text-transform:uppercase;letter-spacing:.8px">Full Review</p>
-      <p style="margin:0;font-size:14px;color:#3a3a3c">We've used the product across multiple sessions in the real context it was built for. The pros and cons in a full review are the ones that surfaced over time — not the ones we noticed in the first ten minutes.</p>
+      <p style="margin:0;font-size:14px;color:#3a3a3c">We've used the product across multiple sessions in the real context it was built for. The pros and cons in a full review are the ones that surfaced over time, not the ones we noticed in the first ten minutes.</p>
     </div>
     <div style="padding:14px 16px;border:1px solid #e5e5e7;border-left:4px solid #FFC200;border-radius:6px;background:#fafafa">
       <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#a87600;text-transform:uppercase;letter-spacing:.8px">First Impressions</p>
@@ -1774,7 +1809,7 @@ add_action('template_redirect', function () {
     </div>
     <div style="padding:14px 16px;border:1px solid #e5e5e7;border-left:4px solid #0071e3;border-radius:6px;background:#fafafa">
       <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#0071e3;text-transform:uppercase;letter-spacing:.8px">First-Time Test</p>
-      <p style="margin:0;font-size:14px;color:#3a3a3c">We've never used a product like this before. The review is written from the perspective of someone learning the category from scratch — which often catches friction a power user wouldn't even notice.</p>
+      <p style="margin:0;font-size:14px;color:#3a3a3c">We've never used a product like this before. The review is written from the perspective of someone learning the category from scratch, which often catches friction a power user wouldn't even notice.</p>
     </div>
     <div style="padding:14px 16px;border:1px solid #e5e5e7;border-left:4px solid #16a34a;border-radius:6px;background:#fafafa">
       <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#15803d;text-transform:uppercase;letter-spacing:.8px">Out-of-the-Box Test</p>
@@ -1786,27 +1821,27 @@ add_action('template_redirect', function () {
   <ul style="padding-left:22px">
     <li><strong>Hands-on where it says so.</strong> A review built from our own video or notes says so at the top, and everything personal in it happened. A post built from the listing, the specs and buyers' questions says that instead, and never claims a test we did not run.</li>
     <li><strong>Specific claims, not vibes.</strong> If we say something is loud, we say how loud. If we say it's heavy, we say how heavy or what we struggled to carry.</li>
-    <li><strong>Trade-offs called out.</strong> No product is perfect. Every review names at least one real downside — and which buyer that downside actually matters to.</li>
-    <li><strong>Score reflects the test.</strong> A First Impressions 4.5 isn't a promise the product stays a 4.5 forever — it's the score it earned in the test we ran. When deeper use changes the number, we update the post.</li>
+    <li><strong>Trade-offs called out.</strong> No product is perfect. Every review names at least one real downside, and which buyer that downside actually matters to.</li>
+    <li><strong>Score reflects the test.</strong> A First Impressions 4.5 isn't a promise the product stays a 4.5 forever. It's the score it earned in the test we ran. When deeper use changes the number, we update the post.</li>
   </ul>
 
   <h2 style="font-size:22px;margin:32px 0 12px;font-weight:700">How we score</h2>
-  <p>Every review carries a 1–5 score. The label next to the number tells you what the score means in plain English:</p>
+  <p>Every review carries a score from 1 to 5. The label next to the number tells you what the score means in plain English:</p>
   <table style="width:100%;border-collapse:collapse;margin:14px 0 0;border:1px solid #e5e5e7;border-radius:6px;overflow:hidden;font-size:14px">
     <thead><tr style="background:#fafafa"><th style="text-align:left;padding:10px 14px;border-bottom:1px solid #e5e5e7;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#86868b">Score</th><th style="text-align:left;padding:10px 14px;border-bottom:1px solid #e5e5e7;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#86868b">Means</th></tr></thead>
     <tbody>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">4.6–5.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Exceptional</td></tr>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">4.1–4.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Excellent</td></tr>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">3.6–4.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Very Good</td></tr>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">3.1–3.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Good</td></tr>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">2.6–3.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Mixed</td></tr>
-      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">2.1–2.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Disappointing</td></tr>
-      <tr><td style="padding:10px 14px;font-weight:700">1.0–2.0</td><td style="padding:10px 14px">Avoid</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">4.6 to 5.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Exceptional</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">4.1 to 4.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Excellent</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">3.6 to 4.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Very Good</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">3.1 to 3.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Good</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">2.6 to 3.0</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Mixed</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:700">2.1 to 2.5</td><td style="padding:10px 14px;border-bottom:1px solid #f0f0f0">Disappointing</td></tr>
+      <tr><td style="padding:10px 14px;font-weight:700">1.0 to 2.0</td><td style="padding:10px 14px">Avoid</td></tr>
     </tbody>
   </table>
 
   <h2 style="font-size:22px;margin:32px 0 12px;font-weight:700">Updates &amp; corrections</h2>
-  <p>Reviews are living documents. When a product gets a meaningful update — a software change, a price shift that flips the verdict, or a long-term issue we couldn't see on day one — we revisit the post and bump the &ldquo;Updated&rdquo; date you see at the top. If we got something wrong, we mark the correction inline and explain what changed.</p>
+  <p>Reviews are living documents. When a product gets a meaningful update (a software change, a price shift that flips the verdict, or a long-term issue we couldn't see on day one), we revisit the post and bump the &ldquo;Updated&rdquo; date you see at the top. If we got something wrong, we mark the correction inline and explain what changed.</p>
 
   <h2 style="font-size:22px;margin:32px 0 12px;font-weight:700">Affiliate disclosure</h2>
   <p>Links to retailers (Amazon, Geniuslink, and others) on this site may earn a small commission when you click through and buy. That's how the site stays free. It never changes our score, our verdict, or which products we recommend.</p>
@@ -2207,23 +2242,51 @@ add_action('wp_footer', function () {
     #gr-toc.is-open .gr-toc__title::after{transform:rotate(180deg)}
     #gr-toc.is-open .gr-toc__title{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e5e5e7}
   }
+  /* In-flow card at every width (1.1.4). On the MVP Affiliate theme the right
+     side of a post is its own sidebar, so a fixed right rail would sit on top
+     of it: the TOC stays in the column, collapsed, above the article. */
+  #gr-toc.gr-toc--inline{position:relative;top:auto;right:auto;width:auto;max-height:none;overflow:visible;margin:0 0 24px;background:#fafafa;border:1px solid #e5e5e7;border-radius:8px;padding:12px 14px;box-shadow:none;z-index:auto}
+  #gr-toc.gr-toc--inline .gr-toc__list{max-height:0;overflow:hidden;transition:max-height .25s ease}
+  #gr-toc.gr-toc--inline.is-open .gr-toc__list{max-height:600px;overflow-y:auto}
+  #gr-toc.gr-toc--inline .gr-toc__title{margin:0;padding:0;border-bottom:0;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+  #gr-toc.gr-toc--inline .gr-toc__title::after{content:'▾';transition:transform .2s ease;font-size:12px}
+  #gr-toc.gr-toc--inline.is-open .gr-toc__title::after{transform:rotate(180deg)}
+  #gr-toc.gr-toc--inline.is-open .gr-toc__title{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e5e5e7}
   @media print{#gr-toc{display:none}}
 </style>
 <script>
 (function(){
   if (document.getElementById('gr-toc')) return;
-  // Match the theme's content container — Gomin Reviews theme uses
-  // .entry-content, Kadence uses .entry-content too, classic themes
-  // sometimes use .post-content. Try the common ones in order.
-  var article = document.querySelector('.entry-content') || document.querySelector('.post-content') || document.querySelector('article .single-content');
+  // Match the theme's content container. The MVP Affiliate theme (every look)
+  // uses .mvp-single-body; Kadence and most themes .entry-content; classic
+  // themes sometimes .post-content. 1.1.4: .mvp-single-body was missing, so on
+  // the MVP theme this found nothing and the TOC never rendered.
+  var article = document.querySelector('.mvp-single-body') || document.querySelector('.entry-content') || document.querySelector('.post-content') || document.querySelector('article .single-content');
   if (!article) return;
+  // MVP theme: keep the TOC in the column (see .gr-toc--inline in the CSS).
+  var inline = article.classList.contains('mvp-single-body');
   var headings = article.querySelectorAll('h2, h3');
-  // Filter out the FAQ heading + related-posts heading + any heading inside
-  // helper widgets (cta cards, verdict boxes) — they're not body sections.
+  // Body sections only. Leave out any heading inside (or on) a box MVP or the
+  // plugin adds (every .gr-* / .mvp-* block: CTA card, verdict, scorecard,
+  // newsletter, Also Consider, author bio, related reviews, ...) except the
+  // "What we'd improve" section, and leave out the FAQ's questions: the
+  // accordion script turns them into buttons and removes the headings, so a
+  // link to one would lead nowhere. The FAQ heading itself stays.
+  function inBox(h){
+    for (var n = h; n && n !== article; n = n.parentElement) {
+      var c = (n.getAttribute && n.getAttribute('class')) || '';
+      if (/(^|\s)gr-improvements(-title)?(\s|$)/.test(c)) continue;
+      if (/(^|\s)(gr|mvp)-/.test(c)) return true;
+    }
+    return false;
+  }
   var bodyHeadings = [];
+  var inFaq = false;
   for (var i = 0; i < headings.length; i++) {
     var h = headings[i];
-    if (h.closest('.gr-cta-card, .gr-verdict-box, .gr-scorecard, .gr-rating-box, .gr-author-bio-card, .gr-post-meta, .gr-related-reviews')) continue;
+    if (inBox(h)) continue;
+    if (h.tagName === 'H2') inFaq = /^\s*(frequently asked questions|faqs?)\s*$/i.test(h.textContent || '');
+    else if (inFaq) continue;
     bodyHeadings.push(h);
   }
   // Skip TOC entirely on short posts — under 3 H2s feels like padding.
@@ -2253,7 +2316,7 @@ add_action('wp_footer', function () {
   // Build the TOC element.
   var toc = document.createElement('aside');
   toc.id = 'gr-toc';
-  toc.className = 'gr-toc';
+  toc.className = inline ? 'gr-toc gr-toc--inline' : 'gr-toc';
   toc.setAttribute('aria-label', 'On this page');
   var html = '<p class="gr-toc__title">On this page</p><ul class="gr-toc__list">';
   for (var j = 0; j < items.length; j++) {
@@ -2280,7 +2343,7 @@ add_action('wp_footer', function () {
   var title = toc.querySelector('.gr-toc__title');
   if (title) {
     title.addEventListener('click', function(e){
-      if (window.innerWidth >= 1100) return; // desktop is always open
+      if (window.innerWidth >= 1100 && !inline) return; // the desktop rail is always open
       toc.classList.toggle('is-open');
     });
   }
@@ -2296,7 +2359,7 @@ add_action('wp_footer', function () {
       var top = target.getBoundingClientRect().top + window.pageYOffset - 80;
       window.scrollTo({ top: top, behavior: 'smooth' });
       history.replaceState(null, '', '#' + id);
-      if (window.innerWidth < 1100) toc.classList.remove('is-open');
+      if (window.innerWidth < 1100 || inline) toc.classList.remove('is-open');
     }
   });
 
@@ -2855,8 +2918,11 @@ add_action('wp_head', function () {
 
     // Cut at the next H2, or at whatever follows the FAQ (the scorecard, the
     // CTA card, the hashtags, a related-reviews aside, any custom HTML block),
-    // or that text becomes part of the last answer.
-    if (preg_match('/<h2[^>]*>|<!--\s*wp:(?:html|group|columns|separator)\b|<aside\b|<div\b/i', $faq_chunk, $nxt, PREG_OFFSET_CAPTURE)) {
+    // or that text becomes part of the last answer. 1.1.4: the same rule as
+    // the accordion script in the footer: the FAQ ends at the first thing that
+    // is not part of a Q&A pair, any box (div, section, aside, table, form),
+    // which covers every .gr-* / .mvp-* block.
+    if (preg_match('/<h2[^>]*>|<!--\s*wp:(?:html|group|columns|separator|table)\b|<section\b|<table\b|<form\b|<aside\b|<div\b/i', $faq_chunk, $nxt, PREG_OFFSET_CAPTURE)) {
         $faq_chunk = substr($faq_chunk, 0, $nxt[0][1]);
     }
 
@@ -3046,7 +3112,7 @@ function mvp_affiliate_admin_page() {
     ?>
     <div class="wrap" style="max-width:760px;">
       <h1 style="margin-bottom:6px;">MVP Affiliate</h1>
-      <p style="color:#6e6e73;margin-top:0;">Two steps to wire this site to your MVP Affiliate dashboard — install the theme, then generate a connection token.</p>
+      <p style="color:#6e6e73;margin-top:0;">Two steps to wire this site to your MVP Affiliate dashboard: install the theme, then generate a connection token.</p>
 
       <?php if ($theme_status_msg): ?>
       <div class="notice notice-<?php echo esc_attr($theme_status_msg[0]); ?>" style="margin-top:16px;">
@@ -3056,7 +3122,7 @@ function mvp_affiliate_admin_page() {
 
       <!-- Theme step -->
       <div style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;margin-top:20px;">
-        <h2 style="font-size:16px;margin:0 0 4px;">Step 1 — Install the MVP Affiliate theme</h2>
+        <h2 style="font-size:16px;margin:0 0 4px;">Step 1: Install the MVP Affiliate theme</h2>
         <p style="margin:0 0 12px;color:#6e6e73;">Editorial layout, hero card on the homepage, clean review-post pages, automatic brand colors. Built specifically for affiliate review sites.</p>
         <?php if ($theme_active): ?>
           <p style="color:#1d8348;margin:0;"><span class="dashicons dashicons-yes-alt" style="color:#1d8348;"></span> MVP Affiliate theme is active.</p>
@@ -3072,7 +3138,7 @@ function mvp_affiliate_admin_page() {
 
       <!-- Connect step -->
       <div style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;margin-top:16px;">
-        <h2 style="font-size:16px;margin:0 0 4px;">Step 2 — Get your Posting Key</h2>
+        <h2 style="font-size:16px;margin:0 0 4px;">Step 2: Get your Posting Key</h2>
         <p style="margin:0 0 12px;color:#6e6e73;">Generates a one-time token tied to a dedicated &quot;MVP Affiliate&quot; application password. Paste it into the MVP Affiliate setup wizard to finish the connection.</p>
 
         <?php if ($token_error): ?>
@@ -3197,7 +3263,7 @@ add_action('admin_notices', function () {
     ?>
     <div class="notice notice-error" style="border-left-width:6px;border-left-color:#d63638;background:#fcf0f1;padding:16px 18px;">
       <p style="font-size:15px;margin:0 0 10px;color:#1d2327;">
-        <span style="display:inline-block;font-weight:700;color:#d63638;">⚠ MVP Affiliate plugin update available — v<?php echo esc_html($latest); ?></span>
+        <span style="display:inline-block;font-weight:700;color:#d63638;">⚠ MVP Affiliate plugin update available: v<?php echo esc_html($latest); ?></span>
         <span style="opacity:.85;"> (you're on v<?php echo esc_html(MVP_AFFILIATE_VERSION); ?>). Update now to get the latest fixes and features.</span>
       </p>
       <p style="margin:0;">
@@ -3812,7 +3878,7 @@ if (!function_exists('mvp_newsletter_shortcode')) {
             $user_id = is_string($nl['userId'] ?? null) ? trim($nl['userId']) : '';
         }
         if (!preg_match('/^[0-9a-f-]{36}$/i', $user_id)) {
-            return '<div style="padding:12px;border:1px solid #f5c6cb;background:#fdecea;color:#a94442;border-radius:8px;font-size:13px;">[mvp-newsletter] is missing a valid user id. Make sure the shortcode reads <code>[mvp-newsletter user="…"]</code> with your MVP user id — or enable the newsletter in your MVP dashboard so the user id auto-populates.</div>';
+            return '<div style="padding:12px;border:1px solid #f5c6cb;background:#fdecea;color:#a94442;border-radius:8px;font-size:13px;">[mvp-newsletter] is missing a valid user id. Make sure the shortcode reads <code>[mvp-newsletter user="…"]</code> with your MVP user id, or enable the newsletter in your MVP dashboard so the user id fills in by itself.</div>';
         }
         return mvp_affiliate_render_newsletter_form([
             'user_id'  => $user_id,
@@ -4149,7 +4215,7 @@ if (!function_exists('mvp_affiliate_render_brand_cta')) {
       <?php if ($intro !== ''): ?>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#3a3a3c;white-space:pre-line;"><?php echo esc_html($intro); ?></p>
       <?php else: ?>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#3a3a3c;">Tell me a bit about your brand and what you have in mind — I read every message.</p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#3a3a3c;">Tell me a bit about your brand and what you have in mind. I read every message.</p>
       <?php endif; ?>
 
       <?php if ($media_kit !== ''): ?>
@@ -4260,7 +4326,7 @@ if (!function_exists('mvp_affiliate_render_brand_cta')) {
           return;
         }
         msg.style.color = '#34c759';
-        msg.textContent = 'Thanks — your message was sent. They’ll be in touch.';
+        msg.textContent = 'Thanks, your message was sent. They’ll be in touch.';
         form.reset();
       })
       .catch(function(){
@@ -4358,7 +4424,7 @@ if (!function_exists('mvp_deal_banner_shortcode')) {
       <div style="font-size:14px;line-height:1.5;opacity:0.85;">The sale price is gone, but the product is still available. Check today&apos;s price before you buy: it may be on sale again.</div>
     </div>
     <?php if ($url !== ''): ?>
-    <a href="<?php echo esc_url($url); ?>" rel="nofollow sponsored" target="_blank" class="mvp-deal-cta" style="display:inline-block;padding:16px 28px;border-radius:14px;background:#7C3AED;color:#ffffff;font-size:17px;font-weight:800;text-decoration:none;letter-spacing:0.3px;flex-shrink:0;">Check today&apos;s price →</a>
+    <a href="<?php echo esc_url($url); ?>" rel="nofollow sponsored" target="_blank" class="mvp-deal-cta" style="display:inline-block;padding:16px 28px;border-radius:14px;background:#7C3AED;color:#ffffff;font-size:17px;font-weight:800;text-decoration:none;letter-spacing:0.3px;flex-shrink:0;">Check today&apos;s price on <?php echo esc_html($store); ?> →</a>
     <?php endif; ?>
   </div>
 </div>
@@ -4449,7 +4515,8 @@ if (!function_exists('mvp_deal_banner_shortcode')) {
       var chip = root.querySelector('.mvp-deal-badge');
       if (chip) chip.style.display = 'none';
       var cta = root.querySelector('.mvp-deal-cta');
-      if (cta) cta.textContent = 'Check today\'s price →';
+      // 1.1.4: the button names the store it opens, as the live one did.
+      if (cta) cta.textContent = 'Check today\'s price on ' + <?php echo wp_json_encode($store); ?> + ' →';
       return;
     }
     var days = Math.floor(diff / 86400000);
@@ -4533,7 +4600,7 @@ if (!function_exists('mvp_deal_cta_shortcode')) {
 <div class="mvp-deal-cta-block mvp-deal-cta-block--ended" style="margin:32px 0;padding:28px;border-radius:16px;background:#f5f3ff;color:#1f1b2e;border:1px solid rgba(124,58,237,0.25);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;text-align:center;">
   <div style="font-size:22px;font-weight:800;line-height:1.25;margin-bottom:10px;">Still thinking about it?</div>
   <p style="margin:0 0 18px;font-size:14px;line-height:1.5;opacity:0.85;max-width:520px;margin-left:auto;margin-right:auto;">The deal has ended, but prices change often. Check today&apos;s price on <?php echo esc_html($store); ?> before you buy.</p>
-  <a href="<?php echo esc_url($url); ?>" rel="nofollow sponsored" target="_blank" style="display:inline-block;padding:18px 38px;border-radius:14px;background:#7C3AED;color:#ffffff;font-size:18px;font-weight:800;text-decoration:none;letter-spacing:0.4px;">Check today&apos;s price on Amazon →</a>
+  <a href="<?php echo esc_url($url); ?>" rel="nofollow sponsored" target="_blank" style="display:inline-block;padding:18px 38px;border-radius:14px;background:#7C3AED;color:#ffffff;font-size:18px;font-weight:800;text-decoration:none;letter-spacing:0.4px;">Check today&apos;s price on <?php echo esc_html($store); ?> →</a>
 </div>
             <?php
             return ob_get_clean();
@@ -4560,6 +4627,77 @@ if (!function_exists('mvp_deal_cta_shortcode')) {
 </div>
         <?php
         return ob_get_clean();
+    }
+}
+
+// ─── Which store a link opens (1.1.4) ────────────────────────────────────────
+// Every link a reader can click names where it goes (Seb, 2026-10-19). A store
+// address says it (amazon.com, walmart.com). A short or cloaked link (Passport
+// mvpl.ink, geni.us, Bitly) hides it, so the plugin uses what it knows, in this
+// order: the link's own words in the post ("Get the best price on Walmart"),
+// what the post says about its buy link (the price strip's "Clicking takes you
+// to Amazon", a button's "price on TikTok Shop"), an Amazon product link (an
+// ASIN) or the "As an Amazon Associate" line, then the product address in the
+// post's MVP data (mvp_jsonld Product.url). '' when none of them says: callers
+// then name no store rather than guess a wrong one.
+// Named apart from the theme's mvp_affiliate_store_for_link (plugins load
+// first, so reusing that name would replace the theme's own function).
+if (!function_exists('mvp_affiliate_plugin_store_of_url')) {
+    function mvp_affiliate_plugin_store_of_url($url) {
+        $url = (string) $url;
+        if ($url === '') return '';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*(?:amazon\.[a-z.]+|amzn\.to|amzn\.eu|a\.co)(?:[/:?\#]|$)#i', $url)) return 'Amazon';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*walmart\.com(?:[/:?\#]|$)#i', $url)) return 'Walmart';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*bestbuy\.com(?:[/:?\#]|$)#i', $url)) return 'Best Buy';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*target\.com(?:[/:?\#]|$)#i', $url)) return 'Target';
+        if (preg_match('#^https?://(?:shop\.tiktok\.com|(?:www\.)?tiktok\.com/(?:view/product|shop))#i', $url)) return 'TikTok Shop';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*ebay\.[a-z.]+(?:[/:?\#]|$)#i', $url)) return 'eBay';
+        if (preg_match('#^https?://(?:[a-z0-9-]+\.)*etsy\.com(?:[/:?\#]|$)#i', $url)) return 'Etsy';
+        return '';
+    }
+}
+if (!function_exists('mvp_affiliate_plugin_store_for_link')) {
+    function mvp_affiliate_plugin_store_for_link($url, $html = '', $post_id = 0) {
+        $url  = (string) $url;
+        $html = (string) $html;
+        $names = ['amazon' => 'Amazon', 'walmart' => 'Walmart', 'best buy' => 'Best Buy', 'target' => 'Target', 'tiktok shop' => 'TikTok Shop', 'ebay' => 'eBay', 'etsy' => 'Etsy'];
+        $stores = 'Amazon|Walmart|Best Buy|Target|TikTok Shop|eBay|Etsy';
+        $named = function ($s) use ($names) { return $names[strtolower($s)] ?? $s; };
+
+        // 1. The address itself.
+        $by_url = mvp_affiliate_plugin_store_of_url($url);
+        if ($by_url !== '') return $by_url;
+        if ($html === '') return '';
+
+        // 2. The words of the post's own links to this address.
+        if ($url !== '' && preg_match_all('#<a\b[^>]*\bhref=["\']' . preg_quote($url, '#') . '(?:[?\#/][^"\']*)?["\'][^>]*>(.*?)</a>#is', $html, $am)) {
+            foreach ($am[1] as $words) {
+                $words = trim(preg_replace('/\s+/', ' ', strip_tags($words)));
+                if (preg_match('/\b(?:on|at) (' . $stores . ')\b/i', $words, $s)) return $named($s[1]);
+            }
+        }
+
+        // 3. What the post says about where its buy link goes.
+        if (preg_match('/Clicking takes you to (' . $stores . ')\b/i', $html, $s)) return $named($s[1]);
+        if (preg_match('/\b(?:price|deal|it|offer) on (' . $stores . ')\b/i', $html, $s)) return $named($s[1]);
+
+        // 4. An ASIN means Amazon.
+        if (preg_match('#amazon\.[a-z.]+/(?:[^\s"\'<>]*/)?(?:dp|gp/product|gp/aw/d)/[A-Z0-9]{10}#i', $html)) return 'Amazon';
+        if (stripos($html, 'As an Amazon Associate') !== false) return 'Amazon';
+
+        // 5. The product address in the post's MVP data.
+        if ($post_id > 0 && function_exists('get_post_meta')) {
+            $graph = json_decode((string) get_post_meta($post_id, 'mvp_jsonld', true), true);
+            $nodes = is_array($graph) ? (isset($graph['@graph']) && is_array($graph['@graph']) ? $graph['@graph'] : [$graph]) : [];
+            foreach ($nodes as $node) {
+                if (!is_array($node)) continue;
+                $types = isset($node['@type']) ? (array) $node['@type'] : [];
+                if (!in_array('Product', $types, true) || empty($node['url']) || !is_string($node['url'])) continue;
+                $by_product = mvp_affiliate_plugin_store_of_url($node['url']);
+                if ($by_product !== '') return $by_product;
+            }
+        }
+        return '';
     }
 }
 
@@ -4602,10 +4740,16 @@ if (!function_exists('mvp_affiliate_render_sticky_cta')) {
         if (!$url && preg_match('#https?://(?:www\\.)?amazon\\.[a-z.]+/(?:[^\\s"\'<>]*/)?(?:dp|gp/product|gp/aw/d|clp)/[A-Z0-9]{10}[^\\s"\'<>]*#i', $post->post_content, $m)) $url = rtrim($m[0], '.,;');
         if (!$url) return;
 
-        $is_amazon = (bool) preg_match('/amazon\\.|amzn\\.to|geni\\.us/i', $url);
         // 2026-06-09: aligned to the new "Get the best price..." voice
         // (was "Check Today's Price on Amazon" / "Get The Best Price Today").
-        $cta_text  = $is_amazon ? "Get the best price on Amazon →" : "Get the best price today →";
+        // 1.1.4: the button names the store the link opens. A Passport
+        // (mvpl.ink) or other short link said "Get the best price today", a
+        // button that does not say where it goes, and geni.us was assumed to be
+        // Amazon. The store now comes from what the plugin knows about this
+        // link (mvp_affiliate_plugin_store_for_link); when nothing says, the
+        // words say it opens the seller's site instead of guessing a store.
+        $store     = mvp_affiliate_plugin_store_for_link($url, (string) $post->post_content, (int) $post->ID);
+        $cta_text  = $store !== '' ? 'Get the best price on ' . $store . ' →' : 'Check the price on the seller’s site →';
         $title     = $post->post_title;
         // Trim long titles so they don't overflow on mobile
         if (mb_strlen($title) > 48) $title = mb_substr($title, 0, 45) . '…';
@@ -4823,18 +4967,37 @@ if (!function_exists('mvp_affiliate_render_reader_ux')) {
       }
     }
     if (!faqHeader) return;
-    // Non-FAQ blocks that may follow the last Q&A — the CTA card, hashtags,
-    // related reviews, author bio, newsletter, product finder. The accordion
-    // must STOP at these so the last answer doesn't swallow them into its
-    // collapsible panel (they belong AFTER the FAQ, as normal post content).
-    var FAQ_STOP = '.gr-cta-card, .gr-tags, .gr-related-reviews, .gr-author-bio-card, .gr-newsletter-cta, .gr-product-finder, .gr-price-strip';
+    // 1.1.4: the FAQ ends at the first thing that is not part of a Q&A pair.
+    // This was a fixed list (CTA card, tags, related reviews, ...) that did not
+    // name the scorecard, which the generator places right after the last
+    // answer, so the post's only rating card was swallowed into the last
+    // collapsed answer. Now ANY .gr-* / .mvp-* block ends it (scorecard,
+    // verdict, CTA card, specs, price strip, author bio, post meta, related
+    // reviews, also consider, newsletter, ad), as does a bare wrapper holding
+    // one (the inline newsletter's <div>), the next H2, and <script>/<style>.
+    // Same rule as the FAQPage schema cut in the head.
+    var BOXY = /^(DIV|SECTION|ASIDE|TABLE|FORM|NAV|HEADER|FOOTER|FIGURE)$/;
+    function isMvpBlock(el){
+      var c = (el.getAttribute && el.getAttribute('class')) || '';
+      if (/(^|\s)(gr|mvp)-/.test(c) && !/(^|\s)mvp-faq-/.test(c)) return true;
+      return !!(el.id && /^(gr|mvp)-/.test(el.id));
+    }
     function isFaqStop(el){
-      return !el || el.tagName === 'H2' || (el.matches && el.matches(FAQ_STOP));
+      if (!el) return true;
+      if (el.tagName === 'H2' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return true;
+      if (isMvpBlock(el)) return true;
+      if (BOXY.test(el.tagName) && el.querySelectorAll) {
+        var inner = el.querySelectorAll('[class*="gr-"], [class*="mvp-"], [id^="gr-"], [id^="mvp-"]');
+        for (var k = 0; k < inner.length; k++) {
+          if (BOXY.test(inner[k].tagName) && isMvpBlock(inner[k])) return true;
+        }
+      }
+      return false;
     }
     var node = faqHeader.nextElementSibling;
     while (node) {
       // Stop at the next H2 (e.g. Related Reviews) or any post-chrome block.
-      if (node.tagName === 'H2' || (node.matches && node.matches(FAQ_STOP))) break;
+      if (isFaqStop(node)) break;
       if (node.tagName === 'H3') {
         // Collect this Q's answer = every sibling up to the next H3/H2 or the
         // first post-chrome block (CTA card, tags, …).
@@ -4848,6 +5011,9 @@ if (!function_exists('mvp_affiliate_render_reader_ux')) {
         // Wrap into an accordion item, inserted in q's position.
         var item = document.createElement('div');
         item.className = 'mvp-faq-item';
+        // Keep the question's anchor working: the heading goes, its id moves
+        // to the item (a link to #that-question still lands on it).
+        if (q.id) { item.id = q.id; q.removeAttribute('id'); }
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mvp-faq-q';
@@ -4869,6 +5035,16 @@ if (!function_exists('mvp_affiliate_render_reader_ux')) {
         continue;
       }
       node = node.nextElementSibling;
+    }
+    // Arriving on a link to one question opens that answer.
+    if (location.hash) {
+      var hit = null;
+      try { hit = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+      if (hit && hit.classList && hit.classList.contains('mvp-faq-item')) {
+        hit.classList.add('is-open');
+        var hb = hit.querySelector('.mvp-faq-q');
+        if (hb) hb.setAttribute('aria-expanded', 'true');
+      }
     }
   }
   // Wait for DOM ready (in case article body renders after wp_footer fires)
@@ -5096,11 +5272,35 @@ if (!function_exists('mvp_affiliate_render_timestamp_js')) {
 // and widened Amazon detection so Geniuslink (geni.us) products no
 // longer fall through to the "Here" variant.
 add_filter('the_content', mvp_affiliate_safe('mvp_affiliate_rewrite_legacy_cta'), 35);
+// 1.1.4: no dashes in words MVP prints on a post. The price strip note that
+// lib/price-strip.ts stored in posts reads "As an Amazon Associate we earn from
+// qualifying purchases — pricing and availability subject to change." The
+// Amazon wording stays exactly as required; only the dash becomes a semicolon,
+// at render time, so every existing post reads right without a rewrite.
+if (!function_exists('mvp_affiliate_undash_boilerplate')) {
+    function mvp_affiliate_undash_boilerplate($content) {
+        if (!is_string($content) || $content === '' || stripos($content, 'qualifying purchases') === false) return $content;
+        $out = preg_replace(
+            '/(qualifying purchases)\s*(?:\x{2014}|\x{2013}|&mdash;|&ndash;|&#8212;|&#8211;|&#x2014;|&#x2013;|\s-)\s*(pricing and availability subject to change)/iu',
+            '$1; $2',
+            $content
+        );
+        return is_string($out) ? $out : $content;
+    }
+}
+
 if (!function_exists('mvp_affiliate_rewrite_legacy_cta')) {
     function mvp_affiliate_rewrite_legacy_cta($content) {
         if (!is_singular('post')) return $content;
+        $content = mvp_affiliate_undash_boilerplate($content);
+        // The post as stored, for working out which store a rewritten button opens.
+        $page = $content;
+        // 1.1.4: plus "Get the best price today", the words a button gets when
+        // the generator does not know the store. They do not say where the
+        // link goes; the plugin may know (see mvp_affiliate_plugin_store_for_link).
         $has_old_yellow = (stripos($content, 'find out more') !== false)
-                        || (stripos($content, 'Get Yours Today') !== false);
+                        || (stripos($content, 'Get Yours Today') !== false)
+                        || (stripos($content, 'Get the best price today') !== false);
         $has_old_strip  = (stripos($content, "Check Today's Price on Amazon") !== false)
                         || (stripos($content, 'Get The Best Price Today') !== false)
                         || (preg_match('/Get [^<]+ — Best Price Today/i', $content) === 1);
@@ -5110,16 +5310,19 @@ if (!function_exists('mvp_affiliate_rewrite_legacy_cta')) {
         if ($has_old_yellow) {
             $content = preg_replace_callback(
                 '#<a([^>]*\bclass="gr-cta-btn"[^>]*)>(.*?)</a>#is',
-                function ($m) {
+                function ($m) use ($page) {
                     $attrs = $m[1];
                     $inner = $m[2];
                     $is_legacy = (stripos($inner, 'find out more') !== false)
-                              || (stripos($inner, 'Get Yours Today') !== false);
+                              || (stripos($inner, 'Get Yours Today') !== false)
+                              || (stripos($inner, 'Get the best price today') !== false);
                     if (!$is_legacy) return $m[0];
                     $href = '';
                     if (preg_match('/\bhref="([^"]*)"/i', $attrs, $hm)) $href = $hm[1];
-                    $is_amazon = (bool) preg_match('/amazon\.[a-z.]+\b|\bamzn\.to\b|\bgeni\.us\b|\ba\.co\b/i', $href);
-                    $new_text  = $is_amazon ? 'Get the best price on Amazon →' : 'Get the best price today →';
+                    // 1.1.4: name the store the link opens (was Amazon for any
+                    // geni.us, and a bare "Get the best price today" otherwise).
+                    $store    = mvp_affiliate_plugin_store_for_link(html_entity_decode($href, ENT_QUOTES), $page, (int) get_the_ID());
+                    $new_text = $store !== '' ? 'Get the best price on ' . esc_html($store) . ' →' : 'Check the price on the seller’s site →';
                     return '<a' . $attrs . '>' . $new_text . '</a>';
                 },
                 $content
@@ -5130,7 +5333,7 @@ if (!function_exists('mvp_affiliate_rewrite_legacy_cta')) {
         if ($has_old_strip) {
             $content = preg_replace_callback(
                 '#<a([^>]*\bclass="gr-price-strip-btn"[^>]*)>(.*?)</a>#is',
-                function ($m) {
+                function ($m) use ($page) {
                     $attrs = $m[1];
                     $inner = $m[2];
                     $is_legacy =
@@ -5141,7 +5344,7 @@ if (!function_exists('mvp_affiliate_rewrite_legacy_cta')) {
 
                     $href = '';
                     if (preg_match('/\bhref="([^"]*)"/i', $attrs, $hm)) $href = $hm[1];
-                    $is_amazon = (bool) preg_match('/amazon\.|amzn\.to|geni\.us/i', $href);
+                    $store = mvp_affiliate_plugin_store_for_link(html_entity_decode($href, ENT_QUOTES), $page, (int) get_the_ID());
 
                     // Try to preserve productName from the legacy label so
                     // we don't lose the SEO-friendly product-specific copy.
@@ -5153,16 +5356,20 @@ if (!function_exists('mvp_affiliate_rewrite_legacy_cta')) {
                         $product_name = trim(strip_tags($pm[1]));
                     } elseif (preg_match('/Get (.+?)\s*—\s*Best Price Today/i', $inner, $pm)) {
                         $product_name = trim(strip_tags($pm[1]));
+                    } elseif (preg_match('/Get the best price today for (.+?)\s*→/i', $inner, $pm)) {
+                        $product_name = trim(strip_tags($pm[1]));
                     }
 
-                    if ($is_amazon) {
+                    // 1.1.4: the store it opens, by name; never a bare
+                    // "Get the best price today".
+                    if ($store !== '') {
                         $new_text = $product_name
-                            ? '🛒 Get the best price on Amazon for ' . esc_html($product_name) . ' →'
-                            : '🛒 Get the best price on Amazon →';
+                            ? '🛒 Get the best price on ' . esc_html($store) . ' for ' . esc_html($product_name) . ' →'
+                            : '🛒 Get the best price on ' . esc_html($store) . ' →';
                     } else {
                         $new_text = $product_name
-                            ? '🔗 Get the best price today for ' . esc_html($product_name) . ' →'
-                            : '🔗 Get the best price today →';
+                            ? '🔗 Check the price of ' . esc_html($product_name) . ' on the seller’s site →'
+                            : '🔗 Check the price on the seller’s site →';
                     }
                     return '<a' . $attrs . '>' . $new_text . '</a>';
                 },
@@ -5226,7 +5433,7 @@ add_action('init', function () {
 
         $lines[] = '';
         $lines[] = '## Product catalog';
-        $lines[] = '- [Machine-readable product feed (JSON)](' . home_url('/products.json') . ') — every reviewed product with its buy link, price/availability, and rating.';
+        $lines[] = '- [Machine-readable product feed (JSON)](' . home_url('/products.json') . '): every reviewed product with its buy link, price/availability, and rating.';
         $lines[] = '';
         $lines[] = '## About';
         $lines[] = '- [Home](' . home_url('/') . ')';
@@ -5268,7 +5475,7 @@ add_filter('robots_txt', function ($output) {
         'Applebot-Extended',                        // Apple Intelligence
         'Amazonbot', 'meta-externalagent',          // Amazon, Meta
     ];
-    $extra = "\n# AI assistants - explicitly allowed (MVP Affiliate AI-readiness)\n";
+    $extra = "\n# AI assistants: explicitly allowed (MVP Affiliate AI-readiness)\n";
     foreach ($bots as $b) {
         $extra .= "User-agent: {$b}\nAllow: /\n\n";
     }

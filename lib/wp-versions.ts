@@ -53,9 +53,17 @@ export const WP_VERSIONS = {
     downloadUrl: 'https://www.mvpaffiliate.io/mvp-affiliate-theme.zip',
   },
   plugin: {
+    // 1.1.4 (2026-12-07): the FAQ accordion stops at any MVP box, so the
+    // scorecard is no longer folded into the last answer; the default ad and the
+    // mid-article newsletter count only the article's own paragraphs, so they
+    // never land inside the author box; the Pros & Cons box shows on generated
+    // posts (block comments between heading and list); the "On this page" list
+    // shows on the MVP theme and leaves out the FAQ questions; ended deal
+    // buttons and the sticky buy bar name their store (Passport links too);
+    // no dashes in the words the plugin prints.
     // 1.1.3 (2026-10-19): the deal banner and button name the store MVP passes
     // (TikTok Shop, a promo link's store, Amazon), so every link says where it goes.
-    version: '1.1.3',
+    version: '1.1.4',
     downloadUrl: 'https://www.mvpaffiliate.io/mvp-affiliate.zip',
   },
 } as const

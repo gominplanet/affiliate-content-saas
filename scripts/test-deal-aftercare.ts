@@ -58,7 +58,8 @@ check('a rewrite that came back short is refused', !rewriteIsSafe(before, '<p>sh
 const PHP = read('wp-plugin/mvpaffiliate-platform/mvpaffiliate-platform.php')
 check('the plugin decides ended on the server, from the date or the ended flag',
   /\$ended = in_array\(strtolower\(trim\(\(string\) \$atts\['ended'\]\)\)/.test(PHP) && /\(\$end_iso !== '' && strtotime\(\$end_iso\) <= time\(\)\)/.test(PHP))
-check('an ended box says so and keeps a working button', /This deal has ended<\/div>/.test(PHP) && /Check today&apos;s price →/.test(PHP))
+// 1.1.4: the ended button names the store it opens (it said only "Check today's price").
+check('an ended box says so and keeps a working button', /This deal has ended<\/div>/.test(PHP) && /Check today&apos;s price on <\?php echo esc_html\(\$store\); \?> →/.test(PHP))
 check('the countdown no longer disables the button', !/cta\.style\.pointerEvents = 'none'/.test(PHP) && /heading\.textContent = 'This deal has ended'/.test(PHP))
 check('the closing block reads the end date from the same post\'s deal box', /preg_match\('\/\\\[mvp_deal_banner/.test(PHP) && /Still thinking about it\?/.test(PHP))
 // At least the version that shipped the ended state, and the header and the
