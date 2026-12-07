@@ -7,43 +7,112 @@
 // or saved but the blog's theme is too old to show it yet.
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ExternalLink, FlaskConical, Loader2 } from 'lucide-react'
 import {
   BLOG_LOOKS, BLOG_LOOKS_THEME_VERSION, blogLookInfo, lookPreviewUrl, themeAtLeast, themeShowsLooks,
   type BlogLook, type BlogLookColors, type BlogLookInfo,
 } from '@/lib/blog-looks'
 
-const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800'
+const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500;700;800&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800&family=Newsreader:opsz,wght@6..72,500&family=Public+Sans:wght@600&family=Anton&family=Source+Serif+4:wght@400&family=Barlow+Condensed:wght@700&family=Barlow:wght@600&family=DM+Serif+Display&family=Cormorant+Garamond:wght@700&family=Montserrat:wght@600'
 
 type Result = { kind: 'ok' | 'wp-failed' | 'not-connected' | 'error'; text: string } | null
 
 function Drawing({ look }: { look: BlogLookInfo }) {
   const p = look.preview
+  const sketch = p.sketch ?? 'standard'
   const r = `${Math.min(p.radius, 10)}px`
-  return (
-    <div aria-hidden="true" style={{ background: p.bg, color: p.ink, borderRadius: 10, overflow: 'hidden', border: `1px solid ${p.line === p.ink ? '#d4d4d8' : p.line}`, aspectRatio: '16 / 11', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ background: p.header, color: p.headerInk, padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `${look.id === 'magazine' ? 2 : 1}px solid ${p.line}` }}>
-        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: 10, letterSpacing: look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' ? 'uppercase' : 'none' }}>Your blog</span>
-        <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 12, height: 3, borderRadius: 2, background: p.headerInk, opacity: 0.45 }} />)}</span>
+  const pic = `color-mix(in srgb, ${p.accent} 22%, ${p.card})`
+  const soft = `color-mix(in srgb, ${p.muted} 18%, ${p.bg})`
+  // A picture, a headline in the theme's own type, and lines of text.
+  const Pic = ({ h, flex, tall }: { h?: number; flex?: string; tall?: boolean }) => <div style={{ flex, minHeight: h ?? 30, aspectRatio: tall ? '4 / 5' : undefined, borderRadius: r, background: pic }} />
+  const Head = ({ size = 9.5, text = 'The vacuum we would buy again', center }: { size?: number; text?: string; center?: boolean }) => (
+    <span style={{ fontFamily: p.headFont, fontWeight: 700, fontSize: size, lineHeight: 1.1, textAlign: center ? 'center' : 'left' }}>{text}</span>
+  )
+  const Lines = ({ n = 2, w = ['90%', '70%', '80%', '60%'] }: { n?: number; w?: string[] }) => (
+    <>{Array.from({ length: n }, (_, i) => <div key={i} style={{ height: 3, width: w[i % w.length], borderRadius: 2, background: p.ink, opacity: 0.45 }} />)}</>
+  )
+  const Col = ({ children, flex = '1 1 0', gap = 3, rule }: { children: ReactNode; flex?: string; gap?: number; rule?: string }) => (
+    <div style={{ flex, minWidth: 0, display: 'flex', flexDirection: 'column', gap, borderLeft: rule === 'left' ? `1px solid ${p.line}` : undefined, borderTop: rule === 'top' ? `3px solid ${p.ink}` : undefined, paddingLeft: rule === 'left' ? 5 : undefined, paddingTop: rule === 'top' ? 3 : undefined }}>{children}</div>
+  )
+
+  let body: ReactNode
+  if (sketch === 'tiles') {
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gridTemplateRows: '1fr 1fr', gap: 4, flexGrow: 1 }}>
+        <div style={{ gridRow: 'span 2', borderRadius: r, background: pic, padding: 5, display: 'flex', alignItems: 'flex-end' }}><Head size={9} /></div>
+        {[0, 1, 2, 3].map((i) => <div key={i} style={{ borderRadius: r, background: soft }} />)}
       </div>
-      <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
+    )
+  } else if (sketch === 'paper') {
+    body = (
+      <div style={{ display: 'flex', gap: 6, flexGrow: 1 }}>
+        <Col flex="2 1 0"><Pic h={38} /><Head size={9.5} /><Lines n={1} /></Col>
+        <Col><Pic h={16} /><Lines n={2} /><div style={{ borderTop: `1px solid ${p.line}` }} /><Lines n={2} /></Col>
+        <Col rule="left"><Lines n={2} /><div style={{ borderTop: `1px solid ${p.line}` }} /><Lines n={2} /><div style={{ borderTop: `1px solid ${p.line}` }} /><Lines n={2} /></Col>
+      </div>
+    )
+  } else if (sketch === 'pop') {
+    body = (
+      <div style={{ display: 'flex', gap: 5, flexGrow: 1, alignItems: 'flex-start' }}>
+        <Col><div style={{ height: 8 }} /><Pic h={14} /><Head size={7} text="Big night" /><Lines n={2} /></Col>
+        <Col flex="1.6 1 0"><div style={{ padding: 2, border: `1px solid ${p.line}` }}><Pic h={24} /></div><Head size={10} text="The vacuum we would buy" center /></Col>
+        <Col><div style={{ height: 8 }} /><Pic h={14} /><Head size={7} text="Out now" /><Lines n={2} /></Col>
+        <Col rule="top"><span style={{ fontFamily: p.headFont, fontSize: 8 }}>LATEST</span><Lines n={4} /></Col>
+      </div>
+    )
+  } else if (sketch === 'trio' || sketch === 'tall') {
+    const row = (i: number) => <div key={i} style={{ display: 'flex', gap: 3 }}><div style={{ width: 11, height: 11, borderRadius: r, background: soft, flexShrink: 0 }} /><div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={2} /></div></div>
+    body = (
+      <div style={{ display: 'flex', gap: 5, flexGrow: 1, alignItems: 'flex-start' }}>
+        <Col><span style={{ fontFamily: sketch === 'tall' ? p.bodyFont : p.headFont, fontWeight: 800, fontSize: 8 }}>{sketch === 'tall' ? 'The latest' : 'Just published'}</span>{[0, 1, 2].map(row)}</Col>
+        <Col flex="1.7 1 0">
+          {sketch === 'tall'
+            ? <div style={{ borderRadius: r, background: pic, minHeight: 62, padding: 4, display: 'flex', alignItems: 'flex-end' }}><Head size={8.5} /></div>
+            : <><Pic h={36} /><Head size={9} /></>}
+        </Col>
+        <Col><Head size={7.5} text="Picks we keep" /><div style={{ display: 'flex', gap: 3 }}><div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={3} /></div><div style={{ width: 12, height: 12, borderRadius: r, background: soft }} /></div></Col>
+      </div>
+    )
+  } else if (sketch === 'wide') {
+    body = (
+      <>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Pic h={36} flex="1.5 1 0" /><Col><Head size={9.5} /><Lines n={1} /></Col></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i}><div style={{ height: 12, borderRadius: r, background: soft }} /><div style={{ height: 3, marginTop: 3, width: '80%', borderRadius: 2, background: p.ink, opacity: 0.5 }} /></div>)}</div>
+      </>
+    )
+  } else {
+    body = (
+      <>
         <div style={{ display: 'flex', gap: 6 }}>
-          <div style={{ flex: '1 1 55%', borderRadius: r, background: `color-mix(in srgb, ${p.accent} 22%, ${p.card})`, minHeight: 34 }} />
+          <div style={{ flex: '1 1 55%', borderRadius: r, background: pic, minHeight: 34 }} />
           <div style={{ flex: '1 1 45%', display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontFamily: p.headFont, fontWeight: 700, fontSize: 9.5, lineHeight: 1.15 }}>The vacuum we would buy again</span>
+            <Head />
             <span style={{ fontFamily: p.bodyFont, fontSize: 7.5, color: p.muted }}>Six weeks of testing</span>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
           {[0, 1, 2].map((i) => (
             <div key={i} style={{ background: p.card, border: p.card === p.bg ? 'none' : `1px solid ${p.line}`, borderRadius: r, padding: p.card === p.bg ? 0 : 3 }}>
-              <div style={{ height: 14, borderRadius: r, background: `color-mix(in srgb, ${p.muted} 18%, ${p.bg})` }} />
+              <div style={{ height: 14, borderRadius: r, background: soft }} />
               <div style={{ height: 3, marginTop: 3, width: '80%', borderRadius: 2, background: p.ink, opacity: 0.6 }} />
             </div>
           ))}
         </div>
-        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
+      </>
+    )
+  }
+
+  const centered = sketch === 'paper' || sketch === 'pop' || sketch === 'trio' || sketch === 'tall' || sketch === 'wide'
+  return (
+    <div aria-hidden="true" style={{ background: p.bg, color: p.ink, borderRadius: 10, overflow: 'hidden', border: `1px solid ${p.line === p.ink ? '#d4d4d8' : p.line}`, aspectRatio: '16 / 11', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ background: p.header, color: p.headerInk, padding: '6px 8px', display: 'flex', justifyContent: centered ? 'center' : 'space-between', alignItems: 'center', borderBottom: `${look.id === 'magazine' ? 2 : 1}px solid ${p.line}` }}>
+        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: sketch === 'pop' ? 13 : 10, letterSpacing: look.id === 'luxe' ? '0.2em' : look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' || sketch === 'pop' || look.id === 'luxe' || look.id === 'guide' ? 'uppercase' : 'none' }}>Your blog</span>
+        {!centered && <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 12, height: 3, borderRadius: 2, background: p.headerInk, opacity: 0.45 }} />)}</span>}
+      </div>
+      <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
+        {body}
+        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' || look.id === 'glow' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
       </div>
     </div>
   )

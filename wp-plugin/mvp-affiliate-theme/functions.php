@@ -108,6 +108,11 @@ if (!function_exists('mvp_affiliate_blog_looks')) {
             'night'     => 'family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600',
             'home'      => 'family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700',
             'deals'     => 'family=Rubik:wght@400;500;700;800',
+            'ledger'    => 'family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700',
+            'pop'       => 'family=Anton&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400;8..60,600&family=Libre+Franklin:wght@500;600;700;800',
+            'guide'     => 'family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600',
+            'glow'      => 'family=DM+Serif+Display&family=Archivo:wdth,wght@62..125,400..900',
+            'luxe'      => 'family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600',
         ];
     }
 }
@@ -139,10 +144,18 @@ if (!function_exists('mvp_affiliate_look_template')) {
      *  none and the standard template draws the page. Only looks listed
      *  here have layouts; a file that is missing never breaks a page. */
     function mvp_affiliate_look_template(string $page): string {
-        $layouts = ['night' => ['front-page', 'single', 'header-bar']];
+        $masthead = ['front-page' => '', 'single' => 'looks/shared/single', 'header-bar' => 'looks/shared/header-masthead'];
+        $layouts = [
+            'night'  => ['front-page' => 'looks/night/front-page', 'single' => 'looks/night/single', 'header-bar' => 'looks/night/header-bar'],
+            'ledger' => ['front-page' => 'looks/ledger/front-page'] + $masthead,
+            'pop'    => ['front-page' => 'looks/pop/front-page'] + $masthead,
+            'guide'  => ['front-page' => 'looks/guide/front-page'] + $masthead,
+            'glow'   => ['front-page' => 'looks/glow/front-page'] + $masthead,
+            'luxe'   => ['front-page' => 'looks/luxe/front-page'] + $masthead,
+        ];
         $look = mvp_affiliate_current_look();
-        if (empty($layouts[$look]) || !in_array($page, $layouts[$look], true)) return '';
-        $slug = 'looks/' . $look . '/' . $page;
+        $slug = (string) ($layouts[$look][$page] ?? '');
+        if ($slug === '') return '';
         return file_exists(get_template_directory() . '/' . $slug . '.php') ? $slug : '';
     }
 }
@@ -274,6 +287,7 @@ add_filter('mvp_affiliate_theme_active', '__return_true');
 // ── Helpers (shortcut accessors) ────────────────────────────────────────────
 require_once get_template_directory() . '/inc/template-tags.php';
 require_once get_template_directory() . '/inc/customizations.php';
+require_once get_template_directory() . '/inc/looks-layout.php';
 
 // ── Excerpt tweaks ──────────────────────────────────────────────────────────
 add_filter('excerpt_length', function () { return 28; });
