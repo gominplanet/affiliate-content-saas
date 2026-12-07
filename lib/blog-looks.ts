@@ -13,9 +13,10 @@
 // until all three agree. Pure.
 
 export type BlogLook = 'editorial' | 'magazine' | 'clean' | 'night' | 'home' | 'deals' | 'ledger' | 'pop' | 'guide' | 'glow' | 'luxe'
+  | 'trail' | 'playroom' | 'notebook' | 'board' | 'workshop' | 'pulse'
 
 /** How the picker card draws the homepage: the usual page, or a look's own layout. */
-export type BlogLookSketch = 'standard' | 'tiles' | 'paper' | 'pop' | 'trio' | 'tall' | 'wide'
+export type BlogLookSketch = 'standard' | 'tiles' | 'paper' | 'pop' | 'trio' | 'tall' | 'wide' | 'fullbleed' | 'bubbles' | 'column' | 'masonry' | 'log' | 'split'
 
 /** Whose colors a theme uses: its own palette, or the member's Brand Profile color as the accent. */
 export type BlogLookColors = 'theme' | 'brand'
@@ -93,6 +94,38 @@ export const BLOG_LOOKS: readonly BlogLookInfo[] = [
     id: 'luxe', name: 'Luxe', forWho: 'Watches, menswear, travel and premium gear',
     preview: { bg: '#ffffff', ink: '#0d0d0d', muted: '#5b5b5b', card: '#ffffff', line: '#e3ddd2', accent: '#8a6a37', header: '#ffffff', headerInk: '#0d0d0d', headFont: '"Cormorant Garamond", Georgia, serif', bodyFont: 'Montserrat, system-ui, sans-serif', radius: 0, sketch: 'wide' },
     layout: { from: '1.4.48', what: 'a spaced-out masthead, a wide lead story, a run of four picks, and a block for each category, every second one on black' },
+  },
+  // Six more (theme 1.4.49, Seb 2026-12-07: "add more themes"), one for each
+  // kind of blog the first eleven did not speak to.
+  {
+    id: 'trail', name: 'Trail', forWho: 'Outdoor, camping, travel and adventure gear',
+    preview: { bg: '#f2f1ec', ink: '#1c2a22', muted: '#5f6a63', card: '#f2f1ec', line: '#d5d2c6', accent: '#b44a19', header: '#1c2a22', headerInk: '#f2f1ec', headFont: '"Zilla Slab", Rockwell, Georgia, serif', bodyFont: '"Work Sans", system-ui, sans-serif', radius: 4, sketch: 'fullbleed' },
+    layout: { from: '1.4.49', what: 'the lead story across the whole screen with its headline on the picture, field notes that swap sides, and a row of three for each category' },
+  },
+  {
+    id: 'playroom', name: 'Playroom', forWho: 'Kids, toys, family, pets and gifts',
+    preview: { bg: '#fffaf2', ink: '#2b2340', muted: '#6a6380', card: '#ffe0e8', line: '#efe4d2', accent: '#c63f28', header: '#fffaf2', headerInk: '#2b2340', headFont: 'Fredoka, "Trebuchet MS", sans-serif', bodyFont: 'Nunito, system-ui, sans-serif', radius: 16, sketch: 'bubbles' },
+    layout: { from: '1.4.49', what: 'the lead story in a big rounded panel, picks on soft colored cards, and every category as a big button with its post count' },
+  },
+  {
+    id: 'notebook', name: 'Notebook', forWho: 'Writers and personal review blogs',
+    preview: { bg: '#fdfdfb', ink: '#1d1d1b', muted: '#666661', card: '#fdfdfb', line: '#e4e2dc', accent: '#a82820', header: '#fdfdfb', headerInk: '#1d1d1b', headFont: 'Literata, Georgia, serif', bodyFont: '"IBM Plex Sans", system-ui, sans-serif', radius: 0, sketch: 'column' },
+    layout: { from: '1.4.49', what: 'one narrow column in a reading serif, the newest posts as a list of headlines with a line of summary, and few pictures' },
+  },
+  {
+    id: 'board', name: 'Board', forWho: 'Home decor, fashion finds and gift ideas',
+    preview: { bg: '#f4f2ef', ink: '#1f1f1f', muted: '#666666', card: '#ffffff', line: '#e0dcd5', accent: '#b93c0c', header: '#ffffff', headerInk: '#1f1f1f', headFont: 'Outfit, "Avenir Next", sans-serif', bodyFont: 'Karla, system-ui, sans-serif', radius: 12, sketch: 'masonry' },
+    layout: { from: '1.4.49', what: 'a wall of cards in columns of different heights, a smaller wall for each category, and a search box by the masthead' },
+  },
+  {
+    id: 'workshop', name: 'Workshop', forWho: 'Tools, DIY, garage and car gear',
+    preview: { bg: '#f1f1ef', ink: '#161616', muted: '#5c5c5c', card: '#ffffff', line: '#d3d3ce', accent: '#935700', header: '#1b1b1b', headerInk: '#f1f1ef', headFont: '"Chakra Petch", "Arial Narrow", sans-serif', bodyFont: '"IBM Plex Sans", system-ui, sans-serif', radius: 2, sketch: 'log' },
+    layout: { from: '1.4.49', what: 'a dark masthead with a hazard stripe, the lead beside a log of the latest, and each category as a list in two columns' },
+  },
+  {
+    id: 'pulse', name: 'Pulse', forWho: 'Fitness, sports and active gear',
+    preview: { bg: '#ffffff', ink: '#0f0f0f', muted: '#5c5c5c', card: '#ffffff', line: '#e2e2e2', accent: '#d02a14', header: '#0f0f0f', headerInk: '#ffffff', headFont: 'Kanit, "Arial Black", sans-serif', bodyFont: 'Figtree, system-ui, sans-serif', radius: 6, sketch: 'split' },
+    layout: { from: '1.4.49', what: 'slanted heavy capitals, the lead split between a dark panel and its picture, and a red bar on every pick' },
   },
 ]
 

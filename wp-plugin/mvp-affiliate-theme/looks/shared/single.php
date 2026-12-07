@@ -1,5 +1,5 @@
 <?php if (!defined('ABSPATH')) exit;
-/* A post under Ledger, Pop, Guide, Glow or Luxe (single.php hands over here).
+/* A post under any look with its own homepage but Night (single.php hands over here).
    A title band with "Where to buy" beside the title (only when the store is
    known; its button names the store and says it is an affiliate link), then
    the article with the same sidebar as every post, then four more stories.

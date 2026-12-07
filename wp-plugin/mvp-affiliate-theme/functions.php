@@ -113,6 +113,12 @@ if (!function_exists('mvp_affiliate_blog_looks')) {
             'guide'     => 'family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600',
             'glow'      => 'family=DM+Serif+Display&family=Archivo:wdth,wght@62..125,400..900',
             'luxe'      => 'family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600',
+            'trail'     => 'family=Zilla+Slab:wght@500;600;700&family=Work+Sans:wght@400;500;600',
+            'playroom'  => 'family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700',
+            'notebook'  => 'family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=IBM+Plex+Sans:wght@400;500;600',
+            'board'     => 'family=Outfit:wght@500;600;700&family=Karla:wght@400;500;600',
+            'workshop'  => 'family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500',
+            'pulse'     => 'family=Kanit:ital,wght@0,500;0,700;1,700;1,800&family=Figtree:wght@400;500;600;700',
         ];
     }
 }
@@ -152,6 +158,12 @@ if (!function_exists('mvp_affiliate_look_template')) {
             'guide'  => ['front-page' => 'looks/guide/front-page'] + $masthead,
             'glow'   => ['front-page' => 'looks/glow/front-page'] + $masthead,
             'luxe'   => ['front-page' => 'looks/luxe/front-page'] + $masthead,
+            'trail'    => ['front-page' => 'looks/trail/front-page'] + $masthead,
+            'playroom' => ['front-page' => 'looks/playroom/front-page'] + $masthead,
+            'notebook' => ['front-page' => 'looks/notebook/front-page'] + $masthead,
+            'board'    => ['front-page' => 'looks/board/front-page'] + $masthead,
+            'workshop' => ['front-page' => 'looks/workshop/front-page'] + $masthead,
+            'pulse'    => ['front-page' => 'looks/pulse/front-page'] + $masthead,
         ];
         $look = mvp_affiliate_current_look();
         $slug = (string) ($layouts[$look][$page] ?? '');

@@ -26,6 +26,8 @@
 
 export const WP_VERSIONS = {
   theme: {
+    // 1.4.49 (2026-12-07): six more looks with their own homepage: Trail,
+    // Playroom, Notebook, Board, Workshop and Pulse.
     // 1.4.48 (2026-12-07): five looks with their own layouts, from blogs
     // Seb likes: Ledger, Pop, Guide, Glow and Luxe (masthead header, their own
     // homepage, posts with Where to buy beside the title).
@@ -35,7 +37,7 @@ export const WP_VERSIONS = {
     // 1.4.46 (2026-12-07): one-click looks (Blog design → Themes, Labs):
     // Magazine, Clean, Night, Warm Home and Deal Hunter beside Editorial.
     // 1.4.45 (2026-10-19): the phone Buy bar names the store it opens.
-    version: '1.4.48',
+    version: '1.4.49',
     downloadUrl: 'https://www.mvpaffiliate.io/mvp-affiliate-theme.zip',
   },
   plugin: {

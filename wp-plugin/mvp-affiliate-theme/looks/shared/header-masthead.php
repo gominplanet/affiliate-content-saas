@@ -1,5 +1,5 @@
 <?php if (!defined('ABSPATH')) exit;
-/* The masthead header for Ledger, Pop, Guide, Glow and Luxe: the blog's name in
+/* The masthead header for every look with its own homepage but Night: the blog's name in
    the middle, search on one side, the categories as a row of links (above the
    name for Pop, below it for the others; scrolling sideways on a phone, so
    there is no menu to open). Guide and Glow keep a search box open on
@@ -15,6 +15,12 @@ $styles = [
     'guide'  => ['search' => 'box',    'nav' => 'below', 'date' => false],
     'glow'   => ['search' => 'box',    'nav' => 'below', 'date' => false],
     'luxe'   => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'trail'    => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'playroom' => ['search' => 'box',    'nav' => 'below', 'date' => false],
+    'notebook' => ['search' => 'button', 'nav' => 'below', 'date' => false],
+    'board'    => ['search' => 'box',    'nav' => 'below', 'date' => false],
+    'workshop' => ['search' => 'button', 'nav' => 'below', 'date' => true],
+    'pulse'    => ['search' => 'button', 'nav' => 'below', 'date' => false],
 ];
 $st = $styles[$look] ?? $styles['ledger'];
 

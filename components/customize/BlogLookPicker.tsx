@@ -14,7 +14,7 @@ import {
   type BlogLook, type BlogLookColors, type BlogLookInfo,
 } from '@/lib/blog-looks'
 
-const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500;700;800&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800&family=Newsreader:opsz,wght@6..72,500&family=Public+Sans:wght@600&family=Anton&family=Source+Serif+4:wght@400&family=Barlow+Condensed:wght@700&family=Barlow:wght@600&family=DM+Serif+Display&family=Cormorant+Garamond:wght@700&family=Montserrat:wght@600'
+const PREVIEW_FONTS = 'family=Archivo+Narrow:wght@700&family=Archivo:wght@500;700;800&family=Inter:wght@500;700&family=Manrope:wght@800&family=Fraunces:opsz,wght@9..144,700&family=Nunito+Sans:wght@600&family=Rubik:wght@500;800&family=Newsreader:opsz,wght@6..72,500&family=Public+Sans:wght@600&family=Anton&family=Source+Serif+4:wght@400&family=Barlow+Condensed:wght@700&family=Barlow:wght@600&family=DM+Serif+Display&family=Cormorant+Garamond:wght@700&family=Montserrat:wght@600&family=Zilla+Slab:wght@700&family=Work+Sans:wght@500&family=Fredoka:wght@600&family=Nunito:wght@600&family=Literata:wght@600&family=IBM+Plex+Sans:wght@500&family=Outfit:wght@600&family=Karla:wght@500&family=Chakra+Petch:wght@700&family=Kanit:ital,wght@1,800&family=Figtree:wght@600'
 
 type Result = { kind: 'ok' | 'wp-failed' | 'not-connected' | 'error'; text: string } | null
 
@@ -74,6 +74,57 @@ function Drawing({ look }: { look: BlogLookInfo }) {
         <Col><Head size={7.5} text="Picks we keep" /><div style={{ display: 'flex', gap: 3 }}><div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={3} /></div><div style={{ width: 12, height: 12, borderRadius: r, background: soft }} /></div></Col>
       </div>
     )
+  } else if (sketch === 'fullbleed') {
+    body = (
+      <>
+        <div style={{ margin: '-8px -8px 0', minHeight: 40, background: pic, padding: '6px 8px', display: 'flex', alignItems: 'flex-end' }}><Head size={9.5} /></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2].map((i) => <div key={i}><div style={{ height: 12, borderRadius: r, background: soft }} /><div style={{ height: 3, marginTop: 3, width: '80%', borderRadius: 2, background: p.ink, opacity: 0.5 }} /></div>)}</div>
+        <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}><Col><Lines n={2} /></Col><Pic h={14} flex="1 1 0" /></div>
+      </>
+    )
+  } else if (sketch === 'bubbles') {
+    const tints = ['#ffe0e8', '#dcefff', '#fff1b8', '#dff5d6']
+    body = (
+      <>
+        <div style={{ display: 'flex', gap: 5, padding: 4, borderRadius: 12, background: '#ffe3d6', alignItems: 'center' }}><Pic h={26} flex="1.3 1 0" /><Col><Head size={9} /></Col></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{tints.map((t) => <div key={t} style={{ background: t, borderRadius: 8, padding: 3 }}><div style={{ height: 9, borderRadius: 6, background: soft }} /></div>)}</div>
+        <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{tints.map((t, i) => <span key={i} style={{ background: t, borderRadius: 999, padding: '1px 6px', fontFamily: p.headFont, fontSize: 7 }}>{['Toys', 'Baby', 'Pets', 'Gifts'][i]}</span>)}</div>
+      </>
+    )
+  } else if (sketch === 'column') {
+    body = (
+      <div style={{ width: '62%', alignSelf: 'center', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Pic h={22} /><Head size={9} />
+        {[0, 1, 2].map((i) => <div key={i} style={{ borderTop: `1px solid ${p.line}`, paddingTop: 3, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={2} /></div>)}
+      </div>
+    )
+  } else if (sketch === 'masonry') {
+    const hs = [[30, 18, 24], [20, 30, 16], [26, 16, 28], [16, 26, 20]]
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4, flexGrow: 1, alignItems: 'start' }}>
+        {hs.map((col, c) => <div key={c} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{col.map((h, i) => <div key={i} style={{ background: p.card, borderRadius: 6, padding: 2 }}><div style={{ height: h, borderRadius: 5, background: c === 0 && i === 0 ? pic : soft }} /></div>)}</div>)}
+      </div>
+    )
+  } else if (sketch === 'log') {
+    body = (
+      <>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Col flex="2 1 0"><Pic h={32} /><Head size={9} /></Col>
+          <Col><span style={{ alignSelf: 'flex-start', background: '#f2b705', color: '#161616', fontFamily: 'monospace', fontSize: 6.5, padding: '1px 3px' }}>LATEST</span>{[0, 1, 2].map((i) => <div key={i} style={{ borderTop: `1px dashed ${p.line}`, paddingTop: 2, display: 'flex', flexDirection: 'column', gap: 2 }}><Lines n={1} /><span style={{ fontFamily: 'monospace', fontSize: 5.5, color: p.muted }}>DEC 2 · 4 MIN</span></div>)}</Col>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2].map((i) => <div key={i} style={{ height: 12, background: p.card, border: `1px solid ${p.line}` }} />)}</div>
+      </>
+    )
+  } else if (sketch === 'split') {
+    body = (
+      <>
+        <div style={{ display: 'flex', borderRadius: r, overflow: 'hidden', minHeight: 40 }}>
+          <div style={{ flex: '1 1 0', background: '#0f0f0f', padding: 5, display: 'flex', flexDirection: 'column', gap: 3, justifyContent: 'center' }}><span style={{ alignSelf: 'flex-start', background: p.accent, color: '#fff', fontSize: 6, padding: '1px 3px' }}>FITNESS</span><span style={{ fontFamily: p.headFont, fontStyle: 'italic', fontWeight: 800, fontSize: 9, color: '#fff', textTransform: 'uppercase', lineHeight: 1 }}>The vacuum we would buy again</span></div>
+          <div style={{ flex: '1.3 1 0', background: pic }} />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: `2px solid ${p.accent}`, paddingTop: 2 }}><div style={{ height: 10, borderRadius: r, background: soft }} /></div>)}</div>
+      </>
+    )
   } else if (sketch === 'wide') {
     body = (
       <>
@@ -103,16 +154,16 @@ function Drawing({ look }: { look: BlogLookInfo }) {
     )
   }
 
-  const centered = sketch === 'paper' || sketch === 'pop' || sketch === 'trio' || sketch === 'tall' || sketch === 'wide'
+  const centered = sketch !== 'standard' && sketch !== 'tiles'
   return (
     <div aria-hidden="true" style={{ background: p.bg, color: p.ink, borderRadius: 10, overflow: 'hidden', border: `1px solid ${p.line === p.ink ? '#d4d4d8' : p.line}`, aspectRatio: '16 / 11', display: 'flex', flexDirection: 'column' }}>
       <div style={{ background: p.header, color: p.headerInk, padding: '6px 8px', display: 'flex', justifyContent: centered ? 'center' : 'space-between', alignItems: 'center', borderBottom: `${look.id === 'magazine' ? 2 : 1}px solid ${p.line}` }}>
-        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: sketch === 'pop' ? 13 : 10, letterSpacing: look.id === 'luxe' ? '0.2em' : look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' || sketch === 'pop' || look.id === 'luxe' || look.id === 'guide' ? 'uppercase' : 'none' }}>Your blog</span>
+        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: sketch === 'pop' ? 13 : 10, letterSpacing: look.id === 'luxe' ? '0.2em' : look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' || sketch === 'pop' || look.id === 'luxe' || look.id === 'guide' || look.id === 'workshop' || look.id === 'pulse' ? 'uppercase' : 'none', fontStyle: look.id === 'pulse' ? 'italic' : 'normal' }}>Your blog</span>
         {!centered && <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 12, height: 3, borderRadius: 2, background: p.headerInk, opacity: 0.45 }} />)}</span>}
       </div>
       <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
         {body}
-        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' || look.id === 'glow' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
+        <span style={{ alignSelf: 'flex-start', marginTop: 'auto', fontFamily: p.bodyFont, fontSize: 7.5, fontWeight: 700, padding: '3px 6px', borderRadius: look.id === 'home' || look.id === 'glow' || look.id === 'playroom' || look.id === 'board' ? 999 : Math.min(p.radius, 6), background: p.accent, color: look.id === 'night' ? '#14161a' : '#ffffff' }}>Check price on Amazon</span>
       </div>
     </div>
   )

@@ -201,6 +201,26 @@ if (!function_exists('mvp_look_head')) {
     }
 }
 
+if (!function_exists('mvp_look_category_tiles')) {
+    /** The blog's categories as big buttons, each naming its category and how many posts it holds. */
+    function mvp_look_category_tiles(int $max = 8): void {
+        $cats = array_slice(array_values(array_filter(
+            get_categories(['orderby' => 'count', 'order' => 'DESC', 'hide_empty' => true]),
+            fn($c) => $c->slug !== 'uncategorized'
+        )), 0, $max);
+        if (!$cats) return;
+        echo '<nav class="mvp-ct-list" aria-label="' . esc_attr__('Browse by topic', 'mvp-affiliate') . '">';
+        foreach ($cats as $c) {
+            $n = (int) $c->count;
+            echo '<a class="mvp-ct" href="' . esc_url(get_category_link($c->term_id)) . '">'
+                . '<span class="mvp-ct-name">' . esc_html($c->name) . '</span>'
+                . '<span class="mvp-ct-count">' . esc_html(sprintf(_n('%d post', '%d posts', $n, 'mvp-affiliate'), $n)) . '</span>'
+                . '</a>';
+        }
+        echo '</nav>';
+    }
+}
+
 if (!function_exists('mvp_look_newsletter')) {
     /** The creator's newsletter box at one of the homepage slots, when they placed one there. */
     function mvp_look_newsletter(string $slot): void {
