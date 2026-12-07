@@ -231,7 +231,10 @@ export default function JoinedCampaignsPage() {
           : `Failed (${res.status})`), { id: tId, duration: 10000 })
         return
       }
-      toast.success('Blog post published.', { id: tId, duration: 6000 })
+      // linkNote: the post's link is not the creator's link style (a failed
+      // Passport, Bitly or Geniuslink link went out plain). Said, not hidden.
+      if (j.linkNote) toast.warning('Blog post published. Its link is not your link style.', { id: tId, description: String(j.linkNote), duration: 15000 })
+      else toast.success('Blog post published.', { id: tId, duration: 6000 })
       await load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to generate', { id: tId, duration: 8000 })

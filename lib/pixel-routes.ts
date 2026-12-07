@@ -72,6 +72,7 @@ export const FUNNEL_ROUTES = [
  * requires every such route to appear either here or in FUNNEL_ROUTES.
  */
 export const NOT_FUNNEL_ROUTES: Record<string, string> = {
+  '/threads-deletion-confirmed': 'the status page Threads links to after a member asks Meta to delete their data; not a prospect page',
   '/agency': 'accepting an invite to somebody else\'s account, not a prospect',
   '/landing-preview': 'an internal preview of a draft landing page; counting it would file Seb\'s own reviews as prospect traffic',
   '/link-domain': 'a shopper who clicked a Passport link, not a creator buying MVP',

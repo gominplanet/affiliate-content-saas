@@ -101,6 +101,42 @@ for (const r of ['/newsletter-confirmed', '/newsletter-unsubscribed']) {
     'reached only from an email, so by definition from a logged-out browser')
 }
 
+// ── the public API answers its callers, not a login page ────────────────────
+//
+// /api/v1 callers send an API key and no session, so until it was listed every
+// call (the documented unauthenticated /api/v1/health included) was sent to
+// /login. Being open is only safe because every route checks the key itself,
+// so that is held here too: a new /api/v1 route without the check fails.
+check('the public API is reachable without a session', isPublic('/api/v1/me') && isPublic('/api/v1/health'),
+  'add /api/v1 to publicPaths; API keys never carry a session cookie')
+{
+  const apiRoutes = (function walk(dir: string): string[] {
+    return readdirSync(dir).flatMap((e) => {
+      const full = join(dir, e)
+      return statSync(full).isDirectory() ? walk(full) : (e === 'route.ts' ? [full] : [])
+    })
+  })('app/api/v1')
+  check('the public API routes were found', apiRoutes.length >= 3, apiRoutes.join(' '))
+  for (const f of apiRoutes) {
+    if (f.endsWith(join('health', 'route.ts'))) continue
+    const src = readFileSync(f, 'utf8')
+    check(`${f} checks the API key before anything else`,
+      /const auth = await authenticateApiKey\(req\)\s*\n\s*if \(!auth\.ok\)/.test(src),
+      'every /api/v1 route is public to middleware, so the key check is its only lock')
+  }
+}
+
+// ── Meta's data deletion status page ─────────────────────────────────────────
+// Returned to Meta by app/api/auth/threads/delete-data, opened by someone who
+// just removed MVP from Threads. It was a 404 behind the login.
+check('the Threads deletion status page exists', found.includes('/threads-deletion-confirmed'))
+check('the Threads deletion status page is public', isPublic('/threads-deletion-confirmed'))
+{
+  const del = readFileSync('app/api/auth/threads/delete-data/route.ts', 'utf8')
+  check('the deletion callback points at that page', /\/threads-deletion-confirmed\?id=/.test(del))
+  check('the confirmation code carries what actually happened', /_\$\{outcome\}`/.test(del))
+}
+
 // ── the whitelist itself has not been loosened ──────────────────────────────
 {
   // A bare '/' or an empty entry would whitelist the entire app, which is the

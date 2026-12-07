@@ -73,19 +73,46 @@ const RUNNER = live(read('lib/generation-job-runner.ts'))
   const budget = m ? Number(m[1].replace(/_/g, '')) : 0
   check('the budget is declared as a number, not left to a default',
     budget > 0, String(budget))
-  check('it is long enough for a post that takes 250 to 290 seconds',
-    budget >= 240_000, `${budget}ms`)
-  check('and short enough to report the outcome before the platform cuts the request',
-    budget <= 295_000, `${budget}ms, against a 300s clamp without Fluid Compute`)
+  // 2026-12-07: a post takes about five minutes to write (measured 12-06), so
+  // the 290s budget reported most schedules as failed while generate went on
+  // and scheduled them. Raised to the worker's long wait, sent over node:https
+  // (lib/long-http) because Node's fetch stops waiting for headers at 300s.
+  check('it is long enough for a post that takes about five minutes',
+    budget >= 480_000, `${budget}ms`)
+  const maxDur = Number((SCHEDULE_LIVE.match(/export const maxDuration = (\d+)/) || [])[1] || 0) * 1000
+  check('and short enough to check what happened and answer before the route is cut off',
+    maxDur > 0 && budget <= maxDur - 30_000, `${budget}ms against maxDuration ${maxDur}ms`)
 
   // Pinned against the worker rather than as a bare number: the two call the
   // same route to do the same work, and one of them drifting is how this
   // reappears on the path nobody was watching.
-  const rm = RUNNER.match(/RUNNER_ABORT_MS = LONG_RUN \? [0-9_]+ : ([0-9_]+)/)
+  const rm = RUNNER.match(/RUNNER_ABORT_MS = LONG_RUN \? ([0-9_]+) : [0-9_]+/)
   const runnerBudget = rm ? Number(rm[1].replace(/_/g, '')) : 0
   check('it matches the budget the generation worker uses for the same call',
     budget === runnerBudget, `schedule-publish ${budget}, worker ${runnerBudget}`)
+  check('the call goes over node:https, which has no 300s header deadline of its own',
+    /genRes = await nodeHttp\.fetch\(generateUrl, \{/.test(SCHEDULE_LIVE))
+
+  // Out of time is not "failed": generate carries on and schedules the post.
+  const after = SCHEDULE_LIVE.slice(SCHEDULE_LIVE.indexOf('async function answerAfterTimeout'))
+  check('a timeout is answered from what was actually saved, not as an error',
+    /if \(!isTimeoutError\(e\)\) throw e\s*\n\s*return await answerAfterTimeout\(/.test(SCHEDULE_LIVE)
+      && /\.from\('blog_posts'\)/.test(after) && /Math\.abs\(at - args\.whenMs\) < 1_000/.test(after))
+  check('a post not saved yet is "Still finishing", 202, not a red failure code',
+    /Still finishing:/.test(after) && /pending: true/.test(after) && /status: 202/.test(after))
+  check('a saved post answers ok and says what is not queued yet, by name',
+    /ok: true,/.test(after) && /not yet queued: \$\{notYet\.join\(', '\)\}/.test(after))
+  check('photos sent are not placed twice after a timeout',
+    /args\.sentPhotos \? \{\} : \{ wordpressPostId: landed\.wordpress_post_id \}/.test(after))
+  check('no dashes in the new words', !/[–—]/.test(after.slice(0, after.indexOf('export async function POST'))))
 }
+
+// ── a query builder has no .catch (2026-12-07) ──────────────────────────────
+// PostgrestBuilder is only thenable; `.catch(` on one threw a TypeError that
+// turned the migration-103 fallback into a 500 after WordPress had already
+// been moved to 'future'.
+check('schedule-publish never calls .catch on a Supabase query',
+  !/\.eq\('user_id', user\.id\)\s*\n\s*\.catch\(/.test(SCHEDULE_LIVE))
 
 // ── the rows that matter no longer wait on the call ──────────────────────────
 //
@@ -104,7 +131,7 @@ const RUNNER = live(read('lib/generation-job-runner.ts'))
     save !== -1 && queue > save && /body\.queueCascade === true && savedPost\?\.id && isScheduled && !heldForReview/.test(GEN),
     'the rows that publish the post and fire the socials must be written in the invocation that cannot be cut short')
   check('schedule-publish asks generate to queue it and only backs it up',
-    /queueCascade: true,\s*\n\s*socials,/.test(SCHEDULE_LIVE) && SCHEDULE_LIVE.indexOf('const cascade = await queueCascade(') > SCHEDULE_LIVE.indexOf('const genRes = await fetchWithTimeout') && !/from\('scheduled_posts'\)/.test(SCHEDULE_LIVE),
+    /queueCascade: true,\s*\n\s*socials,/.test(SCHEDULE_LIVE) && SCHEDULE_LIVE.indexOf('const cascade = await queueCascade(') > SCHEDULE_LIVE.indexOf('genRes = await nodeHttp.fetch') && !/from\('scheduled_posts'\)\s*\n?\s*\.(insert|update|delete|upsert)\(/.test(SCHEDULE_LIVE),
     'no scheduled_posts write may depend on the generate call returning')
   check('the route still refuses to report success when generate did not return a post',
     /!genJson\.success \|\| !genJson\.postId \|\| !genJson\.wordpressPostId/.test(SCHEDULE_LIVE),

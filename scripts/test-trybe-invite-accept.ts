@@ -82,9 +82,21 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   check('TRYBE said yes but still shows it open: said, never as accepted', !still.res.ok && still.res.why === 'still-open' && /still shows EFLAME DETECTIVE's invite as open/.test(still.res.said))
   const unread = await run([both, ok200, { ok: false, status: 500 }])
   check('accepted, but the box could not be read again: said as such', unread.res.ok && unread.res.checked === 'not-read')
+  // NO ANSWER IS NOT A NO (review 2026-12-07): SCOUT running out of time was
+  // said as "TRYBE did not accept it: timeout" though the PATCH may have gone.
+  // Now TRYBE's box is read again and what it shows is said.
   const dropped = await run([both, 'throw'])
-  check('SCOUT gone mid send: never said as accepted, and says to check TRYBE before pressing again', !dropped.res.ok && dropped.res.why === 'refused' && /Check TRYBE before pressing again/.test(dropped.res.said))
-  check('no dashes in what is said', ![notOpen, noRead, odd, refused, still, dropped].some((x) => !x.res.ok && DASH.test(x.res.said)))
+  check('SCOUT gone mid send, box not read again: never accepted, never "TRYBE did not", says to check TRYBE before pressing again', !dropped.res.ok && dropped.res.why === 'unknown' && dropped.calls.length === 3 && dropped.calls[2].m === 'GET' && /did not get TRYBE's answer \(SCOUT did not answer\)/.test(dropped.res.said) && /cannot tell whether EFLAME DETECTIVE's invite was accepted/.test(dropped.res.said) && /Check it on TRYBE before pressing Accept again/.test(dropped.res.said) && !/TRYBE did not/.test(dropped.res.said), dropped.res)
+  const timedOpen = await run([both, { ok: false, error: 'timeout' }, both])
+  check('SCOUT ran out of time and TRYBE still lists the invite: said as still open, maybe still on its way, never refused', !timedOpen.res.ok && timedOpen.res.why === 'unknown' && /SCOUT ran out of time waiting for TRYBE/.test(timedOpen.res.said) && /TRYBE still shows EFLAME DETECTIVE's invite as open, so it is not accepted yet/.test(timedOpen.res.said) && /SCOUT may still be sending it: press Check again/.test(timedOpen.res.said) && !/TRYBE did not/.test(timedOpen.res.said), timedOpen.res)
+  const timedGone = await run([both, { ok: false, error: 'timeout' }, ruvOnly])
+  check('SCOUT ran out of time but TRYBE no longer lists the invite: said as done, from TRYBE\u2019s own box', timedGone.res.ok && timedGone.res.checked === 'gone' && timedGone.calls.length === 3)
+  const droppedConn = await run([both, { ok: false, error: 'The connection to TRYBE dropped while SCOUT was sending this, so MVP cannot tell whether TRYBE got it. Check the chat on TRYBE before sending it again' }, both])
+  check('a dropped connection is said in plain words, not the chat note', !droppedConn.res.ok && droppedConn.res.why === 'unknown' && /\(the connection to TRYBE dropped\)/.test(droppedConn.res.said) && !/chat/.test(droppedConn.res.said))
+  const oldScout = await run([both, { ok: false, error: 'not-allowed' }])
+  check('a SCOUT that would not send it: nothing went to TRYBE, said so, never as TRYBE refusing', !oldScout.res.ok && oldScout.res.why === 'not-sent' && oldScout.calls.length === 2 && /Nothing was sent to TRYBE/.test(oldScout.res.said) && !/TRYBE did not/.test(oldScout.res.said))
+  check('TRYBE\u2019s own refusal is still said as TRYBE\u2019s, with a status', refused.res.ok === false && refused.res.why === 'refused')
+  check('no dashes in what is said', ![notOpen, noRead, odd, refused, still, dropped, timedOpen, droppedConn, oldScout].some((x) => !x.res.ok && DASH.test(x.res.said)))
 
   // ── declining: TRYBE's own Decline (seen 2026-12-07), sent and said the same way ──
   const runD = async (answers: Array<Answer | 'throw'>) => {
@@ -99,6 +111,8 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   check('TRYBE refused a decline: said in its words, never as declined', !dNo.res.ok && /TRYBE did not decline it: Invite expired/.test(dNo.res.said))
   const dRead = await runD([{ ok: false, error: 'signed out' }])
   check('the box could not be read: nothing declined, and said', !dRead.res.ok && dRead.res.why === 'no-read' && dRead.calls.length === 1 && /Nothing was declined/.test(dRead.res.said))
+  const dTimed = await runD([both, { ok: false, error: 'timeout' }, both])
+  check('a decline SCOUT did not hear back on, still listed: said as not declined yet, never as TRYBE refusing', !dTimed.res.ok && dTimed.res.why === 'unknown' && /so it is not declined yet/.test(dTimed.res.said) && /before pressing Decline again/.test(dTimed.res.said) && !/TRYBE did not/.test(dTimed.res.said))
   check('Accept still sends only Accept', JSON.stringify(yes.calls[1]?.b) === '{"action":"accept"}')
 
   // ── SCOUT 1.62.1: reads the box (already allowed), sends that PATCH with that body only ──
@@ -136,6 +150,18 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   const HK = read('components/layout/useTrybeInvites.ts'), AL = read('lib/trybe-alerts.ts')
   check('the menu checks TRYBE’s box every half hour, and a read that failed is not "no invites"', /requestTrybeApi\('GET', TRYBE_INVITES_INBOX_PATH\)/.test(HK) && /if \(got\) await reportTrybeInvites\(invitesSnapshot\(got\.invites\), true\)/.test(HK) && !/readInvitePages/.test(HK) && /export const TRYBE_INVITES_CHECK_MS = 30 \* 60_000/.test(AL))
   check('MVP can ask SCOUT for a PATCH', /export async function requestTrybeApi\(method: 'GET' \| 'POST' \| 'DELETE' \| 'PATCH'/.test(read('lib/extension-frame.ts')))
+  // TWO ANSWERS CLOSE TOGETHER (review 2026-12-07): each answer took the list
+  // from when its own press started, so the second put the first brand back,
+  // and the menu count with it. Each now takes its brand out of the latest list.
+  {
+    const ans = O.slice(O.indexOf('const answerHere = async'), O.indexOf('return res', O.indexOf('const answerHere = async')))
+    check('an answer reads and changes the latest invites, never the list from when it was pressed',
+      /const boxInvitesRef = useRef\(boxInvites\)/.test(O) && /useEffect\(\(\) => \{ boxInvitesRef\.current = boxInvites \}, \[boxInvites\]\)/.test(O)
+      && /const f = boxInvitesRef\.current\?\.invites\.find/.test(ans) && /const cur = boxInvitesRef\.current/.test(ans)
+      && ans.indexOf('const cur = boxInvitesRef.current') > ans.indexOf('await send(')
+      && /boxInvitesRef\.current = next/.test(ans) && /setBoxInvites\(next\)/.test(ans) && /reportTrybeInvites\(invitesSnapshot\(next\.invites\), true\)/.test(ans)
+      && !/\bboxInvites\.invites\.filter/.test(ans) && !/setBoxInvites\(\{ \.\.\.boxInvites/.test(ans), ans.slice(0, 400))
+  }
 
   if (failures.length) { console.error(`trybe invite accept: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
   console.log('trybe invite accept: invites read from TRYBE’s own box in one request, each with its brand’s words; TRYBE’s own Accept sent once through SCOUT 1.62.1, read back, and said as it happened')

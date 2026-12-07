@@ -69,7 +69,7 @@ check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsL
   check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE MVP Free"/.test(C))
   check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
-check('Make videos says the scripts left, and a batch is Pro', /\(free\.plan \? paidLeftWords : freeLeftWords\)\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
+check('Make videos says the scripts left, and a batch is Pro', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))
 check('the page asks for your own message on Free, so View as Free shows the real thing', /\.\.\.\(free \? \{ template: true \} : \{\}\)/.test(O))
 check('the page and the menu show it', /if \(access === 'free'\) return <TrybeOutreach free/.test(read('app/(dashboard)/trybe/page.tsx')) && /trybeAcc === 'free' \? 'Free'/.test(read('components/layout/DashboardShellV2.tsx')))
@@ -110,6 +110,24 @@ check('the free scripts get past the trial spend gate, the daily backstop still 
 check('Match my TikTok stays Pro on the server too', /trybeAccess\(me\?\.tier\) === 'free'\) return/.test(read('app/api/labs/tiktok-library/route.ts')))
 check('the pricing page says TRYBE is free, under the plan, with the no-card sign-up', /Only here for TRYBE\? TRYBE is free\./.test(read('app/pricing/page.tsx')) && /href=\{TRYBE_FREE_SIGNUP\}/.test(read('app/pricing/page.tsx')))
 check('Billing tells an account without a plan that TRYBE is free', /TRYBE is free without a plan: <a href="\/trybe"/.test(read('app/(dashboard)/billing/page.tsx')))
+
+// THE WINNING TEMPLATES CARD (review 2026-12-07): "Why the Top 100 wins" sits
+// under Make videos for every plan and reads 'top100_templates_read'; on Free
+// and Plus it answered 403 "part of MVP Pro" because the read was not listed.
+check('the Top 100 winning templates read opens on TRYBE MVP Free and Plus', freeAllows('top100_templates_read').ok && FREE_ACTIONS.has('top100_templates_read') && /action: 'top100_templates_read'/.test(read('components/labs/TrybeTemplates.tsx')) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')))
+// A BRAND'S PDF IS PRO (review 2026-12-07): Make videos offered "Add a PDF they
+// sent" and "Add <brand>'s PDF" on Free and Plus, and pressing it ended in "part
+// of MVP Pro". Not offered there now; what was read before still shows.
+{
+  const docsRefused = ['message_links_pdf_url', 'message_links_pdf', 'message_links_drop'].every((a) => !freeAllows(a).ok)
+  const BD = read('components/labs/TrybeBrandDocs.tsx'), CR = read('components/labs/TrybeCreate.tsx')
+  check('reading a brand PDF stays Pro on the server', docsRefused && freeAllows('message_links_get').ok)
+  check('Brand docs offers Add and Remove only on Pro, the listing for everyone', /const canAdd = tier !== null && trybeAccess\(tier\) === 'full'/.test(BD) && /\{canAdd && <button type="button" onClick=\{\(\) => void drop\(l\.url\)\}/.test(BD) && /\{canAdd && <>\s*<button type="button" onClick=\{\(\) => fileRef\.current\?\.click\(\)\}/.test(BD) && !/[–—]| - /.test(BD.match(/<>MVP reading a PDF [^<]*is part of MVP Pro\.<\/>/)?.[0] ?? '-'))
+  check('Make videos offers "Add a PDF they sent" only on Pro', /\{!free && <>\s*<button type="button" onClick=\{\(\) => pdfRef\.current\?\.click\(\)\}/.test(CR))
+  check('Pro is full TRYBE, Free and Plus are not', trybeAccess('pro') === 'full' && trybeAccess('trial') === 'free' && trybeAccess('trial', { trybePlan: 'month' }) === 'paid')
+}
+check('every action the Make videos cards call is open on TRYBE MVP Free', ['components/labs/TrybeTemplates.tsx', 'components/labs/TrybeTopHooks.tsx', 'components/labs/TrybeSavedScripts.tsx', 'components/labs/TrybeBrandScripts.tsx']
+  .every((f) => [...read(f).matchAll(/action: '([a-z_0-9]+)'/g)].every((m) => FREE_ACTIONS.has(m[1]))))
 
 check('the Top 100 board answers TRYBE MVP Free, as the page shows it', /canUsePreview\('trybe_top_board', tier\) && g\.access !== 'free'/.test(readFileSync('app/api/labs/trybe/route.ts', 'utf8')) && FREE_ACTIONS.has('top_board'))
 

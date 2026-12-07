@@ -84,6 +84,25 @@ void (async () => {
     check('the ticked platforms are kept on the post', Array.isArray(tables.blog_posts[0].scheduled_social_platforms) && (tables.blog_posts[0].scheduled_social_platforms as string[]).length === 7)
   }
   {
+    // Scheduled again after Cancel (2026-12-07). The cancelled rows used to
+    // count as "already queued": no publish row, no socials, and the window
+    // said Scheduled. Failed ones are a schedule that did not go out either.
+    const { tables, db } = fakeDb()
+    tables.scheduled_posts.push(
+      { id: 'old-parent', user_id: 'u1', blog_post_id: 'p1', platform: null, status: 'cancelled' },
+      ...CASCADE_SOCIALS.map((platform, i) => ({ id: `old-${i}`, user_id: 'u1', blog_post_id: 'p1', platform, status: i % 2 ? 'failed' : 'cancelled', parent_id: 'old-parent' })),
+    )
+    const again = await queueCascade(db, { userId: 'u1', blogPostId: 'p1', scheduleMode: 'draft-flip', scheduledFor: AT, title: 't', socials: all })
+    const fresh = tables.scheduled_posts.filter((r) => r.status === 'pending')
+    check('a post scheduled again after Cancel gets a new publish row and all seven socials', !again.error && !!again.parentScheduleId && again.parentScheduleId !== 'old-parent' && fresh.length === 8 && again.childScheduleIds.length === 7 && !again.childScheduleIds.some((id) => String(id).startsWith('old-')))
+    // A row that went out is still never queued twice.
+    const done = fakeDb()
+    done.tables.scheduled_posts.push({ id: 'sent-fb', user_id: 'u1', blog_post_id: 'p1', platform: 'facebook', status: 'completed' })
+    await queueCascade(done.db, { userId: 'u1', blogPostId: 'p1', scheduleMode: 'wp-native', scheduledFor: AT, title: 't', socials: all })
+    check('a social that already went out is not queued again', done.tables.scheduled_posts.filter((r) => r.platform === 'facebook').length === 1)
+    check('the "already queued" read counts only waiting, running and done rows', /\.in\('status', \['pending', 'processing', 'completed'\]\)/.test(read('lib/schedule-cascade.ts')))
+  }
+  {
     const { tables, db } = fakeDb()
     await queueCascade(db, { userId: 'u1', blogPostId: 'p1', scheduleMode: 'wp-native', scheduledFor: AT, title: 't', socials: all })
     check('wp-native writes no parent, only the socials', tables.scheduled_posts.length === 7 && tables.scheduled_posts.every((r) => r.platform && r.parent_id === null))

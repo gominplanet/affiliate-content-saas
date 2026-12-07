@@ -75,6 +75,11 @@ export async function POST(request: NextRequest) {
   // Meta puts the user id on the payload under `user_id` (Threads user id).
   const userId = typeof payload.user_id === 'string' ? payload.user_id : null
 
+  // What actually happened, carried in the confirmation code so the status
+  // page says it: 'removed' (MVP held data for this Threads account and
+  // deleted it), 'none' (no MVP account was connected to it) or 'unknown'
+  // (Threads named no account, so nothing could be matched).
+  let outcome: 'removed' | 'none' | 'unknown' = 'unknown'
   if (userId) {
     // Meta hits this endpoint server-to-server with NO Supabase cookie, so an
     // SSR client gets the anon role and RLS blocks the UPDATE silently.
@@ -83,20 +88,28 @@ export async function POST(request: NextRequest) {
     // caller is Meta.
     const admin = createAdminClient()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await admin.from('integrations').update({
+    const { data: cleared } = await admin.from('integrations').update({
       threads_access_token: null,
       threads_user_id: null,
-    }).eq('threads_user_id', userId)
+    }).eq('threads_user_id', userId).select('user_id')
+    // The @username too (migration 064), on its own write: PostgREST rejects a
+    // whole update over one missing column, and the token must go regardless.
+    const owners = ((cleared ?? []) as Array<{ user_id: string }>).map((r) => r.user_id)
+    if (owners.length) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (admin as any).from('integrations').update({ threads_username: null }).in('user_id', owners)
+    }
     // Also purge the multi-account row keyed by this Threads user id (the
     // external_id we store). Matched on platform+external_id since the webhook
     // only carries the Threads id, not our Supabase user id.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await admin.from('social_accounts').delete().eq('platform', 'threads').eq('external_id', userId)
+    const { data: removedAccounts } = await admin.from('social_accounts').delete().eq('platform', 'threads').eq('external_id', userId).select('id')
+    outcome = owners.length || (removedAccounts ?? []).length ? 'removed' : 'none'
   }
 
-  // Confirmation code — Meta uses this so the user can verify deletion went
-  // through. We emit a stable code derived from the user id + a timestamp.
-  const confirmationCode = `mvp_${userId ?? 'unknown'}_${Date.now()}`
+  // Confirmation code: Meta shows it so the person can check the deletion.
+  // The Threads id, a timestamp and the outcome (read by the status page).
+  const confirmationCode = `mvp_${userId ?? 'unknown'}_${Date.now()}_${outcome}`
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.mvpaffiliate.io'
   return NextResponse.json({
     url: `${appUrl}/threads-deletion-confirmed?id=${encodeURIComponent(confirmationCode)}`,

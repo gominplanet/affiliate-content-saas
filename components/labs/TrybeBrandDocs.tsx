@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, FileText, Check, AlertTriangle, Upload, X, ChevronDown, ChevronUp } from 'lucide-react'
 import { addBrandPdf, brandDocs, dropBrandDoc } from '@/lib/trybe-brand-pdf-client'
 import { isAddedFile, type LinksDigest } from '@/lib/trybe-message-links'
+import { useEffectiveTier } from '@/lib/useEffectiveTier'
+import { trybeAccess } from '@/lib/labs-preview'
 
 const soft = { color: 'var(--text-3)' }
 const GREEN = '#15803D'
@@ -24,6 +26,13 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
   const [err, setErr] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  // READING A PDF IS PRO (lib/trybe-free 'Reading what a brand sent you'): on
+  // TRYBE MVP Free and Plus the server refuses message_links_pdf and _drop, so
+  // Add and Remove are not offered there (review 2026-12-07: pressing Add
+  // ended in "part of MVP Pro"). What was read before still shows. Unknown
+  // until the plan is read, so nothing is offered that may be refused.
+  const tier = useEffectiveTier()
+  const canAdd = tier !== null && trybeAccess(tier) === 'full'
 
   useEffect(() => {
     setDigest(null); setErr(null)
@@ -51,7 +60,9 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
     <div>
       <p className="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1" style={soft}><FileText size={11} /> What {brandName} sent you</p>
       {docs.length === 0 ? (
-        <p className="mt-1 text-[12.5px]" style={soft}>If {brandName} sent a PDF with instructions for its videos, add it here. MVP reads every page, pictures included, and the scripts follow it.</p>
+        <p className="mt-1 text-[12.5px]" style={soft}>{canAdd
+          ? <>If {brandName} sent a PDF with instructions for its videos, add it here. MVP reads every page, pictures included, and the scripts follow it.</>
+          : <>MVP reading a PDF {brandName} sent you, so the scripts follow it, is part of MVP Pro.</>}</p>
       ) : (
         <ul className="mt-1 space-y-1 text-[12.5px]">
           {docs.map((l) => (
@@ -63,9 +74,9 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
                   ? l.cut ? `: read, but it is longer than MVP can copy out, so only its first ${l.text.length.toLocaleString()} characters are used.` : `: read in full (${l.text.length.toLocaleString()} characters).`
                   : `: ${l.why || 'not read.'}`}
               </span>
-              <button type="button" onClick={() => void drop(l.url)} disabled={!!stage} className="shrink-0 inline-flex items-center gap-0.5 text-[11.5px] font-semibold disabled:opacity-50" style={soft} aria-label={`Remove ${l.title || 'this document'}`}>
+              {canAdd && <button type="button" onClick={() => void drop(l.url)} disabled={!!stage} className="shrink-0 inline-flex items-center gap-0.5 text-[11.5px] font-semibold disabled:opacity-50" style={soft} aria-label={`Remove ${l.title || 'this document'}`}>
                 <X size={11} /> Remove
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
@@ -85,10 +96,12 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
         </div>
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={!!stage} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: accent }}>
-          {stage ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {docs.some(isAddedFile) ? 'Add another PDF' : `Add ${brandName}’s PDF`}
-        </button>
-        <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f) }} />
+        {canAdd && <>
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={!!stage} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: accent }}>
+            {stage ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {docs.some(isAddedFile) ? 'Add another PDF' : `Add ${brandName}’s PDF`}
+          </button>
+          <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f) }} />
+        </>}
         {stage === 'uploading' && <span style={soft}>Uploading the PDF...</span>}
         {stage === 'reading' && <span style={soft}>MVP is reading every page. A long guide takes up to two minutes; keep this page open.</span>}
         {stage === 'removing' && <span style={soft}>Taking it off and writing the summary again...</span>}

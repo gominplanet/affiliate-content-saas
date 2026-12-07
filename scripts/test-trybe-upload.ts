@@ -9,6 +9,7 @@
 // to put it on the TRYBE page cannot damage a drop the creator is setting up
 // on the Drop page.
 import { readFileSync, existsSync } from 'node:fs'
+import { canUsePreview, trybeAccess } from '../lib/labs-preview'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined, detail?: unknown) => {
@@ -90,6 +91,34 @@ check('SCOUT missing is said, and the videos are kept rather than refused',
   /needs SCOUT \{SCOUT_TRYBE_SUBMIT_MIN_VERSION\}/.test(U) && /they stay until SCOUT is ready/.test(U))
 check('a video that is not vertical is pointed out, not blocked',
   /not a vertical video, which is what TRYBE brands ask for/.test(U) && !/if \(!v\.vertical\) return/.test(U))
+
+// ── TRYBE MVP Free and Plus can send (review 2026-12-07) ─────────────────────
+// The send keeps its record in /api/drop, which was Pro only: Free and Plus
+// members uploaded the video, pressed Send and read "Not sent yet: Drop is
+// part of Pro." (the Video Builder's Send to TRYBE too). A TRYBE account now
+// gets the TRYBE part of Drop and nothing else.
+{
+  const D = read('app/api/drop/route.ts')
+  const S = read('components/labs/TrybeStudioVideos.tsx')
+  const R = read('lib/drop-run.ts')
+  const tier = (t: string) => ({ drop: canUsePreview('drop', t), trybe: trybeAccess(t) })
+  check('TRYBE MVP Free and Plus accounts are TRYBE accounts, not Drop accounts', ['trial', 'creator', 'studio'].every((t) => !tier(t).drop && tier(t).trybe === 'free') && tier('pro').drop && tier('amazon').trybe === 'preview')
+  check('the Drop gate lets a TRYBE account in as TRYBE only, everyone else still Pro',
+    /if \(canUsePreview\('drop', intg\?\.tier\)\) return \{[^}]*trybeOnly: false \}/.test(D)
+    && /if \(trybeAccess\(intg\?\.tier\) === 'free'\) return \{[^}]*trybeOnly: true \}/.test(D)
+    && /return \{ error: NextResponse\.json\(\{ error: 'Drop is part of Pro\.' \}, \{ status: 403 \}\) \}/.test(D))
+  const allowed = (D.match(/TRYBE_ONLY_ACTIONS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? '').match(/'[a-z_]+'/g)?.map((x) => x.slice(1, -1)).sort() ?? []
+  check('a TRYBE account may make a drop and record its TRYBE sends, nothing else', JSON.stringify(allowed) === JSON.stringify(['create', 'trybe_claim', 'trybe_done', 'trybe_set', 'trybe_step']), allowed)
+  const sendActs = [...R.matchAll(/dropApi\(http, \{ action: '(trybe_[a-z]+)'/g)].map((m) => m[1])
+  check('every record call the TRYBE send makes is one a TRYBE account may make', sendActs.length >= 3 && sendActs.every((a) => allowed.includes(a)), sendActs)
+  check('both TRYBE pages make their record with create', /browserHttp\('\/api\/drop', \{ method: 'POST', body: \{\s*action: 'create'/.test(U) && /browserHttp\('\/api\/drop', \{ method: 'POST', body: \{\s*action: 'create'/.test(S))
+  check('a new drop from a TRYBE account goes to a TRYBE brand and to nothing else: no Liftoff, no blog, no other place',
+    /i\.toTrybe !== true/.test(D) && /!s\(i\.trybe\?\.brandId, 80\)/.test(D) && /i\.toLiftoff === true/.test(D) && /i\.toBlog === true/.test(D) && /Array\.isArray\(i\.places\) && i\.places\.length > 0/.test(D))
+  check('the TRYBE only check runs before any action does anything',
+    D.indexOf('const refused = trybeOnlyRefusal(action, body)') > 0 && D.indexOf('const refused = trybeOnlyRefusal(action, body)') < D.indexOf("if (action === 'create') {"))
+  check('the Drop page list stays Pro', /if \(g\.trybeOnly\) return NextResponse\.json\(\{ error: 'Drop is part of Pro\.' \}, \{ status: 403 \}\)/.test(D) && D.indexOf('if (g.trybeOnly) return') < D.indexOf("from('drops').select(DROP_COLS)"))
+  check('what a TRYBE account is told has no dashes', !/[–—]| - /.test(D.match(/TRYBE_ONLY_WORDS = '([^']*)'/)?.[1] ?? '-'))
+}
 
 // ── House style ──────────────────────────────────────────────────────────────
 const copy = (U.match(/"[^"]{12,}"|>[^<>{}\n]{12,}</g) ?? []).join(' ')

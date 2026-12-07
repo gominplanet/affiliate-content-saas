@@ -124,8 +124,11 @@ export async function authenticateApiKey(req: NextRequest): Promise<ApiAuthResul
   }
 
   // Bump last_used_at — fire-and-forget (don't block the request).
+  // A Supabase query is LAZY: it is sent only when something calls .then().
+  // `void builder` never did, so last_used_at was never written; .then() sends
+  // it without waiting for the answer.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  void (admin as any).from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id)
+  void (admin as any).from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', keyRow.id).then(() => {}, () => {})
 
   return {
     ok: true,

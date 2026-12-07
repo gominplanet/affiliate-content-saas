@@ -51,8 +51,12 @@ async function gate() {
   const auth = await getAuthAndOwner(supabase)
   if ('error' in auth && auth.error) return { error: auth.error }
   const { user, ownerId } = auth as { user: { id: string }; ownerId: string }
+  // THE OWNER'S PLAN. A Virtual Assistant works on the owner's account, and
+  // their own row is a free one, so reading it by user.id put a Pro owner's
+  // assistant behind the Pro wall. The owner's row is owner-only to a session
+  // (migration 320), so the server reads it.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: intg } = await (supabase as any).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  const { data: intg } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
   if (!canUsePreview('group_queue', intg?.tier)) return { error: NextResponse.json({ error: 'Group Post Queue is part of the Pro plan.' }, { status: 403 }) }
   return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier) as Tier }
 }

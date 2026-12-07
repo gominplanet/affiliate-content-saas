@@ -56,13 +56,14 @@ import type { ScheduleMode, SocialScheduleEntry, SchedulableSocial } from '@/lib
 import { queueCascade } from '@/lib/schedule-cascade'
 import { readUserPhotos } from '@/lib/place-user-photos'
 import { scheduleTooFar, SCHEDULE_TOO_FAR_WORDS } from '@/lib/schedule-types'
-import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { isTimeoutError } from '@/lib/fetch-timeout'
+import { nodeHttp, type LongHttpResponse } from '@/lib/long-http'
 
 const SUPPORTED_SOCIALS: SchedulableSocial[] = ['facebook', 'threads', 'twitter', 'linkedin', 'bluesky', 'telegram', 'pinterest']
 const SUPPORTED_MODES: ScheduleMode[] = ['wp-native', 'draft-flip']
 
 // This route SYNCHRONOUSLY awaits the internal /api/blog/generate call, which
-// now takes ~250-290s (Opus 4.8 + quality passes). Without an explicit budget
+// takes about five minutes (measured 2026-12-06). Without an explicit budget
 // the platform default can cut the request off mid-generate — so scheduling
 // would silently fail. Match the generate route's 600s (Vercel clamps to 300
 // without Fluid Compute). See lib/generation-jobs.ts for the same reasoning.
@@ -71,12 +72,75 @@ export const maxDuration = 600
 /** How long the internal generate call is allowed to take.
  *
  *  The same number the generation worker uses (lib/generation-job-runner's
- *  RUNNER_ABORT_MS), and for the same reason: a post takes about four minutes
- *  to write and publish, and Vercel clamps the invocation at 300s without Fluid
- *  Compute, so 290s leaves room to record the outcome before the platform cuts
- *  the request off. Named as a constant so the guard in
+ *  RUNNER_ABORT_MS with the long wait on), and for the same reason: a post
+ *  takes about five minutes to write (2026-12-06), Fluid Compute is on, and
+ *  560s still leaves this route time to check what happened and answer before
+ *  its own 600s maxDuration. It was 290s, so most schedules were reported as
+ *  failed while generate went on and scheduled the post. Sent over node:https
+ *  (lib/long-http) because Node's fetch stops waiting for headers at 300s
+ *  whatever budget it is given. Named as a constant so the guard in
  *  scripts/test-schedule-budget can assert it is passed. */
-const GENERATE_BUDGET_MS = 290_000
+const GENERATE_BUDGET_MS = 560_000
+
+/** The answer when generate is still running at the end of the budget.
+ *  generate is a separate invocation and carries on: it saves the post with
+ *  its time and queues the publish and socials itself (queueCascade: true).
+ *  So look at what is actually there and say that, never "failed". */
+async function answerAfterTimeout(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  args: { userId: string; videoId: string; whenMs: number; scheduleMode: ScheduleMode; socials: SocialScheduleEntry[]; sentPhotos: boolean },
+): Promise<NextResponse> {
+  const minutes = Math.round(GENERATE_BUDGET_MS / 60_000)
+  const { data: landed } = await supabase
+    .from('blog_posts')
+    .select('id, wordpress_post_id, wordpress_url, scheduled_for')
+    .eq('user_id', args.userId)
+    .eq('video_id', args.videoId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  const at = landed?.scheduled_for ? new Date(landed.scheduled_for as string).getTime() : NaN
+  const saved = !!landed?.wordpress_post_id && Number.isFinite(at) && Math.abs(at - args.whenMs) < 1_000
+  if (!saved) {
+    console.warn('[schedule-publish] generate still running at the budget; nothing saved yet', { videoId: args.videoId })
+    return NextResponse.json({
+      ok: false,
+      pending: true,
+      error: `Still finishing: this post is taking longer than ${minutes} minutes to write, so MVP stopped waiting. It is still being written in the background and appears in your Scheduled list once it is saved. Please do not schedule it again, or it is written twice.`,
+    }, { status: 202 })
+  }
+
+  // What generate has queued so far (read only; generate is the writer).
+  const { data: queuedRows } = await supabase
+    .from('scheduled_posts')
+    .select('id, platform')
+    .eq('user_id', args.userId)
+    .eq('blog_post_id', landed.id)
+    .in('status', ['pending', 'processing', 'completed'])
+  const rows = (queuedRows ?? []) as Array<{ id: string; platform: string | null }>
+  const queued = new Set(rows.filter((r) => r.platform).map((r) => r.platform as string))
+  const notYet = [
+    ...(args.scheduleMode === 'draft-flip' && !rows.some((r) => r.platform == null) ? ['the publish itself'] : []),
+    ...[...new Set(args.socials.map((x) => x.platform))].filter((p) => !queued.has(p)),
+  ]
+  console.warn('[schedule-publish] generate still running at the budget; post saved', { videoId: args.videoId, postId: landed.id, notYet })
+  return NextResponse.json({
+    ok: true,
+    postId: landed.id,
+    // Left out when the creator sent photos: generate places those itself, and
+    // a wordpressPostId would make the Schedule window place them a second time.
+    ...(args.sentPhotos ? {} : { wordpressPostId: landed.wordpress_post_id }),
+    wordpressUrl: landed.wordpress_url,
+    parentScheduleId: rows.find((r) => r.platform == null)?.id ?? null,
+    childScheduleIds: rows.filter((r) => r.platform).map((r) => r.id),
+    skippedPlatforms: [],
+    photos: null,
+    warning: notYet.length
+      ? `Writing took over ${minutes} minutes, so MVP stopped waiting. The post is saved and scheduled, but not yet queued: ${notYet.join(', ')}. If that is still missing from your Scheduled list in a few minutes, add it with Edit schedule.`
+      : `Writing took over ${minutes} minutes, so MVP stopped waiting. The post is saved and scheduled, and everything you picked is queued.`,
+  })
+}
 
 export async function POST(request: Request) {
   try {
@@ -171,55 +235,63 @@ export async function POST(request: Request) {
     const url = new URL(request.url)
     const generateUrl = `${url.protocol}//${url.host}/api/blog/generate`
     const cookieHeader = request.headers.get('cookie') ?? ''
-    const genRes = await fetchWithTimeout(generateUrl, {
-      // ── NAME THE BUDGET, OR GET THIRTY SECONDS ────────────────────────────
-      //
-      // fetchWithTimeout applies DEFAULT_TIMEOUT_MS (30s) to any caller that
-      // names no deadline of its own. Generating and publishing a post takes
-      // 250 to 290 seconds, as the maxDuration comment at the top of this file
-      // says in as many words. So from the day the default landed, every single
-      // scheduled post aborted here at thirty seconds.
-      //
-      // What made it invisible is that aborting this fetch does not stop the
-      // work. The generate route is a SEPARATE invocation: it carried on,
-      // finished, created the WordPress draft, and wrote scheduled_for and
-      // schedule_mode onto blog_posts. Only the rows BELOW were lost, and they
-      // are the ones that publish the post and fire the social cascade. The
-      // creator got a schedule recorded in his dashboard, a draft on his site,
-      // and nothing that would ever join them up.
-      //
-      // Reported 17 Sep by a creator whose posts stopped going out. His last
-      // scheduled_posts row is dated 8 Sep; commit cc7b7a25, "Give outbound
-      // calls a deadline", is dated 8 Sep. Before it, two blog_publish rows and
-      // fourteen social rows every day like clockwork. After it, none.
-      //
-      // The same regression was found and fixed for the auto-pilot worker on
-      // 10 Sep, by teaching fetchWithTimeout to respect a caller-supplied
-      // signal. That fix could not help this call, because this call never
-      // named a budget at all. Both are passed here, matching the worker.
-      timeoutMs: GENERATE_BUDGET_MS,
-      signal: AbortSignal.timeout(GENERATE_BUDGET_MS),
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: cookieHeader },
-      body: JSON.stringify({
-        videoId,
-        siteId: siteId ?? null,
-        // Skip the generate route's own (unreliable, Vercel-cut-off) after()
-        // image block. The client fires the reliable /api/blog/refresh-images
-        // step after this returns — the same path the Library "Add images" and
-        // "Generate + publish all" buttons use — so images are baked into the
-        // post before it goes live, without double-generating (double cost).
-        includeImages: false,
-        scheduleMode,
-        scheduledFor,
-        // Queue the cascade inside generate, right after the post is saved
-        // (lib/schedule-cascade): if this request runs out of time, the
-        // socials are queued anyway.
-        queueCascade: true,
-        socials,
-        ...(userImageUrls.length ? { userImageUrls, placePhotosNow: true } : {}),
-      }),
-    })
+    let genRes: LongHttpResponse
+    try {
+      genRes = await nodeHttp.fetch(generateUrl, {
+        // ── NAME THE BUDGET, OR GET THIRTY SECONDS ────────────────────────────
+        //
+        // fetchWithTimeout applies DEFAULT_TIMEOUT_MS (30s) to any caller that
+        // names no deadline of its own. Generating and publishing a post takes
+        // 250 to 290 seconds, as the maxDuration comment at the top of this file
+        // says in as many words. So from the day the default landed, every single
+        // scheduled post aborted here at thirty seconds.
+        //
+        // What made it invisible is that aborting this fetch does not stop the
+        // work. The generate route is a SEPARATE invocation: it carried on,
+        // finished, created the WordPress draft, and wrote scheduled_for and
+        // schedule_mode onto blog_posts. Only the rows BELOW were lost, and they
+        // are the ones that publish the post and fire the social cascade. The
+        // creator got a schedule recorded in his dashboard, a draft on his site,
+        // and nothing that would ever join them up.
+        //
+        // Reported 17 Sep by a creator whose posts stopped going out. His last
+        // scheduled_posts row is dated 8 Sep; commit cc7b7a25, "Give outbound
+        // calls a deadline", is dated 8 Sep. Before it, two blog_publish rows and
+        // fourteen social rows every day like clockwork. After it, none.
+        //
+        // The same regression was found and fixed for the auto-pilot worker on
+        // 10 Sep, by teaching fetchWithTimeout to respect a caller-supplied
+        // signal. That fix could not help this call, because this call never
+        // named a budget at all. Both are passed here, matching the worker.
+        timeoutMs: GENERATE_BUDGET_MS,
+        signal: AbortSignal.timeout(GENERATE_BUDGET_MS),
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: cookieHeader },
+        body: JSON.stringify({
+          videoId,
+          siteId: siteId ?? null,
+          // Skip the generate route's own (unreliable, Vercel-cut-off) after()
+          // image block. The client fires the reliable /api/blog/refresh-images
+          // step after this returns — the same path the Library "Add images" and
+          // "Generate + publish all" buttons use — so images are baked into the
+          // post before it goes live, without double-generating (double cost).
+          includeImages: false,
+          scheduleMode,
+          scheduledFor,
+          // Queue the cascade inside generate, right after the post is saved
+          // (lib/schedule-cascade): if this request runs out of time, the
+          // socials are queued anyway.
+          queueCascade: true,
+          socials,
+          ...(userImageUrls.length ? { userImageUrls, placePhotosNow: true } : {}),
+        }),
+      })
+    } catch (e) {
+      // Out of time is not a failure here: generate carries on in its own
+      // invocation and schedules the post. Say what is there now.
+      if (!isTimeoutError(e)) throw e
+      return await answerAfterTimeout(supabase, { userId: user.id, videoId, whenMs, scheduleMode, socials, sentPhotos: userImageUrls.length > 0 })
+    }
     // Read response as text first so we can log the actual body when
     // it isn't JSON (the previous behaviour was to silently fall back
     // to the generic error toast — that's how the NEXT_PUBLIC_APP_URL
@@ -285,7 +357,9 @@ export async function POST(request: Request) {
               .update({ schedule_mode: 'wp-native' })
               .eq('id', blogPostId)
               .eq('user_id', user.id)
-              .catch(() => { /* non-fatal */ })
+              // A query builder is only thenable: it has no .catch, and calling
+              // one threw a TypeError that turned this schedule into a 500.
+              .then(() => undefined, () => undefined)
           } else {
             // No WP credentials to flip the draft to 'future', and migration 103
             // isn't applied so there's no MVP cron row to publish it either.

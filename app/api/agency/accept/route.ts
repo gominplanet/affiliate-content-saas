@@ -87,33 +87,50 @@ export async function POST(req: NextRequest) {
     }, { status: 409 })
   }
 
-  // All checks passed — record acceptance + create the membership row.
+  // All checks passed. THE MEMBERSHIP FIRST, THEN THE INVITE.
+  //
+  // agency_members allows one row per member (UNIQUE member_user_id, migration
+  // 089) and a revoke only stamps revoked_at, so the row stays. Inserting a
+  // second row for someone whose seat was revoked broke on that constraint,
+  // and the invite had already been marked accepted, so the link then said
+  // "already been accepted": a revoked assistant could never be added back.
+  // Their old row is reused instead, and the invite is only spent once the
+  // membership is saved.
+  const membership = {
+    owner_user_id: invite.owner_user_id,
+    role: invite.role,
+    // Carry over the permission snapshot from the invite — owners
+    // toggled these at invite-time and the VA inherits them on accept.
+    // Owners can adjust later via PATCH /api/agency/members/[id].
+    permissions: invite.permissions ?? null,
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error: memberErr } = existing?.revoked_at
+    ? await (admin as any)
+      .from('agency_members')
+      .update({ ...membership, revoked_at: null, created_at: new Date().toISOString() })
+      .eq('id', existing.id)
+      .not('revoked_at', 'is', null)
+    : await (admin as any)
+      .from('agency_members')
+      .insert({ ...membership, member_user_id: user.id })
+
+  if (memberErr) {
+    console.error('[agency/accept] membership not saved', memberErr.message)
+    return NextResponse.json({
+      error: 'MVP could not add you to the team just now. Your invite is still valid, so try the link again.',
+      code: 'not_saved',
+    }, { status: 500 })
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error: updateErr } = await (admin as any)
     .from('agency_invites')
     .update({ accepted_at: new Date().toISOString() })
     .eq('id', invite.id)
-
-  if (updateErr) {
-    return NextResponse.json({ error: updateErr.message }, { status: 500 })
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error: insertErr } = await (admin as any)
-    .from('agency_members')
-    .insert({
-      owner_user_id: invite.owner_user_id,
-      member_user_id: user.id,
-      role: invite.role,
-      // Carry over the permission snapshot from the invite — owners
-      // toggled these at invite-time and the VA inherits them on accept.
-      // Owners can adjust later via PATCH /api/agency/members/[id].
-      permissions: invite.permissions ?? null,
-    })
-
-  if (insertErr) {
-    return NextResponse.json({ error: insertErr.message }, { status: 500 })
-  }
+  // The seat is saved, which is what the invitee came for. An invite left
+  // looking pending only shows on the owner's Team page until it expires.
+  if (updateErr) console.error('[agency/accept] seat saved but invite not marked accepted', updateErr.message)
 
   return NextResponse.json({
     ok: true,

@@ -210,11 +210,14 @@ function Drawing({ look }: { look: BlogLookInfo }) {
   )
 }
 
-export default function BlogLookPicker({ initialLook, initialColors, themeVersion, siteUrl, samplePostUrl }: {
+export default function BlogLookPicker({ initialLook, initialColors, themeVersion, themeActive = null, siteUrl, samplePostUrl }: {
   initialLook: BlogLook
   initialColors: BlogLookColors
   /** The MVP theme version on the blog; undefined while it is read, null when it could not be. */
   themeVersion: string | null | undefined
+  /** Whether the MVP theme is the blog's ACTIVE theme; null when not known.
+   *  Installed but not active shows nothing on the blog. */
+  themeActive?: boolean | null
   siteUrl: string | null
   samplePostUrl: string | null
 }) {
@@ -264,6 +267,11 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
         return
       }
       await fetch('/api/wordpress/purge-cache', { method: 'POST', signal: AbortSignal.timeout(30_000) }).catch(() => null)
+      // Sent is not shown: a blog running another theme ignores blogLook.
+      if (themeActive === false) {
+        setResult({ kind: 'wp-failed', text: `Saved in MVP and sent to your blog, but your blog is not using the MVP Affiliate theme, so ${chosen.name} does not show there. In WordPress, open Appearance, then Themes, and activate MVP Affiliate.` })
+        return
+      }
       const old = ready === false
         ? ` Your blog still runs MVP theme ${themeVersion}, which has no themes: update the MVP Affiliate theme in WordPress (Appearance, Themes) to ${BLOG_LOOKS_THEME_VERSION} and it shows.`
         : ready === null ? ' MVP could not read which MVP theme version your blog runs; themes need ' + BLOG_LOOKS_THEME_VERSION + ' or later.' : ''
@@ -291,7 +299,13 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
         </div>
       </div>
 
-      {ready === false && (
+      {themeActive === false && (
+        <p className="mb-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(180,83,9,0.08)', color: '#92400e' }}>
+          Your blog is not using the MVP Affiliate theme, so themes do not show on it. In WordPress, open Appearance, then Themes, and activate MVP Affiliate.
+        </p>
+      )}
+
+      {themeActive !== false && ready === false && (
         <p className="mb-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(180,83,9,0.08)', color: '#92400e' }}>
           Your blog runs MVP theme {themeVersion}. Themes show from {BLOG_LOOKS_THEME_VERSION}: in WordPress, open Appearance, then Themes, and update MVP Affiliate.
         </p>

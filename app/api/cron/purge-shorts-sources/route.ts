@@ -16,6 +16,15 @@ import { deleteVideoAsset } from '@/services/cloudinary'
 import { storagePathFromPublicUrl } from '@/lib/storage-url'
 import { phoneTakes, PHONE_TAKE_KEEP_MS, type CutJob } from '@/lib/voice-split'
 import { readCatalog, catalogKept, CATALOG_KEEP_DAYS } from '@/lib/shot-catalog'
+import { readTable } from '@/lib/voice-lines'
+
+/** A Video Builder set's one recording (its line table), as a storage path
+ *  in the set owner's own folder, or null. */
+function recordingPath(lines: unknown, userId: string): string | null {
+  const t = readTable(lines)
+  const p = t ? (typeof t.path === 'string' && t.path ? t.path : storagePathFromPublicUrl(t.url, BUCKET)) : null
+  return p && p.split('/')[0] === userId ? p : null
+}
 
 /** The uploaded files of a review editor take (lib/review-edit-server Src:
  *  the first file and any joined after it), as storage paths. */
@@ -153,14 +162,21 @@ export async function GET(request: Request) {
   // even while the set still listed them. When the sets cannot be read, no
   // take is swept; when a list cannot be emptied, its clips are kept.
   let catalogKeptClips = 0, catalogRemovedClips = 0, catalogSets = 0
+  let recordingsKept = 0, recordingsRemoved = 0
   try {
     const since = new Date(Date.now() - CATALOG_KEEP_DAYS * 86_400_000).toISOString()
-    const [projects, recent] = await Promise.all([
+    const [projects, recent, recordings] = await Promise.all([
       sb.from('studio_projects').select('id,user_id,updated_at,catalog:options->catalog').not('options->catalog', 'is', null).limit(5000),
       sb.from('review_edits').select('studio_project_id,created_at').not('studio_project_id', 'is', null).gte('created_at', since).limit(20000),
+      // THE SET'S ONE RECORDING (lib/voice-lines line table, options.lines):
+      // every planned video's voice is joined from it each time Make is
+      // pressed, so it is kept as long as the set's footage. This sweep took
+      // it after a day, and the next day's Make failed to join any voice.
+      sb.from('studio_projects').select('id,user_id,updated_at,lines:options->lines').not('options->lines', 'is', null).limit(5000),
     ])
     if (projects.error) throw projects.error
     if (recent.error) throw recent.error
+    if (recordings.error) throw recordings.error
     const madeFrom = new Map<string, string>()
     for (const r of (recent.data || []) as Array<{ studio_project_id: string; created_at: string }>) {
       if ((madeFrom.get(r.studio_project_id) || '') < r.created_at) madeFrom.set(r.studio_project_id, r.created_at)
@@ -178,6 +194,20 @@ export async function GET(request: Request) {
       const cleared = !readErr && options ? await sb.from('studio_projects').update({ options: { ...options, catalog: { clips: [], check: null, removed: { at: nowIso, n: clips.length } } } }).eq('id', p.id).eq('updated_at', p.updated_at).select('id') : null
       if (!cleared || cleared.error || !(cleared.data || []).length) { for (const x of paths) excluded.add(x); catalogKeptClips += clips.length; continue }
       catalogRemovedClips += clips.length; catalogSets++
+    }
+    for (const p of (recordings.data || []) as Array<{ id: string; user_id: string; updated_at: string; lines: unknown }>) {
+      const path = recordingPath(p.lines, p.user_id)
+      if (!path) continue
+      if (catalogKept([p.updated_at, madeFrom.get(p.id)])) { excluded.add(path); recordingsKept++; continue }
+      // Not worked on for 7 days: the set forgets the recording first (only if
+      // it was not touched since it was read), so Make asks for it again
+      // instead of failing on a file that is gone. Kept when that fails.
+      const { data: full, error: readErr } = await sb.from('studio_projects').select('options').eq('id', p.id).maybeSingle()
+      const options = (full?.options && typeof full.options === 'object' ? full.options : null) as Record<string, unknown> | null
+      if (readErr || !options || recordingPath(options.lines, p.user_id) !== path) { excluded.add(path); recordingsKept++; continue }
+      const cleared = await sb.from('studio_projects').update({ options: { ...options, lines: null } }).eq('id', p.id).eq('options->lines->>path', path).select('id')
+      if (cleared.error || !(cleared.data || []).length) { excluded.add(path); recordingsKept++; continue }
+      recordingsRemoved++
     }
   } catch { editTakesKnown = false }
 
@@ -204,5 +234,5 @@ export async function GET(request: Request) {
     }
   } catch { /* non-fatal */ }
 
-  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles, footage: { keptClips: catalogKeptClips, removedClips: catalogRemovedClips, sets: catalogSets, takesSwept: editTakesKnown } })
+  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles, footage: { keptClips: catalogKeptClips, removedClips: catalogRemovedClips, sets: catalogSets, recordingsKept, recordingsRemoved, takesSwept: editTakesKnown } })
 }

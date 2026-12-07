@@ -21,7 +21,7 @@ check('Google’s reasons are said plainly', /switched off/.test(driveWords(403,
 check('only drive.file and the email address are asked for', DRIVE_SCOPES.length === 2 && DRIVE_SCOPES.includes('https://www.googleapis.com/auth/drive.file') && !DRIVE_SCOPES.some((s) => /drive\.readonly|auth\/drive$/.test(s)))
 
 const S = read('app/api/auth/google-drive/route.ts')
-check('the connect is Labs only, offline, and never merges the YouTube grant', /canUsePreview\('review_edit'/.test(S) && /access_type', 'offline'/.test(S) && !/include_granted_scopes', 'true'/.test(S) && /\{ drive: true, rt: '\/review-editor' \}/.test(S))
+check('the connect is Pro (Labs) or TRYBE MVP Plus only, offline, never merges the YouTube grant, and comes back to a same-site page', /canUsePreview\('review_edit'/.test(S) && /trybePlanFor\(supabase, user\.id\)/.test(S) && /access_type', 'offline'/.test(S) && !/include_granted_scopes', 'true'/.test(S) && /\{ drive: true, rt: back \}/.test(S) && /safeReturnPath\(/.test(S))
 
 // GOOGLE REFUSES YOUTUBE AND DRIVE IN ONE REQUEST (Seb, 2026-11-16: "Access
 // blocked ... scopes that cannot be requested together: youtube.force-ssl,

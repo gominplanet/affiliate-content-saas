@@ -8,6 +8,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { normalizeLearnProfile } from '@/lib/learn'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 
@@ -82,7 +83,12 @@ export async function POST(request: Request) {
     const supabase = await createServerClient()
     const auth = await getAuthAndOwner(supabase)
     if (auth.error) return auth.error
-    const { ownerId } = auth
+    const { ownerId, isOwner } = auth
+    // A VA's session can read the owner's brand_profiles but not write it
+    // (migration 116 shares it read-only), so a VA's save changed no row and
+    // still said Saved. The server writes for them, filtered by the owner's id.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = (isOwner ? supabase : createAdminClient()) as any
 
     const body = await request.json().catch(() => ({})) as {
       writing_sample?: string
@@ -98,7 +104,7 @@ export async function POST(request: Request) {
     // existing /api/profile convention and UPDATE (not upsert — avoids
     // tripping NOT NULL columns this endpoint doesn't own).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await supabase
+    const { data: saved, error } = await db
       .from('brand_profiles')
       .update({
         writing_sample: str(body.writing_sample),
@@ -108,8 +114,10 @@ export async function POST(request: Request) {
         learn_profile: normalizeLearnProfile(body.learn_profile) as never,
       })
       .eq('user_id', ownerId)
+      .select('user_id')
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!Array.isArray(saved) || saved.length === 0) return NextResponse.json({ error: 'Nothing was saved: MVP found no brand profile for this account.' }, { status: 404 })
     return NextResponse.json({ ok: true })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })

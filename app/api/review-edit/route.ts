@@ -51,6 +51,7 @@ import { readHeard } from '@/lib/heard-words'
 import { videoBuilderOpen } from '@/lib/trybe-plan'
 import { spendGate } from '@/lib/ai-spend'
 import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
+import { outputsRemovedAt } from '@/lib/review-edit-retention'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -76,6 +77,15 @@ const NEEDS_SQL = 'The review editor needs migration 459 in Supabase first.'
 /** A step still going after this long is stuck, and can be started again. */
 const STUCK_AFTER_MS = 20 * 60_000
 const missing = (m?: string) => !!m && /review_edits/.test(m) && /does not exist|schema cache/i.test(m)
+/** A video being made that MVP's video server still has, in its line or at
+ *  work: never sent again, however long it has taken (a second copy would be
+ *  made and replace the first). Unknown when the server cannot say. */
+async function stillOnServer(row: Pick<EditRow, 'id' | 'status'>): Promise<boolean> {
+  if (row.status !== 'making') return false
+  const sj = await serverJobs()
+  return !!sj?.edits.has(`edit-${row.id}`)
+}
+const ON_SERVER_WORDS = 'MVP\u2019s video server still has this one in its line and is working through it, so it was not started again. It finishes by itself.'
 /** TRYBE ads edited from a batch need their columns (migration 468). */
 const TRYBE_SQL = 'Editing from a TRYBE batch needs migration 468 in Supabase first.'
 const trybeMissing = (m?: string) => !!m && /trybe_campaign_id|trybe_script_idx|trybe_check/.test(m)
@@ -107,6 +117,7 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
     : null
   const words: Word[] = Array.isArray(r.words) ? r.words : []
   const lines = words.length ? linesOf(words) : []
+  const removedAt = outputsRemovedAt(r.info, r.made_at)
   const plan = r.plan
   const textOf = (from: number, to: number, w?: [number, number]) => (w
     ? words.slice(w[0], w[1] + 1).map((x) => x.text).join(' ')
@@ -127,7 +138,9 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
     keep: keepName({ product: r.product, heard: r.plan?.product ?? (r.info?.brollCheck?.talk || (cleanSettings(r.settings).kind === 'review' ? r.plan?.title : null) || null), name: r.name, files: takeFiles(r.review_src).map((f) => f.name || ''), dropAsin }),
     settings: cleanSettings(r.settings),
     review: r.info?.review ?? null,
-    outputs: r.outputs ?? null,
+    // MVP's copy removed 30 days after it was made (lib/review-edit-retention): said, never a player that cannot play.
+    outputs: removedAt ? null : r.outputs ?? null,
+    outputsRemovedAt: removedAt,
     cuts: (plan?.cuts ?? []).map((c, k) => ({
       k, kind: c.kind, why: c.why, restored: !!c.restored,
       at: clock(c.words ? words[c.words[0]]?.start ?? 0 : lines[c.from]?.start ?? 0),
@@ -314,6 +327,8 @@ export async function GET(request: Request) {
     lookKit: canUsePreview('look_kit', g.tier),
     /** Editing with intent (lib/intent-run): titles that follow what is said, and how much of it shows. */
     intentEdit: canUsePreview('look_kit', g.tier) && canUsePreview('intent_edit', g.tier),
+    /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
+    reviewEditor: canUsePreview('review_edit', g.tier),
   })
 }
 
@@ -520,7 +535,9 @@ export async function POST(request: Request) {
         bfiles.push(f)
       }
       if (!bfiles.length && !talking) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add your B-roll clips.' }, { status: 400 })
-      const joined = await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; jumps?: number[]; lufs: number | null; truePeak: number | null }> }>(talking ? '/join-video' : '/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
+      // The one recording itself, still in MVP: said by name when it is gone, never a join error.
+      if (await storedBytes(table.url) === 0) return NextResponse.json({ error: `MVP no longer has your one ${talking ? 'take on camera' : 'recording'} for this set, so no video was made. Add it again, then press Make.` }, { status: 409 })
+      const joined =await videoServer<{ mixes: Array<{ id: string; url: string; seconds: number; bytes: number; offsets: number[]; jumps?: number[]; lufs: number | null; truePeak: number | null }> }>(talking ? '/join-video' : '/join-voice', { url: table.url, userId: g.userId, mixes: ready.map((x) => ({ id: x.m.id, pieces: x.pieces.map((p) => ({ start: p.start, end: p.end, gap: p.gap })) })) }, 280_000)
       if (!joined.ok) return NextResponse.json({ error: joined.status === 404 ? 'MVP\u2019s video server is being updated and cannot join the voices yet. Try again in a few minutes.' : `The video server could not join the voices: ${joined.error}.` }, { status: 502 })
       const prefix = String(body.namePrefix || '').trim().slice(0, 100) || 'Video'
       const rows: Record<string, unknown>[] = []
@@ -558,7 +575,8 @@ export async function POST(request: Request) {
           review_src: { kind: 'upload', url: j.url, path, name: `${x.m.id} ${talking ? 'take' : 'voice'}`, bytes: j.bytes },
           broll_src: list.length > 1 ? { ...list[0], more: list.slice(1) } : list[0] ?? null,
           product: proj.product || null, settings: vSettings,
-          info: { ...(talking ? {} : { voiceover: true }), joined: { ...(talking ? { talking: true, ...(Array.isArray(j.jumps) ? { jumps: j.jumps } : {}) } : {}), words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
+          // counted: already one of the month's TRYBE ad edits (recordUsage below), never pending as well.
+          info: { counted: true, ...(talking ? {} : { voiceover: true }), joined: { ...(talking ? { talking: true, ...(Array.isArray(j.jumps) ? { jumps: j.jumps } : {}) } : {}), words, seconds: j.seconds, lufs: j.lufs, truePeak: j.truePeak, mix: x.m, pieces: x.pieces.map((p) => ({ line: p.line, take: p.take })), title: hook?.onScreen || '', ...(clipsHere.length ? { catalog: clipsHere } : {}), ...(x.notes.length ? { claimNotes: x.notes } : {}),
             k: kk < 0 ? k : kk, lineTimes, hookKind: pc?.hooks.find((h) => h.id === x.m.hook)?.kind ?? null, pairs: catalog.check?.pairs ?? [], offer: readFacts(opts.sheet)?.offer ?? '', brand: String(proj.brand_name || '').trim(), clean: vSettings.captions === true, open } },
           studio_brand_id: studio.brandId, studio_project_id: studio.projectId,
         })
@@ -686,6 +704,7 @@ export async function POST(request: Request) {
       const read = previewRead(kept.plan, words, level ?? kept.intensity ?? DEFAULT_INTENSITY, edits)
       const make = body.make === true
       if (make && row.status === 'making' && Date.now() - Date.parse(row.updated_at) <= STUCK_AFTER_MS) return NextResponse.json({ error: 'MVP is putting this one together right now. Change its titles once it is made.' }, { status: 409 })
+      if (make && await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
       const info = { ...(row.info || {}), intent: { ...kept, member } }
       const { error } = await db.from('review_edits').update({ info, ...(make ? { status: 'waiting', attempts: 0, note: 'Waiting for its clips' } : {}), updated_at: now }).eq('id', row.id)
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -704,6 +723,7 @@ export async function POST(request: Request) {
     }
     if (action === 'make' || action === 'retry') {
       if (row.status === 'making' && Date.now() - Date.parse(row.updated_at) <= STUCK_AFTER_MS) return NextResponse.json({ error: 'MVP is putting this one together right now.' }, { status: 409 })
+      if (await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
       await db.from('review_edits').update({ status: 'waiting', attempts: 0, note: 'Waiting for its clips', info: { ...(row.info || {}), clipFailed: false }, updated_at: now }).eq('id', row.id)
       await sweepCombos(db, { userId: g.userId, ids: [row.id] })
       after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
@@ -763,6 +783,7 @@ export async function POST(request: Request) {
     // stuck (a restart lost it), and the creator may start it again.
     const stuck = Date.now() - Date.parse(row.updated_at) > STUCK_AFTER_MS
     if (['reading', 'making'].includes(row.status) && !stuck) return NextResponse.json({ error: 'MVP is working on this one right now.' }, { status: 409 })
+    if (await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
     const status = (action === 'retry' && !row.plan) || row.status === 'reading' ? 'queued' : 'ready_to_make'
     await db.from('review_edits').update({ status, attempts: 0, note: status === 'queued' ? 'In line to be read' : 'In line to be made', updated_at: now }).eq('id', row.id)
     after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: status === 'queued' ? 1 : 0 }) } catch { /* the cron picks it up */ } })
@@ -779,6 +800,7 @@ export async function POST(request: Request) {
     if (row.raw_deleted_at && hasUpload(row)) return NextResponse.json({ error: 'The raw takes for this video were deleted, so it cannot be cut again. Add them again.' }, { status: 409 })
     const stuck = Date.now() - Date.parse(row.updated_at) > STUCK_AFTER_MS
     if (['reading', 'making'].includes(row.status) && !stuck) return NextResponse.json({ error: 'MVP is working on this one right now.' }, { status: 409 })
+    if (await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
     await db.from('review_edits').update({ status: 'queued', attempts: 0, note: 'In line to be read and cut again', updated_at: now }).eq('id', row.id)
     after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
     return NextResponse.json({ ok: true })

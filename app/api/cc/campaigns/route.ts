@@ -42,6 +42,28 @@ export const dynamic = 'force-dynamic'
 // separately so the page can stop presenting a sample as a total.
 const WINDOW = 1000
 
+/** PostgREST answers 1,000 rows at most, whatever .limit() asks for. */
+const ROW_PAGE = 1000
+
+/**
+ * Every row of a per-member list, read page by page up to `max` (review
+ * 2026-12-07). These reads said .limit(4000), and the database answered with
+ * the first 1,000: a creator with more joined campaigns, or more posts, than
+ * that saw "Joined only" and "Hide joined / Hide posted" work on part of them.
+ * `build` returns a fresh query with a stable order each call.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readAllRows<T>(build: () => any, max: number): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; from < max; from += ROW_PAGE) {
+    const { data, error } = await build().range(from, Math.min(from + ROW_PAGE, max) - 1)
+    if (error || !Array.isArray(data)) break
+    out.push(...(data as T[]))
+    if (data.length < ROW_PAGE) break
+  }
+  return out
+}
+
 // ── Match-count cache ───────────────────────────────────────────────────────
 //
 // The exact count is right but it is not free. Measured on the live catalogue,
@@ -146,13 +168,12 @@ export async function GET(request: NextRequest) {
       // the SCOUT active-view sync and in-app accepts, reconciled to mirror Amazon.
       // This persists across reloads (no re-sync needed) and excludes the stale
       // accepted_at rows an early sync left behind.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: acc } = await (supabase as any)
+      const acc = await readAllRows<{ asin?: string | null }>(() => (supabase as any) // eslint-disable-line @typescript-eslint/no-explicit-any
         .from('campaigns')
-        .select('asin,amazon_joined_at')
+        .select('id,asin,amazon_joined_at')
         .eq('user_id', user.id)
         .not('amazon_joined_at', 'is', null)
-        .limit(4000)
+        .order('id', { ascending: true }), 4000)
       const s = new Set<string>()
       for (const r of acc ?? []) {
         const a = String(r?.asin || '').toUpperCase()
@@ -175,12 +196,11 @@ export async function GET(request: NextRequest) {
       }
       // Source A — the per-user campaigns table (CC-flow + deal posts carry the
       // accepted / published state here).
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: acted } = await (supabase as any)
+      const acted = await readAllRows<{ asin?: string | null; accepted_at?: string | null; status?: string | null; wordpress_url?: string | null }>(() => (supabase as any) // eslint-disable-line @typescript-eslint/no-explicit-any
         .from('campaigns')
-        .select('asin,accepted_at,status,wordpress_url')
+        .select('id,asin,accepted_at,status,wordpress_url')
         .eq('user_id', user.id)
-        .limit(4000)
+        .order('id', { ascending: true }), 4000)
       for (const r of acted ?? []) {
         const a = String(r?.asin || '').toUpperCase()
         if (!/^[A-Z0-9]{10}$/.test(a)) continue
@@ -194,14 +214,13 @@ export async function GET(request: NextRequest) {
       // their videos' ASINs. This is what makes "Hide posted" catch posts made
       // outside the CC flow (the Blog Post Generator).
       if (hidePosted) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: bp } = await (supabase as any)
+        const bp = await readAllRows<{ video_id?: string }>(() => (supabase as any) // eslint-disable-line @typescript-eslint/no-explicit-any
           .from('blog_posts')
-          .select('video_id')
+          .select('id,video_id')
           .eq('user_id', user.id)
           .eq('status', 'published')
           .not('video_id', 'is', null)
-          .limit(4000)
+          .order('id', { ascending: true }), 4000)
         const videoIds = [...new Set((bp ?? []).map((p: { video_id?: string }) => p?.video_id).filter(Boolean))].slice(0, 2000)
         if (videoIds.length) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

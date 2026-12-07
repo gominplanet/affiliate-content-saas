@@ -25,6 +25,13 @@ const publicPaths = [
   // dashboard screenshot. Returns a short SHA and production/preview, nothing
   // else. See app/api/version/route.ts.
   '/api/version',
+  // The public API. Its callers send an API key (Authorization: Bearer
+  // mvp_live_...) and never a session cookie, so without this entry every call,
+  // /api/v1/health included, was sent to the /login page instead of reaching
+  // the route. Each route checks the key itself (lib/api-keys
+  // authenticateApiKey) and answers 401 JSON without one; health is open by
+  // design. scripts/test-public-routes holds every /api/v1 route to that.
+  '/api/v1',
   // Plugin/theme zip downloads — served as octet-stream so Safari doesn't
   // auto-unzip them (which leaves users with the inner .php). The underlying
   // static /public/*.zip is public, so keep the download route public too.
@@ -178,6 +185,10 @@ const publicPaths = [
   // rather than the whole /gominplanet tree, so a future sibling has to be
   // considered rather than inherited.
   '/gominplanet/privacy',
+  // Where Meta sends someone after they remove MVP from their Threads account
+  // (app/api/auth/threads/delete-data returns this address). Read by that
+  // person and by Meta's reviewers, neither of whom has an MVP session.
+  '/threads-deletion-confirmed',
 ]
 
 function isPublicRoot(pathname: string) {

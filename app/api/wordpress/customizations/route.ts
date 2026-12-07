@@ -7,6 +7,7 @@ import { getAuthAndOwner } from '@/lib/agency-auth'
 import { snapshotActiveBlogIdentity } from '@/lib/site-identity'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
+import { readWpCustomizations, customizationsNotReadWords } from '@/lib/wp-customizations-read'
 
 export async function GET() {
   const supabase = await createServerClient()
@@ -86,15 +87,14 @@ export async function POST(req: Request) {
     const authHeader = `Basic ${Buffer.from(`${site.wordpress_username}:${cleanPw}`).toString('base64')}`
 
     try {
-      // Fetch existing data so we only override footer-related fields
-      let existing: Record<string, unknown> = {}
-      try {
-        const getRes = await fetchWithTimeout(`${wpBase}/wp-json/affiliateos/v1/customizations`, {
-          headers: { Authorization: authHeader },
-          signal: AbortSignal.timeout(15_000),
-        })
-        if (getRes.ok) existing = await getRes.json() as Record<string, unknown>
-      } catch { /* start fresh */ }
+      // Read the blog's current option first: the plugin's save REPLACES it,
+      // so a write built on a failed read erased the Brand Profile half
+      // (`profile`) from the blog. No read, no write (lib/wp-customizations-read).
+      const read = await readWpCustomizations({ siteUrl: wpBase, proxySecret: site.wordpress_api_token, authHeader, timeoutMs: 15_000 })
+      if (!read.ok) {
+        return NextResponse.json({ ok: true, wordpress: 'failed', wordpressError: customizationsNotReadWords(read.reason) })
+      }
+      const existing: Record<string, unknown> = read.data
 
       // Brand Profile (via /api/wordpress/sync-brand) is the SOLE source
       // of truth for socials, bio, contact email, brand name, tagline,

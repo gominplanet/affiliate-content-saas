@@ -36,7 +36,7 @@ import TrybeTikTokMatch from '@/components/labs/TrybeTikTokMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
@@ -1083,6 +1083,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // list did not flag them (129 pages read, none found while TRYBE showed 2).
   // Each invite carries the brand's own message and the id Accept goes to.
   const [boxInvites, setBoxInvites] = useState<{ at: number; invites: BrandFlags[]; details: InviteDetailsRead } | null>(null)
+  // The latest list, for answers that finish after another one changed it (answerHere).
+  const boxInvitesRef = useRef(boxInvites)
+  useEffect(() => { boxInvitesRef.current = boxInvites }, [boxInvites])
   // Where you stand with each brand, for Star brands and Find brands (lib/trybe-standing):
   // each source null until read, never taken as none.
   const myStanding = useMemo<StandingSources>(() => ({
@@ -1126,14 +1129,21 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const acceptHere = useCallback(async (brandId: string, name: string) => answerHere(brandId, name, 'accept'), [boxInvites]) // eslint-disable-line react-hooks/exhaustive-deps
   const declineHere = useCallback(async (brandId: string, name: string) => answerHere(brandId, name, 'decline'), [boxInvites]) // eslint-disable-line react-hooks/exhaustive-deps
   // Accept or Decline sent once; a brand TRYBE no longer lists leaves the list and the count.
+  // FROM THE LIST AS IT IS WHEN TRYBE ANSWERS (review 2026-12-07): two invites
+  // answered close together each took the list from when its own press
+  // started, so the second one put the first brand back, with the count and
+  // the menu after it. The latest list is kept in a ref and each answer
+  // takes its brand out of that one.
   const answerHere = async (brandId: string, name: string, answer: 'accept' | 'decline') => {
-    const f = boxInvites?.invites.find((x) => x.brandId === brandId)
+    const f = boxInvitesRef.current?.invites.find((x) => x.brandId === brandId)
     const send = answer === 'accept' ? acceptInvite : declineInvite
     const res = await send({ brandId, name, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
-    if (res.ok && boxInvites) {
-      const invites = boxInvites.invites.filter((x) => x.brandId !== brandId)
-      setBoxInvites({ ...boxInvites, invites })
-      void reportTrybeInvites(invitesSnapshot(invites), true)
+    const cur = boxInvitesRef.current
+    if (res.ok && cur) {
+      const next = { ...cur, invites: cur.invites.filter((x) => x.brandId !== brandId) }
+      boxInvitesRef.current = next
+      setBoxInvites(next)
+      void reportTrybeInvites(invitesSnapshot(next.invites), true)
     }
     return res
   }
@@ -2766,7 +2776,25 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 {paidInfo.trial.endsAt && Number.isFinite(Date.parse(paidInfo.trial.endsAt)) ? `Your free days end ${new Date(paidInfo.trial.endsAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}; your card is charged then unless you cancel from Billing. ` : ''}{TRYBE_TRIAL_HOLDS}
               </p>
             )}
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{paidInfo.trial ? 'From day 4: ' : ''}Everything in TRYBE MVP Free, plus the Video Builder ({PAID_VIDEOS_MONTHLY} videos a month, each with its script), {paidInfo.scriptsMonthly * SCRIPTS_PER_SET} brand scripts a month for ideas ({paidInfo.scriptsMonthly} sets of {SCRIPTS_PER_SET}{paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {paidInfo.repliesMonthly} suggested replies a month{paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and requests from your own message, {paidInfo.sendsPerDay} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+            {(() => {
+              // THE FULL MONTH IN THE FULL MONTH'S NUMBERS (review 2026-12-07): in
+              // the free days the server sends the trial's allowances (2 sets, 10
+              // replies, 50 a day), and they were said here as "From day 4 ... a
+              // month". What is left of the trial is said as the trial's; what
+              // opens on day 4 is always lib/trybe-plan's whole month.
+              const full = plusAllowances(false)
+              const t = !!paidInfo.trial
+              const leftNow = [
+                paidInfo.scriptsLeft != null ? `${paidInfo.scriptsLeft} of ${paidInfo.scriptsMonthly} ${paidInfo.scriptsMonthly === 1 ? 'set' : 'sets'} of brand scripts` : null,
+                paidInfo.repliesLeft != null ? `${paidInfo.repliesLeft} of ${paidInfo.repliesMonthly} suggested replies` : null,
+              ].filter(Boolean).join(' and ')
+              return (
+                <>
+                  {t && leftNow && <p className="text-[13px] mt-0.5" style={{ color: 'var(--text)' }}>Left in your free days: {leftNow}.</p>}
+                  <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{t ? `From day ${TRYBE_TRIAL_DAYS + 1}: ` : ''}Everything in TRYBE MVP Free, plus the Video Builder ({full.videos} videos a month, each with its script), {full.scriptSets * SCRIPTS_PER_SET} brand scripts a month for ideas ({full.scriptSets} sets of {SCRIPTS_PER_SET}{!t && paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {full.briefReads} brief reads, {full.replies} suggested replies{!t && paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and {full.music} new music tracks a month, and requests from your own message, {full.dailySends} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+                </>
+              )
+            })()}
           </div>
           <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
         </section>
@@ -3013,7 +3041,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <p className="text-[13px] mt-1" style={soft}>MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome. Sign in to TRYBE on Today, then come back here to see each brand and accept it.</p>
           </div>)}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
-        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
+        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
       {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} start={studioStart} />}
       {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}

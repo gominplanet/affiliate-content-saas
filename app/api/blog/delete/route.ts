@@ -25,6 +25,8 @@ export async function DELETE(request: Request) {
     // which site without an extra lookup.
     let resolvedWpPostId: number | null = wpPostId ?? null
     let resolvedSiteId: string | null = null
+    /** Set when only a WP number came in: the blog that number belongs to. */
+    let defaultSiteId: string | null = null
 
     if (postId) {
       const { data: postRow } = await supabase
@@ -38,18 +40,15 @@ export async function DELETE(request: Request) {
       if (!resolvedWpPostId) resolvedWpPostId = pr?.wordpress_post_id ?? null
       resolvedSiteId = pr?.wordpress_site_id ?? null
     } else if (wpPostId) {
-      // Caller only sent a WP integer — look up the row so we can find the
-      // site. Same query, different key. We don't fail if no row matches
-      // (orphan WP post on the user's blog); we just route to default site
-      // below.
-      const { data: postRow } = await supabase
-        .from('blog_posts')
-        .select('wordpress_site_id')
-        .eq('wordpress_post_id', wpPostId)
-        .eq('user_id', user.id)
-        .maybeSingle()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      resolvedSiteId = (postRow as any)?.wordpress_site_id ?? null
+      // Caller only sent a WP integer: the All posts list, which shows the
+      // DEFAULT blog's posts (/api/wordpress/posts with no siteId). So the post
+      // is on the default blog. It used to be looked up by number across every
+      // blog, and WordPress numbers its posts per site, so two blogs share
+      // them: the delete could land on the wrong blog, and every MVP row with
+      // that number, on any blog, was removed.
+      const def = await getWordPressCredentials(supabase, user.id, null)
+      defaultSiteId = def && def.site_id !== 'legacy' ? def.site_id : null
+      resolvedSiteId = defaultSiteId
     }
 
     // Multi-site: route the WP delete to the SAME site this post lives on.
@@ -96,11 +95,21 @@ export async function DELETE(request: Request) {
     if (postId) {
       await supabase.from('blog_posts').delete().eq('id', postId).eq('user_id', user.id)
     } else if (resolvedWpPostId) {
-      // Also clean up by WP post ID in case it exists
-      await supabase.from('blog_posts')
-        .delete()
+      // Only this blog's row for that number (or a row from before blogs were
+      // tracked), never another blog's post that happens to share it. Its
+      // pending social pushes are cancelled first, as for a UUID delete.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let rowsQ = (supabase as any).from('blog_posts').select('id')
         .eq('wordpress_post_id', resolvedWpPostId)
         .eq('user_id', user.id)
+      if (defaultSiteId) rowsQ = rowsQ.or(`wordpress_site_id.eq.${defaultSiteId},wordpress_site_id.is.null`)
+      const { data: rows } = await rowsQ
+      const ids = ((rows ?? []) as Array<{ id: string }>).map((r) => r.id)
+      if (ids.length) {
+        await supabase.from('scheduled_posts').delete()
+          .in('blog_post_id', ids).eq('user_id', user.id).eq('status', 'pending')
+        await supabase.from('blog_posts').delete().in('id', ids).eq('user_id', user.id)
+      }
     }
 
     return NextResponse.json({ ok: true })

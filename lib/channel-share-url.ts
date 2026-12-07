@@ -12,8 +12,9 @@
 //   channelWrapLink  — any destination (a direct product/affiliate link, a deal
 //                      URL) wrapped in the channel group, no per-post cache.
 //
-// Everything is best-effort: with no Geniuslink creds, an unknown channel, or an
-// API hiccup, these return the plain URL so a post NEVER fails to go out.
+// Everything is best-effort: with no Geniuslink creds or an API hiccup, these
+// return the plain URL so a post NEVER fails to go out. A channel with no group
+// of its own (the blog, Link in Bio) is wrapped without a group.
 
 import { createGeniuslinkService } from '@/services/geniuslink'
 import { decryptIntegrationRow } from '@/lib/integration-secrets'
@@ -162,13 +163,20 @@ export type WrapReason =
   | 'ok'               // a geni.us link was created
   | 'already-wrapped'  // the destination was already a geni.us link
   | 'no-destination'
-  | 'unknown-channel'  // channelKey() did not recognise opts.channel
   | 'no-creds'         // Geniuslink is not this creator's style, or keys missing
   | 'no-group'         // the channel's Geniuslink group could not be resolved
   | 'api-failed'       // createLink returned nothing, or not a geni.us URL
   | 'error'            // the call threw
 
-export interface WrapResult { url: string; reason: WrapReason }
+/** Which way a geni.us link was minted, when one was:
+ *   'channel-group' into the channel's MVP-<CHANNEL> group (social channels),
+ *   'ungrouped'     with no group, for a channel that has none ('blog',
+ *                   'linkbio', or none given), the way lib/weekly-digest
+ *                   resolveAffiliateUrl has always wrapped.
+ *  null when no link was minted here. */
+export type WrapPath = 'channel-group' | 'ungrouped' | null
+
+export interface WrapResult { url: string; reason: WrapReason; path: WrapPath }
 
 /**
  * The same wrap, but it says what happened.
@@ -185,24 +193,33 @@ export interface WrapResult { url: string; reason: WrapReason }
  */
 export async function channelWrapLinkDetailed(opts: ChannelWrapOpts): Promise<WrapResult> {
   const { supabase, destination, userId, apiKey, apiSecret, label } = opts
-  if (!destination) return { url: destination, reason: 'no-destination' }
-  if (/geni\.us/i.test(destination)) return { url: destination, reason: 'already-wrapped' }
+  if (!destination) return { url: destination, reason: 'no-destination', path: null }
+  if (/geni\.us/i.test(destination)) return { url: destination, reason: 'already-wrapped', path: null }
+  // A CHANNEL WITH NO GROUP IS STILL WRAPPED (review 2026-12-07). Only the
+  // social channels have an MVP-<CHANNEL> group, so 'blog', 'linkbio' and a
+  // call with no channel used to stop here as 'unknown-channel' and publish a
+  // plain link: every hand-added Link in Bio tile, every buying guide Buy
+  // button and every link the Fix affiliate links tool touched, for every
+  // Geniuslink creator. Those are wrapped without a group now, as
+  // resolveAffiliateUrl (lib/weekly-digest) does, and `path` says which.
   const key = channelKey(opts.channel)
-  if (!key) return { url: destination, reason: 'unknown-channel' }
   // Only geni.us-wrap when Geniuslink is the creator's chosen style; otherwise
   // (Passport / Bitly / Direct) return the destination as-is.
   const creds = await geniuslinkStyleCreds(supabase, userId, apiKey, apiSecret)
-  if (!creds) return { url: destination, reason: 'no-creds' }
+  if (!creds) return { url: destination, reason: 'no-creds', path: null }
   try {
-    const groupId = await resolveGeniuslinkChannelGroupId({ supabase, userId, channel: key, apiKey: creds.key, apiSecret: creds.secret })
-    if (!groupId) return { url: destination, reason: 'no-group' }
+    let groupId: number | null = null
+    if (key) {
+      groupId = await resolveGeniuslinkChannelGroupId({ supabase, userId, channel: key, apiKey: creds.key, apiSecret: creds.secret })
+      if (!groupId) return { url: destination, reason: 'no-group', path: null }
+    }
     const svc = createGeniuslinkService(creds.key, creds.secret)
-    const url = await svc.createLink(destination, (label || 'Link').slice(0, 120), { groupId })
+    const url = await svc.createLink(destination, (label || 'Link').slice(0, 120), groupId ? { groupId } : {})
     return (url && /geni\.us/i.test(url))
-      ? { url, reason: 'ok' }
-      : { url: destination, reason: 'api-failed' }
+      ? { url, reason: 'ok', path: groupId ? 'channel-group' : 'ungrouped' }
+      : { url: destination, reason: 'api-failed', path: null }
   } catch {
-    return { url: destination, reason: 'error' }
+    return { url: destination, reason: 'error', path: null }
   }
 }
 

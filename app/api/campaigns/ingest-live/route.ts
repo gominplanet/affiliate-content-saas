@@ -123,21 +123,41 @@ export async function POST(req: Request) {
   let added = 0
   let skipped = 0
   let nowFull = 0
+  // Campaigns this scan finds full that were open, counted only once written.
+  const turnsFull = new Set<string>()
   for (const r of incoming) {
     const old = existing.get(r.campaign_id)
     if (!old && isTeam && r.campaign_name && typeof r.commission_pct === 'number' && r.commission_pct > 0 && r.ends_at) { fresh.push(r); continue }
     if (!old) { unknown++; continue }
-    const m: Row = { campaign_id: r.campaign_id }
+    // THE WHOLE ROW, NOT THE CHANGED FIELDS (review 2026-12-07). This wrote
+    // { campaign_id, <live numbers> } and nothing else, and an upsert is an
+    // INSERT first: Postgres checks NOT NULL on that proposed row before it
+    // looks for the conflict, so campaign_name, commission_pct and ends_at
+    // (NOT NULL, migration 161) failed every chunk, every time. Nothing a
+    // member's live check found was ever saved, and the page said "Nothing
+    // about them changed". Each row now carries the stored name, commission
+    // and end date, and every live field (the stored value where Amazon sent
+    // none), so all rows have the same columns: a batch builds ONE column list
+    // and writes NULL wherever a row lacks one of them.
+    const m: Row = {
+      campaign_id: r.campaign_id,
+      campaign_name: old.campaign_name,
+      commission_pct: old.commission_pct,
+      ends_at: old.ends_at,
+    }
+    let changed = 0
     for (const k of LIVE_FIELDS) {
+      m[k] = old[k] ?? null
       const v = r[k]
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) continue
       // Bounds a real grid never crosses.
       if ((k === 'available_slot' || k === 'total_slot') && v > 100_000) continue
       if (k === 'rating' && v > 5) continue
       m[k] = v
+      changed++
     }
-    if (Object.keys(m).length === 1) { skipped++; continue }
-    if (typeof m.available_slot === 'number' && m.available_slot <= 0 && !(typeof old.available_slot === 'number' && (old.available_slot as number) <= 0)) nowFull++
+    if (!changed) { skipped++; continue }
+    if (typeof m.available_slot === 'number' && m.available_slot <= 0 && !(typeof old.available_slot === 'number' && (old.available_slot as number) <= 0)) turnsFull.add(r.campaign_id)
     merged.push(m)
   }
 
@@ -161,10 +181,16 @@ export async function POST(req: Request) {
   for (let i = 0; i < merged.length; i += 500) {
     const chunk = merged.slice(i, i + 500).map((m) => (audited ? { ...m, last_live_by: user.id, last_live_at: stamp } : m))
     try {
-      // Every row here already exists, so this only ever updates the fields sent.
+      // Every row here already exists, so this updates it with the full row
+      // built above (its own name, commission and end date, the new numbers).
       const { error } = await sb.from('cc_campaign_catalog').upsert(chunk, { onConflict: 'campaign_id', ignoreDuplicates: false })
-      if (!error) upserted += chunk.length
-      else failed += chunk.length
+      if (!error) {
+        upserted += chunk.length
+        for (const m of chunk) if (turnsFull.has(m.campaign_id)) nowFull++
+      } else {
+        failed += chunk.length
+        console.warn('[ingest-live] live numbers not saved:', error.message)
+      }
     } catch { failed += chunk.length }
   }
 

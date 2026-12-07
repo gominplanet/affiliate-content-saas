@@ -2,23 +2,37 @@
 //
 // POST /api/stripe/trybe-checkout: starts TRYBE MVP Plus (lib/trybe-plan), at
 // TRYBE_PLAN_PRICE ($45 a month or $450 a year). Its own route, so Pro's checkout is not
-// touched. THREE DAYS FREE on the monthly plan for an account that was never a
-// Stripe customer (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03): the card is
-// taken, nothing is charged until day 4; the webhook charges at once a card or
-// email that had a trial. The yearly plan is charged at signup. Refused for an account already on TRYBE MVP Plus, on Pro, or with any
-// live plan (no second subscription is ever started), and, until the plan is
-// on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The Stripe price must
-// charge what the page shows, or nothing starts and the team is told.
+// touched. THREE DAYS FREE on the monthly plan, ONE TRIAL PER CREATOR matched
+// on card and email (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03): an account
+// or email already in trybe_plan_trials starts charged here, and the webhook
+// charges at once a card that had a trial. The card is taken, nothing is
+// charged until day 4. The yearly plan is charged at signup. Refused for an account already on TRYBE MVP Plus, on Pro, or with any
+// live plan (no second subscription is ever started, including one Stripe
+// holds under the member's email that the webhook has not linked yet), and,
+// until the plan is on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The
+// Stripe price must charge what the page shows, or nothing starts and the team is told.
+//
+// GET /api/stripe/trybe-checkout: whether the monthly plan starts with the
+// free days for this account, so the button says what the checkout will do.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getStripe, isValidPriceId } from '@/lib/stripe'
+import { getStripe, isValidPriceId, liveSubscriptionForEmail, LIVE_CHECKOUT_STATUSES, UNLINKED_SUBSCRIPTION_WORDS } from '@/lib/stripe'
 import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import { alertOps } from '@/lib/ops-alert'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { normalizeTier } from '@/lib/tier'
 import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, trybeTrialAtCheckout, TRYBE_PLAN_PRICE, TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CHECKOUT_NOTE } from '@/lib/trybe-plan'
+import { trybeTrialHadBefore } from '@/lib/trybe-plan-server'
+
+export async function GET() {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 })
+  const hadTrial = await trybeTrialHadBefore(createAdminClient(), { userId: user.id, email: user.email })
+  return NextResponse.json({ trial: trybeTrialAtCheckout({ interval: 'month', hadTrial }) })
+}
 
 export async function POST(request: NextRequest) {
   if (SALES_PAUSED) return NextResponse.json({ error: SALES_PAUSED_MESSAGE }, { status: 503 })
@@ -39,13 +53,19 @@ export async function POST(request: NextRequest) {
   if (customerId) {
     try {
       const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 })
-      hasLiveSubscription = subs.data.some((s) => ['active', 'trialing', 'past_due', 'unpaid'].includes(s.status))
+      hasLiveSubscription = subs.data.some((s) => (LIVE_CHECKOUT_STATUSES as readonly string[]).includes(s.status))
     } catch {
       return NextResponse.json({ error: 'MVP could not check your account with Stripe just now. Try again in a minute.' }, { status: 503 })
     }
   }
   const refusal = trybeCheckoutRefusal({ tier, isAdmin: tier === 'admin', hasLiveSubscription, onTrybePlan: trybePlanOf(row) != null })
   if (refusal) return NextResponse.json({ error: refusal }, { status: 400 })
+  // NOTHING LIVE ON FILE: a checkout that finished seconds ago (Pro's makes a
+  // new Stripe customer) is not linked until its webhook lands, so Stripe is
+  // asked by email before a second subscription starts.
+  if (!hasLiveSubscription && await liveSubscriptionForEmail(stripe, user.email)) {
+    return NextResponse.json({ error: UNLINKED_SUBSCRIPTION_WORDS }, { status: 409 })
+  }
 
   const priceId = trybePriceIds()[interval]
   if (!isValidPriceId(priceId)) {
@@ -71,7 +91,9 @@ export async function POST(request: NextRequest) {
   const meta = { user_id: user.id, mvp_plan: 'trybe', ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) }
   // THE 3 FREE DAYS: the card is always taken, Stripe's own page says what it
   // pays and when, and a trial that ends with no card is cancelled, never billed.
-  const trial = trybeTrialAtCheckout({ interval, customerId })
+  // One per creator: this account or its email in trybe_plan_trials starts charged.
+  const hadTrial = interval === 'month' ? await trybeTrialHadBefore(admin, { userId: user.id, email: user.email }) : false
+  const trial = trybeTrialAtCheckout({ interval, hadTrial })
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     payment_method_types: ['card'],

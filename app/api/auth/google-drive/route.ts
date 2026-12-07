@@ -8,6 +8,8 @@ import { createServerClient } from '@/lib/supabase/server'
 import { startOAuthState, callbackHostRedirect } from '@/lib/oauth-state'
 import { canUsePreview } from '@/lib/labs-preview'
 import { DRIVE_SCOPES } from '@/lib/google-drive'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { safeReturnPath, DRIVE_RETURN_DEFAULT } from '@/lib/drive-return'
 
 export async function GET(req: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID
@@ -20,8 +22,13 @@ export async function GET(req: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(`${appUrl}/login`)
   const { data: intg } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('review_edit', intg?.tier)) return NextResponse.redirect(`${appUrl}/review-editor`)
-  const state = await startOAuthState('youtube', user.id, redirectUri, { drive: true, rt: '/review-editor' })
+  // TRYBE MVP Plus brings takes from Drive into its Video Builder (app/api/review-edit/drive
+  // lets it in): it connects from there, and comes back there, never to the Pro-only Review Editor.
+  const pro = canUsePreview('review_edit', intg?.tier)
+  if (!pro && !(await trybePlanFor(supabase, user.id))) return NextResponse.redirect(`${appUrl}/review-editor`)
+  // Back to the page the connect started on: a same-site path only, kept in the signed state.
+  const back = safeReturnPath(new URL(req.url).searchParams.get('returnTo')) ?? (pro ? DRIVE_RETURN_DEFAULT : '/trybe')
+  const state = await startOAuthState('youtube', user.id, redirectUri, { drive: true, rt: back })
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.searchParams.set('client_id', clientId)
   url.searchParams.set('redirect_uri', redirectUri)

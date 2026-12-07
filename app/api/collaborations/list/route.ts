@@ -5,6 +5,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 
 export async function GET() {
@@ -13,19 +14,25 @@ export async function GET() {
   // on the owner — surface them when a VA opens /collaborations.
   const auth = await getAuthAndOwner(supabase)
   if (auth.error) return auth.error
-  const { ownerId } = auth
+  const { ownerId, isOwner } = auth
+  // A VA's session cannot read the owner's collaborations (migration 030) or
+  // integrations (migration 320), so a VA saw no pitches and no connected
+  // socials. The server reads them, filtered by the owner's id; only the
+  // pitches and yes/no per platform go back, never a token.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db: any = isOwner ? supabase : createAdminClient()
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [{ data: rows }, { data: intg }, { data: brand }] = await Promise.all([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase
+    db
       .from('collaborations')
       .select('id,brand_name,platforms,generated_email,created_at')
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false })
       .limit(100),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase
+    db
       .from('integrations')
       .select('facebook_page_id,threads_access_token,twitter_access_token,linkedin_access_token,bluesky_handle,telegram_channel_id,pinterest_access_token,instagram_user_id,tiktok_access_token')
       .eq('user_id', ownerId)

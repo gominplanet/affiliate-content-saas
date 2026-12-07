@@ -19,11 +19,13 @@
  * `freeWeek` is the one running now; `freeWeekRefused` is why this
  * subscription started without one (a card or email that had one before), so
  * a charge after a "$0 today" checkout is explained on the page.
+ * `signupDeclined`: why the newest subscription was cancelled at signup, when
+ * a repeat free week or trial was charged at once and the card was declined.
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getStripe, isLockedInPrice } from '@/lib/stripe'
+import { getStripe, isLockedInPrice, SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
 import type { Tier } from '@/lib/tier'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
@@ -77,27 +79,39 @@ export async function GET() {
         }
       } catch { /* the note is extra; the billing page works without it */ }
     }
-    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, plusTrialRefused, freeWeekOffered: false, trybePlan })
+    // A SIGNUP CANCELLED BECAUSE ITS CARD WAS DECLINED (app/api/stripe/webhook
+    // cancelDeclinedSignup): a repeat free week or trial whose first charge did
+    // not clear. Said on Billing, so "$0 today" followed by no plan is explained.
+    let signupDeclined: string | null = null
+    if (!live && subs.data[0]?.status === 'canceled') {
+      try {
+        const db = createAdminClient() as any // eslint-disable-line @typescript-eslint/no-explicit-any
+        const [w, t] = await Promise.all([
+          db.from('creator_trials').select('reason,stripe_subscription_id').eq('user_id', user.id).maybeSingle(),
+          db.from('trybe_plan_trials').select('reason,stripe_subscription_id').eq('user_id', user.id).maybeSingle(),
+        ])
+        const hit = [w.data, t.data].find((r: { reason?: string | null; stripe_subscription_id?: string | null } | null) => !!r && r.stripe_subscription_id === subs.data[0].id && String(r.reason || '').includes(SIGNUP_DECLINED_WORDS))
+        if (hit) signupDeclined = String(hit.reason)
+      } catch { /* the note is extra; the billing page works without it */ }
+    }
+    // The same fields on every answer, so the TRYBE MVP Plus card and the
+    // trial notes never vanish because a subscription has a schedule.
+    const base = { paying, freeWeek, freeWeekRefused, plusTrialRefused, signupDeclined, freeWeekOffered: false, trybePlan }
+    if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, ...base })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const schedId = typeof live.schedule === 'string' ? live.schedule : (live.schedule as any).id
     const sched = await stripe.subscriptionSchedules.retrieve(schedId)
     if (sched.status !== 'active' && sched.status !== 'not_started') {
-      return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, freeWeekOffered: false })
+      return NextResponse.json({ pendingDowngrade: null, ...base })
     }
     const targetTier = (sched.metadata?.mvp_downgrade_to as Tier | undefined) || null
     const nowSec = Math.floor(Date.now() / 1000)
     // The next phase that hasn't started yet is the queued downgrade.
     const nextPhase = (sched.phases || []).find(p => (p.start_date ?? 0) > nowSec)
-    if (!targetTier || !nextPhase) return NextResponse.json({ pendingDowngrade: null, paying, freeWeek, freeWeekRefused, freeWeekOffered: false })
+    if (!targetTier || !nextPhase) return NextResponse.json({ pendingDowngrade: null, ...base })
 
-    return NextResponse.json({
-      pendingDowngrade: { tier: targetTier, effectiveAt: nextPhase.start_date },
-      paying,
-      freeWeek,
-      freeWeekRefused,
-      freeWeekOffered: false,
-    })
+    return NextResponse.json({ pendingDowngrade: { tier: targetTier, effectiveAt: nextPhase.start_date }, ...base })
   } catch (err) {
     // Best-effort — never break the billing page over a Stripe hiccup.
     console.error('[plan-status]', err instanceof Error ? err.message : err)

@@ -112,8 +112,12 @@ export async function queueCascade(
   const out: CascadeResult = { parentScheduleId: null, childScheduleIds: [], skippedPlatforms: [], parentMissingColumn: false, error: null }
   try {
     const socials = Array.isArray(input.socials) ? input.socials : []
-    // What this post already has queued (any status: a row that fired is not re-queued).
-    const { data: existing } = await db.from('scheduled_posts').select('id,platform').eq('user_id', input.userId).eq('blog_post_id', input.blogPostId)
+    // What this post already has queued: waiting, running or done, so a row
+    // that fired is never queued again. NOT cancelled or failed ones: those
+    // are a schedule the creator stopped or one that did not go out, and
+    // counting them made a post scheduled again after Cancel queue no publish
+    // row and no socials while the window said "Scheduled".
+    const { data: existing } = await db.from('scheduled_posts').select('id,platform').eq('user_id', input.userId).eq('blog_post_id', input.blogPostId).in('status', ['pending', 'processing', 'completed'])
     const rowsNow = (existing ?? []) as Array<{ id: string; platform: string | null }>
     const parent = rowsNow.find((r) => r.platform == null)
     const alreadyQueued = new Set(rowsNow.filter((r) => r.platform).map((r) => r.platform as string))

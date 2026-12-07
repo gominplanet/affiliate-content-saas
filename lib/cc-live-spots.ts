@@ -12,8 +12,10 @@ import { fetchWithTimeout } from '@/lib/fetch-timeout'
 
 /** found: campaigns Amazon has for the terms. saved: ones MVP already had,
  *  refreshed. added: new ones the team's search put in MVP's list. notInMvp:
- *  new ones a member's search found, which wait for the team. */
-export type LiveSpotsResult = { terms: string[]; found: number; saved: number; added: number; notInMvp: number; nowFull: number; failed: boolean }
+ *  new ones a member's search found, which wait for the team. notSaved: ones
+ *  MVP had and tried to refresh, but the save failed (they still show the old
+ *  numbers). */
+export type LiveSpotsResult = { terms: string[]; found: number; saved: number; added: number; notInMvp: number; nowFull: number; failed: boolean; notSaved?: number }
 
 /** The terms to look up: the focus keyword, or up to `max` distinct brands. Pure. */
 export function liveSpotTerms(focus: string, brands: Array<string | null | undefined>, max = 3): string[] {
@@ -32,7 +34,7 @@ export function liveSpotTerms(focus: string, brands: Array<string | null | undef
 }
 
 export async function refreshLiveSpots(terms: string[]): Promise<LiveSpotsResult> {
-  const res: LiveSpotsResult = { terms, found: 0, saved: 0, added: 0, notInMvp: 0, nowFull: 0, failed: false }
+  const res: LiveSpotsResult = { terms, found: 0, saved: 0, added: 0, notInMvp: 0, nowFull: 0, failed: false, notSaved: 0 }
   for (const t of terms) {
     try {
       const r = await requestCcBrandSearch(t, { maxPages: 5 })
@@ -44,11 +46,16 @@ export async function refreshLiveSpots(terms: string[]): Promise<LiveSpotsResult
       res.found += found.length
       if (!found.length) continue
       const w = await fetchWithTimeout('/api/campaigns/ingest-live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaigns: found }) })
-      const d = await w.json().catch(() => null) as { upserted?: number; added?: number; unknown?: number; nowFull?: number } | null
-      res.saved += d?.upserted ?? 0
-      res.added += d?.added ?? 0
-      res.notInMvp += d?.unknown ?? 0
-      res.nowFull += d?.nowFull ?? 0
+      const d = await w.json().catch(() => null) as { upserted?: number; added?: number; unknown?: number; nowFull?: number; failed?: number } | null
+      // A SAVE THAT FAILED IS SAID (review 2026-12-07). `failed` was never
+      // read, so a refresh that saved nothing read as "Nothing about them
+      // changed". A reply that is not ok, or not readable, saved nothing.
+      if (!w.ok || !d) { res.notSaved = (res.notSaved ?? 0) + found.length; continue }
+      res.saved += d.upserted ?? 0
+      res.added += d.added ?? 0
+      res.notInMvp += d.unknown ?? 0
+      res.nowFull += d.nowFull ?? 0
+      res.notSaved = (res.notSaved ?? 0) + (d.failed ?? 0)
     } catch { res.failed = true }
   }
   return res
@@ -64,6 +71,7 @@ export function liveCheckWords(r: LiveSpotsResult): string {
     r.saved ? `${r.saved.toLocaleString()} updated${r.nowFull ? `, ${r.nowFull.toLocaleString()} turned out full and are now hidden` : ''}` : '',
     r.added ? `${r.added.toLocaleString()} new to MVP added to the list for everyone` : '',
     r.notInMvp ? `${r.notInMvp.toLocaleString()} ${r.notInMvp === 1 ? 'is' : 'are'} new and not in MVP’s list yet (new campaigns arrive with the next weekly import)` : '',
+    r.notSaved ? `${r.notSaved.toLocaleString()} could not be saved in MVP’s list, so ${r.notSaved === 1 ? 'its card still shows' : 'their cards still show'} the old open spots` : '',
   ].filter(Boolean)
   return `Checked ${on} live on Amazon: found ${r.found.toLocaleString()}. ${parts.length ? `${parts.join('; ')}.` : 'Nothing about them changed.'}`
 }

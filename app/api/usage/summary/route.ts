@@ -33,6 +33,8 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe } from '@/lib/stripe'
 import { healBillingPeriod, needsPeriodHeal } from '@/lib/billing-period-heal'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS } from '@/lib/trybe-plan'
+import { editAllowance } from '@/lib/review-edit-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,6 +71,42 @@ export async function GET() {
   const tier: Tier = normalizeTier(ig?.tier)
   const plan = TIERS[tier] ?? TIERS.trial
   const lifetime = plan.lifetimeMax !== null // trial = one-time lifetime allowance
+
+  // ── TRYBE MVP PLUS (lib/trybe-plan): a paid plan on a free tier ──────────
+  // Its limits are TRYBE's, counted in the plan's own period exactly as its
+  // gates count them (the Video Builder's editAllowance, the TRYBE route's
+  // brand scripts, brief reads and replies, the music gate), and they reset on
+  // its billing date. The free account's one-off trial totals were shown here
+  // instead, none of which a TRYBE MVP Plus member uses.
+  if (tier === 'trial' && trybePlanOf(ig)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = createAdminClient() as any
+    const trialing = trybePlanTrialing(ig)
+    const caps = plusAllowances(trialing)
+    const win = plusCountWindow({ periodStart: ig?.subscription_period_start ?? null, periodEnd: ig?.subscription_period_end ?? null })
+    /** Uses since the plan's period began, or null when the count failed (left out, never shown as 0). */
+    const since = async (features: string[]): Promise<number | null> => {
+      try {
+        const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id).in('feature', features).gte('created_at', win.startISO)
+        return error ? null : (count ?? 0)
+      } catch { return null }
+    }
+    const [videos, sets, briefs, replies, music] = await Promise.all([
+      editAllowance(db, user.id, 'trial', 'trybe').catch(() => null),
+      since([PAID_CAPPED.video_plan.feature]), since([PAID_CAPPED.brief_read.feature]), since([PAID_CAPPED.suggest_reply.feature]), since(['music_bed']),
+    ])
+    const plusBuckets: Bucket[] = []
+    const add = (key: string, label: string, used: number | null | undefined, limit: number) => {
+      if (typeof used === 'number') plusBuckets.push({ key, label, used, limit, remaining: Math.max(0, limit - used) })
+    }
+    add('trybeVideos', 'Video Builder videos', videos?.used, caps.videos)
+    add('trybeScripts', 'Sets of brand scripts', sets, caps.scriptSets)
+    add('trybeBriefs', 'Brief reads', briefs, caps.briefReads)
+    add('trybeReplies', 'Suggested replies', replies, caps.replies)
+    add('trybeMusic', 'New music tracks', music, caps.music)
+    return NextResponse.json({ tier, buckets: plusBuckets, resetLabel: win.resetLabel, lifetime: false, introNote: trialing ? TRYBE_TRIAL_HOLDS : null })
+  }
 
   // A paid account with no billing period (or one long ended) gets it back
   // from Stripe before anything is counted (lib/billing-period-heal), so the

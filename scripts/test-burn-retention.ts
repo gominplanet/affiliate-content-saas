@@ -43,7 +43,7 @@ check('every queue that holds posts still to go out is read', ['scheduled_posts'
 
 const R = read('app/api/cron/purge-burned-videos/route.ts')
 check('a queue that cannot be read means nothing is deleted', /return NextResponse\.json\(\{ ok: false, deleted: 0, error: `Could not read \$\{q\.table\}/.test(R) && R.indexOf('Could not read ${q.table}') < R.indexOf('base.remove('))
-check('only burned- files are listed, and a deleted video\'s link is cleared', /search: 'burned-'/.test(R) && /update\(\{ result_url: null \}\)\.in\('result_url', urls\)/.test(R))
+check('burned- and the Review Editor\'s edit- files are listed, and a deleted video\'s link is cleared', /for \(const search of \['burned-', 'edit-'\]\)/.test(R) && /\{ limit: PAGE, offset: o, search \}/.test(R) && /update\(\{ result_url: null \}\)\.in\('result_url', urls\)/.test(R))
 check('it says what it did', /deleted, keptForSchedules: kept, failed, folders/.test(R))
 const crons = (JSON.parse(read('vercel.json')).crons ?? []) as { path: string; schedule: string }[]
 check('it runs daily', crons.some((c) => c.path === '/api/cron/purge-burned-videos' && /^\d+ \d+ \* \* \*$/.test(c.schedule)))

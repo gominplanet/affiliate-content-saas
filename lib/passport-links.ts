@@ -586,28 +586,53 @@ export interface PassportTarget {
 export async function getOrCreatePassportLink(
   admin: Db, userId: string, siteId: string | null, target: PassportTarget,
 ): Promise<string | null> {
-  const code = await findOrMintPassportCode(admin, userId, siteId, target)
+  return (await getOrCreatePassportLinkDetailed(admin, userId, siteId, target)).code
+}
+
+/** Why a Passport code was or was not produced.
+ *   ok                  the code (existing or new)
+ *   bad-target          neither a 10-character ASIN nor an http(s) address
+ *   unsafe-destination  refused by isSafePassportDestination: a private or
+ *                       raw-IP host, a username in the address, an MVP
+ *                       address. The branded domain never forwards there.
+ *   rate-limited        the account's mint limit (lib/passport-abuse)
+ *   mint-failed         the database would not give or take a code */
+export type PassportCodeReason = 'ok' | 'bad-target' | 'unsafe-destination' | 'rate-limited' | 'mint-failed'
+
+/** getOrCreatePassportLink, plus why it came back empty. */
+export async function getOrCreatePassportLinkDetailed(
+  admin: Db, userId: string, siteId: string | null, target: PassportTarget,
+): Promise<{ code: string | null; reason: PassportCodeReason }> {
+  const r = await findOrMintPassportCode(admin, userId, siteId, target)
   // A Passport link cannot say where it lands; this is the code that knows. An
   // ASIN geo-routes to an Amazon store, anything else forwards to its URL.
   // Recorded for the label in front of it (lib/social-disclaimer).
-  if (code) {
+  if (r.code) {
     const asinTarget = /^[A-Z0-9]{10}$/.test((target.asin || '').trim().toUpperCase())
-    rememberLinkDestination(passportLinkUrl(code), asinTarget ? 'amazon' : (target.destinationUrl || '').trim())
+    rememberLinkDestination(passportLinkUrl(r.code), asinTarget ? 'amazon' : (target.destinationUrl || '').trim())
   }
-  return code
+  return r
 }
 
 async function findOrMintPassportCode(
   admin: Db, userId: string, siteId: string | null, target: PassportTarget,
-): Promise<string | null> {
+): Promise<{ code: string | null; reason: PassportCodeReason }> {
   const asin = (target.asin || '').trim().toUpperCase()
   const hasAsin = /^[A-Z0-9]{10}$/.test(asin)
   const dest = (target.destinationUrl || '').trim()
   const hasDest = /^https?:\/\/\S+$/i.test(dest)
   // Exactly one target kind. Amazon ASIN wins if somehow both were passed.
-  if (!hasAsin && !hasDest) return null
+  if (!hasAsin && !hasDest) return { code: null, reason: 'bad-target' }
   const a: string | null = hasAsin ? asin : null
   const d: string | null = hasAsin ? null : dest.slice(0, 2048)
+  // THE OPEN-REDIRECT GUARD, HERE FOR EVERY PATH (review 2026-12-07). It used
+  // to run only in /api/passport/link and passportLinkForDestination, so a
+  // Link in Bio tile, a showcase or a Levanta link minted through link-cloak
+  // could point the shared branded domain at a raw IP, a
+  // https://amazon.com@evil.tld/ address or an MVP auth page. Checked before
+  // the existing-link lookup too, so a link minted before this guard is never
+  // handed out again.
+  if (d !== null && !isSafePassportDestination(d)) return { code: null, reason: 'unsafe-destination' }
   const src = normalizeSource(target.source)
 
   // Find this creator's existing link for the same target + source (Supabase
@@ -635,7 +660,7 @@ async function findOrMintPassportCode(
 
   try {
     const existing = await findExisting()
-    if (existing) return existing
+    if (existing) return { code: existing, reason: 'ok' }
 
     // ── RATE LIMIT, and only here ─────────────────────────────────────────
     // Checked after findExisting, so re-using a link a creator already has
@@ -664,7 +689,7 @@ async function findOrMintPassportCode(
         // Loudly, and with the numbers, because this is also the alarm that
         // says an account is compromised or a loop is running.
         console.error(`[passport] mint refused for ${userId}: ${verdict.window} limit, ${hourCount ?? 0}/h ${dayCount ?? 0}/day`)
-        return null
+        return { code: null, reason: 'rate-limited' }
       }
     } catch (e) {
       console.warn('[passport] rate check skipped:', e instanceof Error ? e.message : e)
@@ -684,16 +709,16 @@ async function findOrMintPassportCode(
         code, user_id: userId, site_id: siteId, asin: a, destination_url: d, source: src,
         label: (target.label || '').slice(0, 300) || null, group_id: groupId,
       }).select('code').maybeSingle()
-      if (data?.code) return data.code as string
+      if (data?.code) return { code: data.code as string, reason: 'ok' }
       const race = await findExisting()
-      if (race) return race
+      if (race) return { code: race, reason: 'ok' }
       // Say why. A Passport link that cannot be minted downgrades the creator to
       // a plain Amazon link, and until now that happened in complete silence, so
       // a missing column or a broken policy looked identical to working fine.
       if (error) console.warn(`[passport] mint failed (attempt ${attempt + 1}):`, error.message)
     }
-    return null
+    return { code: null, reason: 'mint-failed' }
   } catch {
-    return null
+    return { code: null, reason: 'mint-failed' }
   }
 }

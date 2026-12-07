@@ -31,19 +31,28 @@ export async function GET() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: groups } = await (supabase as any)
       .from('passport_groups').select('id, name, created_at').eq('user_id', user.id).order('name', { ascending: true })
-    // Link counts per group (one bounded read, tallied in JS).
+    // LINK COUNTS ARE COUNTED BY THE DATABASE (review 2026-12-07). They were
+    // tallied from one read of every link, and the database answers 1,000 rows
+    // at most, so past 1,000 links every group's number came up short. One
+    // head count per group (a creator has a handful), and one for ungrouped.
+    const list = (groups ?? []) as { id: string; name: string; created_at: string }[]
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: links } = await (supabase as any)
-      .from('passport_links').select('group_id').eq('user_id', user.id)
-    const counts = new Map<string, number>()
-    let ungrouped = 0
-    for (const l of ((links ?? []) as { group_id: string | null }[])) {
-      if (l.group_id) counts.set(l.group_id, (counts.get(l.group_id) || 0) + 1)
-      else ungrouped++
+    const countWhere = async (scope: (q: any) => any): Promise<number | null> => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { count, error } = await scope((supabase as any).from('passport_links').select('code', { count: 'exact', head: true }).eq('user_id', user.id))
+      return error ? null : (count ?? 0)
     }
-    const out = ((groups ?? []) as { id: string; name: string; created_at: string }[])
-      .map((g) => ({ id: g.id, name: g.name, links: counts.get(g.id) || 0, createdAt: g.created_at }))
-    return NextResponse.json({ ok: true, groups: out, ungrouped })
+    const [ungrouped, ...perGroup] = await Promise.all([
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      countWhere((q: any) => q.is('group_id', null)),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...list.map((g) => countWhere((q: any) => q.eq('group_id', g.id))),
+    ])
+    // The page adds these up, so each is a number; a count that could not be
+    // read is flagged (countsIncomplete) rather than passed off as complete.
+    const countsIncomplete = ungrouped == null || perGroup.some((n) => n == null)
+    const out = list.map((g, i) => ({ id: g.id, name: g.name, links: perGroup[i] ?? 0, createdAt: g.created_at }))
+    return NextResponse.json({ ok: true, groups: out, ungrouped: ungrouped ?? 0, countsIncomplete })
   } catch {
     return NextResponse.json({ ok: true, groups: [], ungrouped: 0 })
   }

@@ -685,7 +685,10 @@ function useMakePost(d: Deal) {
       }
       if (!res.ok) { toast.error(data.error || (res.status >= 502 ? TIMED_OUT_POST : 'Could not create the post.'), { duration: 12000 }); setGen('idle'); return }
       setPostUrl(data.url || null); setGen('done')
-      toast.success('Deal post published.')
+      // linkNote: the post's link is not the creator's link style (a failed
+      // Passport, Bitly or Geniuslink link went out plain). Said, not hidden.
+      if (data.linkNote) toast.warning('Deal post published. Its link is not your link style.', { description: String(data.linkNote), duration: 15000 })
+      else toast.success('Deal post published.')
       // Auto-watch the product so we can alert if it hits a new low or the price
       // drifts away from what this post claims (Price Alerts on the dashboard).
       void fetch('/api/price-watch', {

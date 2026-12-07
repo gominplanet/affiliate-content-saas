@@ -28,6 +28,7 @@ import { campaignRules } from '@/lib/cc-smart-rules'
 import MessageBrandModal, { type MessageBrandCampaign } from '@/components/campaigns/MessageBrandModal'
 import BulkMessageBrandModal, { type BulkCampaign } from '@/components/campaigns/BulkMessageBrandModal'
 import FavoriteBrandsPanel from '@/components/campaigns/FavoriteBrandsPanel'
+import CcCatalogHealth from '@/components/campaigns/CcCatalogHealth'
 import OutreachProfileModal from '@/components/collaborations/OutreachProfileModal'
 import SmartScanPanel from '@/components/campaigns/SmartScanPanel'
 import { ccProofIds } from '@/lib/cc-access'
@@ -151,7 +152,10 @@ function useMakePost(c: Campaign, presetUrl: string | null, onActed?: () => void
         return
       }
       setPostUrl(j.wordpressUrl || j.url || null)
-      toast.success('Blog post published.', { id: toastId, duration: 6_000 })
+      // linkNote: the post's link is not the creator's link style (a failed
+      // Passport, Bitly or Geniuslink link went out plain). Said, not hidden.
+      if (j.linkNote) toast.warning('Blog post published. Its link is not your link style.', { id: toastId, description: String(j.linkNote), duration: 15_000 })
+      else toast.success('Blog post published.', { id: toastId, duration: 6_000 })
       onActed?.() // refresh per-ASIN status so "Hide posted" sees this immediately
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to generate', { id: toastId, duration: 8_000 })
@@ -1046,6 +1050,12 @@ export default function CcCampaignsPage() {
       <div data-tour="cc-favorites" className="mb-5 max-w-2xl">
         <FavoriteBrandsPanel onChanged={loadStatus} />
       </div>
+
+      {/* The catalogue in numbers, admins only (Seb, 2026-12-07): how many are
+          running and open, how fresh the spot counts are, whether an upload is due. */}
+      {tier === 'admin' && (
+        <div className="mb-5 max-w-3xl"><CcCatalogHealth /></div>
+      )}
 
       {/* Browse (intelligence catalog) vs Smart-Scan (live SCOUT sweep). EPC now
           has its own page in the nav, so it's no longer a tab here. */}

@@ -16,6 +16,7 @@
 
 import { maybeDecrypt } from '@/lib/secrets'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { readWpCustomizations } from '@/lib/wp-customizations-read'
 
 // We deliberately avoid importing SupabaseClient<Database> here — the two
 // callers (newsletter/settings, customizations route) hand us differently-
@@ -147,13 +148,12 @@ export async function pushNewsletterToWp(
     const cleanPw = (maybeDecrypt(s.app_password || '') || '').replace(/\s+/g, '')
     const authHeader = `Basic ${Buffer.from(`${s.username}:${cleanPw}`).toString('base64')}`
 
-    let existing: Record<string, unknown> = {}
-    try {
-      const getRes = await fetchWithTimeout(`${wpBase}/wp-json/affiliateos/v1/customizations`, {
-        headers: { Authorization: authHeader, 'User-Agent': ua },
-      })
-      if (getRes.ok) existing = await getRes.json() as Record<string, unknown>
-    } catch { /* start fresh — better than failing the toggle */ }
+    // The plugin's save REPLACES the option: posting `{ newsletter }` over a
+    // failed read erased every other setting on the blog. No read, no write
+    // (lib/wp-customizations-read).
+    const read = await readWpCustomizations({ siteUrl: wpBase, authHeader, timeoutMs: 15_000 })
+    if (!read.ok) return { siteId: s.id, ok: false, reason: `not-read: ${read.reason}` }
+    const existing: Record<string, unknown> = read.data
 
     const merged = { ...existing, newsletter }
 

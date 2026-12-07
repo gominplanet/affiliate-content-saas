@@ -42,6 +42,14 @@ export default function SocialHealthTopbarButton() {
 
   if (dismissed || dead.length === 0) return null
 
+  // WHAT HAPPENED, NOT WHAT USUALLY HAPPENS. A channel lands here two ways:
+  // scheduled posts to it kept failing (consecutiveFailures > 0, and the
+  // scheduler paused it), or the nightly probe found its connection expired
+  // before anything failed (consecutiveFailures 0). The second used to read
+  // "Some posts didn't go out", "0 failed in a row" and "We've paused repeat
+  // attempts", none of which had happened.
+  const failing = dead.filter(d => d.consecutiveFailures > 0)
+
   const headline = dead.length === 1
     ? `${dead[0].label} needs reconnecting`
     : `${dead.length} connections need attention`
@@ -68,7 +76,7 @@ export default function SocialHealthTopbarButton() {
         >
           <div className="flex items-start justify-between gap-2 mb-2">
             <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Some posts didn&apos;t go out
+              {failing.length ? 'Some posts didn\u2019t go out' : dead.length === 1 ? 'A connection needs renewing' : 'Connections need renewing'}
             </p>
             <button
               onClick={() => { setOpen(false); setDismissed(true) }}
@@ -83,14 +91,20 @@ export default function SocialHealthTopbarButton() {
             {dead.map(d => (
               <div key={d.platform} className="text-[11px] leading-relaxed">
                 <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{d.label}</span>
-                <span className="text-[#86868b] dark:text-[#8e8e93]"> · {d.consecutiveFailures} failed in a row</span>
+                <span className="text-[#86868b] dark:text-[#8e8e93]">
+                  {d.consecutiveFailures > 0
+                    ? ` · ${d.consecutiveFailures} failed in a row`
+                    : ' · connection expired, nothing has failed yet'}
+                </span>
                 <p className="text-[#6e6e73] dark:text-[#ebebf0] mt-0.5">{d.message}</p>
               </div>
             ))}
           </div>
 
           <p className="text-[10px] text-[#86868b] dark:text-[#8e8e93] mb-2.5">
-            We&apos;ve paused repeat attempts on these so they stop failing. They resume automatically once reconnected.
+            {failing.length
+              ? 'We\u2019ve paused repeat attempts on the ones that kept failing. They resume automatically once reconnected.'
+              : 'Reconnect now and your next posts go out as planned.'}
           </p>
 
           <Link

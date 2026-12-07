@@ -131,12 +131,24 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       .catch((e) => { if (live) setPhoneErr(e instanceof Error ? e.message : 'no answer') })
     return () => { live = false }
   }, [projectId])
+  // PUT IN THE COLUMNS IS NOT USED YET: the columns live only on this page,
+  // so a phone recording is marked used (and stops being kept for 7 days)
+  // only once Process has made its clips. Before that, a reload or leaving the
+  // page offers it again instead of losing it.
+  const placedTakes = useRef<Set<string>>(new Set())
+  async function markUsed(id: string): Promise<boolean> {
+    const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'take_used', projectId, take: id }), signal: AbortSignal.timeout(20_000) }).catch(() => null)
+    return !!r && r.ok
+  }
   async function takePhone(t: PhoneTake, put: boolean, quiet = false) {
     if (put) fillParts(t.parts, t.name, `phone-${t.id}`)
     setPhoneTakes((xs) => (xs || []).filter((x) => x.id !== t.id))
-    const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'take_used', projectId, take: t.id }), signal: AbortSignal.timeout(20_000) }).catch(() => null)
-    if (put && !quiet) toast.success(`${t.parts.filter((p) => p.url).length} parts from your phone are in their columns.`)
-    if (!r || !r.ok) toast.error('MVP could not mark that recording as used, so it may be offered again next time.')
+    if (put) {
+      placedTakes.current.add(t.id)
+      if (!quiet) toast.success(`${t.parts.filter((p) => p.url).length} parts from your phone are in their columns. They stay kept for you until you press Process.`)
+      return
+    }
+    if (!(await markUsed(t.id))) toast.error('MVP could not set that recording aside, so it may be offered again next time.')
   }
   // FROM CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was
   // doing"): everything the phone sent that is ready goes into its columns at
@@ -365,7 +377,14 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         }),
       })
       const d = await r.json().catch(() => ({})) as { error?: string; clips?: number; videos?: number }
-      if (r.ok) { added = d.videos ?? list.length; made = d.clips ?? need.length }
+      if (r.ok) {
+        added = d.videos ?? list.length; made = d.clips ?? need.length
+        // The phone's recordings are in clips now: only now are they marked used.
+        const ids = Array.from(placedTakes.current)
+        const marked = await Promise.all(ids.map((id) => markUsed(id)))
+        ids.forEach((id, i) => { if (marked[i]) placedTakes.current.delete(id) })
+        if (marked.some((ok) => !ok)) toast.error('Your videos were made, but MVP could not mark every phone recording as used, so one may be offered again next time.')
+      }
       else failed.push(d.error || `MVP answered ${r.status}. Nothing was made: press Process again.`)
     } catch (e) { failed.push(`${e instanceof Error ? e.message : 'No answer from MVP'}. Nothing may have been made: reload this page before pressing Process again.`) }
     setRunning(null)

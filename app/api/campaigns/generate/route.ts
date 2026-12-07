@@ -20,8 +20,8 @@
 import { postTags } from '@/lib/post-tags'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { passportLinkForUser } from '@/lib/passport-links'
-import { getLinkStyle, resolveShowcaseLink, resolveLevantaLink } from '@/lib/link-cloak'
+import { passportLinkForUserDetailed, passportFallbackNote } from '@/lib/passport-links'
+import { getLinkStyle, resolveShowcaseLink, resolveLevantaLink, cloakFallbackNote } from '@/lib/link-cloak'
 import { geniuslinkCreds } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -401,6 +401,11 @@ export async function POST(request: Request) {
     const ccTagged = `https://www.amazon.com/dp/${asin}${intRow?.amazon_associates_tag ? `?tag=${intRow.amazon_associates_tag}` : ''}`
     let affiliateUrl = ccTagged
     let geniuslinkCode: string | null = null
+    // WHAT THE LINK TURNED OUT TO BE, when it is not what the creator's link
+    // style makes (review 2026-12-07). Each branch below falls back to the
+    // tagged link so the post still goes out; this says so in the result
+    // instead of leaving a plain link under a clean "published".
+    let ccLinkNote: string | null = null
     const ccStyle = await getLinkStyle(supabase, user.id)
     // Showcase account (migration 333): the whole campaign points at the shop.
     const ccShowcase = await resolveShowcaseLink(supabase, user.id, ccStyle, { label: product?.title || asin, source: 'blog' })
@@ -413,21 +418,33 @@ export async function POST(request: Request) {
     } else if (ccLevanta) {
       affiliateUrl = ccLevanta.url
     } else if (ccStyle.style === 'passport') {
-      const passportCc = await passportLinkForUser(supabase, user.id, asin, { source: 'blog', title: product?.title || asin })
-      if (passportCc) affiliateUrl = passportCc
+      const passportCc = await passportLinkForUserDetailed(supabase, user.id, asin, { source: 'blog', title: product?.title || asin })
+      if (passportCc.url) affiliateUrl = passportCc.url
+      else ccLinkNote = passportFallbackNote(passportCc.reason)
     } else if (ccStyle.style === 'bitly' && ccStyle.bitlyToken) {
       const short = await shortenBitly(ccStyle.bitlyToken, ccTagged)
       if (short) affiliateUrl = short
+      else ccLinkNote = cloakFallbackNote({ url: ccTagged, cloaked: false, reason: 'bitly-failed' })
     } else if (ccStyle.style === 'geniuslink' && geniuslinkCreds(ccStyle, intRow)) {
       try {
         const cc = geniuslinkCreds(ccStyle, intRow)!
         const genius = createGeniuslinkService(cc.key, cc.secret)
         const { url, code } = await genius.createAsinLinkWithCode(asin, product?.title || asin)
-        affiliateUrl = url
-        geniuslinkCode = code
+        if (url && /^https?:\/\//i.test(url)) {
+          affiliateUrl = url
+          geniuslinkCode = code
+        } else {
+          affiliateUrl = ccTagged
+          ccLinkNote = cloakFallbackNote({ url: ccTagged, cloaked: false, reason: 'geniuslink-api-failed' })
+        }
       } catch {
         affiliateUrl = ccTagged
+        ccLinkNote = cloakFallbackNote({ url: ccTagged, cloaked: false, reason: 'geniuslink-error' })
       }
+    } else if (ccStyle.style === 'geniuslink') {
+      ccLinkNote = cloakFallbackNote({ url: ccTagged, cloaked: false, reason: 'geniuslink-no-creds' })
+    } else if (ccStyle.downgradedFrom) {
+      ccLinkNote = cloakFallbackNote({ url: ccTagged, cloaked: false, reason: 'style-downgraded' })
     }
 
     // ── 4. Generate the post — OR re-publish a saved draft with NO AI spend ──
@@ -751,6 +768,8 @@ export async function POST(request: Request) {
       blogInsertError: blogLinked ? null : (blogErr?.message ?? null),
       citations: research?.citations ?? [],
       republished: !!storedDraft,
+      // Set when the post's link is not what the creator's link style makes.
+      linkNote: ccLinkNote,
     })
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err)

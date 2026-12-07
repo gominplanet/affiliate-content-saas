@@ -28,6 +28,9 @@ export default function BillingPage() {
   // THE FREE WEEK (lib/guarantee): when the card is charged, from Stripe.
   const [freeWeek, setFreeWeek] = useState<{ chargeAt: number; amountUsd: number | null; cancelled: boolean; plusTrial?: boolean } | null>(null)
   const [plusTrialRefused, setPlusTrialRefused] = useState<string | null>(null)
+  // A signup cancelled because its first charge was declined (plan-status
+  // signupDeclined): said instead of "Activating your plan" forever.
+  const [signupDeclined, setSignupDeclined] = useState<string | null>(null)
   // null while unknown (plan-status not read): then the rule is described, not
   // promised to this account.
   const [freeWeekOffered, setFreeWeekOffered] = useState<boolean | null>(null)
@@ -111,6 +114,7 @@ export default function BillingPage() {
         setFreeWeekOffered(typeof ps?.freeWeekOffered === 'boolean' ? ps.freeWeekOffered : null)
         setFreeWeekRefused(ps?.freeWeekRefused ?? null)
         setPlusTrialRefused(ps?.plusTrialRefused ?? null)
+        setSignupDeclined(typeof ps?.signupDeclined === 'string' ? ps.signupDeclined : null)
       } catch { /* non-fatal — just don't show the note */ }
     } finally {
       // Always exit the loading state — without this finally a thrown
@@ -184,7 +188,7 @@ export default function BillingPage() {
   // customer on file yet, clicking one opened a SECOND checkout and a second
   // subscription. So: re-read every few seconds, keep the picker hidden, and
   // say plainly if it never arrives.
-  const awaitingWebhook = upgraded && !loading && realTier !== 'admin'
+  const awaitingWebhook = upgraded && !loading && realTier !== 'admin' && !signupDeclined
     && (boughtPlan ? realTier !== boughtPlan : realTier === 'trial')
   const confirmGaveUp = awaitingWebhook && confirmTries >= 12
   useEffect(() => {
@@ -427,7 +431,7 @@ export default function BillingPage() {
               </p>
             </div>
           )}
-          {upgraded && !awaitingWebhook && (
+          {upgraded && !awaitingWebhook && !signupDeclined && (
             <div className="flex items-center gap-3 p-4 rounded-xl bg-[#34c759]/10 border border-[#34c759]/20">
               <PartyPopper size={18} className="text-[#34c759] flex-shrink-0" />
               <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -449,6 +453,17 @@ export default function BillingPage() {
                   : freeWeek.cancelled
                   ? `Your free week ends ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. You cancelled, so your card will not be charged.`
                   : `You are in your free week. Your card is charged${freeWeek.amountUsd != null ? ` $${freeWeek.amountUsd.toLocaleString()}` : ''} on ${new Date(freeWeek.chargeAt * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} unless you cancel before then in Manage subscription.`}
+              </p>
+            </div>
+          )}
+
+          {/* NO PLAN STARTED: a repeat free week or trial was charged at once,
+              the bank declined it, and the subscription was cancelled. */}
+          {signupDeclined && (
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-[#ff9500]/10 border border-[#ff9500]/30" role="alert">
+              <Zap size={18} className="text-[#ff9500] flex-shrink-0" />
+              <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                No plan was started: {signupDeclined} Subscribe again with a card that works.
               </p>
             </div>
           )}

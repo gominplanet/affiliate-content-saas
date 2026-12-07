@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { couponToApply } from '@/lib/coupon-guard'
-import { getStripe, PRICE_IDS, PRICE_ID_LIST, isValidPriceId, annualPriceIdFor, planChangeTarget, type BillingInterval } from '@/lib/stripe'
+import { getStripe, PRICE_IDS, PRICE_ID_LIST, isValidPriceId, annualPriceIdFor, planChangeTarget, liveSubscriptionForEmail, UNLINKED_SUBSCRIPTION_WORDS, type BillingInterval } from '@/lib/stripe'
+import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
 import { FREE_WEEK_DAYS, FREE_WEEK_CHECKOUT_NOTE } from '@/lib/guarantee'
 import { priceMismatch } from '@/lib/price-guard'
 import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
@@ -259,8 +260,14 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ updated: true, scheduledDowngrade: true, tier, effectiveAt })
         }
 
+        // A TRYBE MVP Plus member in the 3 free days moving to Pro: the free
+        // days end now and Pro is charged today. Changing the price alone
+        // kept the trial running, so Pro opened for $0 until day 4 and a
+        // cancel before then cost nothing (lib/trybe-plan TRYBE_TRIAL).
+        const endsTrybeTrial = live.status === 'trialing' && trybeIntervalOfPrice(item.price?.id) != null
         const updated = await stripe.subscriptions.update(live.id, {
           items: [{ id: item.id, price: changePriceId }],
+          ...(endsTrybeTrial ? { trial_end: 'now' as const } : {}),
           // UPGRADE → bill the difference NOW. With 'create_prorations' the
           // charge was deferred to the next invoice, so someone could move to
           // a higher plan, get the bigger limits instantly, and pay nothing
@@ -354,6 +361,12 @@ export async function POST(request: NextRequest) {
   // Stripe customer. A returning member, and the yearly plan, are charged now.
   // The webhook also charges at once when the card or email had one before.
   const freeWeek = !annualId && !customerId
+  // NOTHING LIVE ON FILE, BUT STRIPE MAY HAVE ONE: a checkout finished seconds
+  // ago (every Pro checkout makes a new Stripe customer) is not on the account
+  // until its webhook lands. Asked by email so a second subscription never starts.
+  if (await liveSubscriptionForEmail(stripe, user.email)) {
+    return NextResponse.json({ error: UNLINKED_SUBSCRIPTION_WORDS }, { status: 409 })
+  }
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     payment_method_types: ['card'],

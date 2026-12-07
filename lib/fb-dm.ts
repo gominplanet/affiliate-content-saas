@@ -11,7 +11,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { decryptIntegrationRow } from '@/lib/integration-secrets'
-import { resolvePostDmLink, matchesKeyword, renderMessage, logDmOutcome, fallbackDmLink, anyPostOn, PUBLIC_REPLY, type DmSettings } from '@/lib/ig-dm'
+import { resolvePostDmLink, matchesKeyword, dmMessageFor, logDmOutcome, fallbackDmLink, anyPostOn, PUBLIC_REPLY, type DmSettings } from '@/lib/ig-dm'
 import { postProductAsin } from '@/lib/post-product-link'
 import { resolveCloakedLink } from '@/lib/link-cloak'
 import { sendPrivateReply, replyToCommentPublic } from '@/services/facebook'
@@ -81,6 +81,9 @@ export async function processFacebookCommentEvent(ev: FbCommentEvent): Promise<s
   // 4. The link: the MVP post's own, else the backup for any other post.
   let link: string | null = null
   let mvpPost = false
+  // Whether the link lands on Amazon, decided while we still know: once it is
+  // cloaked (Passport, Geniuslink) the address cannot say.
+  let amazonDest = false
   if (ev.postId) {
     const { data: post } = await sb
       .from('blog_posts')
@@ -94,6 +97,7 @@ export async function processFacebookCommentEvent(ev: FbCommentEvent): Promise<s
       link = resolvePostDmLink(post)
       // Cloak per the creator's chosen link style, the same as every other surface.
       if (link) {
+        amazonDest = !!postProductAsin(post)
         link = await resolveCloakedLink({
           supabase: sb, userId, destination: link, asin: postProductAsin(post),
           channel: 'facebook', source: 'facebook', label: null,
@@ -125,7 +129,10 @@ export async function processFacebookCommentEvent(ev: FbCommentEvent): Promise<s
   if (claimErr) return 'skip:duplicate'
 
   // 6. Send the private reply.
-  const message = renderMessage(settings.message_template || '', link)
+  // THE STORE IS NAMED, as on Instagram (lib/ig-dm dmMessageFor). This sent
+  // renderMessage the link alone, so a Passport or Geniuslink short link went
+  // out in a private message with nothing saying it opens Amazon.
+  const { message } = await dmMessageFor(userId, settings.message_template, link, amazonDest)
   try {
     const id = await sendPrivateReply({ commentId: ev.commentId, message, pageAccessToken: pageToken })
     await sb.from('ig_dm_sends').update({ status: 'sent', error: id ? null : 'Meta accepted it but returned no message id.' }).eq('comment_id', ev.commentId)

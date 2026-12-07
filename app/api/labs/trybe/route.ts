@@ -65,7 +65,7 @@ import { readSampleCatalogs, refreshCatalogs } from '@/lib/trybe-catalog-refresh
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
-import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
@@ -160,7 +160,11 @@ async function gate() {
   }
   // TRYBE MVP Plus in its 3 free days (lib/trybe-plan TRYBE_TRIAL): its own allowances.
   const trialing = access === 'paid' && planState.trialing
-  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null }
+  // TRYBE MVP Plus counts its allowances in the plan's own period (lib/trybe-plan
+  // plusCountWindow): the trial from its first day, whatever TRYBE MVP Free used
+  // before it, and each billing month from its first day, so day 4 starts full.
+  const plusWin = access === 'paid' ? plusCountWindow({ periodStart: planState.periodStart, periodEnd: planState.periodEnd }) : null
+  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null, plusSince: plusWin?.startISO, plusResets: plusWin?.resetLabel ?? null }
 }
 
 async function readSettings(admin: Db, ownerId: string) {
@@ -212,11 +216,12 @@ async function usedToday(admin: Db, ownerId: string): Promise<number> {
 }
 
 /** What is left of a TRYBE MVP Free monthly allowance (lib/trybe-free FREE_CAPPED):
- *  the AI use MVP recorded under `feature` this calendar month. Null when it
- *  could not be counted, so the caller says so rather than guessing either way. */
-async function freeLeft(admin: Db, userId: string, feature: string, monthly: number): Promise<number | null> {
+ *  the AI use MVP recorded under `feature` this calendar month, or since
+ *  `since` (TRYBE MVP Plus: its trial or billing month, gate plusSince). Null
+ *  when it could not be counted, so the caller says so rather than guessing. */
+async function freeLeft(admin: Db, userId: string, feature: string, monthly: number, since: string = monthStartUtc()): Promise<number | null> {
   const { count, error } = await admin.from('ai_usage').select('id', { count: 'exact', head: true })
-    .eq('user_id', userId).eq('feature', feature).gte('created_at', monthStartUtc())
+    .eq('user_id', userId).eq('feature', feature).gte('created_at', since)
   if (error) return null
   return Math.max(0, monthly - (count ?? 0))
 }
@@ -263,8 +268,10 @@ export async function GET() {
   // TRYBE MVP Plus: what is left this month, the same shape as Free's, and the replies.
   const caps = plusAllowances(g.trialing)
   const paid = g.access === 'paid' ? {
-    scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, caps.scriptSets), scriptsMonthly: caps.scriptSets,
-    repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, caps.replies), repliesMonthly: caps.replies,
+    scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, caps.scriptSets, g.plusSince), scriptsMonthly: caps.scriptSets,
+    repliesLeft: await freeLeft(admin, g.userId, PAID_CAPPED.suggest_reply.feature, caps.replies, g.plusSince), repliesMonthly: caps.replies,
+    // When the month's allowances come back: the plan's next billing date.
+    resetsOn: g.trialing ? null : g.plusResets,
     sendsPerDay: caps.dailySends,
     // The 3 free days, and when they end (the trial's billing period end).
     trial: g.trialing ? { days: TRYBE_TRIAL_DAYS, endsAt: g.trialEndsAt } : null,
@@ -774,9 +781,9 @@ export async function POST(request: Request) {
     if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
     const capped = paidCapOf(action, g.trialing)
     if (capped) {
-      const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
+      const left = await freeLeft(admin, userId, capped.feature, capped.monthly, g.plusSince)
       if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
-      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing), pro: true, freeCap: action }, { status: 403 })
+      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing, g.plusResets), pro: true, freeCap: action }, { status: 403 })
     }
   }
   if (g.access === 'free') {

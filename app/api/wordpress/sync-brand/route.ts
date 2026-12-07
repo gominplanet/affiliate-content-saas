@@ -13,6 +13,7 @@ import { tryWpProxy } from '@/lib/wp-proxy'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { snapshotActiveBlogIdentity } from '@/lib/site-identity'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { readWpCustomizations, customizationsNotReadWords } from '@/lib/wp-customizations-read'
 
 export async function POST(request: Request) {
   const supabase = await createServerClient()
@@ -139,14 +140,15 @@ export async function POST(request: Request) {
       }
     }
 
-    // Merge into existing customizations
-    let existing: Record<string, unknown> = {}
-    try {
-      const getRes = await fetchWithTimeout(`${wpBase}/wp-json/affiliateos/v1/customizations`, {
-        headers: { Authorization: authHeader },
-      })
-      if (getRes.ok) existing = await getRes.json() as Record<string, unknown>
-    } catch { /* start fresh */ }
+    // Merge into existing customizations. The plugin's save REPLACES the
+    // option, so a merge built on a failed read erased the blog's ads, Pick of
+    // the Day, theme and verification tags. No read, no write
+    // (lib/wp-customizations-read).
+    const read = await readWpCustomizations({ siteUrl: wpBase, proxySecret: site.wordpress_api_token, authHeader, timeoutMs: 15_000 })
+    if (!read.ok) {
+      return NextResponse.json({ ok: true, wordpress: 'failed', wordpressError: customizationsNotReadWords(read.reason), debug })
+    }
+    const existing: Record<string, unknown> = read.data
 
     const existingProfile = (existing.profile as Record<string, unknown>) ?? {}
     const existingAbout   = (existing.about   as Record<string, unknown>) ?? {}

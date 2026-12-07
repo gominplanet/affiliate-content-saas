@@ -3521,17 +3521,19 @@ export default function ContentPage() {
 
       // Merge: prefer Supabase map, fall back to WP API result. rewriteCount
       // powers the "X of 3 rebuilds" counter; mvpId is the blog_posts UUID
-      // (by WP id, else by URL) used for social pushes.
+      // (by URL, else by WP id) used for social pushes. URL first: WordPress
+      // numbers posts per blog, so with two blogs the same number can belong
+      // to the OTHER blog's row, and a push from this list went out for it.
       const merged = (data.posts ?? []).map((p: { id: number; videoId: string | null; link?: string }) => {
         const urlKey = normUrl(p.link)
         return {
           ...p,
           videoId: sbMap[p.id] ?? p.videoId ?? null,
           rewriteCount: rewriteMap[p.id] ?? 0,
-          mvpId: idByWpId[p.id] ?? idByUrl[urlKey] ?? null,
+          mvpId: idByUrl[urlKey] ?? idByWpId[p.id] ?? null,
           // Persisted social state for the OrphanPostShare pills.
-          posted: postedByWpId[p.id] ?? postedByUrl[urlKey] ?? [],
-          pinnedPersisted: pinnedByWpId[p.id] ?? pinnedByUrl[urlKey] ?? false,
+          posted: postedByUrl[urlKey] ?? postedByWpId[p.id] ?? [],
+          pinnedPersisted: pinnedByUrl[urlKey] ?? pinnedByWpId[p.id] ?? false,
         }
       })
 

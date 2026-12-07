@@ -36,7 +36,7 @@
 // Pure, so it is tested (scripts/test-trybe-plan.ts).
 
 import { FREE_ACTIONS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { normalizeTier } from '@/lib/tier'
+import { normalizeTier, billingWindow } from '@/lib/tier'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
 export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
@@ -136,10 +136,25 @@ export function paidCapOf(action: string, trialing: boolean): { feature: string;
 }
 
 /** Whether a checkout starts with the three free days: the monthly plan, for
- *  an account that was never a Stripe customer (as Pro's free week). The
- *  webhook still charges at once a card or email that had a trial. Pure. */
-export function trybeTrialAtCheckout(o: { interval: 'month' | 'year'; customerId: string | null }): boolean {
-  return o.interval === 'month' && !o.customerId
+ *  an account whose own row and email have no TRYBE MVP Plus trial in
+ *  trybe_plan_trials (lib/trybe-plan-server trybeTrialHadBefore). ONE TRIAL
+ *  PER CREATOR, MATCHED ON CARD AND EMAIL, as CLAUDE.md and the Terms say it.
+ *  It used to refuse every account that had ever been a Stripe customer, so
+ *  a former Pro member who never had a TRYBE trial read "$0 today" on the
+ *  button and was charged $45 at checkout. The webhook still charges at once
+ *  a card that had a trial (trybeTrialAtSignup). Pure. */
+export function trybeTrialAtCheckout(o: { interval: 'month' | 'year'; hadTrial: boolean }): boolean {
+  return o.interval === 'month' && !o.hadTrial
+}
+
+/** The window a TRYBE MVP Plus allowance is counted in: the subscription's
+ *  current period (the 3 free days while trialing; each month of the plan,
+ *  a yearly plan sliced into months), never the calendar month. A trial
+ *  counts only what was used in the trial, whatever TRYBE MVP Free used
+ *  before it, and the full month on day 4 starts from nothing. With no period
+ *  on file it falls back to the calendar month (lib/tier billingWindow). Pure. */
+export function plusCountWindow(o: { periodStart: string | null | undefined; periodEnd: string | null | undefined; now?: Date }): { startISO: string; resetLabel: string } {
+  return billingWindow({ periodStart: o.periodStart ?? null, periodEnd: o.periodEnd ?? null, now: o.now })
 }
 
 /** The trial in a few words, for a badge. */
@@ -157,14 +172,19 @@ export const TRYBE_TRIAL_ONCE = 'One free trial per creator: if your card or ema
 export const TRYBE_TRIAL_UNDER_BUTTON = `$0 today, then $${TRYBE_PLAN_PRICE.month} a month from day ${TRYBE_TRIAL_DAYS + 1}. Cancel before then and you pay nothing.`
 /** What the free days hold, said the same everywhere. */
 export const TRYBE_TRIAL_HOLDS = `Your ${TRYBE_TRIAL_DAYS} free days include ${TRYBE_TRIAL.videos} finished videos, ${TRIAL_BRAND_SCRIPTS} brand scripts, ${TRYBE_TRIAL.briefReads} brief reads, ${TRYBE_TRIAL.replies} suggested replies, ${TRYBE_TRIAL.music} music tracks and ${TRYBE_TRIAL.dailySends} requests a day. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.`
+/** THE BUTTON FOR AN ACCOUNT THAT ALREADY HAD ITS TRIAL (the server says so,
+ *  app/api/stripe/trybe-checkout GET): it starts charged, and says it before
+ *  anyone pays, instead of promising "$0 today". */
+export const TRYBE_NO_TRIAL_CTA = `Get ${TRYBE_PLAN_NAME}`
+export const TRYBE_NO_TRIAL_UNDER_BUTTON = `Charged $${TRYBE_PLAN_PRICE.month} when you join, then every month. This account or its email already had its free trial, so there is no second one.`
 /** Said on Stripe's own checkout page, beside the pay button. */
-export const TRYBE_TRIAL_CHECKOUT_NOTE = `You pay $0 today. ${TRYBE_PLAN_NAME} is charged $${TRYBE_PLAN_PRICE.month} on day ${TRYBE_TRIAL_DAYS + 1} unless you cancel before then from Billing in MVP. ${TRYBE_TRIAL_ONCE}`
+export const TRYBE_TRIAL_CHECKOUT_NOTE =`You pay $0 today. ${TRYBE_PLAN_NAME} is charged $${TRYBE_PLAN_PRICE.month} on day ${TRYBE_TRIAL_DAYS + 1} unless you cancel before then from Billing in MVP. ${TRYBE_TRIAL_ONCE}`
 
 /** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */
 export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply'])
 
-/** The AI actions TRYBE MVP Plus may call a number of times a calendar month,
- *  counted from the AI use MVP records under `feature`. */
+/** The AI actions TRYBE MVP Plus may call a number of times a billing month
+ *  (plusCountWindow), counted from the AI use MVP records under `feature`. */
 export const PAID_CAPPED: Record<string, { feature: string; monthly: number; words: string }> = {
   video_plan: { feature: 'trybe_video_plan', monthly: PAID_SCRIPTS_MONTHLY, words: 'sets of brand scripts' },
   brief_read: { feature: 'trybe_brief_read', monthly: PAID_BRIEF_READS_MONTHLY, words: 'brief reads' },
@@ -201,8 +221,10 @@ const PRO_ONLY_WORDS: Record<string, string> = {
   daily_refresh: 'The daily brands',
 }
 
-/** What is left of a TRYBE MVP Plus allowance, in words. Pure. */
-export function paidLeftWords(left: number, monthly: number, words: string, trialing = false): string {
+/** What is left of a TRYBE MVP Plus allowance, in words. `resetLabel`: the
+ *  day the plan's next month starts (plusCountWindow), since the allowance
+ *  follows the billing month, not the 1st. Pure. */
+export function paidLeftWords(left: number, monthly: number, words: string, trialing = false, resetLabel?: string | null): string {
   if (trialing) {
     return left > 0
       ? `${left} of ${monthly} ${words} left in your free trial.`
@@ -210,7 +232,7 @@ export function paidLeftWords(left: number, monthly: number, words: string, tria
   }
   return left > 0
     ? `${left} of ${monthly} ${words} left this month.`
-    : `Your ${monthly} ${words} for this month are used. They come back on the 1st, or Pro has more.`
+    : `Your ${monthly} ${words} for this month are used. They come back ${resetLabel ? `on ${resetLabel}` : 'when your next billing month starts'}, or Pro has more.`
 }
 
 /** The plan in one line, for the billing page and the sales page. Pure. */

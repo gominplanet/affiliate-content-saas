@@ -9,6 +9,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 
 export async function POST(request: Request) {
@@ -17,7 +18,11 @@ export async function POST(request: Request) {
     // 2026-06-09 Phase 2 (VA): deleting collabs targets the owner's bucket.
     const auth = await getAuthAndOwner(supabase)
     if (auth.error) return auth.error
-    const { ownerId } = auth
+    const { ownerId, isOwner } = auth
+    // A VA's session can delete nothing of the owner's (migration 030 is
+    // owner-only), so a VA's delete matched no rows and still said ok.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db: any = isOwner ? supabase : createAdminClient()
 
     const body = await request.json().catch(() => ({})) as { ids?: unknown }
     const ids = Array.isArray(body.ids)
@@ -28,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error, count } = await supabase
+    const { error, count } = await db
       .from('collaborations')
       .delete({ count: 'exact' })
       .eq('user_id', ownerId)

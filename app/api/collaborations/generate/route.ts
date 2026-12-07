@@ -6,6 +6,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { TIERS, billingWindow, effectiveCap, nextTierFor, normalizeTier, type Tier } from '@/lib/tier'
 import { generateCollabEmail, type CollabInput } from '@/lib/collab'
 import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
@@ -24,11 +25,18 @@ export async function POST(request: Request) {
     // under user.id (caller).
     const auth = await getAuthAndOwner(supabase)
     if (auth.error) return auth.error
-    const { user, ownerId } = auth
+    const { user, ownerId, isOwner } = auth
+    // A VIRTUAL ASSISTANT'S SESSION CANNOT READ THE OWNER'S ROWS here: the
+    // integrations row is owner-only (migration 320) and so is collaborations
+    // (migration 030). Through the session a VA read no plan, was told pitches
+    // are a paid feature on a Pro account, and could not save one. The server
+    // reads and writes for them, every query filtered by the owner's id.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db: any = isOwner ? supabase : createAdminClient()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [{ data: intRow }, { data: brand }] = await Promise.all([
-      supabase.from('integrations').select('*').eq('user_id', ownerId).single(), // '*' reads limits_cohort (migration 405) when present
+      db.from('integrations').select('*').eq('user_id', ownerId).single(), // '*' reads limits_cohort (migration 405) when present
       supabase.from('brand_profiles').select('*').eq('user_id', ownerId).single(),
     ])
     const tier = normalizeTier(intRow?.tier)
@@ -62,7 +70,7 @@ export async function POST(request: Request) {
     const collabCap = effectiveCap(tier, 'collabsPerMonth', TIERS[tier].collabsPerMonth, startISO, (intRow as Record<string, unknown> | null)?.limits_cohort as string | null, (intRow as Record<string, unknown> | null)?.subscribed_at as string | null)
     if (collabCap !== null) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { count } = await supabase
+      const { count } = await db
         .from('collaborations')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', ownerId)
@@ -161,7 +169,7 @@ export async function POST(request: Request) {
     const { subject, body: emailBody, email, citations } = await generateCollabEmail(input, brand, { userId: user.id, tier })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: row } = await supabase
+    const { data: row } = await db
       .from('collaborations')
       .insert({
         user_id: ownerId,

@@ -10,6 +10,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { getAuthAndOwner } from '@/lib/agency-auth'
@@ -32,10 +33,14 @@ export async function POST() {
   // under user.id (caller).
   const auth = await getAuthAndOwner(supabase)
   if (auth.error) return auth.error
-  const { user, ownerId } = auth
+  const { user, ownerId, isOwner } = auth
 
+  // A VA's session cannot read the owner's plan (integrations is owner-only,
+  // migration 320) or write the owner's brand_profiles (migration 116 shares
+  // it read-only), so a VA ran on no plan and "filled" fields that were never
+  // saved. The server does both for them, filtered by the owner's id.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any
+  const sb = (isOwner ? supabase : createAdminClient()) as any
 
   const [{ data: brand }, { data: intRow }, { count }] = await Promise.all([
     sb.from('brand_profiles').select('learn_profile,author_bio,target_audience').eq('user_id', ownerId).single(),
@@ -109,7 +114,8 @@ export async function POST() {
   }
 
   update.learn_profile_evolved_at = new Date().toISOString()
-  await sb.from('brand_profiles').update(update).eq('user_id', ownerId)
+  const { error: saveErr } = await sb.from('brand_profiles').update(update).eq('user_id', ownerId)
+  if (saveErr) return NextResponse.json({ error: `MVP worked out ${changed} field${changed === 1 ? '' : 's'} but could not save them: ${saveErr.message}` }, { status: 500 })
 
   return NextResponse.json({ ok: true, evolved: true, fieldsFilled: changed })
 }

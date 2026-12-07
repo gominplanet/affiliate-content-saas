@@ -75,6 +75,8 @@ export async function GET(req: Request) {
     const s = await res.json() as {
       plugin_version: string | null
       theme_version: string | null
+      /** Whether the MVP theme is the ACTIVE theme (installed is not enough). */
+      theme_active?: boolean
       proxy_secret?: string | null
     }
 
@@ -128,6 +130,9 @@ export async function GET(req: Request) {
       siteUrl: wpBase,
       theme: {
         installed: s.theme_version,
+        // Installed is not in use: Themes (Blog design) only show when the MVP
+        // theme is the active one. null when the plugin did not say.
+        active: typeof s.theme_active === 'boolean' ? s.theme_active : null,
         latest: themeLatest,
         updateAvailable: gt(s.theme_version, themeLatest),
       },

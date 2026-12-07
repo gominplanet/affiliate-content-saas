@@ -49,8 +49,8 @@ import { extractAsin, fetchAmazonProduct, isValidAsin, type AmazonProduct } from
 import { fetchKeepaProductStats, buildPriceContext, buildPriceSnapshotHtml } from '@/services/keepa'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { createGeniuslinkService } from '@/services/geniuslink'
-import { passportLinkForUser, getOrCreatePassportLink, passportLinkUrl } from '@/lib/passport-links'
-import { getLinkStyle, resolveLevantaLink } from '@/lib/link-cloak'
+import { passportLinkForUserDetailed, passportFallbackNote, getOrCreatePassportLink, passportLinkUrl } from '@/lib/passport-links'
+import { getLinkStyle, resolveLevantaLink, cloakFallbackNote } from '@/lib/link-cloak'
 import { geniuslinkCreds } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { composeWithGptImage, composeWithNanoBanana, rehostToFal, GPT_IMAGE_COMPOSE_LOW_COST_MODEL } from '@/lib/thumbnail-generators'
@@ -772,6 +772,14 @@ export async function POST(req: Request) {
   const dealStyle = { ...rawDealStyle, style: dealStyled.style }
   const dealDestinationNote = dealDestination.note || styleSwapNote(dealStyled.changedFrom, dealStyled.style)
   let dealAffiliateUrl = dealTagged
+  // WHAT THE LINK TURNED OUT TO BE, when it is not what the creator's link
+  // style makes (review 2026-12-07). Every branch below falls back to the
+  // plain tagged link so the post still goes out, and until now none of them
+  // said so: a failed Passport mint, Bitly or Geniuslink wrap published a
+  // plain Amazon link under a "Deal post published" toast. Null when the
+  // style was applied, or when Direct is the creator's own choice.
+  let dealLinkNote: string | null = null
+  const plainLinkWords = dealDestination.kind === 'showcase' ? 'your plain TikTok Shop link' : 'your plain Amazon link'
   // LEVANTA WHEN IT PAYS MORE (lib/levanta-first): null unless turned on.
   const dealLevanta = dealDestination.kind === 'showcase' ? null : await resolveLevantaLink(supabase, user.id, rawDealStyle, product.asin, { source: 'blog', channel: 'blog', label: product.title || null, destination: dealTagged })
   if (dealLevanta) {
@@ -780,18 +788,21 @@ export async function POST(req: Request) {
     // A showcase destination must NOT be minted from the ASIN: passportLinkForUser
     // geo-routes it to the reader's local Amazon, so the post would read as a
     // showcase post and send every click to Amazon anyway.
-    const p = dealDestination.kind === 'showcase'
-      ? await (async () => {
-        const site = await getDefaultSite(supabase, user.id)
-        const siteId = site && site.id !== 'legacy' ? (site.id as string) : null
-        const code = await getOrCreatePassportLink(supabase, user.id, siteId, { destinationUrl: dealDestination.url, label: product.title || null, source: 'blog' })
-        return code ? passportLinkUrl(code) : null
-      })()
-      : await passportLinkForUser(supabase, user.id, product.asin, { source: 'blog', title: product.title })
-    if (p) dealAffiliateUrl = p
+    if (dealDestination.kind === 'showcase') {
+      const site = await getDefaultSite(supabase, user.id)
+      const siteId = site && site.id !== 'legacy' ? (site.id as string) : null
+      const code = await getOrCreatePassportLink(supabase, user.id, siteId, { destinationUrl: dealDestination.url, label: product.title || null, source: 'blog' })
+      if (code) dealAffiliateUrl = passportLinkUrl(code)
+      else dealLinkNote = `Passport is your link style, but a Passport link could not be created for your TikTok Shop, so this post went out with ${plainLinkWords}.`
+    } else {
+      const minted = await passportLinkForUserDetailed(supabase, user.id, product.asin, { source: 'blog', title: product.title })
+      if (minted.url) dealAffiliateUrl = minted.url
+      else dealLinkNote = passportFallbackNote(minted.reason)
+    }
   } else if (dealStyle.style === 'bitly' && dealStyle.bitlyToken) {
     const short = await shortenBitly(dealStyle.bitlyToken, dealTagged)
     if (short) dealAffiliateUrl = short
+    else dealLinkNote = `Bitly is your link style, but Bitly did not return a short link, so this post went out with ${plainLinkWords}.`
   } else if (dealStyle.style === 'geniuslink') {
     // getLinkStyle's keys stand in when this route's own row read came back
     // without them, so "style says Geniuslink" and "we have keys" can never
@@ -803,6 +814,12 @@ export async function POST(req: Request) {
       dealCreds?.key ?? null,
       dealCreds?.secret ?? null,
     )
+    if (!/geni\.us/i.test(dealAffiliateUrl)) {
+      dealLinkNote = cloakFallbackNote({ url: dealAffiliateUrl, cloaked: false, reason: dealCreds ? 'geniuslink-api-failed' : 'geniuslink-no-creds' })
+    }
+  } else if (rawDealStyle.downgradedFrom) {
+    // The saved style had no working credentials and quietly became Direct.
+    dealLinkNote = cloakFallbackNote({ url: dealAffiliateUrl, cloaked: false, reason: 'style-downgraded' })
   }
 
   const writerPrompt = buildDealWriterPrompt({
@@ -1286,6 +1303,9 @@ export async function POST(req: Request) {
     // 'amazon' here rather than reporting the request back as the result.
     destinationKind: dealDestination.kind,
     destinationNote: dealDestinationNote,
+    // Set when the post's link is not what the creator's link style makes
+    // (a failed Passport, Bitly or Geniuslink link), in words to show them.
+    linkNote: dealLinkNote,
     heroImage: savedHero
       ? { reused: true, source: savedHero.source, surface: savedHero.surface, approvedAt: savedHero.approvedAt }
       : { reused: false },

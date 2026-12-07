@@ -8,6 +8,7 @@ import { ytFetch, isQuotaRefusalBody } from '@/lib/youtube-quota'
 import { consumeOAuthState, OAUTH_STATE_EXPIRED_MESSAGE } from '@/lib/oauth-state'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { finishDriveConnect } from '@/lib/google-drive'
+import { driveReturnUrl } from '@/lib/drive-return'
 import { clearChannelFailures } from '@/lib/channel-health'
 import { canUpload } from '@/lib/youtube-upload-grant'
 
@@ -66,7 +67,8 @@ export async function GET(request: NextRequest) {
   // its own table; nothing below runs for it.
   if (verified?.data.drive === true) {
     const done = await finishDriveConnect(createAdminClient(), userId!, code, `${appUrl}/api/auth/youtube/callback`)
-    return NextResponse.redirect(`${appUrl}/review-editor?${done.ok ? 'drive=connected' : `drive_error=${encodeURIComponent(done.error)}`}`)
+    // Back where the connect started (the Video Builder for TRYBE MVP Plus), a same-site path only.
+    return NextResponse.redirect(driveReturnUrl(appUrl, verified.data.rt, done.ok ? { ok: true } : { ok: false, error: done.error }))
   }
 
   let step = 'token_exchange'

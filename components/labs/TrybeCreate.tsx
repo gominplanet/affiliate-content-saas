@@ -26,7 +26,20 @@ import { AmazonLine, ProductAmazon, AmazonFilmedList } from '@/components/labs/T
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
 import { shrinkPicture } from '@/lib/buyer-read-client'
 import { freeLeftWords, freeScriptsTitle, freeScriptsLine } from '@/lib/trybe-free'
-import { paidLeftWords } from '@/lib/trybe-plan'
+import { paidLeftWords, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
+
+/** TRYBE MVP Plus in its free days: the trial's sets, said as the trial's. Pure. */
+export function trialScriptsTitle(sets: number, perSet: number, plan = 'TRYBE MVP Plus'): string {
+  return `Your ${TRYBE_TRIAL_DAYS} free days of ${plan} include ${sets} sets of brand scripts (${sets * perSet} scripts)`
+}
+/** What is left of the trial's sets, and what opens on day 4. Pure. */
+export function trialScriptsLine(left: number | null, sets: number, perSet: number, plan = 'TRYBE MVP Plus'): string {
+  const then = `From day ${TRYBE_TRIAL_DAYS + 1}, ${plan} has ${PAID_SCRIPTS_MONTHLY} sets a month (${PAID_BRAND_SCRIPTS} brand scripts).`
+  const what = `Each set is ${perSet} shooting scripts for one product, and writing one uses 1 of your ${sets}.`
+  if (left == null) return `${what} ${then}`
+  if (left <= 0) return `You have used all ${sets} for your free days. ${then}`
+  return `${left} of ${sets} left in your free days. ${what} ${then}`
+}
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -35,7 +48,7 @@ const AMBER = '#B45309'
 export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind, start, onStarted, free = null }: {
   /** TRYBE MVP Free (lib/trybe-free): sets of quick scripts left this month
    *  (null while not counted), the month's allowance, and a call after each set. */
-  free?: { left: number | null; monthly: number; onUsed: () => void; /** 'TRYBE MVP Plus' on the paid plan (lib/trybe-plan). */ plan?: string } | null
+  free?: { left: number | null; monthly: number; onUsed: () => void; /** 'TRYBE MVP Plus' on the paid plan (lib/trybe-plan). */ plan?: string; /** TRYBE MVP Plus in its free days: `monthly` is the trial's sets, not a month's. */ trial?: boolean } | null
   /** Film and edit inside a batch (labs-preview trybe_edit). */
   canEdit?: boolean
   canRead: boolean; isAdmin: boolean; onFind: () => void
@@ -174,8 +187,9 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         <section data-tour="cr-allowance" className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
-            <p className="text-[14.5px] font-bold">{freeScriptsTitle(free.monthly, free.plan)}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS)}</p>
+            {/* IN THE FREE DAYS the sets are the trial's, never "a month" (review 2026-12-07). */}
+            <p className="text-[14.5px] font-bold">{free.trial ? trialScriptsTitle(free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsTitle(free.monthly, free.plan)}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS)}</p>
           </div>
           <a href="/billing?plan=pro" className="self-center inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={free.left === 0 ? { background: PURPLE, color: '#fff' } : { border: `1px solid ${PURPLE}`, color: PURPLE }}>See Pro</a>
         </section>
@@ -323,10 +337,14 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
             : have(docs.titles.length ? true : null, docs.titles.length ? `${docs.titles.length === 1 ? 'A document' : `${docs.titles.length} documents`} they sent you (${docs.titles.slice(0, 3).join(', ')}${docs.titles.length > 3 ? ', ...' : ''})` : 'No documents from your messages yet')}
           {page?.website && have(true, 'Their website')}
           {page?.briefUrl && <a href={page.briefUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold" style={{ color: PURPLE }}>Open the brief <ExternalLink size={11} /></a>}
-          <button type="button" onClick={() => pdfRef.current?.click()} disabled={!!pdfBusy} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: PURPLE }}>
-            {pdfBusy ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {pdfBusy || 'Add a PDF they sent'}
-          </button>
-          <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPdf(f) }} />
+          {/* READING A PDF IS PRO (lib/trybe-free): on TRYBE MVP Free and Plus the
+              server refuses it, so it is not offered there (review 2026-12-07). */}
+          {!free && <>
+            <button type="button" onClick={() => pdfRef.current?.click()} disabled={!!pdfBusy} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: PURPLE }}>
+              {pdfBusy ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {pdfBusy || 'Add a PDF they sent'}
+            </button>
+            <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPdf(f) }} />
+          </>}
         </div>
         {pdfErr && <p className="mt-1 text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {pdfErr}</p>}
         <details className="mt-3 rounded-xl border px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
@@ -360,7 +378,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
           <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
           <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
           <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
-          {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords : freeLeftWords)(free.left, free.monthly, 'sets of brand scripts') : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+          {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts')) : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
           <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
           {free && free.left === 0 && <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>}
         </section>

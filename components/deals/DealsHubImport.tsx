@@ -235,7 +235,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
       }
       try {
         const res = await fetch('/api/deals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(320_000) })
-        const j = await res.json().catch(() => ({})) as { ok?: boolean; url?: string; scheduledAt?: string | null; duplicate?: boolean; existingUrl?: string | null; error?: string; limitReached?: boolean }
+        const j = await res.json().catch(() => ({})) as { ok?: boolean; url?: string; scheduledAt?: string | null; duplicate?: boolean; existingUrl?: string | null; error?: string; limitReached?: boolean; linkNote?: string | null }
         if (j.duplicate) {
           setRows((r) => ({ ...r, [d.asin]: { state: 'duplicate', text: 'You already have a deal post for this product, so it was not written again.', url: j.existingUrl } }))
         } else if (j.limitReached || res.status === 429) {
@@ -245,9 +245,11 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
         } else if (res.ok && j.ok) {
           done++
           if (j.scheduledAt) scheduled++
+          // The post's link is not the creator's link style: said on its row.
+          const linkWords = j.linkNote ? ` ${j.linkNote}` : ''
           setRows((r) => ({ ...r, [d.asin]: j.scheduledAt
-            ? { state: 'scheduled', text: `Scheduled for ${when(Date.parse(j.scheduledAt))}, when the deal starts.`, url: j.url }
-            : { state: 'published', text: 'Published now: the deal has already started.', url: j.url } }))
+            ? { state: 'scheduled', text: `Scheduled for ${when(Date.parse(j.scheduledAt))}, when the deal starts.${linkWords}`, url: j.url }
+            : { state: 'published', text: `Published now: the deal has already started.${linkWords}`, url: j.url } }))
         } else {
           setRows((r) => ({ ...r, [d.asin]: { state: 'failed', text: j.error || `MVP answered ${res.status}.` } }))
         }

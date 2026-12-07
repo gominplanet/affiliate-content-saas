@@ -141,7 +141,10 @@ export default function LinkInBioPage() {
       const data = await res.json()
       if (!res.ok) { toast.error(data.error || 'Could not add.'); return }
       setItems((x) => [...x, data.item]); setNewTitle(''); setNewUrl(''); setNewImg('')
-      toast.success('Link added.')
+      // The tile was added, but its link is not what your link style makes:
+      // said as a warning, so it never reads as a clean success.
+      if (data.linkNote) toast.warning(`Added, with a problem: ${data.linkNote}`, { duration: 12000 })
+      else toast.success('Link added.')
     } catch { toast.error('Could not add.') } finally { setBusy(false) }
   }
 

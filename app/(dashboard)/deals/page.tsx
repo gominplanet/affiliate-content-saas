@@ -363,11 +363,11 @@ export default function DealsHubPage() {
 
       // Full auto path — publish (or schedule) completed.
       if (scheduleAt) {
-        toast.success(`Deal post scheduled for ${formatSchedule(scheduleAt)}.`, {
+        publishedToast(`Deal post scheduled for ${formatSchedule(scheduleAt)}.`, j, {
           description: [heroNote(j), 'WordPress publishes it live automatically at that time.'].filter(Boolean).join(' '),
         })
       } else {
-        toast.success('Deal post published!', {
+        publishedToast('Deal post published!', j, {
           description: [destinationNote(j), heroNote(j)].filter(Boolean).join(' ') || undefined,
           action: j.url ? { label: 'View', onClick: () => window.open(j.url, '_blank') } : undefined,
         })
@@ -423,11 +423,11 @@ export default function DealsHubPage() {
         return
       }
       if (previewScheduleAt) {
-        toast.success(`Deal post scheduled for ${formatSchedule(previewScheduleAt)}.`, {
+        publishedToast(`Deal post scheduled for ${formatSchedule(previewScheduleAt)}.`, j, {
           description: [heroNote(j), 'WordPress publishes it live automatically at that time.'].filter(Boolean).join(' '),
         })
       } else {
-        toast.success('Deal post published!', {
+        publishedToast('Deal post published!', j, {
           description: heroNote(j),
           action: j.url ? { label: 'View', onClick: () => window.open(j.url, '_blank') } : undefined,
         })
@@ -508,6 +508,20 @@ export default function DealsHubPage() {
    * showcase post says so plainly, because the article itself looks identical
    * either way until you click a link in it.
    */
+  /** The "published" toast, or a warning one when the post's link is not what
+   *  the creator's link style makes (the route's linkNote: a failed Passport,
+   *  Bitly or Geniuslink link went out as a plain one). A post with a plain
+   *  link must never read as a clean success. */
+  function publishedToast(
+    title: string,
+    j: { linkNote?: string | null },
+    opts: { description?: string; action?: { label: string; onClick: () => void } },
+  ) {
+    const note = typeof j.linkNote === 'string' && j.linkNote ? j.linkNote : null
+    if (note) toast.warning(`${title} Its link is not your link style.`, { ...opts, description: [note, opts.description].filter(Boolean).join(' '), duration: 15000 })
+    else toast.success(title, opts)
+  }
+
   function destinationNote(j: { destinationKind?: string; destinationNote?: string | null }): string | undefined {
     if (typeof j.destinationNote === 'string' && j.destinationNote) return j.destinationNote
     if (j.destinationKind === 'showcase') return 'Links point at your TikTok showcase, and Amazon prices were left out of the copy.'
@@ -551,7 +565,7 @@ export default function DealsHubPage() {
         toast.error(j.error || 'Regenerate failed')
         return
       }
-      toast.success('Deal post regenerated', {
+      publishedToast('Deal post regenerated.', j, {
         description: heroNote(j),
         action: j.url ? { label: 'View', onClick: () => window.open(j.url, '_blank') } : undefined,
       })

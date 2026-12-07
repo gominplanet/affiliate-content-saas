@@ -19,6 +19,7 @@
 
 import { trackPost } from '@/lib/reach-pulse'
 import { IgTooSoonError, igDueNow } from '@/lib/ig-pace'
+import { PostNotLiveError, notLiveOutcome } from '@/lib/social-waits-for-post'
 import { checkPageLinkPost, recordPageLinkPost } from '@/lib/facebook-link-budget'
 import { queueForGroup } from '@/lib/facebook-queue'
 import { QUEUED_NOTE } from '@/lib/facebook-queue-words'
@@ -121,8 +122,34 @@ interface BlogPostRow {
   /** WordPress post id — used by the Pinterest pin to look up the post's
    *  category and route the pin to the matching board. */
   wordpress_post_id?: number | null
+  /** The post's own publish time, when it was scheduled. */
+  scheduled_for?: string | null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   youtube_videos?: any
+}
+
+// A social post waits for its blog post: lib/social-waits-for-post.
+/** The post's status on WordPress, or null when it cannot be read (no
+ *  credentials, site unreachable): unknown never blocks a post. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function wpPostStatus(admin: any, userId: string, post: { wordpress_post_id?: number | null; wordpress_site_id?: string | null }): Promise<string | null> {
+  if (!post.wordpress_post_id) return null
+  try {
+    const creds = await getWordPressCredentials(admin, userId, post.wordpress_site_id ?? null)
+    if (!creds?.wordpress_url || !creds.wordpress_username || !creds.wordpress_app_password) return null
+    const wp = createWordPressService(creds.wordpress_url, creds.wordpress_username, creds.wordpress_app_password, creds.wordpress_api_token ?? undefined)
+    // At most 20s: a slow site is treated as unknown (never blocks), so one
+    // dead blog cannot eat the tick the other rows share.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const statuses = await Promise.race([
+      wp.getPostStatuses([post.wordpress_post_id]),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 20_000) }),
+    ])
+    if (timer) clearTimeout(timer)
+    return statuses?.get(post.wordpress_post_id) ?? null
+  } catch {
+    return null
+  }
 }
 
 interface IntegrationRow {
@@ -322,6 +349,18 @@ export async function GET(request: Request) {
       if (row.platform) await trackPost({ userId: row.user_id, platform: row.platform === 'twitter' ? 'x' : row.platform, postId: result.externalId ?? null, caption: row.body_text })
       return { id: row.id, ok: true, externalId: result.externalId }
     } catch (err) {
+      // THE BLOG POST IS NOT LIVE YET: nothing was posted. Wait for it, or
+      // give up two hours after its time and say why. Not a retry (retry_count
+      // stays as it was, so the idempotency guard is untouched).
+      if (err instanceof PostNotLiveError) {
+        const outcome = notLiveOutcome(err, Date.now())
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (admin as any).from('scheduled_posts').update(outcome.wait
+          ? { status: 'pending', scheduled_at: outcome.at.toISOString(), claimed_at: null, error_message: outcome.message, updated_at: new Date().toISOString() }
+          : { status: 'failed', error_message: outcome.message.slice(0, 500), updated_at: new Date().toISOString() },
+        ).eq('id', row.id)
+        return { id: row.id, ok: false, error: outcome.wait ? 'waiting: the blog post is not live yet' : outcome.message }
+      }
       // TOO SOON AFTER THE ACCOUNT'S LAST INSTAGRAM POST (lib/ig-pace): moved
       // to just after the gap, a few minutes of chance on top, and said. Not
       // a retry and not a failure: nothing was posted.
@@ -482,7 +521,7 @@ async function publishOne(
   const [postRes, intRes] = await Promise.all([
     admin
       .from('blog_posts')
-      .select('id,user_id,title,wordpress_url,wordpress_post_id,wordpress_site_id,geniuslink_code,geniuslink_blog_url,geniuslink_channel_urls,content,twitter_post_id,threads_post_id,linkedin_post_id,facebook_post_id,bluesky_post_uri,pinterest_pin_id,telegram_message_id,youtube_videos(thumbnail_url,blog_thumbnail_url,youtube_video_id)')
+      .select('id,user_id,title,wordpress_url,wordpress_post_id,wordpress_site_id,scheduled_for,geniuslink_code,geniuslink_blog_url,geniuslink_channel_urls,content,twitter_post_id,threads_post_id,linkedin_post_id,facebook_post_id,bluesky_post_uri,pinterest_pin_id,telegram_message_id,youtube_videos(thumbnail_url,blog_thumbnail_url,youtube_video_id)')
       .eq('id', row.blog_post_id)
       .single(),
     admin
@@ -555,6 +594,13 @@ async function publishOne(
   if (alreadyPosted) {
     console.warn(`[process-scheduled] row ${row.id}: ${row.platform} already has external id ${String(alreadyPosted)} — skipping republish (idempotency)`)
     return { externalId: String(alreadyPosted) }
+  }
+
+  // THE POST MUST BE LIVE BEFORE A SOCIAL LINKS TO IT (see PostNotLiveError).
+  // Only a status WordPress actually reported holds a post back.
+  {
+    const wpStatus = await wpPostStatus(admin, row.user_id, post as { wordpress_post_id?: number | null; wordpress_site_id?: string | null })
+    if (wpStatus && wpStatus !== 'publish') throw new PostNotLiveError(wpStatus, post.scheduled_for ?? null)
   }
 
   let url = post.wordpress_url ?? ''

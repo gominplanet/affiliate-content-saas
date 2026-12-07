@@ -19,7 +19,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
 import { DROP_MAX, EXTRA_PLACES, placeFits, readSettings, type LastBatch } from '@/lib/drop-plan'
 
 export const runtime = 'nodejs'
@@ -52,8 +52,29 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   const { data: intg } = await (supabase as Sb).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('drop', intg?.tier)) return { error: NextResponse.json({ error: 'Drop is part of Pro.' }, { status: 403 }) }
-  return { userId: user.id as string, sb: supabase as Sb }
+  if (canUsePreview('drop', intg?.tier)) return { userId: user.id as string, sb: supabase as Sb, trybeOnly: false }
+  // TRYBE MVP FREE AND TRYBE MVP PLUS (lib/trybe-free, lib/trybe-plan): their
+  // Upload videos and the Video Builder's Send to TRYBE keep the same record
+  // here (components/labs/TrybeUpload, TrybeStudioVideos), so a TRYBE account
+  // may make a drop of TRYBE sends only, and record each send. Liftoff, the
+  // blog and every other place stay Pro (trybeOnlyRefusal).
+  if (trybeAccess(intg?.tier) === 'free') return { userId: user.id as string, sb: supabase as Sb, trybeOnly: true }
+  return { error: NextResponse.json({ error: 'Drop is part of Pro.' }, { status: 403 }) }
+}
+
+/** The actions a TRYBE account may call: a drop of TRYBE sends, and each send's record. */
+const TRYBE_ONLY_ACTIONS = new Set(['create', 'trybe_set', 'trybe_claim', 'trybe_step', 'trybe_done'])
+const TRYBE_ONLY_WORDS = 'On your plan this sends to TRYBE only. Liftoff, the blog and the other places are part of Pro.'
+
+/** Why a TRYBE account may not make this call, or null when it may: only the
+ *  TRYBE actions, and a new drop only when every video goes to a TRYBE brand
+ *  and to nothing else. */
+function trybeOnlyRefusal(action: string, body: Record<string, unknown>): string | null {
+  if (!TRYBE_ONLY_ACTIONS.has(action)) return TRYBE_ONLY_WORDS
+  if (action !== 'create') return null
+  const list = Array.isArray(body.items) ? (body.items as NewItem[]) : []
+  const elsewhere = list.some((i) => !i || i.toTrybe !== true || !s(i.trybe?.brandId, 80) || i.toLiftoff === true || i.toBlog === true || (Array.isArray(i.places) && i.places.length > 0))
+  return elsewhere ? TRYBE_ONLY_WORDS : null
 }
 
 /** The last Liftoff batch the creator actually launched: its choices are the
@@ -75,6 +96,8 @@ async function lastLaunched(sb: Sb, userId: string): Promise<(LastBatch & { crea
 export async function GET() {
   const g = await gate()
   if ('error' in g) return g.error
+  // The Drop page itself is Pro: a TRYBE account only records its TRYBE sends.
+  if (g.trybeOnly) return NextResponse.json({ error: 'Drop is part of Pro.' }, { status: 403 })
   const admin = createAdminClient() as Sb
   const { data: drops, error } = await admin.from('drops').select(DROP_COLS).eq('user_id', g.userId).neq('state', 'draft')
     .order('created_at', { ascending: false }).limit(8)
@@ -201,6 +224,11 @@ export async function POST(req: Request) {
   const admin = createAdminClient() as Sb
   const body = await req.json().catch(() => ({})) as Record<string, unknown>
   const action = String(body.action || '')
+  // A TRYBE account: TRYBE sends only, nothing to Liftoff, the blog or another place.
+  if (g.trybeOnly) {
+    const refused = trybeOnlyRefusal(action, body)
+    if (refused) return NextResponse.json({ error: refused }, { status: 403 })
+  }
   const now = new Date().toISOString()
   const fail = (e: { message?: string } | null, status = 500) =>
     NextResponse.json({ error: missing(e?.message) ? NEEDS_SQL : (e?.message || 'Not saved.') }, { status: missing(e?.message) ? 503 : status })

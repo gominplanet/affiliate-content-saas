@@ -59,7 +59,7 @@ check('the phone lists every video set', /if \(action === 'projects'\) \{/.test(
 check('a phone recording is kept, a talking take and a voiceover alike', /\.\.\.\(fromPhone \? \{ phone: true/.test(API) && /if \(fromPhone\) \{\s*\/\/ Kept for the computer/.test(API) && /could not keep the parts for your computer/.test(API))
 check('the computer reads them and sets them aside once used', /if \(action === 'takes'\) \{/.test(API) && /if \(action === 'take_used'\) \{/.test(API) && /action === 'takes' \|\| action === 'take_used'[^)]*\) return projectAction/.test(API))
 const MIX = read('components/labs/StudioMixer.tsx')
-check('the mixer offers the phone’s recordings, into the columns or set aside', /action: 'takes', projectId/.test(MIX) && /Put them in the columns/.test(MIX) && /action: 'take_used', projectId, take: t\.id/.test(MIX) && /MVP could not check for recordings sent from your phone/.test(MIX))
+check('the mixer offers the phone’s recordings, into the columns or set aside', /action: 'takes', projectId/.test(MIX) && /Put them in the columns/.test(MIX) && /action: 'take_used', projectId, take: id/.test(MIX) && /markUsed\(t\.id\)/.test(MIX) && /MVP could not check for recordings sent from your phone/.test(MIX))
 const PURGE = read('app/api/cron/purge-shorts-sources/route.ts')
 check('the storage sweep keeps a phone recording’s parts for its 7 days', /phoneTakes\(\(\(cuts \|\| \[\]\)/.test(PURGE) && /excluded\.add\(path\)/.test(PURGE))
 

@@ -9,7 +9,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { resolveCloakedLink } from '@/lib/link-cloak'
+import { resolveCloakedLinkDetailed, cloakFallbackNote } from '@/lib/link-cloak'
 import { asinFromAmazonUrl } from '@/lib/product-link'
 
 export const runtime = 'nodejs'
@@ -29,20 +29,46 @@ const cleanUrl = (u: string) => {
 /**
  * Turn ANY pasted product link into the creator's own tracked affiliate link,
  * using their ONE chosen Link style (Passport geo-routes, Geniuslink wraps, Bitly
- * shortens, Direct keeps it). So a creator can paste a raw Amazon (or any
- * affiliate) URL and MVP applies the same style it uses everywhere else.
- * Best-effort — already-wrapped / any failure just keeps the URL. Also returns
- * the ASIN when derivable (stored for tracking / CC matching).
+ * shortens, Direct keeps it). Also returns the ASIN when derivable (stored for
+ * tracking / CC matching), and what happened when the style could not be
+ * applied, so the page can say it rather than show a plain link as done.
+ *
+ * THE CREATOR'S TAG GOES ON FIRST (review 2026-12-07). A pasted amazon.com
+ * product link was handed to the cloaker as pasted, and Direct and Bitly keep
+ * the destination as it is, so a raw link (or one carrying somebody else's tag)
+ * went on the tile and its clicks earned nothing for the creator. It is now
+ * rebuilt as amazon.com/dp/<ASIN>?tag=<their tag>, the link every other tile
+ * path builds (lib/link-bio-import, the sync route). Other Amazon stores keep
+ * their own address: rebuilding them on amazon.com would change the store.
  */
+type Cloaked =
+  | { ok: true; url: string; asin: string | null; note: string | null }
+  | { ok: false; error: string }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function autoCloakLink(sb: any, userId: string, url: string, title: string): Promise<{ url: string; asin: string | null }> {
+async function autoCloakLink(sb: any, userId: string, url: string, title: string): Promise<Cloaked> {
   const asin = asinFromAmazonUrl(url) || null
-  if (/(^|\.)geni\.us\//i.test(url)) return { url, asin } // already a Geniuslink — leave it
-  const cloaked = await resolveCloakedLink({
-    supabase: sb, userId, destination: url, asin,
+  if (/(^|\.)geni\.us\//i.test(url)) return { ok: true, url, asin, note: null } // already a Geniuslink — leave it
+  let destination = url
+  let tagNote: string | null = null
+  if (asin && /^https?:\/\/(www\.|smile\.)?amazon\.com\//i.test(url)) {
+    const { data: ig } = await sb.from('integrations').select('amazon_associates_tag').eq('user_id', userId).maybeSingle()
+    const tag = ((ig?.amazon_associates_tag as string | null) || '').trim()
+    if (tag) destination = `https://www.amazon.com/dp/${asin}?tag=${encodeURIComponent(tag)}`
+    else tagNote = 'No Amazon Associates tag is saved on your account, so this Amazon link carries no tag of yours and its clicks will not earn. Add your tag under Your setup, then add the tile again.'
+  }
+  const r = await resolveCloakedLinkDetailed({
+    supabase: sb, userId, destination, asin,
     channel: 'linkbio', source: 'linkbio', label: title,
   })
-  return { url: cloaked || url, asin }
+  if (r.reason === 'passport-unsafe-destination') {
+    return { ok: false, error: 'That address cannot be used for a product tile: Passport only forwards to a normal public store or product page. Paste the store\'s own https page.' }
+  }
+  const styleNote = r.cloaked
+    ? null
+    : asin
+      ? cloakFallbackNote(r)
+      : 'Your link style could not be applied to this link, so the tile uses the link exactly as you pasted it.'
+  return { ok: true, url: r.url || destination, asin, note: [tagNote, styleNote].filter(Boolean).join(' ') || null }
 }
 
 export async function POST(request: Request) {
@@ -66,10 +92,21 @@ export async function POST(request: Request) {
   // link out as-is (an ad points at the sponsor's own destination).
   let finalUrl = url
   let asin: string | null = null
+  let linkNote: string | null = null
   if (kind === 'product') {
+    // ONE TILE PER PRODUCT (UNIQUE (page_id, asin), migration 190). Said in
+    // words before anything is minted, rather than the database's own
+    // "duplicate key value violates unique constraint" after.
+    const pastedAsin = asinFromAmazonUrl(url)
+    if (pastedAsin) {
+      const { data: dup } = await sb.from('link_page_items').select('title').eq('page_id', pageId).eq('asin', pastedAsin.toUpperCase()).limit(1).maybeSingle()
+      if (dup) return NextResponse.json({ error: `That product is already on your page${dup.title ? ` as "${String(dup.title).slice(0, 60)}"` : ''}, so nothing was added.` }, { status: 409 })
+    }
     const wrapped = await autoCloakLink(sb, user.id, url, title)
+    if (!wrapped.ok) return NextResponse.json({ error: wrapped.error }, { status: 400 })
     finalUrl = wrapped.url
     asin = wrapped.asin
+    linkNote = wrapped.note
   }
 
   const { data: last } = await sb.from('link_page_items').select('position').eq('page_id', pageId)
@@ -86,7 +123,9 @@ export async function POST(request: Request) {
     source: 'manual', position,
   }).select('*').single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ ok: true, item: data })
+  // linkNote: set when the tile's link is not what the creator's link style
+  // would make (no tag saved, or the style could not be applied).
+  return NextResponse.json({ ok: true, item: data, linkNote })
 }
 
 export async function PATCH(request: Request) {

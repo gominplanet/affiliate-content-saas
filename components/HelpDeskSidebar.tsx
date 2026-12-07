@@ -59,6 +59,12 @@ export function HelpDeskPanel() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [streaming, setStreaming] = useState('')
+  // ONE THREAD, NOT ONE CONVERSATION PER MESSAGE. The chat route starts a new
+  // conversation whenever it is sent no id and names the one it used in the
+  // X-Conversation-Id header. This panel never sent it back, so every message
+  // was answered with no memory of the one before ("how do I do that?" had no
+  // "that"), and each one landed in Ask MVP's history as its own conversation.
+  const conversationIdRef = useRef<string | null>(null)
   const threadRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -80,7 +86,9 @@ export function HelpDeskPanel() {
       const res = await fetch('/api/assistant/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ conversationId: conversationIdRef.current ?? undefined, message: text }),
+        // The route may run 60 seconds; this covers the reply streaming in too.
+        signal: AbortSignal.timeout(90_000),
       })
 
       if (!res.ok) {
@@ -93,6 +101,9 @@ export function HelpDeskPanel() {
         setSending(false)
         return
       }
+
+      const convId = res.headers.get('X-Conversation-Id')
+      if (convId) conversationIdRef.current = convId
 
       const reader = res.body?.getReader()
       if (!reader) {

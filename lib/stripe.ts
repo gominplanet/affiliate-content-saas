@@ -197,6 +197,42 @@ export function isValidPriceId(v: string | null | undefined): v is string {
   return typeof v === 'string' && /^price_[A-Za-z0-9]+$/.test(v.trim())
 }
 
+/** A repeat free week or trial whose immediate charge the bank declined: the
+ *  webhook cancels the subscription and keeps these words with the reason, so
+ *  Billing says what happened (app/api/stripe/plan-status signupDeclined). */
+export const SIGNUP_DECLINED_WORDS = 'The card was declined when the first month was charged, so the subscription was cancelled and nothing was charged.'
+
+/** The statuses that make a subscription live: no second one is started beside it. */
+export const LIVE_CHECKOUT_STATUSES = ['active', 'trialing', 'past_due', 'unpaid'] as const
+
+/** Said when Stripe already holds a live subscription under the member's email
+ *  that is not on their account yet, so no second one is started. */
+export const UNLINKED_SUBSCRIPTION_WORDS = 'Stripe already has a live subscription under your email that MVP has not linked to your account yet. This usually means a checkout finished a moment ago. Wait a minute and refresh: it shows on Billing once it lands. No second subscription was started.'
+
+/**
+ * A LIVE SUBSCRIPTION UNDER THIS EMAIL, ON ANY STRIPE CUSTOMER. An account's
+ * Stripe customer is written by the webhook, seconds after Stripe sends the
+ * member back, so a checkout started in that gap saw no customer, no live
+ * plan, and started a second subscription. Asked only when the account has no
+ * customer on file. A lookup that fails answers null and the checkout goes
+ * ahead, as it did before: a Stripe hiccup must not block a first purchase.
+ */
+export async function liveSubscriptionForEmail(stripe: Stripe, email: string | null | undefined): Promise<{ customerId: string; subscriptionId: string } | null> {
+  const e = String(email || '').trim()
+  if (!e) return null
+  try {
+    const found = await stripe.customers.list({ email: e, limit: 10 })
+    for (const c of found.data) {
+      const subs = await stripe.subscriptions.list({ customer: c.id, status: 'all', limit: 20 })
+      const live = subs.data.find((s) => (LIVE_CHECKOUT_STATUSES as readonly string[]).includes(s.status))
+      if (live) return { customerId: c.id, subscriptionId: live.id }
+    }
+  } catch (err) {
+    console.warn('[stripe] live subscription by email not checked', err instanceof Error ? err.message : err)
+  }
+  return null
+}
+
 /**
  * Can this tier be BOUGHT yearly right now, and at what price?
  *

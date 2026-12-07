@@ -78,6 +78,9 @@ export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // Find brands and the brand pages
   'browse', 'star', 'pass', 'unskip', 'priorities', 'amazon_match', 'dossier', 'brand_products', 'brand_top_seen',
   'directory', 'active', 'changes', 'home', 'found', 'top100', 'top_board', 'top_hooks', 'top100_hooks', 'meta_gallery',
+  // The Top 100's winning templates, as the team worked them out (a read, no
+  // AI): the "Why the Top 100 wins" card under Make videos (TrybeTemplates).
+  'top100_templates_read',
   // Outreach: the setup, the list, sending
   'settings', 'adopt', 'import', 'shortlist', 'draft', 'edit', 'skip', 'replied', 'remove', 'reset', 'claim', 'result', 'voice_check',
   'intro_get', 'intro_upload_url', 'intro_saved', 'intro_trybe_saved', 'intro_toggle', 'intro_remove',

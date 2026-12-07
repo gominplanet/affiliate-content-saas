@@ -61,7 +61,10 @@ export async function POST(req: Request) {
     ...(Number(body.widthPct) ? { widthPct: Number(body.widthPct) } : {}),
     ...(body.position ? { position: String(body.position) } : {}),
     ...(hasFree ? { xPct: Number(body.xPct), yPct: Number(body.yPct) } : {}),
-  }, user.id)
+    // Inside this route's own 300 seconds (maxDuration): past it the platform
+    // cut the request off and the page said only "Render failed", while the
+    // render went on with nobody listening. Now a long render says it ran out of time.
+  }, user.id, 280_000)
   if (!out.ok) {
     // Map the render failure to a message the creator can act on. The raw
     // reason is logged server-side; keep the public copy friendly but specific.

@@ -153,7 +153,10 @@ check('Pinterest sends no raw description', !/description: opts\.description,/.t
 check('LinkedIn sends no raw text', !/shareCommentary: \{ text: opts\.text \}/.test(read('services/linkedin/index.ts')))
 check('Telegram sends no raw caption', !/caption: caption\.slice|text: text\.slice/.test(read('services/telegram.ts')))
 // Cloaked links say where they land because the code that mints them records it.
-check('Passport mint records its store', /rememberLinkDestination\(passportLinkUrl\(code\)/.test(read('lib/passport-links.ts')))
+// Every mint goes through getOrCreatePassportLinkDetailed (getOrCreatePassportLink
+// returns its code), which records the store for the code it hands back.
+check('Passport mint records its store', /rememberLinkDestination\(passportLinkUrl\(r\.code\)/.test(read('lib/passport-links.ts'))
+  && /return \(await getOrCreatePassportLinkDetailed\(admin, userId, siteId, target\)\)\.code/.test(read('lib/passport-links.ts')))
 check('Geniuslink mint records its destination', /rememberLinkDestination\(out\.url, destination\)/.test(read('services/geniuslink/index.ts')))
 check('Bitly records its destination', /rememberLinkDestination\(link, url\)/.test(read('lib/bitly.ts')))
 check('blog share links record the blog', /rememberBlogUrl\(opts\.post\.wordpress_url\)/.test(read('lib/channel-share-url.ts')))

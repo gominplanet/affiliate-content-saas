@@ -4,7 +4,8 @@
  * Powers "Copy link" on the Walmart offers cards.
  *
  * Body: { itemId: string, title?: string, fallbackUrl?: string }
- * Returns: { ok, url, cloaked, source }  (source: 'minted' | 'fallback')
+ * Returns: { ok, url, cloaked, cloakedWith, source }  (source: 'minted' | 'fallback';
+ *          cloakedWith: 'geniuslink' | 'bitly' | null, the service that shortened it)
  *
  * A minted get_products_link is the only Walmart link with guaranteed
  * attribution (routes through goto.walmart.com/Impact with the sharedid). If
@@ -55,6 +56,9 @@ export async function POST(request: NextRequest) {
     // wraps, Bitly shortens, Direct keeps the minted link. Passport doesn't apply
     // (Walmart, no Amazon ASIN, and it would drop the network attribution).
     let cloaked = false
+    // WHICH SERVICE SHORTENED IT (review 2026-12-07): the page said
+    // "(Geniuslink)" for every cloaked link, Bitly ones included.
+    let cloakedWith: 'geniuslink' | 'bitly' | null = null
     const { data: intRow } = await supabase
       .from('integrations')
       .select('geniuslink_api_key,geniuslink_api_secret')
@@ -66,16 +70,16 @@ export async function POST(request: NextRequest) {
       try {
         const genius = createGeniuslinkService(wlCreds.key, wlCreds.secret)
         const { url: cl } = await genius.createLinkWithCode(url, (body.title || 'Walmart').slice(0, 80))
-        if (cl) { url = cl; cloaked = true }
+        if (cl) { url = cl; cloaked = true; cloakedWith = 'geniuslink' }
       } catch { /* non-fatal — return the un-cloaked minted link */ }
     } else if (source === 'minted' && wlStyle.style === 'bitly' && wlStyle.bitlyToken) {
       try {
         const short = await shortenBitly(wlStyle.bitlyToken, url)
-        if (short) { url = short; cloaked = true }
+        if (short) { url = short; cloaked = true; cloakedWith = 'bitly' }
       } catch { /* non-fatal — return the un-cloaked minted link */ }
     }
 
-    return NextResponse.json({ ok: true, url, cloaked, source })
+    return NextResponse.json({ ok: true, url, cloaked, cloakedWith, source })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'Unexpected error' }, { status: 500 })
   }

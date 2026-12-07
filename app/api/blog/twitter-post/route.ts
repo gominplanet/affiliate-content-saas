@@ -131,26 +131,37 @@ export async function POST(request: NextRequest) {
       ? new Date(integration.twitter_expires_at).getTime()
       : 0
     const expiringSoon = expiresAtMs && expiresAtMs - Date.now() < 60_000
-    if (expiringSoon && integration.twitter_refresh_token) {
+    // X ROTATES THE REFRESH TOKEN: each refresh spends the one it was given and
+    // hands back the only one that will work next time. So the newest is kept
+    // here (the 401 re-attempt below must not spend the old one), and a save
+    // that fails is said, as process-scheduled does. Unread, a failed save lost
+    // the new token while the post went out, and the NEXT refresh failed: X
+    // disconnected a day later with nothing pointing at why.
+    let refreshToken = (integration.twitter_refresh_token as string | null) ?? null
+    const saveXTokens = async (r: { access_token: string; refresh_token?: string; expires_in: number }) => {
+      refreshToken = r.refresh_token ?? refreshToken
+      // Encrypt refreshed tokens at rest (2026-06-02). Decrypt happens
+      // on the next read via decryptIntegrationRow.
+      const { error: saveErr } = await supabase.from('integrations').update(encryptIntegrationWrite({
+        twitter_access_token: r.access_token,
+        twitter_refresh_token: refreshToken,
+        twitter_expires_at: new Date(Date.now() + r.expires_in * 1000).toISOString(),
+      })).eq('user_id', user.id)
+      if (saveErr) throw new Error(`X renewed its sign-in but MVP could not save it, so X needs reconnecting: ${saveErr.message}`)
+    }
+    if (expiringSoon && refreshToken) {
       try {
-        const refreshed = await refreshAccessToken(integration.twitter_refresh_token)
+        const refreshed = await refreshAccessToken(refreshToken)
         accessToken = refreshed.access_token
-        const newExpiry = new Date(Date.now() + refreshed.expires_in * 1000).toISOString()
-        // Encrypt refreshed tokens at rest (2026-06-02). Decrypt happens
-        // on the next read via decryptIntegrationRow.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await supabase.from('integrations').update(encryptIntegrationWrite({
-          twitter_access_token: refreshed.access_token,
-          twitter_refresh_token: refreshed.refresh_token ?? integration.twitter_refresh_token,
-          twitter_expires_at: newExpiry,
-        })).eq('user_id', user.id)
+        await saveXTokens(refreshed)
         if (refreshed.scope) {
           grantedScopes = refreshed.scope
           await rememberXScopes(supabase, user.id, refreshed.scope)
         }
       } catch (e) {
+        const detail = e instanceof Error ? e.message : String(e)
         return NextResponse.json(
-          { error: 'X token refresh failed. Please reconnect X in Settings.', detail: e instanceof Error ? e.message : String(e) },
+          { error: /could not save it/.test(detail) ? `${detail}. Nothing was posted.` : 'X token refresh failed. Please reconnect X in Settings.', detail },
           { status: 401 },
         )
       }
@@ -296,14 +307,10 @@ Return ONLY the tweet text.`,
         // On the re-attempt after a 401, refresh the token first: sending the
         // same dead token again would be a charge for a known answer.
         tweet: async (previous) => {
-          if (previous && /\b401\b|unauthorized/i.test(previous) && integration.twitter_refresh_token) {
-            const r = await refreshAccessToken(integration.twitter_refresh_token)
+          if (previous && /\b401\b|unauthorized/i.test(previous) && refreshToken) {
+            const r = await refreshAccessToken(refreshToken)
             accessToken = r.access_token
-            await supabase.from('integrations').update(encryptIntegrationWrite({
-              twitter_access_token: r.access_token,
-              twitter_refresh_token: r.refresh_token ?? integration.twitter_refresh_token,
-              twitter_expires_at: new Date(Date.now() + r.expires_in * 1000).toISOString(),
-            })).eq('user_id', user.id)
+            await saveXTokens(r)
             media = await resolveXMedia({ accessToken, imageUrl: heroUrl, grantedScopes })
           }
           return createTweet(accessToken, finalText, media.mediaIds)

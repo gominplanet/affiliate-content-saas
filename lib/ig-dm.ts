@@ -397,18 +397,43 @@ async function deliverDm(sb: Sb, o: { commentId: string; message: string; token:
  *  now, oldest first, at most `perAccount` for one account a run, spaced as
  *  lib/ig-pace says. Each is claimed before it is sent, so two runs never send
  *  one twice; one past Instagram's 7 days for a reply is said and left. */
+/**
+ * Why a queued DM must not go now, or null when it may. Pure.
+ *
+ * THE SAME SWITCH AS WHEN THE COMMENT ARRIVED. A post with its own keyword
+ * (ig_dm_campaigns: a Clip Factory Auto-DM Reel, or "Own link") answers to its
+ * own on/off, and processCommentEvent never asks the account-wide switch for
+ * it. The queue used to ask only the account-wide switch, which is off by
+ * default, so on a busy Reel the first commenter got the DM and everyone paced
+ * into the queue behind them was skipped as "turned off".
+ */
+export function queuedDmBlock(
+  campaign: { status?: string | null } | null | undefined,
+  settings: { enabled?: boolean | null } | null | undefined,
+): string | null {
+  if (campaign) return campaign.status === 'active' ? null : 'Auto-DM was turned off for this post before this one went.'
+  return settings?.enabled ? null : 'Auto-DM was turned off before this one went.'
+}
+
 export async function sendQueuedDms(perAccount: number, budgetMs: number): Promise<{ sent: number; failed: number; late: number; moved: number }> {
   const sb: Sb = createAdminClient()
   const started = Date.now()
-  const { data } = await sb.from('ig_dm_sends').select('id, user_id, comment_id, link_sent, created_at, send_after')
+  const { data } = await sb.from('ig_dm_sends').select('id, user_id, comment_id, media_id, link_sent, created_at, send_after')
     .eq('status', 'queued').eq('platform', 'instagram').lte('send_after', new Date().toISOString())
     .order('send_after', { ascending: true }).limit(60)
-  const rows = (data || []) as Array<{ id: string; user_id: string; comment_id: string; link_sent: string | null; created_at: string; send_after: string }>
+  const rows = (data || []) as Array<{ id: string; user_id: string; comment_id: string; media_id: string | null; link_sent: string | null; created_at: string; send_after: string }>
   const byUser = new Map<string, typeof rows>()
   for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) || []), r])
   let sent = 0, failed = 0, late = 0, moved = 0
+  // The media id as ig_dm_campaigns keys it (processCommentEvent: digits only).
+  const mediaKey = (m: string | null) => String(m ?? '').replace(/[^0-9]/g, '')
   await Promise.all(Array.from(byUser.entries()).map(async ([userId, list]) => {
     const { data: settings } = await sb.from('ig_dm_settings').select('*').eq('user_id', userId).maybeSingle()
+    const keys = [...new Set(list.map((r) => mediaKey(r.media_id)).filter(Boolean))]
+    const { data: camps } = keys.length
+      ? await sb.from('ig_dm_campaigns').select('ig_media_id,status').eq('user_id', userId).in('ig_media_id', keys)
+      : { data: [] }
+    const campaignBy = new Map(((camps || []) as Array<{ ig_media_id: string; status: string | null }>).map((c) => [String(c.ig_media_id), c]))
     const tok = await getValidIgToken(sb, userId)
     for (const r of list.slice(0, perAccount)) {
       if (Date.now() - started > budgetMs) return
@@ -424,7 +449,8 @@ export async function sendQueuedDms(perAccount: number, budgetMs: number): Promi
       }
       const { data: claimed } = await sb.from('ig_dm_sends').update({ status: 'sending' }).eq('id', r.id).eq('status', 'queued').select('id')
       if (!(claimed || []).length) continue
-      if (!settings?.enabled) { await sb.from('ig_dm_sends').update({ status: 'skipped', error: 'Auto-DM was turned off before this one went.' }).eq('id', r.id); continue }
+      const blocked = queuedDmBlock(campaignBy.get(mediaKey(r.media_id)), settings)
+      if (blocked) { await sb.from('ig_dm_sends').update({ status: 'skipped', error: blocked }).eq('id', r.id); continue }
       if (!tok || !r.link_sent) { await sb.from('ig_dm_sends').update({ status: 'failed', error: tok ? 'No link was kept for this DM.' : 'Instagram is not connected in MVP (no token). Reconnect Instagram.' }).eq('id', r.id); failed++; continue }
       const { message } = await dmMessageFor(userId, settings?.message_template, r.link_sent, /amazon\.|amzn\.to|a\.co\//i.test(r.link_sent))
       if (await deliverDm(sb, { commentId: r.comment_id, message, token: tok, replyPublicly: settings?.reply_to_comment !== false })) sent++

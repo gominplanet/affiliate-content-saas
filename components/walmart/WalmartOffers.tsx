@@ -118,16 +118,22 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
       const res = await fetch('/api/walmart/link', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ itemId: o.itemId, title: o.name, fallbackUrl: o.trackingUrl || o.url }),
+        signal: AbortSignal.timeout(30_000),
       })
       const j = await res.json().catch(() => ({}))
       const url = j.ok ? j.url : (o.trackingUrl || o.url)
       if (!url) { toast.error('No link on this item yet'); return }
       await navigator.clipboard.writeText(url)
-      toast.success(
-        j.cloaked ? 'Cloaked link copied (Geniuslink)'
-        : j.source === 'minted' ? 'Tracking link copied'
-        : 'Product link copied (no tracking link yet)',
-      )
+      // Names the service that actually shortened it (the route's cloakedWith),
+      // and a link with no Walmart tracking is a warning, not a success.
+      const via = j.cloakedWith === 'bitly' ? 'Bitly' : j.cloakedWith === 'geniuslink' ? 'Geniuslink' : null
+      if (j.ok && j.source === 'minted') {
+        toast.success(j.cloaked && via ? `Walmart tracking link copied, shortened with ${via}` : 'Walmart tracking link copied')
+      } else if (o.trackingUrl && url === o.trackingUrl) {
+        toast.warning('Walmart offer link copied: MVP could not make a fresh tracking link for this item, so this is the link from the offer list.')
+      } else {
+        toast.warning('Walmart product link copied, without your tracking: MVP could not make a tracking link for this item, so a sale through it may not be credited to you.')
+      }
     } catch { toast.error('Could not copy') }
   }
 

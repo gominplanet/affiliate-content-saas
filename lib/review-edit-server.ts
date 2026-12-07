@@ -180,7 +180,9 @@ export interface EditRow {
     /** Editing with intent (lib/intent-run): what the director chose, as drawn, and the story with the sound off. */
     intent?: IntentKept
     /** A talking clip's face map (lib/face-map): where the face and the product held up are, boxes only, read once. */
-    faces?: ClipFaces } | null
+    faces?: ClipFaces
+    /** When MVP removed its finished copy, 30 days after it was made (lib/review-edit-retention). */
+    outputsRemovedAt?: string } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -1023,7 +1025,9 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   }
   if (!sent.ok) {
     // Not there yet (the server is updating): back in line, not a failure.
-    if (sent.status === 404 || sent.status === 0) return set(db, row.id, { status: 'ready_to_make', note: `Waiting for MVP’s video server (${sent.error}). It is tried again by itself.` })
+    // Nor a try: the claim's count is given back, so a server that was being
+    // deployed never later fails this video as "stopped 3 times".
+    if (sent.status === 404 || sent.status === 0) return set(db, row.id, { status: 'ready_to_make', attempts: row.attempts || 0, note: `Waiting for MVP’s video server (${sent.error}). It is tried again by itself.` })
     return set(db, row.id, { status: 'failed', note: `The video server would not take it: ${oneStop(sent.error)}.` })
   }
 }
@@ -1069,7 +1073,8 @@ export async function sweepCombos(db: Db, o: { userId?: string; ids?: string[] }
 async function releaseCombos(db: Db, userId: string, clipId: string, madeAt: string): Promise<void> {
   const { data } = await db.from('review_edits').select('id,status,made_at,studio_send').eq('user_id', userId).eq('studio_role', 'combo').contains('studio_parts', [clipId]).limit(300)
   const rows = (data ?? []) as Array<{ id: string; status: string; made_at: string | null; studio_send: { state?: string } | null }>
-  for (const r of rows) if (remakeOnClip(r, madeAt)) await set(db, r.id, { status: 'ready_to_make', note: 'One of its clips was made again, so it is being put together again.' })
+  // A new clip is a fresh start for the video: its tries count again from none.
+  for (const r of rows) if (remakeOnClip(r, madeAt)) await set(db, r.id, { status: 'ready_to_make', attempts: 0, note: 'One of its clips was made again, so it is being put together again.' })
   const waiting = rows.filter((r) => r.status === 'waiting' || r.status === 'failed').map((r) => r.id)
   if (waiting.length) await sweepCombos(db, { userId, ids: waiting })
 }
@@ -1089,6 +1094,11 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const claimedIds = new Set(((claimedRows ?? []) as { id: string }[]).map((r) => r.id))
   const combos = wanted.filter((r) => claimedIds.has(r.id))
   if (!combos.length) return
+  // EACH SEND IS A TRY, as for a single video (startMaking): a video whose
+  // putting together keeps stopping the video server stops after MAX_ATTEMPTS
+  // with a reason (moveQueue), instead of being sent again for ever and taking
+  // everyone's renders down with it.
+  for (const c of combos) await db.from('review_edits').update({ attempts: (c.attempts || 0) + 1 }).eq('id', c.id)
   // Their clips, each once.
   const ids = Array.from(new Set(combos.flatMap((c) => c.studio_parts || [])))
   const parts = new Map<string, PartRow>()
@@ -1252,8 +1262,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   if (!sent.ok) {
     // A server from before clip first answers 404: back in line, said.
     const back = sent.status === 404 || sent.status === 0
+    // Not a try when the server was being updated: each video's count is given back.
     for (const id of sentIds) await set(db, id, back
-      ? { status: 'ready_to_make', note: `Waiting for MVP\u2019s video server to be updated (${sent.error}). It is tried again by itself.` }
+      ? { status: 'ready_to_make', attempts: combos.find((c) => c.id === id)?.attempts || 0, note: `Waiting for MVP\u2019s video server to be updated (${sent.error}). It is tried again by itself.` }
       : { status: 'failed', note: `The video server would not put it together: ${oneStop(sent.error)}.` })
     return
   }
@@ -1275,8 +1286,18 @@ async function clipNotUsable(db: Db, row: EditRow, userId: string, error: string
   const step = joinClipStep(c as Parameters<typeof joinClipStep>[0])
   if (step === 'remake') await set(db, c.id, { status: 'ready_to_make', attempts: 0, note: `Being made again: the video server could not use its last file (${f.why}).`, info: { ...(c.info || {}), remadeForJoinAt: now() } })
   const waits = step === 'remake' || step === 'wait'
-  await set(db, row.id, { status: waits ? 'waiting' : 'failed', note: joinClipNote(label, f.why, step), info: { ...(row.info || {}), clipFailed: false } })
+  await set(db, row.id, { status: waits ? 'waiting' : 'failed', attempts: 0, note: joinClipNote(label, f.why, step), info: { ...(row.info || {}), clipFailed: false } })
   return true
+}
+
+/** Of these finished-video addresses, the ones a Drop item still points at
+ *  (it sends that file). When Drop cannot be read, all of them: a file is
+ *  never removed on a guess. */
+export async function keptForDrop(db: Db, userId: string, urls: string[]): Promise<Set<string>> {
+  if (!urls.length) return new Set()
+  const { data, error } = await db.from('drop_items').select('source_url').eq('user_id', userId).in('source_url', urls)
+  if (error) return new Set(urls)
+  return new Set(((data ?? []) as Array<{ source_url: string | null }>).map((d) => String(d.source_url || '')).filter((u) => urls.includes(u)))
 }
 
 /** What the video server reported back. */
@@ -1289,10 +1310,14 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
     return true
   }
   const outputs = (body.outputs && typeof body.outputs === 'object' ? body.outputs : {}) as Record<string, { url: string; seconds: number }>
-  // A video made again replaces the last one, so old copies do not pile up.
-  const old = Object.values((row.outputs || {}) as Record<string, { url: string }>).map((o) => ownPath(o.url, userId)).filter((p): p is string => !!p)
+  // A video made again replaces the last one, so old copies do not pile up,
+  // except a copy a Drop item still sends (keptForDrop): that file is what the
+  // brand, Amazon or YouTube is sent, so it stays.
+  const oldUrls = Object.values((row.outputs || {}) as Record<string, { url: string }>).map((o) => o.url).filter((u) => !!ownPath(u, userId))
   const fresh = new Set(Object.values(outputs).map((o) => ownPath(o.url, userId)))
-  const stale = old.filter((p) => !fresh.has(p))
+  const staleUrls = oldUrls.filter((u) => !fresh.has(ownPath(u, userId)))
+  const held = await keptForDrop(db, userId, staleUrls)
+  const stale = staleUrls.filter((u) => !held.has(u)).map((u) => ownPath(u, userId)!)
   if (stale.length) await db.storage.from(EDIT_BUCKET).remove(stale)
   const secs = Number(body.seconds) || Object.values(outputs)[0]?.seconds || 0
   // A CLIP WITH LESS PICTURE THAN SOUND is stopped and said, never joined
@@ -1409,8 +1434,10 @@ export async function moveQueue(db: Db, o: { userId?: string; readBudget?: numbe
   // longer has is sent again now, not after MAKE_STALE_MS, and the restart
   // does not count as a try.
   const { data: making0 } = await db.from('review_edits').select('id,user_id,attempts,updated_at').eq('status', 'making').limit(20)
+  // What the video server says it has, asked once for this turn (null: it could not say).
+  let jobs: ServerView | null = null
   if (making0?.length) {
-    const jobs = await serverJobs()
+    jobs = await serverJobs()
     if (jobs) for (const m of making0) {
       // A result the server kept that never reached MVP: taken now.
       const done = jobs.done[`edit-${m.id}`]
@@ -1428,6 +1455,9 @@ export async function moveQueue(db: Db, o: { userId?: string; readBudget?: numbe
   for (const s of stuck || []) {
     const age = t - Date.parse(s.updated_at)
     if (s.status === 'making' && age < MAKE_STALE_MS) continue
+    // Still in the video server's line (a long batch of a set's videos): not
+    // stuck, and sending it again would make it twice.
+    if (s.status === 'making' && jobs?.edits.has(`edit-${s.id}`)) continue
     if ((s.attempts || 0) >= MAX_ATTEMPTS) await set(db, s.id, { status: 'failed', note: s.status === 'making' ? 'The video server never finished it. Press Try again.' : 'MVP could not finish reading your takes. Press Try again.' })
     else await set(db, s.id, { status: s.status === 'making' ? 'ready_to_make' : 'queued', note: 'Trying again' })
   }

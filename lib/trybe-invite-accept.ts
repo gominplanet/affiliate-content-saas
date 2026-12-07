@@ -36,12 +36,20 @@ export const inviteAcceptPath = (inviteId: string) => `/backend/api/discovery/cr
 
 export type AcceptResult =
   | { ok: true; inviteId: string; checked: 'gone' | 'not-read' }
-  | { ok: false; why: 'no-read' | 'not-open' | 'refused' | 'still-open'; said: string; inviteId?: string }
+  | { ok: false; why: 'no-read' | 'not-open' | 'refused' | 'still-open' | 'not-sent' | 'unknown'; said: string; inviteId?: string }
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 type Answer = { ok: boolean; status?: number; json?: unknown; error?: string }
 type Ask = (method: 'GET' | 'PATCH', path: string, body?: unknown) => Promise<Answer>
+
+/** Why no answer came back from TRYBE, in a few plain words. Pure. */
+function heardOf(r: Answer): string {
+  const e = String(r.error || '')
+  if (e === 'timeout') return 'SCOUT ran out of time waiting for TRYBE'
+  if (/connection to TRYBE dropped/i.test(e)) return 'the connection to TRYBE dropped'
+  return e.replace(/[.\s]+$/, '').slice(0, 160) || 'no answer came back'
+}
 
 /** The open invite from this brand (or with this id) in TRYBE's box. Pure. */
 export function openInvite(invites: InboxInvite[], o: { brandId: string; inviteId?: string | null }): InboxInvite | null {
@@ -72,11 +80,27 @@ async function answerInvite(o: { brandId: string; name: string; inviteId?: strin
   const inv = openInvite(box.invites, o)
   if (!inv) return { ok: false, why: 'not-open', said: `TRYBE no longer shows an open invite from ${name}. It may be accepted or declined already. Nothing was sent.` }
 
-  const r = await o.ask('PATCH', inviteAcceptPath(inv.inviteId), BODY[o.answer]).catch(() => ({ ok: false, error: 'SCOUT did not answer, so MVP cannot tell whether TRYBE got it. Check TRYBE before pressing again.' } as Answer))
+  const r = await o.ask('PATCH', inviteAcceptPath(inv.inviteId), BODY[o.answer]).catch(() => ({ ok: false, error: 'SCOUT did not answer' } as Answer))
   const saidNo = isObj(r.json) && r.json.success === false
-  if (!r.ok || saidNo) {
+  // TRYBE'S OWN ANSWER is a status from TRYBE, or its { success: false }.
+  const trybeAnswered = saidNo || (typeof r.status === 'number' && r.status > 0)
+  // SCOUT itself would not send it (an older SCOUT): nothing went to TRYBE.
+  if (!r.ok && !trybeAnswered && r.error === 'not-allowed') return { ok: false, why: 'not-sent', inviteId: inv.inviteId, said: `SCOUT did not send it: this SCOUT cannot ${o.answer} invites yet. Nothing was sent to TRYBE.` }
+  if (trybeAnswered && (!r.ok || saidNo)) {
     const why = isObj(r.json) && typeof r.json.message === 'string' ? r.json.message.slice(0, 160) : words(r)
     return { ok: false, why: 'refused', inviteId: inv.inviteId, said: `TRYBE did not ${o.answer} it: ${why}` }
+  }
+  // NO ANSWER IS NOT A NO (review 2026-12-07): SCOUT ran out of time, the
+  // connection dropped, or SCOUT did not answer. The request may have reached
+  // TRYBE, so TRYBE's box is read again and what it shows is said.
+  if (!r.ok) {
+    const heard = heardOf(r)
+    const press = o.answer === 'accept' ? 'Accept' : 'Decline'
+    const again = await get()
+    const box3 = again.ok ? readInboxInvites(again.json) : null
+    if (!box3) return { ok: false, why: 'unknown', inviteId: inv.inviteId, said: `MVP did not get TRYBE's answer (${heard}) and could not read your invites again, so it cannot tell whether ${name}'s invite was ${done}. Check it on TRYBE before pressing ${press} again.` }
+    if (box3.invites.some((i) => i.inviteId === inv.inviteId)) return { ok: false, why: 'unknown', inviteId: inv.inviteId, said: `MVP did not get TRYBE's answer (${heard}). TRYBE still shows ${name}'s invite as open, so it is not ${done} yet. SCOUT may still be sending it: press Check again in a minute before pressing ${press} again.` }
+    return { ok: true, inviteId: inv.inviteId, checked: 'gone' }
   }
 
   // Read back: the invite gone from TRYBE's box is the proof.

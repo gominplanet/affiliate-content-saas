@@ -22,6 +22,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getStripe, PRICE_IDS, PRICE_ID_LIST, planChangeTarget } from '@/lib/stripe'
 import type { Tier } from '@/lib/tier'
 import { toUserMessage } from '@/lib/friendly-error'
+import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
 
 export async function POST(request: NextRequest) {
   try {
@@ -86,6 +87,9 @@ export async function POST(request: NextRequest) {
           items: [{ id: item.id, price: changePriceId }],
           proration_behavior: 'always_invoice',
           proration_date: Math.floor(Date.now() / 1000),
+          // A TRYBE MVP Plus trial moving to Pro ends its free days now, as
+          // checkout does, so the number quoted is the charge made today.
+          ...(live.status === 'trialing' && trybeIntervalOfPrice(item.price?.id) != null ? { trial_end: 'now' } : {}),
         },
       })
       const due = Number(preview?.amount_due)

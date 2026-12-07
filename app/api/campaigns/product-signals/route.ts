@@ -15,11 +15,23 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { tierAllowsFinders, type Tier } from '@/lib/tier'
+import { ccAccessOk } from '@/lib/cc-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 interface Sig { asin?: string; image?: string | null; price?: number | null; rating?: number | null; monthlySales?: number | null; hasVideo?: boolean | null }
+
+/** An https product photo on Amazon's image servers (/images/I/ or /images/P/). */
+function amazonProductImage(v: unknown): boolean {
+  if (typeof v !== 'string' || !v.trim()) return false
+  try {
+    const u = new URL(v.trim())
+    return u.protocol === 'https:'
+      && /(^|\.)(media-amazon\.com|ssl-images-amazon\.com|images-amazon\.com)$/i.test(u.hostname)
+      && /\/images\/[IP]\//.test(u.pathname)
+  } catch { return false }
+}
 
 export async function POST(request: Request) {
   const supabase = await createServerClient()
@@ -28,6 +40,13 @@ export async function POST(request: Request) {
 
   const { data: intRow } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   if (!tierAllowsFinders((intRow?.tier as Tier) ?? 'trial')) return NextResponse.json({ ok: true, cached: 0 })
+  // THE SHARED CATALOGUE IS WRITTEN ONLY BY SOMEONE WHO MAY READ IT (review
+  // 2026-12-07), the rule ingest-live has followed since the 2026-10-06 audit.
+  // Any paying account could repicture and reprice every campaign sharing a
+  // product, for every member, with any address as the picture.
+  if (!(await ccAccessOk(supabase, user.id, (intRow?.tier as string) ?? 'trial'))) {
+    return NextResponse.json({ ok: false, cached: 0, needsCcVerify: true, error: 'Verify your Creator Connections access first.' }, { status: 403 })
+  }
 
   const body = await request.json().catch(() => ({})) as { signals?: Sig[] }
   const seen = new Set<string>()
@@ -50,11 +69,16 @@ export async function POST(request: Request) {
   // discount) null — this isn't a deals surface.
   for (const { asin, s } of rows) {
     const patch: Record<string, unknown> = { product_verified_at: nowIso }
-    if (typeof s.image === 'string' && s.image) patch.image_url = s.image
-    if (typeof s.price === 'number' && s.price > 0) patch.price_now_cents = Math.round(s.price * 100)
-    if (typeof s.rating === 'number' && s.rating > 0) patch.rating = s.rating
-    if (typeof s.monthlySales === 'number' && s.monthlySales >= 0) patch.monthly_sold = s.monthlySales
+    // Only a product photo from Amazon's own image servers, over https: every
+    // member's browser loads this picture, so it may not point anywhere else.
+    if (amazonProductImage(s.image)) patch.image_url = String(s.image).trim().slice(0, 1000)
+    // Bounds a real listing never crosses.
+    if (typeof s.price === 'number' && Number.isFinite(s.price) && s.price > 0 && s.price < 100_000) patch.price_now_cents = Math.round(s.price * 100)
+    if (typeof s.rating === 'number' && Number.isFinite(s.rating) && s.rating > 0 && s.rating <= 5) patch.rating = s.rating
+    if (typeof s.monthlySales === 'number' && Number.isFinite(s.monthlySales) && s.monthlySales >= 0 && s.monthlySales < 10_000_000) patch.monthly_sold = Math.round(s.monthlySales)
     if (typeof s.hasVideo === 'boolean') patch.video_count = s.hasVideo ? 1 : 0
+    // Nothing usable: not stamped as verified either.
+    if (Object.keys(patch).length === 1) continue
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (admin as any).from('cc_campaign_catalog').update(patch).eq('rep_asin', asin)
     if (!error) cached++

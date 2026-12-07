@@ -72,7 +72,7 @@ check('a removed list is read back; adding footage again clears it', readCatalog
 const P = read('app/api/cron/purge-shorts-sources/route.ts')
 check('the daily sweep keeps a set\u2019s footage within the 7 days, by its own clips\u2019 paths in the creator\u2019s folder', /if \(catalogKept\(\[p\.updated_at, madeFrom\.get\(p\.id\)\]\)\) \{ for \(const x of paths\) excluded\.add\(x\)/.test(P) && /x\.split\('\/'\)\[0\] === p\.user_id/.test(P))
 check('after the 7 days the list is emptied first, only if the set was not touched since; when it cannot be, the clips are kept', /\.eq\('id', p\.id\)\.eq\('updated_at', p\.updated_at\)\.select\('id'\)/.test(P) && /if \(!cleared \|\| cleared\.error \|\| !\(cleared\.data \|\| \[\]\)\.length\) \{ for \(const x of paths\) excluded\.add\(x\)/.test(P) && /removed: \{ at: nowIso, n: clips\.length \}/.test(P))
-check('when the sets cannot be read, no take is swept', /catalogSets\+\+[\s\S]{0,40}\} catch \{ editTakesKnown = false \}/.test(P) && P.indexOf("from('studio_projects')") < P.indexOf('let sweptFiles = 0'))
+check('when the sets cannot be read, no take is swept', /catalogSets\+\+[\s\S]{0,2000}recordingsRemoved\+\+[\s\S]{0,40}\} catch \{ editTakesKnown = false \}/.test(P) && P.indexOf("from('studio_projects')") < P.indexOf('let sweptFiles = 0'))
 check('the set shows the removal instead of clips whose files are gone', /\{!catalog\.clips\.length && catalog\.removed && <p[^>]*>\{catalogRemovedWords\(catalog\.removed\)\}<\/p>\}/.test(read('components/labs/StudioLines.tsx')))
 
 if (failures.length) { console.error(`storage retention: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

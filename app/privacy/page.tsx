@@ -18,7 +18,7 @@ export default function PrivacyPage() {
       <h1 className="text-3xl font-bold mb-2">Privacy Policy</h1>
       <p className="text-sm text-[#86868b] dark:text-[#8e8e93] mb-10">Last updated: October 5, 2026</p>
 
-      <section className="prose prose-sm max-w-none space-y-8 text-[#374151] dark:text-[#d1d1d6] leading-relaxed">
+      <section className="prose prose-sm max-w-none space-y-8 text-[#374151] dark:text-[#d1d1d6] leading-relaxed [overflow-wrap:anywhere]">
 
         <div>
           <h2 className={H2}>1. About This App</h2>

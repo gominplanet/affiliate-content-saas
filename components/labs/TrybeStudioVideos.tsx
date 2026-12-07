@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { Loader2, AlertTriangle, Check, Download, Film, UploadCloud, HardDrive, RotateCcw, Send, SlidersHorizontal } from 'lucide-react'
 import ComputerBatch from '@/components/review-editor/ComputerBatch'
 import DriveBatch from '@/components/review-editor/DriveBatch'
+import { driveConnectHref } from '@/lib/drive-return'
 import StudioMixer from '@/components/labs/StudioMixer'
 import StudioMusic from '@/components/labs/StudioMusic'
 import StudioLines from '@/components/labs/StudioLines'
@@ -84,6 +85,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   // THE LOOK KIT (lib/look-kit): the picker, for those its Labs switch lets in, and their saved look.
   const [canKit, setCanKit] = useState(false)
   const [canIntent, setCanIntent] = useState(false)
+  // The Review Editor is Pro: TRYBE MVP Plus is never sent there (app/api/review-edit GET reviewEditor).
+  const [hasEditor, setHasEditor] = useState(false)
   const [savedKit, setSavedKit] = useState<KitChoice | null>(null)
   const [look, setLook] = useState<EditSettings>({ ...DEFAULT_SETTINGS, kind: 'trybe', formats: ['vertical'], logo: null })
   const [err, setErr] = useState<string | null>(null)
@@ -107,6 +110,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       setCanQuick(d.quickClips === true)
       setCanKit(d.lookKit === true)
       setCanIntent(d.intentEdit === true)
+      setHasEditor(d.reviewEditor === true)
       setSavedKit(d.defaults?.kit ?? null)
       // Your saved look's style (title look, colour, size) is kept, but not its
       // words or pictures: a disclosure like "Product provided in exchange for
@@ -140,6 +144,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
     return () => clearInterval(t)
   }, [busy, load])
 
+  // Google Drive is connected from this page and comes back to it (lib/drive-return), for Pro and TRYBE MVP Plus alike.
+  const connectDrive = () => { window.location.href = driveConnectHref(`${window.location.pathname}${window.location.search}`) }
   const loadDrive = useCallback(async (): Promise<DriveState | null> => {
     try {
       const r = await fetch('/api/review-edit/drive', { cache: 'no-store', signal: AbortSignal.timeout(30_000) })
@@ -313,7 +319,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking Google Drive...</p>
         : drive.connected
           ? <DriveBatch drive={drive} loadDrive={loadDrive} settings={settings} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} studio={{ brandId: brand.id, projectId: project?.id ?? null }} />
-          : <p className="text-[13px]" style={soft}>{drive.error ? `${drive.error} ` : ''}Google Drive is not connected yet. <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Connect it in the Review Editor</a>, then come back here.</p>)}
+          : <p className="text-[13px]" style={soft}>{drive.error ? `${drive.error} ` : ''}Google Drive is not connected yet. <button type="button" onClick={() => connectDrive()} className="font-semibold underline" style={{ color: ACCENT }}>Connect Google Drive</button>: Google asks which account, then you come back to this page.</p>)}
       </details>
 
       {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err} <button onClick={() => void load()} className="ml-1 inline-flex items-center gap-1 font-semibold" style={{ color: ACCENT }}><RotateCcw size={12} /> Try again</button></p>}
@@ -324,7 +330,9 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       {clipRows.length > 0 && (
         <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[13px] font-semibold">Clips: {clipRows.filter((c) => c.status === 'done').length} of {clipRows.length} edited{clipRows.some((c) => c.status === 'failed') ? `, ${clipRows.filter((c) => c.status === 'failed').length} not` : ''}</p>
-          <p className="text-[12px]" style={soft}>Each hook, body and CTA is edited once, and every video below is put together from them. To change a clip&rsquo;s cuts, open it in the <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Review Editor</a> and press Make it again: every video with it is put together again by itself, except one already sent.</p>
+          <p className="text-[12px]" style={soft}>Each hook, body and CTA is edited once, and every video below is put together from them. {hasEditor
+            ? <>To change a clip&rsquo;s cuts, open it in the <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Review Editor</a> and press Make it again: every video with it is put together again by itself, except one already sent.</>
+            : <>A clip that was not edited has Try again. Changing a clip&rsquo;s cuts by hand is part of the Review Editor, which comes with MVP Pro.</>}</p>
           <ul className="flex flex-wrap gap-2">
             {clipRows.map((c) => {
               const w = clipWord(c.status)

@@ -7,8 +7,36 @@ import { sendMetaEvent, purchaseEventId } from '@/lib/meta-capi'
 import { TIERS, type Tier } from '@/lib/tier'
 import { normalizeEmail, priorFreeWeek, type TrialRow, type RefundRow } from '@/lib/creator-refund'
 import { periodOf } from '@/lib/billing-period-heal'
-import { trybeIntervalOfPrice, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
-import { trybePlanColumns } from '@/lib/trybe-plan-server'
+import { trybeIntervalOfPrice, trybePlanOf, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
+import { trybePlanColumns, missingPlanColumn } from '@/lib/trybe-plan-server'
+import { SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
+
+/** The statuses a new subscription is granted its plan on at checkout: paid,
+ *  or in its free days. Anything else (a first charge that did not clear) is
+ *  granted by invoice.payment_succeeded once a payment does. */
+const GRANTED_AT_SIGNUP = new Set(['active', 'trialing'])
+/** A subscription whose money is not settled. */
+const UNPAID_STATUSES = new Set(['past_due', 'unpaid', 'incomplete', 'incomplete_expired'])
+
+/**
+ * A REPEAT FREE WEEK OR TRIAL WHOSE CHARGE DID NOT CLEAR. Ending the free days
+ * of a card or email that had them charges the month at once; when the bank
+ * declines it, Stripe leaves the subscription past_due and retries for days,
+ * and the plan used to open for all of them unpaid. The subscription is
+ * cancelled instead (Stripe stops collecting its invoices), nothing is
+ * charged, and the reason is kept so Billing says it. Returns the status to
+ * write and the words to add to the reason.
+ */
+async function cancelDeclinedSignup(stripe: ReturnType<typeof getStripe>, subId: string, userId: string, status: string): Promise<{ status: string; words: string }> {
+  try {
+    const c = await stripe.subscriptions.cancel(subId, { cancellation_details: { comment: SIGNUP_DECLINED_WORDS } })
+    return { status: c.status, words: SIGNUP_DECLINED_WORDS }
+  } catch (e) {
+    const why = e instanceof Error ? e.message : 'unknown'
+    await alertOps('A declined signup could not be cancelled', `Signup ${userId}, subscription ${subId}: the first charge was declined (status ${status}) and cancelling failed (${why}). Its plan is not granted until a payment clears; cancel it in Stripe if it should not retry.`)
+    return { status, words: `The card was declined when the first month was charged, and cancelling the subscription failed (${why}), so the plan opens only once a payment clears.` }
+  }
+}
 
 /**
  * A tier-write failed. Release this event's idempotency claim so Stripe's retry
@@ -324,13 +352,15 @@ export async function POST(request: NextRequest) {
         subscription_status: tSub?.cancel_at_period_end ? 'canceling' : tStatus,
         ...(tPeriod ? { subscription_period_start: tPeriod.start, subscription_period_end: tPeriod.end } : {}),
         trybe_plan: trybeInterval,
-        trybe_plan_status: tStatus,
+        // A start whose first charge did not clear opens nothing until a
+        // payment does (invoice.payment_succeeded writes the plan's status then).
+        trybe_plan_status: UNPAID_STATUSES.has(tStatus) ? 'incomplete' : tStatus,
       }, { onConflict: 'user_id' })
       if (tErr) return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP Plus)', tErr)
-      if (!(typeof session.amount_total === 'number' && session.amount_total <= 0)) await sendMetaEvent({
+      if (GRANTED_AT_SIGNUP.has(tStatus) && !(typeof session.amount_total === 'number' && session.amount_total <= 0)) await sendMetaEvent({
         eventName: 'Purchase',
         eventId: purchaseEventId(session.id),
-        value: typeof session.amount_total === 'number' ? session.amount_total / 100 : (trybeInterval === 'year' ? 240 : 24),
+        value: typeof session.amount_total === 'number' ? session.amount_total / 100 : TRYBE_PLAN_PRICE[trybeInterval],
         currency: 'USD',
         email: session.customer_details?.email || session.customer_email,
         externalId: tUser,
@@ -375,10 +405,15 @@ export async function POST(request: NextRequest) {
       customerId: session.customer,
       email: session.customer_details?.email || session.customer_email || null,
     })
+    // THE PLAN ONLY WHEN IT IS PAID FOR OR IN ITS FREE DAYS. A repeat free week
+    // whose charge was declined is cancelled (cancelDeclinedSignup) and opens
+    // nothing; any other unpaid start is granted by invoice.payment_succeeded
+    // once a payment clears, as the subscription events withhold a raise.
+    const granted = GRANTED_AT_SIGNUP.has(week.status)
     const { error } = await admin.from('integrations').upsert(
       {
         user_id,
-        tier,
+        ...(granted ? { tier } : {}),
         stripe_customer_id: session.customer,
         stripe_subscription_id: session.subscription,
         subscription_status: week.status,
@@ -393,8 +428,9 @@ export async function POST(request: NextRequest) {
     // THE START DATE AT CHECKOUT TOO (Seb, 2026-10-28: Stripe sent MVP no
     // customer.subscription.created in 30 days, so new members never got
     // one and their first week ran at full allowances). The first start on
-    // file is kept, as on the subscription events.
-    if (week.startedAt) await recordSubscribedAt(admin, { start_date: week.startedAt }, { userId: user_id })
+    // file is kept, as on the subscription events. A start that was cancelled
+    // unpaid is no start, so it never stands in for the real one later.
+    if (granted && week.startedAt) await recordSubscribedAt(admin, { start_date: week.startedAt }, { userId: user_id })
 
     // ── Meta Purchase (server side) ────────────────────────────────────────
     // Fired AFTER the tier write succeeds, so we never report a sale that
@@ -419,7 +455,7 @@ export async function POST(request: NextRequest) {
         fbc: session.metadata?.fbc || null,
         custom: { tier, content_name: TIERS[tier].label, predicted_ltv: TIERS[tier].price },
       })
-    } else if (!(typeof session.amount_total === 'number' && session.amount_total <= 0)) await sendMetaEvent({
+    } else if (granted && !(typeof session.amount_total === 'number' && session.amount_total <= 0)) await sendMetaEvent({
       eventName: 'Purchase',
       eventId: purchaseEventId(session.id),
       // amount_total is what actually cleared, in cents. Falls back to the
@@ -460,13 +496,22 @@ export async function POST(request: NextRequest) {
       if (!tUser) tUser = await findUserIdByEmail(admin, await stripeCustomerEmail(stripe, sub.customer))
       if (!(await trybePlanColumns(admin))) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP Plus needs its SQL: the trybe_plan columns)`, { message: 'integrations.trybe_plan does not exist yet' })
       const tPeriod = periodOf(sub as never)
+      // NEVER OPENED UNPAID, as Pro is never raised unpaid below: an
+      // unpaid status keeps open a plan that was open on this subscription (a
+      // renewal being retried), and opens nothing that was not.
+      let planStatus = sub.status
+      if (UNPAID_STATUSES.has(sub.status)) {
+        const { data: cur, error: curErr } = await (admin as any).from('integrations').select('trybe_plan, trybe_plan_status, stripe_subscription_id') // eslint-disable-line @typescript-eslint/no-explicit-any
+          .eq(tUser ? 'user_id' : 'stripe_customer_id', tUser || sub.customer).limit(1).maybeSingle()
+        if (!curErr && !(cur?.stripe_subscription_id === sub.id && trybePlanOf(cur) != null)) planStatus = 'incomplete'
+      }
       const tFields = {
         stripe_customer_id: sub.customer,
         stripe_subscription_id: sub.id,
         subscription_status: sub.cancel_at_period_end ? 'canceling' : sub.status,
         ...(tPeriod ? { subscription_period_start: tPeriod.start, subscription_period_end: tPeriod.end } : {}),
         trybe_plan: subTrybe,
-        trybe_plan_status: sub.status,
+        trybe_plan_status: planStatus,
       }
       if (tUser) {
         if (!(await isStaleSubEvent(admin, stripe, tUser, sub.id, sub.created ?? null))) {
@@ -578,10 +623,14 @@ export async function POST(request: NextRequest) {
     // one the member cancelled does not.
     const endedStatus = sub.cancellation_details?.reason === 'payment_failed' ? ENDED_UNPAID : 'canceled'
     // A TRYBE MVP Plus plan on this subscription ends with it (lib/trybe-plan).
-    if (await trybePlanColumns(admin)) {
+    // ALWAYS TRIED, NEVER BEHIND A PROBE: the update below clears the
+    // subscription id, so a skipped close here could never be matched again
+    // and the cancelled member kept the plan. Only a database without the
+    // plan's columns (migration 479) lets it pass; any other error retries.
+    {
       const { error: tErr } = await (admin as any).from('integrations').update({ trybe_plan: null, trybe_plan_status: endedStatus }) // eslint-disable-line @typescript-eslint/no-explicit-any
         .eq('stripe_customer_id', sub.customer).eq('stripe_subscription_id', sub.id)
-      if (tErr) return releaseAndRetry(admin, event.id, 'customer.subscription.deleted (TRYBE MVP Plus)', tErr)
+      if (tErr && !missingPlanColumn(tErr)) return releaseAndRetry(admin, event.id, 'customer.subscription.deleted (TRYBE MVP Plus)', tErr)
     }
     // Downgrade to the free Trial when subscription cancelled.
     //
@@ -639,16 +688,31 @@ export async function POST(request: NextRequest) {
     if (subId) {
       let paidTier: Tier | undefined
       let paidPeriod: ReturnType<typeof periodOf> = null
+      // TRYBE MVP Plus (lib/trybe-plan): the plan and its status, read from the
+      // subscription this invoice paid. The trial's end (day 4) used to be
+      // written only by customer.subscription.updated, so one missed event left
+      // a paying member on the trial's allowances; every paid invoice now
+      // writes what Stripe says.
+      let paidTrybe: { plan: 'month' | 'year'; status: string } | null = null
       try {
         const s = await stripe.subscriptions.retrieve(subId)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const pid = (s as any)?.items?.data?.[0]?.price?.id as string | undefined
         paidTier = pid ? PRICE_TO_TIER[pid] : undefined
+        const tPlan = trybeIntervalOfPrice(pid)
+        if (tPlan) paidTrybe = { plan: tPlan, status: String(s.status) }
         // The month this invoice paid for, written with the tier, so every
         // paid invoice also repairs a period a missed event left blank.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         paidPeriod = periodOf(s as any)
       } catch { /* leave tier as-is on any lookup failure */ }
+      if (paidTrybe) {
+        const { error: pErr } = await (admin as any).from('integrations') // eslint-disable-line @typescript-eslint/no-explicit-any
+          .update({ trybe_plan: paidTrybe.plan, trybe_plan_status: paidTrybe.status })
+          .eq('stripe_customer_id', invoice.customer)
+          .eq('stripe_subscription_id', subId)
+        if (pErr && !missingPlanColumn(pErr)) return releaseAndRetry(admin, event.id, 'invoice.payment_succeeded (TRYBE MVP Plus)', pErr)
+      }
       if (paidTier || paidPeriod) {
         const { error: tErr } = await admin.from('integrations')
           .update({
@@ -752,6 +816,12 @@ async function freeWeekAtSignup(admin: any, stripe: ReturnType<typeof getStripe>
       // Charged now, so the month starts now, not when the free week would have ended.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       period = periodOf(ended as any) ?? period
+      // The charge did not clear: cancelled, never a plan left open unpaid.
+      if (!GRANTED_AT_SIGNUP.has(status)) {
+        const d = await cancelDeclinedSignup(stripe, sub.id, o.userId, status)
+        status = d.status
+        reason = `${reason} ${d.words}`
+      }
     } catch (e) {
       // Said, not swallowed: the member keeps a free week they should not have.
       reason = `${reason} Ending the free week failed (${e instanceof Error ? e.message : 'unknown'}), so it was kept.`
@@ -806,6 +876,12 @@ async function trybeTrialAtSignup(admin: any, stripe: ReturnType<typeof getStrip
       status = ended.status
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       period = periodOf(ended as any) ?? period
+      // The charge did not clear: cancelled, never a plan left open unpaid.
+      if (!GRANTED_AT_SIGNUP.has(status)) {
+        const d = await cancelDeclinedSignup(stripe, sub.id, o.userId, status)
+        status = d.status
+        reason = `${reason} ${d.words}`
+      }
     } catch (e) {
       reason = `${reason} Ending the trial failed (${e instanceof Error ? e.message : 'unknown'}), so it was kept.`
       await alertOps(`A repeat ${TRYBE_PLAN_NAME} trial could not be ended`, `Signup ${o.userId}: ${reason}`)

@@ -141,7 +141,8 @@ async function ask(userId: string, asin: string): Promise<LevantaPick | null> {
     const { data: row } = await db.from('levanta_links').select('*').eq('user_id', userId).eq('asin', asin).maybeSingle()
     if (levantaFresh(row)) {
       if (row.state !== 'use' || !row.url) return null
-      void db.from('levanta_links').update({ used_at: new Date().toISOString() }).eq('user_id', userId).eq('asin', asin)
+      // .then() is what sends a lazy Supabase query; `void builder` alone never did.
+      void db.from('levanta_links').update({ used_at: new Date().toISOString() }).eq('user_id', userId).eq('asin', asin).then(() => {}, () => {})
       return { url: String(row.url), commission: num(row.commission), ccCommission: num(row.cc_commission) }
     }
   } catch {

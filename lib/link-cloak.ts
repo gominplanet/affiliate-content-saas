@@ -16,8 +16,8 @@
 import { canUsePassport } from '@/lib/feature-access'
 import { decryptIntegrationRow } from '@/lib/integration-secrets'
 import { normalizeTier } from '@/lib/tier'
-import { passportLinkForUser, getOrCreatePassportLink, passportLinkUrl } from '@/lib/passport-links'
-import { channelWrapLink, channelWrapLinkDetailed } from '@/lib/channel-share-url'
+import { passportLinkForUser, getOrCreatePassportLink, getOrCreatePassportLinkDetailed, passportLinkUrl } from '@/lib/passport-links'
+import { channelWrapLinkDetailed, type WrapPath } from '@/lib/channel-share-url'
 import { shortenBitly } from '@/lib/bitly'
 import { getDefaultSite } from '@/lib/wordpress-sites'
 import { levantaLinkFor } from '@/lib/levanta-first'
@@ -186,11 +186,11 @@ export type CloakReason =
   | 'no-destination'
   | 'passport-mint-failed'  // Passport chosen, the ASIN link would not mint
   | 'passport-no-code'      // Passport chosen, the forwarder would not create
+  | 'passport-unsafe-destination' // refused: the address is not a public web page (lib/passport-links isSafePassportDestination)
   | 'geniuslink-no-creds'   // Geniuslink chosen, keys missing or not the style
   | 'geniuslink-no-group'
   | 'geniuslink-api-failed'
   | 'geniuslink-error'
-  | 'geniuslink-unknown-channel'
   | 'bitly-no-token'
   | 'bitly-failed'
   | 'style-downgraded'      // saved style had no credentials; silently became direct
@@ -204,6 +204,9 @@ export interface CloakResult {
   /** Set when this is the creator's Levanta link (lib/levanta-first), with
    *  Levanta's commission, so a screen can say so rather than "Amazon link". */
   levanta?: { commission: number | null }
+  /** For a Geniuslink link minted here: into the channel's group, or with
+   *  no group for a channel that has none (lib/channel-share-url WrapPath). */
+  path?: WrapPath
 }
 
 /**
@@ -272,23 +275,24 @@ export async function resolveCloakedLinkDetailed(opts: CloakOpts): Promise<Cloak
         }
         const site = await getDefaultSite(opts.supabase, opts.userId)
         const siteId = site && site.id !== 'legacy' ? (site.id as string) : null
-        const code = await getOrCreatePassportLink(opts.supabase, opts.userId, siteId, { destinationUrl: dest, label: opts.label ?? null, source: opts.source ?? opts.channel ?? null })
-        return code
-          ? { url: passportLinkUrl(code), reason: 'ok', cloaked: true }
-          : { url: dest, reason: 'passport-no-code', cloaked: false }
+        const minted = await getOrCreatePassportLinkDetailed(opts.supabase, opts.userId, siteId, { destinationUrl: dest, label: opts.label ?? null, source: opts.source ?? opts.channel ?? null })
+        if (minted.code) return { url: passportLinkUrl(minted.code), reason: 'ok', cloaked: true }
+        // A refused address is said as refused, never as an outage: the
+        // caller decides whether a plain link may go out at all.
+        return { url: dest, reason: minted.reason === 'unsafe-destination' ? 'passport-unsafe-destination' : 'passport-no-code', cloaked: false }
       }
       case 'geniuslink': {
         const w = await channelWrapLinkDetailed({
           supabase: opts.supabase, destination: dest, channel: opts.channel || 'blog',
           userId: opts.userId, apiKey: cfg.geniuslinkKey, apiSecret: cfg.geniuslinkSecret, label: opts.label ?? undefined,
         })
-        if (w.reason === 'ok' || w.reason === 'already-wrapped') return { url: w.url, reason: 'ok', cloaked: true }
+        if (w.reason === 'ok' || w.reason === 'already-wrapped') return { url: w.url, reason: 'ok', cloaked: true, path: w.path }
         const map: Record<string, CloakReason> = {
           'no-creds': 'geniuslink-no-creds', 'no-group': 'geniuslink-no-group',
           'api-failed': 'geniuslink-api-failed', 'error': 'geniuslink-error',
-          'unknown-channel': 'geniuslink-unknown-channel', 'no-destination': 'no-destination',
+          'no-destination': 'no-destination',
         }
-        return { url: w.url, reason: map[w.reason] ?? 'error', cloaked: false }
+        return { url: w.url, reason: map[w.reason] ?? 'error', cloaked: false, path: null }
       }
       case 'bitly': {
         if (!cfg.bitlyToken) return { url: dest, reason: 'bitly-no-token', cloaked: false }
@@ -324,6 +328,8 @@ export function cloakFallbackNote(r: CloakResult): string | null {
     case 'passport-mint-failed':
     case 'passport-no-code':
       return 'Passport is your link style, but the Passport link could not be created, so this went out with your plain Amazon link instead.'
+    case 'passport-unsafe-destination':
+      return 'Passport is your link style, but this address cannot be a Passport destination (a private or numeric address, a name and password in the link, or an MVP page), so no Passport link was made for it. Use the normal public page of the store.'
     case 'geniuslink-no-creds':
       return 'Geniuslink is your link style, but your API key and secret are not working, so this went out with your plain Amazon link. Re-enter them under External Integrations.'
     case 'geniuslink-no-group':

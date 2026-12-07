@@ -286,16 +286,20 @@ export default function CustomizePage() {
   // The blog's MVP theme version and address, for Themes (lib/blog-looks):
   // undefined while read, null when they could not be.
   const [themeVer, setThemeVer] = useState<string | null | undefined>(undefined)
+  // Whether the MVP theme is the ACTIVE theme (null when unknown): installed
+  // alone does not show Themes on the blog.
+  const [themeActive, setThemeActive] = useState<boolean | null>(null)
   const [siteUrl, setSiteUrl] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
     fetch('/api/wordpress/wp-status')
       .then(r => (r.ok ? r.json() : null))
-      .then((d: { plugin?: { installed?: string | null }; theme?: { installed?: string | null }; siteUrl?: string | null } | null) => {
+      .then((d: { plugin?: { installed?: string | null }; theme?: { installed?: string | null; active?: boolean | null }; siteUrl?: string | null } | null) => {
         if (!alive) return
         setPluginVer(d?.plugin?.installed ?? null)
         setThemeVer(d?.theme?.installed ?? null)
+        setThemeActive(typeof d?.theme?.active === 'boolean' ? d.theme.active : null)
         setSiteUrl(typeof d?.siteUrl === 'string' ? d.siteUrl : null)
       })
       .catch(() => { if (alive) { setPluginVer(null); setThemeVer(null) } })
@@ -631,6 +635,7 @@ export default function CustomizePage() {
             initialLook={asBlogLook((data as unknown as Record<string, unknown>).blogLook)}
             initialColors={asBlogLookColors((data as unknown as Record<string, unknown>).blogLookColors)}
             themeVersion={themeVer}
+            themeActive={themeActive}
             siteUrl={siteUrl}
             samplePostUrl={pubPosts[0]?.url ?? null}
           />

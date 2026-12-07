@@ -766,7 +766,10 @@ function EpcCard({ p, canBlog, amazonTag, passportEnabled, canRemove, onQuickPos
       }
       if (!res.ok) { toast.error(data.error || 'Could not create the post.'); setGen('idle'); return }
       setPostUrl(data.url || null); setGen('done')
-      toast.success('Blog post published.')
+      // linkNote: the post's link is not the creator's link style (a failed
+      // Passport, Bitly or Geniuslink link went out plain). Said, not hidden.
+      if (data.linkNote) toast.warning('Blog post published. Its link is not your link style.', { description: String(data.linkNote), duration: 15000 })
+      else toast.success('Blog post published.')
     } catch { toast.error('Could not create the post.'); setGen('idle') }
   }
 

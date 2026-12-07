@@ -21,6 +21,7 @@ import { Loader2, AlertTriangle, Check, Download, Film, UploadCloud, HardDrive, 
 import ComputerBatch from '@/components/review-editor/ComputerBatch'
 import DriveBatch from '@/components/review-editor/DriveBatch'
 import type { DriveState } from '@/components/review-editor/drive-picker'
+import { driveConnectHref } from '@/lib/drive-return'
 import { DEFAULT_SETTINGS, type EditSettings } from '@/lib/review-edit'
 import type { Campaign, Script } from '@/lib/trybe-batch'
 import type { CutCheck } from '@/lib/trybe-edit'
@@ -134,7 +135,7 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
         ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking Google Drive...</p>
         : drive.connected
           ? <DriveBatch drive={drive} loadDrive={loadDrive} settings={{ ...look, kind: 'trybe' }} onAdded={load} left={null} trybeLeft={allowance?.left ?? null} trybe={{ campaignId: c.id }} />
-          : <p className="text-[13px]" style={soft}>{drive.error ? `${drive.error} ` : ''}Google Drive is not connected yet. <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Connect it in the Review Editor</a>, then come back here.</p>)}
+          : <p className="text-[13px]" style={soft}>{drive.error ? `${drive.error} ` : ''}Google Drive is not connected yet. <button type="button" onClick={() => { window.location.href = driveConnectHref(`${window.location.pathname}${window.location.search}`) }} className="font-semibold underline" style={{ color: ACCENT }}>Connect Google Drive</button>: Google asks which account, then you come back to this page.</p>)}
 
       {err && (
         <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}>

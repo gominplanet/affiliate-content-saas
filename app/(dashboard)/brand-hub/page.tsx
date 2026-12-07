@@ -215,7 +215,9 @@ function CampaignActions({ asin, campaignName }: { asin: string; campaignName?: 
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(d?.error || 'Could not generate the post.')
-      toast.success('Blog post published.', { id, duration: 6000 })
+      // linkNote: the post's link is not the creator's link style. Said, not hidden.
+      if (d?.linkNote) toast.warning('Blog post published. Its link is not your link style.', { id, description: String(d.linkNote), duration: 15000 })
+      else toast.success('Blog post published.', { id, duration: 6000 })
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to generate', { id, duration: 8000 }) }
     finally { setGen(false) }
   }

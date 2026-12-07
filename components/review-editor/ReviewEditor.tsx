@@ -76,6 +76,8 @@ interface EditView {
   settings: EditSettings
   review: { duration: number; width: number; height: number } | null
   outputs: Partial<Record<Format, { url: string; seconds: number }>> | null
+  /** When MVP removed its copy, 30 days after it was made (lib/review-edit-retention); outputs is then null. */
+  outputsRemovedAt?: string | null
   cuts: { k: number; kind: string; why: string; restored: boolean; at: string; text: string }[]
   broll: { k: number; off: boolean; why: string; shot: string; file?: string | null; line: string; at: string }[]
   /** Which B-roll files went in, and why any did not (several files only). */
@@ -1081,8 +1083,11 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
   const outs = (Object.entries(e.outputs || {}) as [Format, { url: string; seconds: number }][])
   const editable = ['done', 'failed', 'ready_to_make'].includes(e.status) && !e.rawDeleted
   const mins = Math.max(0, Math.floor((Date.now() - Date.parse(e.since)) / 60_000))
-  const stuck = (e.status === 'reading' || e.status === 'making') && mins >= 20
   const missing = e.status === 'making' && e.onServer && 'missing' in e.onServer
+  // A video the video server still has (in its line, or being made) is never
+  // offered to be started again: that made it twice and replaced the first.
+  const onServerNow = e.status === 'making' && !!e.onServer && !('missing' in e.onServer)
+  const stuck = (e.status === 'reading' || e.status === 'making') && mins >= 20 && !onServerNow
   // ONE LINE FOR WHERE IT IS: the video server's own words while it is being
   // made, the step's note otherwise.
   const line = e.status === 'making' && e.onServer && !('missing' in e.onServer) ? serverWords(e.onServer) : e.note
@@ -1127,7 +1132,8 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
           somewhere"), how long the step has run against what is normal, and
           a way to start it again once it is far too long. */}
       {e.status !== 'done' && line && <p className="text-[13px] mt-1.5" style={{ color: e.status === 'failed' ? RED : e.status === 'making' && !missing ? PURPLE : 'var(--text-2)' }}>{line}</p>}
-      {e.status === 'done' && e.note && !outs.length && <p className="text-[13px] mt-1.5" style={{ color: 'var(--text-2)' }}>{e.note}</p>}
+      {e.status === 'done' && e.outputsRemovedAt && <p className="text-[13px] mt-1.5" style={{ color: AMBER }}>MVP removed its copy of this video on {new Date(e.outputsRemovedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, 30 days after it was made, to save space. {e.rawDeleted ? 'Its takes are deleted too, so add them again to make it again.' : 'Press Make it again to get a new copy.'}</p>}
+      {e.status === 'done' && e.note && !outs.length && !e.outputsRemovedAt && <p className="text-[13px] mt-1.5" style={{ color: 'var(--text-2)' }}>{e.note}</p>}
       {/* How far along, when the video server says (new look). */}
       {teal && e.status === 'making' && e.onServer && !('missing' in e.onServer) && e.onServer.pct != null && (
         <div className="mt-2 h-2 max-w-md rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }} role="progressbar" aria-valuenow={e.onServer.pct} aria-valuemin={0} aria-valuemax={100} aria-label="How far along">
@@ -1138,6 +1144,7 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
       {st.busy && (
         <p className="mt-0.5 text-[12px]" style={{ color: stuck ? AMBER : 'var(--text-3)' }}>
           {mins < 1 ? 'This step just started.' : `This step started ${mins} ${mins === 1 ? 'minute' : 'minutes'} ago.`} {normal}
+          {onServerNow && mins >= 20 && <>{' '}MVP&rsquo;s video server still has it in its line, so it finishes by itself.</>}
           {stuck && (
             <>
               {' '}That is far longer than it should take.{' '}

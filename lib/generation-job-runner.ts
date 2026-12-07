@@ -20,7 +20,7 @@ import { isWpConnectionError } from '@/lib/wp-connection-health'
 import { normalizeTier, tierAllowsSocial } from '@/lib/tier'
 import { getConnectedPlatforms } from '@/lib/channel-health'
 import { DEFAULT_SOCIAL_OFFSETS_MIN, type SchedulableSocial } from '@/lib/schedule-types'
-import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { nodeHttp, type LongHttpResponse } from '@/lib/long-http'
 import { tagIfTimeout } from '@/lib/job-timeout'
 import { scheduledCaptions } from '@/lib/hashtag-data'
 
@@ -249,6 +249,11 @@ async function runServiceRouteJob(
     // route kept publishing server-side the posts appeared while the worker
     // recorded failure and the social cascade never ran. Naming the budget here
     // means a future default can never quietly shorten it again.
+    //
+    // SENT OVER node:https, NOT fetch (lib/long-http). Node's fetch stops
+    // waiting for headers at 300s whatever signal it is given, so this 560s
+    // budget really ended at 300s: the job was left running, picked up again
+    // at 720s and written a second time, the very thing the long wait was for.
     timeoutMs: RUNNER_ABORT_MS,
     signal: AbortSignal.timeout(RUNNER_ABORT_MS),
     // CRITICAL: never auto-follow. NEXT_PUBLIC_APP_URL is the non-www
@@ -260,7 +265,7 @@ async function runServiceRouteJob(
     redirect: 'manual' as const,
   }
 
-  let res: Response
+  let res: LongHttpResponse
   try {
     // Follow redirect CHAINS manually (up to 5 hops), re-issuing the same
     // POST each time. One hop wasn't enough in production: the canonical
@@ -269,13 +274,13 @@ async function runServiceRouteJob(
     // The hop log makes any remaining loop visible in Vercel logs.
     let url = `${resolveSelfBaseUrl()}${routePath}`
     const hops: string[] = []
-    res = await fetchWithTimeout(url, init)
+    res = await nodeHttp.fetch(url, init)
     while ([301, 302, 303, 307, 308].includes(res.status) && hops.length < 5) {
       const loc = res.headers.get('location')
       if (!loc) break
       url = new URL(loc, url).toString()
       hops.push(`${res.status}→${url}`)
-      res = await fetchWithTimeout(url, init)
+      res = await nodeHttp.fetch(url, init)
     }
     if (hops.length) console.log('[generation-job] self-call redirect chain:', hops.join(' | '), '→ final', res.status)
     if ([301, 302, 303, 307, 308].includes(res.status)) {

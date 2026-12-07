@@ -7,16 +7,30 @@
 // yearly plan says it is charged when they join.
 // Signed out, it sends the creator to the free sign-up first. A refusal from
 // the server (already on a plan, not on sale yet) is shown as it was said.
+// ONE TRIAL PER CREATOR, SAID BEFORE THEY PAY: a signed-in account the server
+// says already had its trial (GET /api/stripe/trybe-checkout) is shown the
+// charged-today words, never "$0 today" for a checkout that charges $45.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2, ArrowRight } from 'lucide-react'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_CTA, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_CTA, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_NO_TRIAL_CTA, TRYBE_NO_TRIAL_UNDER_BUTTON } from '@/lib/trybe-plan'
 import { TRYBE_FREE_SIGNUP } from '@/lib/trybe-free'
 
 export default function TrybePlanButton({ accent = '#7C3AED', compact = false }: { accent?: string; compact?: boolean }) {
   const [period, setPeriod] = useState<'month' | 'year'>('month')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Whether the monthly plan starts with the free days for this account. A
+  // signed-out visitor signs up new, so the free days apply until told otherwise.
+  const [trial, setTrial] = useState(true)
+  useEffect(() => {
+    let live = true
+    fetch('/api/stripe/trybe-checkout', { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d && typeof d.trial === 'boolean') setTrial(d.trial) })
+      .catch(() => { /* signed out or no answer: the server still decides at checkout */ })
+    return () => { live = false }
+  }, [])
   const start = async () => {
     setBusy(true); setError(null)
     try {
@@ -40,9 +54,9 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
         ))}
       </div>
       <button type="button" onClick={() => void start()} disabled={busy} className={`inline-flex items-center justify-center gap-2 rounded-full font-bold text-white disabled:opacity-60 ${compact ? 'px-4 py-2 text-[13px]' : 'px-6 py-3 text-[15.5px]'}`} style={{ backgroundColor: accent }}>
-        {busy ? <Loader2 size={15} className="animate-spin" /> : null} {period === 'month' ? TRYBE_TRIAL_CTA : `Get ${TRYBE_PLAN_NAME}`} <ArrowRight size={15} />
+        {busy ? <Loader2 size={15} className="animate-spin" /> : null} {period === 'month' ? (trial ? TRYBE_TRIAL_CTA : TRYBE_NO_TRIAL_CTA) : `Get ${TRYBE_PLAN_NAME}`} <ArrowRight size={15} />
       </button>
-      <p className="text-[12.5px]" style={{ opacity: 0.75 }}>{period === 'month' ? `${TRYBE_TRIAL_UNDER_BUTTON} ${TRYBE_TRIAL_ONCE}` : `Charged $${TRYBE_PLAN_PRICE.year} when you join. The yearly plan has no free trial.`}</p>
+      <p className="text-[12.5px]" style={{ opacity: 0.75 }}>{period === 'month' ? (trial ? `${TRYBE_TRIAL_UNDER_BUTTON} ${TRYBE_TRIAL_ONCE}` : TRYBE_NO_TRIAL_UNDER_BUTTON) : `Charged $${TRYBE_PLAN_PRICE.year} when you join. The yearly plan has no free trial.`}</p>
       {error && <p className="text-[12.5px]" role="alert" style={{ color: '#B45309' }}>{error}</p>}
     </div>
   )
