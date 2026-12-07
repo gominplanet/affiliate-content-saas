@@ -11,6 +11,11 @@
 // og:image reader, ...). scripts/test-no-amazon-fetch.ts holds the codebase
 // to it.
 //
+// KEPT ON PURPOSE (Seb confirmed both, 2026-12-07): reading where an amzn.to
+// or a.co short link points (its one redirect, never the page it leads to),
+// and Amazon's search suggestions as a member types (completion.amazon.com,
+// a JSON list of keywords, not a page).
+//
 // NOT pages, so not refused here:
 //   - api.amazon.com / api.amazon.co.uk / api.amazon.co.jp: the Login with
 //     Amazon token endpoint the Creators API authenticates against

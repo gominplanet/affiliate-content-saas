@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { Database, Loader2, RefreshCw } from 'lucide-react'
 import { uploadAgo } from '@/lib/cc-upload-due'
+import { ccPruneWords, type CcPruneReport } from '@/lib/cc-prune'
 
 interface Health {
   countedAt: string
@@ -23,6 +24,9 @@ interface Health {
   lastUploadAt: string | null
   uploadRunning: boolean
   uploadDue: boolean
+  /** Why the figures could not be counted, when they could not. */
+  countError?: string | null
+  prune?: Partial<CcPruneReport> | null
 }
 
 const n = (v: number | null) => (v == null ? 'not counted' : v.toLocaleString())
@@ -67,16 +71,22 @@ export default function CcCatalogHealth() {
             <Stat label="Full in the last upload" value={n(h.full)} />
             <Stat label="No spot count" value={n(h.noCount)} />
           </div>
-          <p className="text-xs text-[var(--text-2)]">
+          {h.countError && (
+            <p className="text-xs text-[#b42318]">MVP could not count the catalogue: {h.countError}</p>
+          )}
+          {!h.countError && <p className="text-xs text-[var(--text-2)]">
             Checked live by members&rsquo; SCOUT: <b>{n(h.liveCheckedDay)}</b> in the last day ({n(h.liveFoundFullDay)} of them full), <b>{n(h.liveCheckedWeek)}</b> in the last week.
             Only campaigns members open get checked live, so most spot counts come from your upload.
-          </p>
+          </p>}
           <p className="text-xs" style={{ color: h.uploadRunning ? '#b45309' : h.uploadDue ? '#b42318' : '#1c7a35' }}>
             {h.uploadRunning
               ? 'An upload is still being merged. The counts above change when it finishes.'
               : h.lastUploadAt
                 ? `Last upload ${uploadAgo(h.lastUploadAt, now)}. ${h.uploadDue ? 'An upload is due: there has been none since the last Monday or Thursday, so the open spot counts are older than that.' : 'Not due yet: the next upload is due on Monday or Thursday.'}`
                 : 'MVP has no record of an upload, so the spot counts may be old. An upload is due.'}
+          </p>
+          <p className="text-xs" style={{ color: h.prune?.outcome === 'failed' ? '#b42318' : 'var(--text-2)' }}>
+            {ccPruneWords(h.prune, (iso) => uploadAgo(iso, now))}
           </p>
         </div>
       )}

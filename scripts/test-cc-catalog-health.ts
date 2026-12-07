@@ -17,7 +17,13 @@ const PAGE = read('app/(dashboard)/cc-campaigns/page.tsx')
 
 check('the route answers admins only', /normalizeTier\(intRow\?\.tier\) !== 'admin'\) return NextResponse\.json\(\{ error: 'Admin only' \}, \{ status: 403 \}\)/.test(ROUTE))
 check('the route exports only its handler and Next settings', (ROUTE.match(/^export /gm) || []).length === 4 && /export async function GET\(/.test(ROUTE))
-check('each figure is counted in the database, with a deadline, and a failed count is null', /count: 'exact', head: true/.test(ROUTE) && /abortSignal\(AbortSignal\.timeout\(20_000\)\)/.test(ROUTE) && /return error \|\| typeof n !== 'number' \? null : n/.test(ROUTE))
+// ONE PASS, NOT SEVEN (Seb, 2026-12-07: every figure read "not counted").
+// Seven exact counts over 1.5 million rows each ran out of time.
+const SQL = read('supabase/migrations/485_cc_catalog_prune.sql')
+check('all seven figures come from one database pass, with a deadline', /admin\.rpc\('cc_catalog_health_counts'\)\.abortSignal\(AbortSignal\.timeout\(25_000\)\)/.test(ROUTE) && !/count: 'exact'/.test(ROUTE))
+check('the pass reads a small index holding only what it counts', /on public\.cc_campaign_catalog \(ends_at\) include \(available_slot, last_live_at\)/.test(SQL) && /where ends_at >= current_date/.test(SQL))
+check('the counting function is server only', /revoke all on function public\.cc_catalog_health_counts\(\) from public, anon, authenticated;/.test(SQL))
+check('a failed count says why, not a row of "not counted"', /countError = .*Run migration 485\./.test(ROUTE) && /Counting took longer than 25 seconds\./.test(ROUTE) && /MVP could not count the catalogue: \{h\.countError\}/.test(BOX))
 check('it counts running, open, full, no count and the live checks', ['running', 'openSpots', 'full', 'noCount', 'liveDay', 'liveWeek', 'liveFullDay'].every((k) => ROUTE.includes(k)))
 check('it says when the last upload was and whether one is due', /CC_LAST_UPLOAD_FLAG/.test(ROUTE) && /ccUploadDue\(lastUploadAt, Date\.now\(\)\)/.test(ROUTE))
 check('the box says "not counted", never 0, for a failed count', /v == null \? 'not counted'/.test(BOX))

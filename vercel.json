@@ -183,6 +183,10 @@
     {
       "path": "/api/cron/storage-retention",
       "schedule": "23 4 * * *"
+    },
+    {
+      "path": "/api/cron/prune-cc-catalog",
+      "schedule": "17 9 * * *"
     }
   ],
   "git": {
