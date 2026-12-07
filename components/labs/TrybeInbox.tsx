@@ -223,7 +223,7 @@ const errWords = (r: { error?: string; status?: number }) =>
 export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpened, onConvos, directory = [], free = false, canSuggest = false }: {
   scoutVersion: string | null; allowed: boolean
   /** A conversation the page asked to open (Sent's "Open chat"). */
-  openRequest?: { id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null
+  openRequest?: { id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string; /** Opened from a brand's invite (Invites' Message). */ invite?: boolean } | null
   /** Told once the requested conversation is open, so it is not opened again
    *  on the next visit to the Inbox tab. */
   onOpened?: () => void
@@ -374,7 +374,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       // Not among the chats read: said, and the note kept for TRYBE.
       handled.current = openRequest.n
       if (openRequest.draft) { try { void navigator.clipboard?.writeText(openRequest.draft) } catch { /* no clipboard */ } }
-      setListNote(`No chat with ${want.name} among your latest chats on TRYBE.${openRequest.draft ? ' The note asking for more time is copied: paste it when you write to them.' : ''}`)
+      setListNote(`No chat with ${want.name} among your latest chats on TRYBE.${openRequest.draft ? ' The note asking for more time is copied: paste it when you write to them.' : ''}${openRequest.invite ? ` Their invite is not a chat yet: once you accept it, the chat with ${want.name} shows here.` : ''}`)
       onOpened?.()
     }
   }, [openRequest, convos]) // eslint-disable-line react-hooks/exhaustive-deps

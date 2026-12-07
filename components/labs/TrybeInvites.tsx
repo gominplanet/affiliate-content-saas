@@ -32,9 +32,16 @@
 // (lib/trybe-invite-accept). It says what happened: accepted (and whether
 // TRYBE's list was read again to see it gone), or why not, with Accept on
 // TRYBE still there. An older SCOUT keeps Accept on TRYBE and says to update.
+//
+// MESSAGE THE BRAND, HERE (Seb, 2026-12-07: "a way for us to either message
+// the brand back from their invite here or reject"): Message opens MVP's
+// Inbox at that brand's chat on TRYBE, where the reply is written (or
+// suggested) and sent through TRYBE's own chat, as every reply in Inbox is.
+// When TRYBE has no chat with the brand yet, Inbox says so. Declining stays
+// on TRYBE until TRYBE's own Decline request has been seen.
 
 import { useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw, Check } from 'lucide-react'
+import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw, Check, MessageCircle } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import type { BrandFlags } from '@/lib/trybe-invites'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
@@ -63,7 +70,7 @@ export function newInvites(ids: string[], seen: string[] | null): Set<string> {
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false }: {
+export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onMessage, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false }: {
   /** The latest read of TRYBE's brand list, or null before the first. */
   read: InvitesRead | null
   /** Why the latest read failed, or null. */
@@ -76,6 +83,8 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   onOpen: (brandId: string, name: string) => void
   /** Write brand scripts for it. */
   onScripts: (brandId: string, name: string) => void
+  /** Open MVP's Inbox at this brand's chat; absent where Inbox is not open to the member. */
+  onMessage?: (brandId: string, name: string) => void
   /** Read TRYBE's list again. */
   onReadAgain: () => void
   /** What each brand said (lib/trybe-invite-detail), or null before the read. */
@@ -158,7 +167,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
         <Mail size={17} style={{ color: GREEN }} /> {n === 1 ? '1 brand invited you on TRYBE' : `${n} brands invited you on TRYBE`}
       </h2>
       <p className="text-[12.5px] mt-1" style={soft}>{accept
-        ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does. To decline, open it on TRYBE.</>
+        ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does.{onMessage && ' Message opens your chat with the brand in Inbox.'} To decline, open it on TRYBE.</>
         : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.1 to accept right here.'}</>}</p>
       <ul className="mt-3 grid gap-2">
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
@@ -175,6 +184,12 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
               <button type="button" onClick={() => onScripts(f.brandId, name)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <PenLine size={13} /> Write scripts
               </button>
+              {onMessage && (
+                <button type="button" data-tour="inv-message" onClick={() => onMessage(f.brandId, name)} title={`Opens your chat with ${name} in Inbox, where you write or get a suggested reply and send it on TRYBE.`}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  <MessageCircle size={13} /> Message
+                </button>
+              )}
               {accept && (
                 <button type="button" data-tour="inv-accept" onClick={() => void doAccept(f.brandId, name)} disabled={!!acc[f.brandId]?.busy}
                   className="inline-flex items-center gap-1 text-[13px] font-bold rounded-lg px-3 py-1.5 text-white disabled:opacity-60" style={{ background: GREEN }}>

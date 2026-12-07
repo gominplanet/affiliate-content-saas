@@ -737,7 +737,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [liveDue, setLiveDue] = useState<number | null>(null)
   const dueSoon = liveDue ?? savedAlerts.due
   const [inboxError, setInboxError] = useState<string | null>(null)
-  const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string } | null>(null)
+  const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string; invite?: boolean } | null>(null)
   // A sample due, opened in the Video Builder with its brand and product (This week).
   const [studioStart, setStudioStart] = useState<{ brandId: string; brand: string; product: string; n: number; step?: 'make'; takePhone?: boolean } | null>(null)
   // CURRENT EDITS' NUMBER (lib/current-edits): sets the phone sent that wait
@@ -2999,6 +2999,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           ? <TrybeInvites read={boxInvites ? { at: boxInvites.at, complete: true, pages: 1, invites: boxInvites.invites } : null} failed={boxFailed} reading={boxBusy ? 'one moment' : null} scout={scoutOpens}
               details={boxInvites?.details ?? null}
               onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadBoxInvites(true)}
+              onMessage={canInbox ? (id, nm) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id, name: nm }, invite: true })); setTab('inbox') } : undefined}
               accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept} />
           : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
         : <div className={card} style={cardStyle}>

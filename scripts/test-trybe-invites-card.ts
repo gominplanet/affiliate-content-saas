@@ -64,5 +64,16 @@ check('the count is this page’s own read of TRYBE’s box when it has one, els
 const N = read('components/labs/TrybeNav.tsx')
 check('Invites sits under Home after Today, in both layouts, with the red number', /\{ label: 'Today', icon: LayoutDashboard, tabs: \['home'\] \},[\s\S]{0,400}\{ label: 'Invites', icon: Mail, tabs: \['invites'\], count: 'invites' \}/.test(N) && /\{ label: 'Home', icon: LayoutDashboard, tabs: \['home'\] \}, \{ label: 'Invites', icon: Mail, tabs: \['invites'\], count: 'invites' \}/.test(N) && /it\.count === 'invites' \? <UnreadDot n=\{n\} what="invites" \/>/.test(N) && /it\.count === 'invites'\) && invites > 0 && <UnreadDot n=\{invites\} what="invites" \/>/.test(N))
 
+// ── Message the brand, from its invite (Seb, 2026-12-07) ──
+const withMsg = html({ read: { at, complete: true, pages: 1, invites: [roon] }, onMessage: noop, accept: async () => ({ ok: true, inviteId: 'x', checked: 'gone' as const }) })
+const noMsg = html({ read: { at, complete: true, pages: 1, invites: [roon] }, accept: async () => ({ ok: true, inviteId: 'x', checked: 'gone' as const }) })
+check('Message shows on each invite where Inbox is open, and says where it leads', /Message/.test(text(withMsg)) && /Opens your chat with Roon in Inbox/.test(withMsg) && /Message opens your chat with the brand in Inbox\./.test(text(withMsg)))
+check('no Message where Inbox is not open to the member', !/inv-message/.test(noMsg) && !/Message opens your chat/.test(text(noMsg)))
+check('Message opens Inbox at that brand, marked as from an invite, only where Inbox is open', /onMessage=\{canInbox \? \(id, nm\) => \{ setOpenChat\(\(o\) => \(\{ n: \(o\?\.n \?\? 0\) \+ 1, brand: \{ id, name: nm \}, invite: true \}\)\); setTab\('inbox'\) \} : undefined\}/.test(O))
+const IB = read('components/labs/TrybeInbox.tsx')
+check('no chat with an inviting brand yet: Inbox says so, and that the chat comes once the invite is accepted', /\$\{openRequest\.invite \? ` Their invite is not a chat yet: once you accept it, the chat with \$\{want\.name\} shows here\.` : ''\}/.test(IB))
+check('declining is not sent from MVP: TRYBE’s own Decline has not been seen', !/action: '(decline|reject)'/.test(read('lib/trybe-invite-accept.ts') + C + O) && /To decline, open it on TRYBE\./.test(text(withMsg)))
+check('no dashes in the Message words', !DASH.test(text(withMsg)))
+
 if (failures.length) { console.error(`trybe invites card: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('trybe invites card: the brands that invited you lead TRYBE’s home, each state says what happened, accepting stays on TRYBE')
