@@ -334,7 +334,7 @@ const base = { asin: ASIN, amazonTag: 'gomin-20' }
     !/async function cloakShopUrl\([\s\S]{0,1500}?passportLinkForUser\(/.test(CLOAK),
     'passportLinkForUser geo-routes an ASIN to the reader\u2019s local Amazon')
   check('and returns the shop link even when the mint fails',
-    /code \? passportLinkUrl\(code\) : dest/.test(CLOAK),
+    /minted\.code \? passportLinkUrl\(minted\.code\) : dest/.test(CLOAK),
     'the destination the creator chose matters more than counting the click')
   check('the per-product path shares that body',
     /cloakShopUrl\(supabase, userId, cfg, swap\.style, dest/.test(CLOAK),
@@ -365,7 +365,7 @@ const base = { asin: ASIN, amazonTag: 'gomin-20' }
     'whether their style is Geniuslink says nothing about whether Passport is available')
 
   check('the swap note comes from the shared helper, not the call site',
-    /note: styleSwapNote\(swap\.changedFrom, swap\.style\)/.test(CLOAK),
+    /note: \[styleSwapNote\(swap\.changedFrom, swap\.style\), \.\.\.notes\]/.test(CLOAK),
     'a hand-written note said "clicks are still counted" on a swap to a PLAIN link, which is untrue')
   const FL2 = readFileSync('app/api/blog/from-link/route.ts', 'utf8')
   check('and the blog route passes it through rather than writing its own',

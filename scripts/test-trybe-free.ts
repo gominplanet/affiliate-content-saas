@@ -69,7 +69,7 @@ check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsL
   check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE MVP Free"/.test(C))
   check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
-check('Make videos says the scripts left, and a batch is Pro', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
+check('Make videos says the scripts left, and a batch is Pro', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && /\{!free && <TrybeBatchScripts \/>\}/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))
 check('the page asks for your own message on Free, so View as Free shows the real thing', /\.\.\.\(free \? \{ template: true \} : \{\}\)/.test(O))
 check('the page and the menu show it', /if \(access === 'free'\) return <TrybeOutreach free/.test(read('app/(dashboard)/trybe/page.tsx')) && /trybeAcc === 'free' \? 'Free'/.test(read('components/layout/DashboardShellV2.tsx')))

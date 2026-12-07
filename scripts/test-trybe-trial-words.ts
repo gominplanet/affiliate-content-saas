@@ -42,11 +42,11 @@ check('in the free days the month is said as from day 4, and what is left is sai
 check('the card still says what the free days hold, and when they end', /\{TRYBE_TRIAL_HOLDS\}/.test(card) && /Your free days end /.test(card))
 
 // ── Make videos' brand scripts card ──
-check('Make videos is told when the sets are the trial’s', /plan: TRYBE_PLAN_NAME, trial: !!paidInfo\.trial \}/.test(O))
+check('Make videos is told when the sets are the trial’s', /plan: TRYBE_PLAN_NAME, trial: !!paidInfo\.trial, resetsOn: paidInfo\.resetsOn \?\? null \}/.test(O))
 const C = read('components/labs/TrybeCreate.tsx')
 check('in the free days Make videos says the trial’s sets, never "a month" or "on the 1st"',
   /free\.trial \? trialScriptsTitle\(free\.monthly, VIDEO_IDEAS, free\.plan\) : freeScriptsTitle/.test(C) && /free\.trial \? trialScriptsLine\(free\.left, free\.monthly, VIDEO_IDEAS, free\.plan\) : freeScriptsLine/.test(C)
-  && /paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial\)/.test(C))
+  && /paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\)/.test(C))
 const title = trialScriptsTitle(2, 10, 'TRYBE MVP Plus')
 check('the trial title', title === 'Your 3 free days of TRYBE MVP Plus include 2 sets of brand scripts (20 scripts)', title)
 const lines = [trialScriptsLine(1, 2, 10), trialScriptsLine(0, 2, 10), trialScriptsLine(null, 2, 10)]

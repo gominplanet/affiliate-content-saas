@@ -382,17 +382,18 @@ export async function resolveLevantaLink(
   config: LinkStyleConfig | undefined,
   asin: string | null | undefined,
   opts?: { channel?: string | null; source?: string | null; label?: string | null; destination?: string | null },
-): Promise<{ url: string; commission: number | null; ccCommission: number | null } | null> {
+): Promise<{ url: string; commission: number | null; ccCommission: number | null; note?: string | null } | null> {
   try {
     const cfg = config ?? (await getLinkStyle(supabase, userId))
     if (!cfg.preferLevanta) return null
     const pick = await levantaLinkFor({ userId, asin, prefer: true, destination: opts?.destination ?? null })
     if (!pick) return null
-    const url = await cloakLevantaUrl(supabase, userId, cfg, pick.url, opts)
+    const notes: string[] = []
+    const url = await cloakLevantaUrl(supabase, userId, cfg, pick.url, opts, notes)
     // Where it goes, for every caption and button that names the store.
     rememberLinkDestination(pick.url, 'amazon')
     rememberLinkDestination(url, 'amazon')
-    return { url, commission: pick.commission, ccCommission: pick.ccCommission }
+    return { url, commission: pick.commission, ccCommission: pick.ccCommission, note: notes[0] ?? null }
   } catch {
     return null
   }
@@ -406,16 +407,18 @@ async function cloakLevantaUrl(
   cfg: LinkStyleConfig,
   dest: string,
   opts?: { channel?: string | null; source?: string | null; label?: string | null },
+  notes?: string[],
 ): Promise<string> {
   try {
     switch (cfg.style) {
       case 'passport': {
         const site = await getDefaultSite(supabase, userId)
         const siteId = site && site.id !== 'legacy' ? (site.id as string) : null
-        const code = await getOrCreatePassportLink(supabase, userId, siteId, {
+        const minted = await getOrCreatePassportLinkDetailed(supabase, userId, siteId, {
           destinationUrl: dest, label: opts?.label ?? null, source: opts?.source ?? opts?.channel ?? null,
         })
-        return code ? passportLinkUrl(code) : dest
+        if (!minted.code) notes?.push(passportShopFallbackNote(minted.reason, 'Levanta'))
+        return minted.code ? passportLinkUrl(minted.code) : dest
       }
       case 'geniuslink': {
         const w = await channelWrapLinkDetailed({
@@ -432,6 +435,15 @@ async function cloakLevantaUrl(
   } catch {
     return dest
   }
+}
+
+/** Why a shop or Levanta link went out as its own address instead of a Passport
+ *  link, in the words a creator reads. */
+export function passportShopFallbackNote(reason: string, what: 'shop' | 'Levanta'): string {
+  const link = what === 'shop' ? 'the shop link' : 'the Levanta link'
+  if (reason === 'unsafe-destination') return `Passport refused this address because it is not a public web page, so ${link} went out as it is and its clicks are not counted.`
+  if (reason === 'rate-limited') return `Passport is making too many links right now, so ${link} went out as it is and its clicks are not counted.`
+  return `Passport could not make a link this time, so ${link} went out as it is and its clicks are not counted.`
 }
 
 /** Unchanged contract for callers that only want the URL. */
@@ -509,11 +521,12 @@ export async function resolveProductShopLink(
   // link from their account showcase, which is exactly the drift that putting
   // the minting body in one place was supposed to prevent.
   const swap = styleForShowcase(cfg.style, cfg.style === 'passport')
-  const url = await cloakShopUrl(supabase, userId, cfg, swap.style, dest, opts)
+  const notes: string[] = []
+  const url = await cloakShopUrl(supabase, userId, cfg, swap.style, dest, opts, notes)
   // The note comes from the shared helper rather than being written at the call
   // site, so "Geniuslink was swapped for a plain link, clicks are NOT counted"
   // cannot be reported as "swapped for Passport, clicks are still counted".
-  return { url: url ?? dest, changedFrom: swap.changedFrom, note: styleSwapNote(swap.changedFrom, swap.style) }
+  return { url: url ?? dest, changedFrom: swap.changedFrom, note: [styleSwapNote(swap.changedFrom, swap.style), ...notes].filter(Boolean).join(' ') || null }
 }
 
 /** Shared body, so the account-level and per-product paths cannot drift. */
@@ -524,17 +537,20 @@ async function cloakShopUrl(
   style: LinkStyle,
   dest: string,
   opts?: { label?: string | null; source?: string | null },
+  notes?: string[],
 ): Promise<string | null> {
   try {
     if (style === 'passport') {
       const site = await getDefaultSite(supabase, userId)
       const siteId = site && site.id !== 'legacy' ? (site.id as string) : null
-      const code = await getOrCreatePassportLink(supabase, userId, siteId, {
+      const minted = await getOrCreatePassportLinkDetailed(supabase, userId, siteId, {
         destinationUrl: dest, label: opts?.label ?? null, source: opts?.source ?? 'blog',
       })
       // A failed mint still returns the shop link: the destination the creator
-      // chose is what matters, the click counting is the nice-to-have.
-      return code ? passportLinkUrl(code) : dest
+      // chose is what matters, the click counting is the nice-to-have. But it
+      // is said (full check, 2026-12-07), never a silent plain link.
+      if (!minted.code) notes?.push(passportShopFallbackNote(minted.reason, 'shop'))
+      return minted.code ? passportLinkUrl(minted.code) : dest
     }
     if (style === 'bitly' && cfg.bitlyToken) {
       return (await shortenBitly(cfg.bitlyToken, dest)) || dest

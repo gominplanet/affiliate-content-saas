@@ -43,7 +43,7 @@ check('only this creator’s own files are ever used or deleted', ownPath('https
   && ownPath('https://x.supabase.co/storage/v1/object/public/instagram-videos/u2/source-edit-a.mp4', 'u1') === null
   && ownPath('https://x.supabase.co/storage/v1/object/public/instagram-videos/u1/../u2/x.mp4', 'u1') === null)
 check('the video server keeps the takes in a folder of the job’s own, removed whatever happens', /fs\.mkdtempSync\(path\.join\(os\.tmpdir\(\), 'edit-'\)\)/.test(S) && /finally \{\s*\n\s*try \{ fs\.rmSync\(dir, \{ recursive: true, force: true \}\)/.test(S))
-check('finished videos are named for the 30 day clean-up', /edit-\$\{stamp\}-\$\{f\}\.mp4/.test(S) && /edit-\\d\+-\(wide\|vertical\)/.test(read('lib/burn-retention.ts')))
+check('finished videos are named for the 30 day clean-up', /edit-\$\{stamp\}-\$\{f\}\.mp4/.test(S) && /edit-\\d\+-\(wide\|vertical\|vertical-clean\)/.test(read('lib/burn-retention.ts')))
 
 // ── A review and a TRYBE ad are different videos from the start ─────────────
 const E = read('lib/review-edit.ts')

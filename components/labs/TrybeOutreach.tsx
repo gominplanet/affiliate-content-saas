@@ -626,7 +626,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
   // the server. Its Video Builder opens, suggested replies open, and its own
   // numbers show; everything else is as on TRYBE MVP Free.
-  const [paidInfo, setPaidInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number; trial?: { days: number; endsAt: string | null } | null } | null>(null)
+  const [paidInfo, setPaidInfo] = useState<{ /** When the month's allowances come back, as words (lib/trybe-plan plusCountWindow). */ resetsOn?: string | null; scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number; trial?: { days: number; endsAt: string | null } | null } | null>(null)
   const paid = free && !!paidInfo
   /** A tab that is Pro on this plan. */
   const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits' || t === 'edited'))), [preview, free, paid])
@@ -3041,7 +3041,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <p className="text-[13px] mt-1" style={soft}>MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome. Sign in to TRYBE on Today, then come back here to see each brand and accept it.</p>
           </div>)}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
-        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
+        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial, resetsOn: paidInfo.resetsOn ?? null } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
       {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} start={studioStart} />}
       {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}

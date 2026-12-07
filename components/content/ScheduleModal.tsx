@@ -376,9 +376,14 @@ export default function ScheduleModal({
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload),
+          // The server waits up to about 560s for the post to be written; this
+          // deadline sits past that, so the server's own answer always arrives.
+          signal: AbortSignal.timeout(620_000),
         })
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean
+          /** The post is still being written: not a failure, and not to be scheduled twice. */
+          pending?: boolean
           error?: string
           parentScheduleId?: string | null
           childScheduleIds?: string[]
@@ -387,6 +392,12 @@ export default function ScheduleModal({
           skippedPlatforms?: string[]
           /** Own photos placed by the server: how many, or why not. */
           photos?: { placed: number; hosted: number; status: string } | { error: string } | null
+        }
+        // Still finishing (202): the post is being written and will be scheduled.
+        // Said in amber, not as a failure, so nobody schedules the video twice.
+        if (json.pending) {
+          toast.warning(json.error || 'Still finishing: MVP is writing this post and will schedule it. Do not schedule it again.', { id: toastId, duration: 15_000 })
+          return
         }
         if (!res.ok || !json.ok) {
           toast.error(json.error || `Schedule failed (${res.status})`, { id: toastId, duration: 8_000 })

@@ -20,10 +20,16 @@ export const BURN_BUCKET = 'instagram-videos'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** A video the overlay burner saved, or a review editor video
- *  (<user>/edit-<time>-wide|vertical.mp4, lib/review-edit-server): the same
- *  30 days, the same "unless still scheduled". */
+ *  (<user>/edit-<time>-wide|vertical.mp4, lib/review-edit-server), its copy
+ *  without captions (edit-<time>-vertical-clean.mp4) and its check sheet
+ *  (edit-<time>[-<id>]-qa.jpg, ingest-service): the same 30 days, the same
+ *  "unless still scheduled". The copy without captions and the sheet were
+ *  never removed before (full check, 2026-12-07). */
 export function isBurnedVideo(name: string | null | undefined): boolean {
-  return /^burned-\d+\.mp4$/.test(String(name || '')) || /^edit-\d+-(wide|vertical)\.mp4$/.test(String(name || ''))
+  const n = String(name || '')
+  return /^burned-\d+\.mp4$/.test(n)
+    || /^edit-\d+-(wide|vertical|vertical-clean)\.mp4$/.test(n)
+    || /^edit-\d+(-[0-9a-f]{8})?-qa\.jpg$/.test(n)
 }
 
 /** Every storage path in the bucket these rows point at, read from the whole

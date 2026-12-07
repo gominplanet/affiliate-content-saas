@@ -31,6 +31,8 @@ export default function PassportGroups({
 }) {
   const [groups, setGroups] = useState<Group[]>([])
   const [ungrouped, setUngrouped] = useState(0)
+  // Some link counts could not be read: the totals are then a floor, and say so.
+  const [countsIncomplete, setCountsIncomplete] = useState(false)
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
@@ -46,7 +48,7 @@ export default function PassportGroups({
     try {
       const res = await fetch('/api/passport/groups')
       const d = await res.json()
-      if (d?.ok) { setGroups(d.groups || []); setUngrouped(d.ungrouped || 0) }
+      if (d?.ok) { setGroups(d.groups || []); setUngrouped(d.ungrouped || 0); setCountsIncomplete(!!d.countsIncomplete) }
     } catch { /* keep prior */ } finally { setLoading(false) }
   }, [])
   useEffect(() => { void load() }, [load, reloadKey])
@@ -133,8 +135,11 @@ export default function PassportGroups({
           <tbody>
             {/* All groups */}
             <tr onClick={() => onSelect('')} className="cursor-pointer border-t" style={{ borderColor: 'var(--border)', ...rowStyle('') }}>
-              <td className="px-4 py-2 text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>All groups</td>
-              <Num>{totalLinks.toLocaleString()}</Num>
+              <td className="px-4 py-2 text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>
+                All groups
+                {countsIncomplete && <span className="block text-[10.5px] font-normal" style={{ color: '#b45309' }}>Some link counts could not be read just now, so these are at least the numbers shown.</span>}
+              </td>
+              <Num>{countsIncomplete ? `${totalLinks.toLocaleString()}+` : totalLinks.toLocaleString()}</Num>
               <Num>{totalClicks.toLocaleString()}</Num>
               <td className="px-3 py-2"></td>
               <td className="px-3 py-2"></td>

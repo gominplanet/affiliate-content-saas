@@ -99,7 +99,8 @@ check('in words, with the name and what was seen', /\u201cRest\u201d/.test(metaT
   // Seb, 2026-10-22: "if my Trybe account is not open or scout is not running.. this should be automatic" (his run: 401 on the list).
   check('the daily refresh makes TRYBE ready first: allowed, a tab opened by itself, the sign-in waited for', /const ready = await trybeReady\(/.test(UI2) && /async function trybeReady\(/.test(UI2) && /requestTrybeTabOpen\(false\)/.test(UI2.slice(UI2.indexOf('async function trybeReady('))) && /The refresh carries on by itself once you are/.test(UI2) && /Date\.now\(\) \+ 15 \* 60_000/.test(UI2))
   check('the Top 100 goes before the list, and a list refused for the sign-in is asked again after renewing it', UI2.indexOf("step('top100', 'running'") < UI2.indexOf("step('list', 'running', 'SCOUT is collecting") && /refused the brand list with your sign-in/.test(UI2) && /await renewTrybeSignIn\(\)/.test(UI2) && /requestTrybeApi\('GET', '\/backend\/api\/creator\/v2\/top-creatives'\)/.test(UI2.slice(UI2.indexOf('async function renewTrybeSignIn('))))
-  check('not ready says why and starts nothing else', /stopRest\(\['top100', 'list', 'meta'\], 'Not started: TRYBE was not ready\.'\)/.test(UI2))
+  // Updated 2026-12-07: the daily run now skips each TRYBE step on its own line and says why.
+  check('not ready says why on each TRYBE step and reads nothing from TRYBE', /step\('top100', 'skipped', 'Not read: TRYBE was not ready\.'\)/.test(UI2) && /step\('list', 'skipped', 'Not collected: TRYBE was not ready\.'\)/.test(UI2))
   check('migration 453 is there and safe to run twice', existsSync('supabase/migrations/453_trybe_meta_own.sql') && (read('supabase/migrations/453_trybe_meta_own.sql').match(/add column if not exists/g) || []).length === 2)
 }
 
@@ -107,7 +108,7 @@ check('in words, with the name and what was seen', /\u201cRest\u201d/.test(metaT
 const ROUTE = read('app/api/labs/trybe/route.ts')
 check('the list can be ranked by ads per creator, an uncounted brand after', (BROWSE_SORTS as readonly string[]).includes('adsPerCreator') && /sort === 'adsPerCreator' \? adsOrder\(a, b\)/.test(ROUTE) && /if \(!metaFresh\(x\.r\)\) return \[0, 0\]/.test(ROUTE) && /return ratio != null \? \[3, ratio\] : \[2, x\.r\.meta_ads as number\]/.test(ROUTE))
 check('the server says how much of the list was read, over every brand matched', /readCounts = \{[\s\S]{0,700}?total: shown\.length,\s*meta: shown\.filter\(x => metaFresh\(x\.r\)\)\.length/.test(ROUTE) && /const metaTodo = sort === 'adsPerCreator'/.test(ROUTE) && /rating: \(ratingOf\(x\.r\)\?\.reviews \?\? 0\) >= STAR_MIN_REVIEWS \? ratingOf\(x\.r\)\?\.stars \?\? null : null \}, filters\)/.test(ROUTE))
-check('the popularity columns never break the list before migration 452', /for \(const cols of \[BASE_COLS \+ PICK_COLS \+ POP_COLS \+ OWN_COLS, BASE_COLS \+ PICK_COLS \+ POP_COLS, BASE_COLS \+ PICK_COLS\]\)/.test(ROUTE))
+check('the popularity columns never break the list before migration 452', /for \(const cols of \[BASE_COLS \+ PICK_COLS \+ POP_COLS \+ OWN_COLS[^\]]*, BASE_COLS \+ PICK_COLS \+ POP_COLS, BASE_COLS \+ PICK_COLS\]\)/.test(ROUTE))
 const CRON = read('app/api/cron/trybe-directory/route.ts') + read('lib/trybe-directory-refresh.ts')
 check('read in the background: Tranco one question a second, Google, highest TRYBE score first', /const TRANCO_GAP_MS = 1_100/.test(CRON) && /await fetchWebRank\(domain\)/.test(CRON) && /await suggest\('google', seed, sb\)/.test(CRON) && /not\('raw->>reviewRating', 'is', null\)\.limit\(POP_PER_RUN\)/.test(CRON))
 check('a source that did not answer leaves the brand not read, and stops after two misses', /if \(!rank\) \{ run\.web\.missed\+\+; missedInRow\+\+/.test(CRON) && /missedInRow >= 2/.test(CRON) && /if \(!s\.answered\) \{ run\.google\.missed\+\+/.test(CRON))
@@ -128,7 +129,8 @@ check('no rating anywhere takes the rating filter off and says why, never "no br
 // answer field by field, and Your mix, the spend note, the crowd window and
 // the read counts were read but never copied, so they never showed.
 {
-  const block = UI.slice(UI.indexOf('setLive({ brands: d.brands'), UI.indexOf('// The saved priorities, until the creator changes them'))
+  // The answer is copied in liveOf() since the page was split up (2026-12-07).
+  const block = UI.slice(UI.indexOf('function liveOf('), UI.indexOf('/** MY TOP 100'))
   const readKeys = Array.from(new Set(Array.from(UI.matchAll(/\blive\??\.(\w+)/g)).map((m) => m[1]))).filter((k) => !['brands', 'matched', 'capped'].includes(k))
   const missing = readKeys.filter((k) => !new RegExp(`\\b${k}: d\\.${k}\\b`).test(block))
   check('every answer field Find brands reads is copied into the page', block.length > 100 && missing.length === 0, missing)
@@ -136,7 +138,7 @@ check('no rating anywhere takes the rating filter off and says why, never "no br
 check('no creator counts from TRYBE is said on Fewest creators, the creator limit, the quick list and Best bets', /creatorsKnown,/.test(ROUTE) && /Fewest creators \(no counts yet\)/.test(UI) && /cannot narrow the list/.test(UI) && /noCreators=\{live\?\.creatorsKnown === false\}/.test(UI) && /this part is not read for any brand yet/.test(UI) && /\{!noCreators && numberBox\('maxCreators'/.test(read('components/labs/TrybeFinderControls.tsx')))
 check('migration 452 is there and safe to run twice', existsSync('supabase/migrations/452_trybe_brand_popularity.sql') && (() => { const m = read('supabase/migrations/452_trybe_brand_popularity.sql'); return (m.match(/add column if not exists/g) || []).length === 8 && !/drop |alter column/i.test(m) })())
 // The words themselves: quoted strings and JSX text, never the code around them.
-const words = (src: string) => (src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*')).join('\n').match(/'[^'\n]*'|`[^`\n]*`|>[^<>{}\n]+</g) || []).join(' ')
+const words = (src: string) => (src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*')).join('\n').match(/'[^'\n]*'|`[^`\n]*`|>[^<>{}\n]+</g) || []).join(' ').replace(/\$\{[^}]*\}/g, ' ')
 check('no dashes in what the creator reads', !/[–—]| - /.test(words(read('lib/brand-popularity.ts'))) && !/[–—]| - /.test(words(STARS)))
 
 // Seb, 2026-10-22: "this list of brands we work with should be in alphabetical order".
