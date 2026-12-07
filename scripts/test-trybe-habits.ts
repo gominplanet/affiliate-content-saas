@@ -16,11 +16,17 @@ const fails: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) fails.push(`${name}${detail !== undefined ? ` ${JSON.stringify(detail)}` : ''}`) }
 
 const PAGE = read('app/trybe-free/page.tsx')
-const block = PAGE.slice(PAGE.indexOf('const HABITS'), PAGE.indexOf('const PRO_ADDS'))
+const HOME = read('app/page.tsx')
+const COMP = read('components/trybe/TrybeHabits.tsx')
+const block = COMP.slice(COMP.indexOf('const HABITS'), COMP.indexOf('export interface HabitsPalette'))
 const cards = Array.from(block.matchAll(/plan: '(free|plus|pro)', t: '([^']+)'/g)).map((m) => ({ plan: m[1], t: m[2] }))
 const planOf = (t: string) => cards.find((c) => c.t === t)?.plan
 
-check('the section is on the page, between the Video Builder and the plans', /<section id="habits"/.test(PAGE) && PAGE.indexOf('id="habits"') > PAGE.indexOf('id="video-builder"') && PAGE.indexOf('id="habits"') < PAGE.indexOf('id="plans"'))
+check('one component holds the section', /<section id="habits"/.test(COMP))
+check('the TRYBE page shows it between the Video Builder and the plans', /<TrybeHabits showPlus=\{showPlan\}/.test(PAGE) && PAGE.indexOf('<TrybeHabits') > PAGE.indexOf('id="video-builder"') && PAGE.indexOf('<TrybeHabits') < PAGE.indexOf('id="plans"'))
+// Seb, 2026-12-07: "Add the same section to the main sales page".
+check('the main sales page shows the same component under the TRYBE band, in the site\u2019s theme colours', /\{TRYBE_FREE_LIVE && \(\s*<TrybeHabits showPlus=\{TRYBE_PLAN_LIVE\}/.test(HOME) && HOME.indexOf('<TrybeHabits') > HOME.indexOf('<TrybeFreeBand />') && /text: 'var\(--text\)'/.test(HOME))
+check('neither page keeps its own copy of the cards', !/const HABITS/.test(PAGE) && !/const HABITS/.test(HOME))
 check('eight habits, each with a plan', cards.length === 8, cards)
 
 // Free cards: the tab or action is open on TRYBE MVP Free.
@@ -31,7 +37,7 @@ check('My brands is free', planOf('Know your core brands') === 'free' && FREE_TA
 check('Deadlines is free', planOf('Keep up with samples') === 'free' && FREE_TABS.includes('deadlines'))
 // Plus cards: the Video Builder opens on TRYBE MVP Plus, not on Free.
 check('the Video Builder cards say Plus, and Plus has it while Free does not', planOf('Post every day, never from scratch') === 'plus' && planOf('Follow each brand’s rules') === 'plus' && videoBuilderOpen('free', 'month') && !videoBuilderOpen('free', null))
-check('Plus cards hide when Plus is not on sale', /HABITS\.filter\(h => showPlan \|\| h\.plan !== 'plus'\)/.test(PAGE))
+check('Plus cards hide when Plus is not on sale', /HABITS\.filter\(h => showPlus \|\| h\.plan !== 'plus'\)/.test(COMP))
 // Pro card: Drop is open to Pro.
 check('Drop is said as Pro, and is open to Pro', planOf('Post one video in more places') === 'pro' && previewOpenToPro('drop'))
 check('Drop names only places it posts to', ['tiktok', 'instagram', 'shorts', 'facebook', 'pinterest', 'amazon'].every((p) => new RegExp(`\\b${p}: \\{ label`).test(read('lib/drop-plan.ts'))) && /trybe: \{ label: 'TRYBE brand'/.test(read('lib/drop-plan.ts')))
@@ -42,7 +48,7 @@ check('nothing admin-only is promised (the sound-off director, the look kit)', !
 const words = block.replace(/\$\{[^}]*\}/g, 'X')
 check('no dashes', !/[–—]| - /.test(words))
 check('no year in the copy', !/\b20\d\d\b/.test(words.replace(/Seb, 2026-12-07/, '')))
-check('no creator named', !/Timo|Ashley|Built4More|Built For More/i.test(PAGE))
+check('no creator named', ![PAGE, HOME, COMP].some((t) => /\b(Timo|Ashley)\b|Built4More|Built For More/i.test(t)))
 check('the caps are read from the plan files, never typed', /\$\{FREE_DAILY_SENDS\} a day free or \$\{PAID_DAILY_SENDS\}/.test(block) && /up to \$\{PAID_VIDEOS_MONTHLY\} a month/.test(block))
 
 if (fails.length) { console.error('trybe-habits failed:\n - ' + fails.join('\n - ')); process.exit(1) }

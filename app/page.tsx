@@ -27,6 +27,7 @@ import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
 import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
+import TrybeHabits from '@/components/trybe/TrybeHabits'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
@@ -161,6 +162,16 @@ export default function LandingPreview() {
       {/* TRYBE MVP Free (lib/trybe-free; Seb, 2026-11-19): the one free part of MVP,
           said loud and high so the TRYBE crowd sees the free door first. */}
       <TrybeFreeBand />
+      {/* The habits that pay on TRYBE, built into MVP (Seb, 2026-12-07: "Add
+          the same section to the main sales page"). The same component as
+          /trybe-free, in the site's theme colours, under the TRYBE band. */}
+      {TRYBE_FREE_LIVE && (
+        <TrybeHabits showPlus={TRYBE_PLAN_LIVE} sectionClass="px-6 lg:px-8 pt-4 pb-16 sm:pb-20 relative" palette={{
+          text: 'var(--text)', muted: 'var(--text-soft)', soft: 'var(--text-soft)', card: 'var(--surface)', cardShadow: 'var(--card-shadow)',
+          border: 'var(--border)', borderSoft: 'var(--border)', accentText: 'var(--accent-text)', accentSoft: 'var(--accent-soft)',
+          grad: 'linear-gradient(135deg, #2DD4BF 0%, #008080 100%)',
+        }} />
+      )}
       <OldWayNewWay />
       {/* PROOF MOVES ITSELF. With a real wall of quotes, proof belongs high:
           cold traffic off an ad trusts nobody, and other creators are the

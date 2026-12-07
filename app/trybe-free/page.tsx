@@ -25,6 +25,7 @@ import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/t
 import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import TopStrip from '@/components/trybe/TopStrip'
+import TrybeHabits from '@/components/trybe/TrybeHabits'
 import { readTopStrip } from '@/lib/trybe-strip-server'
 import { stripDay } from '@/lib/trybe-strip'
 import NextImage from 'next/image'
@@ -32,7 +33,6 @@ import {
   Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet,
   ArrowRight, Check, Handshake, ShieldCheck, Sparkles,
   FileText, PenLine, Scissors, Layers, Play, ChevronDown,
-  CalendarClock, Share2,
 } from 'lucide-react'
 
 export const revalidate = 600 // the ?preview=mvp view renders per request
@@ -110,41 +110,6 @@ const BUILDER = [
   { icon: <PenLine size={20} />, t: 'Your scripts, written', d: 'Hooks, bodies and calls to action written from that brief, ready to film.' },
   { icon: <Scissors size={20} />, t: 'One take, every part cut', d: 'Record them all in one go. MVP finds each hook, body and call to action and cuts each one out for you.' },
   { icon: <Layers size={20} />, t: 'Every mix, checked and sent', d: 'Every hook with every body and ending, with captions, B-roll that matches what you say, and music. Each one is checked against the brand’s rules, then sent to the brand in one press.' },
-]
-
-/** THE HABITS THAT PAY ON TRYBE, BUILT IN (Seb, 2026-12-07: "make those
- *  lines into sales page add on"). What creators who earn on TRYBE describe
- *  doing every day, each matched to where MVP does it and the plan that has
- *  it. Every claim is a feature members on that plan have today: the plan of
- *  each line was checked against lib/trybe-free FREE_TABS and FREE_ACTIONS,
- *  lib/trybe-plan (the Video Builder) and lib/labs-preview (Drop, open to Pro).
- *  No creator is named. */
-type HabitPlan = 'free' | 'plus' | 'pro'
-const HABITS: { icon: React.ReactNode; t: string; they: string; mvp: string; plan: HabitPlan }[] = [
-  { icon: <Trophy size={20} />, plan: 'free', t: 'Start from what already wins',
-    they: 'Creators who earn on TRYBE study the Top 100 and build on what works, instead of starting from a blank page.',
-    mvp: 'MVP keeps the script of every Top 100 video and shows why the winners work, so your next video starts from a proven hook.' },
-  { icon: <Search size={20} />, plan: 'free', t: 'Pick brands that pay',
-    they: 'The hardest part is finding the brands that approve fast and put money behind your videos.',
-    mvp: 'Every TRYBE brand gets a plain verdict, from Strong pick to Skip it, with what it pays and, where MVP has counted them, the Meta ads it runs.' },
-  { icon: <Send size={20} />, plan: 'free', t: 'Ask, then follow up',
-    they: 'Brands are buried in requests, so the creators who get in reach out to the brand directly.',
-    mvp: `Write your request once in your own words. SCOUT sends it to each brand at a steady pace, up to ${FREE_DAILY_SENDS} a day free or ${PAID_DAILY_SENDS} on ${TRYBE_PLAN_NAME}, and every reply lands in one inbox.` },
-  { icon: <Wallet size={20} />, plan: 'free', t: 'Know your core brands',
-    they: 'A few brands pay them every month, and that is where they put their filming time.',
-    mvp: 'My brands shows what each brand paid you and approved, and which ones to focus on.' },
-  { icon: <Clapperboard size={20} />, plan: 'plus', t: 'Post every day, never from scratch',
-    they: 'The busiest creators post a couple of videos per brand a day by reworking what already sells.',
-    mvp: `The Video Builder writes the hooks, bodies and CTAs and turns one shoot into many finished videos, up to ${PAID_VIDEOS_MONTHLY} a month.` },
-  { icon: <ShieldCheck size={20} />, plan: 'plus', t: 'Follow each brand’s rules',
-    they: 'A line that is fine in a Meta ad can break TikTok Shop’s rules, so they write for TRYBE on its own.',
-    mvp: 'Scripts follow the brand’s TRYBE brief and its latest chat, and every video is checked against the brand’s rules before it goes out.' },
-  { icon: <CalendarClock size={20} />, plan: 'free', t: 'Keep up with samples',
-    they: 'Samples pile up fast, and every one is a video you owe a brand.',
-    mvp: 'Deadlines lists every sample video you owe, soonest first, with what is already late.' },
-  { icon: <Share2 size={20} />, plan: 'pro', t: 'Post one video in more places',
-    they: 'The same video earns again when it also goes out on a Facebook Page and the other platforms.',
-    mvp: 'Drop sends one finished video to TikTok, an Instagram Reel, a YouTube Short, a Reel on your Facebook Page, Pinterest, your Amazon storefront and its TRYBE brand, from one Launch button.' },
 ]
 
 const PRO_ADDS = [
@@ -307,31 +272,8 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      {/* The habits that pay on TRYBE, built into MVP (HABITS). */}
-      <section id="habits" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ background: C.bg, borderTop: `1px solid ${C.borderSoft}` }}>
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto">
-            <span className={EYEBROW} style={{ backgroundColor: C.accentSoft, color: C.accentText }}>What works on TRYBE</span>
-            <h2 className={H2} style={{ ...DISPLAY, color: C.text }}>The habits that pay on TRYBE, <span style={gradText}>built into MVP</span></h2>
-            <p className="mt-4 text-[17px] leading-relaxed" style={{ color: C.muted }}>Creators who earn well on TRYBE do the same few things every day. MVP does the slow part of each one for you.</p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-11">
-            {HABITS.filter(h => showPlan || h.plan !== 'plus').map(h => (
-              <div key={h.t} className="rounded-3xl p-6 flex flex-col gap-3" style={{ background: C.card, boxShadow: C.cardShadow }}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 rounded-2xl grid place-items-center" style={h.plan === 'free' ? { background: C.accentSoft, color: C.accentText } : { background: C.grad, color: '#fff' }}>{h.icon}</div>
-                  <span className="text-[11px] font-bold uppercase tracking-[0.1em] px-2.5 py-1 rounded-full" style={h.plan === 'free' ? { backgroundColor: C.accentSoft, color: C.accentText } : { border: `1px solid ${C.border}`, color: C.soft }}>
-                    {h.plan === 'free' ? 'Free' : h.plan === 'plus' ? TRYBE_PLAN_NAME : 'Pro'}
-                  </span>
-                </div>
-                <h3 className="text-[18px] font-extrabold tracking-tight" style={{ ...DISPLAY, color: C.text }}>{h.t}</h3>
-                <p className="text-[14.5px] leading-relaxed" style={{ color: C.soft }}>{h.they}</p>
-                <p className="text-[14.5px] leading-relaxed mt-auto pt-3" style={{ color: C.text, borderTop: `1px solid ${C.borderSoft}` }}><b style={{ color: C.accentText }}>In MVP: </b>{h.mvp}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* The habits that pay on TRYBE, built into MVP (components/trybe/TrybeHabits, shared with the homepage). */}
+      <TrybeHabits showPlus={showPlan} palette={{ bg: C.bg, text: C.text, muted: C.muted, soft: C.soft, card: C.card, cardShadow: C.cardShadow, border: C.border, borderSoft: C.borderSoft, accentText: C.accentText, accentSoft: C.accentSoft, grad: C.grad }} />
 
       {/* The plans, side by side */}
       <section id="plans" className="px-5 sm:px-8 lg:px-12 py-18 sm:py-24" style={{ backgroundColor: C.band, borderTop: `1px solid ${C.borderSoft}`, borderBottom: `1px solid ${C.borderSoft}` }}>
