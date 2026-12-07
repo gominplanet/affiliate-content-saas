@@ -35,7 +35,7 @@ export const RESOLVED_PREFIX = '[resolved]'
  *  limit is Meta's, so it never counts towards "Facebook is failing". */
 export const LINK_LIMIT_PREFIX = '[link-limit]'
 
-export type DeadReason = 'not_connected' | 'expired' | 'failing'
+export type DeadReason = 'not_connected' | 'expired' | 'failing' | 'limit'
 
 export interface DeadChannel {
   platform: string
@@ -63,6 +63,12 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 export const platformLabel = (p: string): string => PLATFORM_LABEL[p] ?? (p.charAt(0).toUpperCase() + p.slice(1))
 
+/** The platform's own words, trimmed for one line of the alert. */
+function short(err: string): string {
+  const t = (err || '').replace(/\s+/g, ' ').trim()
+  return t.length > 140 ? `${t.slice(0, 137)}...` : (t || 'no reason given')
+}
+
 function classify(platform: string, err: string): { reason: DeadReason; message: string } {
   const e = (err || '').toLowerCase()
   const name = platformLabel(platform)
@@ -70,6 +76,17 @@ function classify(platform: string, err: string): { reason: DeadReason; message:
     return {
       reason: 'not_connected',
       message: `${name} isn't connected, but it's still part of your publishing schedule. Connect it — or remove it from your schedule — so your posts stop failing.`,
+    }
+  }
+  // A LIMIT IS NOT A LOGIN (Seb, 2026-12-07, Alejandro: "I do still see the
+  // reconnect to youtube too every time"). YouTube answers a used-up daily
+  // allowance or upload limit with a 403, which the check below read as an
+  // expired connection. Reconnecting never lifts a limit, so after every
+  // reconnect the next posts failed the same way and the alert came back.
+  if (/quota|dailylimitexceeded|uploadlimitexceeded|ratelimitexceeded|rate ?limit|too many requests|exceeded the number of videos|allowance is used up|\b429\b/.test(e)) {
+    return {
+      reason: 'limit',
+      message: `${name} turned down your last few posts because one of its limits was reached ("${short(err)}"). That is a limit, not your login, so reconnecting will not fix it. Posting picks up again once ${name} resets the limit.`,
     }
   }
   // Meta's Threads account gate (incl. the threads.net → threads.com move): the
@@ -89,7 +106,8 @@ function classify(platform: string, err: string): { reason: DeadReason; message:
   }
   return {
     reason: 'failing',
-    message: `${name} failed on your last few scheduled posts. Reconnecting usually clears it.`,
+    // Says what the platform answered, not a guess that reconnecting helps.
+    message: `${name} failed on your last few scheduled posts. Its last answer: "${short(err)}". If that is about your login, reconnect ${name}.`,
   }
 }
 

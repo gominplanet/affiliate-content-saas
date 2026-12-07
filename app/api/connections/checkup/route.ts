@@ -120,6 +120,7 @@ export async function GET() {
         platform: d.platform,
         label: d.label || platformLabel(d.platform),
         message: d.message,
+        reason: d.reason,
       })),
     }
 

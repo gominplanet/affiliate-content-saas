@@ -29,7 +29,6 @@ import ChannelStats from '@/components/dashboard/ChannelStats'
 import NewsBanner from '@/components/dashboard/NewsBanner'
 import ReconnectBanner from '@/components/dashboard/ReconnectBanner'
 import LinkStyleNudge from '@/components/dashboard/LinkStyleNudge'
-import YouTubeVerifiedNudge from '@/components/dashboard/YouTubeVerifiedNudge'
 import WhatsNewCard from '@/components/dashboard/WhatsNewCard'
 import ReferralBanner from '@/components/dashboard/ReferralBanner'
 import WpUpdateBanner from '@/components/dashboard/WpUpdateBanner'
@@ -210,7 +209,6 @@ export default async function DashboardPage() {
               </div>
               <ReconnectBanner />
               <LinkStyleNudge />
-              <YouTubeVerifiedNudge show={youtubeConnected} />
               {showMetaNudge && <MetaLiveBanner platforms={metaNudgePlatforms} />}
               {canUseDealRadar(tier) && <DealRadarLaunchBanner />}
               <NewsBanner />
@@ -421,10 +419,6 @@ export default async function DashboardPage() {
             picked one, because until then their links are a default nobody
             chose. */}
         <LinkStyleNudge />
-        {/* One-time, positive nudge for users who connected YouTube before we
-            were Google-verified — reconnect once for the verified, durable link.
-            Only shown when YouTube is actually connected. */}
-        <YouTubeVerifiedNudge show={youtubeConnected} />
         <NewsBanner />
         <WpUpdateBanner />
         {int?.wordpress_url ? <AmazonSitesReminder siteUrl={int.wordpress_url as string} /> : null}

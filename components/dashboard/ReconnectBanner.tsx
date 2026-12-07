@@ -22,6 +22,8 @@ interface DeadChannel {
   label: string
   message: string
   href?: string
+  /** 'limit' is a platform limit (quota, upload cap): no Reconnect button. */
+  reason?: string
 }
 
 const STORAGE_KEY = 'mvp_reconnect_seen'
@@ -52,9 +54,14 @@ export default function ReconnectBanner() {
     setDismissed(true)
   }
 
-  const headline = dead.length === 1
-    ? `${dead[0].label} needs reconnecting`
-    : `${dead.length} connections need reconnecting`
+  // A platform that only hit a limit is said as one, never as "needs
+  // reconnecting" (Seb, 2026-12-07: YouTube's quota read as a dead login).
+  const toReconnect = dead.filter(d => d.reason !== 'limit')
+  const headline = toReconnect.length === 0
+    ? (dead.length === 1 ? `${dead[0].label} reached a limit` : `${dead.length} connections reached a limit`)
+    : toReconnect.length === 1
+      ? `${toReconnect[0].label} needs reconnecting`
+      : `${toReconnect.length} connections need reconnecting`
 
   return (
     <div
@@ -83,12 +90,12 @@ export default function ReconnectBanner() {
                 <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed flex-1">
                   <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{d.label}:</span> {d.message}
                 </p>
-                <Link
+                {d.reason !== 'limit' && <Link
                   href={d.href || '/connect-socials'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-white px-3 py-1.5 rounded-lg bg-[#ff3b30] hover:opacity-90 transition-opacity flex-shrink-0 self-start"
                 >
                   Reconnect {d.label} <ArrowRight size={11} />
-                </Link>
+                </Link>}
               </div>
             ))}
           </div>

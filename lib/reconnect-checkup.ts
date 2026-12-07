@@ -62,7 +62,7 @@ export interface CheckupInput {
   /** A recent publish was refused with no success since (lib/wp-connection-health). */
   wordpressNeedsAttention: boolean
   /** Reactive social health: channels failing their scheduled posts. */
-  deadChannels: { platform: string; label: string; message: string }[]
+  deadChannels: { platform: string; label: string; message: string; reason?: string }[]
   /**
    * Proactive health, from integrations.connection_health: a token the nightly
    * refresh found revoked. This is the one that arrives EARLY. The reactive
@@ -209,6 +209,12 @@ export function buildCheckup(input: CheckupInput): CheckupItem[] {
   for (const dead of input.deadChannels) {
     if (dead.platform === 'twitter' && items.some(i => i.key === 'x-media' && i.state === 'action')) continue
     if (items.some(i => i.key === `stale-${dead.platform}`)) continue
+    // A platform limit (YouTube's quota, an upload cap) is not a login:
+    // the connection works and reconnecting changes nothing (Seb, 2026-12-07).
+    if (dead.reason === 'limit') {
+      items.push({ key: `dead-${dead.platform}`, label: dead.label, state: 'ok', detail: dead.message })
+      continue
+    }
     items.push({
       key: `dead-${dead.platform}`,
       label: dead.label,
