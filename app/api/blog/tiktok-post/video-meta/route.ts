@@ -21,7 +21,7 @@ import { generateDirectCaption } from '@/lib/direct-caption'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { normalizeTier, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { resolveFinalUrl } from '@/lib/product-link'
 
 export const maxDuration = 60
@@ -49,7 +49,7 @@ async function resolveProductInput(raw: string): Promise<ResolvedProduct | null>
   // 3) Amazon product fetch
   if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       return {
         title: p.title || '',
         bullets: Array.isArray(p.bullets) ? p.bullets.slice(0, 5) : [],

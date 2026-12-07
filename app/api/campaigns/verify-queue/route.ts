@@ -1,17 +1,17 @@
 /**
  * POST /api/campaigns/verify-queue
  *
- * Probes every campaign currently in the user's queue against Amazon and
- * deletes the ones whose ASIN now returns 404 (delisted). Companion to
- * the auto-prune that fires during carousel-video searches — this one
- * handles items the user queued BEFORE the auto-prune existed, OR items
- * that were live at queue time but got delisted afterward.
+ * Checks every campaign currently in the user's queue and deletes the ones
+ * whose ASIN is no longer a product. Companion to the auto-prune that fires
+ * during carousel-video searches: this one handles items the user queued
+ * BEFORE the auto-prune existed, OR items that were live at queue time but
+ * got delisted afterward.
  *
- * Uses the same probeCarouselVideo helper as the live filter (3-attempt
- * retry chain w/ Google referer + mobile fallback) so a transient bot
- * challenge doesn't wrongly delete a live product. Only the 'not-found'
- * verdict drives deletion; anything ambiguous (bot-challenge,
- * fetch-failed) is left alone for the next verify call.
+ * READ FROM KEEPA, NEVER FROM AMAZON'S PAGE (owner's decision 2026-12-07).
+ * It used to request each product page on amazon.com and read a 404 as
+ * "delisted". carouselVideoVerdict (services/amazon) now asks Keepa: only
+ * Keepa saying the ASIN is not a product ('not-found') drives deletion, and
+ * no answer ('fetch-failed') is left alone for the next verify call.
  *
  * Also de-queues by hitting /api/campaigns/delete internally for each
  * dead one — that path already handles cleaning up the linked
@@ -25,11 +25,10 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createWordPressService } from '@/services/wordpress'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
-import { probeCarouselVideo } from '@/services/amazon'
+import { carouselVideoVerdict } from '@/services/amazon'
 
 export const runtime = 'nodejs'
-// 100 items / 10 parallel = ~10 batches; each batch worst-case 3 attempts
-// × 8s = 24s, plus DB cleanup. 120s gives plenty of headroom.
+// 100 items / 10 parallel = ~10 Keepa batches, plus DB cleanup.
 export const maxDuration = 120
 
 function slugFromUrl(url: string | null): string | null {
@@ -83,9 +82,7 @@ export async function POST() {
         )
       : null
 
-    // Probe in 10-wide chunks. Same chunk size the carousel-filter
-    // search uses, so we're consistent with the existing rate-limit
-    // ceiling against Amazon.
+    // Check in 10-wide chunks, to keep Keepa's token spend paced.
     const CHUNK = 10
     const deletedIds: string[] = []
     const deletedAsins: string[] = []
@@ -93,12 +90,10 @@ export async function POST() {
     const errors: string[] = []
     for (let i = 0; i < rows.length; i += CHUNK) {
       const batch = rows.slice(i, i + CHUNK)
-      const verdicts = await Promise.all(batch.map(r => probeCarouselVideo(r.asin)))
+      const verdicts = await Promise.all(batch.map(r => carouselVideoVerdict(r.asin)))
       // Tag each row with its verdict, then delete the not-found ones.
-      // Other verdicts (has-video / no-video / bot-challenge / fetch-failed)
-      // get left alone — bot-challenge in particular is ambiguous and we
-      // never want to delete a live product because Amazon temporarily
-      // blocked us.
+      // Other verdicts (has-video / no-video / fetch-failed) are left alone:
+      // no answer is never read as "delisted".
       for (let j = 0; j < batch.length; j++) {
         const row = batch[j]
         const verdict = verdicts[j]
@@ -136,7 +131,7 @@ export async function POST() {
           }
           deletedIds.push(row.id)
           deletedAsins.push(row.asin)
-        } else if (verdict === 'bot-challenge' || verdict === 'fetch-failed') {
+        } else if (verdict === 'fetch-failed') {
           ambiguous++
         }
       }
@@ -146,9 +141,9 @@ export async function POST() {
       probed: rows.length,
       deleted: deletedIds.length,
       deletedAsins,
-      // ambiguous count tells the user "we couldn't reach Amazon for N
-      // items, click Verify again later to recheck them". Critical so
-      // users don't think the button silently failed.
+      // ambiguous count tells the user "Keepa had no answer for N items,
+      // click Verify again later to recheck them". Critical so users don't
+      // think the button silently failed.
       ambiguous,
       errors,
     })

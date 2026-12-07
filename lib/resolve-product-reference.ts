@@ -18,8 +18,8 @@
 //
 // Resolution priority (first non-null wins):
 //   1. Uploaded photo (user dropped a product image directly on the video)
-//   2. Amazon ASIN from title — fetchAmazonProduct → vision-pick gallery
-//   3. Geniuslink/Amazon URL in description → resolve → ASIN → fetchAmazonProduct
+//   2. Amazon ASIN from title — fetchProductFacts → vision-pick gallery
+//   3. Geniuslink/Amazon URL in description → resolve → ASIN → fetchProductFacts
 //   4. Non-Amazon product URL in description → gallery scrape → vision-pick
 //   5. Campaign ASIN (EPC / Creator-Connections posts, no source video)
 //   6. null + source: 'none' so the caller knows we have nothing
@@ -29,7 +29,7 @@
 // when debugging the wax-warmer article.
 
 import { isRetailerSiteImage } from '@/lib/image-guard'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { resolveFinalUrl, firstProductUrl } from '@/lib/product-link'
 import { pickProductReferenceImage } from '@/lib/product-image'
 import { fetchProductImageFromPage, fetchProductGalleryFromPage } from '@/services/research'
@@ -150,7 +150,7 @@ async function resolveProductReferenceInner(
   // ── 2 + 3. Amazon-ASIN path (from title OR resolved description URL) ───
   // First try ASIN-in-title, then dig the description for an Amazon /
   // affiliate URL and unwrap it. Either way we end up calling
-  // fetchAmazonProduct, which is the most reliable source of a clean
+  // fetchProductFacts, which is the most reliable source of a clean
   // product image gallery.
   const titleUpper = (input.title ?? '').toUpperCase()
   let asin: string | null = input.asin ?? extractAsin(titleUpper)
@@ -185,8 +185,8 @@ async function resolveProductReferenceInner(
   // If we have an ASIN now (from title or resolved description URL), try Amazon.
   if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
-      console.log(`${tag} step:fetchAmazonProduct ok`, {
+      const p = await fetchProductFacts(asin)
+      console.log(`${tag} step:fetchProductFacts ok`, {
         asin,
         gotTitle: !!p.title,
         galleryCount: p.images?.length ?? 0,
@@ -211,10 +211,10 @@ async function resolveProductReferenceInner(
         }
       }
     } catch (e) {
-      // fetchAmazonProduct now throws on empty/bot-block (2026-06-02 fix)
+      // fetchProductFacts now throws on empty/bot-block (2026-06-02 fix)
       // so we land here cleanly instead of pretending success with junk
       // data. Falls through to the next path.
-      console.warn(`${tag} step:fetchAmazonProduct FAILED`, { asin, error: e instanceof Error ? e.message : String(e) })
+      console.warn(`${tag} step:fetchProductFacts FAILED`, { asin, error: e instanceof Error ? e.message : String(e) })
     }
   }
 
@@ -251,8 +251,8 @@ async function resolveProductReferenceInner(
   // ── 5. Campaign ASIN fallback (EPC / Creator-Connections posts) ────────
   if (input.campaignAsin) {
     try {
-      const p = await fetchAmazonProduct(input.campaignAsin)
-      console.log(`${tag} step:fetchAmazonProduct(campaign) ok`, {
+      const p = await fetchProductFacts(input.campaignAsin)
+      console.log(`${tag} step:fetchProductFacts(campaign) ok`, {
         asin: input.campaignAsin,
         galleryCount: p.images?.length ?? 0,
       })
@@ -267,7 +267,7 @@ async function resolveProductReferenceInner(
         }
       }
     } catch (e) {
-      console.warn(`${tag} step:fetchAmazonProduct(campaign) FAILED`, { asin: input.campaignAsin, error: e instanceof Error ? e.message : String(e) })
+      console.warn(`${tag} step:fetchProductFacts(campaign) FAILED`, { asin: input.campaignAsin, error: e instanceof Error ? e.message : String(e) })
     }
   }
 

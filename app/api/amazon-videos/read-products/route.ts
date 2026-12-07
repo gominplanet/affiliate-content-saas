@@ -1,11 +1,10 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// POST /api/amazon-videos/read-products — read the next slice of the creator's
-// Amazon videos' products from their public pages (lib/amazon-video-products),
-// on MVP's server, for about 40 seconds, and say what happened.
-//
-// Brand recap calls it in a loop while its page is open; the cron
-// (/api/cron/amazon-video-products) does the same with no page open.
+// POST /api/amazon-videos/read-products — how many of the creator's Amazon
+// videos still need their products read (lib/amazon-video-products). MVP's
+// server reads no Amazon page (owner's decision 2026-12-07), so the answer is
+// stoppedFor 'scout-only' while any are unread: the page then has SCOUT read
+// them from the creator's own connection.
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'

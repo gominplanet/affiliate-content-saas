@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, Copy, Check, Clapperboard, ChevronDown, ChevronUp, RotateCcw, Trophy, Play, AlertTriangle, Printer, FileText, Target, Type, ImagePlus, X } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
+import { readTrybePublic, publicWhyWords } from '@/lib/trybe-public'
 import { readBrandChat } from '@/components/labs/brand-chat'
 import { planFollowedWords } from '@/lib/brand-direction'
 import { scriptFor, ideaText, planText, HOOK_STYLE_WORDS, VIDEO_IDEAS, OPENER_VIDEOS, BUILT_ON_VIDEOS, type VideoPlan } from '@/lib/trybe-playbook'
@@ -113,6 +114,9 @@ export interface BrandPage {
   samplesRead?: 'ok' | 'old' | 'failed'
   /** Why the store catalog is missing, when it is. */
   storeWhy?: string | null
+  /** TRYBE's own product list was not read fresh just now, in words: an older
+   *  SCOUT, a read that failed, or a copy kept earlier (lib/trybe-public). */
+  productsNote?: string | null
   /** The website TRYBE lists for the brand, when the page was read. */
   website?: string | null
   keys: string
@@ -144,12 +148,26 @@ export async function loadBrandPage(brandId: string): Promise<BrandPage> {
 async function loadBrandPageInner(brandId: string): Promise<BrandPage> {
   const empty: BrandPage = { brief: null, briefUrl: null, briefWhy: null, state: 'unread', products: [], keys: '' }
   const store = async (website: string | null) => {
-    try { const r = await api({ action: 'brand_products', brandId, ...(website ? { website } : {}) }); return { list: (r.products || []) as PromotedProduct[], why: (r.error as string) || null } }
-    catch (e) { return { list: [] as PromotedProduct[], why: e instanceof Error ? e.message : 'not read' } }
+    // TRYBE'S OWN CATALOG, READ BY SCOUT (owner's decision, 2026-12-07: TRYBE
+    // data reaches MVP only through members' SCOUT): handed to MVP, which
+    // keeps it a day; MVP's server never asks TRYBE (lib/trybe-public).
+    const pr = await readTrybePublic((m, path) => requestTrybeApi(m, path), brandId).catch(() => null)
+    const trybe = pr?.read ? { trybe: pr.read } : { trybeWhy: pr?.why ?? 'failed' }
+    try {
+      const r = await api({ action: 'brand_products', brandId, ...(website ? { website } : {}), ...trybe })
+      const whyTrybe = publicWhyWords(pr) || (pr ? '' : 'SCOUT did not answer.')
+      const note = typeof r.trybeNotRead === 'string'
+        ? r.stale && typeof r.keptAt === 'string'
+          ? `${whyTrybe} These are TRYBE\u2019s products as MVP last read them on ${new Date(r.keptAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.`.trim()
+          : `${whyTrybe} These are from the brand\u2019s own store.`.trim()
+        : null
+      return { list: (r.products || []) as PromotedProduct[], why: (r.error as string) || null, note }
+    }
+    catch (e) { return { list: [] as PromotedProduct[], why: e instanceof Error ? e.message : 'not read', note: publicWhyWords(pr) || null } }
   }
   try {
     const d = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(brandId)}/details`)
-    if (!d.ok) { const st = await store(null); return { ...empty, products: mergeProducts([], st.list), storeWhy: st.why } }
+    if (!d.ok) { const st = await store(null); return { ...empty, products: mergeProducts([], st.list), storeWhy: st.why, productsNote: st.note } }
     const c = readBrandCard(d.json)
     // EVERY BRIEF MVP READS IS KEPT (Seb, 2026-12-02, on the phone: "MVP has
     // read the brief for zip string ... it shouldn't be asking me this"): the
@@ -164,13 +182,13 @@ async function loadBrandPageInner(brandId: string): Promise<BrandPage> {
     const products = mergeProducts(readPromotedProducts(d.json), st.list)
     const keys = keysOf(d.json)
     const website = c.website || null
-    if (c.brief) { keep(null); return { brief: c.brief, briefUrl: c.briefUrl, briefWhy: null, state: 'text', products, storeWhy: st.why, website, keys } }
-    if (!c.briefUrl) return { brief: null, briefUrl: null, briefWhy: null, state: 'none', products, storeWhy: st.why, website, keys }
+    if (c.brief) { keep(null); return { brief: c.brief, briefUrl: c.briefUrl, briefWhy: null, state: 'text', products, storeWhy: st.why, productsNote: st.note, website, keys } }
+    if (!c.briefUrl) return { brief: null, briefUrl: null, briefWhy: null, state: 'none', products, storeWhy: st.why, productsNote: st.note, website, keys }
     let text: string | null = null
     let why: string | null = null
     try { const r = await api({ action: 'brief_read', url: c.briefUrl, brandId }); text = r.text || null; why = r.why || null } catch (e) { why = e instanceof Error ? e.message : 'MVP could not open the brief link.' }
     if (text) keep(text)
-    return { brief: text, briefUrl: c.briefUrl, briefWhy: why, state: text ? 'text' : 'link_only', products, storeWhy: st.why, website, keys }
+    return { brief: text, briefUrl: c.briefUrl, briefWhy: why, state: text ? 'text' : 'link_only', products, storeWhy: st.why, productsNote: st.note, website, keys }
   } catch { return empty }
 }
 
@@ -551,6 +569,8 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           {!pageLoading && (
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Which product do you have on hand?</p>
+              {/* TRYBE's own product list not read fresh just now (lib/trybe-public): said, never shown as current. */}
+              {page?.productsNote && <p className="mt-1 text-[12px]" style={{ color: AMBER }}>{page.productsNote}</p>}
               {page && page.products.length > 0 ? (
                 <div className="mt-1.5 grid gap-2 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
                   {page.products.map((pr) => {
@@ -571,7 +591,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                   })}
                 </div>
               ) : (
-                <p className="mt-1 text-[12.5px]" style={soft}>{page ? `TRYBE lists no products to promote for ${name}${isAdmin && page.keys ? ` (TRYBE sent: ${page.keys})` : ''}. Type the one you have below.` : 'Type the product you have below.'}</p>
+                <p className="mt-1 text-[12.5px]" style={soft}>{page ? page.productsNote ? 'No products to pick from yet. Type the one you have below.' : `TRYBE lists no products to promote for ${name}${isAdmin && page.keys ? ` (TRYBE sent: ${page.keys})` : ''}. Type the one you have below.` : 'Type the product you have below.'}</p>
               )}
               <input value={other} onChange={(e) => { setOther(e.target.value); if (e.target.value) setChosen('') }} placeholder={page?.products.length ? 'Or type another product you have' : 'The product you have on hand'}
                 className="mt-2 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-[12.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />

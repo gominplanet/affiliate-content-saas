@@ -157,15 +157,17 @@ export default function YouTubeAmazonGaps() {
         setLine(`Reading which product each Amazon video shows: ${num(doneN)}${p.total ? ` of ${num(p.total)}` : ''} done, ${num(p.withProducts)} with a product.`)
       }
       let out = await readAllVideoProducts(show, () => stop.current)
-      if (out.kind === 'blocked') {
+      // MVP's server reads no Amazon page (owner's decision 2026-12-07): SCOUT
+      // reads the video pages from this computer's connection.
+      if (out.kind === 'blocked' || out.kind === 'scout-only') {
         const viaScout = await readVideoProductsViaScout(show, () => stop.current, out.p)
-        out = viaScout.kind === 'done' || viaScout.kind === 'stopped' ? viaScout : { kind: 'stuck', p: viaScout.p, error: viaScout.kind === 'no-scout' ? 'Amazon paused MVP’s server and SCOUT is not installed' : viaScout.kind === 'old-scout' ? 'Amazon paused MVP’s server and SCOUT needs updating' : viaScout.error || 'Amazon paused the reads' }
+        out = viaScout.kind === 'done' || viaScout.kind === 'stopped' ? viaScout : { kind: 'stuck', p: viaScout.p, error: viaScout.kind === 'no-scout' ? 'SCOUT reads the Amazon video pages (MVP’s server does not) and SCOUT is not installed' : viaScout.kind === 'old-scout' ? 'SCOUT reads the Amazon video pages (MVP’s server does not) and SCOUT needs updating' : viaScout.kind === 'blocked' ? 'Amazon is pausing reads from your connection' : viaScout.error || 'SCOUT read nothing' }
       }
       const p = out.p
       if (out.kind === 'done') note('amazon', listOk, `${listWords} Every Amazon video's products are read (${num(p.withProducts)} newly matched to a product).`)
-      else if (out.kind === 'stopped') note('amazon', listOk, `${listWords} Stopped. ${num(p.withProducts)} Amazon videos matched to a product this run; MVP reads the rest by itself.`)
+      else if (out.kind === 'stopped') note('amazon', listOk, `${listWords} Stopped. ${num(p.withProducts)} Amazon videos matched to a product this run; press again to read the rest.`)
       else if (out.kind === 'no-library') note('amazon', false, `${listWords} MVP has no Amazon video list yet, so nothing on Amazon can be matched.`)
-      else note('amazon', false, `${listWords} Reading the Amazon videos' products stopped: ${'error' in out ? out.error : 'no answer'}. ${num(p.remaining)} still to read; MVP carries on by itself.`)
+      else note('amazon', false, `${listWords} Reading the Amazon videos' products stopped: ${'error' in out ? out.error : 'no answer'}. ${num(p.remaining)} still to read; press again to carry on.`)
       return listOk
     } finally { setRunning(null); setLine(null) }
   }

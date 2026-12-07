@@ -25,7 +25,7 @@ import { geniuslinkCreds } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { createLevantaLink } from '@/services/levanta'
 import { getExternalKey } from '@/lib/external-keys'
-import { fetchAmazonProduct, isValidAsin, type AmazonProduct } from '@/services/amazon'
+import { fetchProductFacts, isValidAsin, type AmazonProduct } from '@/services/amazon'
 import { researchProduct } from '@/services/research'
 import { rebuildCtaCard } from '@/lib/cta-thumb'
 import { injectInlineAffiliateLinks } from '@/lib/inline-affiliate'
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     // ── Enrich the ASIN via the existing Amazon scraper ──────────────────────
     let amz: AmazonProduct | null = null
-    try { amz = await fetchAmazonProduct(asin) } catch { amz = null }
+    try { amz = await fetchProductFacts(asin) } catch { amz = null }
     const effTitle = amz?.title || p.title || asin
     const effDescription = amz?.description || ''
     const effBullets = amz?.bullets ?? []

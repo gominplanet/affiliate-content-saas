@@ -5,7 +5,7 @@
 // A new post type (post_type='deal') for Studio + Pro + Admin accounts. The
 // user pastes an Amazon URL or ASIN, optionally provides a promo code and a
 // special promo URL, picks an occasion (or "auto-detect"), and the agent:
-//   1. Resolves the product (services/amazon/fetchAmazonProduct extended with
+//   1. Resolves the product (services/amazon/fetchProductFacts extended with
 //      discount fields: priceWas, priceSale, dealBadge, dealEndsAt,
 //      discountPct).
 //   2. If no discount is detected, treats it as a "low price alert" instead
@@ -45,7 +45,7 @@ import { getWordPressCredentials, getDefaultSite } from '@/lib/wordpress-sites'
 import { applyPostFixes } from '@/lib/seo-fix'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { extractAsin, fetchAmazonProduct, isValidAsin, type AmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts, isValidAsin, type AmazonProduct } from '@/services/amazon'
 import { fetchKeepaProductStats, buildPriceContext, buildPriceSnapshotHtml } from '@/services/keepa'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { createGeniuslinkService } from '@/services/geniuslink'
@@ -410,8 +410,8 @@ export async function POST(req: Request) {
      *  Lets the user re-render a stale deal with the same ASIN/promo/
      *  occasion without re-typing anything. */
     regenerateId?: string
-    /** Refresh-price path: light cousin of regenerate. Re-scrapes the
-     *  product for current pricing, runs a cheap Sonnet patch pass that
+    /** Refresh-price path: light cousin of regenerate. Re-reads the
+     *  product's current pricing (Creators API and Keepa, never Amazon's page), runs a cheap Sonnet patch pass that
      *  rewrites ONLY the price-bearing paragraphs (hook lead-in if it
      *  mentions a number, "The deal at a glance" section, closing CTA),
      *  and UPDATES the existing WP post in place. Keeps the same URL,
@@ -627,11 +627,14 @@ export async function POST(req: Request) {
   // ── 1. Resolve product ────────────────────────────────────────────────
   let product: AmazonProduct
   try {
-    product = await fetchAmazonProduct(asin)
+    product = await fetchProductFacts(asin)
   } catch (err) {
     return NextResponse.json({
-      error: `Couldn't read that Amazon listing right now. Try a different product, or try again in a minute (Amazon sometimes throttles).`,
-      code: 'amazon_block',
+      // MVP no longer reads Amazon's page (lib/amazon-page-guard): the
+      // product's facts come from Amazon's Creators API and Keepa, and this
+      // says which failed rather than blaming a block that no longer happens.
+      error: `MVP could not get this product's details from Amazon's Creators API or Keepa just now, so no post was written. Try again in a minute, or try a different product. (${err instanceof Error ? err.message.slice(0, 160) : 'no answer'})`,
+      code: 'product_data_unavailable',
     }, { status: 502 })
   }
   // THE DEAL'S OWN PRICES, from the member's Deals Hub file, over the
@@ -1378,7 +1381,7 @@ interface DealWriterPromptInput {
 }
 
 function buildDealWriterPrompt(p: DealWriterPromptInput): string {
-  const bulletsSummary = p.product.bullets.slice(0, 6).map(b => `- ${b}`).join('\n') || '(none scraped)'
+  const bulletsSummary = p.product.bullets.slice(0, 6).map(b => `- ${b}`).join('\n') || '(none known)'
   // Feed the DISCOUNT (a percentage / relative framing) but NOT exact dollar
   // amounts — exact prices go stale the moment the price moves and make an old
   // post read wrong. The writer is told to stay relative below.
@@ -1753,15 +1756,16 @@ async function refreshDealPrice(
     return NextResponse.json({ error: 'Deal content missing or too short to refresh. Regenerate it instead.', code: 'bad_content' }, { status: 400 })
   }
 
-  // 2. Re-scrape the product. Surface Amazon block errors clearly so the
-  //    user can retry — we never silently update with stale data.
+  // 2. Re-read the product (Creators API and Keepa, never Amazon's page).
+  //    A failure is said clearly so the user can retry: we never silently
+  //    update with stale data.
   let product: AmazonProduct
   try {
-    product = await fetchAmazonProduct(asin)
+    product = await fetchProductFacts(asin)
   } catch (err) {
     return NextResponse.json({
-      error: `Couldn't read that Amazon listing right now. Try again in a minute.`,
-      code: 'amazon_block',
+      error: `MVP could not get this product's current details from Amazon's Creators API or Keepa just now, so the post was not changed. Try again in a minute. (${err instanceof Error ? err.message.slice(0, 160) : 'no answer'})`,
+      code: 'product_data_unavailable',
     }, { status: 502 })
   }
 

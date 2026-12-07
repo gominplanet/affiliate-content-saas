@@ -12,7 +12,7 @@ import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { creatorVoiceBlock, CREATOR_VOICE_COLUMNS } from '@/lib/creator-voice'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFactsMany } from '@/services/amazon'
 import { coveredProducts, findSales, saleLabel } from '@/lib/covered-sales'
 import { assemblePlan, buildLivePrompt, LIVE_MAX_PRODUCTS, type LiveProductInput } from '@/lib/live-plan'
 import { amazonLiveLimit } from '@/lib/amazon-live-limit'
@@ -69,25 +69,18 @@ export async function POST(req: Request) {
     for (const [a, v] of leadVideo) transcripts.set(a, String(byId.get(v.id) || ''))
   }
 
-  // THE LISTINGS, ALL AT ONCE, AGAINST ONE CLOCK. A product page read can
-  // retry for most of a minute, and three rounds of those left no time for
-  // the writer. Whatever has not answered in 25 seconds goes without its
-  // listing: the creator's own words and the title still carry it.
-  // Eight at a time: up to 39 product pages at once would look like a flood.
+  // THE LISTINGS, ALL AT ONCE, AGAINST ONE CLOCK: title, bullet points and
+  // picture from Amazon's Creators API and Keepa (never Amazon's page;
+  // lib/amazon-page-guard), read as one paced batch. Whatever has not
+  // answered in 30 seconds goes without its listing: the creator's own words
+  // and the title still carry it.
   const listing = new Map<string, { title: string; bullets: string[]; image: string | null }>()
-  const queue = [...asins]
-  await Promise.race([
-    Promise.all(Array.from({ length: 8 }, async () => {
-      while (queue.length) {
-        const a = queue.shift()!
-        try {
-          const p = await fetchAmazonProduct(a)
-          listing.set(a, { title: p.title || '', bullets: (p.bullets ?? []).slice(0, 6), image: p.imageUrl || null })
-        } catch { /* the creator's words carry it */ }
-      }
-    })),
-    new Promise((res) => setTimeout(res, 30_000)),
+  type Facts = Awaited<ReturnType<typeof fetchProductFactsMany>>
+  const facts = await Promise.race<Facts>([
+    fetchProductFactsMany(asins).catch((): Facts => new Map()),
+    new Promise<Facts>((res) => setTimeout(() => res(new Map()), 30_000)),
   ])
+  for (const [a, p] of facts) listing.set(a, { title: p.title || '', bullets: (p.bullets ?? []).slice(0, 6), image: p.imageUrl || null })
 
   const products: LiveProductInput[] = asins.map((a) => {
     const c = covered.get(a)

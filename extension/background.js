@@ -15585,6 +15585,12 @@ const TRYBE_API_ALLOW = [
   // 1.62.1 THE INVITE'S ID: the brand profile TRYBE's own invite window reads
   // (hasPendingInvite, and inviteRequestId, the id Accept goes to). Read only.
   { method: 'GET', re: /^\/backend\/api\/discovery\/brands\/[A-Za-z0-9-]{6,80}\/profiles\/[A-Za-z0-9-]{6,80}(\?context=desktop)?$/ },
+  // 1.66.0 A BRAND'S PUBLIC PAGE AND PRODUCT LIST (owner's decision,
+  // 2026-12-07: TRYBE data reaches MVP only through members' SCOUT). The two
+  // public reads TRYBE's own brand page makes, for MVP's brand page, Make
+  // videos and which brands take sample requests; MVP's server no longer
+  // reads them. Read only: GET, these two addresses, nothing else.
+  { method: 'GET', re: /^\/backend\/api\/public\/brand\/[A-Za-z0-9-]{6,80}(\/products)?$/ },
 ]
 /** The only bodies an invite is ever sent: TRYBE's own Accept (1.62.0,
  *  released as 1.62.1) and TRYBE's own Decline (1.65.0). */

@@ -226,9 +226,11 @@ const check = (name: string, cond: boolean, detail?: string) => {
     && !isRetailerSiteImage('https://images-na.ssl-images-amazon.com/images/P/B0ABC12345.01.L.jpg')
     && !isRetailerSiteImage('https://example.com/images/G/logo.png'))
   const rd = (f: string) => require('node:fs').readFileSync(f, 'utf8') as string
-  check('the Amazon page reader, the gallery picker and the shared resolver all drop them',
-    /productOnly\(html\.match\(\/<meta\[\^>\]\+property="og:image"/.test(rd('services/amazon/index.ts'))
-    && /\.filter\(\(u\) => !isRetailerSiteImage\(u\)\)/.test(rd('services/amazon/index.ts'))
+  // services/amazon reads the Creators API and Keepa now, never Amazon's page
+  // (owner's decision 2026-12-07); its merge still drops site images.
+  check('the product facts merge, the gallery picker and the shared resolver all drop them',
+    /const productOnly = \(u: string \| null \| undefined\): u is string => !!u && !isRetailerSiteImage\(u\)/.test(rd('services/amazon/index.ts'))
+    && /\.filter\(productOnly\)/.test(rd('services/amazon/index.ts'))
     && /filter\(\(u\) => !!u && !isRetailerSiteImage\(u\)\)/.test(rd('lib/product-image.ts'))
     && /const r = await resolveProductReferenceInner\(input\)/.test(rd('lib/resolve-product-reference.ts')))
 }

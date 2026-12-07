@@ -20,7 +20,7 @@ import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import { fetchWpProxySecret } from '@/lib/wp-proxy'
 import { maybeEncrypt } from '@/lib/secrets'
 import { setCtaThumb, stripCtaThumb, rebuildCtaCard, extractCtaCardUrl } from '@/lib/cta-thumb'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { pickProductReferenceImage } from '@/lib/product-image'
 import { buildCampaignHero } from '@/lib/hero-image'
 import { tierAllowsCampaigns, type Tier } from '@/lib/tier'
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
   let productImageUrl: string | null = null
   let productTitle: string | null = null
   try {
-    const product = await fetchAmazonProduct(asin)
+    const product = await fetchProductFacts(asin)
     if (product) {
       productTitle = product.title || null
       productImageUrl = (await pickProductReferenceImage(product.images, product.title, { userId: user.id, tier })) || product.imageUrl

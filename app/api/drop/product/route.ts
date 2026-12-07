@@ -3,22 +3,23 @@
 // GET /api/drop/product?asin=<ASIN or Amazon link> — the product an ASIN is,
 // with its photo, so a dropped video's card can show "this is the product"
 // before anything goes out (Seb, 2026-10-17: "a visual recognition. And yes,
-// this is the right ASIN"). Reads Amazon's own listing; nothing is saved.
+// this is the right ASIN"). Reads Amazon's Creators API and Keepa, never
+// Amazon's own page (lib/amazon-page-guard); nothing is saved.
 //
-// A product Amazon would not show says so, and the card says it could not be
+// A product neither source has says so, and the card says it could not be
 // checked rather than showing an empty box that looks like a match.
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { canUsePreview } from '@/lib/labs-preview'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { asinInText } from '@/lib/clip-product-guess'
 import { isAsin } from '@/lib/product-image-label'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
 
-/** Read once an hour per product: a card that reloads does not read Amazon again. */
+/** Read once an hour per product: a card that reloads does not ask again. */
 const kept = new Map<string, { at: number; body: Record<string, unknown> }>()
 const KEEP_MS = 60 * 60_000
 
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
   const hit = kept.get(asin)
   if (hit && Date.now() - hit.at < KEEP_MS) return NextResponse.json(hit.body)
   try {
-    const p = await fetchAmazonProduct(asin)
+    const p = await fetchProductFacts(asin)
     const body = {
       ok: true, asin,
       title: p.title || null,
@@ -46,10 +47,10 @@ export async function GET(req: Request) {
       rating: p.rating ?? null,
       url: `https://www.amazon.com/dp/${asin}`,
     }
-    if (!body.title && !body.imageUrl) return NextResponse.json({ ok: false, asin, error: 'Amazon did not show this product just now.' }, { status: 502 })
+    if (!body.title && !body.imageUrl) return NextResponse.json({ ok: false, asin, error: 'Amazon\'s Creators API and Keepa have no details for this product right now, so MVP could not check it.' }, { status: 502 })
     kept.set(asin, { at: Date.now(), body })
     return NextResponse.json(body)
   } catch (e) {
-    return NextResponse.json({ ok: false, asin, error: e instanceof Error && /not found|404/i.test(e.message) ? 'Amazon has no product with this ASIN.' : 'Amazon did not show this product just now.' }, { status: 502 })
+    return NextResponse.json({ ok: false, asin, error: e instanceof Error && /No product data/i.test(e.message) ? 'Amazon\'s Creators API and Keepa have no details for this ASIN, so MVP could not check it.' : 'MVP could not reach Amazon\'s Creators API or Keepa just now, so this product was not checked.' }, { status: 502 })
   }
 }

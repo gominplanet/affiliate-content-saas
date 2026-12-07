@@ -365,7 +365,7 @@ function Earnings() {
   async function loadVideoProducts() {
     setScanningProducts(true)
     try {
-      setProductScan('Reading the public page of each of your videos on Amazon, from MVP\'s server. No tabs, and it keeps going if you leave this page.')
+      setProductScan('Checking which of your videos still need their products read.')
       const out = await readAllVideoProducts((p) => {
         const total = p.total ?? 0
         const done = Math.max(0, total - (p.remaining ?? total))
@@ -377,18 +377,19 @@ function Earnings() {
       const tally = `${p.withProducts.toLocaleString()} videos matched to their products this run${p.noProducts ? `, ${p.noProducts.toLocaleString()} name no product on Amazon` : ''}${p.notFound ? `, ${p.notFound.toLocaleString()} have no page on Amazon any more` : ''}${p.errors ? `, ${p.errors.toLocaleString()} did not answer and are tried again later` : ''}.`
       if (out.kind === 'done') { setProductScan(`Every video is matched. ${tally}`); toast.success('Every video now has its products.') }
       else if (out.kind === 'no-library') setProductScan('Read your video library first (the step above), then this.')
-      else if (out.kind === 'blocked') {
-        // SCOUT reads the same pages from this computer's connection, with no tab.
+      else if (out.kind === 'blocked' || out.kind === 'scout-only') {
+        // SCOUT reads the video pages from this computer's connection, with no
+        // tab: MVP's server reads no Amazon page (owner's decision 2026-12-07).
         const via = await readVideoProductsViaScout((q) => {
           const total = q.total ?? 0
-          setProductScan(`Amazon paused MVP's server, so SCOUT is reading your video pages from your connection, in the background with no tabs: ${Math.max(0, total - (q.remaining ?? total)).toLocaleString()} of ${total.toLocaleString()} done, ${q.withProducts.toLocaleString()} matched.`)
+          setProductScan(`SCOUT is reading your video pages from your connection, in the background with no tabs (MVP's server does not read Amazon pages): ${Math.max(0, total - (q.remaining ?? total)).toLocaleString()} of ${total.toLocaleString()} done, ${q.withProducts.toLocaleString()} matched.`)
         }, () => false, p)
         setDataVersion(v => v + 1)
         void load()
-        if (via.kind === 'done') { setProductScan(`Every video is matched. SCOUT finished what Amazon stopped MVP's server doing. ${via.p.withProducts.toLocaleString()} videos matched this run.`); toast.success('Every video now has its products.') }
-        else if (via.kind === 'old-scout') setProductScan(`Amazon paused MVP's server. Update SCOUT to 1.21.20 or later and it finishes the read in the background; otherwise MVP's server carries on by itself when Amazon lets it. ${tally}`)
-        else if (via.kind === 'no-scout') setProductScan(`Amazon paused MVP's server. It carries on by itself when Amazon lets it, or install SCOUT to finish now. ${tally}`)
-        else setProductScan(`Amazon paused the read${via.kind === 'blocked' ? ' from your connection too' : `: ${'error' in via ? via.error : ''}`}. What was read is kept, and MVP's server carries on by itself when Amazon lets it.`)
+        if (via.kind === 'done') { setProductScan(`Every video is matched. ${via.p.withProducts.toLocaleString()} videos matched this run.`); toast.success('Every video now has its products.') }
+        else if (via.kind === 'old-scout') setProductScan(`SCOUT reads your video pages (MVP's server does not read Amazon pages). Update SCOUT to 1.21.20 or later and it finishes the read in the background. ${tally}`)
+        else if (via.kind === 'no-scout') setProductScan(`SCOUT reads your video pages (MVP's server does not read Amazon pages), and SCOUT is not installed. Install SCOUT to match your videos to their products. ${tally}`)
+        else setProductScan(`The read stopped${via.kind === 'blocked' ? ': Amazon is pausing reads from your connection' : via.kind === 'stopped' ? '' : `: ${'error' in via ? via.error : ''}`}. What was read is kept; press again later to carry on.`)
       }
       else if (out.kind === 'stuck') { setProductScan(`The read stopped: ${out.error}. ${tally} What was read is kept; press again to carry on.`); toast.error('The product read stopped early.') }
     } finally { setScanningProducts(false) }

@@ -2,7 +2,9 @@
 //
 // Amazon videos matched to their products from each video's public page
 // (lib/amazon-vdp, lib/amazon-video-products), instead of a tab per product.
-import { readFileSync } from 'node:fs'
+// SCOUT reads the pages in the creator's browser; MVP's server reads no Amazon
+// page (owner's decision 2026-12-07).
+import { existsSync, readFileSync } from 'node:fs'
 import { parseVdpPage, vdpIdFromAci } from '../lib/amazon-vdp'
 
 const read = (p: string) => readFileSync(p, 'utf8')
@@ -33,24 +35,31 @@ ${'x'.repeat(9000)}
 }
 
 {
+  // MVP'S SERVER READS NO AMAZON PAGE (owner's decision 2026-12-07): the
+  // server pass only counts what is unread and hands the read to SCOUT.
   const J = read('lib/amazon-video-products.ts')
-  check('a video is marked read only after its page answered; robot checks and failures are left for the next run',
-    /if \(r\.state === 'blocked'\) \{[\s\S]*?return\s*\}/.test(J) && /if \(r\.state === 'error'\) \{ out\.errors\+\+; return \}/.test(J))
-  check('three robot checks in a row stop the run', /\+\+blockedRun >= 3\) stop = 'blocked'/.test(J))
-  check('no more than three pages at once, with a pause between pages', /Math\.min\(3,/.test(J) && /await pause\(\)/.test(J))
-  check('one page first, alone, and nothing more if Amazon blocks it', /await one\(queue\.shift\(\) as string\)\s*if \(out\.blocked\) stop = 'blocked'/.test(J))
-  const C = read('app/api/cron/amazon-video-products/route.ts')
-  check('the cron stops for the minute when Amazon blocks', /stoppedFor === 'blocked'\) break/.test(C) && /CRON_SECRET/.test(C))
-  check('the cron is scheduled', /"\/api\/cron\/amazon-video-products"/.test(read('vercel.json')))
+  check('the server pass fetches no Amazon page and hands the read to SCOUT',
+    !/readVdp\(|\bfetch\s*\(/.test(J) && /out\.stoppedFor = out\.remaining === 0 \? 'done' : 'scout-only'/.test(J))
+  check('the vdp module has no server read left', !/export async function readVdp/.test(read('lib/amazon-vdp.ts')))
+  // The two-minute cron had nothing left to do once SCOUT does the reads, so
+  // it is gone (2026-12-07) rather than answering 720 empty runs a day.
+  check('the empty two-minute cron is gone', !existsSync('app/api/cron/amazon-video-products/route.ts'))
+  const K = read('lib/amazon-video-products-client.ts')
+  check('the page loop turns a scout-only answer into the SCOUT read', /if \(j\.stoppedFor === 'scout-only'\) return \{ kind: 'scout-only', p \}/.test(K))
+  for (const f of ['components/brand-recap/BrandRecap.tsx', 'components/amazon/YouTubeAmazonGaps.tsx', 'app/(dashboard)/earnings/page.tsx']) {
+    const T = read(f)
+    check(`${f} hands a scout-only answer to SCOUT and no longer blames Amazon for pausing MVP's server`, /out\.kind === 'blocked' \|\| out\.kind === 'scout-only'/.test(T) && !/Amazon paused MVP/.test(T))
+  }
+  check('the cron is no longer scheduled', !/"\/api\/cron\/amazon-video-products"/.test(read('vercel.json')))
   const B = read('components/brand-recap/BrandRecap.tsx')
-  check('Brand recap reads on the server first and uses SCOUT only as the fallback',
+  check('Brand recap asks the server what is unread, then SCOUT reads it, and the per-product lookup stays the last resort',
     /const out = await readAllVideoProducts/.test(B) && /if \(fallback\) await findAmazonVideosWithScout\(fallback\)/.test(B))
   check('Earnings no longer depends on the SCOUT per-video replay', /readAllVideoProducts\(/.test(read('app/(dashboard)/earnings/page.tsx')) && !/startVideoProductsScan\(/.test(read('app/(dashboard)/earnings/page.tsx')))
   const X = read('extension/background.js')
   check('SCOUT\'s product-page lookups share one background tab', /chrome\.tabs\.create\(\{ url, active: false \}\)[\s\S]{0,200}AMZ_VIDEO_TAB_KEY/.test(X) && /async function scanAmazonVideoInBackground/.test(X))
 }
 
-// ── When Amazon pauses MVP's server: SCOUT reads the pages, by fetch, no tab ──
+// ── SCOUT reads the pages, by fetch, no tab (MVP's server never does) ──
 {
   const X = read('extension/background.js')
   const a = X.indexOf('function parseVdpPageJs'), b = X.indexOf('async function readVdpPages')

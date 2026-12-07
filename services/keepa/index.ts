@@ -679,6 +679,128 @@ export async function fetchKeepaProductCard(asin: string, domainId = KEEPA_DOMAI
   }
 }
 
+// ── Product facts for writing (owner's decision 2026-12-07) ──────────────────
+//
+// MVP's server no longer reads Amazon's product pages, so the words a post is
+// written from come from here and from the Creators API (services/amazon
+// fetchProductFacts merges the two). Keepa's /product object carries the
+// title, brand, the listing's bullet points (`features`), its description and
+// the image gallery as well as the prices, all in the one cached call the
+// product card already makes (stats + rating + buybox, no `offers`).
+
+export interface KeepaProductFacts {
+  title: string | null
+  brand: string | null
+  /** The listing's bullet points, as Keepa last saw them. */
+  features: string[]
+  /** The listing's description, tags removed, at most 1,000 characters. */
+  description: string | null
+  images: string[]
+  priceNowCents: number | null
+  /** The list price when it is above the current price, else the 90-day average when that is. */
+  priceWasCents: number | null
+  discountPct: number | null
+  rating: number | null
+  reviewCount: number | null
+  /** A Lightning Deal price is live right now. */
+  lightningDeal: boolean
+}
+
+/** Keepa image names (Image[] or imagesCSV) as m.media-amazon.com URLs. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function keepaAllImageUrls(p: any): string[] {
+  const names: string[] = []
+  if (Array.isArray(p?.images)) {
+    for (const im of p.images) {
+      const n = im && typeof im === 'object' ? String(im.l || im.m || '') : typeof im === 'string' ? im : ''
+      if (n.trim()) names.push(n.trim())
+    }
+  }
+  if (!names.length && typeof p?.imagesCSV === 'string') names.push(...p.imagesCSV.split(',').map((x: string) => x.trim()).filter(Boolean))
+  return [...new Set(names.map((n) => (/^https?:\/\//i.test(n) ? n : `https://m.media-amazon.com/images/I/${n}`)))].slice(0, 8)
+}
+
+export async function fetchKeepaProductFacts(asin: string, domainId = KEEPA_DOMAIN_US): Promise<KeepaProductFacts | null> {
+  const key = process.env.KEEPA_API_KEY
+  if (!key || !/^[A-Za-z0-9]{10}$/.test(asin)) return null
+  const url = `${KEEPA_BASE}/product?key=${encodeURIComponent(key)}&domain=${domainId}&asin=${asin}&stats=90&history=0&rating=1&buybox=1`
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+    if (!res.ok) return null
+    const data = await res.json() as { products?: unknown[] }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (Array.isArray(data.products) ? (data.products[0] as any) : null)
+    if (!p) return null
+    const str = (v: unknown, max = 500) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+    const stats = p.stats || {}
+    const cur = Array.isArray(stats.current) ? stats.current : []
+    const priceNowCents = statPriceBuyBox(stats)
+    const listRaw = Number(cur[4]) // Keepa CSV 4 = list price
+    const listCents = Number.isFinite(listRaw) && listRaw > 0 ? listRaw : null
+    const avg90 = statPriceBuyBox(stats, 'avg90')
+    const was = priceNowCents != null
+      ? (listCents != null && listCents > priceNowCents ? listCents : avg90 != null && avg90 > priceNowCents ? avg90 : null)
+      : null
+    const discountPct = priceNowCents != null && was != null && was > 0
+      ? Math.min(99, Math.max(1, Math.round(((was - priceNowCents) / was) * 100))) : null
+    const ratingRaw = Number(cur[KEEPA_CSV_RATING])
+    const reviewsRaw = Number(cur[KEEPA_CSV_REVIEW_COUNT])
+    const lightningRaw = Number(cur[PRICE_TYPE_LIGHTNING])
+    const features = (Array.isArray(p.features) ? p.features : [])
+      .map((f: unknown) => str(f, 600)).filter((f: string | null): f is string => !!f && f.length > 5).slice(0, 8)
+    const descRaw = str(p.description, 4000)
+    const description = descRaw ? descRaw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1000) || null : null
+    return {
+      title: str(p.title),
+      brand: str(p.brand, 200),
+      features,
+      description,
+      images: keepaAllImageUrls(p),
+      priceNowCents,
+      priceWasCents: was,
+      discountPct,
+      rating: Number.isFinite(ratingRaw) && ratingRaw > 0 ? Math.min(5, Math.round(ratingRaw) / 10) : null,
+      reviewCount: Number.isFinite(reviewsRaw) && reviewsRaw >= 0 ? reviewsRaw : null,
+      lightningDeal: Number.isFinite(lightningRaw) && lightningRaw > 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Is this ASIN still a product, and does its gallery carry a video? Read from
+ * Keepa's catalogue (owner's decision 2026-12-07: never Amazon's page).
+ *   'invalid'  Keepa answered and says the ASIN is not a product (productType 4)
+ *   'listed'   Keepa has it as a product
+ *   'absent'   Keepa answered and holds no data or no title for it in this
+ *              marketplace (productType 3, or untitled)
+ *   'unknown'  no answer or no key
+ * Only 'invalid' says "not a product". Neither 'absent' nor 'unknown' may be
+ * read as "delisted"; 'absent' is a fair "not listed in this marketplace".
+ */
+export async function fetchKeepaListingCheck(asin: string, domainId = KEEPA_DOMAIN_US, timeoutMs = 30_000): Promise<{ state: 'listed' | 'invalid' | 'absent' | 'unknown'; hasCarouselVideo: boolean | null }> {
+  const unknown = { state: 'unknown' as const, hasCarouselVideo: null }
+  const key = process.env.KEEPA_API_KEY
+  if (!key || !/^[A-Za-z0-9]{10}$/.test(asin)) return unknown
+  const url = `${KEEPA_BASE}/product?key=${encodeURIComponent(key)}&domain=${domainId}&asin=${asin}&stats=0&history=0&videos=1`
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+    if (!res.ok) return unknown
+    const data = await res.json() as { products?: unknown[] }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (Array.isArray(data.products) ? (data.products[0] as any) : null)
+    if (!p) return unknown
+    const type = Number(p.productType)
+    if (type === 4) return { state: 'invalid', hasCarouselVideo: null }
+    // No data, or a listing Keepa holds no title for: says nothing either way.
+    if (type === 3 || !(typeof p.title === 'string' && p.title.trim())) return { state: 'absent', hasCarouselVideo: null }
+    return { state: 'listed', hasCarouselVideo: detectCarouselVideo(p.videos) }
+  } catch {
+    return unknown
+  }
+}
+
 // ── Sales-rank history (Tier B: consistency sparkline) ───────────────────────
 //
 // The deep-dive's "is this a steady seller?" read. One cached /product call with

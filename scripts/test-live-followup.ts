@@ -86,8 +86,12 @@ check('title and length come from the page', page.title === 'Weekend Shopping' &
 const vttWords = vttToWordCues('WEBVTT\n\n1\n00:00:07.878 --> 00:00:11.678\nI was not going\n\n2\n01:00:00.000 --> 01:00:01.000\n<c>Hi</c> there\n')
 check('captions become timed words', vttWords.length === 6 && vttWords[0].text === 'I' && vttWords[1].start === 8.828 && vttWords[4].start === 3600 && vttWords[4].text === 'Hi')
 const route2 = r('app/api/live/followup/route.ts')
-check('the server reads the replay page before asking SCOUT', /const page = await readReplayPage\(replayUrl\)/.test(route2) && /tryScout: !body\.read/.test(route2))
-check('Amazon\'s captions skip transcription when present', /vttToWordCues\(await r\.text\(\)\)/.test(route2) && /state: 'transcribed'/.test(route2))
+// MVP'S SERVER READS NO AMAZON PAGE (owner's decision 2026-12-07): SCOUT
+// reads the replay in the creator's browser, and the words always come from
+// the transcription step (Amazon's captions were on the page, so they are no
+// longer read).
+check('the server never reads the replay page, and asks SCOUT for it in plain words', !/readReplayPage|amazon\.com\/live\/broadcast\/\$\{/.test(route2) && /tryScout: true/.test(route2) && /MVP does not read Amazon Live pages from its server, so SCOUT reads this replay in your browser/.test(route2))
+check('a replay is saved as read, for the transcription step', /state: 'read',/.test(route2) && !/vttToWordCues\(await r\.text\(\)\)/.test(route2))
 check('a product nobody could name is listed, not dropped', /no product name found/.test(route2))
 
 // FRAMING: the 9:16 window sits on the speaker, inside the frame.

@@ -6,7 +6,7 @@
  */
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { researchProductFromUrl } from '@/services/research'
 import { hashtagsFor } from '@/lib/hashtag-data'
 import { writerTags, withTags } from '@/lib/hashtag-engine'
@@ -36,7 +36,7 @@ export async function researchProductContext(
   const asin = extractAsin(input)
   if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       const c = [p.title, (p.bullets || []).slice(0, 4).join(' · '), (p.description || '').slice(0, 400)].filter(Boolean).join('\n')
       if (c) return name ? `${name}\n${c}` : c
     } catch { /* fall through */ }

@@ -6,18 +6,46 @@
 // check this and fall back to the US store when the product isn't there, so a
 // shopper never lands on a dead page. Cached per (asin, marketplace) in
 // passport_asin_market (migration 294) so only the first click pays the lookup.
+//
+// ASKED OF KEEPA, NEVER OF AMAZON'S PAGE (owner's decision 2026-12-07;
+// lib/amazon-page-guard). This used to GET <host>/dp/<asin> on the local
+// store. Keepa's catalogue answers the same question for the marketplaces it
+// covers; a marketplace it does not cover, or no answer in time, is
+// "not known", which sends the visitor to the US store as before.
+
+import { fetchKeepaListingCheck, keepaConfigured } from '@/services/keepa'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
-const CHECK_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
+/** Amazon store host to Keepa's domain id, for the stores Keepa covers. */
+const KEEPA_DOMAIN_BY_HOST: Record<string, number> = {
+  'www.amazon.com': 1,
+  'www.amazon.co.uk': 2,
+  'www.amazon.de': 3,
+  'www.amazon.fr': 4,
+  'www.amazon.co.jp': 5,
+  'www.amazon.ca': 6,
+  'www.amazon.it': 8,
+  'www.amazon.es': 9,
+  'www.amazon.in': 10,
+  'www.amazon.com.mx': 11,
+  'www.amazon.com.br': 12,
+}
+
+/** Keepa's domain id for a store host, or null when Keepa does not cover it. Pure. */
+export function keepaDomainForHost(host: string): number | null {
+  const h = (host || '').trim().toLowerCase()
+  return KEEPA_DOMAIN_BY_HOST[h] ?? KEEPA_DOMAIN_BY_HOST[`www.${h.replace(/^www\./, '')}`] ?? null
+}
 
 /**
- * True if `asin` resolves to a real product on `host` (e.g. www.amazon.ca).
- * Cache-first; on a miss does one bounded GET to <host>/dp/<asin> and caches a
- * definitive 200/404. On timeout / network error / any other status it returns
- * false (so the caller falls back to the US store) WITHOUT caching, so it retries
- * next time rather than pinning a transient failure. Never throws.
+ * True if `asin` is a real product on `host` (e.g. www.amazon.ca), from the
+ * cache, else from Keepa's catalogue for that marketplace, bounded so it can't
+ * stall the redirect. A definitive answer (listed, or not a product) is cached;
+ * no answer, an uncovered marketplace or a timeout returns false (the caller
+ * falls back to the US store) WITHOUT caching, so it is asked again next time.
+ * Never throws, and never requests an Amazon page.
  */
 export async function localAsinAvailable(admin: Db, asin: string, host: string): Promise<boolean> {
   const a = (asin || '').trim().toUpperCase()
@@ -30,33 +58,21 @@ export async function localAsinAvailable(admin: Db, asin: string, host: string):
     if (data && typeof data.available === 'boolean') return data.available
   } catch { /* table missing → skip cache, do the live check */ }
 
-  // 2) Live check — bounded so it can't stall the redirect. Only 200 counts as
-  //    "listed"; a missing /dp/ASIN returns 404. Don't read the body.
-  let status = 0
-  try {
-    const res = await fetch(`https://${h}/dp/${a}`, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: { 'User-Agent': CHECK_UA, 'Accept-Language': 'en' },
-      signal: AbortSignal.timeout(2500),
-    })
-    status = res.status
-  } catch {
-    return false // timeout / network — fall back to US this click, don't cache
-  }
+  // 2) Keepa, for the marketplaces it covers.
+  const domain = keepaDomainForHost(h)
+  if (domain == null || !keepaConfigured()) return false
+  const r = await fetchKeepaListingCheck(a, domain, 2500).catch(() => null)
+  if (!r || r.state === 'unknown') return false // no answer: US store this click, not cached
 
-  const available = status === 200
-  // Cache only a definitive answer (listed, or a real 404). Ambiguous statuses
-  // (403 bot-wall, 5xx, redirects) aren't cached so we re-check later.
-  if (status === 200 || status === 404) {
-    try {
-      await admin.from('passport_asin_market').upsert(
-        { asin: a, marketplace: h, available, checked_at: new Date().toISOString() },
-        { onConflict: 'asin,marketplace' },
-      )
-    } catch { /* cache write is best-effort */ }
-  }
-  // A non-200, non-404 (e.g. a 403 bot page) is inconclusive — don't route the
-  // shopper local on a maybe; fall back to US where the ASIN is known to exist.
+  // 'listed' and 'invalid' are definitive; 'absent' (Keepa answered and holds
+  // nothing for it in this store) is a fair "not here", and caching it keeps a
+  // popular link from asking Keepa on every click.
+  const available = r.state === 'listed'
+  try {
+    await admin.from('passport_asin_market').upsert(
+      { asin: a, marketplace: h, available, checked_at: new Date().toISOString() },
+      { onConflict: 'asin,marketplace' },
+    )
+  } catch { /* cache write is best-effort */ }
   return available
 }

@@ -152,7 +152,9 @@ check('a home with a failed read is said and never kept for 20 minutes', /readEr
 }
 check('one action reads the rest of the brand page', /if \(action === 'dossier'\)/.test(R) && /samplePool\(/.test(R) && /replyPool\(/.test(R) && /metaSeries\(changes/.test(R) && /timelineOf\(changes\)/.test(R))
 check('members\' results leave out the one looking', /poolBrands\(memQ\.rows, \{ exclude: ownerId \}\)/.test(R))
-check('TRYBE\'s public brand page and products are read, kept a day, and feed the samples count too', /backend\/api\/public\/brand\/\$\{encodeURIComponent\(brandId\)\}/.test(R) && /key: pubKey/.test(R) && /key: `samples:\$\{brandId\}`/.test(R))
+// THROUGH SCOUT ONLY (owner's decision, 2026-12-07): the brand page's SCOUT reads them, MVP keeps them.
+check('TRYBE\'s public brand page and products are read through SCOUT, kept a day, and feed the samples count too', /const pubKey = `dossier_pub:\$\{brandId\}`/.test(R) && /pubFresh = !!pubAt/.test(R) && !/jointrybe/.test(R)
+  && /key: `dossier_pub:\$\{one\.brandId\}`/.test(read('lib/trybe-public.ts')) && /key: `samples:\$\{r\.brandId\}`/.test(read('lib/trybe-public.ts')) && /post\(\{ action: 'trybe_public', item: r\.read, pub: true \}\)/.test(read('components/labs/TrybeDossier.tsx')))
 const U = read('components/labs/TrybeOutreach.tsx')
 const D = read('components/labs/TrybeDossier.tsx')
 check('brand names open the page in Find, Sent and Ready to send', (U.match(/<BrandName id=\{b\.brand_id\} name=\{b\.name\}/g) || []).length >= 3)

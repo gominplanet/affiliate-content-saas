@@ -1479,16 +1479,16 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
         data = await safeJson(res)
       }
 
-      // Amazon blocked the SERVER scrape (datacenter IP). Fetch the product
-      // through SCOUT — it runs in the user's own browser / logged-in Amazon
-      // session, which Amazon doesn't block — and retry once with that data.
+      // The server had no product details (MVP reads Amazon's Creators API and
+      // Keepa, never Amazon's page). Read the product through SCOUT in the
+      // user's own browser and retry once with that data.
       // In a comparison the product that failed is the first compared one,
       // which the server names; otherwise it is the card's own product.
       const blockedAsin = comparing ? ((data.asin as string | undefined) ?? null) : cardAsin
       if (!res.ok && data.scrapeFailed && blockedAsin) {
         try {
           if (await isExtensionAvailable()) {
-            setProgress('Amazon blocked our server, so SCOUT is fetching the product from your browser…')
+            setProgress('MVP has no details for this product from Amazon\'s Creators API or Keepa, so SCOUT is reading it from your browser…')
             const prod = await requestAmazonProduct(blockedAsin)
             if (prod.ok && prod.product?.title) {
               res = await callOnce(prod.product)
@@ -2409,9 +2409,9 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
       if (!res.ok && data.scrapeFailed && cardAsin && !opts?.productImageUrlsOverride) {
         try {
           if (await isExtensionAvailable()) {
-            setThumbnailStatus('Amazon blocked our server. Grabbing the product through SCOUT…')
+            setThumbnailStatus('MVP has no product photo for this from Amazon\'s Creators API or Keepa. Reading it through SCOUT…')
             if (canCompare && compareOn && compareResult && compareResult.length > 1) {
-              toast.warning('Amazon blocked the product photos, so this thumbnail shows one product, not the comparison. Try again later for all of them.')
+              toast.warning('MVP had no product photos for the compared products, so this thumbnail shows one product, not the comparison. Try again later for all of them.')
             }
             const prod = await requestAmazonProduct(cardAsin)
             const imgs = prod.ok && prod.product

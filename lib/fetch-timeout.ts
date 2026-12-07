@@ -13,6 +13,8 @@
 // costs more, it tells the user nothing, and it retries nothing. This gives
 // every call an upper bound and a readable error when it is hit.
 
+import { isAmazonPageUrl, AmazonPageRefused } from '@/lib/amazon-page-guard'
+
 /** Default ceiling for an ordinary API call. Generous enough that a slow but
  *  working provider still succeeds, short enough that a dead one gives the
  *  route time to fall back or report. */
@@ -159,6 +161,12 @@ export function describeFetchFailure(err: unknown, input: string | URL | Request
  */
 export async function fetchWithTimeout(input: string | URL | Request, init: TimeoutInit = {}): Promise<Response> {
   const { timeoutMs, signal, ...rest } = init
+
+  // NEVER AN AMAZON PAGE (lib/amazon-page-guard; owner's decision 2026-12-07).
+  // Many callers pass a URL they did not write (an og:image read, a pasted
+  // link), so the refusal lives here as well as at each of them.
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  if (isAmazonPageUrl(target)) throw new AmazonPageRefused(target)
 
   const effectiveTimeout = effectiveTimeoutMs(timeoutMs, !!signal)
   const timeoutSignal = effectiveTimeout == null ? null : AbortSignal.timeout(effectiveTimeout)

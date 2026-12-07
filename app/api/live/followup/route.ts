@@ -26,8 +26,8 @@ import { spendGate } from '@/lib/ai-spend'
 import { pickStream, wordsInWindow, composeRoundup, cropXForFace, type LiveMoment, type LiveProduct } from '@/lib/live-followup'
 import { streamAudio, transcribeLive, matchMoments, renderLiveClip, liveFrame, findSpeaker } from '@/lib/live-followup-server'
 import { resolveClipLinks } from '@/lib/reel-caption'
-import { broadcastIdOf, parseLiveReplayHtml, vttToWordCues, type LiveReplayPage } from '@/lib/amazon-live-page'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { broadcastIdOf } from '@/lib/amazon-live-page'
+import { fetchProductFactsMany } from '@/services/amazon'
 import type { TranscriptCue } from '@/lib/shorts-types'
 import { amazonLiveLimit } from '@/lib/amazon-live-limit'
 
@@ -89,50 +89,48 @@ export async function POST(req: NextRequest) {
     const broadcastId = broadcastIdOf(replayUrl)
     if (!broadcastId) return NextResponse.json({ error: 'That link does not name a broadcast. Open the Live on amazon.com and copy the link from the address bar (it contains /live/broadcast/).' }, { status: 400 })
     const planId = typeof body.planId === 'string' && body.planId ? body.planId : null
-    // 1. The replay page itself: its data names the stream, Amazon's captions
-    //    and the products shown, with no login (lib/amazon-live-page).
-    const page = await readReplayPage(replayUrl)
-    // 2. What SCOUT read in the browser, when the page could not be read here.
+    // THE REPLAY IS READ BY SCOUT, IN THE CREATOR'S BROWSER, NEVER BY MVP'S
+    // SERVER (owner's decision 2026-12-07; lib/amazon-page-guard). This used
+    // to fetch the amazon.com/live/broadcast page here first, for the
+    // stream, the products shown and Amazon's own captions. Now the stream
+    // and the products come from SCOUT's read, and the words always come
+    // from the transcription step: Amazon's captions are no longer read.
     const read = (body.read || {}) as { streams?: unknown; asins?: unknown; title?: unknown; durationSec?: unknown }
-    // Only Amazon's own video hosts, and only this broadcast's video.
+    if (!body.read) {
+      return NextResponse.json({
+        error: 'MVP does not read Amazon Live pages from its server, so SCOUT reads this replay in your browser.',
+        tryScout: true,
+      }, { status: 422 })
+    }
+    // Only Amazon's own video file hosts (never an amazon.com page), and only
+    // this broadcast's video.
     const amazonVideo = (x: string) => {
       try {
         const u = new URL(x)
-        return u.protocol === 'https:' && /(?:^|\.)(?:cloudfront\.net|media-amazon\.com|amazon\.com|live-video\.net|amazonvideo\.com)$/i.test(u.hostname)
+        return u.protocol === 'https:' && /(?:^|\.)(?:cloudfront\.net|media-amazon\.com|live-video\.net|amazonvideo\.com)$/i.test(u.hostname)
           && u.pathname.toLowerCase().includes(broadcastId)
       } catch { return false }
     }
     const scoutStreams = (Array.isArray(read.streams) ? read.streams : []).map(String).filter(amazonVideo).slice(0, 20)
-    const stream = page.ok && page.data.streamUrl ? page.data.streamUrl : pickStream(scoutStreams)
+    const stream = pickStream(scoutStreams)
     if (!stream) {
       return NextResponse.json({
-        error: page.ok ? 'The replay page names no video for this Live. Is the replay finished processing on Amazon?' : `MVP could not read the replay page (${page.error}).`,
-        tryScout: !body.read,
+        error: 'SCOUT found no video for this Live on the replay page. Is the replay finished processing on Amazon?',
       }, { status: 422 })
     }
-    const asins = page.ok && page.data.asins.length ? page.data.asins
-      : (Array.isArray(read.asins) ? read.asins : []).map(String).filter((a) => /^[A-Z0-9]{10}$/.test(a)).slice(0, 60)
-    // Amazon's own captions, when the replay has them: exact, free and
-    // instant, so the transcription step is not needed.
-    let cues: Array<{ start: number; end: number; text: string }> = []
-    if (page.ok && page.data.captionUrl) {
-      try {
-        const r = await fetch(page.data.captionUrl, { signal: AbortSignal.timeout(15_000) })
-        if (r.ok) cues = vttToWordCues(await r.text())
-      } catch { /* the transcription step remains */ }
-    }
+    const asins = (Array.isArray(read.asins) ? read.asins : []).map(String).filter((a) => /^[A-Z0-9]{10}$/.test(a)).slice(0, 60)
     // The Amazon plan: 4 follow-ups a month (lib/amazon-live-limit).
     const showCap = await amazonLiveLimit(g.userId, g.tier, 'followup')
     if (showCap) return showCap
     const { data, error } = await admin.from('live_followups').insert({
       user_id: g.userId, plan_id: planId, replay_url: replayUrl,
-      title: ((page.ok && page.data.title) || String(read.title || '')).slice(0, 200) || null,
-      stream_url: stream, streams: page.ok && page.data.streamUrl ? [page.data.streamUrl] : scoutStreams, page_asins: asins,
-      duration_sec: (page.ok && page.data.durationSec) || (Number.isFinite(Number(read.durationSec)) ? Math.round(Number(read.durationSec)) : null),
-      ...(cues.length ? { cues, state: 'transcribed' } : { state: 'read' }),
+      title: String(read.title || '').slice(0, 200) || null,
+      stream_url: stream, streams: scoutStreams, page_asins: asins,
+      duration_sec: Number.isFinite(Number(read.durationSec)) ? Math.round(Number(read.durationSec)) : null,
+      state: 'read',
     }).select(COLS).single()
     if (error) return NextResponse.json({ error: missingTable(error.message) ? 'Migration 394 has not been run.' : error.message }, { status: 500 })
-    return NextResponse.json({ followup: data, source: page.ok ? 'page' : 'scout', captions: cues.length ? 'amazon' : null, words: cues.length })
+    return NextResponse.json({ followup: data, source: 'scout', captions: null, words: 0 })
   }
 
   const id = String(body.id || '')
@@ -254,9 +252,10 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
 }
 
-/** What to look for: the products the replay page lists, in the order shown,
- *  then any in the show plan the page did not list. Each is named from the
- *  plan, the creator's storefront, videos and campaigns, then Amazon's page.
+/** What to look for: the products SCOUT read off the replay page, in the
+ *  order shown, then any in the show plan the page did not list. Each is named
+ *  from the plan, the creator's storefront, videos and campaigns, then Amazon's
+ *  Creators API and Keepa.
  *  Products no source could name come back as `unnamed`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function productsFor(admin: any, userId: string, planId: string | null, pageAsins: string[]): Promise<{ products: LiveProduct[]; unnamed: string[] }> {
@@ -278,13 +277,16 @@ async function productsFor(admin: any, userId: string, planId: string | null, pa
   if (need().length) fill((await admin.from('storefront_catalog').select('asin,title').eq('user_id', userId).in('asin', need())).data)
   if (need().length) fill((await admin.from('youtube_videos').select('asin,title').eq('user_id', userId).in('asin', need())).data)
   if (need().length) fill(((await admin.from('campaigns').select('asin,product_title').eq('user_id', userId).in('asin', need())).data ?? []).map((r: { asin: string; product_title: string | null }) => ({ asin: r.asin, title: r.product_title })))
-  // Amazon's own product page, for what is still unnamed (a few at a time).
+  // Amazon's Creators API and Keepa for what is still unnamed, as one paced
+  // batch (never Amazon's page; lib/amazon-page-guard).
   const rest = need().slice(0, 30)
-  for (let i = 0; i < rest.length; i += 6) {
-    await Promise.all(rest.slice(i, i + 6).map(async (a) => {
-      const p = await Promise.race([fetchAmazonProduct(a).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 9000))])
-      if (p?.title) names.set(a, p.title)
-    }))
+  if (rest.length) {
+    type Facts = Awaited<ReturnType<typeof fetchProductFactsMany>>
+    const facts = await Promise.race<Facts>([
+      fetchProductFactsMany(rest).catch((): Facts => new Map()),
+      new Promise<Facts>((r) => setTimeout(() => r(new Map()), 25_000)),
+    ])
+    for (const [a, p] of facts) if (p?.title && !names.get(a)) names.set(a, p.title)
   }
   const products: LiveProduct[] = []
   const unnamed: string[] = []
@@ -294,22 +296,4 @@ async function productsFor(admin: any, userId: string, planId: string | null, pa
     else unnamed.push(a)
   }
   return { products, unnamed }
-}
-
-/** The replay page, read here. Amazon serves it without a login. */
-async function readReplayPage(url: string): Promise<{ ok: true; data: LiveReplayPage } | { ok: false; error: string }> {
-  const id = broadcastIdOf(url)
-  if (!id) return { ok: false, error: 'that is not a broadcast link' }
-  try {
-    const r = await fetch(`https://www.amazon.com/live/broadcast/${id}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36', Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
-      signal: AbortSignal.timeout(20_000), cache: 'no-store',
-    })
-    if (!r.ok) return { ok: false, error: `Amazon answered ${r.status}` }
-    const html = await r.text()
-    if (/captcha|robot check/i.test(html.slice(0, 20000)) && !/VideoObject/.test(html)) return { ok: false, error: 'Amazon showed a robot check' }
-    return { ok: true, data: parseLiveReplayHtml(html, id) }
-  } catch (e) {
-    return { ok: false, error: String(e instanceof Error ? e.message : e).slice(0, 120) }
-  }
 }

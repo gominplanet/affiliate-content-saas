@@ -20,7 +20,7 @@ import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview } from '@/lib/labs-preview'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { planDates, buildPlanPrompt, parsePlan, type VideoPlan } from '@/lib/video-plan'
 
 export const runtime = 'nodejs'
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
   // What is known about the product. Amazon often refuses MVP's server, so a
   // missing page is said in the plan input rather than treated as fatal.
   const page = await Promise.race([
-    fetchAmazonProduct(asin).catch(() => null),
+    fetchProductFacts(asin).catch(() => null),
     new Promise<null>((r) => setTimeout(() => r(null), 10_000)),
   ])
   const product = String(body.product || row.product_title || page?.title || asin).slice(0, 300)

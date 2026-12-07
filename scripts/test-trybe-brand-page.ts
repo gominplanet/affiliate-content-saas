@@ -72,7 +72,8 @@ check('a request for several products gives each product', reqs[1].product === '
 check('stages: delivered is here, approved is coming, declined is no', sampleStage('delivered') === 'here' && sampleStage('approved') === 'coming' && sampleStage('declined') === 'no')
 const api = read('app/api/labs/trybe/route.ts')
 const bp = api.slice(api.indexOf("action === 'brand_products'"))
-check('brand products read TRYBE\'s own catalog before the store', api.includes("action === 'brand_products'") && bp.indexOf('public/brand/') > 0 && bp.indexOf('public/brand/') < bp.indexOf('storeProducts('))
+// THROUGH SCOUT ONLY (owner's decision, 2026-12-07): the page's SCOUT reads TRYBE's catalog and hands it over.
+check('brand products use TRYBE\'s own catalog, as SCOUT read it, before the store', api.includes("action === 'brand_products'") && bp.indexOf('readPublicItem(body.trybe)') > 0 && bp.indexOf('readPublicItem(body.trybe)') < bp.indexOf('storeProducts(') && !/jointrybe/.test(bp))
 check('SCOUT may read the creator\'s own sample requests', /creator\\\/sample-requests/.test(allow))
 const create = read('components/labs/TrybeCreate.tsx')
 check('Make videos lists the creator\'s samples first, and picks the first', /Your sample: \{p\.sample\.status/.test(create) && /products\.sort\(\(a, b\) => Number\(!!b\.sample\) - Number\(!!a\.sample\)\)/.test(read('components/labs/TrybeVideoIdeas.tsx')) && /setProduct\(page\.products\[0\]\.name\)/.test(create))

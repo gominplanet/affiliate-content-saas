@@ -20,7 +20,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAnthropicClient } from '@/lib/anthropic'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { pickProductReferenceImage, verifyProductMatch } from '@/lib/product-image'
 import { asinPathRegex } from '@/lib/asin'
 import { fal } from '@fal-ai/client'
@@ -377,7 +377,7 @@ export async function POST(request: Request) {
     const requireProductInScene = !!asin
     if (asin) {
       try {
-        const p = await fetchAmazonProduct(asin)
+        const p = await fetchProductFacts(asin)
         productTitle = p.title
         productDescription = p.description
         productBullets = p.bullets

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createAnthropicClient } from '@/lib/anthropic'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { resolveProductReference } from '@/lib/resolve-product-reference'
 import { verifyProductMatch } from '@/lib/product-image'
 import { asinFromAmazonUrl } from '@/lib/product-link'
@@ -1999,7 +1999,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
     memo.asin = effAsin
     if (effAsin && (!productTitle || !productDescription || !productBullets.length)) {
       try {
-        const p = await fetchAmazonProduct(effAsin)
+        const p = await fetchProductFacts(effAsin)
         if (!productTitle) productTitle = p.title
         if (!productDescription) productDescription = p.description
         if (!productBullets.length) productBullets = p.bullets
@@ -2307,9 +2307,10 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
         // clean, retryable error instead of handing back a worse image.
         const reason = gfxPErr instanceof Error ? gfxPErr.message : String(gfxPErr)
         console.warn('[thumb] product-only graphic failed:', reason)
-        // No product image = Amazon blocked our server (datacenter IP). Signal
-        // scrapeFailed so the client refetches the product image through SCOUT
-        // (the creator's own browser, which Amazon doesn't block) and retries.
+        // No product image = neither Amazon's Creators API nor Keepa had one
+        // (MVP's server reads no Amazon page). Signal scrapeFailed so the
+        // client reads the product through SCOUT in the creator's own browser
+        // and retries.
         const noImage = /no product image/i.test(reason)
         const billing = /no credits|insufficient_quota|billing|quota/i.test(reason)
         return NextResponse.json({
@@ -2319,7 +2320,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
           message: billing
             ? 'The image service is out of credits. Add credits to the OpenAI account (Settings → Billing), then generate again.'
             : noImage
-              ? 'Couldn’t load the product image from Amazon. Fetching it through SCOUT and retrying…'
+              ? 'MVP has no product photo for this from Amazon\'s Creators API or Keepa. Reading it through SCOUT and retrying…'
               : 'The thumbnail engine hit a snag. Please hit Generate again.',
           gfxFallbackReason: reason,
         }, { status: 502 })
@@ -3196,7 +3197,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
           message: billing
             ? 'The image service is out of credits. Add credits to the OpenAI account (Settings → Billing), then generate again.'
             : noImage
-              ? 'Couldn’t load the product image from Amazon. Fetching it through SCOUT and retrying…'
+              ? 'MVP has no product photo for this from Amazon\'s Creators API or Keepa. Reading it through SCOUT and retrying…'
               : 'The thumbnail engine hit a snag. Please hit Generate again.',
           gfxFallbackReason: reason,
         }, { status: 502 })

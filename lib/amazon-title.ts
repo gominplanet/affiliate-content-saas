@@ -17,7 +17,7 @@
 //
 // ENGLISH. Every other store's title is translated from this one.
 
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { createAnthropicClient } from './anthropic'
 import { recordAnthropicUsage } from './ai-usage'
 import { scrubBanned } from './scrub'
@@ -69,7 +69,7 @@ export async function generateAmazonTitleOptions(opts: {
   const asin = (opts.asin || '').trim()
   let productTitle = (opts.productTitle || '').trim()
   if (!productTitle && asin) {
-    try { productTitle = String((await fetchAmazonProduct(asin))?.title || '').trim() } catch { /* the ASIN alone */ }
+    try { productTitle = String((await fetchProductFacts(asin))?.title || '').trim() } catch { /* the ASIN alone */ }
   }
   const videoTitle = (opts.videoTitle || '').trim()
 

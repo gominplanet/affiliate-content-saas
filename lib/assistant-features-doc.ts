@@ -341,7 +341,8 @@ list.
 
 ### Queue → Research → Generate
 Queued campaigns appear in the user's list. Click "Generate" → MVP
-scrapes Amazon for current price + title, researches the product, writes
+reads the current price and title from Amazon's Creators API and Keepa
+(MVP's server never reads Amazon's pages), researches the product, writes
 a full blog review, publishes to WordPress. ~3-4 min per campaign.
 
 ### Limits

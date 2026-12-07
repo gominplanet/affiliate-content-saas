@@ -6,7 +6,7 @@ import { footerBlocks, sameUrl } from '@/lib/yt-description-footer'
 import { clickableTitleRulesForYouTube, emphasizeOneWord } from '@/lib/clickable-titles'
 import { scrubBanned, scrubTitle } from '@/lib/scrub'
 import { createServerClient } from '@/lib/supabase/server'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { discoverProductForVideo } from '@/lib/product-detect'
 import { resolveProductLink } from '@/lib/product-link'
 import { createGeniuslinkService } from '@/services/geniuslink'
@@ -840,7 +840,7 @@ export async function POST(request: Request) {
         }
       } else {
         try {
-          product = await fetchAmazonProduct(trimmedAsin)
+          product = await fetchProductFacts(trimmedAsin)
         } catch {
           product = { asin: trimmedAsin, title: videoTitle, bullets: [], description: '', price: null, rating: null, imageUrl: null }
         }
@@ -911,10 +911,9 @@ export async function POST(request: Request) {
       if (scrapeEmpty) {
         return NextResponse.json({
           error:
-            `We couldn't pull the product details for ASIN ${trimmedAsin} from Amazon just now ` +
-            `(Amazon sometimes rate-limits us). Rather than guess at the product and write the wrong ` +
-            `thing, we stopped. Hit Regenerate in a moment: it usually goes through on a retry. ` +
-            `If it keeps failing, double-check the ASIN in your title.`,
+            `MVP could not get the product details for ASIN ${trimmedAsin} from Amazon's Creators API ` +
+            `or Keepa just now. Rather than guess at the product and write the wrong thing, we stopped. ` +
+            `Hit Regenerate in a moment. If it keeps failing, double-check the ASIN in your title.`,
           scrapeFailed: true,
           // Which product failed, so the page's SCOUT retry fetches THAT one:
           // in a comparison it is the first compared product, not the card's.
@@ -1121,7 +1120,7 @@ export async function POST(request: Request) {
         let p: { title: string; bullets: string[]; price: string | null; rating: string | null; imageUrl: string | null } =
           { title: c.asin, bullets: [], price: null, rating: null, imageUrl: null }
         try {
-          const got = await fetchAmazonProduct(c.asin)
+          const got = await fetchProductFacts(c.asin)
           p = { title: got.title || c.asin, bullets: got.bullets ?? [], price: got.price ?? null, rating: got.rating ?? null, imageUrl: got.imageUrl ?? null }
         } catch { /* the ASIN still gets its link; its title stays the ASIN, and the page shows that */ }
         const l = await linkForAsin(c.asin, p.title)

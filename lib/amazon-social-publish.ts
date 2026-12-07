@@ -17,7 +17,7 @@ import { tileImageFor } from '@/lib/tile-image'
 import { hashtagsFor } from '@/lib/hashtag-data'
 import { writerTags, withTags } from '@/lib/hashtag-engine'
 import { resolveAffiliateLink, finalizeSocialCaption, type PinIntegration } from '@/lib/amazon-pin-publish'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { scrubReviewLanguage } from '@/lib/deal-scrub'
@@ -65,7 +65,7 @@ export async function writeSocialCaption(opts: {
   const asin = (opts.asin || '').trim().toUpperCase()
   let productTitle = (opts.productTitle || '').trim()
   if (!productTitle && asin) {
-    try { productTitle = (await fetchAmazonProduct(asin)).title || '' } catch { /* ignore */ }
+    try { productTitle = (await fetchProductFacts(asin)).title || '' } catch { /* ignore */ }
   }
   const handsOn = opts.handsOn !== false
   const facts = (opts.facts || []).filter(f => typeof f === 'string' && f.trim()).slice(0, 6)
@@ -296,7 +296,7 @@ export async function publishToInstagram(opts: {
     let tileImage: string | undefined = undefined
     if (asin) {
       try {
-        const p = await fetchAmazonProduct(asin)
+        const p = await fetchProductFacts(asin)
         if (!tileTitle) tileTitle = p.title || ''
         tileImage = p.imageUrl || undefined
       } catch { /* best-effort */ }

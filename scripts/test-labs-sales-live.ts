@@ -179,7 +179,7 @@ for (const m of [30, 45, 60, 90, 120]) {
     /score: \(s \? 1_000_000 : 0\) \+ Math\.min\(earnedCents, 999_000\) \+ \(hasVideo \? 500 : 0\)/.test(LP)
     && /Suggest a lineup/.test(read('components/labs/AmazonLive.tsx')))
   check('the listings share one 30 second clock, and a cut-off reply is not a plan',
-    /setTimeout\(res, 30_000\)/.test(PLAN) && /msg\.stop_reason === 'max_tokens'/.test(PLAN))
+    /setTimeout\(\(\) => res\(new Map\(\)\), 30_000\)/.test(PLAN) && /fetchProductFactsMany\(asins\)/.test(PLAN) && /msg\.stop_reason === 'max_tokens'/.test(PLAN))
   check('the teleprompter measures "behind" against the next part\'s start',
     /const behind = started \? Math\.floor\(elapsed \/ 60\) - nextAt : 0/.test(read('components/labs/AmazonLive.tsx')))
   const M = read('supabase/migrations/373_on_sale_and_live_plans.sql')

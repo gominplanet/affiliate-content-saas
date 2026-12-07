@@ -32,6 +32,8 @@
  * private IP literal or non-http scheme).
  */
 
+import { isAmazonPageUrl, AmazonPageRefused } from '@/lib/amazon-page-guard'
+
 /** Thrown when a URL is rejected. Catch this distinctly so the API
  *  route can return a clear 400 instead of a confused 500. */
 export class SsrfBlocked extends Error {
@@ -213,6 +215,9 @@ function isPrivateIpv6(host: string): boolean {
 export async function safeFetch(raw: string, init: RequestInit = {}, opts: { allowHttp?: boolean } = {}): Promise<Response> {
   let url = raw
   for (let hop = 0; hop < 6; hop++) {
+    // Never an Amazon page, handed in or reached by a redirect
+    // (lib/amazon-page-guard; owner's decision 2026-12-07).
+    if (isAmazonPageUrl(url)) throw new AmazonPageRefused(url)
     await assertPublicHttpUrlResolved(url, opts)
     const res = await fetch(url, { ...init, redirect: 'manual', signal: init.signal ?? AbortSignal.timeout(15_000) })
     if (res.status < 300 || res.status >= 400 || !res.headers.get('location')) return res

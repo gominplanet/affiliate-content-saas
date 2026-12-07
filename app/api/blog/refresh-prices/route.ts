@@ -14,7 +14,7 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import { createWordPressService } from '@/services/wordpress'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { stripSchemaPrice } from '@/lib/published-price-sweep'
 
 export const maxDuration = 300

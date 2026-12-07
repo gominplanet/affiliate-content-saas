@@ -323,7 +323,9 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
           })}
           {product && !(page?.products || []).some((p) => p.name === product) && <span className="rounded-xl px-3 py-2 text-[13.5px] font-semibold" style={{ border: `2px solid ${PURPLE}` }}>{product}</span>}
         </div>
-        {!page?.products.length && <p className="mt-1 text-[13px]" style={soft}>{page ? `TRYBE lists no products for ${brand.name}.` : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product you have.</p>}
+        {/* TRYBE's own product list not read fresh just now (lib/trybe-public): said, never shown as current. */}
+        {page?.productsNote && <p className="mt-1 text-[12.5px]" style={{ color: AMBER }}>{page.productsNote}</p>}
+        {!page?.products.length && <p className="mt-1 text-[13px]" style={soft}>{page ? (page.productsNote ? 'No products to pick from yet.' : `TRYBE lists no products for ${brand.name}.`) : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product you have.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { setProduct(typed.trim().slice(0, 140)); setTyped('') } }} className="mt-2 flex flex-wrap gap-2">
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={page?.products.length ? 'Or type another product you have' : 'The product you have, as the brand spells it'} className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
           <button type="submit" disabled={!typed.trim()} className="rounded-xl px-4 py-2 text-[13.5px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>Use this product</button>

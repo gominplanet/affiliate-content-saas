@@ -9,7 +9,7 @@
 // Pinned here: what counts as proof of ad spend and of samples, that a brand
 // the creator already knows never makes the list, that every brand left out
 // is counted by why, and that the page says what MVP read and left out.
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { TOP100, SAMPLE_WAIT_DAYS, adSpendProof, samplesProof, sampleSignsByBrand, pushesOf, cleanProfile, readTop100Ask, activityDigest, activityCounts, catalogSamples, readCatalogSamples, CATALOG_READS_MAX, CATALOG_NAMES_MAX, CATALOG_REFRESH_CHUNK } from '../lib/trybe-top100'
 
 const fails: string[] = []
@@ -119,19 +119,19 @@ check('not counted on Meta yet: handed to the page to count, best fits first', /
   const at = R.indexOf("if (action === 'catalog_refresh') {")
   const block = R.slice(at, R.indexOf("if (action === 'daily_refresh') {"))
   const L = read('lib/trybe-catalog-refresh.ts')
-  check('the daily refresh reads every listed brand\'s products, team only, from MVP\'s server, gently', at > 0
-    && /if \(tier !== 'admin'\)/.test(block) && /refreshCatalogs\(admin, \{ chunk: CATALOG_REFRESH_CHUNK, budgetMs: 45_000, workers: 4/.test(block)
-    && /\.is\('left_at', null\)/.test(L) && /\.gte\('updated_at', since\)/.test(L) && /todo\.slice\(0, o\.chunk\)/.test(L) && CATALOG_REFRESH_CHUNK > 0 && CATALOG_REFRESH_CHUNK <= 1000)
-  check('TRYBE asking to slow down stops every reader at once, and is said', /res\.status === 429 \|\| res\.status === 403\) \{ halt = true/.test(L) && /refused: stats\.refused > 0/.test(L) && !/async function readSampleCatalogs/.test(R))
-  const C = read('app/api/cron/trybe-products/route.ts')
+  // THROUGH SCOUT ONLY (owner's decision, 2026-12-07): MVP names the brands,
+  // the team's SCOUT reads them, MVP keeps them; nothing on MVP's server asks TRYBE.
+  check('the daily refresh names every listed brand\'s products to read, team only, and reads none itself', at > 0
+    && /if \(tier !== 'admin'\)/.test(block) && /catalogTodo\(admin, \{ chunk: CATALOG_REFRESH_CHUNK \}\)/.test(block)
+    && /\.is\('left_at', null\)/.test(L) && /\.gte\('updated_at', since\)/.test(L) && /todo\.slice\(0, Math\.max\(0, o\.chunk\)\)/.test(L) && CATALOG_REFRESH_CHUNK > 0 && CATALOG_REFRESH_CHUNK <= 1000
+    && !/fetch\(/.test(L) && !/jointrybe/.test(L) && !/readSampleCatalogs|refreshCatalogs/.test(R))
   const crons = (JSON.parse(read('vercel.json')).crons || []) as Array<{ path: string; schedule: string }>
-  check('the overnight job reads products whether or not anyone is at a computer, a few passes each early morning', /Bearer \$\{secret\}/.test(C) && /refreshCatalogs\(admin/.test(C) && /if \(r\.refused\) \{ sum\.refused = true; break \}/.test(C)
-    && /key: 'products_overnight'/.test(C) && crons.some((c) => c.path === '/api/cron/trybe-products' && c.schedule === '5,35 7-9 * * *'))
+  check('the overnight job that read TRYBE from MVP\'s server is gone', !existsSync('app/api/cron/trybe-products/route.ts') && !crons.some((c) => c.path === '/api/cron/trybe-products'))
   check('product names on TRYBE help tell what a brand sells', /catalogBy\.get\(String\(x\.r\.brand_id\)\)\?\.names/.test(R))
   const O = read('components/labs/TrybeOutreach.tsx')
   check('Products on TRYBE is its own step, after the brand list and before Meta ads, and says what it did',
     O.indexOf("{ id: 'list', label:") < O.indexOf("{ id: 'products', label: 'Products on TRYBE'") && O.indexOf("{ id: 'products', label: 'Products on TRYBE'") < O.indexOf("{ id: 'meta', label: 'Meta ads'")
-    && /api\(\{ action: 'catalog_refresh' \}, \{ retry: true \}\)/.test(O) && /TRYBE asked MVP to slow down/.test(O) && /could not be read this time/.test(O))
+    && /api\(\{ action: 'catalog_refresh' \}, \{ retry: true \}\)/.test(O) && /readCatalogsThroughScout\(toRead, \{/.test(O) && /api\(\{ action: 'trybe_public', items \}\)/.test(O) && /TRYBE asked SCOUT to slow down/.test(O) && /could not be read this time/.test(O) && /refresh with the newest SCOUT/.test(O))
 }
 check('samples are checked before Meta, so no brand is counted that would be left out anyway', R.indexOf("const sm = samplesProof({ trybe: statsBy.get(id)?.samples") < R.indexOf('const spend = adSpendProof({'))
 check('samples off, missing, or not said: no place, each counted', /else leftOut\[sm\.why === 'off' \? 'samplesOff' : sm\.why === 'missing' \? 'samplesMissing' : 'samplesUnknown'\]\+\+/.test(R))
@@ -168,10 +168,10 @@ check('a count SCOUT could not make is said, not guessed', /Meta ads: \$\{metaNo
 check('a ranking that did not come back is said, never the usual search under a "Your top" heading', /if \(!t\) \{/.test(U) && /Your top 100 did not come back/.test(U) && /The list below is your usual search, not your top 100/.test(U))
 check('the usual search waits while My top 100 ranks, so the two never race', /if \(!hasDirectory \|\| top100Busy\) return/.test(U))
 check('what was read says when it was only the latest', /postsCapped: posts\.length >= 300/.test(R) && /your latest /.test(U))
-check('brands TRYBE\'s list does not flag are read from TRYBE\'s public product list, best fits first, kept a week', /jointrybe\.com\/backend\/api\/public\/brand\/\$\{encodeURIComponent\(id\)\}\/products/.test(read('lib/trybe-catalog-refresh.ts')) && /readSampleCatalogs\(toRead\.slice\(0, CATALOG_READS_MAX\)/.test(R) && /key: `samples:\$\{id\}`/.test(R) && /\.sort\(\(a, b\) => b\.match - a\.match\)/.test(R))
+check('brands TRYBE\'s list does not flag are named for SCOUT to read from TRYBE\'s public product list, best fits first, then ranked again', /if \(catalogToRead\.size < CATALOG_READS_MAX\) catalogToRead\.add\(id\)/.test(R) && /catalogToRead: Array\.from\(catalogToRead\)/.test(R) && /\.sort\(\(a, b\) => b\.match - a\.match\)/.test(R) && /const lists = \(Array\.isArray\(b\.catalogToRead\)/.test(U) && /catalogRounds < CATALOG_ROUNDS_MAX\) \{ catalogRounds\+\+; round--; continue \}/.test(U) && /Samples: \$\{samplesNote\}/.test(U))
 check('a product list not read in time is counted apart and read on the next round, never a no', /leftOut\.samplesNotRead\+\+/.test(R) && /samplesToRead,/.test(R) && /if \(!t\.toCount\?\.length\) \{ if \(moreSamples\) continue; break \}/.test(U) && /not checked for samples yet/.test(U))
 check('Find brands\' Sends samples filter and every brand card use the product lists too, read live when the filter is on', /stats: statsWith\(x\.r\.brand_id\), earningsBucket/.test(R) && /\.map\(x => String\(x\.r\.brand_id\)\), filters\.samples === true\)/.test(R) && /stats: statsBy\.has\(r\.brand_id\) \? statsWith\(r\.brand_id\) : null/.test(R))
-check('a product list that could not be kept is logged, not swallowed', /if \(ke\) console\.warn\('\[trybe\] product lists not kept:'/.test(R))
+check('a product list SCOUT read that could not be kept is said, not swallowed', /MVP could not keep what SCOUT read: \$\{k\.error\}/.test(R) && /keptError/.test(read('lib/trybe-public.ts')))
 check('the panel says how the brands that fit were found', /funnel: \{ found: searched\.got, listed: rows\.length, fit: matchedAll\.length \}/.test(R) && /MVP's search of TRYBE found/.test(U))
 check('an empty top 100 never says the brand list is empty', /No brand passed every check for your top 100 yet/.test(U))
 check('the page says the rule in its words: running Meta ads', /is running Meta ads, and sends samples/.test(U) && /running no Meta ads/.test(U) && /not checked on Meta yet/.test(U))

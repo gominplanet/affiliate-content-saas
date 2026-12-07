@@ -23,7 +23,7 @@ import { asinFromAmazonUrl, resolveFinalUrl } from '@/lib/product-link'
 import { isBlockedPinLink, choosePinDestination, amazonPinUrl, productPageUrl, LINK_IN_BIO_PATH, type PinDestinationKind, type PinProductDest } from '@/lib/pinterest-destination'
 import { readPinSettings, blogPostUrlForAsin } from '@/lib/pinterest-pin-dest-server'
 import { tileImageFor } from '@/lib/tile-image'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { scrubBanned, scrubTitle } from '@/lib/scrub'
@@ -224,7 +224,7 @@ async function productTitleFor(asin: string, given?: string): Promise<string> {
   const t = (given || '').trim()
   if (t) return t
   if (!asin) return ''
-  try { return (await fetchAmazonProduct(asin)).title || '' } catch { return '' }
+  try { return (await fetchProductFacts(asin)).title || '' } catch { return '' }
 }
 
 /**

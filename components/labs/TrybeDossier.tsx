@@ -24,6 +24,7 @@ import { scorecard, verdictOf, seriesMove, readLiveBrand, liveReadWhy, type Live
 import { adLibraryUrl } from '@/lib/trybe-pick'
 import { readScoreParts, readSavedParts, partWord, PART_LABEL, type TrybeScoreParts } from '@/lib/trybe-score'
 import { keepTrybeFacts } from '@/lib/trybe-score-keep'
+import { readTrybePublic, publicWhyWords, type PublicResult } from '@/lib/trybe-public'
 import { CHANGE_WORDS } from '@/lib/trybe-changes'
 import { GRADE, ui, Section, Tag, Meter, ScoreRing, Figure, AreaChart, Btn, TEST, payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
 import TrybeLink from '@/components/labs/TrybeLink'
@@ -38,6 +39,9 @@ type Listing = Record<string, any>
 interface DossierRead {
   brand: { id: string; name: string; website: string | null; categories: string[]; about: string | null; firstSeen: string | null; lastSeen: string | null; left: boolean } | null
   pub: { logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null } | null
+  /** When MVP read `pub` (through a member's SCOUT), and whether that was within a day. */
+  pubAt?: string | null
+  pubFresh?: boolean
   timeline: TimelineItem[]
   meta: SeriesPoint[]
   /** Its own advertiser Page on Meta, when SCOUT found it (1.57.0). */
@@ -54,7 +58,7 @@ interface DossierRead {
 }
 
 async function post(body: Record<string, unknown>) {
-  const r = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const r = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.error || `The server answered ${r.status}`)
   return j
@@ -136,6 +140,37 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
     setLoading(false)
   }, [brandId])
   useEffect(() => { void load() }, [load])
+  // ITS PRODUCTS ON TRYBE, READ THROUGH SCOUT (owner's decision, 2026-12-07:
+  // TRYBE data reaches MVP only through members' SCOUT). When MVP's copy is
+  // older than a day, or there is none, SCOUT reads the brand's public page
+  // and product list from this Chrome's TRYBE tab and MVP keeps them
+  // (lib/trybe-public). Until then the kept copy shows with its date; an older
+  // SCOUT, or a read that failed, is said under it.
+  const [pubRead, setPubRead] = useState<PublicResult | 'reading' | null>(null)
+  const pubTried = useRef<string | null>(null)
+  useEffect(() => {
+    if (loading || !d || d.pubFresh || !canDetails || pubTried.current === brandId) return
+    pubTried.current = brandId
+    void (async () => {
+      setPubRead('reading')
+      const r = await readTrybePublic((m, path) => requestTrybeApi(m, path), brandId, { brand: true })
+      if (r.read) {
+        try {
+          const k = await post({ action: 'trybe_public', item: r.read, pub: true })
+          if (k.pub) setD((x) => (x ? { ...x, pub: k.pub, pubAt: k.pubAt ?? new Date().toISOString(), pubFresh: true } : x))
+        } catch (e) { setPubRead({ why: 'failed', read: null, error: `MVP could not keep what SCOUT read: ${e instanceof Error ? e.message : 'no answer'}` }); return }
+      }
+      setPubRead(r)
+    })()
+  }, [loading, d, canDetails, brandId])
+  const pubNote = (() => {
+    if (d?.pubFresh) return ''
+    if (pubRead === 'reading') return 'SCOUT is reading its products on TRYBE...'
+    const kept = d?.pub && d.pubAt ? `As MVP last read it on ${new Date(d.pubAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. ` : ''
+    if (!canDetails) return `${kept}Read again when SCOUT can reach TRYBE in this Chrome.`
+    const why = publicWhyWords(pubRead)
+    return why ? `${kept}${why}` : kept
+  })()
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k)
@@ -440,8 +475,14 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
           )}
 
           {/* ── PRODUCTS ─────────────────────────────────────────────────── */}
+          {!d?.pub && pubNote && (
+            <Section title="Its products on TRYBE">
+              <p className="text-[13px] rounded-2xl p-4 inline-flex items-center gap-1.5" style={{ ...ui.card, ...ui.soft }}>{pubRead === 'reading' && <Loader2 size={13} className="animate-spin" />}{pubNote}</p>
+            </Section>
+          )}
           {d?.pub && (
             <Section title="Its products on TRYBE" aside={d.pub.read ? `${d.pub.products.filter((p) => p.samples).length} of ${d.pub.products.length} take sample requests` : undefined}>
+              {pubNote && <p className="text-[12px] inline-flex items-center gap-1.5" style={ui.soft}>{pubRead === 'reading' && <Loader2 size={12} className="animate-spin" />}{pubNote}</p>}
               {d.pub.read && d.pub.products.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {d.pub.products.slice(0, 9).map((p) => (

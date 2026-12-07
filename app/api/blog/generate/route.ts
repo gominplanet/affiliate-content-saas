@@ -54,7 +54,7 @@ import { stripTitleYear } from '@/lib/title-year'
 import { geniuslinkCreds, styleOfUrl } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { resolveGeniuslinkGroupId, appendAmazonSubtag, groupNameForSiteUrl } from '@/lib/geniuslink-group'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { deriveProductName } from '@/lib/product-name'
 import { verifyProductMatch } from '@/lib/product-image'
 import { researchProductFromUrl, researchProductByWebSearch } from '@/services/research'
@@ -1191,7 +1191,7 @@ async function handleGenerate(request: Request) {
   //         product facts. Creator/Pro/Admin (not Trial); best-effort.
   //
   //  COST (2026-06-12): SKIP this entirely for Amazon products. When we have an
-  //  ASIN, §5.95 below already does ONE fetchAmazonProduct() and feeds the
+  //  ASIN, §5.95 below already does ONE fetchProductFacts() and feeds the
   //  authoritative listing (title + bullets) to the writer — so the web search
   //  here was redundant AND expensive (it was the $28/mo, ~36k-input-tokens/call
   //  `blog_web_product_search` line). Only run it for NON-Amazon products
@@ -1296,7 +1296,7 @@ async function handleGenerate(request: Request) {
     // on any failure we fall back to prior behavior (model derives everything).
     amazonStep = await withTimeout(
       (async () => {
-        const product = await fetchAmazonProduct(asinOverride!).catch(() => null)
+        const product = await fetchProductFacts(asinOverride!).catch(() => null)
         if (!product?.title) return null
         const research = await researchKeyword({
           amazonTitle: product.title,

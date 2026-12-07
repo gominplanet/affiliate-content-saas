@@ -1,5 +1,6 @@
 import { isRetailerSiteImage } from '@/lib/image-guard'
-import { asinPathRegex } from '@/lib/asin'
+import { getItemDetailsByAsin, creatorsApiConfigured, type CreatorsItemDetail } from '@/services/amazon-creators'
+import { fetchKeepaProductFacts, fetchKeepaSearch, fetchKeepaListingCheck, keepaConfigured, KEEPA_DOMAIN_US, type KeepaProductFacts } from '@/services/keepa'
 export interface AmazonProduct {
   asin: string
   title: string
@@ -85,396 +86,159 @@ export function extractAsin(text: string): string | null {
   return null
 }
 
-/**
- * Search Amazon by free-text query and return the first product's
- * ASIN, or null if nothing reasonable came back / Amazon blocked us.
- *
- * Used to recover an affiliate link when a video title mentions a
- * product by name but doesn't carry the 10-char ASIN code. Cheap
- * fallback — if it fails, callers should treat the video as general
- * content rather than break the whole generation.
- */
-export async function searchAmazonForAsin(query: string): Promise<string | null> {
-  const q = (query || '').trim()
-  if (!q) return null
-  const url = `https://www.amazon.com/s?k=${encodeURIComponent(q)}`
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Cache-Control': 'no-cache',
-      },
-      // Amazon throttles datacenter IPs and can slow-loris; Node fetch has no
-      // default timeout, so cap it or a hung connection stalls the whole caller.
-      signal: AbortSignal.timeout(15_000),
-    })
-    if (!res.ok) return null
-    const html = await res.text()
-    // Match the first /dp/ASIN/ link inside a search-result tile, which
-    // is what Amazon's organic results use. Sponsored slots also use
-    // /dp/ but tend to appear first; we accept either since we still
-    // map to a real product the brand sells.
-    const match = html.match(asinPathRegex('i'))
-    return match ? match[1] : null
-  } catch {
-    return null
-  }
+// ── PRODUCT FACTS, NEVER FROM AMAZON'S PAGES (owner's decision 2026-12-07) ──
+//
+// This file used to scrape amazon.com: the product page for the title, bullet
+// points, description, price, rating, pictures and deal badges
+// (fetchAmazonProduct), the search page for an ASIN (searchAmazonForAsin) and
+// the product page again for a gallery video (probeCarouselVideo). MVP's
+// server no longer requests any Amazon page (lib/amazon-page-guard), so the
+// same facts come from the two sources MVP is allowed to read:
+//
+//   Amazon's Creators API  title, bullet points, brand, gallery, price, the
+//                          strike-through price and saving, the deal badge
+//                          and end time, star rating and review count
+//                          (services/amazon-creators getItemDetailsByAsin)
+//   Keepa                  title, brand, bullet points, the description,
+//                          gallery, Buy Box price, list price or 90-day
+//                          average, rating, reviews, a live Lightning Deal
+//                          (services/keepa fetchKeepaProductFacts)
+//
+// The Creators API wins where both answer (it is Amazon's own current data);
+// Keepa fills what it leaves out, and is the only source of the description.
+// What neither has stays empty: the shape is the one every caller already
+// reads, so "not known" is null or [], never invented.
+
+/** Which source answered, for a caller that wants to say where facts came from. */
+export type ProductFactsSource = 'creators-api' | 'keepa'
+
+function centsToPrice(c: number | null | undefined): string | null {
+  return c != null && Number.isFinite(c) && c > 0 ? `$${(c / 100).toFixed(2)}` : null
 }
 
-// Scrape basic product data from Amazon product page.
-//
-// Anti-bot resilience: Amazon's edge sometimes returns a stripped-down
-// page (no productTitle, no gallery JSON) when it suspects a bot. The
-// scraper used to silently return "all empty" data, which then poisoned
-// the downstream pipeline (a fallback grabbed Amazon's nav-bar UI
-// sprite as the "product image", and the image model rendered generic
-// products). Two defences:
-//   1. Send a more complete browser-realistic header set (Sec-Fetch-*,
-//      Upgrade-Insecure-Requests) so we look like a real Chrome tab.
-//   2. After parsing, if title/main-image/gallery are ALL empty, treat
-//      it as a bot block and THROW. Callers' catch{} fires and the
-//      pipeline falls through cleanly instead of using junk data.
-//   3. Auto-retry once with a slightly different UA + referer if first
-//      attempt looks blocked. Cheap insurance — most blocks are
-//      transient and a second hit lands fine.
-export async function fetchAmazonProduct(asin: string): Promise<AmazonProduct> {
-  const url = `https://www.amazon.com/dp/${asin}`
+/** One product's facts from what the Creators API and Keepa returned for it,
+ *  or null when neither has a title or a picture. Pure, so the merge rules
+ *  are tested without a network (scripts/test-no-amazon-fetch.ts). */
+export function mergeProductFacts(
+  asin: string,
+  creators: CreatorsItemDetail | null | undefined,
+  keepa: KeepaProductFacts | null | undefined,
+): (AmazonProduct & { sources: ProductFactsSource[] }) | null {
+  const a = String(asin || '').trim().toUpperCase()
+  const sources: ProductFactsSource[] = []
+  if (creators && (creators.title || creators.imageUrl)) sources.push('creators-api')
+  if (keepa && (keepa.title || keepa.images.length)) sources.push('keepa')
 
-  const fetchOnce = async (ua: string, referer: string | null): Promise<string> => {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': ua,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Cache-Control': 'no-cache',
-        'Sec-Fetch-Dest': 'document',
-        'Sec-Fetch-Mode': 'navigate',
-        'Sec-Fetch-Site': referer ? 'cross-site' : 'none',
-        'Sec-Fetch-User': '?1',
-        'Upgrade-Insecure-Requests': '1',
-        'DNT': '1',
-        ...(referer ? { Referer: referer } : {}),
-      },
-      // Cap each attempt; fetchAmazonProduct runs up to 3 of these sequentially.
-      signal: AbortSignal.timeout(15_000),
-    })
-    if (!res.ok) throw new Error(`Amazon fetch failed: HTTP ${res.status}`)
-    return res.text()
-  }
+  const productOnly = (u: string | null | undefined): u is string => !!u && !isRetailerSiteImage(u)
+  const images = [...new Set([creators?.imageUrl, ...(creators?.images ?? []), ...(keepa?.images ?? [])].filter(productOnly))].slice(0, 8)
+  const imageUrl = images[0] ?? null
+  const title = decodeEntities((creators?.title || keepa?.title || '').trim())
+  if (!title && !imageUrl) return null
 
-  const UA_PRIMARY = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-  const UA_RETRY = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36'
-  const UA_THIRD = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0'
-
-  const looksBlocked = (h: string) => !/id="productTitle"|"hiRes"|landingImage/i.test(h)
-  // Quick sanity check on each body — the bot-challenge page contains none of
-  // these markers, so a tiny regex probe avoids paying the full parse cost.
-  let html = await fetchOnce(UA_PRIMARY, null)
-  if (looksBlocked(html)) {
-    try { html = await fetchOnce(UA_RETRY, 'https://www.google.com/') } catch { /* keep first body */ }
-  }
-  // Third attempt, spaced out + a different engine/referer — rescues
-  // RATE-LIMIT blocks (Amazon throttling rapid hits) that a back-to-back retry
-  // doesn't. A hard datacenter-IP ban still falls through to the caller's
-  // catch{} (and the empty-scrape guard), so this never makes things worse.
-  if (looksBlocked(html)) {
-    await new Promise(r => setTimeout(r, 750))
-    try { html = await fetchOnce(UA_THIRD, 'https://www.bing.com/') } catch { /* keep prior body */ }
-  }
-
-  // Title
-  const titleMatch = html.match(/<span[^>]*id="productTitle"[^>]*>\s*([\s\S]*?)\s*<\/span>/)
-  const title = titleMatch ? decodeEntities(titleMatch[1].replace(/<[^>]+>/g, '').trim()) : ''
-
-  // Bullet points
-  const bulletsMatch = html.match(/<div[^>]*id="feature-bullets"[^>]*>([\s\S]*?)<\/div>/)
-  const bullets: string[] = []
-  if (bulletsMatch) {
-    const liMatches = bulletsMatch[1].matchAll(/<li[^>]*>\s*<span[^>]*>([\s\S]*?)<\/span>/g)
-    for (const m of liMatches) {
-      const text = decodeEntities(m[1].replace(/<[^>]+>/g, '').trim())
-      if (text && text.length > 5) bullets.push(text)
-    }
-  }
-
-  // Description
-  const descMatch = html.match(/<div[^>]*id="productDescription"[^>]*>([\s\S]*?)<\/div>/)
-  const description = descMatch
-    ? decodeEntities(descMatch[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).slice(0, 1000)
-    : ''
-
-  // Price
-  const priceMatch = html.match(/<span[^>]*class="[^"]*a-price-whole[^"]*"[^>]*>([\d,]+)<\/span>/)
-  const price = priceMatch ? `$${priceMatch[1]}` : null
-
-  // Rating
-  const ratingMatch = html.match(/(\d+\.\d+)\s+out of\s+5\s+stars/)
-  const rating = ratingMatch ? ratingMatch[1] : null
-
-  // Image — prefer the CANONICAL main product image. The old `"large":"…"`
-  // match grabbed the FIRST one on the page, which is often a related /
-  // sponsored product (→ wrong product rendered). Priority:
-  //   1. #landingImage data-old-hires — the main hi-res product photo
-  //   2. og:image meta — Amazon sets this to the main product image
-  //   3. first "hiRes" in the gallery JSON
-  //   4. legacy "large" fallback
-  // NEVER A SITE IMAGE (lib/image-guard isRetailerSiteImage): on a blocked
-  // page og:image is the Amazon logo, and it went out as "the product".
-  const productOnly = (u: string | undefined) => (u && !isRetailerSiteImage(u) ? u : undefined)
-  const imageUrl =
-    productOnly(html.match(/id="landingImage"[^>]*\bdata-old-hires="(https:\/\/[^"]+)"/)?.[1]) ||
-    productOnly(html.match(/\bdata-old-hires="(https:\/\/[^"]+)"[^>]*id="landingImage"/)?.[1]) ||
-    productOnly(html.match(/<meta[^>]+property="og:image"[^>]+content="(https:\/\/[^"]+)"/)?.[1]) ||
-    productOnly(html.match(/<meta[^>]+content="(https:\/\/[^"]+)"[^>]+property="og:image"/)?.[1]) ||
-    productOnly(html.match(/"hiRes"\s*:\s*"(https:\/\/[^"]+\.jpg[^"]*)"/)?.[1]) ||
-    productOnly(html.match(/"large"\s*:\s*"(https:\/\/[^"]+\.jpg[^"]*)"/)?.[1]) ||
-    null
-
-  // Full gallery (hi-res) so callers can vision-pick the cleanest product
-  // shot — the main image is often a multi-panel lifestyle collage.
-  const galleryImages = Array.from(html.matchAll(/"hiRes"\s*:\s*"(https:\/\/[^"]+\.jpg[^"]*)"/g)).map(m => m[1]).filter((u) => !isRetailerSiteImage(u))
-  const images = Array.from(new Set([imageUrl, ...galleryImages].filter((u): u is string => !!u))).slice(0, 8)
-
-  // Bot-block detector: if NONE of the product fields were parseable
-  // (no title, no main image, no gallery), Amazon almost certainly
-  // returned a challenge / stripped page. Throw so the caller's catch
-  // fires and the pipeline falls through to non-Amazon scraping
-  // (or no-reference) instead of returning empty data that poisons
-  // downstream image generation. Without this throw, the empty result
-  // was passed through to fetchProductImageFromPage which then grabbed
-  // Amazon's nav-bar UI sprite as the "product image".
-  if (!title && !imageUrl && images.length === 0) {
-    throw new Error(`Amazon returned non-product page for ASIN ${asin} (probable anti-bot block)`)
-  }
-
-  // Discount / deal signals — best-effort. Amazon renders these in a few
-  // different shapes depending on the deal type, so we try each and bail
-  // to null if nothing matches. Keep regexes loose; downstream prompts
-  // gracefully handle "not detected" cases.
-  //
-  // 1. priceWas: the strike-through list price. Common shapes:
-  //    <span class="a-price a-text-price"><span class="a-offscreen">$199.99</span>
-  //    <span class="basisPrice"><span class="a-offscreen">$199.99</span>
-  //    "wasPrice": "$199.99"
-  const priceWasMatch =
-    html.match(/<span[^>]*class="[^"]*a-text-price[^"]*"[^>]*>\s*<span[^>]*class="a-offscreen"[^>]*>\s*(\$[\d.,]+)/i) ||
-    html.match(/"strikethroughPrice"\s*:\s*"(\$[\d.,]+)"/i) ||
-    html.match(/"listPrice"\s*:\s*"(\$[\d.,]+)"/i) ||
-    html.match(/List Price:[\s\S]{0,100}?(\$[\d.,]+)/i)
-  const priceWas = priceWasMatch ? priceWasMatch[1] : null
-
-  // 2. priceSale: the current sale price. We use the same value as `price`
-  // above when a comparison priceWas is also present (because that IS the
-  // sale price by definition). Without a priceWas, treat as null so callers
-  // know the listing isn't on sale.
-  const priceSale = priceWas && price ? price : null
-
-  // 3. dealBadge: the textual deal label. Amazon uses several:
-  //    "Lightning Deal", "Limited time deal", "Deal of the Day", "Coupon",
-  //    "Prime Day Deal", "Black Friday Deal", "Cyber Monday Deal", "Save
-  //    extra with coupon".
-  const dealBadge =
-    html.match(/>(Lightning Deal|Limited[- ]time deal|Deal of the Day|Prime Day Deal|Black Friday Deal|Cyber Monday Deal|Holiday Deal)</i)?.[1] ||
-    (/with coupon/i.test(html) ? 'Coupon' : null)
-
-  // 4. dealEndsAt: countdown / expiration. Several shapes:
-  //    <span class="dealsTimer">Ends in 2d 4h</span> (relative)
-  //    "endDate": "2026-07-16T23:59:59Z" (JSON island, most reliable)
-  //    "Deal ends Jul 16" (plain text)
-  let dealEndsAt: string | null = null
-  const isoEnd = html.match(/"endDate"\s*:\s*"([^"]+)"/i) || html.match(/"endTime"\s*:\s*"([^"]+)"/i)
-  if (isoEnd) {
-    // Trust ISO-ish strings as-is; downstream parses with new Date().
-    dealEndsAt = isoEnd[1]
-  } else {
-    const dateText = html.match(/Deal ends ([A-Za-z]+ \d{1,2}(?:,? \d{4})?)/i)
-    if (dateText) dealEndsAt = dateText[1]
-  }
-
-  // 5. discountPct: "Save 32%" / "32% off" / "-32%"
-  const pctMatch =
-    html.match(/(?:Save|saving|You save)\s*(\d{1,2})\s*%/i) ||
-    html.match(/-(\d{1,2})\s*%/) ||
-    html.match(/(\d{1,2})\s*%\s*off/i)
-  const discountPct = pctMatch ? Math.min(99, parseInt(pctMatch[1], 10)) : null
-
+  const bullets = (creators?.features?.length ? creators.features : keepa?.features ?? []).slice(0, 6).map(decodeEntities)
+  const nowCents = creators?.priceCents ?? keepa?.priceNowCents ?? null
+  const price = centsToPrice(nowCents)
+  // The strike-through price belongs with the price it was read beside.
+  const wasCents = creators?.priceCents != null ? creators.savingBasisCents : keepa?.priceWasCents ?? null
+  const priceWas = centsToPrice(wasCents)
+  const ratingNum = creators?.rating ?? keepa?.rating ?? null
+  const discountPct = creators?.priceCents != null ? creators.savingsPct : keepa?.discountPct ?? null
   return {
-    asin,
+    asin: a,
     title,
-    bullets: bullets.slice(0, 6),
-    description,
+    bullets,
+    description: decodeEntities(keepa?.description ?? ''),
     price,
-    rating,
+    rating: ratingNum != null ? String(Math.round(ratingNum * 10) / 10) : null,
     imageUrl,
     images,
     priceWas,
-    priceSale,
-    dealBadge,
-    dealEndsAt,
+    priceSale: priceWas && price ? price : null,
+    dealBadge: creators?.dealBadge ?? (keepa?.lightningDeal ? 'Lightning Deal' : null),
+    dealEndsAt: creators?.dealEndsAt ?? null,
     discountPct,
+    sources,
   }
 }
 
-// ── Carousel-video probe ─────────────────────────────────────────────────────
-// Returns true when the product's IMAGE CAROUSEL (the main gallery at the
-// top of the product page) contains at least one video. Used by the
-// /campaigns search to let users pre-filter to "products with a video the
-// AI can grab a frame from" before queueing.
-//
-// Detection strategy: Amazon's image gallery is configured by an embedded
-// JS island near the top of the page. Products with carousel videos have
-// one of these signals:
-//   - "videoUrl": "..."          ← canonical key in imageGalleryData / colorImages
-//   - "videos":[{               ← array form when multiple videos exist
-//   - data-video-url="..."       ← rendered into the thumbnail nav
-//   - "videoBlock"               ← legacy gallery shape, still in use
-//
-// We DON'T match A+ content videos (those live further down the page in a
-// separate `aplus-...` block) or "Customer videos" (in the reviews
-// section) — both are out of carousel scope. The substring search is
-// anchored to the imageBlock section to avoid false positives.
-export type CarouselVideoVerdict =
-  | 'has-video'
-  | 'no-video'
-  | 'fetch-failed'      // network error
-  | 'bot-challenge'     // 200 OK but the body lacks product markers (challenge page)
-  | 'not-found'         // 404 on every attempt — likely delisted OR IP-level 404 block
-
-export async function hasCarouselVideo(asin: string): Promise<boolean> {
-  return (await probeCarouselVideo(asin)) === 'has-video'
+function noDataError(a: string): Error {
+  return new Error(`No product data for ASIN ${a}: neither Amazon's Creators API nor Keepa returned it${!creatorsApiConfigured() && !keepaConfigured() ? ' (neither is configured)' : ''}.`)
 }
 
-/** Returns the full verdict for a single ASIN so callers can distinguish
- *  "product has no video" from "Amazon blocked us, we don't know". The
- *  boolean wrapper above maps the latter to false so legacy callers keep
- *  their old behavior. 2026-06-09: expanded patterns + UA rotation +
- *  bot-challenge sniffing after the first pass returned 0 matches on
- *  every keyword (Amazon was serving challenge pages from Vercel IPs). */
-export async function probeCarouselVideo(asin: string): Promise<CarouselVideoVerdict> {
-  // 2026-06-09 v3: copy the working retry pattern from fetchAmazonProduct.
-  // Amazon's edge serves a tiny (~5KB) bot-challenge page on the first
-  // hit from Vercel IPs, but a second attempt with a different UA + a
-  // Google Referer usually lands on the real product page. Without this
-  // the v2 probe was returning verdict='bot-challenge' for 100% of ASINs.
-  const UAS = [
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  ]
-  const baseHeaders = {
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Accept-Encoding': 'gzip, deflate, br',
-    'Cache-Control': 'no-cache',
-    'Sec-Fetch-Dest': 'document',
-    'Sec-Fetch-Mode': 'navigate',
-    'Sec-Fetch-User': '?1',
-    'Upgrade-Insecure-Requests': '1',
-    'DNT': '1',
+/**
+ * The product facts a post is written from, by ASIN, from the Creators API and
+ * Keepa together. Throws when neither has a title or a picture for it, so a
+ * caller's existing catch (the one that used to fire on an Amazon bot block)
+ * still fires on "MVP has no data for this product".
+ */
+export async function fetchProductFacts(asin: string): Promise<AmazonProduct & { sources: ProductFactsSource[] }> {
+  const a = String(asin || '').trim().toUpperCase()
+  if (!/^[A-Z0-9]{10}$/.test(a)) throw new Error(`Not an ASIN: ${String(asin).slice(0, 20)}`)
+  const [creators, keepa] = await Promise.all([
+    creatorsApiConfigured() ? getItemDetailsByAsin([a]).then((m) => m.get(a) ?? null).catch(() => null) : Promise.resolve(null),
+    keepaConfigured() ? fetchKeepaProductFacts(a).catch(() => null) : Promise.resolve(null),
+  ])
+  const merged = mergeProductFacts(a, creators, keepa)
+  if (!merged) throw noDataError(a)
+  return merged
+}
+
+/**
+ * The same for many products at once: one paced Creators API pass (10 a
+ * request, about one request a second) and Keepa a few at a time, so a long
+ * list neither floods the Creators API's rate limit nor waits on it product by
+ * product. Products neither source knows are simply absent from the map.
+ */
+export async function fetchProductFactsMany(asins: string[]): Promise<Map<string, AmazonProduct & { sources: ProductFactsSource[] }>> {
+  const list = [...new Set(asins.map((x) => String(x || '').trim().toUpperCase()).filter((x) => /^[A-Z0-9]{10}$/.test(x)))]
+  const out = new Map<string, AmazonProduct & { sources: ProductFactsSource[] }>()
+  if (!list.length) return out
+  const keepaFacts = new Map<string, KeepaProductFacts>()
+  const queue = [...list]
+  const [creators] = await Promise.all([
+    creatorsApiConfigured() ? getItemDetailsByAsin(list).catch(() => new Map<string, CreatorsItemDetail>()) : Promise.resolve(new Map<string, CreatorsItemDetail>()),
+    keepaConfigured()
+      ? Promise.all(Array.from({ length: 4 }, async () => {
+        while (queue.length) {
+          const a = queue.shift()!
+          const k = await fetchKeepaProductFacts(a).catch(() => null)
+          if (k) keepaFacts.set(a, k)
+        }
+      }))
+      : Promise.resolve([]),
+  ])
+  for (const a of list) {
+    const m = mergeProductFacts(a, creators.get(a), keepaFacts.get(a))
+    if (m) out.set(a, m)
   }
+  return out
+}
 
-  // Return both the body AND the status so the caller can distinguish
-  // 404 (likely delisted) from generic non-2xx (network / bot-block).
-  const fetchOnce = async (url: string, ua: string, referer: string | null): Promise<{ html: string | null; status: number }> => {
-    try {
-      const res = await fetch(url, {
-        headers: {
-          ...baseHeaders,
-          'User-Agent': ua,
-          'Sec-Fetch-Site': referer ? 'cross-site' : 'none',
-          ...(referer ? { Referer: referer } : {}),
-        },
-        signal: AbortSignal.timeout(8000),
-      })
-      // 404 is informative on its own (likely delisted) — pass it back so
-      // the caller can return 'not-found' instead of falling through to
-      // 'bot-challenge'.
-      if (res.status === 404) return { html: null, status: 404 }
-      if (!res.ok) return { html: null, status: res.status }
-      return { html: await res.text(), status: res.status }
-    } catch {
-      return { html: null, status: 0 }
-    }
-  }
+/**
+ * The ASIN Amazon's own search would show first for a product name, from
+ * Keepa's product search (it leaves sponsored listings out). 10 Keepa tokens a
+ * call. Null when the search could not run or found nothing; callers treat
+ * that as "no product found", as they did when the Amazon search page blocked
+ * MVP.
+ */
+export async function searchProductAsin(query: string): Promise<string | null> {
+  const q = (query || '').trim()
+  if (!q || !keepaConfigured()) return null
+  const found = await fetchKeepaSearch(q, KEEPA_DOMAIN_US).catch(() => null)
+  return found && found.length ? found[0].asin : null
+}
 
-  const isReal = (html: string) =>
-    /id="productTitle"|landingImage|imageGalleryData|"hiRes"/i.test(html)
+// ── Carousel video and "still a product", from Keepa ─────────────────────────
+//
+// 'has-video' / 'no-video'  Keepa has the listing, with or without a gallery video
+// 'not-found'               Keepa says the ASIN is not a product
+// 'fetch-failed'            no answer, or Keepa has no data: says nothing either way
+export type CarouselVideoVerdict = 'has-video' | 'no-video' | 'fetch-failed' | 'not-found'
 
-  // Attempt order (each ~1.5s, total worst case ~6s):
-  //   1. Desktop URL, UA[0]                      → first hit
-  //   2. Desktop URL, UA[1], Google referer      → usually unblocks
-  //   3. Mobile URL, UA[2]                       → different edge, last resort
-  const desktopUrl = `https://www.amazon.com/dp/${asin}`
-  const mobileUrl = `https://www.amazon.com/gp/aw/d/${asin}`
-
-  const r1 = await fetchOnce(desktopUrl, UAS[0], null)
-  let html = r1.html
-  let any404 = r1.status === 404
-  if (html == null || !isReal(html)) {
-    const r2 = await fetchOnce(desktopUrl, UAS[1], 'https://www.google.com/')
-    if (r2.status === 404) any404 = true
-    if (r2.html != null && isReal(r2.html)) html = r2.html
-    else {
-      const r3 = await fetchOnce(mobileUrl, UAS[2], 'https://www.google.com/')
-      if (r3.status === 404) any404 = true
-      if (r3.html != null && isReal(r3.html)) html = r3.html
-    }
-  }
-  // All 3 attempts came back with a real product page? Continue.
-  // All 3 attempts came back 404? The ASIN is genuinely (or apparently)
-  // delisted — distinct from a bot challenge.
-  if (html == null || !isReal(html)) {
-    return any404 && !html ? 'not-found' : 'bot-challenge'
-  }
-
-  // 2026-06-09 v4: scan up to 500KB instead of 150KB. Diagnostic on
-  // B08731J1L4 proved that for many products the imageBlock / videoBlock
-  // / colorImages JSON islands live at byte ~320K — well past the v3
-  // 150KB window. A+ content + customer reviews live further down
-  // (~700K+), so 500K is a safe ceiling that catches the gallery
-  // without picking up A+ videos as false positives.
-  const head = html.slice(0, 500_000)
-
-  // Carousel-video signals, in rough order of how reliable each is.
-  // Tolerant of whitespace + quote-style variations.
-  // 2026-06-09 v2: added .mp4 / .m3u8 URL fallback, ASMVideoUrl,
-  // altVideoId, videoBlockId, video-block hyphenated, thumbVideo /
-  // mainVideo, and a-video-* attrs — after the v1 patterns missed
-  // every solar product on a 44-candidate scan.
-  const patterns: RegExp[] = [
-    /"mediaTypeCount"\s*:\s*\{[^}]*"video"\s*:\s*[1-9]/,      // explicit count
-    /"videoUrl"\s*:\s*"https?:\/\//i,                          // canonical URL
-    /"videoUrl"\s*:\s*"\/\//i,                                 // protocol-relative
-    /"videos"\s*:\s*\[\s*\{/,                                  // videos array (objects)
-    /"videos"\s*:\s*\[\s*"/,                                   // array-of-urls form
-    /data-video-url\s*=\s*["']https?:\/\//i,                   // rendered attr
-    /id\s*=\s*["']videoBlock["']/,                             // legacy block
-    /class\s*=\s*["'][^"']*vse-video-player/i,                 // VSE player wrapper
-    /"isVideo"\s*:\s*true/i,                                   // per-asset flag
-    /"videoBlockId"\s*:/i,                                     // gallery video block ID
-    /video-block/i,                                            // hyphenated class
-    /a-video-(?:url|format|type)/i,                            // Amazon-prefixed attrs
-    /"thumbVideo"\s*:/i,                                       // thumb-attached video
-    /"mainVideo"\s*:/i,                                        // main slot video
-    /"altVideoId"\s*:\s*"/i,                                   // alt-slot video id
-    /"ASMVideoUrl"\s*:/i,                                      // Amazon Standard Media
-    // 2026-06-09 v4: definitive Amazon-side signals discovered via
-    // B08731J1L4 diagnostic. These two cover every carousel video MVP
-    // has tested so far.
-    /vse-vms-transcoding-artifact/i,                           // Amazon's internal video CDN host
-    /"videoBlock"\s*:/i,                                       // gallery JSON key (no Id suffix)
-    // Broadest fallback: any .mp4 / .m3u8 URL anywhere in the head.
-    // Carousel videos are almost always one of these formats; A+
-    // content videos live further down the page (>700KB), so the
-    // 500KB scan window above keeps this safe.
-    /https?:[^"' ]+\.(?:mp4|m3u8|mov|webm)(?:\?[^"' ]*)?/i,
-  ]
-  for (const p of patterns) {
-    if (p.test(head)) return 'has-video'
-  }
-  return 'no-video'
+export async function carouselVideoVerdict(asin: string): Promise<CarouselVideoVerdict> {
+  const r = await fetchKeepaListingCheck(String(asin || '').toUpperCase()).catch(() => null)
+  if (!r || r.state === 'unknown' || r.state === 'absent') return 'fetch-failed'
+  if (r.state === 'invalid') return 'not-found'
+  if (r.hasCarouselVideo === null) return 'fetch-failed'
+  return r.hasCarouselVideo ? 'has-video' : 'no-video'
 }

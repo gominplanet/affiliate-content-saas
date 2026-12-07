@@ -44,11 +44,12 @@ import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/co
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
 import { TRYBE_INVITES_INBOX_PATH, readInboxInvites } from '@/lib/trybe-invites-inbox'
+import { readCatalogsThroughScout, catalogRunWords, CATALOG_ROUND, CATALOG_ROUNDS_MAX } from '@/lib/trybe-public'
 import { acceptInvite, declineInvite } from '@/lib/trybe-invite-accept'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
 import TrybeLink from '@/components/labs/TrybeLink'
-import { SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_DECLINE_MIN_VERSION, SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
+import { SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_DECLINE_MIN_VERSION, SCOUT_TRYBE_PUBLIC_MIN_VERSION, SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
 import { META_ADS_FRESH_MS, TOP100_FRESH_MS, type PickReason, type MetaTrust } from '@/lib/trybe-pick'
 import type { AdMomentum } from '@/lib/trybe-momentum'
 import { type AfterState } from '@/lib/trybe-playbook'
@@ -768,6 +769,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     creatorsKnown?: boolean; mix?: { small: number; mid: number; big: number; unknown: number; says: string | null } | null
     /** A search by a brand's name: over all of TRYBE, the filters paused. */
     nameSearch?: { query: string; pausedFilters: boolean } | null
+    /** Product lists for SCOUT to read for samples, best fits first (lib/trybe-public). */
+    catalogToRead?: string[]
     /** My top 100: what was left out and why. */
     top100?: { leftOut: { known: number; noMetaAds: number; metaUnclear: number; notCounted: number; samplesOff: number; samplesMissing: number; samplesNone?: number; samplesUnknown: number; samplesNotRead?: number }; considered: number; kept: number; provenSamples: number; apps?: number; toCount?: Array<{ brand_id: string; name: string }>; samplesToRead?: number; funnel?: { found: number; listed: number; fit: number } } | null } | null>(null)
   // MY TOP 100 (Seb, 2026-11-05; lib/trybe-top100): MVP reads the creator's
@@ -1643,6 +1646,38 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     return () => clearTimeout(t)
   }, [hasDirectory, catsKey, kwsKey, liveNonce, showMine, sortBy, payType, JSON.stringify(filters), nameQ.trim(), prioritiesEdited ? JSON.stringify(priorities) : '', top100 ? JSON.stringify(top100.profile) : '', !!top100Busy, joinedIds ? joinedIds.length : -1]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // SENDS SAMPLES, READ THROUGH SCOUT (owner's decision, 2026-12-07: TRYBE
+  // data reaches MVP only through members' SCOUT). With the Sends samples
+  // filter on, the search names the brands whose product list on TRYBE MVP
+  // has not read in a week; SCOUT reads them from the TRYBE tab, a few at a
+  // time (lib/trybe-public), MVP keeps them, and the search runs again. Each
+  // brand is asked once a visit. An older SCOUT, or lists that could not be
+  // read, are said under the list, never shown as "no samples".
+  const catalogTried = useRef(new Set<string>())
+  const [catalogBusy, setCatalogBusy] = useState<string | null>(null)
+  const [catalogNote, setCatalogNote] = useState<string | null>(null)
+  const catalogKey = (live?.catalogToRead ?? []).join(',')
+  useEffect(() => {
+    const ids = (live?.catalogToRead ?? []).filter((id) => !catalogTried.current.has(id)).slice(0, CATALOG_ROUND)
+    if (!ids.length || catalogBusy || top100Busy || liveLoading || preview) return
+    if (!canRequests) { setCatalogNote(`${ids.length === 1 ? 'A brand' : `${ids.length} brands`} here not checked for samples yet: SCOUT reads that from TRYBE, and TRYBE is not open with SCOUT in this Chrome.`); return }
+    if (!scoutAtLeast(scoutVersion, SCOUT_TRYBE_PUBLIC_MIN_VERSION)) { setCatalogNote(`${ids.length === 1 ? 'A brand' : `${ids.length} brands`} here not checked for samples yet: the brands\u2019 products on TRYBE refresh with the newest SCOUT.`); return }
+    ids.forEach((id) => catalogTried.current.add(id))
+    void (async () => {
+      setCatalogBusy(`Reading ${ids.length} brand${ids.length === 1 ? '' : 's'}\u2019 products on TRYBE through SCOUT, to see which take sample requests`)
+      const r = await readCatalogsThroughScout(ids, {
+        ask: (m, path) => requestTrybeApi(m, path),
+        keep: async (items) => { try { const d = await api({ action: 'trybe_public', items }); return { ok: true, kept: Number(d.kept) || 0 } } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'no answer' } } },
+        stop: () => leftRef.current,
+        onProgress: (done, total) => setCatalogBusy(`Reading brands\u2019 products on TRYBE through SCOUT: ${done} of ${total}`),
+      })
+      setCatalogBusy(null)
+      setCatalogNote(r.updateScout || r.refused || r.keptError || r.failed ? catalogRunWords(r, ids.length) : null)
+      // Searched again with what SCOUT read.
+      if (r.kept) setLiveNonce((n) => n + 1)
+    })()
+  }, [catalogKey, catalogBusy, top100Busy, liveLoading, preview, canRequests, scoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /** What the page keeps from a search's answer. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function liveOf(d: any): NonNullable<typeof live> {
@@ -1652,7 +1687,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       // the spend note, the crowd window and the read counts were sent and
       // read but never copied, so none of them ever showed.
       crowdDays: d.crowdDays ?? null, spendKnown: d.spendKnown ?? null, mix: d.mix ?? null,
-      readCounts: d.readCounts, metaTodo: d.metaTodo, creatorsKnown: d.creatorsKnown, nameSearch: d.nameSearch ?? null, top100: d.top100 ?? null, tally: d.tally ?? null }
+      readCounts: d.readCounts, metaTodo: d.metaTodo, creatorsKnown: d.creatorsKnown, nameSearch: d.nameSearch ?? null, top100: d.top100 ?? null, tally: d.tally ?? null,
+      catalogToRead: Array.isArray(d.catalogToRead) ? d.catalogToRead.map(String) : [] }
   }
 
   /** MY TOP 100: the TRYBE brands the creator works with (SCOUT), then their
@@ -1704,6 +1740,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setTop100Error(null)
       const ask = { action: 'browse', categories: [], keywords: [], limit: TOP100, top100: { categories: d.profile.categories, keywords: d.profile.keywords, joined } }
       let metaNote: string | null = null
+      // SAMPLES, READ THROUGH SCOUT (owner's decision, 2026-12-07: TRYBE data
+      // reaches MVP only through members' SCOUT). The product lists MVP has
+      // not read in a week are named by the ranking; SCOUT reads them from the
+      // TRYBE tab, a few at a time, MVP keeps them, and the list is ranked
+      // again. An older SCOUT, or a read that failed, is said in the note.
+      let samplesNote: string | null = null
+      const canCatalogs = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_PUBLIC_MIN_VERSION)
+      let catalogsHalted = false
+      let catalogRounds = 0
       let unread = Infinity
       for (let round = 0; round < META_ROUNDS_MAX; round++) {
         setTop100Busy(round ? 'Ranking again with what MVP just checked' : 'Ranking TRYBE for you and checking which brands take sample requests')
@@ -1712,6 +1757,25 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         setLive(liveOf(b)); setLiveLoading(false)
         const t = b.top100
         if (!t || t.kept >= TOP100 || top100Stop.current || leftRef.current) break
+        const lists = (Array.isArray(b.catalogToRead) ? (b.catalogToRead as string[]) : []).slice(0, CATALOG_ROUND)
+        if (lists.length && !catalogsHalted) {
+          if (!canCatalogs) {
+            catalogsHalted = true
+            samplesNote = `${lists.length === 1 ? 'A brand' : `${lists.length} brands`} not checked for samples yet: the brands\u2019 products on TRYBE refresh with the newest SCOUT.`
+          } else {
+            setTop100Busy(`Reading ${lists.length} brands\u2019 products on TRYBE through SCOUT, to see which take sample requests (${t.kept} of ${TOP100} so far)`)
+            const cr = await readCatalogsThroughScout(lists, {
+              ask: (m, path) => requestTrybeApi(m, path),
+              keep: async (items) => { try { const d = await api({ action: 'trybe_public', items }); return { ok: true, kept: Number(d.kept) || 0 } } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'no answer' } } },
+              stop: () => top100Stop.current || leftRef.current,
+              onProgress: (done, total) => setTop100Busy(`Reading brands\u2019 products on TRYBE through SCOUT: ${done} of ${total} (${t.kept} of ${TOP100} so far)`),
+            })
+            if (cr.updateScout || cr.refused || cr.keptError || cr.failed || !cr.kept) samplesNote = catalogRunWords(cr, lists.length)
+            if (cr.updateScout || cr.refused || cr.keptError || !cr.kept) catalogsHalted = true
+            // Ranked again with what SCOUT just read; these rounds do not use up the Meta rounds.
+            if (cr.kept && !top100Stop.current && !leftRef.current && catalogRounds < CATALOG_ROUNDS_MAX) { catalogRounds++; round--; continue }
+          }
+        }
         // Product lists still to read for samples are read on the next
         // ranking, as long as each one reads more.
         const moreSamples = (t.samplesToRead ?? 0) > 0 && t.samplesToRead < unread
@@ -1727,6 +1791,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         if (!run.read && !run.noCount) { metaNote = metaAdsWords(run, scoutVersion).text; break }
       }
       if (metaNote) setTop100(x => (x ? { ...x, note: [x.note, `Meta ads: ${metaNote}`].filter(Boolean).join(' ') } : x))
+      if (samplesNote) setTop100(x => (x ? { ...x, note: [x.note, `Samples: ${samplesNote}`].filter(Boolean).join(' ') } : x))
     } catch (e) {
       const why = e instanceof Error ? e.message : 'no answer'
       setTop100Error(why)
@@ -2109,39 +2174,54 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       if (dailyStop.current) { stopRest(['products', 'sites', 'meta'], 'Stopped.'); return }
       // 3. EVERY BRAND'S PRODUCTS ON TRYBE (Seb, 2026-11-06: "as much relevant
       // and updated data as possible from trybe"): which take sample
-      // requests, and what they are. MVP's server reads TRYBE's public pages,
-      // so the TRYBE tab is not used; each is kept a week.
+      // requests, and what they are, each kept a week. THROUGH SCOUT ONLY
+      // (owner's decision, 2026-12-07: TRYBE data reaches MVP only through
+      // members' SCOUT): MVP names the brands not read in a week, SCOUT reads
+      // each brand's public list from this TRYBE tab, two at a time with a
+      // pause (lib/trybe-public), and MVP keeps what it read.
       {
-        step('products', 'running', 'Reading each brand\u2019s products on TRYBE (MVP\u2019s server reads them, not your TRYBE tab)...')
-        const sum = { read: 0, open: 0, refuse: 0, none: 0, failed: 0 }
-        let left: number | null = null, listed = 0, refused = false, failedCall = ''
+        step('products', 'running', 'SCOUT is reading each brand\u2019s products on TRYBE from your TRYBE tab, a few at a time...')
+        const sum = { read: 0, kept: 0, failed: 0 }
+        let left: number | null = null, listed = 0, refused = false, failedCall = '', oldScout = false, keptError = ''
         // UNTIL NONE IS LEFT (Seb, 2026-11-10: "runs and runs until all of the
         // jobs are complete"): no cap on rounds. TRYBE asking to slow down is a
         // pause, not the end: a minute, up to five times; a round that read
-        // nothing and failed nothing ends it.
+        // nothing ends it.
         let slowDowns = 0
         for (;;) {
           if (dailyStop.current) break
-          let r: { read: number; left: number; listed: number; open: number; refuse: number; none: number; refused: boolean; failed: number }
+          let r: { toRead?: string[]; left: number; listed: number }
           try { r = await api({ action: 'catalog_refresh' }, { retry: true }) } catch (e) { failedCall = e instanceof Error ? e.message : 'no answer'; break }
           left = r.left; listed = r.listed
-          sum.read += r.read; sum.open += r.open; sum.refuse += r.refuse; sum.none += r.none; sum.failed += r.failed
-          step('products', 'running', `${sum.read.toLocaleString()} brand${sum.read === 1 ? '' : 's'}\u2019 products read this run. About ${left.toLocaleString()} left.`)
-          if (r.refused) {
+          const toRead = Array.isArray(r.toRead) ? r.toRead : []
+          if (!toRead.length) break
+          const leftAtStart = r.left
+          const run = await readCatalogsThroughScout(toRead, {
+            ask: (m, path) => requestTrybeApi(m, path),
+            keep: async (items) => { try { const d = await api({ action: 'trybe_public', items }); return { ok: true, kept: Number(d.kept) || 0 } } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'no answer' } } },
+            stop: () => dailyStop.current,
+            onProgress: (done) => step('products', 'running', `${(sum.read + done).toLocaleString()} brand${sum.read + done === 1 ? '' : 's'}\u2019 products read through SCOUT this run. About ${Math.max(0, leftAtStart - done).toLocaleString()} left.`),
+          })
+          sum.read += run.read; sum.kept += run.kept; sum.failed += run.failed
+          if (run.keptError) { keptError = run.keptError; break }
+          if (run.updateScout) { oldScout = true; break }
+          if (run.refused) {
             if (++slowDowns > SLOW_DOWN_TRIES) { refused = true; break }
-            step('products', 'running', `${sum.read.toLocaleString()} read. TRYBE asked MVP to slow down, so it waits a minute and carries on (${slowDowns} of ${SLOW_DOWN_TRIES}). About ${left.toLocaleString()} left.`)
+            step('products', 'running', `${sum.read.toLocaleString()} read. TRYBE asked SCOUT to slow down, so it waits a minute and carries on (${slowDowns} of ${SLOW_DOWN_TRIES}). About ${(left ?? 0).toLocaleString()} left.`)
             const until = Date.now() + SLOW_DOWN_WAIT_MS
             while (Date.now() < until && !dailyStop.current) await new Promise((res) => setTimeout(res, 1000))
             continue
           }
-          if (!r.left || (!r.read && !r.failed)) break
+          if (!run.read) break
         }
-        const split = sum.read ? ` ${sum.open.toLocaleString()} take sample requests, ${sum.refuse.toLocaleString()} refuse samples on every product, ${sum.none.toLocaleString()} list no products.` : ''
-        if (failedCall) step('products', sum.read ? 'warn' : 'failed', `${sum.read ? `${sum.read.toLocaleString()} read, then it stopped: ` : 'Not read: '}${failedCall}.${split}`)
-        else if (refused) step('products', 'warn', `${sum.read.toLocaleString()} read, then TRYBE asked MVP to slow down ${SLOW_DOWN_TRIES} times, so it stopped. The other ${(left ?? 0).toLocaleString()} are read by MVP\u2019s server overnight, or on the next press.${split}`)
-        else if (dailyStop.current) step('products', 'skipped', `Stopped after ${sum.read.toLocaleString()}.${split} The rest carry on next time.`)
+        const haveWeek = listed ? Math.max(0, listed - (left ?? 0)) : 0
+        if (failedCall) step('products', sum.read ? 'warn' : 'failed', `${sum.read ? `${sum.read.toLocaleString()} read, then it stopped: ` : 'Not read: '}${failedCall}.`)
+        else if (oldScout) step('products', sum.read ? 'warn' : 'failed', `The brands\u2019 products on TRYBE refresh with the newest SCOUT, so ${sum.read ? `only ${sum.read.toLocaleString()} were` : 'none were'} read this time. MVP\u2019s copy stays as it was: ${haveWeek.toLocaleString()} of ${listed.toLocaleString()} brands have their products from the last week.`)
+        else if (keptError) step('products', 'warn', `SCOUT read ${sum.read.toLocaleString()}, but MVP could not keep ${sum.kept ? 'all of ' : ''}them: ${keptError}. They are read again next time.`)
+        else if (refused) step('products', 'warn', `${sum.read.toLocaleString()} read, then TRYBE asked SCOUT to slow down ${SLOW_DOWN_TRIES} times, so it stopped. The other ${(left ?? 0).toLocaleString()} are read on the next press.`)
+        else if (dailyStop.current) step('products', 'skipped', `Stopped after ${sum.read.toLocaleString()}. The rest carry on next time.`)
         else if (!sum.read && left === 0) step('products', 'skipped', `Every brand\u2019s products on TRYBE were read in the last week: not needed again yet.`)
-        else step('products', left ? 'warn' : 'done', `${sum.read.toLocaleString()} brand${sum.read === 1 ? '' : 's'}\u2019 products read.${split}${left ? ` ${left.toLocaleString()} could not be read this time (${sum.failed.toLocaleString()} did not answer) and are tried again next time.` : ` Every one of the ${listed.toLocaleString()} brands on TRYBE\u2019s list now has its products from this week.`}`)
+        else step('products', left ? 'warn' : 'done', `${sum.read.toLocaleString()} brand${sum.read === 1 ? '' : 's'}\u2019 products read through SCOUT.${left ? ` ${left.toLocaleString()} could not be read this time (${sum.failed.toLocaleString()} did not answer) and are tried again next time.` : ` Every one of the ${listed.toLocaleString()} brands on TRYBE\u2019s list now has its products from this week.`}`)
       }
       if (dailyStop.current) { stopRest(['sites', 'meta'], 'Stopped.'); return }
       // 4. THE BRANDS' WEBSITES, HOW KNOWN EACH IS, ITS TIKTOK AND ITS PAY LINE
@@ -3523,6 +3603,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               </div>
             )}
             {liveError && <p className="text-[12px] mb-3" style={{ color: RED }}>{liveError}</p>}
+            {/* Sends samples: product lists read through SCOUT now, or why some are not checked (lib/trybe-public). */}
+            {catalogBusy && <p className="text-[12px] mb-3 inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {catalogBusy}</p>}
+            {!catalogBusy && catalogNote && <p className="text-[12px] mb-3" style={{ color: AMBER }}>{catalogNote}</p>}
             {/* A badge MVP could not read is said, never shown as none (lib/trybe-standing). */}
             {live && live.brands.length > 0 && standingNote && !preview && (
               <p className="text-[12px] mb-3 flex flex-wrap items-center gap-x-2" style={{ color: AMBER }}>

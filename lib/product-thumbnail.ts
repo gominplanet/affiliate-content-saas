@@ -6,7 +6,7 @@
 // face model) next to the real product, with a short baked hook. Best-effort:
 // returns null when there's nothing to work with, so the caller carries on.
 
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { getThumbnailFaceRef } from '@/lib/identity-anchor'
 import { rehostAll, composeWithNanoBananaPro, composeWithNanoBanana } from '@/lib/thumbnail-generators'
 import { NO_BRAND_IMAGE_CLAUSE } from '@/lib/image-guard'
@@ -73,7 +73,7 @@ export async function buildProductThumbnail(
   const withText = opts.withText !== false
   try {
     if (!(await productThumbnailAllowed(sb, opts.userId, opts.tier)).ok) return null
-    const product = await fetchAmazonProduct(opts.asin).catch(() => null)
+    const product = await fetchProductFacts(opts.asin).catch(() => null)
     // Feed the model the REAL product photos (main + one more angle) so it
     // reproduces the actual item, not a generic stand-in. Falls back to the
     // single main image.

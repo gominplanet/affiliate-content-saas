@@ -1,10 +1,10 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// Read an Amazon Influencer "idea list" (/shop/<handle>/list/<id>) server-side.
-// Amazon lazy-loads long lists, so a single fetch reliably returns the FIRST
-// page (~20 items) — enough to pick a top 10. The SCOUT extension captures the
-// FULL list in-browser and posts the same shape to /api/idea-list/ingest; this
-// module is the paste-a-URL path (and the parser both share).
+// An Amazon Influencer "idea list" (/shop/<handle>/list/<id>). The SCOUT
+// extension reads the FULL list in the creator's browser and posts it to
+// /api/idea-list/ingest. MVP's server never fetches the list page (owner's
+// decision 2026-12-07): fetchIdeaList checks a pasted link and says to use
+// SCOUT. parseIdeaListHtml stays the parser for list HTML.
 
 export interface IdeaListItem {
   asin: string
@@ -19,8 +19,6 @@ export interface IdeaListParse {
   items: IdeaListItem[]
   partial: boolean          // true when declaredCount > items.length (lazy-load tail not fetched)
 }
-
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
 
 /** Pull the list's ASINs (+ best-effort title/image) out of the list HTML. */
 export function parseIdeaListHtml(html: string): IdeaListParse {
@@ -64,7 +62,8 @@ export function parseIdeaListHtml(html: string): IdeaListParse {
   }
 }
 
-/** Fetch + parse a list URL. Throws on a non-200 / robot page. */
+/** Check a pasted list URL. MVP's server does not fetch it: this always
+ *  throws a UserFacingError saying what to do instead. */
 export async function fetchIdeaList(rawUrl: string): Promise<IdeaListParse> {
   const url = normalizeListUrl(rawUrl)
   if (!url) {
@@ -85,29 +84,13 @@ export async function fetchIdeaList(rawUrl: string): Promise<IdeaListParse> {
         : 'That does not look like an Amazon idea-list link. It should look like amazon.com/shop/yourname/list/XXXXXXX.',
     )
   }
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' },
-    signal: AbortSignal.timeout(25_000),
-  })
-  if (!res.ok) {
-    throw new UserFacingError(
-      res.status === 404
-        ? 'Amazon says that list does not exist. It may have been deleted, or it may be private.'
-        : `Amazon would not return that list (${res.status}). Try again in a moment, or use the SCOUT extension.`,
-    )
-  }
-  const html = await res.text()
-  const parsed = parseIdeaListHtml(html)
-  if (parsed.items.length === 0) {
-    if (/api-services-support|To discuss automated access|Robot Check/i.test(html)) {
-      // THE ONE CAUSE SCOUT ACTUALLY SOLVES. The old path buried this answer
-      // in a sentence that offered SCOUT whatever had gone wrong, which is the
-      // same as never offering it.
-      throw new UserFacingError('Amazon blocked the read with a bot check. Use the SCOUT extension instead: it reads the list from your own browser, where you are signed in.')
-    }
-    throw new UserFacingError('That list opened fine but has no products in it yet.')
-  }
-  return parsed
+  // MVP'S SERVER READS NO AMAZON PAGE (owner's decision 2026-12-07;
+  // lib/amazon-page-guard). This used to fetch the list page here. A pasted
+  // list link is now read by SCOUT in the creator's own browser (which posts
+  // the same shape to /api/idea-list/ingest), and the paste box says so
+  // rather than trying.
+  void url
+  throw new UserFacingError('MVP no longer reads Amazon pages from its own server, so a pasted list link is not read here. Use the SCOUT extension: it reads the list from your own browser, where you are signed in, and brings it into MVP.')
 }
 
 /** An Amazon storefront rather than a list: /shop/<handle> with no /list/.

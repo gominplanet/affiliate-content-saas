@@ -34,7 +34,7 @@ const ROUTE = live(read('app/api/launch/items/[id]/title/route.ts'))
     /productTitle\?: string \| null/.test(LIB_RAW),
     'an ASIN is ten characters that name nothing')
   check('and is looked up when it was not',
-    /await fetchAmazonProduct\(asin\)/.test(LIB),
+    /await fetchProductFacts\(asin\)/.test(LIB),
     'a caller should not have to know to make that call to get a usable title')
   check('the lookup never breaks the writer',
     /catch \{ \/\* the ASIN alone still beats nothing \*\//.test(LIB_RAW),

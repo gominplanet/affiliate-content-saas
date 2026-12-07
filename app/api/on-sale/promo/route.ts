@@ -31,7 +31,7 @@ import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { spendGate } from '@/lib/ai-spend'
 import { creatorVoiceBlock, CREATOR_VOICE_COLUMNS } from '@/lib/creator-voice'
 import { tidyCopy } from '@/lib/copy-rules'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { resolveCloakedLinkDetailed } from '@/lib/link-cloak'
 import { coveredProducts, findSales, saleLabel, videoVisibility } from '@/lib/covered-sales'
 import { detectShorts } from '@/lib/shorts-detect'
@@ -122,7 +122,7 @@ export async function POST(req: Request) {
   let bullets: string[] = []
   let productTitle = covered.title
   try {
-    const p = await fetchAmazonProduct(asin)
+    const p = await fetchProductFacts(asin)
     bullets = (p.bullets ?? []).slice(0, 6)
     if (p.title) productTitle = p.title
   } catch { /* the creator's own words carry it */ }

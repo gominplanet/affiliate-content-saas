@@ -115,15 +115,15 @@ const GENERIC = 'Could not read that list. Double-check the link, or use the SCO
   check('the storefront gets its own answer',
     /isStorefrontUrl\(rawUrl\)/.test(LIST) && /not an idea list/.test(LIST),
     'telling somebody to double-check a valid link is telling them to look harder at the wrong thing')
-  check('a deleted or private list reads differently from a blocked one',
-    /res\.status === 404/.test(LIST) && /does not exist/.test(LIST),
-    'one means the link is dead, the other means try again, and they need different actions')
-  check('the bot check is the one place SCOUT is offered as the fix',
-    /bot check\. Use the SCOUT extension instead/.test(LIST),
-    'offering SCOUT for every cause is the same as never offering it')
-  check('an empty list says it is empty',
-    /opened fine but has no products/.test(LIST),
-    'that is a different fact from "could not read", and the reader can see it is true')
+  // MVP'S SERVER READS NO AMAZON PAGE (owner's decision 2026-12-07): a valid
+  // pasted list link is not fetched here, and the one answer is SCOUT, which
+  // reads the list in the creator's own browser.
+  check('a valid list link is not fetched by the server',
+    !/\bfetch\s*\(/.test(LIST) && /MVP no longer reads Amazon pages from its own server/.test(LIST),
+    'the server never requests an Amazon page')
+  check('SCOUT is offered as the way to read a list, in plain words',
+    /Use the SCOUT extension: it reads the list from your own browser, where you are signed in/.test(LIST),
+    'a pasted link has one path now, and the message names it')
 }
 
 // ── free-guide readers are a segment you can name ──────────────────────────

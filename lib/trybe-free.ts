@@ -81,6 +81,9 @@ export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // The Top 100's winning templates, as the team worked them out (a read, no
   // AI): the "Why the Top 100 wins" card under Make videos (TrybeTemplates).
   'top100_templates_read',
+  // A brand's public page and products on TRYBE as the member's SCOUT read
+  // them (lib/trybe-public), kept for the brand page and the samples filter.
+  'trybe_public',
   // Outreach: the setup, the list, sending
   'settings', 'adopt', 'import', 'shortlist', 'draft', 'edit', 'skip', 'replied', 'remove', 'reset', 'claim', 'result', 'voice_check',
   'intro_get', 'intro_upload_url', 'intro_saved', 'intro_trybe_saved', 'intro_toggle', 'intro_remove',

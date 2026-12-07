@@ -152,23 +152,24 @@ export default function BrandRecap() {
         const total = p.total ?? 0
         setProg({ step: 1, done: Math.max(0, total - (p.remaining ?? total)), total: p.total, startedAt: started, movedAt, page: null, server: true,
           title: 'Matching your Amazon videos to their products',
-          phase: `MVP reads each video's public page on Amazon from its own server: no tabs, and it keeps going if you leave this page. ${p.withProducts.toLocaleString()} videos matched to a product so far.`,
+          phase: `Checking which of your Amazon videos still need their products read. ${p.withProducts.toLocaleString()} videos matched to a product so far.`,
           quietOk: 150_000 })
       }, () => stopWatching.current)
       await load()
       const p = out.p
       const tally = `${p.withProducts.toLocaleString()} videos matched to their products this run${p.noProducts ? `, ${p.noProducts.toLocaleString()} name no product on Amazon` : ''}${p.notFound ? `, ${p.notFound.toLocaleString()} have no page on Amazon any more` : ''}${p.errors ? `, ${p.errors.toLocaleString()} did not answer and are tried again later` : ''}.`
       if (out.kind === 'done') setScanNote({ ok: true, text: `Every video in your Amazon library is matched. ${tally} Products on this page with no Amazon video have none in your library.` })
-      else if (out.kind === 'stopped') setScanNote({ ok: true, text: `Stopped watching. ${tally} MVP keeps reading the rest in the background.` })
-      else if (out.kind === 'blocked') {
-        // SCOUT reads the same pages from this computer's connection, by fetch,
-        // with no tab. Only if SCOUT cannot, the product-by-product lookup.
+      else if (out.kind === 'stopped') setScanNote({ ok: true, text: `Stopped. ${tally} What was read is kept; press again to carry on.` })
+      else if (out.kind === 'blocked' || out.kind === 'scout-only') {
+        // SCOUT reads the video pages from this computer's connection, by
+        // fetch, with no tab: MVP's server reads no Amazon page (owner's
+        // decision 2026-12-07). Only if SCOUT cannot, the product-by-product lookup.
         const show = (q: ProductReadProgress) => {
           movedAt = Date.now()
           const total = q.total ?? 0
           setProg({ step: 1, done: Math.max(0, total - (q.remaining ?? total)), total: q.total, startedAt: started, movedAt, page: null, server: true,
             title: 'Matching your Amazon videos to their products',
-            phase: `Amazon paused MVP's server, so SCOUT is reading the video pages from your connection, in the background with no tabs. ${q.withProducts.toLocaleString()} videos matched to a product so far.`,
+            phase: `SCOUT is reading your video pages from your connection, in the background with no tabs (MVP's server does not read Amazon pages). ${q.withProducts.toLocaleString()} videos matched to a product so far.`,
             quietOk: 200_000 })
         }
         show(p)
@@ -176,11 +177,11 @@ export default function BrandRecap() {
         await load()
         const q = viaScout.p
         const t2 = `${q.withProducts.toLocaleString()} videos matched to their products${q.noProducts ? `, ${q.noProducts.toLocaleString()} name no product on Amazon` : ''}${q.notFound ? `, ${q.notFound.toLocaleString()} have no page on Amazon any more` : ''}.`
-        if (viaScout.kind === 'done') setScanNote({ ok: true, text: `Every video in your Amazon library is matched (SCOUT finished what Amazon stopped MVP's server doing). ${t2}` })
-        else if (viaScout.kind === 'stopped') setScanNote({ ok: true, text: `Stopped watching. ${t2} MVP's server carries on when Amazon lets it.` })
-        else if (viaScout.kind === 'old-scout') fallback = `Amazon paused MVP's server. Update SCOUT to ${SCOUT_LATEST_VERSION} and it reads your video pages in the background with no tabs; until then SCOUT looks up the products on this page one by one. ${t2}`
-        else if (viaScout.kind === 'no-scout') setScanNote({ ok: false, text: `Amazon paused MVP's server. It carries on by itself when Amazon lets it, or install SCOUT to finish now. ${t2}` })
-        else if (viaScout.kind === 'blocked') setScanNote({ ok: false, text: `Amazon is also pausing reads from your connection, so this stopped for now. ${t2} MVP's server carries on by itself when Amazon lets it.` })
+        if (viaScout.kind === 'done') setScanNote({ ok: true, text: `Every video in your Amazon library is matched. ${t2}` })
+        else if (viaScout.kind === 'stopped') setScanNote({ ok: true, text: `Stopped watching. ${t2} What was read is kept; press again to carry on.` })
+        else if (viaScout.kind === 'old-scout') fallback = `MVP's server does not read Amazon pages, so SCOUT reads your video pages. Update SCOUT to ${SCOUT_LATEST_VERSION} and it reads them in the background with no tabs; until then SCOUT looks up the products on this page one by one. ${t2}`
+        else if (viaScout.kind === 'no-scout') setScanNote({ ok: false, text: `MVP's server does not read Amazon pages, so SCOUT reads your video pages, and SCOUT is not installed. Install SCOUT to match your videos to their products. ${t2}` })
+        else if (viaScout.kind === 'blocked') setScanNote({ ok: false, text: `Amazon is pausing reads from your connection, so this stopped for now. ${t2} What was read is kept; press again later to carry on.` })
         else setScanNote({ ok: false, text: `The read stopped: ${viaScout.error}. ${t2} What was read is kept; press again to carry on.` })
       }
       else if (out.kind === 'no-library') fallback = 'MVP has not read your Amazon video list yet (Earnings, Read my video library), so SCOUT is looking up the products on this page one by one.'

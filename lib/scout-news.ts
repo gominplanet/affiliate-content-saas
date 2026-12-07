@@ -55,6 +55,13 @@ export type ScoutRelease = { version: string; date: string; notes: ScoutNote[] }
  *  manual: at most 110 characters), plain words, no dashes. */
 export const SCOUT_RELEASES: ScoutRelease[] = [
   {
+    version: '1.66.0',
+    date: '2026-12-07',
+    notes: [
+      { text: 'A brand\u2019s products on TRYBE now come through SCOUT, fresh each time you open the brand.', href: '/trybe?tab=find', gate: 'trybe_outreach' },
+    ],
+  },
+  {
     version: '1.65.0',
     date: '2026-12-07',
     notes: [

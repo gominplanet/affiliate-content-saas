@@ -11,15 +11,16 @@
  * Two-step pipeline:
  *  1. Haiku call extracts a 4–8-word Amazon search query if the video
  *     is about a buyable product, or returns null for vlogs / stories.
- *  2. searchAmazonForAsin() scrapes Amazon search and returns the
- *     top ASIN, or null if Amazon blocked us / no good match.
+ *  2. searchProductAsin() asks Keepa's product search (never Amazon's
+ *     search page) and returns the top ASIN, or null when there is no
+ *     good match or Keepa did not answer.
  *
  * Either step can fail safely — null result means "treat as general"
  * and the caller proceeds without an affiliate link.
  */
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { searchAmazonForAsin, extractAsin } from '@/services/amazon'
+import { searchProductAsin, extractAsin } from '@/services/amazon'
 
 export interface DiscoveredProduct {
   /** ASIN we resolved (either from the title directly or via Amazon
@@ -90,8 +91,8 @@ or
 
   if (!productQuery) return { asin: null, productQuery: null, source: 'none' }
 
-  // Step 2: search Amazon for the query and grab the top ASIN.
-  const asin = await searchAmazonForAsin(productQuery)
+  // Step 2: Keepa's product search for the query; the top ASIN.
+  const asin = await searchProductAsin(productQuery)
   if (!asin) return { asin: null, productQuery, source: 'none' }
   return { asin, productQuery, source: 'search' }
 }

@@ -11,6 +11,7 @@
 
 import { extractAsin } from '@/services/amazon'
 import { assertPublicHttpUrlResolved } from '@/lib/ssrf-guard'
+import { isAmazonPageUrl } from '@/lib/amazon-page-guard'
 
 // Re-exported from lib/asin.ts, which has no imports. Client components must
 // import it from THERE: pulling it through this module drags in the SSRF guard's
@@ -121,6 +122,12 @@ export async function resolveFinalUrl(url: string): Promise<string> {
   const MAX_HOPS = 5
   let current = url
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    // AN AMAZON URL IS THE ANSWER, NEVER A PAGE TO OPEN (lib/amazon-page-guard;
+    // owner's decision 2026-12-07). A short link that lands on amazon.com is
+    // resolved the moment its redirect names the Amazon address: the caller
+    // reads the ASIN from that URL. The page itself is never requested, and
+    // nor is an Amazon URL handed in directly.
+    if (isAmazonPageUrl(current)) return current
     try {
       await assertPublicHttpUrlResolved(current)
     } catch {

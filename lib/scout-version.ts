@@ -8,12 +8,12 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.65.0'
+export const SCOUT_LATEST_VERSION = '1.66.0'
 
 /** One-line "what's new". No longer shown in a nag (store installs auto-update);
  *  kept as a changelog note for whoever bumps the version. */
 export const SCOUT_WHATS_NEW =
-  'Decline a brand\u2019s TRYBE invite right from MVP\u2019s Invites page, the way TRYBE\u2019s own Decline does.'
+  'A brand\u2019s products on TRYBE are read by SCOUT from your TRYBE tab, so MVP\u2019s server never asks TRYBE for anything.'
 
 /** Canonical download for the latest SCOUT build (public/, rebuilt from
  *  extension/ on every version bump). Used by the EPC banner + the top-bar
@@ -133,6 +133,11 @@ export const SCOUT_TRYBE_ACCEPT_MIN_VERSION = '1.62.1'
 /** The oldest SCOUT that declines a brand's TRYBE invite for MVP, with
  *  TRYBE's own Decline request (Seb, 2026-12-07). */
 export const SCOUT_TRYBE_DECLINE_MIN_VERSION = '1.65.0'
+/** The oldest SCOUT that reads a brand's public page and product list on
+ *  TRYBE for MVP (GET /backend/api/public/brand/<id>[/products], lib/trybe-public;
+ *  owner's decision, 2026-12-07: TRYBE data reaches MVP only through members'
+ *  SCOUT, so MVP's server no longer reads them). */
+export const SCOUT_TRYBE_PUBLIC_MIN_VERSION = '1.66.0'
 /** The oldest SCOUT that sends TRYBE requests in a tab behind MVP's, taking
  *  the screen only when a send needs it (Labs). */
 export const SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION = '1.41.7'

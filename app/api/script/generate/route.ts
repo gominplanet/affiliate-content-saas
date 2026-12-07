@@ -39,7 +39,7 @@ import { earlierScriptSource } from '@/lib/earlier-work'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { toUserMessage } from '@/lib/friendly-error'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { resolveProductReference } from '@/lib/resolve-product-reference'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { checkScriptUsage } from '@/lib/tier'
@@ -211,7 +211,7 @@ export async function POST(req: Request) {
 
   if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       if (!productTitle) productTitle = p.title || ''
       productDescription = p.description || ''
       productBullets = Array.isArray(p.bullets) ? p.bullets.slice(0, 8) : []

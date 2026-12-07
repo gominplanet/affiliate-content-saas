@@ -1,9 +1,10 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// Drives /api/amazon-videos/read-products from a page: slice after slice
-// until the library is read, Amazon blocks, or the creator stops watching.
-// The same work carries on in the cron with the page closed, so stopping
-// loses nothing.
+// Drives /api/amazon-videos/read-products from a page. MVP's server reads no
+// Amazon page (owner's decision 2026-12-07), so that route only says how many
+// videos are unread and answers stoppedFor 'scout-only': the caller then runs
+// readVideoProductsViaScout, where SCOUT reads the video pages from the
+// creator's own connection. Stopping loses nothing: what was read is kept.
 
 import { requestVdpReads } from '@/lib/extension-frame'
 
@@ -21,6 +22,8 @@ export type ProductReadOutcome =
   | { kind: 'done'; p: ProductReadProgress }
   | { kind: 'no-library'; p: ProductReadProgress }
   | { kind: 'blocked'; p: ProductReadProgress }
+  /** MVP's server reads no Amazon page: SCOUT reads the videos still unread. */
+  | { kind: 'scout-only'; p: ProductReadProgress }
   | { kind: 'stuck'; p: ProductReadProgress; error: string }
   | { kind: 'stopped'; p: ProductReadProgress }
 
@@ -46,6 +49,7 @@ export async function readAllVideoProducts(onProgress: (p: ProductReadProgress) 
     onProgress({ ...p })
     if (p.total === 0) return { kind: 'no-library', p }
     if (j.stoppedFor === 'blocked') return { kind: 'blocked', p }
+    if (j.stoppedFor === 'scout-only') return { kind: 'scout-only', p }
     if (p.remaining === 0) return { kind: 'done', p }
     if (j.error) return { kind: 'stuck', p, error: String(j.error) }
     // A slice that read nothing, twice running, is not going to read more.
@@ -60,8 +64,8 @@ export type ScoutReadOutcome =
   | { kind: 'no-scout' | 'old-scout' | 'blocked' | 'stuck'; p: ProductReadProgress; error?: string }
 
 /**
- * The same read, done by SCOUT from the creator's own connection with fetch
- * (no tab), when Amazon robot-checks MVP's server. Forty videos a batch: MVP
+ * The read itself, done by SCOUT from the creator's own connection with fetch
+ * (no tab). MVP's server never reads these pages. Forty videos a batch: MVP
  * hands out the unread ids, SCOUT reads their pages, MVP saves the answers.
  */
 export async function readVideoProductsViaScout(onProgress: (p: ProductReadProgress) => void, shouldStop: () => boolean, start?: ProductReadProgress): Promise<ScoutReadOutcome> {

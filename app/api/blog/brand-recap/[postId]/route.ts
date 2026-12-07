@@ -23,7 +23,7 @@ import {
 import { resolveTrueDestination } from '@/lib/affiliate-resolve'
 import { decodeHtmlEntities } from '@/lib/decode-entities'
 import { asinFromAmazonUrl } from '@/lib/product-link'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { amazonProductUrlRegex } from '@/lib/asin'
 import { libraryVideoFor } from '@/lib/amazon-video-library'
 
@@ -45,7 +45,7 @@ async function resolveProductIdentity(productUrl: string | null): Promise<{ name
       asin = asinFromAmazonUrl(dest) || extractAsin(dest)
     }
     if (!asin) return null
-    const p = await withTimeout(fetchAmazonProduct(asin), 7000)
+    const p = await withTimeout(fetchProductFacts(asin), 7000)
     // Even if the title scrape failed, returning the ASIN lets the modal match
     // an Amazon video to this post.
     return { name: p?.title ? cleanProductName(p.title) : '', brand: p?.title ? guessBrandName(p.title) : '', asin }

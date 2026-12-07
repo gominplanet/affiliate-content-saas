@@ -23,7 +23,7 @@ import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { BANNED_RULE } from '@/lib/scrub'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { followShort, readTikTok } from '@/lib/buyer-sources'
 import { researchBrandSite } from '@/lib/trybe-research'
 import { pickExamples, examplesBlock, type TopScript } from '@/lib/trybe-scripts'
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       facts = { name: String(a.title), store: 'amazon', bullets: Array.isArray(a.bullets) ? a.bullets.map(String) : [], description: String(a.description || ''), price: a.price ? String(a.price) : null, rating: a.rating ?? null }
       by = 'scout'
     } else if (asin) {
-      const p = await fetchAmazonProduct(asin).catch(() => null)
+      const p = await fetchProductFacts(asin).catch(() => null)
       if (p?.title) {
         const deal = p.priceWas && p.price ? `was ${p.priceWas}, now ${p.price}` : null
         facts = { name: p.title, store: 'amazon', bullets: p.bullets, description: p.description, price: p.price, rating: p.rating, deal }

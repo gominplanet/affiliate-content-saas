@@ -27,7 +27,7 @@ import { createWordPressService } from '@/services/wordpress'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { storeOf } from '@/lib/store-name'
 import { createGeniuslinkService } from '@/services/geniuslink'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { researchProductFromUrl, researchProductByWebSearch, fetchProductImageFromPage } from '@/services/research'
 import { checkUsageLimit, checkGenerationLimit, normalizeTier } from '@/lib/tier'
 import { scrubBanned, BANNED_RULE } from '@/lib/scrub'
@@ -296,7 +296,7 @@ export async function POST(req: Request) {
     tiktokNote = shop?.note ?? null
   } else if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       if (p.title) productName = providedName || p.title
       pDescription = p.description || ''
       bullets = p.bullets || []

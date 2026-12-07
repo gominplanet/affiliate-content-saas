@@ -1,6 +1,7 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
 // Which products an Amazon video sells, read off the video's public page.
+// SCOUT reads the page in the creator's browser; MVP's server never does.
 //
 // WHY THIS AND NOT THE PRODUCT PAGES. Amazon's video list (Manage content)
 // gives every video's id but not its products, and no per-video call could be
@@ -67,22 +68,9 @@ export function parseVdpPage(html: string, vdpId: string): VdpRead {
   return { state: 'ok', asins, trackingId: tracking ? tracking[1] : null, title: title ? title[1].trim().slice(0, 200) : null }
 }
 
-export const VDP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36'
-
-/** Fetch and read one video page. Network failure is 'error', never a
- *  claim about the video. */
-export async function readVdp(vdpId: string, timeoutMs = 12_000): Promise<VdpRead | { state: 'error'; detail: string }> {
-  try {
-    const res = await fetch(`https://www.amazon.com/vdp/${vdpId}`, {
-      headers: { 'User-Agent': VDP_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html,application/xhtml+xml' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(timeoutMs),
-    })
-    if (res.status === 404 || res.status === 410) return { state: 'not-found' }
-    if (res.status === 503 || res.status === 429) return { state: 'blocked' }
-    if (!res.ok) return { state: 'error', detail: `HTTP ${res.status}` }
-    return parseVdpPage(await res.text(), vdpId)
-  } catch (e) {
-    return { state: 'error', detail: e instanceof Error ? e.message : String(e) }
-  }
-}
+// NO SERVER READ (owner's decision 2026-12-07; lib/amazon-page-guard). MVP's
+// server used to fetch amazon.com/vdp/<id> here (readVdp). It no longer
+// requests any Amazon page: SCOUT reads the video pages from the creator's own
+// connection (lib/amazon-video-products-client readVideoProductsViaScout) and
+// parseVdpPage above stays the one reading of what a page says, shared with
+// SCOUT's parser (scripts/test-amazon-vdp.ts holds the two together).

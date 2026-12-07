@@ -12,7 +12,7 @@
 // the composer stays editable so the creator can fill the gaps.
 
 import { resolveAffiliateUrl } from '@/lib/affiliate-resolve'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 
 export interface CampaignProductResolve {
   /** The creator's affiliate link to DM. Null if nothing resolved. */
@@ -130,7 +130,7 @@ export async function resolveProductForCampaign(url: string, ctx: ResolveCtx): P
   let description = ''
   if (asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       productName = p.title || null
       description = Array.isArray(p.bullets) ? p.bullets.slice(0, 3).join('. ') : ''
     } catch { /* fall through to meta / url-derived */ }

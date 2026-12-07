@@ -147,8 +147,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
           <h3>Built for a review business, not a single post</h3>
           <ul>
             <li>
-              <strong>Comparison posts.</strong> Drop in 2 to 10 YouTube URLs of different products, MVP scrapes Amazon
-              for each, ranks them on real spec data, and writes a multi-product round-up with a verdict box, pros/cons
+              <strong>Comparison posts.</strong> Drop in 2 to 10 YouTube URLs of different products, MVP reads each one's details from Amazon's Creators API and Keepa, ranks them on real spec data, and writes a multi-product round-up with a verdict box, pros/cons
               table, and best-for categories. Same fact-grounded promise: no invented features.
             </li>
             <li>
@@ -569,7 +568,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
               then takes it live automatically the moment the deal opens.
             </li>
             <li>
-              <strong>Refresh price:</strong> re-scrape Amazon any time and MVP updates just the price-bearing lines on
+              <strong>Refresh price:</strong> re-read the current price from Amazon's Creators API and Keepa any time and MVP updates just the price-bearing lines on
               a live post: same URL, same SEO, same images.
             </li>
           </ul>

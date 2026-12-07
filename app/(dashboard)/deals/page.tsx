@@ -460,7 +460,7 @@ export default function DealsHubPage() {
   async function handleRefreshPrice(deal: DealRow) {
     const ok = await confirm({
       title: 'Refresh price on this deal?',
-      description: `MVP will re-scrape Amazon for the latest pricing and update the deal box + savings line on "${deal.title}". The article body, images, and URL stay the same. Takes about 15 seconds.`,
+      description: `MVP will re-read the latest pricing from Amazon's Creators API and Keepa and update the deal box and savings line on "${deal.title}". The article body, images, and URL stay the same. Takes about 15 seconds.`,
       confirmLabel: 'Refresh price',
     })
     if (!ok) return

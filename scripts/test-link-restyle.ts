@@ -230,10 +230,13 @@ const RESOLVE = read('lib/affiliate-resolve.ts')
 // generation and was reported as a bug, twice.
 {
   const COPILOT = read('app/(dashboard)/co-pilot/page.tsx')
+  // The fallback's words changed with the source (owner's decision
+  // 2026-12-07): the server reads the Creators API and Keepa, never Amazon's
+  // page, so nothing "blocked our server". It is still a progress line.
   check('the SCOUT fallback is a progress line',
-    /setProgress\('Amazon blocked our server/.test(COPILOT))
+    /setProgress\('MVP has no details for this product from Amazon\\'s Creators API or Keepa, so SCOUT is reading it/.test(COPILOT))
   check('and no longer goes through the error channel',
-    !/setError\('Amazon blocked our server/.test(COPILOT))
+    !/setError\('MVP has no details for this product/.test(COPILOT) && !/setError\('Amazon blocked our server/.test(COPILOT))
   check('progress renders in the brand colour, not the error colour',
     /\{progress &&[\s\S]{0,200}#7C3AED/.test(COPILOT))
   check('and is cleared when the run ends',

@@ -26,7 +26,7 @@ import { geniuslinkCreds } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { buildPartnerBoostDeepLink, getWalmartProductLinks } from '@/services/partnerboost'
 import { getExternalKey } from '@/lib/external-keys'
-import { fetchAmazonProduct, isValidAsin, type AmazonProduct } from '@/services/amazon'
+import { fetchProductFacts, isValidAsin, type AmazonProduct } from '@/services/amazon'
 import { researchProduct } from '@/services/research'
 import { rebuildCtaCard } from '@/lib/cta-thumb'
 import { injectInlineAffiliateLinks } from '@/lib/inline-affiliate'
@@ -176,12 +176,12 @@ export async function POST(request: NextRequest) {
     const priceDisplay = p.price ? `$${p.price}` : null
 
     // ── Enrich Amazon products via the existing scraper ──────────────────────
-    // The FBA datafeed has no description/bullets — fetchAmazonProduct(asin)
+    // The FBA datafeed has no description/bullets — fetchProductFacts(asin)
     // backfills them (+ better images). Best-effort: falls back to datafeed.
     const wantAmazon = body.network === 'Amazon' || (!!p.sku && isValidAsin(p.sku))
     let amz: AmazonProduct | null = null
     if (wantAmazon && p.sku && isValidAsin(p.sku)) {
-      try { amz = await fetchAmazonProduct(p.sku) } catch { amz = null }
+      try { amz = await fetchProductFacts(p.sku) } catch { amz = null }
     }
     const effTitle = amz?.title || p.name
     const effDescription = amz?.description || p.description || ''

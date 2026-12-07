@@ -29,6 +29,14 @@ const read = (p: string) => readFileSync(p, 'utf8')
   for (const d of routes) {
     check(`app/api/cron/${d} is scheduled`, crons.some((c) => c.path === `/api/cron/${d}`), 'a cron route nobody calls')
   }
+  // TRYBE DATA REACHES MVP ONLY THROUGH MEMBERS' SCOUT (owner's decision,
+  // 2026-12-07): the overnight read of every brand's products on TRYBE is
+  // gone, and no cron asks TRYBE for anything.
+  check('the overnight TRYBE products job is gone, route and schedule', !crons.some((c) => c.path === '/api/cron/trybe-products') && !existsSync('app/api/cron/trybe-products/route.ts'))
+  for (const d of routes) {
+    const src = read(join('app/api/cron', d, 'route.ts'))
+    check(`app/api/cron/${d} never asks TRYBE`, !/jointrybe\.com/.test(src) && !/trybe-catalog-refresh/.test(src))
+  }
 }
 
 // ── burn jobs: a dead claim is failed with a reason, never re-posted ─────────

@@ -132,7 +132,7 @@ check('no rating anywhere takes the rating filter off and says why, never "no br
   // The answer is copied in liveOf() since the page was split up (2026-12-07).
   const block = UI.slice(UI.indexOf('function liveOf('), UI.indexOf('/** MY TOP 100'))
   const readKeys = Array.from(new Set(Array.from(UI.matchAll(/\blive\??\.(\w+)/g)).map((m) => m[1]))).filter((k) => !['brands', 'matched', 'capped'].includes(k))
-  const missing = readKeys.filter((k) => !new RegExp(`\\b${k}: d\\.${k}\\b`).test(block))
+  const missing = readKeys.filter((k) => !new RegExp(`\\b${k}: (?:Array\\.isArray\\()?d\\.${k}\\b`).test(block))
   check('every answer field Find brands reads is copied into the page', block.length > 100 && missing.length === 0, missing)
 }
 check('no creator counts from TRYBE is said on Fewest creators, the creator limit, the quick list and Best bets', /creatorsKnown,/.test(ROUTE) && /Fewest creators \(no counts yet\)/.test(UI) && /cannot narrow the list/.test(UI) && /noCreators=\{live\?\.creatorsKnown === false\}/.test(UI) && /this part is not read for any brand yet/.test(UI) && /\{!noCreators && numberBox\('maxCreators'/.test(read('components/labs/TrybeFinderControls.tsx')))

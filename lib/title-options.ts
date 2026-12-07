@@ -14,7 +14,7 @@
 // product/topic — different angles each (curiosity, value, comparison,
 // problem, result). One Haiku call, ~$0.001.
 
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { createAnthropicClient } from './anthropic'
 import { recordAnthropicUsage } from './ai-usage'
 import { scrubTitle } from './scrub'
@@ -71,7 +71,7 @@ export async function generateProductTitleOptions(opts: {
   }
   if (!productTitle && asin) {
     try {
-      const p = await fetchAmazonProduct(asin)
+      const p = await fetchProductFacts(asin)
       productTitle = String(p?.title || '').trim()
     } catch { /* the ASIN alone still beats nothing */ }
   }

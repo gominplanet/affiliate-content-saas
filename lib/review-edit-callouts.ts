@@ -20,7 +20,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { researchProductFromUrl, researchProductByWebSearch } from '@/services/research'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { normalizeAsinInput } from '@/lib/asin'
@@ -85,13 +85,13 @@ async function productFacts(input: ProductInput, ctx: { userId: string; tier: st
     }
     if (asin) {
       try {
-        const p = await fetchAmazonProduct(asin)
+        const p = await fetchProductFacts(asin)
         if (p.title && (p.bullets.length || p.description)) {
           return { name: p.title, from: 'amazon', facts: [`TITLE: ${p.title}`, 'BULLET POINTS:', ...p.bullets.map((b) => `- ${b}`), p.description ? `DESCRIPTION: ${p.description.slice(0, 2500)}` : ''].join('\n') }
         }
       } catch { /* Amazon would not show the page: searched for instead */ }
       const brief = await researchProductByWebSearch(`Amazon product ASIN ${asin}`, `https://www.amazon.com/dp/${asin}`, ctx)
-      return brief ? { name: '', from: 'web', facts: brief } : { error: `MVP could not read the Amazon listing for ${asin}. Check the ASIN, or type your own titles.` }
+      return brief ? { name: '', from: 'web', facts: brief } : { error: `Amazon's Creators API and Keepa have no details for ${asin}. Check the ASIN, or type your own titles.` }
     }
     const page = await researchProductFromUrl(url, '', ctx)
     if (page) return { name: '', from: 'page', facts: page }

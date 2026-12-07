@@ -12,7 +12,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { asinFromAmazonUrl } from '@/lib/product-link'
 import { resolveTrueDestination } from '@/lib/affiliate-resolve'
 import { pickProductReferenceImage } from '@/lib/product-image'
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   let title: string
   let imageUrl: string | null
   try {
-    const prod = await fetchAmazonProduct(asin)
+    const prod = await fetchProductFacts(asin)
     title = prod.title
     const picked = await pickProductReferenceImage(prod.images, prod.title, { userId: user.id })
     imageUrl = (typeof picked === 'string' ? picked : null) || prod.imageUrl || null

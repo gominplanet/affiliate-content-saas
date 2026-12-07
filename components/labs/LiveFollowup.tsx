@@ -78,12 +78,14 @@ export default function LiveFollowup() {
   async function readReplay() {
     setReading(true); setReadError(null)
     try {
-      // MVP reads the replay page itself first. SCOUT only when that fails.
+      // SCOUT reads the replay in the creator's browser: MVP's server never
+      // reads an Amazon page (lib/amazon-page-guard). The first call answers
+      // tryScout, and the second carries what SCOUT read.
       let res = await post({ action: 'create', replayUrl: url.trim(), planId: planId || null })
       if (!res.ok && res.j.tryScout) {
         setUsingScout(true)
         const read = await requestLiveReplay(url.trim())
-        if (!read.ok) { setReadError(`${res.j.error} SCOUT could not read it either: ${SCOUT_ERRORS[read.error || ''] || read.error || 'unknown'}`); return }
+        if (!read.ok) { setReadError(`SCOUT could not read this replay: ${SCOUT_ERRORS[read.error || ''] || read.error || 'unknown'}`); return }
         res = await post({ action: 'create', replayUrl: url.trim(), planId: planId || null, read })
       }
       if (!res.ok) { setReadError(res.j.error || 'Could not save it.'); return }

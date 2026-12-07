@@ -24,7 +24,7 @@ import { createWordPressService } from '@/services/wordpress'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { storeOf, priceCta } from '@/lib/store-name'
 import { createGeniuslinkService } from '@/services/geniuslink'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { deriveProductName } from '@/lib/product-name'
 import { researchProductFromUrl } from '@/services/research'
 import { checkUsageLimit, checkGenerationLimit, normalizeTier } from '@/lib/tier'
@@ -496,7 +496,7 @@ export async function POST(request: Request) {
         if (a) {
           let amazonTitle = ''
           try {
-            const p = await fetchAmazonProduct(a)
+            const p = await fetchProductFacts(a)
             amazonTitle = p.title || ''
             if (matchesVideo(amazonTitle || '')) {
               asin = a

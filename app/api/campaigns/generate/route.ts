@@ -34,7 +34,7 @@ import { maybeEncrypt } from '@/lib/secrets'
 import { rebuildCtaCard } from '@/lib/cta-thumb'
 import { injectInlineAffiliateLinks } from '@/lib/inline-affiliate'
 import { createGeniuslinkService } from '@/services/geniuslink'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { pickProductReferenceImage } from '@/lib/product-image'
 import { researchProduct } from '@/services/research'
 import { tierAllowsCampaigns, checkGenerationLimit, type Tier } from '@/lib/tier'
@@ -367,14 +367,14 @@ export async function POST(request: Request) {
       proxyToken,
     )
 
-    // ── 1. Scrape the Amazon product ────────────────────────────────────────
+    // ── 1. The product's facts (Creators API and Keepa, never Amazon's page) ─
     // Fresh run: required (grounds research + the write). Re-publish: only used
-    // for the featured image, so a scrape failure is non-fatal there.
-    let product: Awaited<ReturnType<typeof fetchAmazonProduct>> | null = null
+    // for the featured image, so a failure is non-fatal there.
+    let product: Awaited<ReturnType<typeof fetchProductFacts>> | null = null
     try {
-      product = await fetchAmazonProduct(asin)
+      product = await fetchProductFacts(asin)
     } catch (err) {
-      if (!storedDraft) return fail(`Couldn't fetch the Amazon product: ${err instanceof Error ? err.message : 'scrape failed'}`)
+      if (!storedDraft) return fail(`MVP could not get this product's details from Amazon's Creators API or Keepa, so no post was written: ${err instanceof Error ? err.message : 'no answer'}`)
     }
     if (campaignId && product) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -9,7 +9,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { TIERS, billingWindow, effectiveCap, nextTierFor, normalizeTier, type Tier } from '@/lib/tier'
 import { generateCollabEmail, type CollabInput } from '@/lib/collab'
-import { extractAsin, fetchAmazonProduct } from '@/services/amazon'
+import { extractAsin, fetchProductFacts } from '@/services/amazon'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { spendGate } from '@/lib/ai-spend'
 import { toUserMessage } from '@/lib/friendly-error'
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     let productData: CollabInput['productData'] = null
     if (asin) {
       try {
-        const p = await fetchAmazonProduct(asin)
+        const p = await fetchProductFacts(asin)
         if (p.title) {
           productData = {
             asin: p.asin,

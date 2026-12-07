@@ -23,7 +23,7 @@ import { createGeniuslinkService } from '@/services/geniuslink'
 import { resolveCloakedLinkDetailed, cloakFallbackNote, getLinkStyle } from '@/lib/link-cloak'
 import { CHANNEL_GROUP_NAMES, channelKey } from '@/lib/geniuslink-group'
 import type { Tier } from '@/lib/tier'
-import { fetchAmazonProduct } from '@/services/amazon'
+import { fetchProductFacts } from '@/services/amazon'
 import { autoDmWords } from '@/lib/ig-auto-dm'
 
 /** A deal from the member's own Deals Hub file (components/deals/DealsHubImport),
@@ -135,7 +135,7 @@ export async function executeDealQuickPost(input: DealQuickPostInput): Promise<D
       // The file may carry no picture: the listing's own, best effort.
       if (!image) {
         try {
-          const p = await Promise.race([fetchAmazonProduct(asin), new Promise<null>((r) => setTimeout(() => r(null), 20_000))])
+          const p = await Promise.race([fetchProductFacts(asin), new Promise<null>((r) => setTimeout(() => r(null), 20_000))])
           image = p?.imageUrl || p?.images?.[0] || null
         } catch { /* posted without a product photo; the platform results say so */ }
       }

@@ -61,7 +61,8 @@ import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { readSampleCatalogs, refreshCatalogs } from '@/lib/trybe-catalog-refresh'
+import { catalogTodo } from '@/lib/trybe-catalog-refresh'
+import { keepTrybePublic, readPublicItem, PUBLIC_BATCH_MAX } from '@/lib/trybe-public'
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
@@ -1473,12 +1474,12 @@ export async function POST(request: Request) {
     // EVERY BRAND'S PRODUCTS ON TRYBE (Seb, 2026-11-06: "i want to make sure
     // we're able to get as much relevant and updated data as possible from
     // trybe"). A step of the daily refresh (lib/trybe-catalog-refresh): the
-    // product list of each listed brand not read in a week, from TRYBE's
-    // public pages, by MVP's server (the member's TRYBE sign-in is not used).
-    // Four at a time, CATALOG_REFRESH_CHUNK a call, the page asking again
-    // until none is left. The overnight job does the same on its own.
+    // listed brands whose product list was not read in a week, named for the
+    // page. THROUGH SCOUT ONLY (owner's decision, 2026-12-07): the team's
+    // SCOUT reads each from its own TRYBE tab and hands them to 'trybe_public';
+    // MVP's server asks TRYBE for nothing.
     if (tier !== 'admin') return NextResponse.json({ error: 'The daily refresh is for the MVP team.' }, { status: 403 })
-    const r = await refreshCatalogs(admin, { chunk: CATALOG_REFRESH_CHUNK, budgetMs: 45_000, workers: 4, now })
+    const r = await catalogTodo(admin, { chunk: CATALOG_REFRESH_CHUNK })
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: 500 })
     return NextResponse.json(r)
   }
@@ -2474,6 +2475,11 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // brand not read yet is not known, never a no.
     const catalogBy = new Map<string, CatalogSamples>()
     const catalogUnread = new Set<string>()
+    // Not read here (owner's decision, 2026-12-07: TRYBE data reaches MVP only
+    // through members' SCOUT): the lists still to read, best fits first, are
+    // named for the page, whose SCOUT reads them and hands them to
+    // 'trybe_public', then asks again (lib/trybe-public).
+    const catalogToRead = new Set<string>()
     const loadCatalogs = async (ids: string[], live: boolean) => {
       const need = ids.filter(id => !catalogBy.has(id) && statsBy.get(id)?.samples == null)
       for (let i = 0; i < need.length; i += 200) {
@@ -2485,14 +2491,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       }
       if (!live) return
       const toRead = need.filter(id => !catalogBy.has(id) && /^[A-Za-z0-9-]{6,80}$/.test(id))
-      const readNow = await readSampleCatalogs(toRead.slice(0, CATALOG_READS_MAX), Date.now() + 40_000)
-      const kept = Array.from(readNow.entries()).map(([id, v]) => ({ key: `samples:${id}`, value: v, updated_at: now }))
-      for (let i = 0; i < kept.length; i += 200) {
-        const { error: ke } = await admin.from('trybe_directory_meta').upsert(kept.slice(i, i + 200))
-        if (ke) console.warn('[trybe] product lists not kept:', ke.message)
-      }
-      for (const [id, v] of Array.from(readNow.entries())) catalogBy.set(id, v)
-      for (const id of toRead) { if (catalogBy.has(id)) catalogUnread.delete(id); else catalogUnread.add(id) }
+      for (const id of toRead) { catalogUnread.add(id); if (catalogToRead.size < CATALOG_READS_MAX) catalogToRead.add(id) }
     }
     /** Whether a brand takes sample requests: TRYBE's brand list, else its product list. */
     const samplesOf = (id: string): boolean | null => { const t = statsBy.get(id)?.samples; if (t != null) return t; const c = catalogBy.get(id); return c ? (c.open > 0 ? true : c.total > 0 ? false : null) : null }
@@ -2784,6 +2783,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       nameSearch: nameOnly ? { query: nameQ, pausedFilters } : null,
       // My top 100: what was left out and why, and how many proved samples.
       top100: top100Out,
+      // Product lists for the page's SCOUT to read, best fits first (lib/trybe-public).
+      catalogToRead: Array.from(catalogToRead),
       payUnknown,
       payOther,
       sort,
@@ -3523,29 +3524,18 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const dir = dirQ.data as Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
     // TRYBE's own public brand page and product list: the logo, and each
     // product open to samples or not. Kept a day, shared by every member.
+    // READ BY THE MEMBER'S SCOUT, NEVER HERE (owner's decision, 2026-12-07):
+    // when the kept copy is older than a day, or there is none, the page has
+    // its SCOUT read the brand's public page and hands it to 'trybe_public'
+    // (lib/trybe-public). A kept copy is sent with its date and said as such.
     const pubKey = `dossier_pub:${brandId}`
     let pub: { logo: string | null; description: string | null; products: ReturnType<typeof dossierProducts>; read: boolean; error: string | null } | null = null
+    let pubAt: string | null = null
     {
       const { data: hit } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', pubKey).maybeSingle()
-      if (hit?.updated_at && Date.now() - Date.parse(hit.updated_at) < 86_400_000) pub = hit.value as typeof pub
+      if (hit?.value && hit.updated_at) { pub = hit.value as typeof pub; pubAt = String(hit.updated_at) }
     }
-    if (!pub) {
-      const head = { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (MVP Affiliate)' }
-      const base = `https://jointrybe.com/backend/api/public/brand/${encodeURIComponent(brandId)}`
-      const [b, p] = await Promise.all([
-        fetch(base, { signal: AbortSignal.timeout(10_000), headers: head }).then(async r => (r.ok ? r.json() : null)).catch(() => null),
-        fetch(`${base}/products`, { signal: AbortSignal.timeout(10_000), headers: head }).then(async r => (r.ok ? { ok: true, json: await r.json() } : { ok: false, status: r.status })).catch(() => ({ ok: false, status: 0 })),
-      ])
-      const bd = b && typeof b === 'object' && (b as Record<string, unknown>).data && typeof (b as Record<string, unknown>).data === 'object' ? (b as { data: Record<string, unknown> }).data : null
-      const logo = typeof bd?.logoUrl === 'string' && /^https:\/\//i.test(bd.logoUrl) ? bd.logoUrl : null
-      const products = 'json' in p ? dossierProducts(p.json) : []
-      pub = { logo, description: typeof bd?.description === 'string' ? bd.description.slice(0, 600) : null, products, read: 'json' in p,
-        error: 'json' in p ? null : p.status === 404 ? 'TRYBE has no public product list for this brand.' : 'TRYBE\u2019s product list did not answer.' }
-      // Kept only when the product list was read: a failed read is asked again next time, never kept for a day.
-      if (pub.read) { try { await admin.from('trybe_directory_meta').upsert({ key: pubKey, value: pub, updated_at: now }) } catch { /* read again next time */ } }
-      // The product list's samples count, for Find brands and My top 100 too.
-      if (pub.read) { try { await admin.from('trybe_directory_meta').upsert({ key: `samples:${brandId}`, value: { open: products.filter(x => x.samples).length, total: products.length }, updated_at: now }) } catch { /* kept next time */ } }
-    }
+    const pubFresh = !!pubAt && Date.now() - Date.parse(pubAt) < 86_400_000
     const changes = ((chQ.data || []) as Array<{ kind: string; before: string | null; after: string | null; at: string }>)
     const pooled = memQ.error ? null : poolBrands(memQ.rows, { exclude: ownerId }).get(brandId) ?? null
     // SIMILAR BRANDS (TrybeDaily has them): still on TRYBE, in its categories,
@@ -3574,7 +3564,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       metaPage: metaPage?.id ? { id: metaPage.id, name: metaPage.name } : null,
       onBoard: 'error' in tb ? null : { days: tb.board.days, latest: tb.board.latest, notSaved: tb.board.notSaved, clipDays: tb.board.clipDays, clipsSince: tb.board.clipsSince, brand: tb.board.brands.find(b => b.id === brandId) ?? null },
       brand: dir ? { id: brandId, name: dir.name, website: dir.website ?? null, categories: dir.categories || [], about: dir.about ?? null, firstSeen: dir.first_seen_at ?? null, lastSeen: dir.last_seen_at ?? null, left: !!dir.left_at } : null,
-      pub,
+      pub, pubAt, pubFresh,
       timeline: timelineOf(changes).slice(0, 40),
       meta: metaSeries(changes, { count: typeof dir?.meta_ads === 'number' ? dir.meta_ads : null, at: dir?.meta_ads_checked_at ?? null }),
       pool: pooled ? { approvalRate: pooled.approvalRate, payPerApproved: pooled.payPerApproved, reviewDays: pooled.reviewDays, slowShare: pooled.slowShare, why: pooled.why } : null,
@@ -3588,6 +3578,21 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     })
   }
 
+  if (action === 'trybe_public') {
+    // A BRAND'S PUBLIC PAGE ON TRYBE, AS THE MEMBER'S SCOUT READ IT
+    // (lib/trybe-public; owner's decision, 2026-12-07: TRYBE data reaches MVP
+    // only through members' SCOUT). Kept exactly as MVP's own reads were: each
+    // brand's samples count a week; for one brand read with its page, the
+    // brand page's part a day. What could not be kept is said.
+    const list = Array.isArray(body.items) ? body.items : body.item != null ? [body.item] : []
+    if (list.length > PUBLIC_BATCH_MAX) return NextResponse.json({ error: `At most ${PUBLIC_BATCH_MAX} brands at a time.` }, { status: 400 })
+    const items = list.map(readPublicItem).filter((x: ReturnType<typeof readPublicItem>): x is NonNullable<typeof x> => !!x)
+    if (!items.length) return NextResponse.json({ error: 'Nothing SCOUT read of TRYBE came with it, so nothing was kept.' }, { status: 400 })
+    const k = await keepTrybePublic(admin, items, now, { pub: body.pub === true })
+    if (k.error) return NextResponse.json({ error: `MVP could not keep what SCOUT read: ${k.error}`, pub: k.pub, kept: k.kept, of: list.length }, { status: 500 })
+    return NextResponse.json({ ok: true, kept: k.kept, of: list.length, pub: k.pub, pubAt: k.pub?.read ? now : null })
+  }
+
   if (action === 'brand_products') {
     // The brand's own store catalog, with pictures and prices, the way
     // TrybeDaily shows it (Seb, 2026-10-13). Shared and kept a day per brand.
@@ -3595,29 +3600,30 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // v2: TRYBE's own catalog first (2026-10-13); the old store-only lists are not reused.
     const cacheKey = `products2:${brandId}`
     const { data: hit } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', cacheKey).maybeSingle()
-    if (hit?.updated_at && Date.now() - Date.parse(hit.updated_at) < 86_400_000) return NextResponse.json({ ok: true, ...(hit.value as object), kept: true })
+    const hitFresh = !!hit?.updated_at && Date.now() - Date.parse(hit.updated_at) < 86_400_000
     // TRYBE'S OWN CATALOG FIRST (public, the list TRYBE and TrybeDaily show
-    // on the brand's page); the brand's store only when TRYBE has none.
-    if (/^[A-Za-z0-9-]{6,80}$/.test(brandId)) {
-      try {
-        const res = await fetch(`https://jointrybe.com/backend/api/public/brand/${encodeURIComponent(brandId)}/products`, { signal: AbortSignal.timeout(12_000), headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (MVP Affiliate)' } })
-        if (res.ok) {
-          const { readTrybeCatalog } = await import('@/lib/trybe-brand-page')
-          const products = readTrybeCatalog(await res.json())
-          if (products.length) {
-            const v = { products, error: null, source: 'trybe' }
-            try { await admin.from('trybe_directory_meta').upsert({ key: cacheKey, value: v, updated_at: now }) } catch { /* read again next time */ }
-            return NextResponse.json({ ok: true, ...v })
-          }
-        }
-      } catch { /* the store below */ }
+    // on the brand's page), AS THE MEMBER'S SCOUT READ IT just now (body.trybe;
+    // owner's decision, 2026-12-07: MVP's server asks TRYBE for nothing). The
+    // brand's store only when TRYBE lists none.
+    const t = readPublicItem(body.trybe)
+    const trybeRead = !!t && t.brandId === brandId
+    const trybeWhy = typeof body.trybeWhy === 'string' ? body.trybeWhy.slice(0, 40) : 'not-read'
+    if (!trybeRead && hitFresh) return NextResponse.json({ ok: true, ...(hit!.value as object), kept: true })
+    if (trybeRead) {
+      const k = await keepTrybePublic(admin, [t!], now, { catalog: true })
+      if (k.catalog?.length) return NextResponse.json({ ok: true, products: k.catalog, error: null, source: 'trybe', ...(k.error ? { keptError: k.error } : {}) })
+    } else if ((hit?.value as { source?: string } | null)?.source === 'trybe') {
+      // TRYBE's catalog as kept earlier, with its date: never said as fresh.
+      return NextResponse.json({ ok: true, ...(hit!.value as object), kept: true, stale: true, keptAt: hit!.updated_at, trybeNotRead: trybeWhy })
     }
     let site = typeof body.website === 'string' ? body.website.slice(0, 300) : ''
     if (!site) { const { data: d } = await admin.from('trybe_directory').select('website').eq('brand_id', brandId).maybeSingle(); site = d?.website || '' }
     const { storeProducts } = await import('@/lib/trybe-research')
     const r = await storeProducts(site)
-    try { await admin.from('trybe_directory_meta').upsert({ key: cacheKey, value: r, updated_at: now }) } catch { /* read again next time */ }
-    return NextResponse.json({ ok: true, ...r })
+    // Kept a day only when TRYBE was read and lists none; otherwise TRYBE's own
+    // list was not read, which is said, and the store is not kept in its place.
+    if (trybeRead) { try { await admin.from('trybe_directory_meta').upsert({ key: cacheKey, value: r, updated_at: now }) } catch { /* read again next time */ } }
+    return NextResponse.json({ ok: true, ...r, ...(trybeRead ? {} : { trybeNotRead: trybeWhy }) })
   }
 
   if (action === 'message_links' || action === 'message_links_get' || action === 'message_links_pdf' || action === 'message_links_pdf_url' || action === 'message_links_drop') {

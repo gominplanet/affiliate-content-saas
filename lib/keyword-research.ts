@@ -11,7 +11,7 @@
 // target instead of letting the model guess one.
 //
 // Sources — all free, no key, no user account:
-//   • Amazon listing title + bullets — already scraped by fetchAmazonProduct()
+//   • Amazon listing title + bullets — already read by fetchProductFacts() (Creators API and Keepa)
 //   • Amazon autocomplete (completion.amazon.com) — real buyer-intent demand
 //   • Google autocomplete (suggestqueries.google.com) — broader search demand
 //   • (optional) GSC queries — site winnability; passed in by callers that have

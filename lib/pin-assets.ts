@@ -17,7 +17,7 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { composePin, PIN_DESIGN_COUNT } from '@/lib/pin-compose'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { fetchAmazonProduct, extractAsin } from '@/services/amazon'
+import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { pickProductReferenceImage, verifyProductMatchConsensus, verifyNoBrandLeak } from '@/lib/product-image'
 import { resolveTrueDestination } from '@/lib/affiliate-resolve'
 import { asinFromAmazonUrl, allProductUrls } from '@/lib/product-link'
@@ -327,7 +327,7 @@ Return ONLY valid JSON with these exact keys:
             } catch { /* couldn't unwrap */ }
           }
           if (!asin) return null
-          const prod = await fetchAmazonProduct(asin)
+          const prod = await fetchProductFacts(asin)
           const picked = await pickProductReferenceImage(prod.images, prod.title, { userId: ctx.userId || undefined })
           const imageUrl = (typeof picked === 'string' ? picked : null) || prod.imageUrl || null
           return imageUrl ? { imageUrl, title: prod.title } : null
