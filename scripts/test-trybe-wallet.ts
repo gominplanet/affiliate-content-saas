@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs'
 import { readWallet, walletLine, money, WALLET_PATH } from '../lib/trybe-wallet'
-import { SCOUT_LATEST_VERSION } from '../lib/scout-version'
+import { SCOUT_LATEST_VERSION, scoutAtLeast } from '../lib/scout-version'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 
 const failures: string[] = []
@@ -38,7 +38,7 @@ const BG = read('extension/background.js'), MF = JSON.parse(read('extension/mani
 check('SCOUT allows reading the wallet, GET only', BG.includes("{ method: 'GET', re: /^\\/backend\\/api\\/creator\\/wallet\\/balance(\\?[\\w=&%.-]*)?$/ },"))
 const re = /^\/backend\/api\/creator\/wallet\/balance(\?[\w=&%.-]*)?$/
 check('only that address', re.test(WALLET_PATH) && !re.test('/backend/api/creator/wallet/withdraw') && !re.test('/backend/api/creator/wallet'))
-check('SCOUT 1.64.0 everywhere it is named', MF.version === '1.64.0' && SCOUT_LATEST_VERSION === '1.64.0' && SCOUT_RELEASES[0]?.version === '1.64.0' && /Latest release: \*\*1\.64\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
+check('SCOUT 1.64.0 or later everywhere it is named, with the wallet in 1.64.0', scoutAtLeast(MF.version, '1.64.0') && MF.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES[0]?.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES.some((r) => r.version === '1.64.0') && read('extension/CHROME-WEB-STORE.md').includes(`Latest release: **${SCOUT_LATEST_VERSION}**`) && /\*\*1\.64\.0\*\*: the creator's TRYBE wallet/.test(read('extension/CHROME-WEB-STORE.md')))
 check('its news line is short and has no dashes', SCOUT_RELEASES[0].notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)))
 
 if (failures.length) { console.error(`trybe wallet: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

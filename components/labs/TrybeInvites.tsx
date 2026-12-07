@@ -37,11 +37,15 @@
 // the brand back from their invite here or reject"): Message opens MVP's
 // Inbox at that brand's chat on TRYBE, where the reply is written (or
 // suggested) and sent through TRYBE's own chat, as every reply in Inbox is.
-// When TRYBE has no chat with the brand yet, Inbox says so. Declining stays
-// on TRYBE until TRYBE's own Decline request has been seen.
+// When TRYBE has no chat with the brand yet, Inbox says so.
+//
+// DECLINE, HERE (SCOUT 1.65.0; TRYBE's own Decline seen in Seb's Chrome the
+// same day): Decline asks once to be sure, then sends TRYBE's own Decline for
+// that invite (lib/trybe-invite-accept). Said as declined only when TRYBE's
+// box no longer lists it; otherwise why not, with Open on TRYBE still there.
 
 import { useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw, Check, MessageCircle } from 'lucide-react'
+import { Loader2, AlertTriangle, Mail, PenLine, Eye, RefreshCw, Check, MessageCircle, X } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import type { BrandFlags } from '@/lib/trybe-invites'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
@@ -70,7 +74,7 @@ export function newInvites(ids: string[], seen: string[] | null): Set<string> {
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onMessage, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false }: {
+export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onMessage, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false, decline, declineNeedsUpdate = false }: {
   /** The latest read of TRYBE's brand list, or null before the first. */
   read: InvitesRead | null
   /** Why the latest read failed, or null. */
@@ -99,6 +103,10 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   accept?: (brandId: string, name: string) => Promise<AcceptResult>
   /** SCOUT is too old to accept here: say to update it. */
   acceptNeedsUpdate?: boolean
+  /** Decline the invite here (SCOUT 1.65.0); absent, decline on TRYBE only. */
+  decline?: (brandId: string, name: string) => Promise<AcceptResult>
+  /** SCOUT is too old to decline here: say to update it. */
+  declineNeedsUpdate?: boolean
 }) {
   // Each Accept pressed here: sending, or what TRYBE did. Accepted ones stay
   // said after the list drops them.
@@ -110,6 +118,24 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
     try { res = await accept(brandId, name) } catch { res = { ok: false, why: 'refused', said: 'SCOUT did not answer. Nothing is known to be sent: check TRYBE before pressing again.' } }
     setAcc((a) => ({ ...a, [brandId]: { name, busy: false, res } }))
   }
+  // Each Decline: asked to be sure first, then sending, or what TRYBE did.
+  const [dec, setDec] = useState<Record<string, { name: string; sure: boolean; busy: boolean; res: AcceptResult | null }>>({})
+  const askDecline = (brandId: string, name: string) => setDec((d) => ({ ...d, [brandId]: { name, sure: true, busy: false, res: null } }))
+  const keepIt = (brandId: string) => setDec((d) => { const n = { ...d }; delete n[brandId]; return n })
+  const doDecline = async (brandId: string, name: string) => {
+    if (!decline || dec[brandId]?.busy) return
+    setDec((d) => ({ ...d, [brandId]: { name, sure: false, busy: true, res: null } }))
+    let res: AcceptResult
+    try { res = await decline(brandId, name) } catch { res = { ok: false, why: 'refused', said: 'SCOUT did not answer. Nothing is known to be sent: check TRYBE before pressing again.' } }
+    setDec((d) => ({ ...d, [brandId]: { name, sure: false, busy: false, res } }))
+  }
+  const declined = Object.entries(dec).filter(([, v]) => v.res?.ok)
+  const declinedNote = declined.length > 0 && (
+    <p className="text-[13px] mb-3 rounded-xl px-3 py-2 inline-flex flex-wrap items-center gap-1.5" style={{ background: 'rgba(0,0,0,0.05)', color: 'var(--text)' }} role="status">
+      <X size={14} /> <b>Declined on TRYBE: {declined.map(([, v]) => v.name).join(', ')}.</b>
+      <span style={soft}>{declined.some(([, v]) => v.res?.ok && v.res.checked === 'not-read') ? 'TRYBE said yes; MVP could not read your invites again to see it gone.' : 'TRYBE no longer lists the invite.'}</span>
+    </p>
+  )
   const accepted = Object.entries(acc).filter(([, v]) => v.res?.ok)
   const acceptedNote = accepted.length > 0 && (
     <p className="text-[13px] mb-3 rounded-xl px-3 py-2 inline-flex flex-wrap items-center gap-1.5" style={{ background: 'rgba(22,163,74,0.10)', color: '#15803D' }} role="status">
@@ -154,6 +180,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   if (!n) return (
     <>
       {acceptedNote}
+      {declinedNote}
       <p data-tour="inv-check" className="text-[12px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={soft}>
         <Mail size={12} /> {read.complete ? 'No brand has invited you on TRYBE right now.' : `No invites in the ${read.pages} pages of TRYBE’s brand list MVP read; it stopped early, so there may be some.`} Checked {timeOf(read.at)}. {again}
       </p>
@@ -163,11 +190,12 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
   return (
     <section className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'rgba(22,163,74,0.45)', background: 'rgba(22,163,74,0.07)' }} aria-label="Brands that invited you on TRYBE">
       {acceptedNote}
+      {declinedNote}
       <h2 className="text-[16px] font-bold inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
         <Mail size={17} style={{ color: GREEN }} /> {n === 1 ? '1 brand invited you on TRYBE' : `${n} brands invited you on TRYBE`}
       </h2>
       <p className="text-[12.5px] mt-1" style={soft}>{accept
-        ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does.{onMessage && ' Message opens your chat with the brand in Inbox.'} To decline, open it on TRYBE.</>
+        ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does.{onMessage && ' Message opens your chat with the brand in Inbox.'}{decline ? ' Decline turns it down on TRYBE, the same as TRYBE\u2019s own Decline button.' : ` To decline, open it on TRYBE.${declineNeedsUpdate ? ' Update SCOUT to 1.65.0 to decline right here.' : ''}`}</>
         : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.1 to accept right here.'}</>}</p>
       <ul className="mt-3 grid gap-2">
         {read.invites.slice(0, INVITES_SHOWN).map(f => {
@@ -196,9 +224,27 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
                   {acc[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Accepting on TRYBE</> : <><Check size={13} /> Accept</>}
                 </button>
               )}
+              {decline && !dec[f.brandId]?.sure && (
+                <button type="button" data-tour="inv-decline" onClick={() => askDecline(f.brandId, name)} disabled={!!dec[f.brandId]?.busy || !!acc[f.brandId]?.busy}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  {dec[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Declining on TRYBE</> : <><X size={13} /> Decline</>}
+                </button>
+              )}
               <span data-tour="inv-trybe" className="rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'rgba(22,163,74,0.55)', background: 'rgba(22,163,74,0.08)' }}>
                 <TrybeLink brandId={f.brandId} name={name} scout={scout} label={accept ? 'Open on TRYBE' : 'Accept on TRYBE'} />
               </span>
+              {decline && dec[f.brandId]?.sure && (
+                <p className="basis-full text-[13px] inline-flex flex-wrap items-center gap-2 rounded-lg px-3 py-2" style={{ background: 'rgba(180,83,9,0.08)', color: 'var(--text)' }} role="alertdialog" aria-label={`Decline ${name}'s invite`}>
+                  <span>Decline {name}&rsquo;s invite on TRYBE? MVP cannot take it back.</span>
+                  <button type="button" onClick={() => void doDecline(f.brandId, name)} className="text-[12.5px] font-bold rounded-lg px-2.5 py-1 text-white" style={{ background: AMBER }}>Yes, decline</button>
+                  <button type="button" onClick={() => keepIt(f.brandId)} className="text-[12.5px] font-semibold underline" style={{ color: 'var(--accent-text)' }}>Keep it</button>
+                </p>
+              )}
+              {dec[f.brandId]?.res && !dec[f.brandId]!.res!.ok && (
+                <p className="basis-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {(dec[f.brandId]!.res as Extract<AcceptResult, { ok: false }>).said}
+                </p>
+              )}
               {acc[f.brandId]?.res && !acc[f.brandId]!.res!.ok && (
                 <p className="basis-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
                   <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {(acc[f.brandId]!.res as Extract<AcceptResult, { ok: false }>).said}

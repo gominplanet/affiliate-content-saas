@@ -72,7 +72,11 @@ check('no Message where Inbox is not open to the member', !/inv-message/.test(no
 check('Message opens Inbox at that brand, marked as from an invite, only where Inbox is open', /onMessage=\{canInbox \? \(id, nm\) => \{ setOpenChat\(\(o\) => \(\{ n: \(o\?\.n \?\? 0\) \+ 1, brand: \{ id, name: nm \}, invite: true \}\)\); setTab\('inbox'\) \} : undefined\}/.test(O))
 const IB = read('components/labs/TrybeInbox.tsx')
 check('no chat with an inviting brand yet: Inbox says so, and that the chat comes once the invite is accepted', /\$\{openRequest\.invite \? ` Their invite is not a chat yet: once you accept it, the chat with \$\{want\.name\} shows here\.` : ''\}/.test(IB))
-check('declining is not sent from MVP: TRYBE’s own Decline has not been seen', !/action: '(decline|reject)'/.test(read('lib/trybe-invite-accept.ts') + C + O) && /To decline, open it on TRYBE\./.test(text(withMsg)))
+const withDecline = html({ read: { at, complete: true, pages: 1, invites: [roon] }, accept: async () => ({ ok: true, inviteId: 'x', checked: 'gone' as const }), decline: async () => ({ ok: true, inviteId: 'x', checked: 'gone' as const }) })
+check('with SCOUT 1.65.0: Decline on each invite, and the card says what it does', /inv-decline/.test(withDecline) && /Decline turns it down on TRYBE, the same as TRYBE’s own Decline button\./.test(text(withDecline)) && !/To decline, open it on TRYBE/.test(text(withDecline)))
+check('an older SCOUT that accepts: decline on TRYBE, and update SCOUT to decline here', /To decline, open it on TRYBE\. Update SCOUT to 1\.65\.0 to decline right here\./.test(text(html({ read: { at, complete: true, pages: 1, invites: [roon] }, accept: async () => ({ ok: true, inviteId: 'x', checked: 'gone' as const }), declineNeedsUpdate: true }))))
+check('Decline asks to be sure before anything is sent, and says it cannot be taken back', /const askDecline = /.test(C) && /Decline \{name\}&rsquo;s invite on TRYBE\? MVP cannot take it back\./.test(C) && /onClick=\{\(\) => void doDecline\(f\.brandId, name\)\}/.test(C) && /Keep it/.test(C))
+check('declined is said only from TRYBE’s answer, and why not otherwise', /const declined = Object\.entries\(dec\)\.filter\(\(\[, v\]\) => v\.res\?\.ok\)/.test(C) && /Declined on TRYBE: /.test(C))
 check('no dashes in the Message words', !DASH.test(text(withMsg)))
 
 if (failures.length) { console.error(`trybe invites card: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

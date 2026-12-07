@@ -15,9 +15,9 @@
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { acceptInvite, inviteAcceptPath, openInvite } from '../lib/trybe-invite-accept'
+import { acceptInvite, declineInvite, inviteAcceptPath, openInvite } from '../lib/trybe-invite-accept'
 import { readInboxInvites, TRYBE_INVITES_INBOX_PATH } from '../lib/trybe-invites-inbox'
-import { SCOUT_LATEST_VERSION, SCOUT_TRYBE_ACCEPT_MIN_VERSION, scoutAtLeast } from '../lib/scout-version'
+import { SCOUT_LATEST_VERSION, SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_DECLINE_MIN_VERSION, scoutAtLeast } from '../lib/scout-version'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 import TrybeInvites from '../components/labs/TrybeInvites'
 
@@ -86,10 +86,26 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   check('SCOUT gone mid send: never said as accepted, and says to check TRYBE before pressing again', !dropped.res.ok && dropped.res.why === 'refused' && /Check TRYBE before pressing again/.test(dropped.res.said))
   check('no dashes in what is said', ![notOpen, noRead, odd, refused, still, dropped].some((x) => !x.res.ok && DASH.test(x.res.said)))
 
+  // ── declining: TRYBE's own Decline (seen 2026-12-07), sent and said the same way ──
+  const runD = async (answers: Array<Answer | 'throw'>) => {
+    const calls: Array<{ m: string; p: string; b?: unknown }> = []
+    let k = 0
+    const res = await declineInvite({ brandId: EFL.brandId, name: 'EFLAME DETECTIVE', ask: async (m, p, b) => { calls.push({ m, p, b }); const a = answers[k++]; if (!a || a === 'throw') throw new Error('gone'); return a } })
+    return { res, calls }
+  }
+  const dYes = await runD([both, ok200, ruvOnly])
+  check('declined: TRYBE’s own Decline sent once to the invite’s id, then the box read again without it', dYes.res.ok && dYes.res.checked === 'gone' && dYes.calls.length === 3 && dYes.calls[1].m === 'PATCH' && dYes.calls[1].p === inviteAcceptPath(EFL.id) && JSON.stringify(dYes.calls[1].b) === '{"action":"decline"}')
+  const dNo = await runD([both, { ok: false, status: 400, json: { success: false, message: 'Invite expired' } }])
+  check('TRYBE refused a decline: said in its words, never as declined', !dNo.res.ok && /TRYBE did not decline it: Invite expired/.test(dNo.res.said))
+  const dRead = await runD([{ ok: false, error: 'signed out' }])
+  check('the box could not be read: nothing declined, and said', !dRead.res.ok && dRead.res.why === 'no-read' && dRead.calls.length === 1 && /Nothing was declined/.test(dRead.res.said))
+  check('Accept still sends only Accept', JSON.stringify(yes.calls[1]?.b) === '{"action":"accept"}')
+
   // ── SCOUT 1.62.1: reads the box (already allowed), sends that PATCH with that body only ──
   const BG = read('extension/background.js'), MF = JSON.parse(read('extension/manifest.json'))
   check('SCOUT reads TRYBE’s box (allowed since 1.45.0)', BG.includes("{ method: 'GET', re: /^\\/backend\\/api\\/discovery\\/creators\\/me\\/(requests|sent-requests|invites|inbox)(\\?[\\w=&%.-]*)?$/ },"))
-  check('SCOUT allows the one PATCH, to an invite, and only TRYBE’s own Accept body', BG.includes("{ method: 'PATCH', re: /^\\/backend\\/api\\/discovery\\/creators\\/me\\/invites\\/[A-Za-z0-9-]{6,80}$/ },") && BG.includes(`const TRYBE_INVITE_ACCEPT_BODY = '{"action":"accept"}'`) && BG.includes("if (m === 'PATCH' && JSON.stringify(body) !== TRYBE_INVITE_ACCEPT_BODY) return { ok: false, error: 'not-allowed' }") && (BG.match(/method: 'PATCH'/g) || []).length === 1)
+  check('SCOUT allows the one PATCH, to an invite, and only TRYBE’s own Accept or Decline body', BG.includes("{ method: 'PATCH', re: /^\\/backend\\/api\\/discovery\\/creators\\/me\\/invites\\/[A-Za-z0-9-]{6,80}$/ },") && BG.includes(`const TRYBE_INVITE_ACCEPT_BODY = '{"action":"accept"}'`) && BG.includes(`const TRYBE_INVITE_DECLINE_BODY = '{"action":"decline"}'`) && BG.includes('const TRYBE_INVITE_BODIES = [TRYBE_INVITE_ACCEPT_BODY, TRYBE_INVITE_DECLINE_BODY]') && BG.includes("if (m === 'PATCH' && !TRYBE_INVITE_BODIES.includes(JSON.stringify(body))) return { ok: false, error: 'not-allowed' }"))
+  check('Decline needs SCOUT 1.65.0, and its news line is short with no dashes', SCOUT_TRYBE_DECLINE_MIN_VERSION === '1.65.0' && scoutAtLeast(MF.version, '1.65.0') && !!SCOUT_RELEASES.find((x) => x.version === '1.65.0')?.notes.every((n) => n.text.length <= 110 && !DASH.test(n.text)) && /\*\*1\.65\.0\*\*: decline a brand/.test(read('extension/CHROME-WEB-STORE.md')))
   // Accept needs 1.62.1; a later SCOUT (1.63.0 reads the sample score) still has it.
   const r1621 = SCOUT_RELEASES.find((x) => x.version === '1.62.1')
   check('SCOUT 1.62.1 or later everywhere it is named, and Accept needs 1.62.1', scoutAtLeast(MF.version, '1.62.1') && MF.version === SCOUT_LATEST_VERSION && SCOUT_TRYBE_ACCEPT_MIN_VERSION === '1.62.1' && SCOUT_RELEASES[0]?.version === SCOUT_LATEST_VERSION && !!r1621 && /\*\*1\.62\.1\*\*: accept a brand/.test(read('extension/CHROME-WEB-STORE.md')))
@@ -115,7 +131,8 @@ const both = { ok: true, json: box([RUV, EFL]) }, ruvOnly = { ok: true, json: bo
   check('each read tells the menu, Today and the phone', /void reportTrybeInvites\(invitesSnapshot\(invites\), true\)/.test(O) && !/void reportTrybeInvites\(invitesSnapshot\(invites\), complete\)/.test(O))
   check('Today no longer reads 129 pages of TRYBE’s brand list; Sent and This week still do', /\(tab === 'sent' \|\| tab === 'week'\) && !requests\) void loadRequests\(\)/.test(O))
   check('the Invites page and the banner show TRYBE’s box, with each brand’s own words', /<TrybeInvites read=\{boxInvites \? \{ at: boxInvites\.at, complete: true, pages: 1, invites: boxInvites\.invites \} : null\} failed=\{boxFailed\}/.test(O) && /details=\{boxInvites\?\.details \?\? null\}/.test(O) && /whoWrote\(boxInvites\.invites\.map/.test(O) && /const invitesNow = boxInvites \? boxInvites\.invites\.length : savedAlerts\.invites/.test(O))
-  check('Accept goes through SCOUT 1.62.1 only, with the invite’s id from the box, then the brand leaves the list and the count', /const canAccept = canRequests && scoutAtLeast\(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION\)/.test(O) && /acceptInvite\(\{ brandId, name, inviteId: f\?\.inviteId \?\? null, ask: \(m, p, b\) => requestTrybeApi\(m, p, b\) \}\)/.test(O) && /accept=\{canAccept \? acceptHere : undefined\} acceptNeedsUpdate=\{!canAccept\}/.test(O))
+  check('Accept goes through SCOUT 1.62.1 only, with the invite’s id from the box, then the brand leaves the list and the count', /const canAccept = canRequests && scoutAtLeast\(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION\)/.test(O) && /const send = answer === 'accept' \? acceptInvite : declineInvite/.test(O) && /await send\(\{ brandId, name, inviteId: f\?\.inviteId \?\? null, ask: \(m, p, b\) => requestTrybeApi\(m, p, b\) \}\)/.test(O) && /accept=\{canAccept \? acceptHere : undefined\} acceptNeedsUpdate=\{!canAccept\}/.test(O))
+  check('Decline goes through SCOUT 1.65.0 only, the same way, and an older SCOUT that accepts is told to update', /const canDecline = canRequests && scoutAtLeast\(scoutVersion, SCOUT_TRYBE_DECLINE_MIN_VERSION\)/.test(O) && /decline=\{canDecline \? declineHere : undefined\} declineNeedsUpdate=\{canAccept && !canDecline\}/.test(O))
   const HK = read('components/layout/useTrybeInvites.ts'), AL = read('lib/trybe-alerts.ts')
   check('the menu checks TRYBE’s box every half hour, and a read that failed is not "no invites"', /requestTrybeApi\('GET', TRYBE_INVITES_INBOX_PATH\)/.test(HK) && /if \(got\) await reportTrybeInvites\(invitesSnapshot\(got\.invites\), true\)/.test(HK) && !/readInvitePages/.test(HK) && /export const TRYBE_INVITES_CHECK_MS = 30 \* 60_000/.test(AL))
   check('MVP can ask SCOUT for a PATCH', /export async function requestTrybeApi\(method: 'GET' \| 'POST' \| 'DELETE' \| 'PATCH'/.test(read('lib/extension-frame.ts')))

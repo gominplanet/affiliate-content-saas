@@ -44,11 +44,11 @@ import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/co
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
 import { TRYBE_INVITES_INBOX_PATH, readInboxInvites } from '@/lib/trybe-invites-inbox'
-import { acceptInvite } from '@/lib/trybe-invite-accept'
+import { acceptInvite, declineInvite } from '@/lib/trybe-invite-accept'
 import { useTrybeAlerts } from '@/components/layout/useTrybeAlerts'
 import { readDiscoveryPage, requestState, acceptRate, type BrandFlags, type RequestState } from '@/lib/trybe-invites'
 import TrybeLink from '@/components/labs/TrybeLink'
-import { SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
+import { SCOUT_TRYBE_ACCEPT_MIN_VERSION, SCOUT_TRYBE_DECLINE_MIN_VERSION, SCOUT_TRYBE_OWN_TAB_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_TRYBE_FIND_MIN_VERSION, SCOUT_TRYBE_HARVEST_MIN_VERSION, SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION, SCOUT_TRYBE_RUNNER_MIN_VERSION, SCOUT_TRYBE_HIDDEN_SEND_MIN_VERSION, SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_OPEN_BRAND_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, SCOUT_TRYBE_MORNING_MIN_VERSION, SCOUT_STORE_LISTING_URL, scoutAtLeast } from '@/lib/scout-version'
 import { META_ADS_FRESH_MS, TOP100_FRESH_MS, type PickReason, type MetaTrust } from '@/lib/trybe-pick'
 import type { AdMomentum } from '@/lib/trybe-momentum'
 import { type AfterState } from '@/lib/trybe-playbook'
@@ -1122,16 +1122,21 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // one invite. Once TRYBE says yes and the invite leaves its box, the brand
   // leaves the list, and the count and the menu follow.
   const canAccept = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_ACCEPT_MIN_VERSION)
-  const acceptHere = useCallback(async (brandId: string, name: string) => {
+  const canDecline = canRequests && scoutAtLeast(scoutVersion, SCOUT_TRYBE_DECLINE_MIN_VERSION)
+  const acceptHere = useCallback(async (brandId: string, name: string) => answerHere(brandId, name, 'accept'), [boxInvites]) // eslint-disable-line react-hooks/exhaustive-deps
+  const declineHere = useCallback(async (brandId: string, name: string) => answerHere(brandId, name, 'decline'), [boxInvites]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Accept or Decline sent once; a brand TRYBE no longer lists leaves the list and the count.
+  const answerHere = async (brandId: string, name: string, answer: 'accept' | 'decline') => {
     const f = boxInvites?.invites.find((x) => x.brandId === brandId)
-    const res = await acceptInvite({ brandId, name, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
+    const send = answer === 'accept' ? acceptInvite : declineInvite
+    const res = await send({ brandId, name, inviteId: f?.inviteId ?? null, ask: (m, p, b) => requestTrybeApi(m, p, b) })
     if (res.ok && boxInvites) {
       const invites = boxInvites.invites.filter((x) => x.brandId !== brandId)
       setBoxInvites({ ...boxInvites, invites })
       void reportTrybeInvites(invitesSnapshot(invites), true)
     }
     return res
-  }, [boxInvites])
+  }
   // Sent reads TRYBE's brand list for where each request stands; This week
   // also needs it for "accepted brands first" (review 2026-10-24).
   useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
@@ -3000,7 +3005,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               details={boxInvites?.details ?? null}
               onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadBoxInvites(true)}
               onMessage={canInbox ? (id, nm) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id, name: nm }, invite: true })); setTab('inbox') } : undefined}
-              accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept} />
+              accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept}
+              decline={canDecline ? declineHere : undefined} declineNeedsUpdate={canAccept && !canDecline} />
           : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
         : <div className={card} style={cardStyle}>
             <p className="text-[14px] font-semibold">{savedAlerts.invites > 0 ? `${savedAlerts.invites} brand${savedAlerts.invites === 1 ? '' : 's'} invited you on TRYBE, as MVP last checked.` : 'Brands that invite you on TRYBE show here.'}</p>
