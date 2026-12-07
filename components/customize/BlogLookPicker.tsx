@@ -1,6 +1,6 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// THEMES IN BLOG DESIGN (lib/blog-looks; Seb, 2026-12-07). Labs, admin first.
+// THEMES IN BLOG DESIGN (lib/blog-looks; Seb, 2026-12-07). For every member since the same day ("launch it public").
 // Pick a theme, choose its colors or your brand color, Save: MVP sends the one
 // word with the rest of Blog design and clears the blog's cache. What happened
 // is said as it happened: saved and on the blog, saved but the blog refused,
@@ -8,7 +8,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, ExternalLink, FlaskConical, Loader2 } from 'lucide-react'
+import { Check, ExternalLink, Loader2 } from 'lucide-react'
 import {
   BLOG_LOOKS, BLOG_LOOKS_THEME_VERSION, blogLookInfo, lookPreviewUrl, themeAtLeast, themeShowsLooks,
   type BlogLook, type BlogLookColors, type BlogLookInfo,
@@ -194,7 +194,6 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
             Themes
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(220,38,38,0.1)', color: '#dc2626' }}><FlaskConical size={11} /> Labs</span>
           </h2>
           <p className="text-xs text-[var(--text-3)] mt-0.5">One click changes how your whole blog looks. Your posts, logo and settings stay as they are. Buy buttons keep naming the store, and the Amazon disclosure stays on every page.</p>
         </div>

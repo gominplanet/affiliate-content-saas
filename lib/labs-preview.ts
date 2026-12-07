@@ -10,7 +10,7 @@ import { normalizeTier } from '@/lib/tier'
 import { canSeeNav } from '@/lib/feature-access'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_TIERS } from '@/lib/trybe-free'
 
-export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'blog_looks'
+export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit'
 
 /** Who may use each preview feature: 'admin' while testing, 'labs' once open to Pro. */
 const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
@@ -190,10 +190,8 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   look_kit: 'admin',
   // EDITING WITH INTENT, step 1 (lib/intent-run; Seb, 2026-12-03): titles that follow what is said, one AI call per video.
   intent_edit: 'admin',
-  // ONE-CLICK BLOG THEMES (lib/blog-looks; Seb, 2026-12-07: "build it behind
-  // labs for all 6, and I'll test it out"): the Themes picker in Blog design.
-  // Admin first; the save route refuses a theme from anyone this does not open.
-  blog_looks: 'admin',
+  // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
+  // the Themes picker in Blog design is for every member (lib/blog-looks).
 }
 
 /** Every preview feature. A check can then ask which are still admin only

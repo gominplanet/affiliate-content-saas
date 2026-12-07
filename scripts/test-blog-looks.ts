@@ -4,7 +4,7 @@
 // I'll test it out. And then we might add way more than 6"). The list in
 // lib/blog-looks, the theme's list in functions.php and the styles in
 // looks.css must agree, so adding a seventh theme is three edits this test
-// holds together. Labs only, a known theme only, nothing that hides the
+// holds together. Every member (out of Labs since 2026-12-07), a known theme only, nothing that hides the
 // disclosure or the store-named buy buttons, and the theme release that
 // carries it.
 
@@ -15,7 +15,6 @@ import {
   asBlogLook, asBlogLookColors, themeShowsLooks, themeAtLeast, lookPreviewUrl, blogLookInfo,
 } from '../lib/blog-looks'
 import { existsSync } from 'node:fs'
-import { canUsePreview } from '../lib/labs-preview'
 import { WP_VERSIONS } from '../lib/wp-versions'
 
 const failures: string[] = []
@@ -138,15 +137,16 @@ try {
   check('the theme zip can be read', false, e instanceof Error ? e.message : String(e))
 }
 
-// ── Labs, and the save ──
-check('Labs, admin only', canUsePreview('blog_looks', 'admin') && !canUsePreview('blog_looks', 'pro') && !canUsePreview('blog_looks', 'trial'))
+// ── every member, and the save ──
+const LABS = read('lib/labs-preview.ts')
+check('Themes are out of Labs: no Labs switch left for them', !/'blog_looks'/.test(LABS) && !/blog_looks:/.test(LABS))
 const ROUTE = read('app/api/wordpress/customizations/route.ts')
-check('the save keeps a theme only from someone Labs opens it to, and only a known one',
-  /if \(!canUsePreview\('blog_looks', \(existingRow as \{ tier\?: string \} \| null\)\?\.tier\)\) \{\s*delete posted\.blogLook\s*delete posted\.blogLookColors/.test(ROUTE)
-  && /posted\.blogLook = asBlogLook\(posted\.blogLook\)/.test(ROUTE) && /posted\.blogLookColors = asBlogLookColors\(posted\.blogLookColors\)/.test(ROUTE)
+check('the save keeps a theme from any member, but only a known one, before it merges',
+  !/canUsePreview\('blog_looks'/.test(ROUTE)
+  && /if \('blogLook' in posted\) posted\.blogLook = asBlogLook\(posted\.blogLook\)/.test(ROUTE) && /if \('blogLookColors' in posted\) posted\.blogLookColors = asBlogLookColors\(posted\.blogLookColors\)/.test(ROUTE)
   && ROUTE.indexOf("'blogLook' in posted") < ROUTE.indexOf('const customizations = { ...existing, ...posted }'))
 const PAGE = read('app/(dashboard)/customize/page.tsx')
-check('Blog design shows Themes only where Labs opens it', /\{canUsePreview\('blog_looks', viewerTier\) && !loading && \(\s*<BlogLookPicker/.test(PAGE))
+check('Blog design shows Themes to every member', /\{!loading && \(\s*<BlogLookPicker/.test(PAGE) && !/canUsePreview\('blog_looks'/.test(PAGE))
 check('the page’s own Save never undoes a theme picked since it loaded', /delete body\.blogLook\s*delete body\.blogLookColors\s*const res = await fetch\('\/api\/wordpress\/customizations'/.test(PAGE) && /body: JSON\.stringify\(body\)/.test(PAGE))
 check('the blog’s theme version and address come from the status check', /setThemeVer\(d\?\.theme\?\.installed \?\? null\)/.test(PAGE) && /siteUrl: wpBase,/.test(read('app/api/wordpress/wp-status/route.ts')))
 const PICK = read('components/customize/BlogLookPicker.tsx')
@@ -163,4 +163,4 @@ check('a theme with its own layout says so, and says when the blog\'s theme is t
 check('no dashes in what the picker says', !DASH.test((PICK.match(/>[^<>{}]{3,}</g) || []).join(' ')))
 
 if (failures.length) { console.error(`blog looks: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('blog looks: eleven one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; Labs only, a known theme only, nothing that earns or discloses hidden, five masthead looks with their own homepage, released as theme 1.4.48')
+console.log('blog looks: eleven one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, five masthead looks with their own homepage, released as theme 1.4.48')

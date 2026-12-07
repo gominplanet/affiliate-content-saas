@@ -7,7 +7,6 @@ import { CustomizeGuide } from '@/components/guide/tool-guides'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
-import { canUsePreview } from '@/lib/labs-preview'
 import { asBlogLook, asBlogLookColors } from '@/lib/blog-looks'
 import BlogLookPicker from '@/components/customize/BlogLookPicker'
 import {
@@ -626,8 +625,8 @@ export default function CustomizePage() {
           ) : null}
         </div>
 
-        {/* THEMES (Labs): one-click looks for the whole blog (lib/blog-looks). */}
-        {canUsePreview('blog_looks', viewerTier) && !loading && (
+        {/* THEMES: one-click looks for the whole blog (lib/blog-looks), for every member (Seb, 2026-12-07: "launch it public"). */}
+        {!loading && (
           <BlogLookPicker
             initialLook={asBlogLook((data as unknown as Record<string, unknown>).blogLook)}
             initialColors={asBlogLookColors((data as unknown as Record<string, unknown>).blogLookColors)}
