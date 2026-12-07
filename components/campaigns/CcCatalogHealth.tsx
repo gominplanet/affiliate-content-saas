@@ -13,7 +13,9 @@ import { uploadAgo } from '@/lib/cc-upload-due'
 import { ccPruneWords, type CcPruneReport } from '@/lib/cc-prune'
 
 interface Health {
-  countedAt: string
+  countedAt: string | null
+  /** The live count ran out of time; these are the last counts that finished. */
+  stale?: boolean
   running: number | null
   openSpots: number | null
   full: number | null
@@ -71,10 +73,11 @@ export default function CcCatalogHealth() {
             <Stat label="Full in the last upload" value={n(h.full)} />
             <Stat label="No spot count" value={n(h.noCount)} />
           </div>
-          {h.countError && (
-            <p className="text-xs text-[#b42318]">MVP could not count the catalogue: {h.countError}</p>
+          {h.countError && (h.stale && h.countedAt
+            ? <p className="text-xs text-[#b45309]">MVP could not count the catalogue just now ({h.countError}) These are the counts from {uploadAgo(h.countedAt, now)}.</p>
+            : <p className="text-xs text-[#b42318]">MVP could not count the catalogue: {h.countError}</p>
           )}
-          {!h.countError && <p className="text-xs text-[var(--text-2)]">
+          {h.running != null && <p className="text-xs text-[var(--text-2)]">
             Checked live by members&rsquo; SCOUT: <b>{n(h.liveCheckedDay)}</b> in the last day ({n(h.liveFoundFullDay)} of them full), <b>{n(h.liveCheckedWeek)}</b> in the last week.
             Only campaigns members open get checked live, so most spot counts come from your upload.
           </p>}

@@ -20,13 +20,14 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { CC_PRUNE_DAYS, CC_PRUNE_FLAG } from '@/lib/cc-prune'
+import { countCcCatalog } from '@/lib/cc-counts'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 const BATCH = 10_000
-const DEADLINE_MS = 240_000
+const DEADLINE_MS = 220_000
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -75,5 +76,9 @@ export async function GET(request: Request) {
 
   const outcome = error ? 'failed' : finished ? 'done' : 'stopped early'
   await report({ outcome, deleted, calls, seconds: Math.round((Date.now() - started) / 1000), ...(error ? { error } : {}) })
+  // Then count, with the time left, and keep it for the admin CC box: its
+  // own live count has 25 seconds, this has up to a minute.
+  const left = 290_000 - (Date.now() - started)
+  if (left > 20_000) await countCcCatalog(admin, Math.min(left - 5_000, 60_000))
   return NextResponse.json({ ok: !error, outcome, deleted, calls, ...(error ? { error } : {}) }, { status: error ? 500 : 200 })
 }

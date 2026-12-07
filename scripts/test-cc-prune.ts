@@ -44,7 +44,7 @@ check('never run, nothing to remove, removed, stopped early, skipped and failed 
 check('a failure names its reason', /failed: The cleanup function is missing\. Run migration 485\./.test(words.failed))
 check('a count reads as a number', /removed 12,345 ended campaigns/.test(words.some))
 check('no dashes in the words', Object.values(words).every((w) => !/[–—]| - /.test(w)), words)
-check('the admin box shows the cleanup line', /ccPruneWords\(h\.prune/.test(read('components/campaigns/CcCatalogHealth.tsx')) && /CC_PRUNE_FLAG\]/.test(read('app/api/admin/cc-catalog-health/route.ts')))
+check('the admin box shows the cleanup line', /ccPruneWords\(h\.prune/.test(read('components/campaigns/CcCatalogHealth.tsx')) && /CC_PRUNE_FLAG, CC_COUNTS_FLAG\]/.test(read('app/api/admin/cc-catalog-health/route.ts')))
 
 // Seb kept both Amazon calls (2026-12-07).
 check('Amazon’s short links are still read for where they point', isAmazonShortLink('https://amzn.to/3abcDEF') && isAmazonShortLink('https://a.co/d/abc123'))

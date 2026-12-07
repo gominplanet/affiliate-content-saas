@@ -15,6 +15,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { normalizeTier } from '@/lib/tier'
 import { CC_LAST_UPLOAD_FLAG, ccUploadDue } from '@/lib/cc-upload-due'
 import { CC_PRUNE_FLAG } from '@/lib/cc-prune'
+import { CC_COUNTS_FLAG, countCcCatalog, type CcCounts } from '@/lib/cc-counts'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -35,43 +36,34 @@ export async function GET() {
   // out of time. cc_catalog_health_counts (migration 485) answers all seven
   // from one small index. When it cannot, the box says why instead of a row
   // of "not counted".
-  let running: number | null = null, openSpots: number | null = null, full: number | null = null, noCount: number | null = null
-  let liveDay: number | null = null, liveWeek: number | null = null, liveFullDay: number | null = null
-  let countError: string | null = null
-  try {
-    const { data, error } = await admin.rpc('cc_catalog_health_counts').abortSignal(AbortSignal.timeout(25_000))
-    if (error) {
-      countError = /cc_catalog_health_counts|function/i.test(error.message || '') ? 'The counting function is missing. Run migration 485.' : (error.message || 'the database gave no reason')
-    } else {
-      const r = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null
-      const num = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v))
-      running = num(r?.running); openSpots = num(r?.open_spots); full = num(r?.full_now); noCount = num(r?.no_count)
-      liveDay = num(r?.live_day); liveWeek = num(r?.live_week); liveFullDay = num(r?.live_full_day)
-      if (running == null) countError = 'The database answered without a count.'
-    }
-  } catch (e) {
-    countError = e instanceof Error && /abort|timeout/i.test(`${e.name} ${e.message}`) ? 'Counting took longer than 25 seconds.' : 'The database did not answer.'
-  }
-
+  const live = await countCcCatalog(admin, 25_000)
+  const countError = live.error
   let lastUploadAt: string | null = null
   let uploadRunning = false
   let prune: Record<string, unknown> | null = null
+  let kept: { at: string; counts: CcCounts } | null = null
   try {
-    const { data: flags } = await admin.from('system_flags').select('key, value').in('key', [CC_LAST_UPLOAD_FLAG, 'cc_import_drain', CC_PRUNE_FLAG]).abortSignal(AbortSignal.timeout(10_000))
+    const { data: flags } = await admin.from('system_flags').select('key, value').in('key', [CC_LAST_UPLOAD_FLAG, 'cc_import_drain', CC_PRUNE_FLAG, CC_COUNTS_FLAG]).abortSignal(AbortSignal.timeout(10_000))
     const rows = (flags ?? []) as Array<{ key: string; value: Record<string, unknown> | null }>
     const at = rows.find((f) => f.key === CC_LAST_UPLOAD_FLAG)?.value?.at
     lastUploadAt = typeof at === 'string' ? at : null
     const phase = rows.find((f) => f.key === 'cc_import_drain')?.value?.phase
     uploadRunning = typeof phase === 'string' && phase !== 'done' && phase !== 'idle'
     prune = rows.find((f) => f.key === CC_PRUNE_FLAG)?.value ?? null
+    const k = rows.find((f) => f.key === CC_COUNTS_FLAG)?.value as { at?: unknown; counts?: unknown } | null | undefined
+    if (k && typeof k.at === 'string' && k.counts && typeof k.counts === 'object') kept = { at: k.at, counts: k.counts as CcCounts }
   } catch { /* the box says the upload date is unknown */ }
 
   const due = ccUploadDue(lastUploadAt, Date.now())
+  // A live count that ran out of time shows the last one that finished,
+  // with its time, never a row of "not counted" when one is on record.
+  const c: CcCounts | null = live.counts ?? kept?.counts ?? null
   return NextResponse.json({
     ok: true,
-    countedAt: new Date().toISOString(),
-    running, openSpots, full, noCount, countError,
-    liveCheckedDay: liveDay, liveCheckedWeek: liveWeek, liveFoundFullDay: liveFullDay,
+    countedAt: live.counts ? new Date().toISOString() : kept?.at ?? null,
+    stale: !live.counts && !!kept,
+    running: c?.running ?? null, openSpots: c?.openSpots ?? null, full: c?.full ?? null, noCount: c?.noCount ?? null, countError,
+    liveCheckedDay: c?.liveDay ?? null, liveCheckedWeek: c?.liveWeek ?? null, liveFoundFullDay: c?.liveFullDay ?? null,
     lastUploadAt, uploadRunning, uploadDue: due.due,
     // The daily cleanup of ended campaigns nobody uses (lib/cc-prune).
     prune,

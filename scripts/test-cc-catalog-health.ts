@@ -20,10 +20,15 @@ check('the route exports only its handler and Next settings', (ROUTE.match(/^exp
 // ONE PASS, NOT SEVEN (Seb, 2026-12-07: every figure read "not counted").
 // Seven exact counts over 1.5 million rows each ran out of time.
 const SQL = read('supabase/migrations/485_cc_catalog_prune.sql')
-check('all seven figures come from one database pass, with a deadline', /admin\.rpc\('cc_catalog_health_counts'\)\.abortSignal\(AbortSignal\.timeout\(25_000\)\)/.test(ROUTE) && !/count: 'exact'/.test(ROUTE))
+const COUNTS = read('lib/cc-counts.ts')
+check('all seven figures come from one database pass, with a deadline', /admin\.rpc\('cc_catalog_health_counts'\)\.abortSignal\(AbortSignal\.timeout\(timeoutMs\)\)/.test(COUNTS) && /countCcCatalog\(admin, 25_000\)/.test(ROUTE) && !/count: 'exact'/.test(ROUTE))
 check('the pass reads a small index holding only what it counts', /on public\.cc_campaign_catalog \(ends_at\) include \(available_slot, last_live_at\)/.test(SQL) && /where ends_at >= current_date/.test(SQL))
 check('the counting function is server only', /revoke all on function public\.cc_catalog_health_counts\(\) from public, anon, authenticated;/.test(SQL))
-check('a failed count says why, not a row of "not counted"', /countError = .*Run migration 485\./.test(ROUTE) && /Counting took longer than 25 seconds\./.test(ROUTE) && /MVP could not count the catalogue: \{h\.countError\}/.test(BOX))
+check('a failed count says why, not a row of "not counted"', /Run migration 485\./.test(COUNTS) && /Counting took longer than \$\{secs\} seconds\./.test(COUNTS) && /if \(\/abort\|timeout\/i\.test\(m\)\)/.test(COUNTS) && /MVP could not count the catalogue: \{h\.countError\}/.test(BOX))
+// Seb, 2026-12-07: "TimeoutError: The operation was aborted due to timeout".
+check('a count that finished is kept with its time', /key: CC_COUNTS_FLAG, active: false, value: \{ at, counts \}/.test(COUNTS))
+check('a live count that runs out of time shows the last kept one, said with its age', /const c: CcCounts \| null = live\.counts \?\? kept\?\.counts \?\? null/.test(ROUTE) && /stale: !live\.counts && !!kept/.test(ROUTE) && /These are the counts from \{uploadAgo\(h\.countedAt, now\)\}/.test(BOX))
+check('the daily cron counts with more time, so a kept count is at most a day old', /await countCcCatalog\(admin, Math\.min\(left - 5_000, 60_000\)\)/.test(read('app/api/cron/prune-cc-catalog/route.ts')))
 check('it counts running, open, full, no count and the live checks', ['running', 'openSpots', 'full', 'noCount', 'liveDay', 'liveWeek', 'liveFullDay'].every((k) => ROUTE.includes(k)))
 check('it says when the last upload was and whether one is due', /CC_LAST_UPLOAD_FLAG/.test(ROUTE) && /ccUploadDue\(lastUploadAt, Date\.now\(\)\)/.test(ROUTE))
 check('the box says "not counted", never 0, for a failed count', /v == null \? 'not counted'/.test(BOX))
