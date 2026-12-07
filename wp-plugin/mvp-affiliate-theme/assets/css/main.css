@@ -1795,3 +1795,37 @@ body .mvp-single-body table.gr-specs-table tr td:nth-child(n)::before { content:
   .mvp-comments { margin-top: 36px; }
   .mvp-comment-list ol.children { margin-left: 12px; padding-left: 12px; }
 }
+
+/* ── Post pieces drawn with fixed colours (1.4.52) ─────────────────────────
+   The plugin and the post writer colour these inline, for a white page. The
+   words were measured against what is really behind them on every look:
+   white on the orange price buttons read 2.1:1, the light greys 2.7 to 3.6:1.
+   Backgrounds are kept (the buttons keep their colour); only the words move. */
+.mvp-single-body .gr-price-strip-btn,
+#mvp-sticky-cta .mvp-sc-btn { color: #111111 !important; }
+.mvp-single-body .mvp-price-snapshot [style*="color:#999"] { color: #5f5f66 !important; }
+.mvp-single-body .mvp-price-snapshot [style*="color:#16a34a"] { color: #15803d !important; }
+.mvp-single-body .mvp-price-snapshot [style*="color:#71717a"] { color: #5f5f66 !important; }
+.mvp-single-body .gr-specs th { color: #4a4a50 !important; }
+.mvp-single-body .gr-vs-comparison tbody th { color: #4a4a50; }
+/* Grey small print the plugin writes inline or with !important, on the page itself:
+   the look's own muted text colour, which is made for the page behind it. */
+.mvp-single-body .gr-vs-source,
+.mvp-single-body .gr-vs-source em,
+.mvp-single-body .gr-price-strip .gr-price-strip-note,
+.mvp-single-body .gr-also-consider .gr-ac-heading,
+.mvp-single-body .gr-related-reviews > h2 { color: var(--mvp-text-muted) !important; }
+/* Grey print inside the plugin's own white or light panels: a fixed darker grey. */
+.gr-toc .gr-toc__title,
+body #mvp-sticky-cta .mvp-sc-eyebrow { color: #5d5d65; }
+.mvp-single-body .gr-cta-card .gr-cta-disclaimer { color: #4a4a50 !important; }
+.mvp-single-body [style*="color:#86868b"] { color: #5d5d65 !important; }
+/* The deal code chip sat on a see-through white over the purple deal banner (3.6:1). */
+.mvp-single-body code[style*="rgba(255,255,255,0."] { background: rgba(0, 0, 0, 0.3) !important; }
+/* The product finder's fields stay white with dark words whatever the theme does to inputs. */
+.mvp-pf-panel .form input { background: #ffffff; color: #1d1d1f; }
+.mvp-single-body .gr-post-meta { color: var(--mvp-text-muted) !important; border-color: var(--mvp-border) !important; }
+.mvp-single-body .gr-post-meta span { color: inherit !important; }
+.mvp-single-body .gr-post-meta strong { color: var(--mvp-text) !important; }
+.mvp-brandcta-card h3 { color: #1d1d1f; }
+.mvp-brandcta-card [style*="color:#8e8e93"] { color: #5d5d65 !important; }

@@ -172,6 +172,7 @@ body.mvp-look-night .mvp-mobile-buy-bar { background: rgba(20, 22, 26, 0.97); bo
   body.mvp-look-night .mvp-single-body table tr { background: #1c1f25; border-color: #2a2e36; }
   body.mvp-look-night .mvp-single-body table tr td { color: #c9ced6; border-top-color: #2a2e36; }
   body.mvp-look-night .mvp-single-body table tr td:first-child { color: #eef0f3; }
+  body.mvp-look-night .mvp-single-body table tr td.gr-vs-this { color: #1a1a1a; }
   body.mvp-look-night .mvp-single-body table tr td:nth-child(n+2)::before { color: #a3a9b3; }
 }
 /* Boxes inside a post that bring their own light background keep dark text,
@@ -447,7 +448,7 @@ body.mvp-look-deals .mvp-utilitybar { background: #111111; }
 .mvp-ls--overlay .mvp-ls-img { aspect-ratio: 4 / 5; }
 .mvp-ls--overlay.mvp-ls--noimg .mvp-ls-link { min-height: 420px; background: #1a1a1a; }
 .mvp-ls-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0.58) 52%, rgba(0, 0, 0, 0.86) 100%); }
-.mvp-ls--overlay .mvp-ls-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.45) 24px, rgba(0, 0, 0, 0.45) 100%); }
+.mvp-ls--overlay .mvp-ls-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.55) 14px, rgba(0, 0, 0, 0.55) 100%); }
 .mvp-ls--overlay .mvp-ls-text .mvp-ls-kicker,
 .mvp-ls--overlay .mvp-ls-text .mvp-ls-title,
 .mvp-ls--overlay .mvp-ls-text .mvp-ls-dek,
@@ -1459,6 +1460,7 @@ body.mvp-look-arcade .mvp-single-body [style*="background: white"] { color: #141
   body.mvp-look-arcade .mvp-single-body table tr { background: #171430; border-color: #2a2650; }
   body.mvp-look-arcade .mvp-single-body table tr td { color: #cfccef; border-top-color: #2a2650; }
   body.mvp-look-arcade .mvp-single-body table tr td:first-child { color: #ecebff; }
+  body.mvp-look-arcade .mvp-single-body table tr td.gr-vs-this { color: #1a1a1a; }
   body.mvp-look-arcade .mvp-single-body table tr td:nth-child(n+2)::before { color: #b9b6dc; }
 }
 body.mvp-look-arcade .mvp-m-brand .mvp-header-title { font-size: 36px; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -1600,8 +1602,26 @@ body.mvp-look-grid .mvp-single-body .gr-cta-card { border-top: 3px solid #111111
 /* Readable everywhere (1.4.51). Text that sat under 4.5:1 on some look: search hints, the small
    print and the Buy if / Skip if headings inside the boxes, and accent words on tinted panels. */
 body[class*="mvp-look-"] input::placeholder,
-body[class*="mvp-look-"] textarea::placeholder { color: var(--mvp-header-muted, var(--mvp-text-muted)); opacity: 1; }
+body[class*="mvp-look-"] textarea::placeholder { color: currentColor; opacity: 0.66; }
+body[class*="mvp-look-"] .mvp-header input::placeholder,
+body[class*="mvp-look-"] .mvp-m-search input::placeholder { color: var(--mvp-header-muted, var(--mvp-text-muted)); opacity: 1; }
 body[class*="mvp-look-"] .mvp-single-body .gr-cta-card .gr-cta-disclaimer { color: #4a4a50; }
 body[class*="mvp-look-"] .mvp-single-body .gr-verdict-col.buy h4 { color: #13652f; }
 body[class*="mvp-look-"] .mvp-single-body .gr-verdict-col.skip h4 { color: #a52a1d; }
 body[class*="mvp-look-"] .mvp-single-body .gr-verdict-col.wait h4 { color: #8a5300; }
+
+/* Pieces that bring no background take the look's own words, so a dark look never shows dark
+   words on its page (FAQ, the reviewed-by line), and words inside the light boxes take the box's
+   ink, never the page's (Night's lists inside the Quick verdict read 1.05:1). (1.4.52) */
+body[class*="mvp-look-"] .mvp-single-body .mvp-faq-q { color: var(--mvp-text); }
+body[class*="mvp-look-"] .mvp-single-body .mvp-faq-a,
+body[class*="mvp-look-"] .mvp-single-body .mvp-faq-a p { color: var(--mvp-text-muted); }
+body[class*="mvp-look-"] .mvp-single-body :is(.gr-verdict-box, .gr-scorecard, .gr-cta-card) { color: var(--pk-box-ink, #1a1a1a); }
+body[class*="mvp-look-"] .mvp-single-body :is(.gr-verdict-box, .gr-scorecard, .gr-cta-card) :is(p, li, span, strong, em, td) { color: inherit; }
+body.mvp-look-night .mvp-single-body .gr-post-meta a,
+body.mvp-look-arcade .mvp-single-body .gr-post-meta a { color: var(--mvp-primary) !important; }
+body[class*="mvp-look-"] .mvp-ad-block-label { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--mvp-bg); color: var(--mvp-text-dim); }
+body.mvp-look-night .mvp-single-body .gr-vs-comparison tbody th,
+body.mvp-look-arcade .mvp-single-body .gr-vs-comparison tbody th { color: var(--mvp-text-muted); }
+body.mvp-look-night .mvp-single-body .mvp-provenance,
+body.mvp-look-arcade .mvp-single-body .mvp-provenance { color: var(--mvp-text-dim) !important; }

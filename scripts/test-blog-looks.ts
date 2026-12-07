@@ -151,9 +151,13 @@ check('words on the brand colour are worked out for it, dark on light colours', 
   && /body\.mvp-look-own-colors \{ --mvp-on-primary: #ffffff; \}/.test(CSS) && /body\.mvp-look-arcade\.mvp-look-own-colors \{ --mvp-on-primary: #14112b; \}/.test(CSS))
 check('the phone buy bar has dark words on its orange', /background: #ff9500;\s*color: #1d1d1f;/.test(MAIN))
 check('the title band colours every byline piece, the read time and date too', /\.mvp-p--hero \.mvp-p-hero \.mvp-byline-readtime,/.test(CSS) && /\.mvp-p--hero \.mvp-p-hero \.mvp-byline-date,/.test(CSS))
-check('overlay headlines sit on a shade behind the words as well as over the picture', /\.mvp-ls--overlay \.mvp-ls-text \{[^}]*background: linear-gradient\(180deg, rgba\(0, 0, 0, 0\) 0, rgba\(0, 0, 0, 0\.45\) 24px/.test(CSS))
+check('overlay headlines sit on a shade behind the words as well as over the picture', /\.mvp-ls--overlay \.mvp-ls-text \{[^}]*background: linear-gradient\(180deg, rgba\(0, 0, 0, 0\) 0, rgba\(0, 0, 0, 0\.55\) 14px/.test(CSS))
 check('the muted grey reads on white and the soft grey', /--mvp-text-dim: {7}#6e6e76;/.test(MAIN) && !/#8a8a93/.test(MAIN))
 check('the video label follows the page text, not a fixed grey', /\.gr-video-label \{[^}]*color: var\(--mvp-text-muted\); \}/.test(MAIN))
+check('pieces with no background of their own take the look\'s words (FAQ), and words in the light boxes take the box ink', /body\[class\*="mvp-look-"\] \.mvp-single-body \.mvp-faq-q \{ color: var\(--mvp-text\); \}/.test(CSS) && /:is\(\.gr-verdict-box, \.gr-scorecard, \.gr-cta-card\) :is\(p, li, span, strong, em, td\) \{ color: inherit; \}/.test(CSS))
+check('the reviewed-by line follows the page, the price buttons get dark words on their orange, the plugin greys are darker', /\.mvp-single-body \.gr-post-meta \{ color: var\(--mvp-text-muted\) !important;/.test(MAIN) && /\.mvp-single-body \.gr-price-strip-btn,\s*#mvp-sticky-cta \.mvp-sc-btn \{ color: #111111 !important; \}/.test(MAIN) && /\.mvp-single-body \[style\*="color:#86868b"\] \{ color: #5d5d65 !important; \}/.test(MAIN))
+check('phone comparison cards keep the highlighted column dark on its yellow in Night and Arcade', ['night', 'arcade'].every((id) => CSS.includes(`body.mvp-look-${id} .mvp-single-body table tr td.gr-vs-this { color: #1a1a1a; }`)))
+check('form hints use the field\'s own words, faded; header search keeps the header colour', /input::placeholder,\s*body\[class\*="mvp-look-"\] textarea::placeholder \{ color: currentColor; opacity: 0\.66; \}/.test(CSS))
 
 // ── the release that carries it ──
 const STYLE = read('wp-plugin/mvp-affiliate-theme/style.css')

@@ -32,6 +32,9 @@ export const WP_VERSIONS = {
     // Night and Arcade carry light text, button words follow the brand colour
     // (dark on light colours), overlay headlines sit on a deeper shade, and
     // the small print, stars and accent words pass 4.5:1 on every look.
+    // Then every box the plugin adds to a post (FAQ, reviewed-by line, price
+    // buttons and notes, specs and comparison tables, brand form, deal code)
+    // checked the same way and fixed: 19,258 texts across 22 looks, none under.
     // 1.4.50 (2026-12-07): every look restyles the inside of a post (title
     // area, headings, quotes, lists, the post boxes), and five more looks:
     // Pantry, Greenhouse, Arcade, Paws and Grid.
