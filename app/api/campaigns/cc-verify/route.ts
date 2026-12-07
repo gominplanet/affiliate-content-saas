@@ -45,19 +45,52 @@ export async function POST(req: Request) {
   const ids = [...new Set((Array.isArray(body.campaignIds) ? body.campaignIds : [])
     .map((v) => String(v ?? '').trim()).filter((v) => v && v.length <= 200))].slice(0, 200)
   if (ids.length === 0) return NextResponse.json({ ok: false, verified: false, reason: 'no-campaigns' })
-  let matched = 0
+  // WHERE A REAL CAMPAIGN ID CAN BE FOUND (Seb, 2026-12-07: Alejandro has CC
+  // access, SCOUT read 8 campaigns on his grid, and 0 were in the catalogue).
+  // A member who has joined most campaigns sees only the newest on New
+  // opportunities, and those are newer than the last catalogue upload. So an id
+  // counts when it is in any list only real access could have produced:
+  //   1. the catalogue (Amazon's export, merged);
+  //   2. the latest upload still in staging (admin-only writes);
+  //   3. campaigns OTHER members accepted, and only members whose own access was
+  //      proven (a member can write their own ledger, so their own rows and
+  //      unproven members' rows never count).
+  const found = new Set<string>()
+  const by = { catalogue: 0, latestUpload: 0, otherMembers: 0 }
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const admin = createAdminClient() as any
-    const { count } = await admin.from('cc_campaign_catalog').select('campaign_id', { count: 'exact', head: true }).in('campaign_id', ids)
-    matched = count ?? 0
+    const { data: cat, error: ce } = await admin.from('cc_campaign_catalog').select('campaign_id').in('campaign_id', ids)
+    if (ce) throw ce
+    for (const r of (cat ?? []) as Array<{ campaign_id: string }>) { found.add(r.campaign_id) }
+    by.catalogue = found.size
+    if (found.size < ids.length) {
+      // Each extra source is best-effort: a table that cannot be read adds nothing.
+      const rest = ids.filter((id) => !found.has(id))
+      const { data: staged } = await admin.from('cc_campaign_catalog_import').select('campaign_id').in('campaign_id', rest)
+      for (const r of (staged ?? []) as Array<{ campaign_id: string }>) if (!found.has(r.campaign_id)) { found.add(r.campaign_id); by.latestUpload++ }
+      const rest2 = ids.filter((id) => !found.has(id))
+      if (rest2.length) {
+        const { data: acc } = await admin.from('cc_accepted_campaigns').select('campaign_id, user_id').in('campaign_id', rest2).neq('user_id', user.id).limit(2000)
+        const rows = (acc ?? []) as Array<{ campaign_id: string; user_id: string }>
+        const owners = [...new Set(rows.map((r) => r.user_id))]
+        if (owners.length) {
+          const since = new Date(Date.now() - 90 * 86_400_000).toISOString()
+          const { data: proven } = await admin.from('integrations').select('user_id').in('user_id', owners.slice(0, 500)).gte('cc_verified_at', since)
+          const ok = new Set(((proven ?? []) as Array<{ user_id: string }>).map((r) => r.user_id))
+          for (const r of rows) if (ok.has(r.user_id) && !found.has(r.campaign_id)) { found.add(r.campaign_id); by.otherMembers++ }
+        }
+      }
+    }
   } catch (e) {
     console.warn('[cc-verify] catalogue check failed:', e instanceof Error ? e.message : String(e))
     return NextResponse.json({ ok: false, verified: false, reason: 'check-failed' })
   }
+  const matched = found.size
   // A small grid can show fewer than three campaigns; then every one must match.
   if (matched < Math.min(MIN_MATCHED, ids.length)) {
-    return NextResponse.json({ ok: false, verified: false, reason: 'no-match', matched, sent: ids.length })
+    console.warn('[cc-verify] no match', { user: user.id, sent: ids.length, ...by })
+    return NextResponse.json({ ok: false, verified: false, reason: 'no-match', matched, sent: ids.length, by })
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)

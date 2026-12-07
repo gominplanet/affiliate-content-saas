@@ -306,7 +306,7 @@ export default function CampaignBrowsePanel({
         void load()
       } else {
         setVerifyMsg(stamp?.reason === 'no-match'
-          ? `SCOUT read ${stamp.sent ?? proofIds.length} campaigns on your grid, but only ${stamp.matched ?? 0} are in MVP's catalogue so far. Try again after the next catalogue refresh, or tell support.`
+          ? `SCOUT read your grid (${stamp.sent ?? proofIds.length} campaigns), but ${stamp.matched ? `only ${stamp.matched} of them are` : 'none of them is'} in MVP's lists yet. That happens when your grid only shows campaigns newer than MVP's last catalogue upload. Try again after the next upload, or tell support and we will confirm your access.`
           : 'Verified your grid, but couldn’t save it just now. Please try again.')
       }
     } catch {

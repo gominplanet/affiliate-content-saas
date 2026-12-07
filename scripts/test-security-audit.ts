@@ -145,8 +145,14 @@ for (const rel of ['lib/ig-dm.ts', 'lib/instagram-publish.ts']) {
   const { readFileSync: rf } = require('node:fs') as typeof import('node:fs')
   const V = rf('app/api/campaigns/cc-verify/route.ts', 'utf8')
   check('CC access is proved by real campaign ids from SCOUT\'s scan, not a button',
-    /campaignIds/.test(V) && /from\('cc_campaign_catalog'\)\.select\('campaign_id', \{ count: 'exact', head: true \}\)\.in\('campaign_id', ids\)/.test(V)
+    /campaignIds/.test(V) && /from\('cc_campaign_catalog'\)\.select\('campaign_id'\)\.in\('campaign_id', ids\)/.test(V)
     && /if \(matched < Math\.min\(MIN_MATCHED, ids\.length\)\)/.test(V), 'see the Creator Connections access block in this guard')
+  // 2026-12-07 (Alejandro): also the latest upload in staging (admin-only writes) and
+  // campaigns OTHER members with proven access accepted, never the member's own ledger.
+  check('the extra id sources are ones a member cannot write for themselves',
+    /from\('cc_campaign_catalog_import'\)\.select\('campaign_id'\)/.test(V)
+    && /from\('cc_accepted_campaigns'\)\.select\('campaign_id, user_id'\)\.in\('campaign_id', rest2\)\.neq\('user_id', user\.id\)/.test(V)
+    && /\.gte\('cc_verified_at', since\)/.test(V) && /if \(ok\.has\(r\.user_id\) && !found\.has\(r\.campaign_id\)\)/.test(V), 'see the Creator Connections access block in this guard')
   check('and lasts 30 days', /const VERIFY_TTL_DAYS = 30/.test(V) && /CC_VERIFY_TTL_MS = 30 \* 86_400_000/.test(rf('lib/cc-access.ts', 'utf8')), 'see the Creator Connections access block in this guard')
   for (const f of ['components/campaigns/CampaignBrowsePanel.tsx', 'app/(dashboard)/cc-campaigns/page.tsx', 'components/campaigns/SmartScanPanel.tsx']) {
     // Every campaign SCOUT saw on the grid (SCOUT 1.41.6 seenIds), else the
