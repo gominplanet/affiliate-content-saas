@@ -469,6 +469,15 @@ check('and so does the footer',
     !/free trial|Try it free|start free|Free for your first/i.test(HTML3), (HTML3.match(/[^.<>]*(free trial|Try it free|start free|Free for your first)[^.<>]*/i) ?? [''])[0])
   check('and no plan the site no longer sells is named',
     !/Amazon plan|both MVP plans|On Pro[:,]/.test(HTML3), (HTML3.match(/[^.<>]*(Amazon plan|both MVP plans|On Pro[:,])[^.<>]*/) ?? [''])[0])
+  // THE DATE THE PRICE RISES MOVED (January 1 to March 15, 2026-11-30) and the
+  // panel kept the old one. Read it from lib/price-schedule instead.
+  const DAY = (/PRICE_CHANGE_DAY = '([^']+)'/.exec(read('lib/price-schedule.ts')) ?? ['', '«unreadable»'])[1]
+  check(`the panel names the day the price rises, ${DAY}, as lib/price-schedule has it`,
+    panel.includes(`goes up for new members on ${DAY}`), '')
+  // TRYBE MVP FREE AND PLUS EXIST (2026-11-19, 2026-11-30), so the panel may
+  // no longer say there is one plan or no free tier.
+  check('the panel does not deny TRYBE MVP Free and Plus',
+    !/One plan|no free tier/i.test(panel) && panel.includes('TRYBE MVP Free') && panel.includes('signup?for=trybe'), '')
   // A static page cannot follow the price, so it names none and sends readers
   // to the pricing page, which reads the live one.
   check('the guide quotes no monthly price that could drift from checkout',

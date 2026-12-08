@@ -14,8 +14,9 @@
  */
 
 import { rankScoutCopies, type ScoutCopy } from '@/lib/scout-copies'
+import { isMvpApp, sendToNative } from '@/lib/mvp-app'
 import { trybeTabError, TRYBE_NOT_OPEN, trybeDropped, trybeDroppedWords, TRYBE_DROP_WAITS_MS, type TrybeTabState } from '@/lib/trybe-tab'
-import { scoutAtLeast, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION } from '@/lib/scout-version'
+import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION } from '@/lib/scout-version'
 
 export const SCOUT_EXTENSION_ID = process.env.NEXT_PUBLIC_SCOUT_EXTENSION_ID || ''
 
@@ -151,6 +152,12 @@ function sendToOneId<T>(id: string, message: unknown, timeoutMs: number): Promis
 // Try each known id in turn; return the first one that actually answers. A
 // not-installed id fails fast (lastError), so the fall-through is cheap.
 function sendToExtension<T>(message: unknown, timeoutMs: number): Promise<T | null> {
+  // Inside MVP Creator Studio (the iPhone app), the app is SCOUT (lib/mvp-app).
+  // It answers for the SCOUT this MVP ships, and refuses what it cannot do.
+  if (isMvpApp()) {
+    if ((message as { type?: string } | null)?.type === 'MVP_PING') return Promise.resolve({ ok: true, version: SCOUT_LATEST_VERSION, app: true } as unknown as T)
+    return sendToNative<T>(message, timeoutMs)
+  }
   return (async () => {
     const ids = effectiveScoutIds()
     if (!chromeRuntime()?.sendMessage || ids.length === 0) return null
