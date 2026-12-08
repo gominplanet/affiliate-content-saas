@@ -2640,6 +2640,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const peekActions: PeekActions | undefined = preview ? undefined : {
     mineOf: (id) => { const b = brands.find(x => x.brand_id === id); return b ? { status: b.status, draft: b.draft } : null },
     message: async (id) => { await draftPicked([id]) },
+    messageMany: async (ids) => { await draftPicked(ids) },
     send: async (id) => {
       const b = brands.find(x => x.brand_id === id)
       if (!b || !b.draft) { toast.error('That message is not in Ready to send any more. Reload the page.'); return }

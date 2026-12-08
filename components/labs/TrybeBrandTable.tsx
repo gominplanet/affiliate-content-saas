@@ -11,7 +11,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { readSavedParts, partWord } from '@/lib/trybe-score'
 import { ArrowDown, ArrowUp, ArrowUpRight, Trophy } from 'lucide-react'
-import { BrandMark, proofTitle, MaxPerChip, MomentumChip } from '@/components/labs/TrybeFinderControls'
+import { BrandMark, BrandWhat, proofTitle, MaxPerChip, MomentumChip } from '@/components/labs/TrybeFinderControls'
 import { retainerSource } from '@/lib/trybe-evidence'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
@@ -240,9 +240,13 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                       {st.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1" data-own-click><StandingBadges st={st} onInvites={onInvites} small /></span>}
                       {sweet && <span className="block mt-0.5"><SweetChip words={sweetWords(b)} /></span>}
                       {(() => { const tc = testCallOf(b); return tc ? <span className="block mt-0.5"><TestChip call={tc} /></span> : null })()}
-                      <span className="text-[11px] block truncate" style={muted}>
-                        {isApp && !where ? <AppChip /> : where ? <span style={{ color: 'var(--accent-text, var(--accent))', fontWeight: 600 }}>{where}</span> : b.is_new ? <span style={{ color: 'var(--hot, #C2410C)', fontWeight: 600 }}>New on TRYBE</span> : (b.categories || []).slice(0, 2).join(', ')}
-                      </span>
+                      {/* Where it stands, then what it does, always (Seb, 2026-12-08). */}
+                      {(isApp || where || b.is_new) && (
+                        <span className="text-[11px] block truncate" style={muted}>
+                          {isApp && !where ? <AppChip /> : where ? <span style={{ color: 'var(--accent-text, var(--accent))', fontWeight: 600 }}>{where}</span> : <span style={{ color: 'var(--hot, #C2410C)', fontWeight: 600 }}>New on TRYBE</span>}
+                        </span>
+                      )}
+                      <BrandWhat categories={b.categories} about={b.about} max={2} className="mt-0.5 max-w-[22rem]" />
                       <span className="mt-1 flex items-center gap-1.5" title={COLS[1].title}>
                         {typeof b.pick === 'number' ? (() => {
                           // THE VERDICT IN WORDS (Huntr's five), coloured by it.

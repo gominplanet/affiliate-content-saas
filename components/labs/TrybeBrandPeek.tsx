@@ -37,6 +37,8 @@ export interface PeekActions {
   mineOf: (brandId: string) => { status: PeekStatus; draft: string | null } | null
   /** Write this brand a message into Ready to send. */
   message: (brandId: string) => Promise<void>
+  /** Write several brands their messages into Ready to send, in one go. */
+  messageMany?: (brandIds: string[]) => Promise<void>
   /** Send the message already in Ready to send, now. */
   send: (brandId: string) => Promise<void>
   /** Go to Ready to send (to read or edit it) or Sent. */
@@ -77,7 +79,7 @@ function readBrand(id: string): Promise<PeekBrand | null> {
   return p
 }
 
-const WHERE: Partial<Record<PeekStatus, { text: string; color: string }>> = {
+export const PEEK_WHERE: Partial<Record<PeekStatus, { text: string; color: string }>> = {
   drafted: { text: 'In Ready to send', color: PURPLE },
   sending: { text: 'Sending, or not confirmed yet', color: AMBER },
   sent: { text: 'Sent', color: GREEN },
@@ -114,7 +116,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
 
   const mine = actions?.mineOf(brand.brand_id) ?? null
   const status: PeekStatus | null = mine?.status ?? brand.status
-  const where = status ? WHERE[status] : undefined
+  const where = status ? PEEK_WHERE[status] : undefined
   const canWrite = !status || status === 'new' || status === 'not_fit'
   const run = async (what: 'message' | 'send') => {
     if (!actions) return

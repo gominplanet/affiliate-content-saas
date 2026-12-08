@@ -30,7 +30,7 @@ import { Loader2, Megaphone, Sparkles, RotateCcw, Users, Globe, ExternalLink } f
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import { payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
-import { BrandMark, PayChip, StarButton, PopularityChips, RatingChip, NO_FILTERS, type LivePayEst, type LivePopularity } from '@/components/labs/TrybeFinderControls'
+import { BrandMark, BrandWhat, PayChip, StarButton, PopularityChips, RatingChip, NO_FILTERS, type LivePayEst, type LivePopularity } from '@/components/labs/TrybeFinderControls'
 import { readMetaAdsAll, metaAdsWords, metaBrandOf } from '@/components/labs/metaAdsRead'
 import { metaTrustWords, adLibraryUrl, type MetaTrust } from '@/lib/trybe-pick'
 import { standingOf, noNewRequest, withoutWorking, standingGaps, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
@@ -47,6 +47,8 @@ const COUNT_PER_PRESS = 40
 
 interface StarBrand extends LivePopularity {
   brand_id: string; name: string; website: string | null
+  /** What it does: its categories on TRYBE and its own description. */
+  categories?: string[]; about?: string | null
   trybe_score: number | null; total_creators: number | null
   pay_text: string | null; pay_est?: LivePayEst | null
   /** % of sales (green) or % of ad spend only (red). */
@@ -324,6 +326,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                         {/* Where you already stand with it (lib/trybe-standing). */}
                         <StandingBadges st={st} onInvites={onInvites} />
                       </span>
+                      <BrandWhat categories={b.categories} about={b.about} />
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                         {!known
                           ? <span className="text-[12.5px] font-semibold" style={soft}>Meta ads not counted yet</span>

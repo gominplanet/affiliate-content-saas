@@ -561,6 +561,23 @@ const BASIS_WORDS: Record<PayBasis, string> = {
 /** The figure per approved video, with the math one press away. A figure
  *  from results, a fixed fee, results-only pay and unread terms each look
  *  different, so "no number" never passes for $0. */
+/** WHAT A BRAND DOES, ON ITS ROW (Seb, 2026-12-08: "show the category for
+ *  that brand so people don't have to click in each one to see what they
+ *  do"). Its categories on TRYBE and the first line of its own description.
+ *  A brand with neither says so, rather than leaving a blank that looks like
+ *  a read that failed. */
+export function BrandWhat({ categories, about, max = 3, className = '' }: { categories?: string[] | null; about?: string | null; max?: number; className?: string }) {
+  const cats = Array.from(new Set((categories || []).map((c) => String(c).trim()).filter(Boolean))).slice(0, max)
+  const line = String(about || '').replace(/\s+/g, ' ').trim()
+  if (!cats.length && !line) return <span className={`block text-[11.5px] ${className}`} style={{ color: 'var(--text-3)' }}>No category or description on TRYBE yet</span>
+  return (
+    <span className={`flex flex-wrap items-center gap-1 ${className}`} data-brand-what>
+      {cats.map((c) => <span key={c} className="text-[11px] font-medium rounded-md px-1.5 py-0.5" style={{ background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-2)' }}>{c}</span>)}
+      {line && <span className="basis-full text-[12px] line-clamp-1" style={{ color: 'var(--text-3)' }} title={line}>{line}</span>}
+    </span>
+  )
+}
+
 export function PayChip({ est, payText }: { est: LivePayEst | null | undefined; payText?: string | null }) {
   const [open, setOpen] = useState(false)
   if (!est) return payText ? <span className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.10)', color: GREEN }}>{payText}</span> : null
