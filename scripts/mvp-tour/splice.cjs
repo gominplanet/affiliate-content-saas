@@ -9,7 +9,9 @@
 // first take's words reach the mix exactly as voiced; render.cjs runs this before mixing.
 //   node scripts/mvp-tour/splice.cjs scripts/mvp-tour/splice.json <out.wav>
 // spec (splice.json): { voice, adds, gain_db, pause, inserts: [{ id, cut, pre, gap, post, segs: [[start, end], ...] }] },
-// voice and adds named relative to the spec. pause is the silence aimed for between speech
+// voice and adds named relative to the spec. A segment may come from another take of its own:
+// [start, end, file, gain_db] (the overlays line, 2026-12-08, voiced after the others and
+// following the Video Builder's line in the same pause). pause is the silence aimed for between speech
 // either side of each line (pre and post are worked out from it and the silences measured
 // at -50 dB around each cut and segment).
 // cut is on the first take's clock; segs on the new take's; pre, gap and post are the
@@ -25,6 +27,8 @@ const OUT = process.argv[3]
 const R = 44100
 const r3 = (x) => Math.round(x * 1e6) / 1e6
 
+// Every take the segments come from: the adds, then any named by a segment.
+const takes = [spec.adds, ...new Set(spec.inserts.flatMap((ins) => ins.segs.map((s) => s[2]).filter(Boolean)))]
 const parts = [], chains = [], table = []
 let prev = 0, added = 0, k = 0
 const sil = (d) => { const n = `s${k++}`; chains.push(`anullsrc=r=${R}:cl=mono,atrim=0:${r3(d)}[${n}]`); return n }
@@ -34,10 +38,10 @@ for (const ins of spec.inserts) {
   let len = 0
   parts.push(sil(ins.pre)); len += ins.pre
   const at = []
-  ins.segs.forEach(([a, b], i) => {
+  ins.segs.forEach(([a, b, file, gain], i) => {
     if (i) { parts.push(sil(ins.gap)); len += ins.gap }
-    const d = b - a, n = `g${k++}`
-    chains.push(`[1:a]atrim=${r3(a)}:${r3(b)},asetpts=PTS-STARTPTS,volume=${spec.gain_db}dB,afade=t=in:st=0:d=0.01,afade=t=out:st=${r3(d - 0.03)}:d=0.03[${n}]`)
+    const d = b - a, n = `g${k++}`, from = 1 + takes.indexOf(file || spec.adds)
+    chains.push(`[${from}:a]atrim=${r3(a)}:${r3(b)},asetpts=PTS-STARTPTS,volume=${gain ?? spec.gain_db}dB,afade=t=in:st=0:d=0.01,afade=t=out:st=${r3(d - 0.03)}:d=0.03[${n}]`)
     parts.push(n); at.push(r3(len)); len += d
   })
   parts.push(sil(ins.post)); len += ins.post
@@ -45,13 +49,13 @@ for (const ins of spec.inserts) {
   added += len; prev = ins.cut
 }
 const last = `o${k++}`; chains.push(`[0:a]atrim=start=${r3(prev)},asetpts=PTS-STARTPTS[${last}]`); parts.push(last)
-// split [0:a] and [1:a] as many times as they are used
-const uses0 = chains.filter((c) => c.startsWith('[0:a]')).length, uses1 = chains.filter((c) => c.startsWith('[1:a]')).length
-let i0 = 0, i1 = 0
-const graph = [`[0:a]aformat=sample_rates=${R}:channel_layouts=mono,asplit=${uses0}${Array.from({ length: uses0 }, (_, i) => `[v${i}]`).join('')}`,
-  `[1:a]aformat=sample_rates=${R}:channel_layouts=mono,asplit=${uses1}${Array.from({ length: uses1 }, (_, i) => `[n${i}]`).join('')}`,
-  ...chains.map((c) => c.startsWith('[0:a]') ? c.replace('[0:a]', `[v${i0++}]`) : c.startsWith('[1:a]') ? c.replace('[1:a]', `[n${i1++}]`) : c),
+// split each input ([0:a] the first take, [1:a] the adds, [2:a]... any other take) as many times as it is used
+const inputs = [spec.voice, ...takes]
+const used = inputs.map((_, j) => chains.filter((c) => c.startsWith(`[${j}:a]`)).length)
+const next = inputs.map(() => 0)
+const graph = [...inputs.map((_, j) => used[j] ? `[${j}:a]aformat=sample_rates=${R}:channel_layouts=mono,asplit=${used[j]}${Array.from({ length: used[j] }, (_, i) => `[i${j}_${i}]`).join('')}` : null).filter(Boolean),
+  ...chains.map((c) => { const m = /^\[(\d+):a\]/.exec(c); return m ? c.replace(m[0], `[i${m[1]}_${next[Number(m[1])]++}]`) : c }),
   `${parts.map((p) => `[${p}]`).join('')}concat=n=${parts.length}:v=0:a=1[out]`].join(';')
-const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(dir, spec.voice), '-i', path.join(dir, spec.adds), '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', OUT], { encoding: 'utf8' })
+const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs.flatMap((f) => ['-i', path.join(dir, f)]), '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', OUT], { encoding: 'utf8' })
 if (r.status !== 0) { console.error(r.stderr); process.exit(1) }
 console.log(JSON.stringify({ added: r3(added), inserts: table }, null, 1))

@@ -1,7 +1,9 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with five lines from voice-adds.mp3 spliced in by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with five lines from voice-adds.mp3 and the overlays line from voice-overlays.mp3 spliced in by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
 <html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800;900&family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,800&display=block">
+<!-- The overlays scene (G) draws with MVP's own look kit, the very file the video server draws members' videos with. -->
+<script src="../../ingest-service/kit/kit.js"></script>
 <style>
 :root{
   --bg:#FBF7F2; --band:#F6EDE4; --card:#FFFFFF; --text:#1C1917; --muted:#57534E; --soft:#78716C; --faint:#A8A29E;
@@ -59,6 +61,14 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 .ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tk{flex:none;width:28px;height:28px;border-radius:50%;background:var(--okSoft);color:var(--ok);display:inline-grid;place-items:center;font:800 15px/1 var(--sans)}
 .stamp{position:absolute;font:800 40px var(--display);border:5px solid;border-radius:18px;padding:8px 22px;background:rgba(255,255,255,.94);white-space:nowrap}
+/* G: the overlays, drawn by the look kit inside a phone */
+.phone{position:absolute;border-radius:44px;background:#141414;padding:12px;box-shadow:0 30px 70px -28px rgba(28,25,23,.55)}
+.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:linear-gradient(165deg,#F3E3D3,#E9C9B0 55%,#9CCFC6)}
+.kit1080{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
+.lookpick{position:absolute;display:flex;flex-direction:column;gap:14px}
+.lookpick .lp{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px;border-radius:18px;background:#fff;border:2px solid var(--line);font:800 24px var(--sans);color:var(--muted);box-shadow:0 14px 30px -20px rgba(28,25,23,.4)}
+.lookpick .lp.on{border-color:var(--accent);color:var(--accentText);background:#F0FAF9}
+.fontwarm{position:absolute;opacity:0;pointer-events:none;left:-9999px}
 /* 1: ten jobs */
 .job{position:absolute;display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px -22px rgba(28,25,23,.35);padding:0 22px;font:700 26px var(--sans);white-space:nowrap}
 .job .n{width:44px;height:44px;border-radius:50%;background:var(--amberSoft);color:var(--amber);display:grid;place-items:center;font:800 19px var(--sans);flex:none}
@@ -128,6 +138,7 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 <div id="stage" class="wide">
   <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
   <div class="mark" id="mark"><div class="logo">MVP <b>Affiliate</b></div></div>
+  <div class="fontwarm" aria-hidden="true"><span style="font:800 20px Montserrat">Aa</span><span style="font:900 20px Montserrat">Aa</span><span style="font:20px Anton">Aa</span><span style="font:800 20px 'Bricolage Grotesque'">Aa</span></div>
   <div class="note" id="note">Example products and prices, for illustration</div>
 
   <!-- 1: ten jobs, one MVP -->
@@ -332,6 +343,22 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
     </div>
   </section>
 
+  <!-- G: the overlays (2026-12-08, Seb: "add overlays to sales tour"), said right after the Video Builder's line -->
+  <section class="scene" id="sG">
+    <div class="copy"><span class="eyebrow">Video Builder</span><h1>Pick a look.<br><em>It adds the rest.</em></h1></div>
+    <div class="box">
+      <div class="phone" id="gPhone"><div class="screen" id="gScreen">
+        <!-- a made-up product, no brand: a bottle on a counter -->
+        <div class="kit1080" id="gShot"><div style="position:absolute;left:0;right:0;top:1380px;bottom:0;background:#C99B74"></div>
+          <div style="position:absolute;left:375px;top:610px;width:330px;height:150px;border-radius:24px;background:#2B2B2B"></div>
+          <div style="position:absolute;left:330px;top:730px;width:420px;height:700px;border-radius:70px;background:linear-gradient(90deg,#1F5247,#4F9C88 40%,#2C6E60)"></div>
+          <div style="position:absolute;left:385px;top:930px;width:310px;height:300px;border-radius:24px;background:#F5EFE6;display:grid;place-items:center;font:800 64px Inter;color:#8A6A4F">night<br>serum</div></div>
+        <div class="kit1080" id="gKit"></div>
+      </div></div>
+      <div class="lookpick" id="gPick"><div class="small" style="font-size:18px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">Look</div></div>
+    </div>
+  </section>
+
   <!-- 8: MVP Pro, the 7 free days and the price lock -->
   <section class="scene" id="s8">
     <div class="ctaWrap" id="s8wrap" style="gap:40px">
@@ -390,7 +417,7 @@ const INS = [
   {"id": "B", "cut": 38.83, "len": 3.916, "subs": [[0.473, 1.833, "Your blog can earn from ads"], [1.913, 3.613, "and your own affiliate banners too."]], "t": {"ads": 1.513, "banners": 2.873}},
   {"id": "D", "cut": 42.59, "len": 6.905, "subs": [[0.446, 2.326, "And Meta Hub sets up the Facebook Groups"], [2.366, 4.326, "and Page that actually sell,"], [4.406, 6.606, "with SCOUT filling in every Group post."]], "t": {"d0": 0.446, "hub": 0.926, "groups": 2.086, "page": 2.566, "sell": 3.766, "scout": 4.566, "filling": 5.046, "post": 6.366}},
   {"id": "E", "cut": 47.39, "len": 5.26, "subs": [[0.403, 2.443, "When a product you reviewed goes on sale,"], [2.523, 4.958, "MVP tells you and updates your pinned comment."]], "t": {"e0": 0.403, "sale": 1.963, "tells": 3.043, "updates": 3.803, "pinned": 4.363}},
-  {"id": "F", "cut": 51.29, "len": 6.334, "subs": [[0.503, 2.583, "And Pro includes the Video Builder:"], [2.663, 6.023, "up to 250 finished brand videos a month."]], "t": {"f0": 0.503, "builder": 2.023, "num": 2.983, "videos": 4.903}},
+  {"id": "F", "cut": 51.29, "len": 12.171, "subs": [[0.503, 2.583, "And Pro includes the Video Builder:"], [2.663, 6.023, "up to 250 finished brand videos a month."], [6.46, 8.54, "Pick a look, and it adds titles,"], [8.62, 11.79, "an arrow at your product and a flashing call to action."]], "t": {"f0": 0.503, "builder": 2.023, "num": 2.983, "videos": 4.903, "g0": 6.46, "look": 6.78, "titles": 8.1, "arrow": 8.78, "product": 9.58, "flashing": 10.46, "action": 11.34}},
 ]
 const before = (x) => INS.filter((k) => k.cut <= x).reduce((n, k) => n + k.len, 0)
 const sh = (x) => x + before(x)
@@ -434,18 +461,18 @@ const SUBS1 = [
 // A line whose last word the transcriber ends just past a cut (inside the pause) ends at the cut.
 const shEnd = (a, b) => { const k = INS.find((q) => q.cut > a && q.cut <= b); return k ? at(k.id, 0) : sh(b) }
 const SUBS = [...SUBS1.map((x) => [sh(x[0]), shEnd(x[0], x[1]), x[2]]), ...INS.flatMap((k) => k.subs.map((x) => [at(k.id, x[0]), at(k.id, x[1]), x[2]]))].sort((p, q) => p[0] - q[0])
-/** The end: the last word ends at 64.08 on the first take's clock, 92.00 on
- *  the spliced voice's (92.50 on the video's), then 3.42 s of music on the
- *  last card. */
-const END = 95.92
+/** The end: the last word ends at 64.08 on the first take's clock, 97.84 on
+ *  the spliced voice's (98.34 on the video's), then 3.42 s of music on the
+ *  last card. (95.92 before the overlays line, 2026-12-08.) */
+const END = 101.76
 /** The poster: the last card, every line on it, no caption. */
-const POSTER = 95.3
+const POSTER = 101.14
 // One scene per job, each starting on its first words (video clock).
 const SCENES = [['s1', 0, w(7.8)], ['s2', w(7.8), w(15.74)], ['s3', w(15.74), w(24.06)], ['s4', w(24.06), w(33.1)], ['s5', w(33.1), aw('D', TI('D').d0 - .3)],
   ['sD', aw('D', TI('D').d0 - .3), w(42.6)], ['s6', w(42.6), aw('E', TI('E').e0 - .3)], ['sE', aw('E', TI('E').e0 - .3), w(47.4)],
-  ['s7', w(47.4), aw('F', TI('F').f0 - .3)], ['sF', aw('F', TI('F').f0 - .3), w(51.46)], ['s8', w(51.46), w(62.54)], ['s9', w(62.54), END + 1]]
+  ['s7', w(47.4), aw('F', TI('F').f0 - .3)], ['sF', aw('F', TI('F').f0 - .3), aw('F', TI('F').g0 - .3)], ['sG', aw('F', TI('F').g0 - .3), w(51.46)], ['s8', w(51.46), w(62.54)], ['s9', w(62.54), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
-const COPY_SCENES = ['s1', 's2', 's3', 's4', 's5', 'sD', 's6', 'sE', 's7', 'sF']
+const COPY_SCENES = ['s1', 's2', 's3', 's4', 's5', 'sD', 's6', 'sE', 's7', 'sF', 'sG']
 
 // ── made up, as the note says: generic products, no brands ──
 const JOBS = ['Find products', 'Film', 'Edit', 'Thumbnail', 'YouTube upload', 'Storefront', 'Shorts', 'Blog post', 'Social posts', 'Links']
@@ -457,6 +484,8 @@ const ROUTES = [['Shopper in the US', 'Amazon US', 'amazon.com'], ['Shopper in t
 const TRYBE_LIST = ['Find brands that pay', 'Send your requests', 'Track earnings']
 const PARTNERS = ['Levanta', 'PartnerBoost', 'Walmart', 'Wayward']
 const GROUPS = ['Home cleaning finds', 'Kitchen deals club', 'Pet owner picks']
+// G: the looks a member picks from in the Video Builder (lib/look-kit), Story chosen on "look"
+const LOOKS = ['Auto', 'Clean', 'Story', 'Bold']
 let PILE = [], CENTER = [0, 0]
 
 function place(id, r) { const e = $(id); e.style.left = r[0] + 'px'; e.style.top = r[1] + 'px'; e.style.width = r[2] + 'px'; e.style.height = r[3] + 'px' }
@@ -522,6 +551,12 @@ function build() {
   const vc = T ? 6 : 8
   $('vbGrid').style.gridTemplateColumns = `repeat(${vc}, 1fr)`
   $('vbGrid').innerHTML = Array.from({ length: vc * 2 }, (_, i) => { const h = [170, 20, 200, 330, 45, 270][i % 6]; return `<div class="vbt" id="vt${i}" style="background:linear-gradient(170deg,hsl(${h} 60% 82%),hsl(${(h + 25) % 360} 50% 50%))"><span style="position:absolute;left:6px;right:6px;bottom:12px;height:8px;border-radius:3px;background:rgba(28,25,23,.7)"></span></div>` }).join('')
+  // G: the phone (9:16 inside its 12 px edge), the look kit's 1080 x 1920 frame scaled into it, and the look picker beside it
+  const pw = T ? 480 : 420, ph = Math.round((pw - 24) * 16 / 9) + 24
+  place('gPhone', T ? [20, 10, pw, ph] : [40, Math.round((H - ph) / 2), pw, ph])
+  ;['gShot', 'gKit'].forEach((id) => { $(id).style.transform = `scale(${(pw - 24) / 1080})` })
+  place('gPick', T ? [540, 170, 190, 420] : [540, 200, 280, 420])
+  $('gPick').innerHTML = '<div class="small" style="font-size:18px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">Look</div>' + LOOKS.map((x, i) => `<div class="lp" id="gl${i}">${x}</div>`).join('')
   $('trybeList').innerHTML = TRYBE_LIST.map((x, i) => `<div class="tick" id="tl${i}" style="font-size:30px;gap:16px;color:var(--text)"><span class="tk" style="width:38px;height:38px;font-size:20px">&#10003;</span>${x}</div>`).join('')
 }
 
@@ -683,6 +718,24 @@ function render(t) {
     const pl = Math.sin(Math.PI * prog(t, aw('F', k.builder), aw('F', k.builder + .6))); $('vbPill').style.transform = `scale(${1 + .08 * pl})`
     $('vbN').textContent = Math.round(250 * eo(prog(t, aw('F', k.num), aw('F', k.num + 1.0))))
     document.querySelectorAll('#vbGrid .vbt').forEach((e, i) => popIn(e, t, aw('F', k.num) + i * .06, .5)) }
+
+  // G: pick a look, and the look kit adds a title, the arrow at the product, the flashing call to action and a
+  // sticker, each on its word: MVPKit.frame draws the 1080 x 1920 frame from the time alone, as on members' videos.
+  { const k = TI('F'), s = SC('sG')[1], e = SC('sG')[2], g = aw('F', k.g0)
+    const v = pop(t, s + .1, .5, 30); set($('gPhone'), v.o, 0, v.y)
+    const pk = pop(t, s + .3, .5, 24); set($('gPick'), pk.o, 0, pk.y)
+    const on = t >= aw('F', k.look)
+    LOOKS.forEach((x, i) => $(`gl${i}`).classList.toggle('on', on && x === 'Story'))
+    const L = (x) => aw('F', x) - g
+    const plan = {
+      titles: [
+        { style: 'highlight', text: 'Works\novernight', from: L(k.titles), to: 99, y: 0.13 },
+        { style: 'arrow', text: 'This one', from: L(k.arrow), to: 99, x: 0.22, y: 0.27, tx: 0.37, ty: 0.36, size: 0.05 },
+        { style: 'react', text: 'fire', from: L(k.action) + .3, to: 99, x: 0.8, y: 0.3 },
+      ],
+      cues: [{ variant: 'flash', text: 'Tap the cart', from: L(k.flashing), to: 99 }],
+    }
+    $('gKit').innerHTML = t >= s - .2 && t <= e + .4 ? window.MVPKit.frame(plan, t - g) : '' }
 
   // captions: the line being said, held 0.15 s after its last word
   const vt = t - OFF

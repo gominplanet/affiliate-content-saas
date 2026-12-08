@@ -27,15 +27,25 @@
 //   B ads and banners     44.33 (44.83), 3.916 s
 //   D Meta Hub            52.01 (52.51), 6.905 s
 //   E sale alerts         63.71 (64.21), 5.260 s
-//   F the Video Builder   72.87 (73.37), 6.334 s     27.918 s in all
-// Twelve scenes, each starting on its first words (video clock): the ten jobs
+//   F the Video Builder   72.87 (73.37), 12.171 s    33.755 s in all
+// THE OVERLAYS LINE (2026-12-08, Seb: "add overlays to sales tour"; "Pick a
+// look, and it adds titles, an arrow at your product and a flashing call to
+// action.") was voiced on its own (voice-overlays.mp3, take 1 of the call's 2,
+// eleven_v4, the same voice) and goes in F's own pause, 0.437 s after the
+// Video Builder's line, at +0.5 dB (it came in at -19.3 LUFS, the first take
+// is -18.8): F's second segment, so F grew from 6.334 to 12.171 s and nothing
+// before it moved. Its scene (sG) draws the overlays with MVP's own look kit
+// (ingest-service/kit/kit.js, MVPKit.frame), the file the video server draws
+// members' videos with.
+// Thirteen scenes, each starting on its first words (video clock): the ten jobs
 // 0.0, find (and the partner campaigns) 8.30, film once 21.74, drop 30.06,
 // blog and socials 39.10, Meta Hub 52.66, Passport 59.42, sale alerts 64.32,
-// TRYBE 69.48, the Video Builder 73.58, MVP Pro 79.88, the last card 90.96.
-// The last word ends at 92.50, then 3.42 s of music on the last card: END is
-// 95.92 s. The poster is the last card at 95.3 s (POSTER): "Start your free
-// week", MVP Pro, 7 days free, no caption on it. (The first cut, 2026-12-07,
-// was 68.0 s with its poster at 67.4 s.)
+// TRYBE 69.48, the Video Builder 73.58, its overlays 79.53, MVP Pro 85.72,
+// the last card 96.80. The last word ends at 98.34, then 3.42 s of music on
+// the last card: END is 101.76 s. The poster is the last card at 101.14 s
+// (POSTER): "Start your free week", MVP Pro, 7 days free, no caption on it.
+// (95.92 s with its poster at 95.3 s before the overlays line; the first cut,
+// 2026-12-07, was 68.0 s with its poster at 67.4 s.)
 //
 // To make it again (Playwright from the machine, not the app):
 //   NODE_PATH=$(npm root -g) node scripts/mvp-tour/stills.cjs wide <outDir> 8.1,21.2   (stills to check a change)
@@ -50,15 +60,15 @@
 // 119.25 s, so it outlasts the tour with no loop) at -17 dB, ducked under the
 // voice (sidechaincompress threshold 0.05, ratio 3), faded in 1.2 s and out
 // 3 s (from END - 3); the mix at -16 LUFS (loudnorm, two passes), 48 kHz
-// stereo. The filter, with END = 95.92:
-//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:95.92,asplit=2[vk][vs];
-//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:95.92,asetpts=PTS-STARTPTS,volume=-17dB,
-//        afade=t=in:st=0:d=1.2,afade=t=out:st=92.92:d=3[m];
+// stereo. The filter, with END = 101.76:
+//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:101.76,asplit=2[vk][vs];
+//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:101.76,asetpts=PTS-STARTPTS,volume=-17dB,
+//        afade=t=in:st=0:d=1.2,afade=t=out:st=98.76:d=3[m];
 //   [m][vk]sidechaincompress=threshold=0.05:ratio=3[md];
 //   [vs][md]amix=inputs=2:duration=first,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]
 // then: -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p
-//   -c:a aac -b:a 128k -t 95.92 -movflags +faststart
-// The poster: ffmpeg -ss 95.3 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
+//   -c:a aac -b:a 128k -t 101.76 -movflags +faststart
+// The poster: ffmpeg -ss 101.14 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
 
 const { chromium } = require('playwright')
 const { spawn, spawnSync } = require('child_process')
