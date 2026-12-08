@@ -4,8 +4,9 @@
 // A BRAND'S NEXT STEP, ON ITS ROW (Seb, 2026-12-08: "make sure users can send
 // messages and request directly from this box", then "add the row buttons to
 // the star brands too", "add the row buttons to find brands too", "add the row
-// buttons to the top 100 board too"). Best new brands, Star brands, Find
-// brands (the table and the cards) and the Top 100 board share it: Add to
+// buttons to the top 100 board too", "add the row buttons to most active
+// too"). Best new brands, Star brands, Find brands (the table and the cards),
+// the Top 100 board and Most active share it: Add to
 // Ready to send (the same draft as Find brands, from the creator's own core
 // message, never rates), then Send now and Edit once written. It reads where
 // the brand stands now from the page's own list, never the plan.
@@ -13,6 +14,7 @@
 import { useState } from 'react'
 import { Loader2, MessageCircle, Send, ArrowRight } from 'lucide-react'
 import { PEEK_WHERE, type PeekActions, type PeekStatus } from '@/components/labs/TrybeBrandPeek'
+import { noNewRequest, STANDING_WORDS } from '@/lib/trybe-standing'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
@@ -21,6 +23,14 @@ const AMBER = '#B45309'
 export const canWriteTo = (status: PeekStatus | null | undefined) => !status || status === 'new' || status === 'not_fit'
 
 export const BUSY = 'Busy with another send or draft. This unlocks when it finishes.'
+
+/** NEVER A SECOND REQUEST: a brand you work with, that invited you or that you
+ *  asked on TRYBE itself, as the page knows it; null when a request may go. */
+export function noRequestWhy(actions: PeekActions, id: string, name: string) {
+  const st = actions.standingOf?.(id, name) ?? []
+  if (!noNewRequest(st)) return null
+  return STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]]
+}
 
 /** A row's own next step, so a brand is messaged without opening it. */
 export function RowAction({ id, name, actions, color = PURPLE, showWhere = true }: {
@@ -37,6 +47,9 @@ export function RowAction({ id, name, actions, color = PURPLE, showWhere = true 
   }
   const btn = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold disabled:opacity-50'
   if (canWriteTo(status)) {
+    // Asked on TRYBE itself: say so instead of offering a request MVP would refuse.
+    const no = noRequestWhy(actions, id, name)
+    if (no) return <span className="text-[11.5px] font-semibold" style={{ color: no.color }} title={no.why}>{no.label}</span>
     return (
       <button type="button" onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: `1px solid ${color}`, color }}
         title={actions.busy ? BUSY : `Write ${name} a message from your core message, into Ready to send. Nothing goes to TRYBE until you send it.`}>

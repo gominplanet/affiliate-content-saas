@@ -14,6 +14,7 @@ import TrybeLink from '@/components/labs/TrybeLink'
 import TrybeBrandPeek, { type PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { BrandMark, PaidOutChip } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
+import { RowAction } from '@/components/labs/TrybeRowAction'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -92,6 +93,8 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
             const rank = board.brands.indexOf(b) + 1
             const moved = board.by === 'videos' ? b.videos : b.joined
             const movedDay = board.by === 'videos' ? b.videosDay : b.joinedDay
+            // Where it stands now: a message written from this row shows at once.
+            const st = actions?.mineOf(b.brand_id)?.status ?? b.status
             return (
               <li key={b.brand_id} className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -100,7 +103,7 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
                   <div className="min-w-[10rem] flex-1">
                     <p className="text-[14.5px] font-semibold leading-tight flex flex-wrap items-center gap-1.5">
                       <BrandName id={b.brand_id} name={b.name} />
-                      {b.status && STATUS_WORDS[b.status] && <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[b.status]}</span>}
+                      {st && STATUS_WORDS[st] && <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[st]}</span>}
                     </p>
                     {b.categories.length > 0 && <p className="text-[12px]" style={soft}>{b.categories.slice(0, 2).join(' · ')}</p>}
                     {b.pay_text && <p className="text-[12.5px] font-semibold mt-0.5" style={{ color: PURPLE }}>{b.pay_text}</p>}
@@ -119,7 +122,9 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
                   <PaidOutChip bucket={b.earnings_bucket} up={b.tier_up} />
                   {b.top100_hits != null && b.top100_hits > 0 && <span className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: PURPLE }}>{b.top100_hits} in TRYBE&rsquo;s Top 100{b.top100_best_rank ? ` (best #${b.top100_best_rank})` : ''}</span>}
                   {b.meta_ads != null && <span className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{b.meta_ads.toLocaleString()} Meta ad{b.meta_ads === 1 ? '' : 's'} running</span>}
-                  <span className="ml-auto inline-flex items-center gap-3">
+                  <span className="ml-auto inline-flex flex-wrap items-center gap-3">
+                    {/* Its own next step, without opening it (Seb, 2026-12-08: "add the row buttons to most active too"). */}
+                    {actions && <RowAction id={b.brand_id} name={b.name} actions={actions} showWhere={false} />}
                     <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />
                     <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
                       {open === b.brand_id ? 'Hide' : actions ? 'Details and message' : 'Details'} <ChevronDown size={13} className={open === b.brand_id ? 'rotate-180' : ''} />

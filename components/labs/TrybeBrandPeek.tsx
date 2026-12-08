@@ -47,6 +47,9 @@ export interface PeekActions {
   busy: boolean
   /** Why sending cannot start (SCOUT not allowed), else null. */
   sendBlocked: string | null
+  /** Where the creator already stands with a brand on their own TRYBE
+   *  (lib/trybe-standing), so a row never offers a second request. */
+  standingOf?: (brandId: string, name: string) => import('@/lib/trybe-standing').Standing[]
 }
 
 interface PeekBrand {

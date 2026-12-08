@@ -25,7 +25,7 @@ import { Loader2, Sparkles, AlertTriangle, ChevronDown, MessageCircle } from 'lu
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import TrybeBrandPeek, { type PeekActions } from '@/components/labs/TrybeBrandPeek'
-import { RowAction, canWriteTo, BUSY } from '@/components/labs/TrybeRowAction'
+import { RowAction, canWriteTo, noRequestWhy, BUSY } from '@/components/labs/TrybeRowAction'
 import { VerdictChip, RoomPayChip, PayChip, BrandWhat, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import { payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
 import type { CrowdRead, RoomPayRead } from '@/lib/trybe-finder'
@@ -72,7 +72,7 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
 
   // Every row not written to yet, for the one press that adds them all.
   const [addingAll, setAddingAll] = useState(false)
-  const writable = actions && list ? list.filter((b) => canWriteTo(actions.mineOf(b.brand_id)?.status)) : []
+  const writable = actions && list ? list.filter((b) => canWriteTo(actions.mineOf(b.brand_id)?.status) && !noRequestWhy(actions, b.brand_id, b.name)) : []
   const addAll = async () => {
     if (!actions || !writable.length) return
     setAddingAll(true)

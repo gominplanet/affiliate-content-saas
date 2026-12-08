@@ -52,7 +52,7 @@ async function main() {
   check('every row carries it, kept from opening the brand page', /\{actions && <span className="ml-auto" data-own-click><RowAction id=\{b\.brand_id\} name=\{b\.name\} actions=\{actions\} \/><\/span>\}/.test(BN))
   check('one press adds every row not written yet', /Add all \{writable\.length\} to Ready to send/.test(BN) && /writable\.length > 1/.test(BN) && /actions\.messageMany\(ids\)/.test(BN))
   check('the box writes through the same draft as Find brands (never a second request)', /messageMany: async \(ids\) => \{ await draftPicked\(ids\) \}/.test(O) && /message: async \(id\) => \{ await draftPicked\(\[id\]\) \}/.test(O))
-  check('the brand details and the row name where it stands from one list', /export const PEEK_WHERE/.test(P) && /PEEK_WHERE\[status\]/.test(read('components/labs/TrybeRowAction.tsx')) && /import \{ RowAction, canWriteTo, BUSY \} from '@\/components\/labs\/TrybeRowAction'/.test(BN))
+  check('the brand details and the row name where it stands from one list', /export const PEEK_WHERE/.test(P) && /PEEK_WHERE\[status\]/.test(read('components/labs/TrybeRowAction.tsx')) && /import \{ RowAction, canWriteTo, noRequestWhy, BUSY \} from '@\/components\/labs\/TrybeRowAction'/.test(BN))
 
   // ── Star brands has the same row buttons (Seb, 2026-12-08) ─────────────────
   const ST = read('components/labs/TrybeStarBrands.tsx')
@@ -97,6 +97,23 @@ async function main() {
   check('a brand asked on TRYBE itself counts as asked: no button, not worth contacting, and its words say so', /board\?\.status\[id\] \?\? \(blockedOf\(id\) \? 'already' : null\)/.test(TB) && /standingWord\(id\)\?\.label \?\? 'Not asked yet'/.test(TB))
   check('the board gets where you stand on TRYBE', /<TrybeTopBoard [^\n]*standing=\{myStanding\}/.test(O))
 
+  // ── Most active has them too, and no row offers a second request ─────────
+  const asked = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt(null, { standingOf: () => ['requested'] }) }))
+  check('a brand asked on TRYBE itself says Already requested, with no button', /Already requested/.test(asked) && !/Add to Ready to send/.test(asked), asked)
+  const invited = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt(null, { standingOf: () => ['messaged', 'invited'] }) }))
+  check('one that invited you says Invited you', /Invited you/.test(invited) && !/Add to Ready to send/.test(invited), invited)
+  const quietAsked = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt(null, { standingOf: () => ['working'] }), showWhere: false }))
+  check('it says so even where the list shows only the next step, since nothing else on the row says it', /Already working with/.test(quietAsked))
+  const chatted = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt(null, { standingOf: () => ['messaged'] }) }))
+  check('a chat alone is no request: the button stays', /Add to Ready to send/.test(chatted))
+  const writtenAsked = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt('drafted', { standingOf: () => ['requested'] }) }))
+  check('a message already written can still be sent or edited', /Send now/.test(writtenAsked))
+  check('the page tells every row where you stand on TRYBE', /standingOf: \(id, name\) => standingOfBrand\(\{ brand_id: id, name \}\),/.test(O))
+  check('Add all leaves out brands asked on TRYBE itself', /canWriteTo\(actions\.mineOf\(b\.brand_id\)\?\.status\) && !noRequestWhy\(actions, b\.brand_id, b\.name\)/.test(BN))
+  const AC = read('components/labs/TrybeActive.tsx')
+  check('every Most active row carries the next step, beside its TRYBE link', /\{actions && <RowAction id=\{b\.brand_id\} name=\{b\.name\} actions=\{actions\} showWhere=\{false\} \/>\}\s*<TrybeLink /.test(AC))
+  check('its status chip shows a message written from the row at once', /const st = actions\?\.mineOf\(b\.brand_id\)\?\.status \?\? b\.status/.test(AC) && /\{st && STATUS_WORDS\[st\] && /.test(AC))
+
   // ── What a brand does, on its row ──────────────────────────────────────────
   const what = drawn(h(BrandWhat, { categories: ['Beauty', 'Skincare', 'Beauty', 'Wellness', 'Hair'], about: '  Clean   serums for\nsensitive skin.  ' }))
   check('its categories, without repeats, up to three', /Beauty/.test(what) && /Skincare/.test(what) && /Wellness/.test(what) && !/Hair/.test(what) && (what.match(/>Beauty</g) || []).length === 1, what)
@@ -119,6 +136,6 @@ async function main() {
   check('no dashes in what the creator reads', ![BN].some((s) => /[–—]| - /.test(shown(s))) && ![fresh, drafted, what, nothing].some((s) => /[–—]/.test(s)))
 
   if (failures.length) { console.error(`trybe row actions: ${failures.length} failed\n - ${failures.join('\n - ')}`); process.exit(1) }
-  console.log('trybe row actions: Best new brands, Star brands, Find brands (table and cards) and the Top 100 board write and send from each row, Best new adds all at once, and the lists show what each brand does')
+  console.log('trybe row actions: Best new brands, Star brands, Find brands (table and cards), the Top 100 board and Most active write and send from each row, never a second request, Best new adds all at once, and the lists show what each brand does')
 }
 main().catch((e) => { console.error(e); process.exit(1) })

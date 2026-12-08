@@ -2657,6 +2657,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     openList: (where) => go(where),
     busy,
     sendBlocked: access !== 'granted' ? 'Allow SCOUT on TRYBE first (top of this page).' : null,
+    standingOf: (id, name) => standingOfBrand({ brand_id: id, name }),
   }
   const sendBlocked = access !== 'granted' ? 'Allow SCOUT on TRYBE first.'
     : ownTab && trybeTab === 'closed' ? 'Open TRYBE first (top of this page) and leave that tab open: SCOUT sends through it.'
