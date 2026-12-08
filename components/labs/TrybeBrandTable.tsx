@@ -20,6 +20,8 @@ import { GRADE, AppChip, SWEET, SweetChip, TestChip, PAY_BASIS, payBasisOf, payB
 import { testCallOf } from '@/lib/trybe-test-call'
 import { verdictOf, verdictLine, VERDICT_FROM } from '@/lib/trybe-pick'
 import { sweetSpot, sweetWords } from '@/lib/trybe-daily'
+import { RowAction } from '@/components/labs/TrybeRowAction'
+import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
@@ -90,7 +92,9 @@ const colOf = (c: Col) => COLS.find((x) => x.id === c)!
 const muted: CSSProperties = { color: 'var(--text-3)' }
 const Unknown = ({ children = 'Not read' }: { children?: string }) => <span className="text-[11.5px]" style={muted}>{children}</span>
 
-export default function TrybeBrandTable({ brands, picked, onPick, taken, preview, whereOf, standingOf, onInvites }: {
+export default function TrybeBrandTable({ brands, picked, onPick, taken, preview, whereOf, standingOf, onInvites, actions }: {
+  /** Each row's own next step (Seb, 2026-12-08: "add the row buttons to find brands too"). Absent in the preview. */
+  actions?: PeekActions
   /** Where the creator already stands with each brand (lib/trybe-standing). */
   standingOf?: (b: { brand_id: string; name: string }) => Standing[]
   /** Open Invites, where an invite is accepted. */
@@ -193,6 +197,8 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
             const st = standingOf ? standingOf({ brand_id: String(b.brand_id), name: String(b.name ?? "") }) : []
             const blocked = noNewRequest(st)
             const isTaken = taken.includes(b.status) || blocked
+            // Written but not sent: its Send now is on the row, so the row is not greyed as if done.
+            const toSend = !!actions && !blocked && (b.status === 'drafted' || b.status === 'failed')
             const on = picked.has(b.brand_id) && !blocked
             const where = whereOf(b)
             const meta = metaOf(b)
@@ -225,7 +231,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
             if (tp?.ads != null) trybeSays.push(<span key="ta" title={`TRYBE’s own score for launching ads: ${tp.ads} of 100`}>Ads <Dot c={tone(tp.ads)} small>{`${partWord(tp.ads).toLowerCase()} ${tp.ads}`}</Dot></span>)
             if (tp?.chat != null && typeof b.replies?.rate !== 'number') trybeSays.push(<span key="tc" style={hl('answers')} title={`TRYBE’s own score for chat responsiveness: ${tp.chat} of 100`}>Chats <Dot c={tone(tp.chat)} small>{`${partWord(tp.chat).toLowerCase()} ${tp.chat}`}</Dot></span>)
             return (
-              <tr key={b.brand_id} className={`transition-colors hover:bg-[rgb(var(--brand-rgb)/0.04)]${onOpen ? ' cursor-pointer' : ''}`} onClick={onOpen?.(b.brand_id, b.name)} title={payBasisTitle(basis)} style={{ borderTop: '1px solid var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : basis ? PAY_BASIS[basis].soft : sweet ? SWEET.soft : undefined, opacity: isTaken ? 0.62 : 1 }}>
+              <tr key={b.brand_id} className={`transition-colors hover:bg-[rgb(var(--brand-rgb)/0.04)]${onOpen ? ' cursor-pointer' : ''}`} onClick={onOpen?.(b.brand_id, b.name)} title={payBasisTitle(basis)} style={{ borderTop: '1px solid var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : basis ? PAY_BASIS[basis].soft : sweet ? SWEET.soft : undefined, opacity: isTaken && !toSend ? 0.62 : 1 }}>
                 {!preview && (
                   <td className="pl-4 pr-1 py-2.5 align-top sticky left-0 z-[1]" style={{ ...edge, background: ground, width: 40, minWidth: 40, maxWidth: 40, boxSizing: 'border-box' }} data-own-click>
                     <input type="checkbox" className="w-4 h-4 mt-1.5" style={{ accentColor: 'var(--accent)' }} checked={on} disabled={isTaken} aria-label={`Pick ${b.name}`} title={blockedWhy(st) ?? undefined} onChange={(e) => onPick(b.brand_id, e.target.checked)} />
@@ -261,6 +267,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                           )
                         })() : <Unknown>MVP pick not read</Unknown>}
                       </span>
+                      {actions && !blocked && <span className="block mt-1.5" data-own-click><RowAction id={String(b.brand_id)} name={String(b.name ?? '')} actions={actions} showWhere={false} /></span>}
                     </div>
                   </div>
                 </td>

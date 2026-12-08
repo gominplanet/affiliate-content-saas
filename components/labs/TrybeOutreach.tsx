@@ -65,6 +65,7 @@ import TrybeChanges, { fetchChanges, changesSummary, type ChangesRead } from '@/
 import { readJoinedBrandIds } from '@/lib/trybe-joined'
 import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
+import { RowAction } from '@/components/labs/TrybeRowAction'
 import TrybeDossier from '@/components/labs/TrybeDossier'
 import TrybeHome from '@/components/labs/TrybeHome'
 import TrybeBrandMemory from '@/components/labs/TrybeBrandMemory'
@@ -270,7 +271,7 @@ const liveWhere = (b: LiveBrand): string | null => b.status === 'drafted' ? 'Rea
  *  like this.. i cannot select it?"). A greyed box alone does not say. */
 function takenWhy(status: string | null | undefined): string | null {
   switch (status) {
-    case 'drafted': return 'A message to this brand is already written and waiting in Sent, so it cannot be ticked again here.'
+    case 'drafted': return 'A message to this brand is already written and waiting in Ready to send, so it cannot be ticked again here. Send it from here or from Ready to send.'
     case 'sending': return 'A request to this brand is on its way, so it cannot be ticked again.'
     case 'sent': return 'MVP already sent this brand a request from your account, so it cannot be ticked again: MVP never asks a brand twice.'
     case 'already': return 'You had already asked this brand on TRYBE, so MVP will not ask it again.'
@@ -3665,7 +3666,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               </div>
             )}
             {v2 && listView === 'table' ? (
-              <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview} standingOf={standingOfBrand} onInvites={() => go('invites')}
+              <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview} standingOf={standingOfBrand} onInvites={() => go('invites')} actions={peekActions}
                 onPick={(id, yes) => setLivePick(p => { const n = new Set(p); if (yes) n.add(id); else n.delete(id); return n })}
                 whereOf={(b) => liveWhere(b as LiveBrand)} />
             ) : v2 && listView === 'deck' ? (
@@ -3687,10 +3688,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 const taken = TAKEN.includes(b.status as Brand['status']) || blocked
                 const on = livePick.has(b.brand_id) && !blocked
                 const where = liveWhere(b)
+                // Written but not sent: Send now is on the card, so it is not greyed as if done.
+                const toSend = !!peekActions && !blocked && (b.status === 'drafted' || b.status === 'failed')
                 const hits = (p: string) => kws.some(k => p.toLowerCase().includes(k.toLowerCase()))
                 return (
                   // The whole card's hue: green for a % of sales, red for a % of ad spend only (Seb, 2026-11-25).
-                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? 'opacity-60' : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
+                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? (toSend ? '' : 'opacity-60') : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
                     {!preview && <input type="checkbox" className="mt-3 accent-[#7C3AED]" checked={on} disabled={taken} aria-label={`Pick ${b.name}`}
                       onChange={e => setLivePick(p => { const n = new Set(p); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />}
                     <BrandMark name={b.name} website={b.website} />
@@ -3711,6 +3714,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />
                         <a href={adLibraryUrl(b.name)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[12px] inline-flex items-center gap-0.5" style={soft} title="Its ads in Meta's Ad Library">Meta ads <ExternalLink size={10} /></a>
                         {b.website && <a href={b.website} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[12px] inline-flex items-center gap-0.5" style={soft}><Globe size={11} /> {siteName(b.website)} <ExternalLink size={10} /></a>}
+                        {/* Its own next step (Seb, 2026-12-08), pressed without ticking the card. */}
+                        {peekActions && !blocked && <span className="ml-auto" onClick={e => { e.preventDefault(); e.stopPropagation() }}><RowAction id={b.brand_id} name={b.name} actions={peekActions} showWhere={false} /></span>}
                       </span>
                       {taken && (takenWhy(b.status) || blockedWhy(st)) && <span className="block text-[12.5px] mt-1" style={{ color: 'var(--text)' }}>{takenWhy(b.status) || blockedWhy(st)}</span>}
                       {b.proof && (

@@ -3,7 +3,8 @@
 //
 // A BRAND'S NEXT STEP, ON ITS ROW (Seb, 2026-12-08: "make sure users can send
 // messages and request directly from this box", then "add the row buttons to
-// the star brands too"). Best new brands and Star brands share it: Add to
+// the star brands too", "add the row buttons to find brands too"). Best new
+// brands, Star brands and Find brands (the table and the cards) share it: Add to
 // Ready to send (the same draft as Find brands, from the creator's own core
 // message, never rates), then Send now and Edit once written. It reads where
 // the brand stands now from the page's own list, never the plan.
@@ -21,7 +22,11 @@ export const canWriteTo = (status: PeekStatus | null | undefined) => !status || 
 export const BUSY = 'Busy with another send or draft. This unlocks when it finishes.'
 
 /** A row's own next step, so a brand is messaged without opening it. */
-export function RowAction({ id, name, actions, color = PURPLE }: { id: string; name: string; actions: PeekActions; color?: string }) {
+export function RowAction({ id, name, actions, color = PURPLE, showWhere = true }: {
+  id: string; name: string; actions: PeekActions; color?: string
+  /** False where the list already says where the brand stands (Find brands), so it is not said twice. */
+  showWhere?: boolean
+}) {
   const [doing, setDoing] = useState<'message' | 'send' | null>(null)
   const status = actions.mineOf(id)?.status ?? null
   const where = status ? PEEK_WHERE[status] : undefined
@@ -41,7 +46,7 @@ export function RowAction({ id, name, actions, color = PURPLE }: { id: string; n
   if (status === 'drafted' || status === 'failed') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        {where && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
+        {showWhere && where && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
         <button type="button" onClick={() => void run('send')} disabled={actions.busy || !!doing || !!actions.sendBlocked} className={btn} style={{ background: color, color: '#fff' }}
           title={actions.sendBlocked || (actions.busy ? BUSY : `SCOUT sends this request to ${name} on TRYBE now. It counts toward your daily sends.`)}>
           {doing === 'send' ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Send now
@@ -52,10 +57,12 @@ export function RowAction({ id, name, actions, color = PURPLE }: { id: string; n
     )
   }
   if (!where) return null
+  const seeIt = status === 'sent' || status === 'sending' || status === 'already'
+  if (!showWhere && !seeIt) return null
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>
-      {(status === 'sent' || status === 'sending' || status === 'already') && <button type="button" onClick={() => actions.openList('sent')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>See it <ArrowRight size={11} /></button>}
+      {showWhere && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
+      {seeIt && <button type="button" onClick={() => actions.openList('sent')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>See it <ArrowRight size={11} /></button>}
     </span>
   )
 }

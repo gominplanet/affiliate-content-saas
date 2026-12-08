@@ -65,6 +65,30 @@ async function main() {
   check('the row button takes the list\u2019s colour', /background:#C026D3/.test(pink.replace(/\s/g, '')), pink)
   check('the box still opens with actions where messaging is open, and not in the preview', /hunt=\{<TrybeBestNew today scoutOpens=\{scoutOpens\} onSeeAll=\{seeNew\} actions=\{peekActions\} \/>\}/.test(O) && /const peekActions: PeekActions \| undefined = preview \? undefined/.test(O))
 
+  // ── Find brands has them too: the table and the cards (Seb, 2026-12-08) ────
+  const quietDraft = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt('drafted'), showWhere: false }))
+  check('where the list already says where it stands, the row shows only the next step', /Send now/.test(quietDraft) && !/In Ready to send/.test(quietDraft), quietDraft)
+  const quietSent = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt('sent'), showWhere: false }))
+  check('a sent one there offers See it, without saying Sent twice', /See it/.test(quietSent) && !/>Sent</.test(quietSent), quietSent)
+  check('a passed one there shows nothing more', drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt('skipped'), showWhere: false })) === '')
+  const { default: TrybeBrandTable } = await import('../components/labs/TrybeBrandTable')
+  const row = { brand_id: 'b1', name: 'Glowly', website: null, categories: ['Beauty'], about: 'Serums.', status: null, pick: 48, pick_read: 4, crowd: null, room_pay: null }
+  const noop = () => {}
+  const tableFresh = drawn(h(TrybeBrandTable, { brands: [row], picked: new Set<string>(), onPick: noop, taken: ['drafted', 'sending', 'sent', 'already', 'failed'], preview: false, whereOf: () => null, actions: actionsAt(null) }))
+  check('the Find brands table offers Add to Ready to send on a row', /Add to Ready to send/.test(tableFresh), tableFresh.slice(0, 300))
+  const tableDraft = drawn(h(TrybeBrandTable, { brands: [{ ...row, status: 'drafted' }], picked: new Set<string>(), onPick: noop, taken: ['drafted', 'sending', 'sent', 'already', 'failed'], preview: false, whereOf: () => 'Ready to send', actions: actionsAt('drafted') }))
+  check('a written row offers Send now and is not greyed as if done', /Send now/.test(tableDraft) && !/opacity:0\.62/.test(tableDraft.replace(/\s/g, '')))
+  const tableSent = drawn(h(TrybeBrandTable, { brands: [{ ...row, status: 'sent' }], picked: new Set<string>(), onPick: noop, taken: ['drafted', 'sending', 'sent', 'already', 'failed'], preview: false, whereOf: () => 'Sent', actions: actionsAt('sent') }))
+  check('a sent row stays greyed, with no button to write again', /opacity:0\.62/.test(tableSent.replace(/\s/g, '')) && !/Add to Ready to send|Send now/.test(tableSent))
+  const tableBlocked = drawn(h(TrybeBrandTable, { brands: [row], picked: new Set<string>(), onPick: noop, taken: [], preview: false, whereOf: () => null, standingOf: () => ['requested' as const], actions: actionsAt(null) }))
+  check('a brand you already asked on TRYBE gets no button in the table', !/Add to Ready to send/.test(tableBlocked))
+  const tablePreview = drawn(h(TrybeBrandTable, { brands: [row], picked: new Set<string>(), onPick: noop, taken: [], preview: true, whereOf: () => null }))
+  check('the preview has no buttons', !/Add to Ready to send/.test(tablePreview))
+  check('Find brands hands the table the page’s draft and send', /<TrybeBrandTable [^\n]*actions=\{peekActions\}/.test(O))
+  check('each Find brands card carries it, pressed without ticking the card', /\{peekActions && !blocked && <span className="ml-auto" onClick=\{e => \{ e\.preventDefault\(\); e\.stopPropagation\(\) \}\}><RowAction id=\{b\.brand_id\} name=\{b\.name\} actions=\{peekActions\} showWhere=\{false\} \/><\/span>\}/.test(O))
+  check('a written card is not greyed as if done', /\$\{taken \? \(toSend \? '' : 'opacity-60'\) : 'cursor-pointer'\}/.test(O))
+  check('a written brand’s tick box says it waits in Ready to send, not in Sent', /already written and waiting in Ready to send/.test(O) && !/waiting in Sent/.test(O))
+
   // ── What a brand does, on its row ──────────────────────────────────────────
   const what = drawn(h(BrandWhat, { categories: ['Beauty', 'Skincare', 'Beauty', 'Wellness', 'Hair'], about: '  Clean   serums for\nsensitive skin.  ' }))
   check('its categories, without repeats, up to three', /Beauty/.test(what) && /Skincare/.test(what) && /Wellness/.test(what) && !/Hair/.test(what) && (what.match(/>Beauty</g) || []).length === 1, what)
@@ -87,6 +111,6 @@ async function main() {
   check('no dashes in what the creator reads', ![BN].some((s) => /[–—]| - /.test(shown(s))) && ![fresh, drafted, what, nothing].some((s) => /[–—]/.test(s)))
 
   if (failures.length) { console.error(`trybe row actions: ${failures.length} failed\n - ${failures.join('\n - ')}`); process.exit(1) }
-  console.log('trybe row actions: Best new brands writes and sends from each row, adds all at once, and Star brands, Best new and Find brands show what each brand does')
+  console.log('trybe row actions: Best new brands, Star brands and Find brands (table and cards) write and send from each row, Best new adds all at once, and each shows what the brand does')
 }
 main().catch((e) => { console.error(e); process.exit(1) })
