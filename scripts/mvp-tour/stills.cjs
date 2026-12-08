@@ -10,7 +10,7 @@ const path = require('path')
 const os = require('os')
 const shape = process.argv[2] === 'tall' ? 'tall' : 'wide'
 const out = process.argv[3] || os.tmpdir()
-const times = (process.argv[4] || '7.9,16.0,24.3,33.3,42.9,47.7,51.7,62.9,67.4').split(',').map(Number)
+const times = (process.argv[4] || '8.1,21.2,29.8,38.9,52.4,59.2,64.1,69.2,73.3,79.6,90.7,95.3').split(',').map(Number)
 ;(async () => {
   const browser = await chromium.launch()
   const size = shape === 'tall' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }
