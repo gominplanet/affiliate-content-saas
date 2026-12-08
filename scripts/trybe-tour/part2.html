@@ -1,7 +1,10 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from brand invites, through "All of that is free", to both plans and the last card): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. The price line says the 3-day free trial since 2026-12-03 (voiced again from 115.70 s, 2.25 s longer). The habits that pay on TRYBE (components/trybe/TrybeHabits.tsx) come before the plan line since 2026-12-07 (voiced from 100.90 s, 23.00 s long; everything after it moved 23.00 s later). Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE WHOLE TOUR, ITS SECOND PART (from brand invites, through "All of that is free", to both plans and the last card): every moment drawn from the time alone, timed to voice-full.mp3 from 52.0 s. The price line says the 3-day free trial since 2026-12-03 (voiced again from 115.70 s, 2.25 s longer). The habits that pay on TRYBE (components/trybe/TrybeHabits.tsx) come before the plan line since 2026-12-07 (voiced from 100.90 s, 23.00 s long; everything after it moved 23.00 s later). The overlays (2026-12-08) come right after "and music." (spliced in at 96.02 s by splice.cjs, 8.90 s long; everything after it moved 8.90 s later), drawn by the look kit itself (ingest-service/kit/kit.js). Shown on the sales page only while TRYBE MVP is on sale, or in its preview. How to make it again: render.cjs. Checked by scripts/test-trybe-tour.ts. -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
+<!-- The Video Builder's overlays, drawn by the same file the video server draws them with, in its own fonts. -->
+<script src="../../ingest-service/kit/kit.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Montserrat:wght@800;900&display=block">
 <style>
 :root{
   --bg:#FBF7F2; --band:#F6EDE4; --card:#FFFFFF; --text:#1C1917; --muted:#57534E; --soft:#78716C; --faint:#A8A29E;
@@ -92,6 +95,8 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 .tall .ctaList{max-width:900px}
 </style></head>
 <body>
+<!-- The kit's fonts, used once here so they have loaded (document.fonts.ready) before the first overlay is drawn. -->
+<div aria-hidden="true" style="position:absolute;left:-9999px;top:0;white-space:nowrap"><span style="font:800 20px Montserrat">Aa</span><span style="font:900 20px Montserrat">Aa</span><span style="font:400 20px Anton">Aa</span><span style="font:800 20px 'Bricolage Grotesque'">Aa</span></div>
 <div id="stage" class="wide">
   <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
   <div class="mark" id="mark"><div class="logo">MVP</div><div class="pill">TRYBE MVP Plus</div></div>
@@ -113,6 +118,9 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     .tall #cmpHead2{font-size:46px !important}
     .tall #finHead{font-size:96px !important}
     .tall #s0box{transform:scale(1.28);transform-origin:0 0}
+    /* "Checked against the brand's rules. Sent in one press." is the one tall heading on three lines: its card starts
+       one line lower (the same gap under the heading as the other scenes) and is as much shorter, so it ends where they do */
+    .tall #s5 .box{top:550px;height:828px}
     /* 5b: the habits that pay on TRYBE, eight cards: four by two wide, two by four tall */
     #hbHead{position:absolute;left:0;right:0;text-align:center}
     .wide #hbHead{top:124px;padding:0 120px}
@@ -140,6 +148,34 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     .tall .hmvp{font-size:19px}
     .hmvp b{color:var(--accentText);font-weight:800}
     .hglow{position:absolute;inset:-3px;border-radius:31px;border:3px solid var(--accent);box-shadow:0 0 0 8px rgba(0,128,128,.12),0 30px 70px -24px rgba(0,128,128,.5);opacity:0;pointer-events:none}
+    /* 4b: the overlays. A finished video in a phone, its overlays drawn by the look kit on its own 1080x1920 stage, shown at 0.36 */
+    #ovPhone{position:absolute;left:32px;padding:12px;border-radius:46px;background:#1C1917;box-shadow:0 30px 60px -28px rgba(28,25,23,.55)}
+    .wide #ovPhone{top:32px}
+    .tall #ovPhone{top:134px}
+    #ovScreen{position:relative;width:389px;height:691px;border-radius:34px;overflow:hidden;background:#000}
+    #ovIsland{position:absolute;left:50%;top:11px;width:96px;height:26px;margin-left:-48px;border-radius:999px;background:#1C1917;z-index:2}
+    #ovStage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform:scale(.36);transform-origin:0 0;overflow:hidden;font-synthesis:none;-webkit-font-smoothing:antialiased}
+    #ovFoot{position:absolute;left:0;top:0;width:1080px;height:1920px}
+    #ovTint{position:absolute;inset:0;mix-blend-mode:soft-light}
+    #ovOver{position:absolute;inset:0}
+    .ovHead{font:800 22px var(--display);letter-spacing:-.01em;color:var(--text)}
+    #ovLookBox,#ovAddBox{position:absolute}
+    .wide #ovLookBox{left:479px;right:32px;top:140px}
+    .wide #ovAddBox{left:479px;right:32px;top:350px}
+    .tall #ovLookBox{left:32px;right:32px;top:30px}
+    .tall #ovAddBox{left:471px;right:30px;top:150px}
+    #ovLooks{display:grid;gap:12px;margin-top:14px}
+    .wide #ovLooks{grid-template-columns:1fr 1fr}
+    .tall #ovLooks{grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+    .ovLook{position:relative;height:56px;border-radius:16px;border:1px solid var(--line);background:var(--bg);font:700 20px/56px var(--sans);color:var(--text);text-align:center}
+    .tall .ovLook{height:52px;line-height:52px;font-size:19px}
+    .ovLook i{position:absolute;inset:-1px;border-radius:16px;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff;font-style:normal;opacity:0;box-shadow:0 12px 26px -12px rgba(0,128,128,.6)}
+    #ovAdds{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+    .ovAdd{position:relative;display:flex;align-items:center;gap:14px;border-radius:18px;background:var(--bg);padding:14px 16px;font:600 20px/1.3 var(--sans);color:var(--text)}
+    .tall .ovAdd{flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px 16px;font-size:19px}
+    .ovIcon{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#2DD4BF,#008080);color:#fff}
+    .ovIcon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .ovGlow{position:absolute;inset:-3px;border-radius:21px;border:3px solid var(--accent);box-shadow:0 0 0 7px rgba(0,128,128,.12);opacity:0;pointer-events:none}
   </style>
 
   <!-- 0: what TRYBE MVP Free also does -->
@@ -217,6 +253,16 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     <div class="box"><div class="card" style="inset:0;padding:30px">
       <div id="eq" style="display:flex;align-items:center;justify-content:center;gap:18px;font:800 40px var(--display)"></div>
       <div id="grid" style="display:grid;gap:14px;margin-top:26px"></div>
+    </div></div>
+  </section>
+
+  <!-- 4b: pick a look, MVP adds the rest (Seb, 2026-12-08: "add overlays to sales tour"): one finished video, its look picked, then each overlay as it is named, drawn by the look kit (MVPKit.frame) -->
+  <section class="scene" id="sO">
+    <div class="copy"><span class="eyebrow">Video Builder</span><h1>Pick a look.<br><em>MVP adds the rest.</em></h1></div>
+    <div class="box"><div class="card" style="inset:0">
+      <div id="ovPhone"><div id="ovScreen"><div id="ovStage"><canvas id="ovFoot" width="1080" height="1920"></canvas><div id="ovTint"></div><div id="ovOver"></div></div><div id="ovIsland"></div></div></div>
+      <div id="ovLookBox"><div class="ovHead">Your look</div><div id="ovLooks"></div></div>
+      <div id="ovAddBox"><div class="ovHead" id="ovAddsHead">MVP adds</div><div id="ovAdds"></div></div>
     </div></div>
   </section>
 
@@ -330,6 +376,11 @@ const OFF = 0
 // a brand") on by SHIFT. The new scenes (0, 8, 9) and the plans are written
 // on this clock as they are (A). So are the habits (2026-12-07), and every
 // moment after them was moved 23.00 s later, the length they added.
+// THE OVERLAYS (2026-12-08): one new line spliced in at OVER_AT on this clock
+// (96.02 s of voice-full.mp3, splice.cjs), OVER = 8.90 s with its quiet. Every
+// moment after it moved exactly 8.90 s later: on the first take's clock (v) by
+// OVER, the rest (A, the captions, HABITS, TILES, END) written as they are now.
+const OVER_AT = 44.02, OVER = 8.9
 const SHIFT_AT = 5.95, SHIFT = 12.388, BRIDGE = 11.89
 const sh = (x) => x + (x >= SHIFT_AT ? SHIFT : x >= 0 ? BRIDGE : 0)
 const A = (x) => x + OFF
@@ -341,10 +392,11 @@ const remap = (x) => {
   for (let i = 1; i < OLD.length; i++) if (x <= OLD[i]) { const k = (x - OLD[i - 1]) / Math.max(1e-6, OLD[i] - OLD[i - 1]); return CLOCK[i - 1] + k * (CLOCK[i] - CLOCK[i - 1]) }
   return CLOCK[CLOCK.length - 1] + (x - OLD[OLD.length - 1])
 }
-const v = (x) => sh(remap(x)) + OFF
+const over = (x) => x + (x >= OVER_AT ? OVER : 0)
+const v = (x) => over(sh(remap(x))) + OFF
 const n = (x) => sh(x) + OFF
-// The last words end at 109.374 on this clock, then 3.236 s of music.
-const END = 112.61
+// The last words end at 118.274 on this clock, then 3.236 s of music.
+const END = 121.51
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const prog = (t, a, b) => clamp((t - a) / (b - a))
 const eo = (x) => 1 - Math.pow(1 - x, 3)
@@ -356,7 +408,7 @@ const pop = (t, at, dur = .45, dist = 30) => { const p = eo(prog(t, at, at + dur
 const tall = () => document.getElementById('stage').classList.contains('tall')
 
 // Seb's voice (ElevenLabs "Seb"), timed by ElevenLabs' transcriber, on this part's clock.
-// The habits' captions (49.39 to 71.55) are on the same clock; see HABITS for the two starts taken from the sound.
+// The overlays' captions (44.36 to 52.76) and the habits' (58.29 to 80.45) are on the same clock; see OV and HABITS.
 const SUBS = [
   [0.176, 3.376, 'When a brand invites you, MVP shows you what they said,'], [3.516, 4.536, 'and how they score.'], [4.936, 7.346, 'Your intro video goes out with every request.'],
   [7.686, 10.486, 'And you can upload to TRYBE and track every sample,'], [10.636, 11.626, 'right from MVP.'], [12.066, 13.306, 'All of that is free.'],
@@ -364,17 +416,18 @@ const SUBS = [
   [18.361, 20.108, 'Pick a brand and a product.'], [20.148, 23.801, 'MVP reads the brand\u2019s brief, its rules and its messages,'], [23.855, 26.815, 'then writes your hooks, bodies and calls to action.'],
   [26.921, 28.908, 'Record them all in one take.'], [28.948, 31.948, 'MVP finds every hook, body and call to action,'], [31.988, 33.868, 'and cuts each one out for you.'],
   [33.908, 36.228, 'Then it puts together every mix.'], [36.308, 40.108, 'Three hooks, three bodies and two endings make 18 videos,'], [40.148, 44.188, 'each with captions, B-roll that matches what you say, and music.'],
-  [44.228, 46.588, 'Every video is checked against the brand\u2019s rules,'], [46.628, 49.068, 'then sent to the brand in one press.'],
-  [49.39, 52.43, 'Here\u2019s what creators who earn on TRYBE do every day,'], [52.51, 55.15, 'and MVP does the slow part for you.'],
-  [55.23, 58.11, 'Start from what already wins in the Top 100.'], [58.23, 59.71, 'Pick brands that pay.'], [59.74, 61.55, 'Ask, then follow up.'], [61.63, 63.31, 'Know your core brands.'],
-  [63.34, 66.03, 'Post every day without starting from scratch,'], [66.11, 67.79, 'follow each brand\u2019s rules,'], [67.87, 69.07, 'keep up with your samples,'], [69.15, 71.55, 'and post one video in more places.'],
-  [72.074, 76.234, 'You get 250 videos a month, with a script for every one,'],
-  [76.394, 79.274, 'plus 250 brand scripts for ideas,'], [79.314, 82.314, '250 suggested replies in your voice,'], [82.394, 84.474, 'and 200 requests a day.'],
-  [84.648, 86.348, 'Start with TRYBE MVP Free.'], [86.773, 89.405, 'Go further with TRYBE MVP Plus.'], [89.565, 92.704, 'Try it free for 3 days, then $45 a month.'], [93.026, 94.078, 'Yes, we know.'],
-  [94.321, 95.666, 'That\u2019s more than our competition.'], [96.103, 97.448, 'Others will find you brands.'], [97.764, 100.578, 'We\u2019ll find you brands, vet them, write your scripts,'],
-  [100.688, 102.576, 'cut your videos, and send them to the brand.'], [103.077, 105.738, 'Honestly? MVP is the full package.'], [106.007, 109.374, 'Both only on MVP, at trybemvp.com'],
+  [44.36, 47.4, 'Pick a look, and MVP adds the rest:'], [47.48, 50.6, 'an arrow at your product, a flashing call to action,'], [50.64, 52.76, 'and titles that follow what you say.'],
+  [53.128, 55.488, 'Every video is checked against the brand\u2019s rules,'], [55.528, 57.968, 'then sent to the brand in one press.'],
+  [58.29, 61.33, 'Here\u2019s what creators who earn on TRYBE do every day,'], [61.41, 64.05, 'and MVP does the slow part for you.'],
+  [64.13, 67.01, 'Start from what already wins in the Top 100.'], [67.13, 68.61, 'Pick brands that pay.'], [68.64, 70.45, 'Ask, then follow up.'], [70.53, 72.21, 'Know your core brands.'],
+  [72.24, 74.93, 'Post every day without starting from scratch,'], [75.01, 76.69, 'follow each brand\u2019s rules,'], [76.77, 77.97, 'keep up with your samples,'], [78.05, 80.45, 'and post one video in more places.'],
+  [80.974, 85.134, 'You get 250 videos a month, with a script for every one,'],
+  [85.294, 88.174, 'plus 250 brand scripts for ideas,'], [88.214, 91.214, '250 suggested replies in your voice,'], [91.294, 93.374, 'and 200 requests a day.'],
+  [93.548, 95.248, 'Start with TRYBE MVP Free.'], [95.673, 98.305, 'Go further with TRYBE MVP Plus.'], [98.465, 101.604, 'Try it free for 3 days, then $45 a month.'], [101.926, 102.978, 'Yes, we know.'],
+  [103.221, 104.566, 'That\u2019s more than our competition.'], [105.003, 106.348, 'Others will find you brands.'], [106.664, 109.478, 'We\u2019ll find you brands, vet them, write your scripts,'],
+  [109.588, 111.476, 'cut your videos, and send them to the brand.'], [111.977, 114.638, 'Honestly? MVP is the full package.'], [114.907, 118.274, 'Both only on MVP, at trybemvp.com'],
 ]
-const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), v(30.86)], ['s5', v(30.86), v(35.64)], ['sH', v(35.64), A(72.088)], ['s6', A(72.088), A(84.56)], ['s7', A(84.56), A(92.91)], ['s8', A(92.91), A(105.91)], ['s9', A(105.91), END + 1]]
+const SCENES = [['s0', 0, n(0)], ['s1', n(0), n(5.95)], ['s2', n(5.95), v(13.52)], ['s3', v(13.52), v(20.6)], ['s4', v(20.6), A(44.36)], ['sO', A(44.36), v(30.86)], ['s5', v(30.86), v(35.64)], ['sH', v(35.64), A(80.988)], ['s6', A(80.988), A(93.46)], ['s7', A(93.46), A(101.81)], ['s8', A(101.81), A(114.81)], ['s9', A(114.81), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
 const BR_CHIPS = ['Every brand scored', 'Today\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'Your intro video', 'One inbox', 'Brand invites', 'Brand scripts', 'Uploads and samples', 'Earnings']
 
@@ -386,23 +439,23 @@ const KIND = { hook: ['#F59E0B', 'rgba(245,158,11,.22)'], body: ['#008080', 'rgb
 const CHECKS = [['Shows the texture in the first 3 seconds', 31.8], ['No medical claims', 32.3], ['Says Lumenly the way they spell it', 32.8], ['Under 45 seconds', 33.2]]
 // The plan line (2026-12-03, Seb: "if we tell people they can make 250 videos a month, they need the scripts to accompany that"): each
 // tile on its number in the new take, on this clock.
-const TILES = [[250, 'videos a month, each with its script', 'Video Builder', 72.55], [250, 'brand scripts a month', 'For ideas', 76.71], [250, 'suggested replies', 'In your voice', 79.31], [200, 'requests a day', 'In your own words', 82.71]]
+const TILES = [[250, 'videos a month, each with its script', 'Video Builder', 81.45], [250, 'brand scripts a month', 'For ideas', 85.61], [250, 'suggested replies', 'In your voice', 88.21], [200, 'requests a day', 'In your own words', 91.61]]
 const HUES = [340, 20, 200, 160, 270, 45]
 // THE HABITS THAT PAY ON TRYBE, BUILT INTO MVP (Seb, 2026-12-07: "add it to the tour video"): the eight cards of the
 // sales page section (components/trybe/TrybeHabits.tsx), the same titles and plans, each "In MVP" line cut from the
 // card's own words (scripts/test-trybe-tour.ts holds it there) so it claims nothing more, and the moment its habit
 // starts in Seb's take (voice-habits.mp3, spliced into voice-full.mp3 at 100.90 s after 0.49 s of quiet, so its words
-// fall at 49.39 s on this clock plus their time in the take). "Ask" and "Post every day" start where their sound starts
+// fall at 49.39 s on this clock plus their time in the take, 58.29 s since the overlays came in before them). "Ask" and "Post every day" start where their sound starts
 // (10.35 s and 13.95 s in the take, found by silence detection): the transcriber put them 0.21 s and 0.17 s late.
 const HABITS = [
-  ['trophy', 'free', 'Start from what already wins', 'The script of every Top 100 video, and why the winners work.', 55.23],
-  ['search', 'free', 'Pick brands that pay', 'Every TRYBE brand gets a plain verdict, from Strong pick to Skip it.', 58.23],
-  ['send', 'free', 'Ask, then follow up', 'SCOUT sends your request to each brand, and every reply lands in one inbox.', 59.74],
-  ['wallet', 'free', 'Know your core brands', 'My brands shows what each brand paid you, and which ones to focus on.', 61.63],
-  ['clapperboard', 'plus', 'Post every day, never from scratch', 'The Video Builder writes the hooks, bodies and CTAs and turns one shoot into many finished videos.', 63.34],
-  ['shield', 'plus', 'Follow each brand’s rules', 'Scripts follow the brand’s brief, and every video is checked against its rules.', 66.11],
-  ['calendar', 'free', 'Keep up with samples', 'Deadlines lists every sample video you owe, soonest first.', 67.87],
-  ['share', 'pro', 'Post one video in more places', 'Drop sends one finished video to TikTok, Reels, Shorts and more, from one Launch button.', 69.15],
+  ['trophy', 'free', 'Start from what already wins', 'The script of every Top 100 video, and why the winners work.', 64.13],
+  ['search', 'free', 'Pick brands that pay', 'Every TRYBE brand gets a plain verdict, from Strong pick to Skip it.', 67.13],
+  ['send', 'free', 'Ask, then follow up', 'SCOUT sends your request to each brand, and every reply lands in one inbox.', 68.64],
+  ['wallet', 'free', 'Know your core brands', 'My brands shows what each brand paid you, and which ones to focus on.', 70.53],
+  ['clapperboard', 'plus', 'Post every day, never from scratch', 'The Video Builder writes the hooks, bodies and CTAs and turns one shoot into many finished videos.', 72.24],
+  ['shield', 'plus', 'Follow each brand’s rules', 'Scripts follow the brand’s brief, and every video is checked against its rules.', 75.01],
+  ['calendar', 'free', 'Keep up with samples', 'Deadlines lists every sample video you owe, soonest first.', 76.77],
+  ['share', 'pro', 'Post one video in more places', 'Drop sends one finished video to TikTok, Reels, Shorts and more, from one Launch button.', 78.05],
 ]
 const HPLAN = { free: 'Free', plus: 'TRYBE MVP Plus', pro: 'Pro' }
 // The same icons as the sales page (lucide).
@@ -415,6 +468,56 @@ const HICON = {
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   calendar: '<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+}
+
+// PICK A LOOK, MVP ADDS THE REST (Seb, 2026-12-08: "add overlays to sales tour"). One finished video (made up, as the
+// note says) gets its look, then each overlay the Video Builder adds as Seb names it, drawn by the look kit itself
+// (ingest-service/kit/kit.js, MVPKit.frame on its own 1080x1920 stage), the file the video server draws them with, so
+// the tour shows what a member gets. The line (voice-overlays.mp3) starts at 44.36 on this clock (splice.cjs), so each
+// moment is on its word: "look" 44.68 to 45.16, "adds" 46.28, "arrow" 47.64, "flashing" 49.08, "titles" 50.84.
+// The looks are the Video Builder's own (lib/look-kit MODE_WORDS): Auto, the default, then Story, picked, which
+// grades the video in its film colour. No reaction sticker: MVP shows those at Bold only (lib/intent-director levelOf).
+const LOOKS = ['Auto', 'Clean', 'Story', 'Bold']
+const PICKED = 2
+const OV = { pick: 45.0, adds: 46.26, arrow: 47.6, flash: 49.04, title: 50.8 }
+const ADDS = [['arrow', 'An arrow at your product', OV.arrow], ['zap', 'A flashing call to action', OV.flash], ['type', 'Titles that follow what you say', OV.title]]
+const OV_PLAN = {
+  titles: [
+    { style: 'arrow', text: 'This one', from: OV.arrow, to: 54, x: 0.25, y: 0.3, tx: 0.36, ty: 0.47, size: 0.056 },
+    { style: 'highlight', text: 'Works overnight', from: OV.title, to: 54, y: 0.135 },
+  ],
+  cues: [{ variant: 'flash', text: 'Tap the cart', from: OV.flash, to: 54 }],
+}
+const OV_ICON = {
+  arrow: '<path d="m7 7 10 10"/><path d="M17 7v10H7"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/>',
+}
+/** The finished video's picture: a stand-in serum bottle on a table, no brand and no words, drawn once. */
+function drawFootage() {
+  const cv = $('ovFoot'), cx = cv.getContext('2d'), W = 1080, H = 1920
+  const rr = (x, y, w, h, r) => { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath() }
+  let g = cx.createLinearGradient(0, 0, 0, H * .7); g.addColorStop(0, '#F7D6CB'); g.addColorStop(1, '#EDB6AC')
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H)
+  g = cx.createRadialGradient(W * .22, H * .14, 40, W * .22, H * .14, 950); g.addColorStop(0, 'rgba(255,248,238,.85)'); g.addColorStop(1, 'rgba(255,248,238,0)')
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H)
+  for (const [x, y, r, a] of [[880, 420, 130, .2], [150, 1060, 95, .16], [950, 1010, 60, .18]]) { cx.fillStyle = `rgba(255,255,255,${a})`; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.fill() }
+  const ty = 1330
+  g = cx.createLinearGradient(0, ty, 0, H); g.addColorStop(0, '#EAD1BD'); g.addColorStop(1, '#D2AD92')
+  cx.fillStyle = g; cx.fillRect(0, ty, W, H - ty)
+  cx.fillStyle = 'rgba(255,255,255,.4)'; cx.fillRect(0, ty, W, 4)
+  cx.save(); cx.translate(560, ty + 8); cx.scale(1, .16); g = cx.createRadialGradient(0, 0, 10, 0, 0, 250); g.addColorStop(0, 'rgba(70,30,20,.38)'); g.addColorStop(1, 'rgba(70,30,20,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 250, 0, Math.PI * 2); cx.fill(); cx.restore()
+  // the dropper bottle: bulb, collar, neck, glass, a blank label with a drop on it
+  g = cx.createLinearGradient(490, 0, 590, 0); g.addColorStop(0, '#1C1917'); g.addColorStop(.4, '#44403C'); g.addColorStop(1, '#1C1917')
+  cx.fillStyle = g; rr(490, 560, 100, 190, 48); cx.fill()
+  g = cx.createLinearGradient(450, 0, 630, 0); g.addColorStop(0, '#A87C3F'); g.addColorStop(.45, '#E9C77E'); g.addColorStop(1, '#94692F')
+  cx.fillStyle = g; rr(450, 722, 180, 50, 12); cx.fill()
+  g = cx.createLinearGradient(380, 0, 700, 0); g.addColorStop(0, '#8E431B'); g.addColorStop(.35, '#C7743A'); g.addColorStop(.6, '#DE9B5B'); g.addColorStop(1, '#7E3A16')
+  cx.fillStyle = g; rr(476, 760, 128, 80, 14); cx.fill(); rr(380, 812, 320, 520, 64); cx.fill()
+  cx.fillStyle = 'rgba(255,255,255,.34)'; rr(408, 862, 26, 420, 13); cx.fill()
+  cx.fillStyle = '#FBF4EA'; rr(418, 980, 244, 250, 22); cx.fill()
+  cx.fillStyle = '#0F9C94'; cx.beginPath(); cx.moveTo(540, 1028); cx.bezierCurveTo(562, 1062, 578, 1080, 578, 1102); cx.arc(540, 1102, 38, 0, Math.PI); cx.bezierCurveTo(502, 1080, 518, 1062, 540, 1028); cx.fill()
+  cx.fillStyle = 'rgba(28,25,23,.22)'; rr(470, 1166, 140, 14, 7); cx.fill(); rr(495, 1194, 90, 12, 6); cx.fill()
 }
 
 function build() {
@@ -436,6 +539,9 @@ function build() {
   $('grid').innerHTML = Array.from({ length: 18 }, (_, i) => { const h = HUES[i % 6]; return `<div id="g${i}" style="position:relative;height:${th}px;border-radius:14px;overflow:hidden;background:linear-gradient(170deg,hsl(${h} 70% 86%),hsl(${(h + 30) % 360} 55% 66%))"><span style="position:absolute;left:6px;top:6px;background:#fff;border-radius:999px;padding:3px 7px;font:800 11px var(--sans)">V${i + 1}</span><span class="cap" style="position:absolute;left:8px;right:8px;bottom:22px;height:12px;border-radius:4px;background:rgba(28,25,23,.75)"></span><span class="br" style="position:absolute;left:0;top:34%;height:22%;width:100%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 14px,rgba(255,255,255,0) 14px 28px)"></span><span class="mu" style="position:absolute;right:6px;top:6px;font:800 15px var(--sans);color:#fff">♪</span></div>` }).join('')
   $('checks').innerHTML = CHECKS.map((c, i) => `<div id="ck${i}" style="display:flex;align-items:center;gap:12px;font:600 20px/1.3 var(--sans)"><span style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--okSoft);color:var(--ok);display:grid;place-items:center;font:800 16px var(--sans)">✓</span>${c[0]}</div>`).join('')
   $('hbGrid').innerHTML = HABITS.map((h, i) => `<div class="hslot"><div class="hghost" id="hg${i}"></div><div class="card hcard" id="hc${i}"><div class="hglow" id="hl${i}"></div><div class="htop"><div class="hicon ${h[1] === 'free' ? 'free' : 'paid'}"><svg viewBox="0 0 24 24">${HICON[h[0]]}</svg></div><span class="hplan ${h[1]}">${HPLAN[h[1]]}</span></div><div class="htitle">${h[2]}</div><div class="hmvp"><b>In MVP: </b>${h[3]}</div></div></div>`).join('')
+  $('ovLooks').innerHTML = LOOKS.map((l, i) => `<div class="ovLook" id="ovL${i}">${l}<i>\u2713 ${l}</i></div>`).join('')
+  $('ovAdds').innerHTML = ADDS.map((a, i) => `<div class="ovAdd" id="ovA${i}"><div class="ovGlow" id="ovG${i}"></div><span class="ovIcon"><svg viewBox="0 0 24 24">${OV_ICON[a[0]]}</svg></span><span>${a[1]}</span></div>`).join('')
+  drawFootage()
   $('tiles').innerHTML = TILES.map((t, i) => `<div class="card" id="tl${i}" style="position:relative;padding:30px;display:flex;flex-direction:column;justify-content:space-between"><span class="chip teal" style="align-self:flex-start">${t[2]}</span><div><div class="num" id="tn${i}" style="font:800 ${T ? 92 : 88}px/1 var(--display);letter-spacing:-.03em">0</div><div style="font:700 26px/1.2 var(--sans);color:var(--muted);margin-top:8px">${t[1]}</div></div></div>`).join('')
 }
 
@@ -448,9 +554,9 @@ function render(t) {
     const fin = i === 0 ? 1 : eo(prog(t, a - .15, a + .35)), fout = i === SCENES.length - 1 ? 1 : 1 - eio(prog(t, b - .05, b + .3))
     el.style.opacity = Math.min(fin, fout); el.style.visibility = fin * fout > 0.001 ? 'visible' : 'hidden'
   })
-  for (const i of [2, 3, 4, 5, 6]) {
-    const s = SC('s' + i)[1]; const c = document.querySelector(`#s${i} .copy`); const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
-    const bx = document.querySelector(`#s${i} .box`); const q = eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
+  for (const id of ['s2', 's3', 's4', 'sO', 's5', 's6']) {
+    const s = SC(id)[1]; const c = document.querySelector(`#${id} .copy`); const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
+    const bx = document.querySelector(`#${id} .box`); const q = eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
   }
   $('mark').style.opacity = Math.min(eo(prog(t, n(5.8), n(6.4))), 1 - eo(prog(t, SC('s7')[1], SC('s7')[1] + .4)))
 
@@ -486,6 +592,22 @@ function render(t) {
     $('eN').textContent = Math.round(18 * eo(prog(t, v(25.8), v(26.8))))
     for (let i = 0; i < 18; i++) { const at = v(25.8) + i * .06; const q = back(prog(t, at, at + .35)); const g = $('g' + i); g.style.opacity = clamp(prog(t, at, at + .15)); g.style.transform = `scale(${.5 + .5 * clamp(q, 0, 1.1)})`
       g.querySelector('.cap').style.opacity = clamp(prog(t, v(27.36) + i * .03, v(27.6) + i * .03)); g.querySelector('.br').style.opacity = clamp(prog(t, v(28.16) + i * .03, v(28.4) + i * .03)); g.querySelector('.mu').style.opacity = clamp(prog(t, v(30.0) + i * .03, v(30.2) + i * .03)) } }
+  // 4b: pick a look, MVP adds the rest. Story picked as "look" ends, each overlay on its word, lit while it is the one
+  // being said; the overlays on the phone are the kit's own frame at this moment.
+  { const s = SC('sO')[1], e = SC('sO')[2]
+    const pk = eio(prog(t, A(OV.pick), A(OV.pick) + .3)), press = prog(t, A(OV.pick) - .05, A(OV.pick) + .3)
+    LOOKS.forEach((_, i) => { const el = $('ovL' + i); el.querySelector('i').style.opacity = i === 0 ? 1 - pk : i === PICKED ? pk : 0
+      el.style.transform = `scale(${i === PICKED && press > 0 && press < 1 ? 1 - .07 * Math.sin(press * Math.PI) : 1})` })
+    // The Story look's grade (lib/look-kit PRESETS.story: film), in the kit's own numbers (MVPKit.GRADES.film).
+    const gk = eio(prog(t, A(OV.pick), A(OV.pick) + .7))
+    $('ovFoot').style.filter = `contrast(${1 - .1 * gk}) saturate(${1 - .18 * gk}) sepia(${.16 * gk}) brightness(${1 + .05 * gk})`
+    $('ovFoot').style.transform = `scale(${1.02 + .04 * prog(t, s, e)})`
+    $('ovTint').style.background = `rgba(255,190,120,${.14 * gk})`
+    const ah = pop(t, A(OV.adds), .45, 14); set($('ovAddsHead'), ah.o, 0, ah.y)
+    ADDS.forEach((a, i) => { const at = A(a[2]), next = i < ADDS.length - 1 ? A(ADDS[i + 1][2]) : END + 1
+      const q = pop(t, at, .45, 18); set($('ovA' + i), q.o, 0, q.y)
+      $('ovG' + i).style.opacity = Math.min(eo(prog(t, at, at + .3)), 1 - eo(prog(t, next, next + .4))) })
+    $('ovOver').innerHTML = t > s - .3 && t < e + .5 ? MVPKit.frame(OV_PLAN, t - OFF) : '' }
   // 5
   { CHECKS.forEach((c, i) => { const q = pop(t, v(c[1]), .4, 14); set($('ck' + i), q.o, 0, q.y) })
     const b = $('sendBtn'); const press = prog(t, v(34.6), v(34.95)); const done = t >= v(34.9)
@@ -494,10 +616,10 @@ function render(t) {
     b.style.opacity = clamp(prog(t, v(33.3), v(33.6))) }
   // 5b: the habits. Empty slots as the creators who earn are named, then each card as its habit starts,
   // lit while it is the one being said; the last stays lit into the plan line.
-  { const h = pop(t, A(49.25), .6, 26); set($('hbHead'), h.o, 0, h.y)
+  { const h = pop(t, A(58.15), .6, 26); set($('hbHead'), h.o, 0, h.y)
     HABITS.forEach((hb, i) => {
       const at = A(hb[4]) - .12, next = i < HABITS.length - 1 ? A(HABITS[i + 1][4]) - .12 : END + 1
-      $('hg' + i).style.opacity = clamp(prog(t, A(50.4) + i * .07, A(50.8) + i * .07)) * (1 - clamp(prog(t, at, at + .3)))
+      $('hg' + i).style.opacity = clamp(prog(t, A(59.3) + i * .07, A(59.7) + i * .07)) * (1 - clamp(prog(t, at, at + .3)))
       const q = back(prog(t, at, at + .5)), lit = Math.min(eo(prog(t, at, at + .3)), 1 - eo(prog(t, next, next + .4)))
       const c = $('hc' + i); c.style.opacity = clamp(prog(t, at, at + .2)); c.style.zIndex = lit > .01 ? 2 : 1
       c.style.transform = `scale(${(.86 + .14 * clamp(q, 0, 1.1)) * (1 + .035 * lit)})`
@@ -505,23 +627,23 @@ function render(t) {
   // 6
   TILES.forEach((tl, i) => { const q = pop(t, A(tl[3]), .45, 24); set($('tl' + i), q.o, 0, q.y); $('tn' + i).textContent = Math.round(tl[0] * eo(prog(t, A(tl[3]), A(tl[3]) + .9))) })
   // 7: both plans
-  { const h = pop(t, A(84.61), .5, 22); set($('endHead'), h.o, 0, h.y)
-    const f = pop(t, A(84.91), .5, 40); set($('planFree'), f.o, 0, f.y)
-    const m = pop(t, A(86.76), .5, 40); set($('planMvp'), m.o, 0, m.y)
-    const pr = prog(t, A(91.49), A(92.19)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
+  { const h = pop(t, A(93.51), .5, 22); set($('endHead'), h.o, 0, h.y)
+    const f = pop(t, A(93.81), .5, 40); set($('planFree'), f.o, 0, f.y)
+    const m = pop(t, A(95.66), .5, 40); set($('planMvp'), m.o, 0, m.y)
+    const pr = prog(t, A(100.39), A(101.09)); $('mvpPrice').style.transform = `scale(${1 + .12 * Math.sin(pr * Math.PI)})`
     // THE 3 FREE DAYS (Seb, 2026-12-03: "the trial is now a 3-day trial with card"), stamped as the words are said.
-    const ts = back(prog(t, A(89.57), A(90.07))); $('mvpTrial').style.opacity = clamp(prog(t, A(89.57), A(89.77))); $('mvpTrial').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(ts, 0, 1.15)})` }
+    const ts = back(prog(t, A(98.47), A(98.97))); $('mvpTrial').style.opacity = clamp(prog(t, A(98.47), A(98.67))); $('mvpTrial').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(ts, 0, 1.15)})` }
   // 8: "Yes, we know." The comparison, said with a grin, and only about what MVP does.
-  { const h1 = pop(t, A(93.01), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
-    const h2 = pop(t, A(94.31), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
-    const ca = pop(t, A(96.11), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
-    const cb = pop(t, A(97.66), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
-    ;[97.76, 99, 99.73, 100.69, 101.56].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
-    const st = back(prog(t, A(104.81), A(105.31))); $('cmpStamp').style.opacity = clamp(prog(t, A(104.81), A(105.01))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
+  { const h1 = pop(t, A(101.91), .5, 24); set($('cmpHead1'), h1.o, 0, h1.y)
+    const h2 = pop(t, A(103.21), .5, 24); set($('cmpHead2'), h2.o, 0, h2.y)
+    const ca = pop(t, A(105.01), .5, 40); set($('cmpFinder'), ca.o, 0, ca.y)
+    const cb = pop(t, A(106.56), .5, 40); set($('cmpPlus'), cb.o, 0, cb.y)
+    ;[106.66, 107.9, 108.63, 109.59, 110.46].forEach((at, i) => { const q = pop(t, A(at), .35, 12); set($('cmp' + i), q.o, 0, q.y) })
+    const st = back(prog(t, A(113.71), A(114.21))); $('cmpStamp').style.opacity = clamp(prog(t, A(113.71), A(113.91))); $('cmpStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
   // 9: both, only on MVP
-  { const h = pop(t, A(106.06), .5, 26); set($('finHead'), h.o, 0, h.y)
-    const p1 = pop(t, A(106.61), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(106.91), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
-    const c = back(prog(t, A(107.76), A(108.31))); $('ctaBtn').style.opacity = clamp(prog(t, A(107.76), A(107.96))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
+  { const h = pop(t, A(114.96), .5, 26); set($('finHead'), h.o, 0, h.y)
+    const p1 = pop(t, A(115.51), .45, 20); set($('finFree'), p1.o, 0, p1.y); const p2 = pop(t, A(115.81), .45, 20); set($('finPlus'), p2.o, 0, p2.y)
+    const c = back(prog(t, A(116.66), A(117.21))); $('ctaBtn').style.opacity = clamp(prog(t, A(116.66), A(116.86))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})` }
   // captions
   const vt = t - OFF
   const cur = SUBS.find((s) => vt >= s[0] - .05 && vt <= s[1] + .15)

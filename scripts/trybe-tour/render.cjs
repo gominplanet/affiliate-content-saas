@@ -19,7 +19,9 @@
 //     public/videos/trybe-free-tour-wide.mp4
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
-//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (112.61 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (121.51 s)
+//   node scripts/trybe-tour/mix.cjs wide <outDir>    (joins, splices the voice, mixes, posters:
+//                                                    trybe-free-tour-full-wide.mp4 and .jpg)
 //   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
 //   under the voice (sidechaincompress threshold 0.05, ratio 3), the track's first 112 s
 //   crossfaded (4 s) into its 24-119 s so it outlasts the voice, faded in 1.2 s and out
@@ -52,10 +54,28 @@
 //   from 49.088 s to 72.088 s of its clock (101.588 s to 124.588 s of the tour), its
 //   captions on the transcriber's word times (two starts, "Ask" and "Post", on the sound
 //   itself, which the transcriber put 0.2 s late), and every moment and caption after it
-//   moved 23.00 s later. The tour is 165.11 s (the music's fade out at 162.11; it still
-//   outlasts the voice, its bed is 203 s), poster at 162.4 s
-//   (ffmpeg -ss 162.4 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 for
-//   the tall one; the same settings remake the old poster byte for byte).
+//   moved 23.00 s later. The tour was 165.11 s (the music's fade out at 162.11; it still
+//   outlasts the voice, its bed is 203 s), poster at 162.4 s (the same settings as below
+//   remade the poster before it byte for byte).
+//   The overlays (2026-12-08, Seb: "add overlays to sales tour"): one finished video gets
+//   its look (Story), then the Video Builder's overlays as each is named, drawn by the look
+//   kit itself (ingest-service/kit/kit.js, MVPKit.frame, the file the video server draws
+//   them with): an arrow at the product, the flashing call to action, a title. Said in one
+//   new take (voice-overlays.mp3, eleven_v4, voice "Seb", take 1 of 2): "Pick a look, and
+//   M V P adds the rest: an arrow at your product, a flashing call to action, and titles
+//   that follow what you say." splice.cjs puts it into the quiet between "and music." and
+//   "Every video is checked" at 96.02 s of voice-full.mp3: 0.34 s of quiet, the whole take
+//   (8.32 s) at -3.6 dB (from -18.2 to -21.8 LUFS, the voice either side is -21.8 and
+//   -21.7), 0.24 s of quiet, so 0.50 s and 0.53 s of quiet either side of its words (as
+//   measured in the spliced voice, -50 dB) and 8.90 s longer. It writes lossless WAV and leaves voice-full.mp3 and the take as they
+//   are: the words either side are the very same samples, moved exactly 8.90 s. The line
+//   starts at 96.36 s of the spliced voice (44.36 s of part 2's clock, 96.86 s of the
+//   video); its scene runs from 44.36 s to 53.108 s of part 2's clock, and every moment and
+//   caption from 44.02 s on moved 8.90 s later. mix.cjs puts the tour together exactly as
+//   above, with the spliced voice in place of voice-full.mp3. The tour is 174.01 s (the
+//   music's fade out at 171.01; its bed still outlasts the voice), poster at 171.3 s
+//   (ffmpeg -ss 171.3 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 for
+//   the tall one).
 //   The picture is encoded -c:v libx264 -preset slow -crf 23, the sound -c:a aac -b:a 160k.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 
