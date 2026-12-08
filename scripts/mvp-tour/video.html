@@ -719,8 +719,9 @@ function render(t) {
     $('vbN').textContent = Math.round(250 * eo(prog(t, aw('F', k.num), aw('F', k.num + 1.0))))
     document.querySelectorAll('#vbGrid .vbt').forEach((e, i) => popIn(e, t, aw('F', k.num) + i * .06, .5)) }
 
-  // G: pick a look, and the look kit adds a title, the arrow at the product, the flashing call to action and a
-  // sticker, each on its word: MVPKit.frame draws the 1080 x 1920 frame from the time alone, as on members' videos.
+  // G: pick a look, and the look kit adds a title, the arrow at the product and the flashing call to action, each on
+  // its word: MVPKit.frame draws the 1080 x 1920 frame from the time alone, as on members' videos. No reaction
+  // sticker: the look picked is Story, and MVP adds stickers only at Bold (lib/intent-director levelOf).
   { const k = TI('F'), s = SC('sG')[1], e = SC('sG')[2], g = aw('F', k.g0)
     const v = pop(t, s + .1, .5, 30); set($('gPhone'), v.o, 0, v.y)
     const pk = pop(t, s + .3, .5, 24); set($('gPick'), pk.o, 0, pk.y)
@@ -731,7 +732,6 @@ function render(t) {
       titles: [
         { style: 'highlight', text: 'Works\novernight', from: L(k.titles), to: 99, y: 0.13 },
         { style: 'arrow', text: 'This one', from: L(k.arrow), to: 99, x: 0.22, y: 0.27, tx: 0.37, ty: 0.36, size: 0.05 },
-        { style: 'react', text: 'fire', from: L(k.action) + .3, to: 99, x: 0.8, y: 0.3 },
       ],
       cues: [{ variant: 'flash', text: 'Tap the cart', from: L(k.flashing), to: 99 }],
     }
