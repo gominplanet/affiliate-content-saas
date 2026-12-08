@@ -154,7 +154,8 @@ check('the combined numbers come only from poolBrands', /const pooled = poolBran
 const mb = read('components/labs/TrybeMyBrands.tsx')
 check('My brands sends its numbers only when included, and shows members together', /if \(!poolOptOut\) try \{ await post\(\{ action: 'my_stats'/.test(mb) && /<MembersLine/.test(mb) && /Include my results in members/.test(mb))
 const page = read('components/labs/TrybeOutreach.tsx')
-check('the page is called TRYBE, with What changed and What\'s working tabs', />\s*TRYBE\s*<\/h1>/.test(page) && /\{ id: 'changes', label: 'What changed'/.test(page) && /\{ id: 'working', label: 'What\\u2019s working'/.test(page))
+// Since 2026-12-08 the heading is the TRYBE MVP logo (named TRYBE MVP, or TRYBE MVP Plus for a member with Plus).
+check('the page is called TRYBE, with What changed and What\'s working tabs', (/>\s*TRYBE\s*<\/h1>/.test(page) || /<h1[^>]*>\s*<TrybeMvpLogo /.test(page)) && /\{ id: 'changes', label: 'What changed'/.test(page) && /\{ id: 'working', label: 'What\\u2019s working'/.test(page))
 check('the page has the Your week line and the setup check', /Your week/.test(page) && /Setup check/.test(page))
 check('the menu says TRYBE', /label: 'TRYBE', gate: (canUsePreview\('trybe_outreach'|trybeAccess\(effectiveTier\)|trybeAcc !== 'none')/.test(read('components/layout/DashboardShellV2.tsx')))
 const mig = read('supabase/migrations/428_trybe_changes_and_pool.sql')

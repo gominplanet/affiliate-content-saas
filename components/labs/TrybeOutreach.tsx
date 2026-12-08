@@ -23,7 +23,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSPr
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
-import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, Handshake, RotateCcw, X, Trash2, Tag,
+import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
   ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
@@ -107,6 +107,7 @@ import { useTourPlace, TourButton } from '@/components/tour/TourHost'
 import { standingOf, noNewRequest, standingGaps, type StandingSources } from '@/lib/trybe-standing'
 import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
 import { tealMain } from '@/components/layout/teal-ui'
+import TrybeMvpLogo from '@/components/brand/TrybeMvpLogo'
 
 /** A website link names where it goes: its address, not "Website". */
 const siteName = (url: string) => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '') } catch { return 'Their website' } }
@@ -629,6 +630,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // numbers show; everything else is as on TRYBE MVP Free.
   const [paidInfo, setPaidInfo] = useState<{ /** When the month's allowances come back, as words (lib/trybe-plan plusCountWindow). */ resetsOn?: string | null; scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number; trial?: { days: number; endsAt: string | null } | null } | null>(null)
   const paid = free && !!paidInfo
+  /** Has TRYBE MVP Plus: on the plan, or on Pro (which includes it). Not TRYBE MVP Free, nor the Amazon preview. */
+  const hasPlus = paid || (!free && !preview)
   /** A tab that is Pro on this plan. */
   const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits' || t === 'edited'))), [preview, free, paid])
   // THE NEW TRYBE (Seb, 2026-11-06): team only first (labs-preview
@@ -2720,9 +2723,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           {/* Header: what this is, in one line, and where to join. */}
           <header className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[16rem]">
-              <h1 className="text-[34px] font-bold tracking-tight leading-none flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl inline-flex items-center justify-center" style={{ background: PURPLE, color: '#fff' }}><Handshake size={20} /></span>
-                TRYBE
+              {/* THE TRYBE MVP LOGO (Seb, 2026-12-08: "Once we get onto TRYBE from MVP, we should have
+                  that little plus if people are obviously plus members"): the gold plus for a member
+                  with TRYBE MVP Plus, on its own or inside Pro; TRYBE MVP alone on TRYBE MVP Free. */}
+              <h1 className="leading-none flex items-center h-10">
+                <TrybeMvpLogo height={30} plus={hasPlus} />
               </h1>
               <p className="text-[14.5px] mt-2 max-w-[60ch]" style={soft}>Find brands that fit your channel, send each a first message in your words, answer them, and plan the videos they pay for.</p>
             </div>

@@ -24,6 +24,7 @@ import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
 import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
+import TrybeMvpLogo from '@/components/brand/TrybeMvpLogo'
 import TopStrip from '@/components/trybe/TopStrip'
 import TrybeHabits from '@/components/trybe/TrybeHabits'
 import { readTopStrip } from '@/lib/trybe-strip-server'
@@ -302,9 +303,10 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             {showPlan && (
               <div id="trybe-mvp" className="rounded-3xl p-8 flex flex-col relative" style={{ background: C.card, boxShadow: '0 1px 3px rgba(28,25,23,0.05), 0 28px 50px -22px rgba(0,100,100,0.40)', border: `2px solid ${C.accent}` }}>
                 <span className="absolute -top-3.5 left-8 rounded-full px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-[0.12em] text-white" style={{ background: C.grad }}>MVP makes the videos</span>
-                <div className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-xl grid place-items-center text-white" style={{ background: C.grad }}><Clapperboard size={18} /></span>
-                  <span className="text-[13px] font-extrabold uppercase tracking-[0.12em]" style={{ color: C.accentText }}>{TRYBE_PLAN_NAME}</span>
+                {/* THE TRYBE MVP+ LOGO (Seb, 2026-12-08: the stylized plus for the logo only; the
+                    name is written and said in full, and the logo's own name is "TRYBE MVP Plus"). */}
+                <div className="flex items-center h-9">
+                  <TrybeMvpLogo height={26} ink={C.text} />
                 </div>
                 <h3 className="mt-4 leading-none" style={{ ...DISPLAY, color: C.text }}><span className="text-[34px] font-extrabold tracking-tight">${TRYBE_PLAN_PRICE.month}</span><span className="text-[16px] font-bold" style={{ color: C.muted }}> a month</span></h3>
                 <p className="text-[14px] mt-2 font-bold" style={{ color: C.accentText }}>{TRYBE_TRIAL_SHORT} on the monthly plan. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</p>
