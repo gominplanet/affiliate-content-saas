@@ -38,6 +38,10 @@ import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { dueWords } from '@/lib/trybe-sample-deadlines'
+import TrybeUpload from '@/components/labs/TrybeUpload'
+import { isMvpApp } from '@/lib/mvp-app'
+import { useEffectiveTier } from '@/lib/useEffectiveTier'
+import { canUsePreview } from '@/lib/labs-preview'
 
 const ACCENT = 'var(--accent)'
 const AMBER = '#B45309'
@@ -93,6 +97,12 @@ interface WaitingTake { id: string; at: string; name: string; state: 'cutting' |
 interface TopRow { id: string; today: number | null; runNow: number; move: number | null }
 
 export default function TrybePhone({ onFull }: { onFull: () => void }) {
+  // Inside MVP Creator Studio the app stands in for SCOUT, so a finished
+  // video can go to a brand from here (lib/mvp-app). Admin only for now.
+  const tier = useEffectiveTier()
+  const [inApp, setInApp] = useState(false)
+  useEffect(() => { setInApp(isMvpApp()) }, [])
+  const appSend = inApp && tier !== null && canUsePreview('trybe_app_send', tier)
   const [set, setSet] = useState<PhoneSet | null>(null)
   const [starting, setStarting] = useState(false)
   // Each screen opens at its top, never as far down as the last one was scrolled.
@@ -107,11 +117,12 @@ export default function TrybePhone({ onFull }: { onFull: () => void }) {
           <section className={card} style={cardStyle}>
             <h1 className="text-[22px] font-extrabold leading-tight">TRYBE on your phone</h1>
             <p className="text-[15px] mt-1.5" style={{ color: 'var(--text-2, var(--text))' }}>
-              Start a video, get a script, and record it with the teleprompter: your voice, or you on camera. Then film the B-roll. Sending to brands happens on your computer, where SCOUT runs.
+              Start a video, get a script, and record it with the teleprompter: your voice, or you on camera. Then film the B-roll. {appSend ? 'Send a finished video to a brand below, right from this app.' : 'Sending to brands happens on your computer, where SCOUT runs.'}
             </p>
           </section>
           <Deadlines />
           <Film onOpen={setSet} onNew={() => setStarting(true)} />
+          {appSend && <AppSend />}
           <Waiting />
           <Winning />
           <OnComputer onFull={onFull} />
@@ -806,6 +817,20 @@ function OnComputer({ onFull }: { onFull: () => void }) {
       </ul>
       <p className="text-[13.5px] mt-2" style={soft}>They run through SCOUT, MVP&rsquo;s free Chrome extension, in your own TRYBE account. Phones cannot add Chrome extensions.</p>
       <button onClick={onFull} className="mt-3 text-[14px] font-semibold underline" style={{ color: ACCENT }}>Open the full TRYBE page here anyway</button>
+    </section>
+  )
+}
+
+/** MVP CREATOR STUDIO: Send to a brand from the phone. The same upload and
+ *  send as TRYBE > Create > Upload videos on the computer (TrybeUpload), with
+ *  the app in SCOUT's place: the app asks the creator to sign in to TRYBE the
+ *  first time, inside the app, and uploads from the phone. */
+function AppSend() {
+  return (
+    <section className={card} style={cardStyle} aria-label="Send to a brand">
+      <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Upload size={18} style={{ color: ACCENT }} /> Send to a brand</h2>
+      <p className="text-[13.5px] mt-1 mb-3" style={soft}>Pick a finished video, choose the brand, and send it to TRYBE from this phone. The first time, the app asks you to sign in to TRYBE.</p>
+      <TrybeUpload />
     </section>
   )
 }

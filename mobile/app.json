@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "MVP Creator Studio",
+    "slug": "mvp-affiliate",
+    "scheme": "mvpcreatorstudio",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "io.mvpaffiliate.creatorstudio",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "MVP Creator Studio uses the camera so you can film videos for TRYBE brands.",
+        "NSMicrophoneUsageDescription": "MVP Creator Studio uses the microphone to record sound for the videos you film.",
+        "NSPhotoLibraryUsageDescription": "MVP Creator Studio opens your photo library so you can pick a finished video to send to a TRYBE brand.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "io.mvpaffiliate.creatorstudio",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    }
+  }
+}
