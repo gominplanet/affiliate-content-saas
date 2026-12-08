@@ -30,9 +30,16 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
   // script (app/layout) keeps the referral from the affiliate's link for its
   // cookie window, so a creator who signs up first and buys later still counts.
   const [referral, setReferral] = useState<string | null>(null)
+  // And the affiliate's discount for the people they send (Seb, 2026-12-08:
+  // "Yes, give the referred plus buyers the 20%"): Rewardful's coupon, applied
+  // by the checkout when it is the approved kind, as on Pro.
+  const [couponId, setCouponId] = useState<string | null>(null)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.rewardful) return
-    window.rewardful('ready', () => setReferral(window.Rewardful?.referral ?? null))
+    window.rewardful('ready', () => {
+      setReferral(window.Rewardful?.referral ?? null)
+      setCouponId(window.Rewardful?.coupon?.id ?? null)
+    })
   }, [])
   useEffect(() => {
     let live = true
@@ -45,7 +52,7 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
   const start = async () => {
     setBusy(true); setError(null)
     try {
-      const r = await fetch('/api/stripe/trybe-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interval: period, referral: referral ?? window.Rewardful?.referral ?? null }), signal: AbortSignal.timeout(30_000) })
+      const r = await fetch('/api/stripe/trybe-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interval: period, referral: referral ?? window.Rewardful?.referral ?? null, couponId: couponId ?? window.Rewardful?.coupon?.id ?? null }), signal: AbortSignal.timeout(30_000) })
       if (r.status === 401 || r.redirected) { window.location.href = TRYBE_FREE_SIGNUP; return }
       const d = await r.json().catch(() => ({}))
       if (r.ok && typeof d.url === 'string') { window.location.href = d.url; return }

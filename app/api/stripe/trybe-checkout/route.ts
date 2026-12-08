@@ -12,6 +12,12 @@
 // until the plan is on sale (TRYBE_PLAN_LIVE), for everyone but an admin. The
 // Stripe price must charge what the page shows, or nothing starts and the team is told.
 //
+// A REFERRED BUYER GETS THE AFFILIATE'S DISCOUNT (Seb, 2026-12-08: "Yes, give
+// the referred plus buyers the 20%"), as on Pro: Rewardful's coupon from the
+// browser, applied only when lib/coupon-guard approves it (Seb's list, or mild:
+// at most 30% and never forever). A coupon Stripe will not take on this price
+// never stops the sale: the checkout opens without it and the team is told.
+//
 // GET /api/stripe/trybe-checkout: whether the monthly plan starts with the
 // free days for this account, so the button says what the checkout will do.
 
@@ -21,6 +27,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe, isValidPriceId, liveSubscriptionForEmail, LIVE_CHECKOUT_STATUSES, UNLINKED_SUBSCRIPTION_WORDS } from '@/lib/stripe'
 import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import { alertOps } from '@/lib/ops-alert'
+import { couponToApply } from '@/lib/coupon-guard'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { normalizeTier } from '@/lib/tier'
 import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, trybeTrialAtCheckout, TRYBE_PLAN_PRICE, TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CHECKOUT_NOTE } from '@/lib/trybe-plan'
@@ -39,7 +46,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 })
-  const body = await request.json().catch(() => ({})) as { interval?: string; referral?: unknown }
+  const body = await request.json().catch(() => ({})) as { interval?: string; referral?: unknown; couponId?: unknown }
   // Rewardful's referral id (a UUID) from the affiliate's link, read in the
   // browser; anything else is ignored, never passed to Stripe.
   const referral = typeof body.referral === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.referral.trim()) ? body.referral.trim() : null
@@ -97,7 +104,9 @@ export async function POST(request: NextRequest) {
   // One per creator: this account or its email in trybe_plan_trials starts charged.
   const hadTrial = interval === 'month' ? await trybeTrialHadBefore(admin, { userId: user.id, email: user.email }) : false
   const trial = trybeTrialAtCheckout({ interval, hadTrial })
-  const session = await stripe.checkout.sessions.create({
+  const couponId = typeof body.couponId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.couponId.trim()) ? body.couponId.trim() : null
+  const approvedCoupon = await couponToApply(stripe, couponId, 'trybe-checkout')
+  const open = (coupon: string | null) => stripe.checkout.sessions.create({
     mode: 'subscription',
     payment_method_types: ['card'],
     ...(trial ? { payment_method_collection: 'always' as const, custom_text: { submit: { message: TRYBE_TRIAL_CHECKOUT_NOTE } } } : {}),
@@ -108,13 +117,22 @@ export async function POST(request: NextRequest) {
       metadata: meta,
       ...(trial ? { trial_period_days: TRYBE_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {}),
     },
-    allow_promotion_codes: true,
+    // The affiliate's discount applied, or the promotion code box (Stripe takes one or the other).
+    ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: true }),
     // Rewardful affiliate attribution, exactly as Pro's checkout: Rewardful's
     // Stripe webhook reads client_reference_id to credit the affiliate.
     ...(referral ? { client_reference_id: referral } : {}),
     success_url: `${appUrl}/trybe?trybe_plan=1${trial ? '&trial=1' : ''}`,
     cancel_url: `${appUrl}/trybe-free`,
   })
+  let session: Awaited<ReturnType<typeof open>>
+  try {
+    session = await open(approvedCoupon)
+  } catch (e) {
+    if (!approvedCoupon) throw e
+    void alertOps(`${TRYBE_PLAN_NAME} checkout opened without the affiliate's discount`, `Stripe would not apply coupon ${approvedCoupon} to the ${interval} price (${e instanceof Error ? e.message.slice(0, 200) : 'no answer'}). The buyer saw the normal price with the promotion code box; the affiliate is still credited.`)
+    session = await open(null)
+  }
   await sendMetaEvent({
     eventName: 'InitiateCheckout',
     eventId: `cs_init_${session.id}`,
