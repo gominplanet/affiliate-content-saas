@@ -1673,6 +1673,27 @@ function Hero() {
                 We never use or sell your personal data.
               </span>
             </div>
+            {/* RANKED ON LISTER (Seb, 2026-12-08: "add this to the sales page"):
+                Lister's own badge and link, as they give it. The badge reads
+                "Ranked #6 on Lister", so it names where it leads; it opens in a
+                new tab so the sales page stays open. */}
+            <a
+              href="https://www.lister.ai/ai/marketing/ai-content-repurposing-tools/ai-content-repurposing-tools-with-a-free-trial"
+              title="MVP Affiliate on Lister: Best AI Content Repurposing Tools with a Free Trial"
+              target="_blank"
+              rel="noopener"
+              className="mt-4 inline-block max-w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://www.lister.ai/badge/ai/ai-content-repurposing-tools-with-a-free-trial/mvp-affiliate.svg"
+                alt="MVP Affiliate on Lister: Best AI Content Repurposing Tools with a Free Trial"
+                width={436}
+                height={54}
+                loading="lazy"
+                style={{ border: 0, maxWidth: '100%', height: 'auto' }}
+              />
+            </a>
           </div>
         </div>
 

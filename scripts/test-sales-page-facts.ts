@@ -126,7 +126,11 @@ const split = strip(SPLIT)
     // band must be removed first, then stripped of comments.
     const sansFree = strip((name === 'landing' ? LANDING : PRICING)
       .replace(/\/\/ trybe-free-band:start[\s\S]*?\/\/ trybe-free-band:end/, '')
-      .replace(/\{TRYBE_FREE_LIVE && \([\s\S]*?\n      \)\}/, ''))
+      .replace(/\{TRYBE_FREE_LIVE && \([\s\S]*?\n      \)\}/, '')
+      // LISTER'S BADGE (Seb, 2026-12-08): its title and alt are Lister's own
+      // category name ("...Tools with a Free Trial"), kept as Lister gives them;
+      // MVP's own words for the 7 free days are checked everywhere else.
+      .replace(/\{\/\* RANKED ON LISTER[\s\S]*?<\/a>/, ''))
     check(`${name} offers no free trial`, !/free trial|no card|Start free|5 free|free posts/i.test(sansFree),
       'there is no trial for new signups; every new member starts on Pro')
     // The free week on the monthly plan replaced the refund (Seb, 2026-10-19).
