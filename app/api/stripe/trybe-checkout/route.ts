@@ -39,7 +39,10 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 })
-  const body = await request.json().catch(() => ({})) as { interval?: string }
+  const body = await request.json().catch(() => ({})) as { interval?: string; referral?: unknown }
+  // Rewardful's referral id (a UUID) from the affiliate's link, read in the
+  // browser; anything else is ignored, never passed to Stripe.
+  const referral = typeof body.referral === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.referral.trim()) ? body.referral.trim() : null
   const interval: 'month' | 'year' = body.interval === 'year' ? 'year' : 'month'
 
   const admin = createAdminClient() as any // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -106,6 +109,9 @@ export async function POST(request: NextRequest) {
       ...(trial ? { trial_period_days: TRYBE_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {}),
     },
     allow_promotion_codes: true,
+    // Rewardful affiliate attribution, exactly as Pro's checkout: Rewardful's
+    // Stripe webhook reads client_reference_id to credit the affiliate.
+    ...(referral ? { client_reference_id: referral } : {}),
     success_url: `${appUrl}/trybe?trybe_plan=1${trial ? '&trial=1' : ''}`,
     cancel_url: `${appUrl}/trybe-free`,
   })

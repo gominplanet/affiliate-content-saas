@@ -23,6 +23,17 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
   // Whether the monthly plan starts with the free days for this account. A
   // signed-out visitor signs up new, so the free days apply until told otherwise.
   const [trial, setTrial] = useState(true)
+  // THE AFFILIATE'S REFERRAL (Seb, 2026-12-08: "does the rewardful affiliate
+  // scheme work with users sharing their code for mvptrybe plus users?"). It
+  // did not: Pro's checkout passed Rewardful's referral to Stripe and this one
+  // did not, so a referred TRYBE MVP Plus sale credited nobody. Rewardful's
+  // script (app/layout) keeps the referral from the affiliate's link for its
+  // cookie window, so a creator who signs up first and buys later still counts.
+  const [referral, setReferral] = useState<string | null>(null)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.rewardful) return
+    window.rewardful('ready', () => setReferral(window.Rewardful?.referral ?? null))
+  }, [])
   useEffect(() => {
     let live = true
     fetch('/api/stripe/trybe-checkout', { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
@@ -34,7 +45,7 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
   const start = async () => {
     setBusy(true); setError(null)
     try {
-      const r = await fetch('/api/stripe/trybe-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interval: period }), signal: AbortSignal.timeout(30_000) })
+      const r = await fetch('/api/stripe/trybe-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interval: period, referral: referral ?? window.Rewardful?.referral ?? null }), signal: AbortSignal.timeout(30_000) })
       if (r.status === 401 || r.redirected) { window.location.href = TRYBE_FREE_SIGNUP; return }
       const d = await r.json().catch(() => ({}))
       if (r.ok && typeof d.url === 'string') { window.location.href = d.url; return }
