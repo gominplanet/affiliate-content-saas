@@ -3144,7 +3144,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {tab === 'stars' && !lockedTab && (
-        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens}
+        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens} actions={peekActions}
           // WHERE YOU ALREADY STAND WITH EACH BRAND (Seb, 2026-12-05): from your own
           // TRYBE: brands you work with, invites, requests waiting, and chats.
           standing={myStanding} onInvites={() => go('invites')}

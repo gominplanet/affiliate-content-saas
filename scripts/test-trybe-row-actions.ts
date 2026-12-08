@@ -22,7 +22,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 async function main() {
   const drawn = (el: Parameters<typeof renderToString>[0]) => { try { return renderToString(el) } catch (e) { return `THREW ${e instanceof Error ? e.message : String(e)}` } }
   const { BrandWhat } = await import('../components/labs/TrybeFinderControls')
-  const { RowAction, canWriteTo } = await import('../components/labs/TrybeBestNew')
+  const { RowAction, canWriteTo } = await import('../components/labs/TrybeRowAction')
   type Actions = Parameters<typeof RowAction>[0]['actions']
   type Status = NonNullable<ReturnType<Actions['mineOf']>>['status']
   const actionsAt = (status: Status | null, over: Partial<Actions> = {}): Actions => ({
@@ -52,7 +52,17 @@ async function main() {
   check('every row carries it, kept from opening the brand page', /\{actions && <span className="ml-auto" data-own-click><RowAction id=\{b\.brand_id\} name=\{b\.name\} actions=\{actions\} \/><\/span>\}/.test(BN))
   check('one press adds every row not written yet', /Add all \{writable\.length\} to Ready to send/.test(BN) && /writable\.length > 1/.test(BN) && /actions\.messageMany\(ids\)/.test(BN))
   check('the box writes through the same draft as Find brands (never a second request)', /messageMany: async \(ids\) => \{ await draftPicked\(ids\) \}/.test(O) && /message: async \(id\) => \{ await draftPicked\(\[id\]\) \}/.test(O))
-  check('the brand details and the row name where it stands from one list', /export const PEEK_WHERE/.test(P) && /PEEK_WHERE\[status\]/.test(BN))
+  check('the brand details and the row name where it stands from one list', /export const PEEK_WHERE/.test(P) && /PEEK_WHERE\[status\]/.test(read('components/labs/TrybeRowAction.tsx')) && /import \{ RowAction, canWriteTo, BUSY \} from '@\/components\/labs\/TrybeRowAction'/.test(BN))
+
+  // ── Star brands has the same row buttons (Seb, 2026-12-08) ─────────────────
+  const ST = read('components/labs/TrybeStarBrands.tsx')
+  check('every Star brands card carries the same next step, in its own colour, pressed without ticking the card', /\{actions && !blocked && <span className="ml-auto" onClick=\{\(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\) \}\}><RowAction id=\{b\.brand_id\} name=\{b\.name\} actions=\{actions\} color=\{COLOR\} \/><\/span>\}/.test(ST))
+  check('Star brands gets the page\u2019s draft and send', /<TrybeStarBrands [^\n]*actions=\{peekActions\}/.test(O))
+  check('a brand you work with, that invited you or that you asked shows no button (its badge says why)', /actions && !blocked && /.test(ST))
+  check('a brand written from its card cannot be ticked and written again', /checked=\{picked\.has\(b\.brand_id\) && !blocked && !written\} disabled=\{blocked \|\| written\}/.test(ST) && /!noNewRequest\(stOf\(b\)\) && !writtenOf\(b\)/.test(ST))
+  check('the words under the button say both ways', /Press Add to Ready to send on a brand, then Send now right here\./.test(ST))
+  const pink = drawn(h(RowAction, { id: 'b1', name: 'Glowly', actions: actionsAt('drafted'), color: '#C026D3' }))
+  check('the row button takes the list\u2019s colour', /background:#C026D3/.test(pink.replace(/\s/g, '')), pink)
   check('the box still opens with actions where messaging is open, and not in the preview', /hunt=\{<TrybeBestNew today scoutOpens=\{scoutOpens\} onSeeAll=\{seeNew\} actions=\{peekActions\} \/>\}/.test(O) && /const peekActions: PeekActions \| undefined = preview \? undefined/.test(O))
 
   // ── What a brand does, on its row ──────────────────────────────────────────

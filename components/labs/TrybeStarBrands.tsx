@@ -35,6 +35,8 @@ import { readMetaAdsAll, metaAdsWords, metaBrandOf } from '@/components/labs/met
 import { metaTrustWords, adLibraryUrl, type MetaTrust } from '@/lib/trybe-pick'
 import { standingOf, noNewRequest, withoutWorking, standingGaps, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
 import StandingBadges from '@/components/labs/StandingBadges'
+import { RowAction, canWriteTo } from '@/components/labs/TrybeRowAction'
+import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 
 const COLOR = '#C026D3'
 const GREEN = '#16A34A'
@@ -72,7 +74,10 @@ async function api(body: Record<string, unknown>) {
   return d
 }
 
-export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore, onWrite, onOpenQueue, scoutOpens = false, standing, onInvites, onReadRequests, readingRequests = null }: {
+export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore, onWrite, onOpenQueue, scoutOpens = false, standing, onInvites, onReadRequests, readingRequests = null, actions }: {
+  /** Each card's own next step (Seb, 2026-12-08: "add the row buttons to the star brands too"):
+   *  the same draft and send as Best new brands. Absent in the preview. */
+  actions?: PeekActions
   /** Read the creator's requests from TRYBE's brand list now (a long read, never started by itself). */
   onReadRequests?: () => void
   /** Where that read is ("page 12 of 129"), null when not reading. */
@@ -190,7 +195,9 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
   const { shown, working } = withoutWorking(brands, stOf, showWorking)
   const gaps = standing ? standingGaps(standing) : null
   // Never a second request: a brand you work with, that invited you or that you asked is never written to.
-  const pickedIds = brands.filter((b) => picked.has(b.brand_id) && !noNewRequest(stOf(b))).map((b) => b.brand_id)
+  // A brand written from its own row stays on its card with Send now, so it is not ticked again.
+  const writtenOf = (b: StarBrand) => !!actions && !canWriteTo(actions.mineOf(b.brand_id)?.status)
+  const pickedIds = brands.filter((b) => picked.has(b.brand_id) && !noNewRequest(stOf(b)) && !writtenOf(b)).map((b) => b.brand_id)
   const numberBox = (label: string, after: string, value: number | null, set: (n: number | null) => void, placeholder: string, max?: number, step?: number) => (
     <label className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] focus-within:ring-2" style={{ borderColor: 'var(--border-2)', ['--tw-ring-color' as string]: COLOR } as React.CSSProperties}>
       <span style={soft}>{label}</span>
@@ -289,7 +296,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
             <button onClick={() => void write(pickedIds)} disabled={writing || !pickedIds.length || !hasCore} className={btn} style={{ background: COLOR, color: '#fff' }}>
               {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write {pickedIds.length || ''} request{pickedIds.length === 1 ? '' : 's'}
             </button>
-            <span className="text-[12px]" style={soft}>{hasCore ? 'Tick the brands you want: MVP writes each one a request from your core message, into Ready to send, and it leaves this list.' : 'Write your core message in Find brands first: every request starts from it.'} The star keeps a brand on your Starred list: Find brands, Filters, Starred.</span>
+            <span className="text-[12px]" style={soft}>{hasCore ? (actions ? 'Press Add to Ready to send on a brand, then Send now right here. Or tick several and write them at once: those go to Ready to send and leave this list.' : 'Tick the brands you want: MVP writes each one a request from your core message, into Ready to send, and it leaves this list.') : 'Write your core message in Find brands first: every request starts from it.'} The star keeps a brand on your Starred list: Find brands, Filters, Starred.</span>
           </div>
           {moved.length > 0 && (
             <p className="text-[12px] font-semibold" style={{ color: '#15803D' }}>
@@ -301,6 +308,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
             {shown.map((b, i) => {
               const st = stOf(b)
               const blocked = noNewRequest(st)
+              const written = writtenOf(b)
               const ratio = b.ads_per_creator
               const perRev = b.ads_per_review ?? null
               const known = !!b.meta_fresh
@@ -313,8 +321,8 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                   {first && i > 0 && notOwn && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Counts that include other advertisers&rsquo; ads</p>}
                   {first && !known && counted.length > 0 && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Meta ads not counted yet</p>}
                   <label data-tour="star-row" className="flex gap-3 rounded-xl border p-3 cursor-pointer" title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: picked.has(b.brand_id) ? COLOR : 'var(--border)', background: 'var(--surface)', ...payBasisCard(payBasisOf(b.pay_basis)), ...(picked.has(b.brand_id) ? { borderColor: COLOR } : {}) }}>
-                    <input type="checkbox" className="mt-1 accent-[#C026D3] disabled:opacity-40" checked={picked.has(b.brand_id) && !blocked} disabled={blocked}
-                      title={blocked ? STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].why : 'Tick to write this brand a request'} aria-label={blocked ? `${b.name}: ${STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].label}, no new request` : `Write ${b.name} a request`}
+                    <input type="checkbox" className="mt-1 accent-[#C026D3] disabled:opacity-40" checked={picked.has(b.brand_id) && !blocked && !written} disabled={blocked || written}
+                      title={blocked ? STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].why : written ? 'Already written: send it from this card or from Ready to send' : 'Tick to write this brand a request'} aria-label={blocked ? `${b.name}: ${STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].label}, no new request` : `Write ${b.name} a request`}
                       onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />
                     <span className="w-7 shrink-0 text-[13px] font-bold tabular-nums mt-0.5" style={{ color: known && !notOwn ? COLOR : 'var(--text-3)' }}>#{i + 1}</span>
                     <BrandMark name={b.name} website={b.website} size={36} />
@@ -325,6 +333,8 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                         <StarButton on={!!b.starred} onClick={() => void star(b)} />
                         {/* Where you already stand with it (lib/trybe-standing). */}
                         <StandingBadges st={st} onInvites={onInvites} />
+                        {/* Its own next step, without ticking (the label must not tick the box when it is pressed). */}
+                        {actions && !blocked && <span className="ml-auto" onClick={(e) => { e.preventDefault(); e.stopPropagation() }}><RowAction id={b.brand_id} name={b.name} actions={actions} color={COLOR} /></span>}
                       </span>
                       <BrandWhat categories={b.categories} about={b.about} />
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">

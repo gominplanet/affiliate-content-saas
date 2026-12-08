@@ -1,0 +1,61 @@
+'use client'
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// A BRAND'S NEXT STEP, ON ITS ROW (Seb, 2026-12-08: "make sure users can send
+// messages and request directly from this box", then "add the row buttons to
+// the star brands too"). Best new brands and Star brands share it: Add to
+// Ready to send (the same draft as Find brands, from the creator's own core
+// message, never rates), then Send now and Edit once written. It reads where
+// the brand stands now from the page's own list, never the plan.
+
+import { useState } from 'react'
+import { Loader2, MessageCircle, Send, ArrowRight } from 'lucide-react'
+import { PEEK_WHERE, type PeekActions, type PeekStatus } from '@/components/labs/TrybeBrandPeek'
+
+const PURPLE = 'var(--accent)'
+const AMBER = '#B45309'
+
+/** Not written to yet, so a message can be added: the same rule as the brand's details. */
+export const canWriteTo = (status: PeekStatus | null | undefined) => !status || status === 'new' || status === 'not_fit'
+
+export const BUSY = 'Busy with another send or draft. This unlocks when it finishes.'
+
+/** A row's own next step, so a brand is messaged without opening it. */
+export function RowAction({ id, name, actions, color = PURPLE }: { id: string; name: string; actions: PeekActions; color?: string }) {
+  const [doing, setDoing] = useState<'message' | 'send' | null>(null)
+  const status = actions.mineOf(id)?.status ?? null
+  const where = status ? PEEK_WHERE[status] : undefined
+  const run = async (what: 'message' | 'send') => {
+    setDoing(what)
+    try { await (what === 'message' ? actions.message(id) : actions.send(id)) } finally { setDoing(null) }
+  }
+  const btn = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold disabled:opacity-50'
+  if (canWriteTo(status)) {
+    return (
+      <button type="button" onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: `1px solid ${color}`, color }}
+        title={actions.busy ? BUSY : `Write ${name} a message from your core message, into Ready to send. Nothing goes to TRYBE until you send it.`}>
+        {doing === 'message' ? <Loader2 size={12} className="animate-spin" /> : <MessageCircle size={12} />} Add to Ready to send
+      </button>
+    )
+  }
+  if (status === 'drafted' || status === 'failed') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        {where && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
+        <button type="button" onClick={() => void run('send')} disabled={actions.busy || !!doing || !!actions.sendBlocked} className={btn} style={{ background: color, color: '#fff' }}
+          title={actions.sendBlocked || (actions.busy ? BUSY : `SCOUT sends this request to ${name} on TRYBE now. It counts toward your daily sends.`)}>
+          {doing === 'send' ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Send now
+        </button>
+        {status === 'drafted' && <button type="button" onClick={() => actions.openList('queue')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>Edit <ArrowRight size={11} /></button>}
+        {actions.sendBlocked && <span className="text-[11.5px]" style={{ color: AMBER }}>{actions.sendBlocked}</span>}
+      </span>
+    )
+  }
+  if (!where) return null
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>
+      {(status === 'sent' || status === 'sending' || status === 'already') && <button type="button" onClick={() => actions.openList('sent')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>See it <ArrowRight size={11} /></button>}
+    </span>
+  )
+}
