@@ -3,8 +3,9 @@
 //
 // A BRAND'S NEXT STEP, ON ITS ROW (Seb, 2026-12-08: "make sure users can send
 // messages and request directly from this box", then "add the row buttons to
-// the star brands too", "add the row buttons to find brands too"). Best new
-// brands, Star brands and Find brands (the table and the cards) share it: Add to
+// the star brands too", "add the row buttons to find brands too", "add the row
+// buttons to the top 100 board too"). Best new brands, Star brands, Find
+// brands (the table and the cards) and the Top 100 board share it: Add to
 // Ready to send (the same draft as Find brands, from the creator's own core
 // message, never rates), then Send now and Edit once written. It reads where
 // the brand stands now from the page's own list, never the plan.

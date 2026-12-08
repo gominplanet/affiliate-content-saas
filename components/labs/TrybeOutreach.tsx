@@ -3140,7 +3140,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {tab === 'top100' && topBoard && !lockedTab && (
-        <TrybeTopBoard scoutOpens={scoutOpens} actions={peekActions} cats={cats} kws={kws}
+        <TrybeTopBoard scoutOpens={scoutOpens} actions={peekActions} cats={cats} kws={kws} standing={myStanding}
           onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} />
       )}
 

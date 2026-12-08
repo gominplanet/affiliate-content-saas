@@ -89,6 +89,14 @@ async function main() {
   check('a written card is not greyed as if done', /\$\{taken \? \(toSend \? '' : 'opacity-60'\) : 'cursor-pointer'\}/.test(O))
   check('a written brand’s tick box says it waits in Ready to send, not in Sent', /already written and waiting in Ready to send/.test(O) && !/waiting in Sent/.test(O))
 
+  // ── The Top 100 board has them too (Seb, 2026-12-08) ───────────────────────
+  const TB = read('components/labs/TrybeTopBoard.tsx')
+  check('Worth contacting carries the shared row button instead of its own Write a message', /\{actions && !blockedOf\(b\.id\) && <RowAction id=\{b\.id\} name=\{name\(b\.id\)\} actions=\{actions\} \/>\}/.test(TB) && !/Write a message/.test(TB))
+  check('every leaderboard row carries it under where you stand', /<span className="font-semibold" style=\{\{ color: youColor\(b\.id\) \}\}>\{youWords\(b\.id\)\}<\/span>\s*\{actions && !blockedOf\(b\.id\) && <div className="mt-1"><RowAction id=\{b\.id\} name=\{name\(b\.id\)\} actions=\{actions\} showWhere=\{false\} \/><\/div>\}/.test(TB))
+  check('a message written from a row shows at once, before the board is read again', /const liveStatusOf = \(id: string\) => actions\?\.mineOf\(id\)\?\.status \?\? board\?\.status\[id\] \?\? null/.test(TB) && /const youWords = \(id: string\) => \{ const s = liveStatusOf\(id\)/.test(TB))
+  check('a brand asked on TRYBE itself counts as asked: no button, not worth contacting, and its words say so', /board\?\.status\[id\] \?\? \(blockedOf\(id\) \? 'already' : null\)/.test(TB) && /standingWord\(id\)\?\.label \?\? 'Not asked yet'/.test(TB))
+  check('the board gets where you stand on TRYBE', /<TrybeTopBoard [^\n]*standing=\{myStanding\}/.test(O))
+
   // ── What a brand does, on its row ──────────────────────────────────────────
   const what = drawn(h(BrandWhat, { categories: ['Beauty', 'Skincare', 'Beauty', 'Wellness', 'Hair'], about: '  Clean   serums for\nsensitive skin.  ' }))
   check('its categories, without repeats, up to three', /Beauty/.test(what) && /Skincare/.test(what) && /Wellness/.test(what) && !/Hair/.test(what) && (what.match(/>Beauty</g) || []).length === 1, what)
@@ -111,6 +119,6 @@ async function main() {
   check('no dashes in what the creator reads', ![BN].some((s) => /[–—]| - /.test(shown(s))) && ![fresh, drafted, what, nothing].some((s) => /[–—]/.test(s)))
 
   if (failures.length) { console.error(`trybe row actions: ${failures.length} failed\n - ${failures.join('\n - ')}`); process.exit(1) }
-  console.log('trybe row actions: Best new brands, Star brands and Find brands (table and cards) write and send from each row, Best new adds all at once, and each shows what the brand does')
+  console.log('trybe row actions: Best new brands, Star brands, Find brands (table and cards) and the Top 100 board write and send from each row, Best new adds all at once, and the lists show what each brand does')
 }
 main().catch((e) => { console.error(e); process.exit(1) })

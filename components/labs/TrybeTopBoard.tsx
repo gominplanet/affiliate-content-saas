@@ -17,10 +17,12 @@
 // board says how many saved days it stands on, and when the last one was.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, AlertTriangle, RotateCcw, ChevronLeft, ChevronRight, MessageCircle, Clapperboard, TrendingUp, TrendingDown, Sparkles } from 'lucide-react'
+import { Loader2, AlertTriangle, RotateCcw, ChevronLeft, ChevronRight, Clapperboard, TrendingUp, TrendingDown, Sparkles } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
+import { RowAction } from '@/components/labs/TrybeRowAction'
+import { standingOf, noNewRequest, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
 import { moversOf, raceOn, placesWords, moveWords, whyLine, worthContacting, risingOf, sparkOf, inTop, askedOf, type BoardBrand, type Board, type FitWord } from '@/lib/trybe-topboard'
 import { verdictOf, VERDICT_WORDS, type PickReason } from '@/lib/trybe-pick'
 import { readPay, payPasses } from '@/lib/trybe-outreach'
@@ -61,8 +63,10 @@ async function post(body: Record<string, unknown>, ms = 60_000) {
   return d
 }
 
-export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScripts }: {
+export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScripts, standing }: {
   scoutOpens: boolean; actions?: PeekActions; cats: string[]; kws: string[]; onScripts?: (id: string, name: string) => void
+  /** Where the creator already stands with each brand on their own TRYBE (lib/trybe-standing). */
+  standing?: StandingSources
 }) {
   const [board, setBoard] = useState<BoardRead | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +81,6 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   const [pay, setPay] = useState<PayPick>('any')
   const [openOnly, setOpenOnly] = useState(false)
   const [limit, setLimit] = useState(SHOWN)
-  const [doing, setDoing] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -87,7 +90,13 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   useEffect(() => { void load() }, [load])
 
   const saved = board?.days.length ?? 0
-  const statusOf = useCallback((id: string) => board?.status[id] ?? null, [board])
+  // ASKED ON TRYBE ITSELF COUNTS AS ASKED (Seb, 2026-12-08, with the row
+  // buttons): a brand you work with, that invited you or that you asked on
+  // TRYBE is never offered a request, and is not "worth contacting".
+  const blockedOf = useCallback((id: string) => !!standing && noNewRequest(standingOf({ brand_id: id, name: board?.info[id]?.name || '' }, standing)), [standing, board])
+  const statusOf = useCallback((id: string) => board?.status[id] ?? (blockedOf(id) ? 'already' : null), [board, blockedOf])
+  // Where it stands now: a message written from a row shows at once, before the board is read again.
+  const liveStatusOf = (id: string) => actions?.mineOf(id)?.status ?? board?.status[id] ?? null
   const fitOf = useCallback((id: string): FitWord | null => fits[id]?.word ?? null, [fits])
   const movers = useMemo(() => (board ? moversOf(board) : null), [board])
   const rows = useMemo(() => (board ? board.brands.filter((b) => b.daysIn > 0)
@@ -133,12 +142,6 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
     })()
   }, [need, cats, kws, retry])
 
-  const write = async (b: BoardBrand) => {
-    if (!actions) return
-    setDoing(b.id)
-    try { await actions.message(b.id); await load() } finally { setDoing(null) }
-  }
-
   if (error) {
     return (
       <div className={`${card} p-5`} style={cardStyle}>
@@ -171,8 +174,10 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
       </span>
     )
   }
-  const youWords = (id: string) => { const s = statusOf(id); return s && STATUS_WORDS[s] ? STATUS_WORDS[s] : 'Not asked yet' }
-  const youColor = (id: string) => { const s = statusOf(id); return askedOf(s) ? ACCENT : s === 'failed' ? RED : 'var(--text-2)' }
+  // What it says is where the brand stands on TRYBE too: Already requested, Invited you, Already working with.
+  const standingWord = (id: string) => { if (!standing) return null; const st = standingOf({ brand_id: id, name: name(id) }, standing); const lead = st.find((x) => x !== 'messaged'); return lead ? STANDING_WORDS[lead] : null }
+  const youWords = (id: string) => { const s = liveStatusOf(id); return s && STATUS_WORDS[s] ? STATUS_WORDS[s] : standingWord(id)?.label ?? 'Not asked yet' }
+  const youColor = (id: string) => { const s = liveStatusOf(id); const w = !s ? standingWord(id) : null; return w ? w.color : askedOf(s) ? ACCENT : s === 'failed' ? RED : 'var(--text-2)' }
 
   // A's tiles.
   const risingFit = board.brands.filter((b) => risingOf(b) && !askedOf(statusOf(b.id)) && (fitOf(b.id) === 'strong' || fitOf(b.id) === 'look'))
@@ -233,12 +238,9 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
               </div>
               <p className="text-[13px] leading-snug" style={{ color: 'var(--text-2)' }}>{whyLine(b, saved, fits[b.id]?.reasons)}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                {actions && (
-                  <button onClick={() => void write(b)} disabled={actions.busy || doing === b.id} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: ACCENT }}
-                    title="Write this brand a message from your core message, into Ready to send">
-                    {doing === b.id ? <Loader2 size={12} className="animate-spin" /> : <MessageCircle size={12} />} Write a message
-                  </button>
-                )}
+                {/* The same next step as every brand list (Seb, 2026-12-08: "add the row
+                    buttons to the top 100 board too"): written, it stays here with Send now. */}
+                {actions && !blockedOf(b.id) && <RowAction id={b.id} name={name(b.id)} actions={actions} />}
                 {onScripts && (
                   <button onClick={() => onScripts(b.id, name(b.id))} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: ACCENT }}>
                     <Clapperboard size={12} /> Write scripts
@@ -369,7 +371,10 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
                     <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{inTop(b.today) ? `#${b.today}` : <span style={soft}>Not in it</span>}</td>
                     <td className="px-3 py-2.5 min-w-[9rem] max-w-[13rem]" style={{ color: 'var(--text-2)' }}><span className="line-clamp-2">{inf?.pay_text || <span style={soft}>TRYBE does not say</span>}</span></td>
                     <td className="px-3 py-2.5">{fitPill(b.id)}</td>
-                    <td className="px-3 py-2.5 min-w-[8rem] font-semibold" style={{ color: youColor(b.id) }}>{youWords(b.id)}</td>
+                    <td className="px-3 py-2.5 min-w-[8rem]">
+                      <span className="font-semibold" style={{ color: youColor(b.id) }}>{youWords(b.id)}</span>
+                      {actions && !blockedOf(b.id) && <div className="mt-1"><RowAction id={b.id} name={name(b.id)} actions={actions} showWhere={false} /></div>}
+                    </td>
                   </tr>
                 )
               })}
