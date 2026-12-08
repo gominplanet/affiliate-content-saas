@@ -15,7 +15,7 @@
 // Pure and free of server code, so the card uses it too (tested in
 // scripts/test-intent-review.ts).
 
-import { withEdits, atIntensity, levelsOf, soundOffRead, INTENT_TITLE_STYLES, INTENSITIES, type IntentPlan, type IntentWord, type IntentEdit, type Intensity, type MomentDevice, type BeatType } from './intent-director'
+import { withEdits, atIntensity, levelsOf, soundOffRead, INTENT_TITLE_STYLES, CTA_STYLES, REACT_KINDS, INTENSITIES, type IntentPlan, type IntentWord, type IntentEdit, type Intensity, type MomentDevice, type BeatType } from './intent-director'
 
 /** The video's words, kept small on the video (text, start, end), so its card can show the read and the beat map without the clips. */
 export type PackedWords = Array<[string, number, number]>
@@ -27,6 +27,7 @@ export const DEVICE_WORDS: Record<MomentDevice, string> = {
   title: 'Title', label_pair: 'Before and after label', strike: 'Strike', tag: 'List tag', progress: 'Progress mark', counter: 'Counter',
   bubble: 'Question card', stamp: 'Stamp', punch: 'Punch zoom', grade_split: 'Black and white',
   check: 'Checklist item', lower: 'Lower third', pass: 'Boarding pass', gift: 'Gift tag', confetti: 'Confetti',
+  arrow: 'Arrow at the product', cta: 'Call to action', react: 'Reaction sticker',
 }
 /** Each beat's colour on the beat map (the shape of what is said). */
 export const BEAT_COLOURS: Partial<Record<BeatType, string>> = {
@@ -76,7 +77,8 @@ export function reviewRows(plan: IntentPlan, words: IntentWord[], level: Intensi
       text: e?.text ?? m.text, sub: (e?.sub ?? m.sub) || null, pairWith: other >= 0 ? other : null,
       removed: !!e?.remove || (!!m.pair && gonePairs.has(m.pair)), edited: !!e && (e.text != null || e.sub != null || !!e.device || !!e.style),
       swap: !m.pair && (m.device === 'title' || m.device === 'stamp') ? ['title', 'stamp'] as Array<'title' | 'stamp'> : [],
-      styles: device === 'title' && !m.pair ? [...INTENT_TITLE_STYLES] : [],
+      // A title's style, a call to action's look (flashing words or a cue), a reaction's kind.
+      styles: device === 'title' && !m.pair ? [...INTENT_TITLE_STYLES] : device === 'cta' ? [...CTA_STYLES] : device === 'react' ? [...REACT_KINDS] : [],
     }
   }).sort((a, b) => a.at - b.at || a.i - b.i)
 }

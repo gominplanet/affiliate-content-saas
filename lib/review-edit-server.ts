@@ -1161,14 +1161,15 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const cs = cleanSettings(c.settings)
       return comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state === 'ready' && cs.kind === 'trybe' && !!cs.kit && cs.kit.mode !== 'classic'
     })
-    // THE FACE MAP (step 3, lib/face-map): each talking clip of these videos looked at once, beside the director's
-    // calls, and kept on the clip; a look that failed is tried again on a later make, after ten minutes.
+    // THE FACE MAP (step 3, lib/face-map): each clip of these videos looked at once, beside the director's
+    // calls, and kept on the clip; a look that failed is tried again on a later make, after ten minutes. B-roll
+    // under a voice too, since the overlays (2026-12-08): where the product is, so an arrow can point at it.
     const looks = new Map<string, PartRow>()
     for (const c of todo) for (const id of c.studio_parts || []) {
       const p = parts.get(id)
       const url = p?.outputs?.vertical?.url
       const f = p?.info?.faces
-      if (!p || !url || p.info?.voiceover === true || looks.has(id)) continue
+      if (!p || !url || looks.has(id)) continue
       if (f && f.url === url && (!f.missed || Date.now() - Date.parse(f.at) < 10 * 60_000)) continue
       looks.set(id, p)
     }
@@ -1205,7 +1206,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const mine = (c.studio_parts || []).map((id) => parts.get(id)) as PartRow[]
       const { each, all } = timeline(mine)
       const talking = mine.filter((p) => p.info?.voiceover !== true)
-      const faces = videoFaces(mine.map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.voiceover === true ? null : p.info?.faces?.samples })))
+      const faces = videoFaces(mine.map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.faces?.samples })))
       const placedBy = facesSaid({ clips: talking.length, read: talking.filter((p) => p.info?.faces?.samples?.length).length, missed: talking.map((p) => p.info?.faces?.missed).filter((x): x is string => !!x) })
       const cs = cleanSettings(c.settings)
       const mix = mixFor(cs.kit!, kitKs.get(c.id) ?? 0)

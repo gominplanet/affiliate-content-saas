@@ -107,9 +107,41 @@ const REEL = [
   { from: 50.2, to: 54.2, name: 'Progress bar + label strip', progress: { marks: [{ text: 'Cleanse', at: 0 }, { text: 'Serum', at: 1.3 }, { text: 'Sleep', at: 2.6 }] }, label: { x: 0.615, y: 0.466, w: 0.295, h: 0.092, label: 'Wallet' } },
   ...Object.keys(GRADES).map((g, i) => ({ from: 54.2 + i * 1.1, to: 54.2 + (i + 1) * 1.1, name: `Grade · ${g}`, grade: g })),
 ]
-window.END = REEL[REEL.length - 1].to
+// THE OVERLAYS REEL (kit.html?reel=overlays; Seb, 2026-12-08: "overlays like pointing arrows, flashing text
+// for CTA"): each piece drawn through the kit's own frame(), so captions lift under a cue exactly as on a video.
+// The bottle is the product held up: the arrow points at its edge, as the director aims it from the face map.
+const cap = (s, from = 0.15, gap = 0.3) => say(s, from, gap).map((w) => ({ text: w.text, start: w.at, end: w.at + 0.28 }))
+const OVERLAYS = [
+  // Both aimed by the director itself (lib/intent-director arrowAim) at the bottle's box, the second with a face over the top left.
+  { len: 3.2, name: 'Arrow at the product', plan: { titles: [{ style: 'arrow', text: 'This one', from: 0.3, to: 3.1, x: 0.281, y: 0.18, tx: 0.367, ty: 0.328, size: 0.056 }], captions: { style: 'pop', words: cap('Look at this one right here.', 0.2) } } },
+  { len: 3.2, name: 'Arrow at the product · other side', plan: { titles: [{ style: 'arrow', text: 'See this', from: 0.3, to: 3.1, x: 0.813, y: 0.22, tx: 0.633, ty: 0.328, size: 0.045, color: '#3bc9ff' }], captions: { style: 'pop', words: cap('See how small it is?', 0.2) } } },
+  { len: 3.4, name: 'CTA mid-video · flashing', plan: { cues: [{ variant: 'flash', text: 'Tap the cart', from: 0.3, to: 3.3 }], captions: { style: 'pop', words: cap('Tap the orange cart to grab yours.', 0.2) } } },
+  { len: 3.4, name: 'CTA mid-video · flashing, brand colour', plan: { cues: [{ variant: 'flash', text: 'Grab yours', from: 0.3, to: 3.3, color: '#2fbf62' }], captions: { style: 'karaoke', words: cap('Grab yours before they sell out.', 0.2) } } },
+  { len: 3.2, name: 'CTA mid-video · chevrons', plan: { cues: [{ variant: 'chevrons', text: 'Shop below', from: 0.3, to: 3.1 }], captions: { style: 'pop', words: cap('The link is right below.', 0.2) } } },
+  ...['fire', 'heart', 'wow', 'omg'].map((k) => ({ len: 1.9, name: `Reaction · ${k}`, plan: { titles: [{ style: 'react', text: k, from: 0.2, to: 1.85, x: 0.78, y: 0.27 }], captions: { style: 'pop', words: cap(k === 'heart' ? 'I love this.' : k === 'fire' ? 'This is so good.' : 'Wait for it.', 0.2) } } })),
+  { len: 8, name: 'All together · Bold', plan: {
+    titles: [
+      { style: 'slam', text: 'STOP\nSCROLLING', from: 0.1, to: 1.6, y: 0.2 },
+      { style: 'arrow', text: 'This one', from: 1.7, to: 3.7, x: 0.281, y: 0.18, tx: 0.367, ty: 0.328, size: 0.056 },
+      { style: 'react', text: 'fire', from: 3.9, to: 5.2, x: 0.78, y: 0.25 },
+    ],
+    cues: [{ variant: 'flash', text: 'Tap the cart', from: 5.4, to: 7.9 }],
+    captions: { style: 'pop', words: cap('Stop scrolling. Look at this one. It works overnight and it is so good. Tap the cart to grab yours.', 0.15, 0.3) },
+  } },
+]
+const OVERLAY_REEL = (() => { let t = 0; return OVERLAYS.map((o) => { const s = { ...o, from: t, to: t + o.len }; t += o.len; return s }) })()
+const OVERLAYS_ON = new URLSearchParams(location.search).get('reel') === 'overlays'
+window.END = OVERLAYS_ON ? OVERLAY_REEL[OVERLAY_REEL.length - 1].to : REEL[REEL.length - 1].to
 
 window.render = (t) => {
+  if (OVERLAYS_ON) {
+    const seg = OVERLAY_REEL.find((s) => t >= s.from && t < s.to) || OVERLAY_REEL[OVERLAY_REEL.length - 1]
+    footage(t, 'natural')
+    document.getElementById('vig').style.background = 'transparent'
+    document.getElementById('name').textContent = seg.name
+    document.getElementById('over').innerHTML = MVPKit.frame(seg.plan, t - seg.from)
+    return
+  }
   const seg = REEL.find((s) => t >= s.from && t < s.to) || REEL[REEL.length - 1]
   footage(t, seg.grade || 'natural')
   document.getElementById('vig').style.background = seg.grade ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 100%)' : 'transparent'

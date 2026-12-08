@@ -34,7 +34,7 @@ export function faceTimes(seconds: number): number[] {
   return out
 }
 
-export const FACE_SYSTEM = 'You mark where things are in stills from one vertical video a creator filmed of themselves talking to the camera. For each still, give two boxes as shares of the frame (x and y of the top left corner, then width and height, each from 0 to 1): the face, from the hairline to the chin and ear to ear, and the product when it is held up toward the camera (null when it is not). If there is no face in a still, the face is null. Boxes only: never say who anyone is, and never describe a person. Hand the boxes over through the tool, one entry per still, in order.'
+export const FACE_SYSTEM = 'You mark where things are in stills from one vertical video a creator filmed for a product: of themselves talking to the camera, or shots of the product itself. For each still, give two boxes as shares of the frame (x and y of the top left corner, then width and height, each from 0 to 1): the face, from the hairline to the chin and ear to ear, and the product when it is held up toward the camera or is what the shot shows (null when it is not in the still, or only far in the background). If there is no face in a still, the face is null. Boxes only: never say who anyone is, and never describe a person. Hand the boxes over through the tool, one entry per still, in order.'
 
 const BOX = { type: ['array', 'null'], items: { type: 'number' }, minItems: 4, maxItems: 4 }
 export const FACE_TOOL = {

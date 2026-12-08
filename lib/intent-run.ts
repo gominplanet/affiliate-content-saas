@@ -16,12 +16,14 @@ import type { FaceSample } from '@/lib/face-map'
 import { packWords, type PackedWords } from '@/lib/intent-review'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { hashText } from '@/lib/studio-rules'
-import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type KitChecklist, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
+import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type KitChecklist, type KitCue, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
 
 export const INTENT_MODEL = 'claude-sonnet-5'
 /** Bumped when the prompt changes, so kept plans are made again. v2
- *  (2026-12-03, step 2): every device drawable, planned at full strength. */
-export const INTENT_VERSION = 'v2'
+ *  (2026-12-03, step 2): every device drawable, planned at full strength.
+ *  v3 (2026-12-08): the overlays, an arrow at the product, a call to action
+ *  mid-video and reaction stickers. */
+export const INTENT_VERSION = 'v3'
 
 /** What the member changed on the video's card (step 7): how much shows, and
  *  their own edits to the director's moments. Kept across makes; edits go
@@ -51,7 +53,7 @@ export interface IntentKept {
   /** The video's words, small, so its card shows the read and the beat map as the member changes things (lib/intent-review). */
   words?: PackedWords
   member?: IntentMember
-  kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; checklist?: KitChecklist | null; captionsY: number | null; moves?: KitMoves | null }
+  kit?: { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; checklist?: KitChecklist | null; cues?: KitCue[]; captionsY: number | null; moves?: KitMoves | null }
 }
 
 /** The key a video's intent is kept under: its words, rules and product (not
@@ -80,8 +82,8 @@ export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: numb
   if (!shown || !shown.moments.length) return { ...base, dropped, read: [], kit: undefined, missed: `nothing the director chose shows at ${INTENSITY_WORDS[o.intensity].name}` }
   const kit = intentToKit(shown, o.words, { seconds: o.seconds, ctaFrom: o.ctaFrom ?? ctaStart(o.words), style: o.style, slots: o.slots, focus: o.focus, faces: o.faces })
   const all = [...dropped, ...kit.notes]
-  if (!kit.titles.length && !kit.progress && !kit.checklist && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
-  return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, checklist: kit.checklist, captionsY: kit.captionsY, moves: kit.moves } }
+  if (!kit.titles.length && !kit.progress && !kit.checklist && !kit.cues.length && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
+  return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, checklist: kit.checklist, cues: kit.cues, captionsY: kit.captionsY, moves: kit.moves } }
 }
 
 /** The director, once per video's words: its plan checked, then shown at the
@@ -134,6 +136,9 @@ export function withIntent(plan: Record<string, unknown> | null, kept: IntentKep
   const next: Record<string, unknown> = { ...plan, titles }
   if (kept.kit.checklist && kept.kit.checklist.from < cueAt - 0.4) next.checklist = { ...kept.kit.checklist, to: Math.min(kept.kit.checklist.to, Math.round(cueAt * 100) / 100) }
   if (kept.kit.progress && kept.kit.progress.from < cueAt - 0.4) next.progress = { ...kept.kit.progress, to: Math.min(kept.kit.progress.to, Math.round(cueAt * 100) / 100), marks: kept.kit.progress.marks.filter((m) => m.at < cueAt) }
+  // Calls to action mid-video, each over before the end cue.
+  const cues = (kept.kit.cues ?? []).filter((c) => c.from < cueAt - 0.4).map((c) => (c.to > cueAt ? { ...c, to: Math.round(cueAt * 100) / 100 } : c))
+  if (cues.length) next.cues = cues
   if (kept.kit.captionsY != null && plan.captions && typeof plan.captions === 'object') next.captions = { ...(plan.captions as Record<string, unknown>), y: kept.kit.captionsY }
   return next
 }
@@ -169,6 +174,6 @@ export function movesSaid(asked: KitMoves | null | undefined, back: unknown): st
  *  colour comes back; at most 8, in order, inside the video. Pure. */
 export function stillsAt(kit: NonNullable<IntentKept['kit']>, seconds: number): number[] {
   const r = (x: number) => Math.round(x * 100) / 100
-  const ts = [...kit.titles.filter((t) => t.style !== 'confetti').map((t) => r(Math.min(t.to - 0.05, t.from + 0.7))), ...(kit.checklist ? [r(kit.checklist.items[kit.checklist.items.length - 1].at + 0.7)] : []), ...(kit.moves?.mono ? [r(kit.moves.mono.until + 0.3)] : [])]
+  const ts = [...kit.titles.filter((t) => t.style !== 'confetti').map((t) => r(Math.min(t.to - 0.05, t.from + 0.7))), ...(kit.cues ?? []).map((c) => r(Math.min(c.to - 0.05, c.from + 0.7))), ...(kit.checklist ? [r(kit.checklist.items[kit.checklist.items.length - 1].at + 0.7)] : []), ...(kit.moves?.mono ? [r(kit.moves.mono.until + 0.3)] : [])]
   return [...new Set(ts)].filter((t) => t >= 0 && t < seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
 }

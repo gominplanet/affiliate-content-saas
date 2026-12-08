@@ -74,7 +74,7 @@ check('said on the card: placed off the face, not at all and why, or partly', fa
 // ── WIRED ──
 const SRV = read('ingest-service/server.js'), RES = read('lib/review-edit-server.ts')
 check('the video server takes small stills of a video in one download', /app\.post\('\/frames'/.test(SRV) && /\.slice\(0, 30\)/.test(SRV) && /scale=\$\{width\}:-2/.test(SRV))
-check('each talking clip is looked at once, beside the director’s calls, kept on the clip, tried again after ten minutes when it failed', /const faceJobs = eachLimited\(/.test(RES) && /mapClipFaces\(\{ url: String\(p\.outputs!\.vertical\.url\)/.test(RES) && /p\.info\?\.voiceover === true \|\| looks\.has\(id\)/.test(RES) && /10 \* 60_000/.test(RES) && /await faceJobs/.test(RES))
+check('each clip is looked at once (B-roll under a voice too, for the arrow at the product), beside the director’s calls, kept on the clip, tried again after ten minutes when it failed', /const faceJobs = eachLimited\(/.test(RES) && /mapClipFaces\(\{ url: String\(p\.outputs!\.vertical\.url\)/.test(RES) && /if \(!p \|\| !url \|\| looks\.has\(id\)\) continue/.test(RES) && /10 \* 60_000/.test(RES) && /await faceJobs/.test(RES) && /or is what the shot shows/.test(FACE_SYSTEM))
 check('each video placed with its clips’ maps: titles off the face, punches toward it, how it went said', /faces, focus: faceFocus\(faces\)/.test(RES) && /placedBy/.test(RES))
 
 ;(async () => {

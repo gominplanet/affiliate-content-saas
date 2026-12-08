@@ -22,7 +22,7 @@
 // public/look-kit/kit.js) come after. Pure, so it is tested
 // (scripts/test-intent-director.ts).
 
-import { boxDuring, clearOf, type FaceSample } from './face-map'
+import { boxDuring, clearOf, type Box, type FaceSample } from './face-map'
 
 export interface IntentWord { text: string; start: number; end: number }
 
@@ -41,11 +41,23 @@ export type Structure = typeof STRUCTURES[number]
  *  video server draws the grade split and the punches under them
  *  (ingest-service/edit-filters.js lookPassGraph). The director is only ever
  *  offered what can be drawn. */
-export const MOMENT_DEVICES = ['title', 'label_pair', 'strike', 'tag', 'progress', 'counter', 'bubble', 'stamp', 'punch', 'grade_split', 'check', 'lower', 'pass', 'gift', 'confetti'] as const
+export const MOMENT_DEVICES = ['title', 'label_pair', 'strike', 'tag', 'progress', 'counter', 'bubble', 'stamp', 'punch', 'grade_split', 'check', 'lower', 'pass', 'gift', 'confetti', 'arrow', 'cta', 'react'] as const
 export type MomentDevice = typeof MOMENT_DEVICES[number]
 export const DRAWN_TODAY: MomentDevice[] = [...MOMENT_DEVICES]
 /** Moments that move the picture rather than put words on it. */
 const PICTURE_DEVICES: MomentDevice[] = ['punch', 'grade_split', 'confetti']
+/** THE OVERLAYS (Seb, 2026-12-08: "overlays like pointing arrows, flashing text for CTA"; his picks: an arrow at
+ *  the product, flashing CTA text, a CTA mid-video, reaction stickers). They point, sell and react; they are
+ *  never the hook title, never counted as a story moment, and they give way to the titles. */
+export const OVERLAY_DEVICES: MomentDevice[] = ['arrow', 'cta', 'react']
+/** How a call to action mid-video looks: flashing words, or one of the end cue's looks (public/look-kit/kit.js CUE). */
+export const CTA_STYLES = ['flash', 'pill', 'chevrons', 'ring', 'arrow'] as const
+/** The reaction stickers the kit draws (kit.js REACT_KINDS). */
+export const REACT_KINDS = ['fire', 'heart', 'wow', 'omg'] as const
+/** Words a call to action mid-video never shows, whatever the brand's rules (as the end cue's kit.js cueRefused). */
+const CTA_REFUSED = /\b(free|sale|off|deal|discount)\b|%|\$/i
+/** A moment that is a title (with words, for the story), not a picture move and not an overlay. */
+const isTitle = (m: IntentMoment) => !PICTURE_DEVICES.includes(m.device) && !OVERLAY_DEVICES.includes(m.device)
 
 /** How much of the director's plan shows (spec section 13: "Clean (structure
  *  plus the hook only), Story (plus pairs and numbers), Bold (plus stickers,
@@ -194,7 +206,7 @@ const momentAt = (m: IntentMoment, words: IntentWord[]) => (m.word_i === 0 ? Mat
  *  its word). Unchanged when the hook is on time or no title is in the first
  *  sentence. Pure. */
 export function pullHook(plan: IntentPlan, words: IntentWord[]): { plan: IntentPlan; moved: string | null } {
-  const titled = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device))
+  const titled = plan.moments.filter(isTitle)
   if (!words.length || !titled.length || titled.some((m) => momentAt(m, words) <= hookLimit(words))) return { plan, moved: null }
   const firstEnd = words.findIndex((w) => /[.?!]$/.test(w.text.trim()))
   const end = firstEnd < 0 ? words.length - 1 : firstEnd
@@ -246,6 +258,9 @@ const DEVICE_SAYS: Record<MomentDevice, string> = {
   pass: 'a boarding pass for a place the speaker names (BRITISH COLUMBIA), its fields in sub ("FROM:HOME \u00b7 TO:THE SLOPES")',
   gift: 'a gift tag for who it is for (HIS GIFT, sub "(HALF IS MINE)"); only drawn where it clears the face',
   confetti: 'a small burst of confetti on a real payoff (the twirl, "Now go"); text is that word; once per video at most, never on the hook',
+  arrow: 'an arrow pointing at the product held up to the camera, on the word where the speaker points to it ("look at this", "see this", "right here", "this one"); text is its label, one to three words ("THIS ONE", "LOOK"); MVP aims it at the product and leaves it out when the product is not held up then; two per video at most',
+  cta: 'a call to action in the middle of the video, on the word where the speaker tells viewers to act ("tap the cart", "link below", "grab yours"); text is what to do, two to four words taken from what is said ("TAP THE CART"); style "flash" for flashing words, else pill, chevrons, ring or arrow; never a price, a discount, "sale", "deal" or "free"; two per video at most, 6 seconds apart, never in the first 2 seconds and never in the closing call to action (the end cue covers that)',
+  react: 'a small reaction sticker on a punchline, a surprise or a payoff; text is one of fire, heart, wow, omg; three per video at most, 4 seconds apart, never on the hook',
 }
 
 /** The director's system prompt, offered only the devices that can be drawn. */
@@ -322,7 +337,12 @@ export function readIntent(raw: unknown): IntentPlan | null {
     beat: str(m.beat, 20), device: oneOf(m.device, MOMENT_DEVICES, 'title'), style: str(m.style, 20) || undefined,
     text: str(m.text, 60), sub: str(m.sub, 60) || undefined, word_i: Math.round(num(m.word_i, -1)), dur: Math.max(0.6, Math.min(8, num(m.dur, 2))),
     pair: str(m.pair, 20) || undefined, pairRole: m.pairRole === 'first' || m.pairRole === 'second' ? (m.pairRole as 'first' | 'second') : undefined,
-  })).filter((m) => m.text || PICTURE_DEVICES.includes(m.device))
+  })).map((m) => {
+    if (m.device !== 'react') return m
+    // A reaction's kind, from its text or its style: both hold it after this.
+    const kind = [m.text, m.style].map((x) => String(x || '').toLowerCase()).find((x) => (REACT_KINDS as readonly string[]).includes(x))
+    return kind ? { ...m, text: kind, style: kind } : m
+  }).filter((m) => m.text || PICTURE_DEVICES.includes(m.device))
   if (!beats.length && !moments.length) return null
   return {
     beats, moments,
@@ -456,6 +476,38 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
     if (plan.moments.findIndex((x) => x.device === d) !== mi) out.push({ level: 'stop', text: `A second ${d === 'confetti' ? 'confetti burst' : 'lower third'}: once per video.`, m: mi })
     else if (d === 'confetti' && (words[m.word_i]?.start ?? 0) < 2) out.push({ level: 'stop', text: 'Confetti on the hook: it is for a payoff the video has earned.', m: mi })
   })
+  // THE OVERLAYS: an arrow's label is a word or three; a call to action mid-video never shows a price, a discount
+  // or "free", lands after the hook and before the closing call to action, twice at most, 6 s apart; a reaction
+  // is one the kit draws, never on the hook, three at most, 4 s apart.
+  const closing = ctaStart(words)
+  const spaced = (d: MomentDevice, most: number, gap: number, what: string) => {
+    let last = -Infinity, n = 0
+    plan.moments.forEach((m, mi) => {
+      if (m.device !== d) return
+      const t = words[m.word_i]?.start
+      if (t == null) return
+      if (++n > most) out.push({ level: 'stop', text: `A ${what} more than ${most === 2 ? 'twice' : `${most} times`} in one video: it stops meaning anything.`, m: mi })
+      else if (t - last < gap) out.push({ level: 'stop', text: `A ${what} at ${t.toFixed(1)} s comes ${(t - last).toFixed(1)} s after the last: at least ${gap} seconds apart.`, m: mi })
+      else last = t
+    })
+  }
+  spaced('arrow', 2, 3, 'arrow')
+  spaced('cta', 2, 6, 'call to action mid-video')
+  spaced('react', 3, 4, 'reaction sticker')
+  plan.moments.forEach((m, mi) => {
+    const t = words[m.word_i]?.start
+    if (t == null) return
+    if (m.device === 'arrow' && m.text.split(' ').filter(Boolean).length > 3) out.push({ level: 'stop', text: `The arrow's label "${m.text}" is long: an arrow says a word or three ("THIS ONE").`, m: mi })
+    if (m.device === 'cta') {
+      if (CTA_REFUSED.test(`${m.text} ${m.sub ?? ''}`)) out.push({ level: 'stop', text: `The call to action "${m.text}" shows a price, a discount, a sale or "free": it says what to do, nothing more.`, m: mi })
+      else if (t < 2) out.push({ level: 'stop', text: `The call to action "${m.text}" would be up at ${t.toFixed(1)} s, on the hook: viewers act once they want it.`, m: mi })
+      else if (closing != null && t >= closing - 1) out.push({ level: 'stop', text: `The call to action "${m.text}" lands in the closing call to action, which the end cue already shows.`, m: mi })
+    }
+    if (m.device === 'react') {
+      if (!(REACT_KINDS as readonly string[]).includes(m.text)) out.push({ level: 'stop', text: `"${m.text}" is not a reaction sticker MVP draws (${REACT_KINDS.join(', ')}).`, m: mi })
+      else if (t < 2) out.push({ level: 'stop', text: 'A reaction sticker on the hook: it is for a punchline the video has earned.', m: mi })
+    }
+  })
   // A grade split turns on a word at least a second in, and its colour comes back before the call to action.
   if (splitAt >= 0) {
     const w = words[plan.moments[splitAt].word_i]
@@ -477,7 +529,8 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
     // A strike's first half is the old belief, said: it is shown crossed out. The hook title may be a cut of the spoken hook (section 4.12).
     // A counter echoes one punchy figure on purpose (4.4: Vera V02's 99.9%).
     // A boarding pass, a lower third and a checklist item name the thing as it is named (K49's BRITISH COLUMBIA pass, K54's list).
-    if (!w || PICTURE_DEVICES.includes(m.device) || ['strike', 'counter', 'pass', 'lower', 'check'].includes(m.device) || w.start <= 0.6) continue
+    // A call to action says what the voice asks for, on purpose; an arrow's label and a reaction are not titles.
+    if (!w || !isTitle(m) || ['strike', 'counter', 'pass', 'lower', 'check'].includes(m.device) || w.start <= 0.6) continue
     const said = ` ${saidAround(words, w.start)} `
     const t = bare(m.text)
     if (t.split(' ').length >= 2 && said.includes(` ${t} `)) out.push({ level: 'warn', text: `"${m.text}" repeats what is said at that moment, so it reads as a second caption. Show the shape, or a fact the voice does not say.` })
@@ -494,11 +547,11 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   // One structural device, not the last video's.
   if (plan.structure.device !== 'none' && ctx.recent?.[0] === plan.structure.device) out.push({ level: 'warn', text: `The last video also used ${plan.structure.device.replace('_', ' ')}: neighbours look like a template. Choose another.` })
   // Density: 3 to 5 moments per 30 seconds, the hook counted, a pair counted once (Movira v2: 12 in 85 s).
-  const counted = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device) && !(m.pair && m.pairRole === 'second')).length
+  const counted = plan.moments.filter((m) => isTitle(m) && !(m.pair && m.pairRole === 'second')).length
   const per30 = seconds > 0 ? (counted * 30) / seconds : 0
   if (seconds > 8 && per30 > 6) out.push({ level: 'warn', text: `${counted} moments in ${Math.round(seconds)} seconds is busy (3 to 5 per 30 seconds). Clean beats busy.` })
   // The hook title on screen by 0.5 s, or from the first word when speech starts later.
-  const titled = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device))
+  const titled = plan.moments.filter(isTitle)
   const firstAt = Math.min(...titled.map((m) => momentAt(m, words)))
   if (words.length && titled.length && firstAt > hookLimit(words)) { const fm = titled.find((m) => momentAt(m, words) === firstAt)!; out.push({ level: 'stop', text: `The hook title "${fm.text}" starts at ${firstAt.toFixed(1)} s, on "${words[fm.word_i]?.text ?? ''}": it must be on screen by 0.5 s (from 0.1 s), or from the first word when speech starts later. Most viewers are gone by second 3.` }) }
   if (words.length && !titled.length) out.push({ level: 'warn', text: 'No titles at all: the video has captions only.' })
@@ -520,7 +573,7 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
 
 /** The titles in order: what a viewer with the sound off reads. Pure. */
 export function soundOffRead(plan: IntentPlan, words: IntentWord[]): string[] {
-  return plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device) && m.text)
+  return plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device) && m.device !== 'react' && m.text)
     .map((m) => ({ t: words[m.word_i]?.start ?? 0, s: `${m.text}${m.sub ? ` (${m.sub})` : ''}${m.device === 'strike' && m.pairRole === 'first' ? ' [crossed out]' : ''}` }))
     .sort((a, b) => a.t - b.t).map((x) => x.s)
 }
@@ -556,7 +609,7 @@ export function levelOf(m: IntentMoment, plan: IntentPlan, hook: IntentMoment | 
   const s = plan.structure.device
   const structural = (s === 'grade_split' && (m.device === 'label_pair' || m.device === 'grade_split')) || (s === 'strike_pairs' && m.device === 'strike') || (s === 'list_tags' && m.device === 'tag') || (s === 'progress_bar' && m.device === 'progress') || (s === 'checklist' && m.device === 'check')
   if (m === hook || structural) return 'clean'
-  if (m.device === 'punch' || m.device === 'stamp' || m.device === 'confetti' || m.style === 'sticker') return 'bold'
+  if (m.device === 'punch' || m.device === 'stamp' || m.device === 'confetti' || m.device === 'react' || m.style === 'sticker') return 'bold'
   return 'story'
 }
 const RANK: Record<Intensity, number> = { clean: 0, story: 1, bold: 2 }
@@ -570,7 +623,7 @@ export function atIntensity(plan: IntentPlan, words: IntentWord[], level: Intens
 }
 /** Each moment's level (a pair at its lower half's). Pure. */
 export function levelsOf(plan: IntentPlan, words: IntentWord[]): Map<IntentMoment, Intensity> {
-  const titled = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device))
+  const titled = plan.moments.filter(isTitle)
   const firstAt = Math.min(...titled.map((m) => momentAt(m, words)))
   const hook = titled.find((m) => momentAt(m, words) === firstAt && firstAt <= hookLimit(words)) ?? null
   const lv = new Map(plan.moments.map((m) => [m, levelOf(m, plan, hook)]))
@@ -600,14 +653,18 @@ export function withEdits(plan: IntentPlan, edits: IntentEdit[] | null | undefin
     const sub = e.sub != null ? str(e.sub, 60) || undefined : m.sub
     // A swap only between a plain title and a stamp, never inside a pair (a pair's halves share a device).
     const device = e.device && !m.pair && (m.device === 'title' || m.device === 'stamp') ? e.device : m.device
-    const style = e.style && (INTENT_TITLE_STYLES as readonly string[]).includes(e.style) && device === 'title' ? e.style : m.style
-    return text || PICTURE_DEVICES.includes(m.device) ? [{ ...m, text, sub, device, ...(style ? { style } : {}) }] : []
+    const style = e.style && ((device === 'title' && (INTENT_TITLE_STYLES as readonly string[]).includes(e.style)) || (device === 'cta' && (CTA_STYLES as readonly string[]).includes(e.style)) || (device === 'react' && (REACT_KINDS as readonly string[]).includes(e.style))) ? e.style : m.style
+    // A reaction's kind is its words: a new kind picked on the card is both.
+    const said = device === 'react' && style && style !== m.style ? style : text
+    return said || PICTURE_DEVICES.includes(m.device) ? [{ ...m, text: said, sub, device, ...(style ? { style } : {}) }] : []
   })
   return { ...plan, moments }
 }
 
 /** A title the look kit draws (public/look-kit/kit.js frame). */
-export interface KitTitle { style: string; text: string; from: number; to: number; x?: number; y?: number; size?: number; rotate?: number; sub?: string; turn?: number; label?: string }
+export interface KitTitle { style: string; text: string; from: number; to: number; x?: number; y?: number; size?: number; rotate?: number; sub?: string; turn?: number; label?: string; /** An arrow's point: where the product is. */ tx?: number; ty?: number }
+/** A call to action mid-video, drawn like the end cue (kit.js frame cues). */
+export interface KitCue { variant: string; text: string; from: number; to: number }
 
 /** What moves the picture itself, drawn by the video server under the titles
  *  (ingest-service/edit-filters.js cleanMoves): black and white from `from`
@@ -671,10 +728,58 @@ function extentOf0(t: KitTitle): { half: number; xs: [number, number] } {
   if (t.style === 'counter') { const z = t.size ?? 0.2; return { half: ((1.1 * z + (t.sub ? 0.3 * z : 0) + 0.22 * z) * WH) / 2, xs: span(Math.min(0.9, (len(t.text) * 0.62 + 0.7) * z)) } }
   if (t.style === 'bubble') { const lines = Math.ceil((len(t.text) * 0.058 * 0.55) / 0.71); return { half: ((0.075 + 0.052 + lines * 0.07) * WH) / 2, xs: span(0.8) } }
   if (t.style === 'ink') { const w = t.size ?? 0.62; return { half: (w * (t.sub ? 0.5 : 0.4) * WH) / 2 + 0.01, xs: span(w) } }
+  // An arrow by its label (its line runs to the product, which titles keep off anyway); a reaction by its square.
+  if (t.style === 'arrow') { const z = t.size ?? arrowLabelSize(t.text); return { half: arrowLabelHalf(z), xs: span(arrowLabelWidth(t.text, z)) } }
+  if (t.style === 'react') { const z = t.size ?? 0.2; return { half: (z * WH) / 2 + 0.012, xs: span(z + 0.02) } }
   const z = t.size ?? SIZE_GUESS
   const lines = t.text.split('\n').length
   return { half: (lines * z * 1.3 * WH) / 2 + 0.012, xs: span(Math.min(0.92, widthOf(t.text, z) + 0.04)) }
 }
+
+/** An arrow's label, as the kit draws it (kit.js TITLE.arrow): its text size as a share of the frame's width by
+ *  default, and its width and half height (shares of the frame) at a size. */
+const arrowLabelSize = (text: string) => Math.min(0.056, 0.42 / (Math.max(4, text.length) * 0.66))
+const arrowLabelWidth = (text: string, size = arrowLabelSize(text)) => Math.max(4, text.length) * 0.7 * size + 1.4 * size
+const arrowLabelHalf = (size: number) => (1.7 * size * 0.5625) / 2 + 0.004
+/** Where an arrow's label sits and where it points (shares of the frame): the label beside the product, clear of
+ *  the face and the product, smaller when room is short; the point on the product's edge nearest the label, a
+ *  little inside it, so the tip touches the product and never a corner of empty box. The arrow shows at least a
+ *  tenth of the frame's width outside its label, runs 0.75 of it at most, and never crosses the face. Null when
+ *  no spot is clear. Pure. */
+export function arrowAim(product: Box, text: string, face: Box | null): { x: number; y: number; tx: number; ty: number; size: number; xs: [number, number] } | null {
+  const [bx, by, bw, bh] = product
+  const cx = bx + bw / 2, cy = by + bh / 2
+  const HW = 1 / 0.5625
+  const r3 = (z: number) => Math.round(z * 1000) / 1000
+  const inside = (b: Box | null, x: number, y: number) => !!b && x > b[0] && x < b[0] + b[2] && y > b[1] && y < b[1] + b[3]
+  const away = cx < 0.5 ? 1 : 0
+  const s0 = arrowLabelSize(text)
+  let best: { x: number; y: number; tx: number; ty: number; size: number; xs: [number, number]; score: number } | null = null
+  for (const [k, size] of [s0, Math.min(s0, 0.045), Math.min(s0, 0.038)].entries()) {
+    if (k && size === s0) continue
+    const w = arrowLabelWidth(text, size), half = arrowLabelHalf(size)
+    const hits = (b: Box | null, x: number, y: number) => !!b && x - w / 2 < b[0] + b[2] + 0.02 && x + w / 2 > b[0] - 0.02 && y - half < b[1] + b[3] + 0.02 && y + half > b[1] - 0.02
+    for (const side of [0, 1]) for (const step of [0, 0.5, 1]) for (let y = 0.14; y <= 0.721; y += 0.04) {
+      // Along the frame's edge, or stepped toward the middle.
+      const edge = side ? 1 - w / 2 - 0.03 : w / 2 + 0.03
+      const x = edge + (0.5 - edge) * step * 0.4
+      if (hits(product, x, y) || hits(face, x, y)) continue
+      const px = Math.min(bx + bw, Math.max(bx, x)), py = Math.min(by + bh, Math.max(by, y))
+      const tx = px + (cx - px) * 0.15, ty = py + (cy - py) * 0.15
+      const dx = tx - x, dy = (ty - y) * HW, len = Math.hypot(dx, dy)
+      if (len > 0.75 || len === 0) continue
+      // How far the arrow shows outside its label.
+      const out = len - Math.min(dx ? w / 2 / Math.abs(dx / len) : Infinity, dy ? (half * HW) / Math.abs(dy / len) : Infinity) - 0.015
+      if (out < 0.1) continue
+      if ([0.25, 0.5, 0.75, 0.9].some((q) => inside(face, x + (tx - x) * q, y + (ty - y) * q))) continue
+      const score = Math.abs(out - 0.2) + (side === away ? 0 : 0.08) + k * 0.1 + step * 0.03
+      if (!best || score < best.score) best = { x: r3(x), y: r3(y), tx: r3(tx), ty: r3(ty), size: r3(size), xs: [r3(x - w / 2), r3(x + w / 2)], score }
+    }
+  }
+  return best ? { x: best.x, y: best.y, tx: best.tx, ty: best.ty, size: best.size, xs: best.xs } : null
+}
+/** A call to action mid-video stays up this long at least, and starts at most this long after its words. */
+const CUE_MIN = 1.4, CUE_LATE = 1.5
 
 /** How long before its word the colour starts to come back, and a punch starts to push, so each peaks on the word (204's colour at frame 386, its "Since" at 12.954 s). */
 const COLOUR_LEAD = 0.08, PUNCH_LEAD = 0.04
@@ -691,7 +796,7 @@ export const PUNCH_AMOUNT = 0.08
  *  the call to action; the captions moved down when a title sits low; black
  *  and white until the turning word, and punches on their words. Pure. */
 export interface KitChecklist { from: number; to: number; title?: string; items: Array<{ text: string; at: number }>; y: number }
-export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds: number; ctaFrom: number | null; style: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; checklist: KitChecklist | null; captionsY: number | null; moves: KitMoves | null; notes: string[] } {
+export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds: number; ctaFrom: number | null; style: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): { titles: KitTitle[]; progress: { from: number; to: number; marks: Array<{ text: string; at: number }> } | null; checklist: KitChecklist | null; cues: KitCue[]; captionsY: number | null; moves: KitMoves | null; notes: string[] } {
   const r = (x: number) => Math.round(x * 100) / 100
   const r3 = (x: number) => Math.round(x * 1000) / 1000
   const slots = { ...SLOTS, ...(o.slots ?? {}) }
@@ -709,7 +814,7 @@ export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds:
     const text = t.slot === 'tag' ? t.text : fitLines(t.text, z)
     return { ...t, text, x: keepIn(at.x, text, z), y: at.y }
   }
-  const titled = plan.moments.filter((m) => !PICTURE_DEVICES.includes(m.device))
+  const titled = plan.moments.filter(isTitle)
   const firstAt = Math.min(...titled.map((m) => momentAt(m, words)))
   const pairs = new Map<string, IntentMoment[]>()
   for (const m of plan.moments) if (m.pair) pairs.set(m.pair, [...(pairs.get(m.pair) ?? []), m])
@@ -797,7 +902,65 @@ export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds:
   }
   const marks = plan.moments.filter((m) => m.device === 'progress').map((m) => ({ text: m.text, at: r(momentAt(m, words)) })).filter((m) => Number.isFinite(m.at)).sort((a, b) => a.at - b.at)
   const progress = marks.length >= 2 ? { from: r(Math.max(0, marks[0].at - 0.2)), to: r(Math.min(stopBody, marks[marks.length - 1].at + 2.5)), marks } : null
-  const low = titles.some((t) => t.style !== 'confetti' && (t.y ?? 0) >= 0.55) || (!!checklist && checklist.y >= 0.5)
+  // THE OVERLAYS (Seb, 2026-12-08), placed after the titles and giving way to them: what would cover a title or
+  // the checklist on screen at the time is left out and said.
+  const busy = (from: number, to: number, y: number, half: number, xs: [number, number]): string | null => {
+    const hit = titles.find((t) => {
+      if (t.style === 'confetti' || t.from >= to || t.to <= from) return false
+      const e = extentOf(t)
+      return Math.abs((t.y ?? 0.5) + e.dy - y) < e.half + half + 0.01 && e.xs[0] < xs[1] && e.xs[1] > xs[0]
+    })
+    if (hit) return `"${hit.text.replace(/\n/g, ' ')}"`
+    if (checklist && checklist.from < to && checklist.to > from && xs[1] > 0.17 && xs[0] < 0.83 && Math.abs(checklist.y - y) < 0.25) return 'the checklist'
+    return null
+  }
+  // An arrow at the product, aimed from the face map's box of the product held up when its words are said.
+  for (const m of plan.moments.filter((x) => x.device === 'arrow')) {
+    const from = momentAt(m, words)
+    if (!Number.isFinite(from) || from >= stopBody - 0.6) continue
+    const to = Math.min(from + Math.min(3, Math.max(1.6, m.dur)), stopBody)
+    const label = m.text.replace(/\n/g, ' ')
+    if (!faces) { notes.push(`The arrow "${label}" was left out: MVP has not looked at where the product is in this video.`); continue }
+    const box = boxDuring(faces, from, from + 0.6, 'product')
+    if (!box) { notes.push(`The arrow "${label}" was left out: the product is not in the shot at ${from.toFixed(1)} s.`); continue }
+    const aim = arrowAim(box, label, boxDuring(faces, from, to, 'face'))
+    if (!aim) { notes.push(`The arrow "${label}" was left out: no spot for it clear of the face and the product.`); continue }
+    const clash = busy(from, to, aim.y, arrowLabelHalf(aim.size), aim.xs)
+    if (clash) { notes.push(`The arrow "${label}" was left out: ${clash} is on screen there then.`); continue }
+    titles.push({ style: 'arrow', text: label, from: r(from), to: r(to), x: aim.x, y: aim.y, tx: aim.tx, ty: aim.ty, size: aim.size })
+  }
+  // A reaction sticker high on the side away from the face.
+  for (const m of plan.moments.filter((x) => x.device === 'react')) {
+    const from = momentAt(m, words)
+    if (!Number.isFinite(from) || from >= stopBody - 0.6) continue
+    const to = Math.min(from + 1.6, stopBody)
+    const face = faces ? boxDuring(faces, from, to, 'face') : null
+    const x = face && face[0] + face[2] / 2 > 0.5 ? 0.2 : 0.8
+    const half = (0.2 * 0.5625) / 2 + 0.012, xs: [number, number] = [x - 0.11, x + 0.11]
+    const c = faces ? clearOf({ y: 0.28, half, xs, face, product: boxDuring(faces, from, to, 'product') }) : { y: 0.28, covers: null }
+    if (c.covers) { notes.push(`The ${m.text} sticker was left out: no spot clear of the ${c.covers === 'face' ? 'face' : 'product'} then.`); continue }
+    const clash = busy(from, to, c.y, half, xs)
+    if (clash) { notes.push(`The ${m.text} sticker was left out: ${clash} is on screen there then.`); continue }
+    titles.push({ style: 'react', text: m.text, from: r(from), to: r(to), x, y: c.y, rotate: x > 0.5 ? 8 : -8 })
+  }
+  titles.sort((a, b) => a.from - b.from)
+  // A call to action mid-video, low where the end cue sits (the captions lift above it while it is up): it waits
+  // for a low title to finish, and is left out when it would start long after its words or not stay up.
+  const cues: KitCue[] = []
+  for (const m of plan.moments.filter((x) => x.device === 'cta').sort((a, b) => momentAt(a, words) - momentAt(b, words))) {
+    const said = momentAt(m, words)
+    const text = m.text.replace(/\n/g, ' ').toUpperCase().slice(0, 28)
+    if (!Number.isFinite(said) || !text) continue
+    const lowOn = (a: number, b: number) => titles.filter((t) => t.style !== 'confetti' && (t.y ?? 0) >= 0.5 && t.from < b && t.to > a)
+    const from = Math.max(said, ...lowOn(said, said + 0.05).map((t) => t.to + 0.05))
+    const later = titles.filter((t) => t.style !== 'confetti' && (t.y ?? 0) >= 0.5 && t.from >= from).map((t) => t.from - 0.05)
+    const to = Math.min(from + Math.max(2.2, m.dur), stopBody - 0.1, ...later)
+    if (from - said > CUE_LATE) { notes.push(`The call to action "${text}" was left out: a title is up for ${(from - said).toFixed(1)} s after its words.`); continue }
+    if (to - from < CUE_MIN) { notes.push(`The call to action "${text}" was left out: it could not stay up long enough before the next title or the end.`); continue }
+    if (checklist && checklist.from < to && checklist.to > from) { notes.push(`The call to action "${text}" was left out: the checklist is up then.`); continue }
+    cues.push({ variant: (CTA_STYLES as readonly string[]).includes(m.style || '') ? (m.style as string) : 'flash', text, from: r(from), to: r(to) })
+  }
+  const low = titles.some((t) => !['confetti', 'react'].includes(t.style) && (t.y ?? 0) >= 0.55) || (!!checklist && checklist.y >= 0.5)
   // THE GRADE SPLIT: black and white from the before's first word (0 when it opens the video) until the turning word.
   let mono: KitMoves['mono'] = null
   const splitMoment = plan.moments.find((m) => m.device === 'grade_split')
@@ -815,5 +978,5 @@ export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds:
   }
   const punches = plan.moments.filter((m) => m.device === 'punch' && words[m.word_i]).map((m) => ({ at: r3(Math.max(0, words[m.word_i].start - PUNCH_LEAD)), amount: PUNCH_AMOUNT })).sort((a, b) => a.at - b.at)
   const moves: KitMoves | null = mono || punches.length ? { mono, punches } : null
-  return { titles, progress, checklist, captionsY: low ? CAPTIONS_UNDER_LOW : null, moves: moves && o.focus ? { ...moves, focus: o.focus } : moves, notes }
+  return { titles, progress, checklist, cues, captionsY: low ? CAPTIONS_UNDER_LOW : null, moves: moves && o.focus ? { ...moves, focus: o.focus } : moves, notes }
 }

@@ -227,6 +227,8 @@ function cleanKitPlan(raw, seconds) {
     ...(col(t.color) ? { color: col(t.color) } : {}), ...(col(t.accent) ? { accent: col(t.accent) } : {}), ...(str(t.label, 24) ? { label: str(t.label, 24) } : {}),
     // A second line (a strike's fix, a counter's unit, a stamp's date, a lower third's line), and when a two-part title turns.
     ...(str(t.sub, 48) ? { sub: str(t.sub, 48) } : {}), ...(t.turn != null ? { turn: num(t.turn, 0, 30, 0.23) } : {}),
+    // Where an arrow points (the product), as shares of the frame.
+    ...(t.tx != null ? { tx: num(t.tx, 0, 1, 0.5) } : {}), ...(t.ty != null ? { ty: num(t.ty, 0, 1, 0.5) } : {}),
   } : null)).filter((t) => t && t.to > t.from)
   if (titles.length) out.titles = titles
   const cta = p.cta && typeof p.cta === 'object' ? p.cta : null
@@ -234,6 +236,14 @@ function cleanKitPlan(raw, seconds) {
     const from = num(cta.from, 0, end, 0), to = num(cta.to, 0, end, end)
     if (to > from) out.cta = { variant: cta.variant, text: str(cta.text, 28), from, to, ...(col(cta.color) ? { color: col(cta.color) } : {}), ...(cta.y != null ? { y: num(cta.y, 0.5, 0.86, 0.79) } : {}) }
   }
+  // Calls to action mid-video (editing with intent's overlays, 2026-12-08): up to three, drawn like the end cue,
+  // their words refused exactly as the end cue's are.
+  const cues = (Array.isArray(p.cues) ? p.cues : []).slice(0, 3).map((q) => {
+    if (!q || !KIT.CUE_VARIANTS.includes(q.variant) || !str(q.text, 28) || KIT.cueRefused(q.text, q.flags)) return null
+    const from = num(q.from, 0, end, 0), to = num(q.to, 0, end, 0)
+    return to > from ? { variant: q.variant, text: str(q.text, 28), from, to, ...(col(q.color) ? { color: col(q.color) } : {}) } : null
+  }).filter(Boolean)
+  if (cues.length) out.cues = cues
   const d = p.disclaimer && typeof p.disclaimer === 'object' ? p.disclaimer : null
   if (d && str(d.text, 160)) out.disclaimer = { text: str(d.text, 160), from: num(d.from, 0, end, 0) }
   const masks = (Array.isArray(p.masks) ? p.masks : []).slice(0, 4).map((m) => (m && str(m.label, 24) ? { label: str(m.label, 24), x: num(m.x, 0, 1, 0), y: num(m.y, 0, 1, 0), w: num(m.w, 0.02, 1, 0.2), h: num(m.h, 0.01, 1, 0.05), from: num(m.from, 0, end, 0), to: num(m.to, 0, end, end), ...(m.rotate != null ? { rotate: num(m.rotate, -15, 15, -3) } : {}) } : null)).filter(Boolean)

@@ -270,6 +270,52 @@
       const sub = o.sub ? `<span style="width:${0.12 * h}px;height:${0.12 * h}px;border-radius:50%;background:#141414;display:inline-block"></span><span style="${txt}">${esc(o.sub)}</span>` : ''
       return `<div style="position:absolute;left:${-0.05 * W}px;width:${1.1 * W}px;top:${H * (o.y ?? 0.22)}px;height:${h}px;background:${hex(o.color, '#ffd400')};box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:${0.03 * W}px;transform:translateX(${(1 - p) * W - q * 1.1 * W}px) rotate(${o.rotate ?? -3}deg)"><span style="${txt}">${esc(String(o.text).replace(/\n/g, ' '))}</span>${sub}</div>`
     },
+    // ── OVERLAYS FOR THE VIDEO BUILDER (Seb, 2026-12-08: "overlays like pointing arrows, flashing text for CTA";
+    // his picks: an arrow at the product, flashing CTA text, a CTA mid-video, reaction stickers). The hand-drawn
+    // circle stays banned (2026-12-01): the arrow points, it never rings anything.
+    /** A thick arrow from its label (x, y) to the product (tx, ty), drawing in, then nudging toward it. */
+    arrow(o, f, dur) {
+      const lx = W * (o.x ?? 0.25), ly = H * (o.y ?? 0.62), tx = W * (o.tx ?? 0.5), ty = H * (o.ty ?? 0.45)
+      const dx = tx - lx, dy = ty - ly, len = Math.max(1, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len
+      // The label's size: as the director measured it (lib/intent-director arrowAim), else its own from its words.
+      const size = o.size ? W * o.size : Math.min(0.056 * W, (0.42 * W) / (Math.max(4, String(o.text).length) * 0.66))
+      const c = hex(o.color, '#ffd400'), ink = inkOn(c)
+      // From just past the label to just short of the product, bent a little to one side.
+      const sx = lx + ux * 0.09 * W, sy = ly + uy * 0.06 * W, ex = tx - ux * 0.015 * W, ey = ty - uy * 0.015 * W
+      const bend = (o.bend ?? (ux >= 0 ? -1 : 1)) * 0.16 * Math.hypot(ex - sx, ey - sy)
+      const cx = (sx + ex) / 2 - uy * bend, cy = (sy + ey) / 2 + ux * bend
+      const p = interp(f, [2, 11], [0, 1], E.out(E.cubic)), head = spring(f - 9, 11, 220, 0.6), pop = spring(f, 12, 170)
+      // The nudge toward the product, once the arrow is drawn: 1.4 times a second.
+      const nudge = f > 12 ? Math.max(0, Math.sin(((f - 12) / FPS) * 2 * Math.PI * 1.4)) * 0.018 * W : 0
+      const hx = ex - cx, hy = ey - cy, hl = Math.max(1, Math.hypot(hx, hy)), ang = (Math.atan2(hy / hl, hx / hl) * 180) / Math.PI
+      const sw = 0.026 * W, hs = 0.075 * W
+      const path = `M${sx} ${sy} Q${cx} ${cy} ${ex - (hx / hl) * hs * 0.6} ${ey - (hy / hl) * hs * 0.6}`
+      const tip = `<g transform="translate(${ex} ${ey}) rotate(${ang}) scale(${head})"><path d="M0 0 L${-hs} ${-0.62 * hs} L${-0.78 * hs} 0 L${-hs} ${0.62 * hs} Z" fill="${c}" stroke="#141414" stroke-width="${0.012 * W}" stroke-linejoin="round"/></g>`
+      const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="position:absolute;left:0;top:0;overflow:visible;transform:translate(${ux * nudge}px,${uy * nudge}px);filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))"><path d="${path}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}" fill="none" stroke="#141414" stroke-width="${sw + 0.016 * W}" stroke-linecap="round"/><path d="${path}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>${tip}</svg>`
+      const label = `<div style="font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;background:${c};color:${ink};padding:${0.26 * size}px ${0.6 * size}px;border-radius:${size}px;border:${0.08 * size}px solid #141414;box-shadow:0 10px 24px rgba(0,0,0,.4)">${esc(String(o.text).toUpperCase().replace(/\n/g, ' '))}</div>`
+      return `<div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;opacity:${fadeOut(f, dur, 6)}">${svg}${at(o.x ?? 0.25, o.y ?? 0.62, o.rotate ?? -4, 0.7 + 0.3 * pop, label, `opacity:${Math.min(1, 2 * pop)}`)}</div>`
+    },
+    /** A reaction sticker (fire, heart, wow, omg) that slaps on with a white die-cut edge and wobbles; text is its kind. */
+    react(o, f, dur) {
+      const kind = REACT_KINDS.includes(String(o.text).toLowerCase()) ? String(o.text).toLowerCase() : 'fire'
+      const s = W * (o.size ?? 0.2), p = spring(f, 9, 180, 0.7), e = fadeOut(f, dur, 6)
+      const rot = (o.rotate ?? 8) + Math.sin(f * 0.22) * 5 * Math.exp(-f / 40)
+      const lift = -Math.min(1, f / (2 * FPS)) * 0.012 * H
+      const spark = interp(f, [2, 6, 12], [0, 1, 0])
+      const rays = [0, 1, 2, 3].map((i) => { const a = (-150 + i * 40) * Math.PI / 180; return `<line x1="${50 + 58 * Math.cos(a)}" y1="${50 + 58 * Math.sin(a)}" x2="${50 + (66 + 10 * spark) * Math.cos(a)}" y2="${50 + (66 + 10 * spark) * Math.sin(a)}" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity="${spark}"/>` }).join('')
+      const svg = `<svg viewBox="0 0 100 100" width="${s}" height="${s}" style="overflow:visible;filter:drop-shadow(0 10px 16px rgba(0,0,0,.4))">${rays}${REACT_ART[kind]}</svg>`
+      return at(o.x ?? 0.8, o.y ?? 0.3, rot, p * (0.85 + 0.15 * e), svg, `margin-top:${lift}px;opacity:${Math.min(1, 2 * p) * e}`)
+    },
+  }
+  /** The reaction stickers, drawn as shapes (the video server has no emoji font): a white die-cut edge, a dark line, the fill. */
+  const REACT_KINDS = ['fire', 'heart', 'wow', 'omg']
+  const cut = (d, fill, extra = '') => `<path d="${d}" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/><path d="${d}" fill="${fill}" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>${extra}`
+  const BURST = Array.from({ length: 24 }, (_, i) => { const a = (i * 15 - 90) * Math.PI / 180, r = i % 2 ? 36 : 48; return `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}` }).join(' ') + ' Z'
+  const REACT_ART = {
+    fire: cut('M50 4 C58 24 82 34 82 60 C82 82 67 96 50 96 C33 96 18 82 18 62 C18 47 27 38 34 30 C36 43 42 50 48 52 C43 37 43 19 50 4 Z', '#ff4d1f', '<path d="M50 48 C57 59 67 66 65 79 C63 89 57 93 50 93 C42 93 35 87 35 78 C35 67 46 62 50 48 Z" fill="#ffd400"/>'),
+    heart: cut('M50 90 C20 68 6 51 6 32 C6 17 18 7 32 7 C40 7 46 11 50 18 C54 11 60 7 68 7 C82 7 94 17 94 32 C94 51 80 68 50 90 Z', '#ff2e63', '<ellipse cx="30" cy="27" rx="9" ry="6" fill="#fff" opacity=".7" transform="rotate(-35 30 27)"/>'),
+    wow: cut(BURST, '#ffd400', '<text x="50" y="52" text-anchor="middle" dominant-baseline="middle" style="font-family:Anton;font-size:27px" fill="#141414">WOW!</text>'),
+    omg: cut('M14 22 C14 14 20 8 28 8 L72 8 C80 8 86 14 86 22 L86 58 C86 66 80 72 72 72 L44 72 L24 92 L28 72 L28 72 C20 72 14 66 14 58 Z', '#7c4dff', '<text x="50" y="41" text-anchor="middle" dominant-baseline="middle" style="font-family:Anton;font-size:30px" fill="#fff">OMG</text>'),
   }
 
   // ── 4.6 captions ───────────────────────────────────────────────────────────
@@ -360,6 +406,13 @@
     const bob = Math.sin((f / FPS) * 2 * Math.PI * 1.4) * 0.008 * H
     const label = (bg, fg) => `<div style="font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;background:${bg};color:${fg};padding:${0.28 * size}px ${0.7 * size}px;border-radius:${size}px;box-shadow:0 12px 30px rgba(0,0,0,.4)">${esc(String(o.text).toUpperCase())}</div>`
     const v = o.variant || 'pill'
+    if (v === 'flash') {
+      // FLASHING (Seb, 2026-12-08): the colours swap FLASH_HZ times a second, under the 3 a second that is the
+      // safe limit for viewers sensitive to flashing light; a small box, never the whole frame, its edge always lit.
+      const on = Math.floor((f / FPS) * 2 * FLASH_HZ) % 2 === 0
+      const box = `<div style="font:900 ${1.12 * size}px Montserrat;letter-spacing:2px;white-space:nowrap;background:${on ? color : '#141414'};color:${on ? ink : color};padding:${0.3 * size}px ${0.75 * size}px;border-radius:${0.3 * size}px;border:${0.1 * size}px solid ${color};box-shadow:0 12px 30px rgba(0,0,0,.45)">${esc(String(o.text).toUpperCase())}</div>`
+      return `<div style="position:absolute;left:0;right:0;top:${H * (o.y ?? 0.79)}px;display:flex;justify-content:center;transform:translateY(-50%) scale(${pop});opacity:${op}">${box}</div>`
+    }
     if (v === 'pill') {
       const inner = `<div style="display:flex;align-items:center;gap:${0.4 * size}px;background:${color};border-radius:${1.2 * size}px;padding:${0.25 * size}px ${0.35 * size}px ${0.25 * size}px ${0.8 * size}px;box-shadow:0 12px 30px rgba(0,0,0,.4);font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;color:${ink}">${esc(String(o.text).toUpperCase())}
         <div style="width:${1.5 * size}px;height:${1.5 * size}px;border-radius:50%;background:${ink};display:grid;place-items:center;transform:translateY(${0.7 * bob}px)"><svg viewBox="0 0 100 100" style="width:${0.9 * size}px;height:${0.9 * size}px"><path d="M50 12 V80 M20 52 L50 84 L80 52" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>`
@@ -442,7 +495,9 @@
 
   const TITLE_STYLES = Object.keys(TITLE)
   const CAPTION_STYLES = ['pop', 'wordbox', 'karaoke', 'boxed', 'sentence']
-  const CUE_VARIANTS = ['pill', 'chevrons', 'ring', 'arrow']
+  const CUE_VARIANTS = ['pill', 'chevrons', 'ring', 'arrow', 'flash']
+  /** How many times a second the flashing cue swaps its colours: under 3, the safe limit for flashing. */
+  const FLASH_HZ = 2
   const STACKED = ['chevrons', 'ring', 'arrow']
 
   /** Two places at most, so a settled piece gives the same HTML each frame. */
@@ -454,6 +509,7 @@
    *    { captions?: { style, words: [{text, start, end}], color?, text?, y?, capY? },
    *      titles?: [{ style, text, from, to, x?, y?, rotate?, size?, color?, accent?, label?, sub?, turn? }],
    *      cta?: { variant, text, from, to, color?, y? },
+   *      cues?: [{ variant, text, from, to, color?, y? }]   (calls to action mid-video, drawn like the end cue),
    *      disclaimer?: { text, from, y? },
    *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],
    *      progress?: { from, to, marks: [{ text, at }], color? },
@@ -470,6 +526,8 @@
       html += TITLE[ti.style](ti, (t - ti.from) * FPS, (ti.to - ti.from) * FPS)
     }
     if (cta && cta.text && t >= cta.from && t < cta.to) html += CUE({ ...cta, y: cta.y ?? (stacked ? (p.disclaimer && p.disclaimer.text ? 0.815 : 0.835) : 0.79) }, (t - cta.from) * FPS, (cta.to - cta.from) * FPS)
+    const mid = (Array.isArray(p.cues) ? p.cues : []).find((q) => q && q.text && t >= q.from && t < q.to) || null
+    if (mid) html += CUE({ ...mid, y: mid.y ?? (STACKED.includes(mid.variant) ? 0.835 : 0.79) }, (t - mid.from) * FPS, (mid.to - mid.from) * FPS)
     for (const m of p.masks || []) if (m && t >= m.from && t < m.to) html += LABEL(m)
     if (p.progress && Array.isArray(p.progress.marks) && t >= p.progress.from && t < p.progress.to) html += PROGRESS({ ...p.progress, marks: p.progress.marks.map((m) => ({ ...m, at: m.at - p.progress.from })) }, (t - p.progress.from) * FPS, (p.progress.to - p.progress.from) * FPS)
     if (p.checklist && Array.isArray(p.checklist.items) && t >= p.checklist.from && t < p.checklist.to) html += CHECKLIST({ ...p.checklist, items: p.checklist.items.map((m) => ({ ...m, at: m.at - p.checklist.from })) }, (t - p.checklist.from) * FPS, (p.checklist.to - p.checklist.from) * FPS)
@@ -482,14 +540,16 @@
       if (g) {
         // While the end cue is up, a caption starting then sits higher (4.6.2): capY, 0.6 by default.
         const base = c.y ?? (SENTENCE.includes(c.style) ? 0.79 : 0.7)
-        const y = cta && g.from >= cta.from - 3 / FPS && t >= cta.from ? Math.min(base, c.capY ?? 0.6) : base
+        // A cue mid-video lifts the captions the same way while it is up.
+        const up = cta && t >= cta.from ? cta : mid
+        const y = up && g.from >= up.from - 3 / FPS && t >= up.from ? Math.min(base, c.capY ?? 0.6) : base
         html += CAPTION(c.style, g, t, { y, color: c.color, text: c.text })
       }
     }
     return round(html)
   }
 
-  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
+  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, REACT_KINDS, FLASH_HZ, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
   root.MVPKit = KIT
   if (typeof module === 'object' && module && module.exports) module.exports = KIT
 })(typeof window !== 'undefined' ? window : globalThis)

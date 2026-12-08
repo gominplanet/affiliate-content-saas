@@ -21,6 +21,8 @@ const ACCENT = 'var(--accent)'
 const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const LEVEL_WORDS: Record<Intensity, string> = { clean: 'Clean', story: 'Story', bold: 'Bold' }
+/** The looks a call to action mid-video can take, and the reaction stickers, in a member's words. */
+const STYLE_WORDS: Record<string, string> = { flash: 'Flashing words', pill: 'Pill with an arrow', chevrons: 'Pulsing chevrons', ring: 'Pulsing ring', arrow: 'Big arrow', fire: 'Fire', heart: 'Heart', wow: 'Wow', omg: 'OMG' }
 type Change = Omit<IntentEdit, 'i' | 'at'>
 
 export default function IntentReview({ editId, plan, packed, edits, intensity, busy, onDone }: {
@@ -104,7 +106,8 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
       <ul className="space-y-1.5">
         {rows.map((r) => {
           const c = changes.get(r.i) ?? {}
-          const hasWords = !['punch', 'grade_split', 'confetti'].includes(r.device)
+          // A reaction sticker has no words: its kind is picked from the list beside it.
+          const hasWords = !['punch', 'grade_split', 'confetti', 'react'].includes(r.device)
           return (
             <li key={r.i} className="rounded-lg px-2 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1" style={{ border: '1px solid var(--border)', opacity: r.removed ? 0.55 : r.shows ? 1 : 0.7 }}>
               <span className="tabular-nums w-11 shrink-0" style={soft}>{r.at.toFixed(1)}s</span>
@@ -113,7 +116,7 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
               {hasWords
                 ? <input aria-label={`${r.name} words`} value={r.text} disabled={r.removed} maxLength={60} onChange={(e) => change(r.i, { text: e.target.value })}
                     className="flex-1 min-w-[9rem] rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)', textDecoration: r.removed ? 'line-through' : undefined }} />
-                : <span className="flex-1" style={soft}>{r.device === 'grade_split' ? 'until the turning word' : `on "${r.text}"`}</span>}
+                : <span className="flex-1" style={soft}>{r.device === 'grade_split' ? 'until the turning word' : r.device === 'react' ? 'on its punchline' : `on "${r.text}"`}</span>}
               {hasWords && (r.sub != null || ['counter', 'tag', 'stamp'].includes(r.device) || (r.device === 'strike' && r.pairWith == null)) && (
                 <input aria-label={`${r.name} second line`} value={r.sub ?? ''} disabled={r.removed} maxLength={60} placeholder="Second line" onChange={(e) => change(r.i, { sub: e.target.value })}
                   className="w-36 rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }} />
@@ -125,8 +128,8 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
               )}
               {r.styles.length > 0 && !r.removed && (
                 <select aria-label="Style" value={c.style ?? r.style ?? ''} onChange={(e) => change(r.i, { style: e.target.value })} className="rounded-lg border bg-transparent px-1.5 py-1 text-[12px]" style={{ borderColor: 'var(--border)' }}>
-                  {!r.style && <option value="">The look&rsquo;s style</option>}
-                  {r.styles.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+                  {!r.style && <option value="">{r.device === 'cta' ? 'Flashing words' : 'The look\u2019s style'}</option>}
+                  {r.styles.map((s) => <option key={s} value={s}>{STYLE_WORDS[s] ?? s[0].toUpperCase() + s.slice(1)}</option>)}
                 </select>
               )}
               <button type="button" onClick={() => change(r.i, { remove: !r.removed })} className="font-semibold underline" style={{ color: r.removed ? ACCENT : 'var(--text-2)' }}>
