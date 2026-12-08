@@ -19,8 +19,8 @@ export const AFFILIATE_CAMPAIGN = {
   commissionPct: 10,
   audienceDiscount: '20% off their first 3 months',
   cookieDays: 60,
-  /** Minimum balance, in USD, before a payout is sent. */
-  payoutThreshold: 50,
+  /** Minimum balance, in USD, before a payout is sent. $20 in Rewardful (Seb, 2026-12-08: "The minimum payout is $20"). */
+  payoutThreshold: 20,
   payoutMethod: 'Stripe',
   /** Commission is held this long before it can be paid out. */
   clearanceDays: 60,

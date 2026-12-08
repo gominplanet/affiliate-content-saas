@@ -6,7 +6,7 @@
  * interactive bits (earnings estimator, FAQ accordion) live in the client
  * component. Route is allow-listed in middleware.ts so it renders logged-out.
  *
- * Terms (10% recurring · 60-day cookie · $50 min · monthly via Stripe ·
+ * Terms (10% recurring · 60-day cookie · $20 min · monthly via Stripe ·
  * audience 20% off first 3 months, code yUrNXwso) mirror the live Rewardful
  * campaign and are single-sourced in affiliates-client.tsx → CAMPAIGN.
  */

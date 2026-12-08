@@ -12,7 +12,7 @@
 // TERMS ARE THE PUBLIC PROMISE — they mirror the live Rewardful campaign and
 // were confirmed by the operator (2026-06-17), overriding the reference draft:
 //   Commission 10% recurring (for life, while subscribed) · 60-day cookie ·
-//   $50 min · monthly via Stripe after a 60-day clearance · audience gets
+//   $20 min · monthly via Stripe after a 60-day clearance · audience gets
 //   20% off their first 3 months (double-sided, promo code yUrNXwso).
 // Change a number here AND in Rewardful — they must match.
 'use client'
