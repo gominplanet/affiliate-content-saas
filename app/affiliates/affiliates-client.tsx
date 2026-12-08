@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { TIERS as PLAN_TIERS, SELLABLE_TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL } from '@/lib/guarantee'
 import { AFFILIATE_CAMPAIGN, AFFILIATE_RATE } from '@/lib/affiliate-campaign'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 
 // The terms themselves now live in lib/affiliate-campaign.ts, so the in-app
 // ReferralBanner quotes the same numbers instead of retyping them. Only the
@@ -194,6 +195,15 @@ function Why() {
         <div className="dual">
           <Check solid />
           <p><b>Your audience saves too.</b> When someone signs up through <b>your</b> referral link, they automatically get <b>{CAMPAIGN.audienceDiscount}</b>, and the sale is credited to you. Prefer a code for places a link won&apos;t fit? Mint your own in your dashboard once you&apos;re approved. Either way it&apos;s the same {CAMPAIGN.commissionPct}% to you.</p>
+        </div>
+        {/* PROMOTING TRYBE MVP PLUS (Seb, 2026-12-08). Rewardful credits a referral on any page of
+            mvpaffiliate.io that carries the affiliate's ?via= code, and trybemvp.com forwards to the TRYBE
+            page keeping it (lib/trybe-free trybeDomainTarget). Since 2026-12-08 the Plus checkout passes the
+            referral to Stripe and applies the audience discount, as Pro's does. The addresses are shown as
+            text to copy, never as links: "yourname" is a placeholder. */}
+        <div className="dual" id="trybe-plus">
+          <Check solid />
+          <p><b>Promoting {TRYBE_PLAN_NAME}?</b> Send people straight to the TRYBE page: put your code on trybemvp.com, like <code>trybemvp.com/?via=yourname</code>, or use <code>www.mvpaffiliate.io/trybe-free?via=yourname</code>. Your code is the part after <code>?via=</code> in your own referral link. {TRYBE_PLAN_NAME} is ${TRYBE_PLAN_PRICE.month} a month (with {TRYBE_TRIAL_DAYS} days free) or ${TRYBE_PLAN_PRICE.year} a year. Your audience gets the same <b>{CAMPAIGN.audienceDiscount}</b>, you earn the same {CAMPAIGN.commissionPct}% of every payment, and someone who starts on TRYBE MVP Free and upgrades within {CAMPAIGN.cookieDays} days still counts.</p>
         </div>
       </div>
     </section>

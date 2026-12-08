@@ -30,5 +30,10 @@ check('a coupon id from the browser is a plain id, nothing else', /\/\^\[A-Za-z0
 check('a coupon Stripe will not take never stops the sale: opened without it, and the team told', /session = await open\(approvedCoupon\)/.test(ROUTE) && /session = await open\(null\)/.test(ROUTE) && /checkout opened without the affiliate\u2019s discount|checkout opened without the affiliate's discount/.test(ROUTE))
 check('the affiliates page promises the discount to anyone who signs up through the link, so it is now true of Plus', /Anyone who signs up through your referral link automatically gets \$\{CAMPAIGN\.audienceDiscount\}/.test(read('app/affiliates/affiliates-client.tsx')))
 
+// THE AFFILIATES PAGE TELLS AFFILIATES HOW TO PROMOTE PLUS (Seb, 2026-12-08).
+const AFF = read('app/affiliates/affiliates-client.tsx'), MW = read('lib/trybe-free.ts')
+check('the affiliates page shows the TRYBE page link format, as text to copy, with Plus\u2019s prices from lib/trybe-plan', /id="trybe-plus"/.test(AFF) && /<code>trybemvp\.com\/\?via=yourname<\/code>/.test(AFF) && /<code>www\.mvpaffiliate\.io\/trybe-free\?via=yourname<\/code>/.test(AFF) && /TRYBE_PLAN_PRICE\.month/.test(AFF) && /TRYBE_PLAN_PRICE\.year/.test(AFF) && !/href="[^"]*via=yourname/.test(AFF))
+check('and trybemvp.com keeps the code when it forwards to the TRYBE page', /return `\$\{base\}\$\{TRYBE_SALES_PAGE\}\$\{q \? `\?\$\{q\}` : ''\}`/.test(MW))
+
 if (fails.length) { console.error('trybe-referral failed:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('✅ trybe-referral: a TRYBE MVP Plus checkout carries the affiliate’s Rewardful referral to Stripe and gives the referred buyer the affiliate’s approved discount, like Pro; a coupon Stripe refuses never stops the sale')
