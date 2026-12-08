@@ -147,7 +147,7 @@ check('what the server drew is said on the video, or that it did not', movesSaid
 // ── WIRED ──
 const RES = read('lib/review-edit-server.ts')
 check('each video is sent with its moves, at its level', /intensity: intensityOf\(c\.info\?\.intent, cs\.kit\?\.intensity\)/.test(RES) && /const moves = plan && intent\?\.kit\?\.moves \? intent\.kit\.moves : null/.test(RES) && /movesSaid\(info\.intent\?\.kit\?\.moves \?\? null, movesBack\)/.test(RES))
-check('the look picker offers Clean, Story and Bold to those editing with intent', /INTENSITIES\.map\(\(v\) => <Chip/.test(read('components/labs/StudioLook.tsx')) && /intentEdit: canUsePreview\('look_kit', g\.tier\) && canUsePreview\('intent_edit', g\.tier\)/.test(read('app/api/review-edit/route.ts')))
+check('the look picker offers Clean, Story and Bold to those editing with intent', /INTENSITIES\.map\(\(v\) => <Chip/.test(read('components/labs/StudioLook.tsx')) && /intentEdit: lookKitOpen\(g\.tier, g\.trybePlan\)/.test(read('app/api/review-edit/route.ts')))
 check('nothing of the director\u2019s is up under the end cue: a title running into it ends before it, one starting under it is left out', (() => {
   const k: IntentKept = { ...KEPT, kit: { titles: [{ style: 'slam', text: 'A', from: 5, to: 10 }, { style: 'ink', text: 'B', from: 9.5, to: 11 }], progress: null, captionsY: null } }
   const w = withIntent({ titles: [], cta: { variant: 'pill', text: 'SEE IT', from: 9.2, to: 12 } }, k)!.titles as Array<{ text: string; to: number }>

@@ -15,6 +15,7 @@ import {
 } from '../lib/look-kit'
 import { cleanSettings, DEFAULT_SETTINGS } from '../lib/review-edit'
 import { canUsePreview } from '../lib/labs-preview'
+import { lookKitOpen } from '../lib/trybe-plan'
 
 const require = createRequire(import.meta.url)
 const KIT = require('../ingest-service/kit/kit.js')
@@ -98,7 +99,8 @@ check('a choice is kept to what the kit has', own.own.title === DEFAULT_KIT.own.
 check('a refused end cue is not kept; no dash in the fine print', own.cueText === '' && own.finePrint === 'Results vary , always.', own)
 check('only the reel’s pieces are offered', TITLE_STYLES.length === 7 && CAPTION_STYLES.length === 4 && CUE_VARIANTS.length === 4 && KIT_GRADES.length === 9)
 check('the look is kept with a set and in the saved look', cleanSettings({ kit: { mode: 'story' } }).kit?.mode === 'story' && cleanSettings({}, { ...DEFAULT_SETTINGS, kit: cleanKit({ mode: 'bold' }) }).kit?.mode === 'bold' && cleanSettings({}).kit === undefined)
-check('Labs first: Seb alone until he opens it', canUsePreview('look_kit', 'admin') && !canUsePreview('look_kit', 'pro'))
+// Labs first (Seb alone), then OPEN on 2026-12-08 (Seb: "Open the overlays to Pro and Plus"): Pro, and TRYBE MVP Plus through lib/trybe-plan lookKitOpen.
+check('open to Pro and TRYBE MVP Plus, as the Video Builder is; never TRYBE MVP Free', canUsePreview('look_kit', 'admin') && canUsePreview('look_kit', 'pro') && lookKitOpen('pro', null) && lookKitOpen('free', 'month') && lookKitOpen('free', 'year') && !lookKitOpen('free', null))
 
 // ── ONE VIDEO'S PLAN ──
 const vw = Array.from({ length: 30 }, (_, i) => ({ text: `w${i}`, start: i * 0.5, end: i * 0.5 + 0.4 }))
@@ -116,7 +118,7 @@ check('the card says what the server drew, and when it drew nothing, why and wha
 
 // ── EACH VIDEO SENDS ITS LOOK ──
 const R = read('lib/review-edit-server.ts')
-check('the look only when the member’s Labs switch lets them, else Classic', /return canUsePreview\('look_kit', await tierOf\(db, row\.user_id\)\) \? settings\.kit : null/.test(R))
+check('the look only for a member who has it (Pro or TRYBE MVP Plus), else Classic', /return \(await kitOpenFor\(db, row\.user_id\)\) \? settings\.kit : null/.test(R) && /return lookKitOpen\(String\(data\?\.tier \|\| 'pro'\), trybePlanOf\(data\)\)/.test(R))
 check('a set’s clips are made bare (no captions, no title), for the look drawn when put together', /const clipBare = !!kitChoice && row\.studio_role === 'clip'/.test(R) && /words: clipBare \? \[\] : spec\.words/.test(R) && /const title = !clipBare && settings\.title\.on/.test(R) && /\.\.\.\(clipBare \? \{ bare: true \} : \{\}\)/.test(R))
 check('a whole video sends its plan and grade; the classic title and end cue go as fallbacks', /\.\.\.\(kit && kitMix \? \{ kit, grade: kitMix\.grade \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.cta \? \{ kitAlt: true \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.titles \? \{ kitAlt: true \} : \{\}\)/.test(R))
 check('the stills before the render show the look', /grade: kitMix \? kitMix\.grade : look\.grade, color: settings\.color, logo: logoSpec, title: titleSpec, \.\.\.\(kit \? \{ kit \} : \{\}\)/.test(R))
@@ -126,7 +128,7 @@ check('the card is written from what the server said, never from the choice alon
 
 // ── THE PICKER ──
 const V = read('components/labs/TrybeStudioVideos.tsx'), L = read('components/labs/StudioLook.tsx'), RT = read('app/api/review-edit/route.ts')
-check('the picker shows for those let in, in the set’s options', /setCanKit\(d\.lookKit === true\)/.test(V) && /lookKit: canUsePreview\('look_kit', g\.tier\)/.test(RT) && /<StudioLook kit=\{look\.kit\}/.test(V))
+check('the picker shows for those let in, in the set’s options', /setCanKit\(d\.lookKit === true\)/.test(V) && /lookKit: lookKitOpen\(g\.tier, g\.trybePlan\)/.test(RT) && /<StudioLook kit=\{look\.kit\}/.test(V))
 check('a new set starts on the saved look, else Auto', /kit: savedKit \?\? \{ \.\.\.DEFAULT_KIT, own: \{ \.\.\.DEFAULT_KIT\.own \} \}/.test(V))
 check('the preview plays the same file the server draws with', /s\.src = '\/look-kit\/kit\.js'/.test(L) && /kit\.frame\(plan, /.test(L) && /prefers-reduced-motion/.test(L))
 check('Auto previews three videos, each its own look', /\[0, 1, 2\]\.map\(\(k\) => \(\{ mix: mixFor\(kit, k\)!, label: `Video \$\{k \+ 1\}` \}\)\)/.test(L))

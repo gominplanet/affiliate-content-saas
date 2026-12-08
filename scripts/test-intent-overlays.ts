@@ -4,8 +4,8 @@
 // overlays inside of video builder? ... overlays like pointing arrows,
 // flashing text for CTA". His picks: an arrow at the product, found in the
 // shot; flashing CTA text; a CTA mid-video; reaction stickers; placed by MVP
-// from the words, changed or taken out on the video's card). Admin until he
-// has watched the reel (scripts/look-kit/kit.html?reel=overlays).
+// from the words, changed or taken out on the video's card). Open to Pro and
+// TRYBE MVP Plus since he watched the reel (scripts/look-kit/kit.html?reel=overlays).
 //
 // Run: npx tsx scripts/test-intent-overlays.ts
 import { readFileSync } from 'node:fs'
@@ -102,7 +102,9 @@ const laid = withIntent({ cta: { variant: 'pill', text: 'Shop now', from: 12, to
 check('laid into the look: each CTA mid-video ends before the end cue, one too close to it left out', JSON.stringify(laid?.cues) === JSON.stringify([{ variant: 'flash', text: 'TAP THE CART', from: 9, to: 11.9 }]), laid?.cues)
 const RES = read('lib/review-edit-server.ts'), FM = read('lib/face-map.ts')
 check('the product is found on B-roll under a voice as well as in talking takes', /if \(!p \|\| !url \|\| looks\.has\(id\)\) continue/.test(RES) && /faces: p\.info\?\.faces\?\.samples \}/.test(RES) && /or is what the shot shows/.test(FM))
-check('still admin only until Seb has watched the reel', /look_kit: 'admin'/.test(read('lib/labs-preview.ts')) && /intent_edit: 'admin'/.test(read('lib/labs-preview.ts')))
+// OPEN to Pro and TRYBE MVP Plus (Seb, 2026-12-08: "Open the overlays to Pro and Plus"), wherever the Video Builder is.
+const ROUTE = read('app/api/review-edit/route.ts'), PLAN = read('lib/trybe-plan.ts')
+check('open to Pro and TRYBE MVP Plus: the same gate as the Video Builder, in the page and where each video is made', /export function lookKitOpen\(tier: unknown, trybePlan[^)]*\): boolean \{\s*return videoBuilderOpen\(tier, trybePlan\)/.test(PLAN) && /lookKit: lookKitOpen\(g\.tier, g\.trybePlan\)/.test(ROUTE) && /intentEdit: lookKitOpen\(g\.tier, g\.trybePlan\)/.test(ROUTE) && /const kitAllowed = await kitOpenFor\(db, first\.user_id\)/.test(RES) && /return \(await kitOpenFor\(db, row\.user_id\)\) \? settings\.kit : null/.test(RES) && /look_kit: 'labs'/.test(read('lib/labs-preview.ts')) && /intent_edit: 'labs'/.test(read('lib/labs-preview.ts')))
 check('the reel shows every overlay, drawn through the kit’s own frame', /reel=overlays|get\('reel'\) === 'overlays'/.test(read('scripts/look-kit/kit.html')) && /MVPKit\.frame\(seg\.plan/.test(read('scripts/look-kit/kit.html')) && /REEL === 'overlays'/.test(read('scripts/look-kit/render.cjs')))
 
 if (fails.length) { console.error('intent overlays failed:\n - ' + fails.join('\n - ')); process.exit(1) }

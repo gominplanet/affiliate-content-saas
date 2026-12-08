@@ -271,3 +271,12 @@ export function videoBuilderOpen(tier: unknown, trybePlan: 'month' | 'year' | nu
   const t = normalizeTier(tier)
   return t === 'pro' || t === 'admin' || !!trybePlan
 }
+
+/** THE LOOK KIT AND ITS OVERLAYS (Seb, 2026-12-08: "Open the overlays to Pro
+ *  and Plus"): the look picker, editing with intent (titles that follow what
+ *  is said) and the overlays (an arrow at the product, a call to action
+ *  mid-video, reaction stickers), wherever the Video Builder is: Pro, the
+ *  team, and TRYBE MVP Plus. A video gets them once its look is not Classic. */
+export function lookKitOpen(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
+  return videoBuilderOpen(tier, trybePlan)
+}

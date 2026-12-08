@@ -48,7 +48,7 @@ import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
 import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
-import { videoBuilderOpen } from '@/lib/trybe-plan'
+import { videoBuilderOpen, lookKitOpen } from '@/lib/trybe-plan'
 import { spendGate } from '@/lib/ai-spend'
 import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
 import { outputsRemovedAt } from '@/lib/review-edit-retention'
@@ -323,10 +323,10 @@ export async function GET(request: Request) {
     pictures: await pictureLibrary(db, g.userId),
     /** Quick hooks and CTAs, for those its Labs switch lets in (lib/studio-clips quickPlanFor). */
     quickClips: canUsePreview('quick_clips', g.tier),
-    /** The look picker (lib/look-kit), for those its Labs switch lets in. */
-    lookKit: canUsePreview('look_kit', g.tier),
-    /** Editing with intent (lib/intent-run): titles that follow what is said, and how much of it shows. */
-    intentEdit: canUsePreview('look_kit', g.tier) && canUsePreview('intent_edit', g.tier),
+    /** The look picker (lib/look-kit): Pro and TRYBE MVP Plus (lib/trybe-plan lookKitOpen). */
+    lookKit: lookKitOpen(g.tier, g.trybePlan),
+    /** Editing with intent (lib/intent-run) and its overlays: titles that follow what is said, and how much of it shows. */
+    intentEdit: lookKitOpen(g.tier, g.trybePlan),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })
@@ -358,7 +358,7 @@ export async function POST(request: Request) {
   // "pre-select ... the looks that they want"): only the look is changed in
   // the member's saved look, nothing else in it.
   if (action === 'save_kit') {
-    if (!canUsePreview('look_kit', g.tier)) return NextResponse.json({ error: 'The look picker is not open on your account yet.' }, { status: 403 })
+    if (!lookKitOpen(g.tier, g.trybePlan)) return NextResponse.json({ error: 'The look picker comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 })
     const kit = cleanKit(body.kit)
     const { data: cur, error: readErr } = await db.from('review_edit_looks').select('settings').eq('user_id', g.userId).maybeSingle()
     if (readErr && /review_edit_looks/.test(readErr.message)) return NextResponse.json({ error: 'Saving your look needs migration 462 in Supabase first.', needsSql: true }, { status: 503 })

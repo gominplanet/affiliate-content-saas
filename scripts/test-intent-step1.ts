@@ -74,8 +74,9 @@ check('a video made again from the same words and rules keeps its plan (its look
 
 // ── WIRED ──
 const SRV = read('lib/review-edit-server.ts')
-check('Labs first: admin only', canUsePreview('intent_edit', 'admin') && !canUsePreview('intent_edit', 'pro'))
-check('once per video where it is put together, 8 at a time within two minutes (none started later), kept on the video, laid into its own look', /const intentAllowed = kitAllowed && canUsePreview\('intent_edit', tier\)/.test(SRV) && /\}\), 8, 120_000\)/.test(SRV) && /const mix = mixFor\(cs\.kit!, kitKs\.get\(c\.id\) \?\? 0\)/.test(SRV) && /kept: c\.info\?\.intent \?\? null/.test(SRV) && /const plan = withIntent\(mix && choice \? kitPlan\(/.test(SRV) && /\.\.\.\(intent \? \{ intent \} : \{\}\)/.test(SRV))
+// Labs first (admin only), then OPEN with the look kit on 2026-12-08 to Pro and TRYBE MVP Plus (Seb: "Open the overlays to Pro and Plus").
+check('open with the look kit: Pro and TRYBE MVP Plus', canUsePreview('intent_edit', 'admin') && canUsePreview('intent_edit', 'pro'))
+check('once per video where it is put together, 8 at a time within two minutes (none started later), kept on the video, laid into its own look', /const intentAllowed = kitAllowed/.test(SRV) && /const kitAllowed = await kitOpenFor\(db, first\.user_id\)/.test(SRV) && /\}\), 8, 120_000\)/.test(SRV) && /const mix = mixFor\(cs\.kit!, kitKs\.get\(c\.id\) \?\? 0\)/.test(SRV) && /kept: c\.info\?\.intent \?\? null/.test(SRV) && /const plan = withIntent\(mix && choice \? kitPlan\(/.test(SRV) && /\.\.\.\(intent \? \{ intent \} : \{\}\)/.test(SRV))
 const KR = read('ingest-service/kit-render.js')
 check('the video server keeps up to 16 titles and the progress bar', /\.slice\(0, 16\)\.map\(/.test(KR) && /if \(pg && marks\.length >= 2\)/.test(KR))
 const CARD = read('components/labs/TrybeStudioVideos.tsx')
@@ -88,5 +89,5 @@ check('the card says the story with the sound off, its warnings, or why there is
   const late2 = await eachLimited([async () => 1, async () => 2], 1, -1)
   check('none starts after the budget', late2.every((x) => x === null))
   if (failures.length) { console.error(`intent step 1: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-  console.log('intent step 1: placed in the renders’ spots (204’s BEFORE until "Since", Movira’s five tags on their ordinals, the deal low with the captions moved down), what fails a check taken out and said, laid into the look, Labs only, once per video')
+  console.log('intent step 1: placed in the renders’ spots (204’s BEFORE until "Since", Movira’s five tags on their ordinals, the deal low with the captions moved down), what fails a check taken out and said, laid into the look, open to Pro and TRYBE MVP Plus, once per video')
 })()

@@ -27,7 +27,7 @@ import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
 import { checkUsageCap, PRIMARY_FEATURE, reviewEditCapFor, trybeEditCapFor } from '@/lib/usage-cap'
-import { trybePlanOf, trybePlanTrialing, plusAllowances, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, lookKitOpen, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
@@ -268,6 +268,11 @@ export function ownPath(url: string, userId: string): string | null {
 async function tierOf(db: Db, userId: string): Promise<string> {
   const { data } = await db.from('integrations').select('tier').eq('user_id', userId).maybeSingle()
   return String(data?.tier || 'pro')
+}
+/** Whether a member has the look kit and its overlays: Pro, the team, or TRYBE MVP Plus (lib/trybe-plan lookKitOpen). */
+async function kitOpenFor(db: Db, userId: string): Promise<boolean> {
+  const { data } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
+  return lookKitOpen(String(data?.tier || 'pro'), trybePlanOf(data))
 }
 
 async function set(db: Db, id: string, patch: Record<string, unknown>) {
@@ -726,7 +731,7 @@ export interface KitBack { drawn?: boolean; missed?: string; titles?: number; ca
  *  the video is made in MVP's classic look. */
 async function kitChoiceOf(db: Db, row: Pick<EditRow, 'user_id'>, settings: EditSettings): Promise<KitChoice | null> {
   if (settings.kind !== 'trybe' || !settings.kit || settings.kit.mode === 'classic') return null
-  return canUsePreview('look_kit', await tierOf(db, row.user_id)) ? settings.kit : null
+  return (await kitOpenFor(db, row.user_id)) ? settings.kit : null
 }
 /** A steady number for a video, so Auto gives it the same look on every make. */
 function kitKOf(id: string): number { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
@@ -1112,9 +1117,9 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // together. Auto's video numbers run on through the set, so neighbours
   // never share a title style, caption style or grade.
   const tier = await tierOf(db, first.user_id).catch(() => 'free')
-  const kitAllowed = canUsePreview('look_kit', tier)
-  // EDITING WITH INTENT, step 1 (lib/intent-run): Labs first.
-  const intentAllowed = kitAllowed && canUsePreview('intent_edit', tier)
+  // THE LOOK KIT, EDITING WITH INTENT AND THE OVERLAYS: Pro and TRYBE MVP Plus since 2026-12-08 (lib/trybe-plan lookKitOpen).
+  const kitAllowed = await kitOpenFor(db, first.user_id).catch(() => false)
+  const intentAllowed = kitAllowed
   let nextK = 0
   const recent: Structure[] = []
   if (kitAllowed && first.studio_project_id) {

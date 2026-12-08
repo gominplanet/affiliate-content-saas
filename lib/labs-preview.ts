@@ -186,10 +186,13 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // the look picker in the Video Builder (Auto, Clean, Story, Bold, My own,
   // Classic) and a saved default, drawn by Chromium on the video server
   // (ingest-service kit-render). Admin first, so Seb sees real videos made
-  // with it before members do; one word here opens it.
-  look_kit: 'admin',
+  // with it before members do. OPEN since 2026-12-08 (Seb: "Open the
+  // overlays to Pro and Plus"): Pro here, and TRYBE MVP Plus too, through
+  // lib/trybe-plan lookKitOpen, which is what the Video Builder asks.
+  look_kit: 'labs',
   // EDITING WITH INTENT, step 1 (lib/intent-run; Seb, 2026-12-03): titles that follow what is said, one AI call per video.
-  intent_edit: 'admin',
+  // Open with the look kit since 2026-12-08, the overlays with it.
+  intent_edit: 'labs',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }
