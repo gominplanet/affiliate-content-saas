@@ -262,7 +262,32 @@ function cleanKitPlan(raw, seconds) {
     const from = num(cl.from, 0, end, 0), to = num(cl.to, 0, end, end)
     if (to > from) out.checklist = { from, to, items, ...(str(cl.title, 24) ? { title: str(cl.title, 24) } : {}), ...(cl.y != null ? { y: num(cl.y, 0.2, 0.8, 0.6) } : {}), ...(col(cl.color) ? { color: col(cl.color) } : {}) }
   }
+  // AN EVENT PACK'S LAYER (lib/event-packs; Seb, 2026-12-09): what falls, a garland, an edge, sparkle and
+  // fireworks, each in its windows, in the pack's colours. Known kinds only.
+  const sn = p.season && typeof p.season === 'object' ? p.season : null
+  if (sn) {
+    const win = (o) => { const from = num(o.from, 0, end, 0), to = num(o.to, 0, end, end); return to > from ? { from, to } : null }
+    const colours = (v) => (Array.isArray(v) ? v : []).map(col).filter(Boolean).slice(0, 6)
+    const list = (v, max, read) => (Array.isArray(v) ? v : []).slice(0, max).map((o) => { if (!o || typeof o !== 'object') return null; const w = win(o); return w ? read(o, w) : null }).filter(Boolean)
+    const season = {}
+    const fall = list(sn.fall, 4, (o, w) => (KIT.FALL_SHAPES.includes(o.shape) ? { ...w, shape: o.shape, n: Math.round(num(o.n, 3, 48, 22)), ...(o.area === 'edges' ? { area: 'edges' } : {}), ...(o.dir === 'up' ? { dir: 'up' } : {}), ...(o.size != null ? { size: num(o.size, 0.5, 2, 1) } : {}), colors: colours(o.colors) } : null))
+    const garland = list(sn.garland, 3, (o, w) => (KIT.GARLAND_KINDS.includes(o.kind) ? { ...w, kind: o.kind, colors: colours(o.colors) } : null))
+    const edge = list(sn.edge, 4, (o, w) => (KIT.EDGE_KINDS.includes(o.kind) ? { ...w, kind: o.kind, colors: colours(o.colors), ...(o.shape === 'heart' ? { shape: 'heart' } : {}), ...(o.low ? { low: true } : {}) } : null))
+    const sparkle = list(sn.sparkle, 4, (o, w) => ({ ...w, x: num(o.x, 0, 1, 0.5), y: num(o.y, 0, 1, 0.45), w: num(o.w, 0.05, 1, 0.5), h: num(o.h, 0.03, 1, 0.25), n: Math.round(num(o.n, 3, 16, 9)), colors: colours(o.colors) }))
+    const bursts = (Array.isArray(sn.bursts) ? sn.bursts : []).slice(0, 6).map((b) => (b && typeof b === 'object' ? { x: num(b.x, 0, 1, 0.5), y: num(b.y, 0, 1, 0.3), at: num(b.at, 0, end, 0), colors: colours(b.colors) } : null)).filter(Boolean)
+    if (fall.length) season.fall = fall
+    if (garland.length) season.garland = garland
+    if (edge.length) season.edge = edge
+    if (sparkle.length) season.sparkle = sparkle
+    if (bursts.length) season.bursts = bursts
+    if (Object.keys(season).length) out.season = { ...season, ...(str(sn.pack, 24) ? { pack: str(sn.pack, 24) } : {}) }
+  }
   return Object.keys(out).length ? out : null
 }
 
-module.exports = { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan, kitFonts, fontFaceCss, holds, KIT_BUDGET_MS }
+/** What of an event pack's layer was in the plan drawn, for the video's report: its parts. */
+function seasonSaid(plan) {
+  return plan && plan.season ? Object.keys(plan.season).filter((k) => k !== 'pack') : undefined
+}
+
+module.exports = { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan, seasonSaid, kitFonts, fontFaceCss, holds, KIT_BUDGET_MS }

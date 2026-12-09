@@ -318,6 +318,323 @@
     omg: cut('M14 22 C14 14 20 8 28 8 L72 8 C80 8 86 14 86 22 L86 58 C86 66 80 72 72 72 L44 72 L24 92 L28 72 L28 72 C20 72 14 66 14 58 Z', '#7c4dff', '<text x="50" y="41" text-anchor="middle" dominant-baseline="middle" style="font-family:Anton;font-size:30px" fill="#fff">OMG</text>'),
   }
 
+  // ── EVENT PACKS (Seb, 2026-12-09: "build a holiday pack the best way you know how. Then ... a sales pack ...
+  // Then ... Valentine's Day ... And then ... the biggest events of the year"). A pack is data (lib/event-packs):
+  // which of these pieces, in what colours, in which windows of the video. The pieces: what falls or floats
+  // (snow, hearts, petals, leaves, shamrocks, stars, confetti, bats, blossom, bubbles), a garland along the top
+  // (string lights, bunting, hearts, lanterns), an edge (candy stripes, a glow, a gift ribbon, a coupon's
+  // dashes, a notebook's rings, cobwebs, flowers or hearts, frost), sparkle around the product, fireworks.
+  // For a sale, five titles below (badge, sash, ticket, ends, pricetag): their words only ever come from the
+  // brand's offer or what is said in the video (lib/event-packs saleFacts). MVP never makes a number up.
+  // THEY LOOP: what moves for a long time (falling snow, twinkling bulbs) repeats exactly every LOOP_S seconds,
+  // worked out from the frame number, so the video server draws each of those pictures once and reuses it.
+  const LOOP_S = 6, LOOPF = LOOP_S * FPS
+  const TAU = Math.PI * 2
+  const loopU = (F) => (((F % LOOPF) + LOOPF) % LOOPF) / LOOPF
+  /** A pack's colours: #rrggbb only, else the piece's own. */
+  const cols = (v, d) => { const list = (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter((x) => /^#[0-9a-f]{6}$/i.test(x)); return list.length ? list : d }
+  /** How strongly a window shows at t: in over 0.4 s, out over 0.4 s. */
+  const windowOp = (t, from, to, edge = 0.4) => Math.max(0, Math.min(1, (t - from) / edge, (to - t) / edge))
+  const STAR5 = (() => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 20 : 48; d += `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)} ` } return d + 'Z' })()
+  const TWINKLE = 'M50 0 C54 38 62 46 100 50 C62 54 54 62 50 100 C46 62 38 54 0 50 C38 46 46 38 50 0 Z'
+  const HEART = 'M50 88 C22 66 4 48 13 27 C21 9 42 9 50 27 C58 9 79 9 87 27 C96 48 78 66 50 88 Z'
+  const LEAF = 'M50 4 L58 24 L72 15 L68 36 L91 31 L78 48 L95 58 L70 62 L75 80 L56 69 L53 96 L47 96 L44 69 L25 80 L30 62 L5 58 L22 48 L9 31 L32 36 L28 15 L42 24 Z'
+  const PETAL = 'M50 4 C80 26 80 68 50 96 C20 68 20 26 50 4 Z'
+  const BAT = 'M50 42 C47 36 45 35 43 38 C37 30 24 27 6 34 C15 38 19 45 19 52 C25 48 31 48 35 52 C39 47 44 47 50 56 C56 47 61 47 65 52 C69 48 75 48 81 52 C81 45 85 38 94 34 C76 27 63 30 57 38 C55 35 53 36 50 42 Z'
+  const box100 = (inner) => `<svg viewBox="0 0 100 100" width="100%" height="100%" style="overflow:visible;display:block">${inner}</svg>`
+  const FLAKE_ARM = 'M50 6 V94 M50 22 L40 12 M50 22 L60 12 M50 78 L40 88 M50 78 L60 88'
+  /** What falls or floats, each in a 100 box in colour c (i: which one, for a little variety). */
+  const SHAPE = {
+    snow: (c, i) => (i % 3
+      ? '<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.96) 0 34%,rgba(255,255,255,.5) 52%,rgba(255,255,255,0) 70%)"></div>'
+      : box100(`<g stroke-linecap="round" fill="none">${[0, 60, 120].map((a) => `<g transform="rotate(${a} 50 50)"><path d="${FLAKE_ARM}" stroke="rgba(0,0,0,.18)" stroke-width="11"/><path d="${FLAKE_ARM}" stroke="#fff" stroke-width="6"/></g>`).join('')}</g>`)),
+    heart: (c) => box100(`<path d="${HEART}" fill="${c}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M28 30 C31 22 38 20 42 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="5" stroke-linecap="round"/>`),
+    petal: (c) => box100(`<path d="${PETAL}" fill="${c}" opacity=".94"/><path d="M50 12 C56 40 56 64 50 88" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="4"/>`),
+    leaf: (c) => box100(`<path d="${LEAF}" fill="${c}" stroke="rgba(0,0,0,.22)" stroke-width="3" stroke-linejoin="round"/><path d="M50 96 V30 M50 60 L30 44 M50 60 L70 44" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="3"/>`),
+    shamrock: (c) => box100(`${[0, 120, 240].map((a) => `<path transform="rotate(${a} 50 50)" d="M50 50 C36 42 28 28 36 18 C42 11 50 14 50 22 C50 14 58 11 64 18 C72 28 64 42 50 50 Z" fill="${c}" stroke="#fff" stroke-width="3"/>`).join('')}<path d="M50 52 Q56 74 66 92" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`),
+    star: (c) => box100(`<path d="${STAR5}" fill="${c}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`),
+    twinkle: (c) => box100(`<path d="${TWINKLE}" fill="${c}"/><circle cx="50" cy="50" r="9" fill="#fff"/>`),
+    confetti: (c, i) => `<div style="width:100%;height:${i % 3 ? 55 : 100}%;margin-top:${i % 3 ? 22 : 0}%;border-radius:${i % 3 ? '2px' : '50%'};background:${c}"></div>`,
+    bat: (c) => box100(`<path d="${BAT}" fill="${c}" stroke="rgba(255,255,255,.35)" stroke-width="2"/>`),
+    blossom: (c) => box100(`${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a} 50 50)" cx="50" cy="28" rx="15" ry="21" fill="${c}"/>`).join('')}<circle cx="50" cy="50" r="10" fill="#f5c542"/>`),
+    bubble: () => box100('<circle cx="50" cy="50" r="44" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.85)" stroke-width="4"/><path d="M28 34 C32 26 40 22 46 22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'),
+  }
+  /** How each moves: its size, whole turns per loop, flaps per loop, how far it sways, a rock instead of a turn. */
+  const FEEL = {
+    snow: { size: 1, spin: 1, flutter: 0, sway: 1 },
+    heart: { size: 1.25, spin: 0, flutter: 0, sway: 1.2, tilt: 14 },
+    petal: { size: 1.1, spin: 1, flutter: 3, sway: 1.6 },
+    leaf: { size: 1.5, spin: 1, flutter: 2, sway: 2 },
+    shamrock: { size: 1.3, spin: 1, flutter: 0, sway: 1.2 },
+    star: { size: 1, spin: 1, flutter: 0, sway: 0.8 },
+    twinkle: { size: 1, spin: 0, flutter: 0, sway: 0.6, tilt: 20 },
+    confetti: { size: 0.8, spin: 2, flutter: 6, sway: 1.4 },
+    bat: { size: 2, spin: 0, flutter: 12, sway: 2.4, tilt: 10, low: 0.6 },
+    blossom: { size: 1.1, spin: 1, flutter: 0, sway: 1.4 },
+    bubble: { size: 1.4, spin: 0, flutter: 0, sway: 1 },
+  }
+  const FALL_SHAPES = Object.keys(SHAPE)
+  const GARLAND_KINDS = ['bulbs', 'bunting', 'hearts', 'lanterns']
+  const EDGE_KINDS = ['stripe', 'glow', 'ribbon', 'dash', 'notebook', 'web', 'blooms', 'frost']
+  /** What falls (or floats up, dir 'up') through a window: n of them over the whole frame, or only down its
+   *  sides (area 'edges', the middle kept clear for the face and the product). The far ones small and slow,
+   *  the near ones bigger and twice as fast. */
+  function FALL(o, F, op) {
+    const shape = SHAPE[o.shape] ? o.shape : 'snow', feel = FEEL[shape]
+    const n = Math.max(3, Math.min(48, Math.round(o.n || 22)))
+    const cs = cols(o.colors, ['#ffffff'])
+    const u = loopU(F)
+    let out = ''
+    for (let i = 0; i < n; i++) {
+      const r1 = rnd(`${shape}x${i}`), r2 = rnd(`${shape}y${i}`), r3 = rnd(`${shape}n${i}`), r4 = rnd(`${shape}w${i}`)
+      const near = r3 > 0.72
+      const s = W * feel.size * (o.size || 1) * (near ? 0.055 + 0.028 * r4 : 0.028 + 0.02 * r4)
+      const x0 = o.area === 'edges' ? (r1 < 0.5 ? 0.01 + 0.42 * r1 : 0.57 + 0.42 * r1) : r1
+      const span = H + 2 * s
+      const along = ((r2 + (near ? 2 : 1) * u) % 1) * span - s
+      const y = o.dir === 'up' ? H - along : along
+      const sway = W * 0.022 * feel.sway * Math.sin(TAU * ((1 + (i % 2)) * u + r4))
+      const rot = feel.spin ? r1 * 360 + 360 * feel.spin * u * (i % 2 ? 1 : -1) : (feel.tilt || 0) * Math.sin(TAU * (u + r2))
+      const sy = feel.flutter ? (feel.low ?? 0.35) + (1 - (feel.low ?? 0.35)) * Math.abs(Math.cos(TAU * (feel.flutter * u + r3))) : 1
+      out += `<div style="position:absolute;left:${x0 * W + sway - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;transform:rotate(${rot}deg) scaleY(${sy});opacity:${(near ? 0.98 : 0.85) * op}">${SHAPE[shape](cs[i % cs.length], i)}</div>`
+    }
+    // White things (snow, bubbles) get a soft shade, so they still read on a bright shot.
+    const pale = cs.every((c) => /^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/i.test(c)) || shape === 'bubble'
+    return out ? `<div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px${pale ? ';filter:drop-shadow(0 1px 3px rgba(40,60,90,.45))' : ''}">${out}</div>` : ''
+  }
+  /** A garland along the top edge in two swags: 'bulbs' (string lights that twinkle), 'bunting' (triangle
+   *  flags), 'hearts', 'lanterns'. It drops in from above when its window starts. */
+  function GARLAND(o, F, f, op) {
+    const kind = GARLAND_KINDS.includes(o.kind) ? o.kind : 'bulbs'
+    const cs = cols(o.colors, kind === 'lanterns' ? ['#d7262e'] : ['#e63946', '#f5c542', '#2a9d8f', '#3a86ff'])
+    const u = loopU(F)
+    const dropY = f > 45 ? 0 : -(1 - spring(f, 14, 120)) * 0.12 * H
+    const y0 = 0.006 * H, sag = 0.045 * H
+    const wire = kind === 'bulbs' ? '#1d3b2a' : kind === 'lanterns' ? '#c9a227' : '#f4ead5'
+    const per = kind === 'lanterns' ? 4 : kind === 'bunting' ? 8 : 7
+    let wires = '', things = '', j = 0
+    for (const [x0, x1] of [[-0.02 * W, 0.5 * W], [0.5 * W, 1.02 * W]]) {
+      const cx = (x0 + x1) / 2, cy = y0 + 2 * sag
+      const d = `M${x0} ${y0} Q${cx} ${cy} ${x1} ${y0}`
+      wires += `<path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${0.009 * W}"/><path d="${d}" fill="none" stroke="${wire}" stroke-width="${0.005 * W}"/>`
+      for (let k = 0; k < per; k++, j++) {
+        const s = (k + 0.5) / per
+        const px = (1 - s) * (1 - s) * x0 + 2 * (1 - s) * s * cx + s * s * x1
+        const py = (1 - s) * (1 - s) * y0 + 2 * (1 - s) * s * cy + s * s * y0
+        const c = cs[j % cs.length]
+        const swing = Math.sin(TAU * (u + 0.13 * j))
+        if (kind === 'bulbs') {
+          const glow = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(TAU * (3 * u + 0.37 * j)))
+          const bw = 0.024 * W, bh = 0.036 * W
+          things += `<g transform="translate(${px} ${py}) rotate(${4 * swing})"><circle cx="0" cy="${0.8 * bh}" r="${1.5 * bh}" fill="url(#mvpgl${j % cs.length})" opacity="${glow}"/><rect x="${-0.3 * bw}" y="0" width="${0.6 * bw}" height="${0.3 * bh}" rx="2" fill="#2f3b33"/><ellipse cx="0" cy="${0.8 * bh}" rx="${bw / 2}" ry="${bh / 2}" fill="${c}" opacity="${0.75 + 0.25 * glow}"/><ellipse cx="${-0.15 * bw}" cy="${0.62 * bh}" rx="${0.12 * bw}" ry="${0.2 * bh}" fill="#fff" opacity="${0.35 + 0.5 * glow}"/></g>`
+        } else if (kind === 'bunting') {
+          const fw = 0.068 * W, fh = 0.078 * W
+          things += `<g transform="translate(${px} ${py}) rotate(${5 * swing})"><path d="M${-fw / 2} 0 L${fw / 2} 0 L0 ${fh} Z" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width="2" stroke-linejoin="round"/><path d="M${-fw / 2 + 8} 7 L${fw / 2 - 8} 7" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-dasharray="6 5"/></g>`
+        } else if (kind === 'hearts') {
+          const hs = 0.06 * W, len = (0.012 + 0.012 * (j % 2)) * H
+          things += `<g transform="translate(${px} ${py}) rotate(${7 * swing})"><line x1="0" y1="0" x2="0" y2="${len}" stroke="${wire}" stroke-width="3"/><g transform="translate(${-hs / 2} ${len - 0.12 * hs}) scale(${hs / 100})"><path d="${HEART}" fill="${c}" stroke="#fff" stroke-width="6"/></g></g>`
+        } else {
+          const lw = 0.075 * W, lh = 0.062 * W, len = (0.018 + 0.01 * (j % 3)) * H
+          things += `<g transform="translate(${px} ${py}) rotate(${5 * swing})"><line x1="0" y1="0" x2="0" y2="${len}" stroke="${wire}" stroke-width="3"/><g transform="translate(0 ${len + lh / 2})"><ellipse rx="${lw / 2}" ry="${lh / 2}" fill="${c}"/><path d="M0 ${-lh / 2} Q${-lw / 4} 0 0 ${lh / 2} M0 ${-lh / 2} Q${lw / 4} 0 0 ${lh / 2} M0 ${-lh / 2} Q${-lw / 2.4} 0 0 ${lh / 2} M0 ${-lh / 2} Q${lw / 2.4} 0 0 ${lh / 2}" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="2"/><rect x="${-lw * 0.22}" y="${-lh / 2 - 5}" width="${lw * 0.44}" height="8" rx="2" fill="#f5c542"/><rect x="${-lw * 0.22}" y="${lh / 2 - 3}" width="${lw * 0.44}" height="8" rx="2" fill="#f5c542"/><path d="M0 ${lh / 2 + 5} V${lh * 1.1}" stroke="#f5c542" stroke-width="5"/><ellipse cx="${-lw * 0.18}" cy="${-lh * 0.12}" rx="${lw * 0.07}" ry="${lh * 0.2}" fill="rgba(255,255,255,.25)"/></g></g>`
+        }
+      }
+    }
+    const defs = kind === 'bulbs' ? `<defs>${cs.map((c, k) => `<radialGradient id="mvpgl${k}"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>` : ''
+    return `<svg width="${W}" height="${0.2 * H}" viewBox="0 0 ${W} ${0.2 * H}" style="position:absolute;left:0;top:0;overflow:visible;transform:translateY(${dropY}px);opacity:${op};filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))">${defs}${wires}${things}</svg>`
+  }
+  /** An edge around the picture: 'stripe' (candy stripes), 'glow' (the pack's colour in from the sides),
+   *  'ribbon' (a gift ribbon and bow, top left), 'dash' (a coupon's dashes), 'notebook' (spiral rings down the
+   *  left), 'web' (cobwebs in the top corners, a spider bobbing), 'blooms' (flowers, or hearts with shape
+   *  'heart', in the top corners), 'frost' (frosted corners). */
+  function EDGE(o, F, f, op) {
+    const kind = EDGE_KINDS.includes(o.kind) ? o.kind : 'glow'
+    const cs = cols(o.colors, ['#d62839', '#ffffff', '#f5c542'])
+    const u = loopU(F), pop = f > 40 ? 1 : spring(f, 12, 140)
+    const box = (inner, extra = '') => `<div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;opacity:${op};${extra}">${inner}</div>`
+    const svg = (inner, extra = '') => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="position:absolute;left:0;top:0;overflow:visible;${extra}">${inner}</svg>`
+    if (kind === 'glow') return box('', `box-shadow:inset 0 0 ${0.14 * W}px ${0.035 * W}px ${cs[0]}b0`)
+    if (kind === 'frost') {
+      const w = (p, r, a) => `radial-gradient(circle at ${p},rgba(236,246,255,${a}),rgba(236,246,255,0) ${r}%)`
+      const flake = (x, y, k, rot) => `<div style="position:absolute;left:${x - k / 2}px;top:${y - k / 2}px;width:${k}px;height:${k}px;transform:rotate(${rot}deg) scale(${pop})">${SHAPE.snow('#fff', 0)}</div>`
+      const flakes = [[0.07, 0.035, 0.09, 10], [0.18, 0.02, 0.05, -20], [0.04, 0.085, 0.05, 25], [0.93, 0.035, 0.09, -10], [0.82, 0.02, 0.05, 20], [0.96, 0.085, 0.05, -25]].map(([x, y, k, r]) => flake(x * W, y * H, k * W, r)).join('')
+      return box(`<div style="position:absolute;inset:0;background:${w('0 0', 32, 0.85)},${w('100% 0', 32, 0.85)},${w('0 100%', 22, 0.6)},${w('100% 100%', 22, 0.6)}"></div><div style="position:absolute;inset:0;filter:drop-shadow(0 1px 3px rgba(40,60,90,.5))">${flakes}</div>`)
+    }
+    if (kind === 'stripe') {
+      const b = 0.022 * W, g = `repeating-linear-gradient(45deg,${cs[0]} 0 ${0.6 * b}px,${cs[1] || '#fff'} ${0.6 * b}px ${1.2 * b}px)`
+      const side = (s) => `<div style="position:absolute;${s};background:${g}"></div>`
+      return box(side(`left:0;top:0;width:${W}px;height:${b}px`) + side(`left:0;top:${H - b}px;width:${W}px;height:${b}px`) + side(`left:0;top:0;width:${b}px;height:${H}px`) + side(`left:${W - b}px;top:0;width:${b}px;height:${H}px`) + `<div style="position:absolute;left:${b}px;top:${b}px;width:${W - 2 * b}px;height:${H - 2 * b}px;box-sizing:border-box;border:3px solid ${cs[2] || '#f5c542'};box-shadow:inset 0 0 18px rgba(0,0,0,.25)"></div>`)
+    }
+    if (kind === 'ribbon') {
+      const b = 0.034 * W, c = cs[0], bx = 0.075 * W, by = 0.055 * H, bw = 0.26 * W
+      const band = (s) => `<div style="position:absolute;${s};background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 45%,rgba(0,0,0,.18)),${c};box-shadow:0 4px 10px rgba(0,0,0,.3)"></div>`
+      const edge = 'stroke="rgba(0,0,0,.25)" stroke-width="3"'
+      const bow = `<svg viewBox="0 0 200 140" width="${bw}" height="${0.7 * bw}" style="position:absolute;left:${bx + b / 2 - bw / 2}px;top:${by + b / 2 - 0.35 * bw}px;overflow:visible;transform:scale(${pop});filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))"><path d="M100 70 C70 20 18 18 20 52 C22 84 70 84 100 70 Z" fill="${c}" ${edge}/><path d="M100 70 C130 20 182 18 180 52 C178 84 130 84 100 70 Z" fill="${c}" ${edge}/><path d="M92 74 L66 132 L80 126 L88 138 Z M108 74 L134 132 L120 126 L112 138 Z" fill="${c}" ${edge}/><path d="M44 46 C60 34 80 44 92 62 M156 46 C140 34 120 44 108 62" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="5" stroke-linecap="round"/><rect x="86" y="56" width="28" height="28" rx="8" fill="${c}" stroke="rgba(0,0,0,.3)" stroke-width="3"/></svg>`
+      return box(band(`left:0;top:${by}px;width:${W}px;height:${b}px`) + band(`left:${bx}px;top:0;width:${b}px;height:${H}px`) + bow)
+    }
+    if (kind === 'dash') {
+      const i = 0.035 * W, c = cs[0]
+      const scissors = `<svg viewBox="0 0 100 60" width="${0.09 * W}" height="${0.054 * W}" style="position:absolute;left:${i + 0.1 * W}px;top:${i - 0.027 * W}px;overflow:visible"><circle cx="16" cy="14" r="11" fill="none" stroke="${c}" stroke-width="6"/><circle cx="16" cy="46" r="11" fill="none" stroke="${c}" stroke-width="6"/><path d="M25 20 L96 42 M25 40 L96 18" stroke="${c}" stroke-width="7" stroke-linecap="round"/></svg>`
+      return box(`<div style="position:absolute;left:${i}px;top:${i}px;width:${W - 2 * i}px;height:${H - 2 * i}px;box-sizing:border-box;border:${0.009 * W}px dashed ${c};border-radius:${0.05 * W}px;filter:drop-shadow(0 0 2px rgba(0,0,0,.5))"></div>${scissors}`)
+    }
+    if (kind === 'notebook') {
+      let rings = ''
+      for (let k = 0; k < 16; k++) {
+        const y = (k + 0.5) * (H / 16)
+        rings += `<circle cx="${0.05 * W}" cy="${y}" r="${0.011 * W}" fill="#1b1b1b"/><path d="M${0.05 * W} ${y} C${-0.012 * W} ${y - 0.02 * W} ${-0.012 * W} ${y + 0.035 * W} ${0.05 * W} ${y + 0.012 * W}" fill="none" stroke="#c9ced6" stroke-width="${0.009 * W}" stroke-linecap="round"/>`
+      }
+      return box(`<div style="position:absolute;left:0;top:0;width:${0.085 * W}px;height:${H}px;background:#fbfaf5;box-shadow:4px 0 10px rgba(0,0,0,.25)"></div><div style="position:absolute;left:${0.075 * W}px;top:0;width:3px;height:${H}px;background:${cs[0]}"></div>${svg(rings)}`)
+    }
+    if (kind === 'web') {
+      const r = 0.34 * W, spokes = 7
+      const pts = Array.from({ length: spokes }, (_, k) => { const a = (k / (spokes - 1)) * (Math.PI / 2); return [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4] })
+      let d = ''
+      for (const [x, y] of pts) d += `M0 0 L${x * r} ${y * r} `
+      for (let ring = 1; ring <= 5; ring++) {
+        const rr = (r * ring) / 5.4
+        d += `M${pts[0][0] * rr} ${pts[0][1] * rr} `
+        for (let k = 1; k < spokes; k++) d += `Q${((pts[k - 1][0] + pts[k][0]) / 2) * rr * 0.86} ${((pts[k - 1][1] + pts[k][1]) / 2) * rr * 0.86} ${pts[k][0] * rr} ${pts[k][1] * rr} `
+      }
+      const web = (flip) => `<g transform="${flip ? `translate(${W} 0) scale(-1 1)` : 'translate(0 0)'}"><path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="5"/><path d="${d}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/></g>`
+      const sx = 0.83 * W, sy = 0.16 * H + 0.025 * H * Math.sin(TAU * u)
+      const legs = [-1, 1].map((sd) => [0, 1, 2, 3].map((k) => `<path d="M0 ${k * 6 - 6} q${sd * 26} ${-14 + k * 6} ${sd * 40} ${8 + k * 8}" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>`).join('')).join('')
+      const spider = `<line x1="${sx}" y1="0" x2="${sx}" y2="${sy}" stroke="rgba(255,255,255,.8)" stroke-width="2"/><g transform="translate(${sx} ${sy})">${legs}<ellipse cx="0" cy="0" rx="18" ry="22" fill="#111"/><circle cx="0" cy="-24" r="12" fill="#111"/><circle cx="-5" cy="-26" r="3" fill="#fff"/><circle cx="5" cy="-26" r="3" fill="#fff"/></g>`
+      return box(svg(web(false) + web(true) + spider))
+    }
+    if (kind === 'blooms') {
+      const heart = o.shape === 'heart'
+      const flower = (x, y, s, c, k) => `<g transform="translate(${x} ${y}) rotate(${4 * Math.sin(TAU * (u + 0.2 * k))}) scale(${(s / 100) * pop})">${heart ? `<path transform="translate(-50 -50)" d="${HEART}" fill="${c}" stroke="#fff" stroke-width="6"/>` : `${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a})" cx="0" cy="-26" rx="17" ry="26" fill="${c}" stroke="rgba(0,0,0,.12)" stroke-width="2"/>`).join('')}<circle r="13" fill="#f5c542"/><circle r="6" fill="#e09f1f"/>`}</g>`
+      const leaf = (x, y, a) => (heart ? '' : `<path transform="translate(${x} ${y}) rotate(${a}) scale(${pop})" d="M0 0 C30 -20 70 -10 90 0 C70 10 30 20 0 0 Z" fill="#3f9b5a"/>`)
+      const cluster = (x, y, dir, k) => leaf(x, y, dir > 0 ? 20 : 160) + leaf(x, y, dir > 0 ? 70 : 110)
+        + flower(x + dir * 0.02 * W, y + 0.01 * H, 0.16 * W, cs[k % cs.length], k) + flower(x + dir * 0.13 * W, y + 0.005 * H, 0.11 * W, cs[(k + 1) % cs.length], k + 1) + flower(x + dir * 0.04 * W, y + 0.065 * H, 0.1 * W, cs[(k + 2) % cs.length], k + 2)
+      const top = (o.low ? 0.115 : 0.02) * H
+      return box(svg(cluster(0.02 * W, top, 1, 0) + cluster(0.98 * W, top, -1, 2), 'filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))'))
+    }
+    return ''
+  }
+  /** Twinkling stars around a box (x, y its centre, w, h its size, as shares of the frame), on its edge and a
+   *  little outside it, so the product itself stays clear. */
+  function SPARKLE(o, F, op) {
+    const n = Math.max(3, Math.min(16, Math.round(o.n || 9)))
+    const cs = cols(o.colors, ['#fff6c8', '#ffffff'])
+    const u = loopU(F)
+    const cx = W * (o.x ?? 0.5), cy = H * (o.y ?? 0.45), bw = W * (o.w ?? 0.5), bh = H * (o.h ?? 0.25)
+    let out = ''
+    for (let i = 0; i < n; i++) {
+      const a = TAU * (i / n + 0.08 * rnd(`spa${i}`)), far = 0.5 + 0.18 * rnd(`spo${i}`)
+      const tw = Math.max(0, Math.sin(TAU * ((2 + (i % 2)) * u + rnd(`spp${i}`))))
+      const s = W * (0.05 + 0.04 * rnd(`sps${i}`)) * tw
+      if (s < 2) continue
+      out += `<div style="position:absolute;left:${cx + Math.cos(a) * bw * far - s / 2}px;top:${cy + Math.sin(a) * bh * far - s / 2}px;width:${s}px;height:${s}px;transform:rotate(${20 * tw}deg)">${SHAPE.twinkle(cs[i % cs.length])}</div>`
+    }
+    return out ? `<div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;opacity:${op};filter:drop-shadow(0 0 6px rgba(255,214,120,.85))">${out}</div>` : ''
+  }
+  /** A firework at (x, y) going off at `at` seconds: sparks thrown out, falling and fading over 1.45 s. */
+  function FIREWORK(o, t) {
+    const age = t - o.at
+    if (age < 0 || age > 1.5) return ''
+    const cs = cols(o.colors, ['#ffd400', '#ff3b77', '#3bc9ff', '#ffffff'])
+    const x0 = W * (o.x ?? 0.5), y0 = H * (o.y ?? 0.3), seed = `${o.x}|${o.y}|${o.at}`
+    let out = ''
+    for (let i = 0; i < 30; i++) {
+      const a = TAU * (i / 30) + 0.1 * rnd(`fa${seed}${i}`), v = W * (0.38 + 0.18 * rnd(`fv${seed}${i}`)), c = cs[i % cs.length]
+      for (let tr = 0; tr < 3; tr++) {
+        const tt = Math.max(0, age - tr * 0.05)
+        const d = (v * (1 - Math.exp(-2.2 * tt))) / 2.2
+        const x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d + 0.18 * W * tt * tt
+        const s = W * 0.012 * (1 - tr * 0.25)
+        out += `<div style="position:absolute;left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;border-radius:50%;background:${c};box-shadow:0 0 ${2 * s}px ${c};opacity:${Math.max(0, 1 - age / 1.45) * (1 - tr * 0.3)}"></div>`
+      }
+    }
+    const flash = Math.max(0, 1 - age / 0.12)
+    if (flash > 0) out += `<div style="position:absolute;left:${x0 - 0.08 * W}px;top:${y0 - 0.08 * W}px;width:${0.16 * W}px;height:${0.16 * W}px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(255,255,255,0) 70%);opacity:${flash}"></div>`
+    return out
+  }
+  /** An event pack's layer at t, under the titles: its edges, what falls, the garland, sparkle, fireworks. A plan:
+   *    { pack?, edge?: [{ kind, from, to, colors?, shape? }], fall?: [{ shape, from, to, n?, area?, dir?, size?, colors? }],
+   *      garland?: [{ kind, from, to, colors? }], sparkle?: [{ x, y, w, h, from, to, n?, colors? }],
+   *      bursts?: [{ x, y, at, colors? }] } */
+  function SEASON(s, t) {
+    const F = Math.round(t * FPS)
+    let out = ''
+    const each = (list, draw) => {
+      for (const o of Array.isArray(list) ? list : []) {
+        if (!o || t < o.from || t >= o.to) continue
+        const op = windowOp(t, o.from, o.to)
+        if (op > 0) out += draw(o, op, Math.round((t - o.from) * FPS))
+      }
+    }
+    each(s.edge, (o, op, f) => EDGE(o, F, f, op))
+    each(s.fall, (o, op) => FALL(o, F, op))
+    each(s.garland, (o, op, f) => GARLAND(o, F, f, op))
+    each(s.sparkle, (o, op) => SPARKLE(o, F, op))
+    for (const b of Array.isArray(s.bursts) ? s.bursts : []) if (b) out += FIREWORK(b, t)
+    return out
+  }
+  // The sale's titles. Placed and timed like any title (x, y its centre); the words are the plan's own.
+  Object.assign(TITLE, {
+    /** A starburst that spins in with the offer on it: the first line big ("30%"), the next under it ("OFF"),
+     *  sub over it small ("UP TO", kept whenever the offer says it). */
+    badge(o, f, dur) {
+      const s = W * (o.size ?? 0.3), p = spring(f, 10, 150, 0.8), e = fadeOut(f, dur, 6)
+      const ls = String(o.text).toUpperCase().split('\n').slice(0, 2)
+      const c = hex(o.color, '#ffd400'), ink = inkOn(c)
+      const big = Math.min(0.32 * s, (0.7 * s) / (Math.max(2, ls[0].length) * 0.5))
+      const small = (l, k) => `<div style="font:400 ${Math.min(k * s, (0.6 * s) / (Math.max(3, l.length) * 0.5))}px Anton;line-height:1;color:${ink}">${esc(l)}</div>`
+      const spin = (o.rotate ?? -10) - (1 - p) * 140 + (f > 20 ? 3 * Math.sin(((f - 20) / FPS) * TAU * 0.5) : 0)
+      const inner = `<div style="position:relative;width:${s}px;height:${s}px;display:grid;place-items:center"><svg viewBox="0 0 100 100" width="${s}" height="${s}" style="position:absolute;left:0;top:0;overflow:visible;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))"><path d="${BURST}" fill="#141414" transform="translate(50 50) scale(1.07) translate(-50 -50)"/><path d="${BURST}" fill="${c}"/><circle cx="50" cy="50" r="31" fill="none" stroke="${ink}" stroke-opacity=".35" stroke-width="1.6" stroke-dasharray="3 3"/></svg><div style="position:relative;display:flex;flex-direction:column;align-items:center;line-height:.95">${o.sub ? small(String(o.sub).toUpperCase(), 0.12) : ''}<div style="font:400 ${big}px Anton;color:${ink};letter-spacing:1px">${esc(ls[0])}</div>${ls[1] ? small(ls[1], 0.16) : ''}</div></div>`
+      return at(o.x ?? 0.78, o.y ?? 0.17, spin, p * (0.9 + 0.1 * e), inner, `opacity:${Math.min(1, 2 * p) * e}`)
+    },
+    /** A corner sash with a short word ("SALE", "BLACK FRIDAY"): across the top left corner, or the top right
+     *  when x is over 0.5. It slides in from its corner. */
+    sash(o, f, dur) {
+      const right = (o.x ?? 0.2) > 0.5
+      const text = String(o.text).toUpperCase().replace(/\n/g, ' ')
+      const c = hex(o.color, '#e11d48'), ink = inkOn(c)
+      const len = 0.78 * W, h = 0.085 * W
+      const fs = Math.min(0.56 * h, (0.5 * len) / (Math.max(4, text.length) * 0.48))
+      const p = spring(f, 16, 150), e = interp(f, [dur - 8, dur], [1, 0])
+      const slide = (1 - p) * 0.35 * W, cx = right ? 0.83 * W : 0.17 * W, cy = 0.17 * W
+      const band = `<div style="width:${len}px;height:${h}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 45%,rgba(0,0,0,.2)),${c};box-shadow:0 10px 24px rgba(0,0,0,.4);border-top:2px dashed rgba(255,255,255,.55);border-bottom:2px dashed rgba(255,255,255,.55);font:400 ${fs}px Anton;letter-spacing:${0.06 * fs}px;color:${ink};white-space:nowrap">${esc(text)}</div>`
+      return `<div style="position:absolute;left:${cx - len / 2 + (right ? slide : -slide)}px;top:${cy - h / 2 - slide}px;transform:rotate(${right ? 45 : -45}deg);opacity:${e}">${band}</div>`
+    },
+    /** A coupon with the code on it: its label (sub, "USE CODE") over the code, notches on both sides. */
+    ticket(o, f, dur) {
+      const code = String(o.text).toUpperCase().replace(/\n/g, ' ')
+      const w = W * (o.size ?? 0.66), h = 0.36 * w, n = 0.09 * h, r = 0.06 * h
+      const c = hex(o.color, '#ffd400'), ink = inkOn(c)
+      const cs2 = Math.min(0.34 * h, (0.7 * w) / (Math.max(4, code.length) * 0.62))
+      const p = spring(f, 14, 160), e = fadeOut(f, dur)
+      const shape = `M${r} 0 H${w - r} Q${w} 0 ${w} ${r} V${h / 2 - n} A${n} ${n} 0 0 0 ${w} ${h / 2 + n} V${h - r} Q${w} ${h} ${w - r} ${h} H${r} Q0 ${h} 0 ${h - r} V${h / 2 + n} A${n} ${n} 0 0 0 0 ${h / 2 - n} V${r} Q0 0 ${r} 0 Z`
+      const svgT = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;overflow:visible;filter:drop-shadow(0 14px 22px rgba(0,0,0,.45))"><path d="${shape}" fill="${c}"/><rect x="${0.06 * w}" y="${0.12 * h}" width="${0.88 * w}" height="${0.76 * h}" rx="${0.05 * h}" fill="none" stroke="${ink}" stroke-opacity=".45" stroke-width="3" stroke-dasharray="10 8"/></svg>`
+      const inner = `<div style="position:relative;width:${w}px;height:${h}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${0.03 * h}px">${svgT}<div style="position:relative;font:800 ${0.15 * h}px Montserrat;letter-spacing:${0.02 * w}px;color:${ink};opacity:.85">${esc(String(o.sub || 'USE CODE').toUpperCase())}</div><div style="position:relative;font:700 ${cs2}px 'Space Mono';letter-spacing:${0.08 * cs2}px;color:${ink}">${esc(code)}</div></div>`
+      return at(o.x ?? 0.5, o.y ?? 0.22, o.rotate ?? -3, 0.85 + 0.15 * p, inner, `margin-top:${(1 - p) * 0.06 * H}px;opacity:${Math.min(1, 2 * p) * e}`)
+    },
+    /** When the offer ends ("ENDS DEC 15"), beside a clock whose hand goes round. */
+    ends(o, f, dur) {
+      const text = String(o.text).toUpperCase().replace(/\n/g, ' ')
+      const size = W * (o.size ?? 0.05)
+      const c = hex(o.color, '#141414'), ink = inkOn(c)
+      const p = spring(f, 13, 170), e = fadeOut(f, dur)
+      const clock = `<svg viewBox="0 0 100 100" width="${1.3 * size}" height="${1.3 * size}" style="overflow:visible"><circle cx="50" cy="50" r="44" fill="#fff" stroke="#141414" stroke-width="8"/><line x1="50" y1="50" x2="50" y2="24" stroke="#141414" stroke-width="8" stroke-linecap="round"/><line x1="50" y1="50" x2="50" y2="16" stroke="#e11d48" stroke-width="6" stroke-linecap="round" transform="rotate(${(f / FPS) * 180} 50 50)"/><circle cx="50" cy="50" r="6" fill="#141414"/></svg>`
+      const pill = `<div style="display:flex;align-items:center;gap:${0.35 * size}px;background:${c};color:${ink};font:800 ${size}px Montserrat;letter-spacing:1px;white-space:nowrap;padding:${0.22 * size}px ${0.6 * size}px ${0.22 * size}px ${0.3 * size}px;border-radius:${size}px;box-shadow:0 10px 24px rgba(0,0,0,.4)">${clock}${esc(text)}</div>`
+      return at(o.x ?? 0.5, o.y ?? 0.3, o.rotate ?? 0, 0.8 + 0.2 * p, pill, `opacity:${Math.min(1, 2 * p) * e}`)
+    },
+    /** A price tag: the old price (sub) struck out, then the new one (text) pops. */
+    pricetag(o, f, dur) {
+      const now = String(o.text).replace(/\n/g, ' '), was = String(o.sub || '')
+      const w = W * (o.size ?? 0.42), h = 0.62 * w
+      const c = hex(o.color, '#fff8e6')
+      const p = spring(f, 12, 140), e = fadeOut(f, dur)
+      const q = interp(f, [8, 14], [0, 1], E.out(E.quad)), pop = was ? spring(f - 12, 10, 200, 0.7) : 1
+      const ang = (o.rotate ?? 8) + 10 * Math.exp(-f / 12) * Math.cos(f / 3.5)
+      const tag = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;overflow:visible;filter:drop-shadow(0 12px 20px rgba(0,0,0,.45))"><path d="M${0.22 * h} 0 H${w - 0.06 * h} Q${w} 0 ${w} ${0.06 * h} V${h - 0.06 * h} Q${w} ${h} ${w - 0.06 * h} ${h} H${0.22 * h} L0 ${h / 2} Z" fill="${c}" stroke="#141414" stroke-width="5" stroke-linejoin="round"/><circle cx="${0.2 * h}" cy="${h / 2}" r="${0.07 * h}" fill="#141414"/></svg>`
+      const wasS = Math.min(0.26 * h, (0.6 * w) / (Math.max(3, was.length) * 0.55)), nowS = Math.min(0.42 * h, (0.66 * w) / (Math.max(3, now.length) * 0.55))
+      const line = `<div style="position:absolute;left:-6%;top:48%;height:${Math.max(5, 0.09 * wasS)}px;width:${112 * q}%;background:#e11d48;border-radius:4px;transform:rotate(-8deg)"></div>`
+      const inner = `<div style="position:relative;width:${w}px;height:${h}px;box-sizing:border-box;padding-left:${0.2 * h}px;display:flex;flex-direction:column;align-items:center;justify-content:center">${tag}${was ? `<div style="position:relative;font:800 ${wasS}px Montserrat;color:#6b6b6b">${esc(was)}${line}</div>` : ''}<div style="position:relative;font:400 ${nowS}px Anton;color:#e11d48;line-height:1;transform:scale(${pop})">${esc(now)}</div></div>`
+      return at(o.x ?? 0.74, o.y ?? 0.2, ang, 0.8 + 0.2 * p, inner, `opacity:${Math.min(1, 2 * p) * e}`)
+    },
+  })
+
   // ── 4.6 captions ───────────────────────────────────────────────────────────
   const SENTENCE = ['sentence', 'boxed', 'karaoke']
   /** Cut a sentence longer than max characters at the word boundary nearest
@@ -513,7 +830,8 @@
    *      disclaimer?: { text, from, y? },
    *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],
    *      progress?: { from, to, marks: [{ text, at }], color? },
-   *      checklist?: { from, to, title?, items: [{ text, at }], x?, y?, color? } }
+   *      checklist?: { from, to, title?, items: [{ text, at }], x?, y?, color? },
+ *      season?: an event pack's layer, drawn under the titles (SEASON above) }
    *  Empty ('') when nothing is on screen. Pure. */
   function frame(plan, t, cache) {
     const p = plan || {}
@@ -521,6 +839,8 @@
     const cta = p.cta && typeof p.cta === 'object' ? p.cta : null
     const stacked = cta && STACKED.includes(cta.variant)
     if (p.disclaimer && p.disclaimer.text && t >= (p.disclaimer.from || 0)) html += FINE({ text: p.disclaimer.text, y: p.disclaimer.y ?? (stacked && t >= cta.from ? 0.826 : 0.822) }, (t - (p.disclaimer.from || 0)) * FPS)
+    // An event pack's layer (snow, lights, an edge, sparkle, fireworks), under every title.
+    if (p.season && typeof p.season === 'object') html += SEASON(p.season, t)
     for (const ti of p.titles || []) {
       if (!ti || !TITLE[ti.style] || !ti.text || t < ti.from || t >= ti.to) continue
       html += TITLE[ti.style](ti, (t - ti.from) * FPS, (ti.to - ti.from) * FPS)
@@ -549,7 +869,7 @@
     return round(html)
   }
 
-  const KIT = { W, H, FPS, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, REACT_KINDS, FLASH_HZ, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
+  const KIT = { W, H, FPS, LOOP_S, FALL_SHAPES, GARLAND_KINDS, EDGE_KINDS, SEASON, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, REACT_KINDS, FLASH_HZ, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
   root.MVPKit = KIT
   if (typeof module === 'object' && module && module.exports) module.exports = KIT
 })(typeof window !== 'undefined' ? window : globalThis)

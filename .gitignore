@@ -43,3 +43,4 @@ extension-signing/
 
 # The look kit fonts, fetched when the video server image is built (ingest-service/kit/get-fonts.sh)
 ingest-service/kit/fonts/
+scripts/look-kit/pack-reel.js

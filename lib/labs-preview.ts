@@ -10,7 +10,7 @@ import { normalizeTier } from '@/lib/tier'
 import { canSeeNav } from '@/lib/feature-access'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_TIERS } from '@/lib/trybe-free'
 
-export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'trybe_app_send'
+export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'trybe_app_send' | 'event_packs'
 
 /** Who may use each preview feature: 'admin' while testing, 'labs' once open to Pro. */
 const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
@@ -197,6 +197,11 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // EDITING WITH INTENT, step 1 (lib/intent-run; Seb, 2026-12-03): titles that follow what is said, one AI call per video.
   // Open with the look kit since 2026-12-08, the overlays with it.
   intent_edit: 'labs',
+  // EVENT PACKS (lib/event-packs; Seb, 2026-12-09: "build a holiday pack the best way you know how. Then ...
+  // a sales pack ... Then ... Valentine's Day ... And then ... the biggest events of the year"): snow, lights,
+  // hearts, fireworks, a sale's badge and code, put on a Video Builder video that talks about the event in its
+  // weeks, or about a sale. Admin first, so Seb sees real videos made with them before members do.
+  event_packs: 'admin',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }

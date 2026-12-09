@@ -1348,7 +1348,7 @@ const { buildEditGraph, cleanInserts, snapSegments, editSeconds, masterSize, dri
 const { joinFiles, ffprobeInfo, probeWhy } = require('./join-takes')
 const { joinClips, clipFrames, clipProblem, CLIP_VIDEO_ARGS } = require('./clip-join')
 // THE LOOK KIT (Seb, 2026-12-01): its moving pieces drawn by Chromium (kit-render.js).
-const { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan } = require('./kit-render')
+const { renderKitTrack, renderKitStills, kitStatus, cleanKitPlan, seasonSaid } = require('./kit-render')
 const { lookPassGraph, cleanMoves } = require('./edit-filters')
 // Whether this server can draw the look kit, checked at boot and again on
 // /health at most once a minute, so MVP can say so instead of guessing.
@@ -1723,7 +1723,7 @@ async function renderEditJob(body, report = () => {}) {
         const tr = await renderKitTrack({ plan: kitPlan, seconds, dir, onPct: (p) => report('look', p) })
         inputs.push('-i', tr.file)
         kit = { input: next++ }
-        kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!kitPlan.captions, titles: (kitPlan.titles || []).length, cue: !!kitPlan.cta, finePrint: !!kitPlan.disclaimer }
+        kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!kitPlan.captions, titles: (kitPlan.titles || []).length, cue: !!kitPlan.cta, finePrint: !!kitPlan.disclaimer, season: seasonSaid(kitPlan) }
       } catch (e) {
         console.error('[render-edit] look kit left out', e && e.message)
         kitSaid = { missed: String((e && e.message) || e).slice(0, 200) }
@@ -2007,7 +2007,7 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
         try {
           const tr = await renderKitTrack({ plan, seconds, dir: work, onPct: (p) => report('look', p) })
           kitFile = tr.file
-          kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!plan.captions, titles: (plan.titles || []).length, cue: !!plan.cta, finePrint: !!plan.disclaimer }
+          kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!plan.captions, titles: (plan.titles || []).length, cue: !!plan.cta, finePrint: !!plan.disclaimer, season: seasonSaid(plan) }
         } catch (e) {
           console.error('[assemble-edit] look kit left out', e && e.message)
           kitSaid = { missed: String((e && e.message) || e).slice(0, 200) }

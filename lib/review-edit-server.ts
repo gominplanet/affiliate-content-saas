@@ -51,6 +51,7 @@ import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
 import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, type IntentKept } from '@/lib/intent-run'
 import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
+import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
 import { mapClipFaces } from '@/lib/face-map-ai'
 import { learnedRules as intentRules, editLogKey, type EditLogEntry } from '@/lib/intent-review'
 import type { IntentRules, Structure } from '@/lib/intent-director'
@@ -205,6 +206,13 @@ export async function studioOf(db: Db, row: Pick<EditRow, 'user_id' | 'studio_br
   const { data } = await db.from('trybe_brand_rules').select('brand_id, brand_name, sheet').eq('user_id', row.user_id).eq('brand_id', row.studio_brand_id).maybeSingle()
   if (!data?.sheet) return null
   return sheetToCampaign(readSheet(data.sheet), { id: String(data.brand_id), name: String(data.brand_name || '') })
+}
+
+/** The brand's offer, from its rule sheet (lib/studio-rules), for a sale's words (lib/event-packs). */
+async function offerOf(db: Db, row: Pick<EditRow, 'user_id' | 'studio_brand_id'>): Promise<Offer | null> {
+  if (!row.studio_brand_id) return null
+  const { data } = await db.from('trybe_brand_rules').select('sheet').eq('user_id', row.user_id).eq('brand_id', row.studio_brand_id).maybeSingle()
+  return data?.sheet ? readSheet(data.sheet).offer : null
 }
 
 /** A TRYBE ad's batch and scripts (migration 468), or null for any other video. */
@@ -719,12 +727,12 @@ export async function filmedTimes(token: string, fileIds: string[]): Promise<{ r
 export interface Placed {
   title: { from: number; to: number } | { missed: string } | null; pictures: PictureTime[]; callouts?: CalloutTime[]; music?: MusicPlaced | null
   /** THE LOOK KIT (lib/look-kit): the mix asked for, and what the video server said it drew. */
-  kit?: { mix: KitMix; said?: KitBack } | null
+  kit?: { mix: KitMix; said?: KitBack; pack?: PackKept; season?: boolean } | null
   /** A clip made without captions or a title, for the look drawn when its videos are put together. */
   bare?: boolean
 }
 /** What the video server said about the look kit on one video (ingest-service kit-render). */
-export interface KitBack { drawn?: boolean; missed?: string; titles?: number; captions?: boolean; cue?: boolean; finePrint?: boolean }
+export interface KitBack { drawn?: boolean; missed?: string; titles?: number; captions?: boolean; cue?: boolean; finePrint?: boolean; season?: string[] }
 
 /** THE LOOK KIT on a video: the member's choice, when it is not Classic and
  *  their Labs switch lets them (lib/labs-preview look_kit); else null, and
@@ -1120,6 +1128,11 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // THE LOOK KIT, EDITING WITH INTENT AND THE OVERLAYS: Pro and TRYBE MVP Plus since 2026-12-08 (lib/trybe-plan lookKitOpen).
   const kitAllowed = await kitOpenFor(db, first.user_id).catch(() => false)
   const intentAllowed = kitAllowed
+  // EVENT PACKS (lib/event-packs; Seb, 2026-12-09): the holiday, a sale, Valentine's and the year's big events,
+  // put on a video that talks about them. Admin first (lib/labs-preview event_packs).
+  const packsOpen = kitAllowed && canUsePreview('event_packs', tier)
+  const offer = packsOpen ? await offerOf(db, first).catch(() => null) : null
+  const today = todayUS()
   let nextK = 0
   const recent: Structure[] = []
   if (kitAllowed && first.studio_project_id) {
@@ -1245,8 +1258,18 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const ctaFrom = mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null
     const heroText = (cleanSettings((mine[0] as PartRow).settings).title.text || cs.title.text || '').trim() || null
     const intent = intents.get(c.id) ?? null
-    const plan = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
-    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix } } : {}) }
+    const looked = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
+    // ITS EVENT PACK: the one the set chose, or (Auto) the event the video talks about in its weeks, or its sale.
+    let pack: PackResult | null = null
+    if (looked && choice && packsOpen && (choice.pack ?? 'auto') !== 'off') {
+      const said = all.words.map((w) => ({ text: w.text, start: w.start }))
+      const facts = saleFacts({ words: said, offer, rules: rules ? { noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, neverSay: rules.product.neverSay } : {}, today })
+      const pick = packFor({ choice: choice.pack ?? 'auto', text: said.map((w) => w.text).join(' '), offerText: offer?.text ?? '', today, sale: facts })
+      const faces = videoFaces((mine as PartRow[]).map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.faces?.samples })))
+      if (pick) pack = packPlan(pick, facts, { seconds: all.seconds, hookEnd: each[0]?.seconds ?? null, ctaFrom, level: intensityOf(intent, choice.intensity), faces })
+    }
+    const plan = withPack(looked, pack, mix?.color)
+    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}) }
     await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(intent ? { intent } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
@@ -1257,7 +1280,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     // What moves the picture (the grade split, the punches), drawn by the video server under the titles.
     const moves = plan && intent?.kit?.moves ? intent.kit.moves : null
     // The stills sheet: one frame 0.7 s into each title the editor placed, and just after the colour comes back.
-    const qaStills = plan && intent?.kit ? stillsAt(intent.kit, all.seconds) : []
+    const qaStills = [...new Set([...(plan && intent?.kit ? stillsAt(intent.kit, all.seconds) : []), ...(pack ? pack.titles.filter((t) => t.style !== 'confetti').map((t) => Math.round(Math.min(t.to - 0.05, t.from + 0.7) * 100) / 100) : [])])].filter((t) => t >= 0 && t < all.seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
     items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}) })
     sentIds.push(c.id)
   }
@@ -1344,7 +1367,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const placedNow = info.placed ? { ...info.placed, music, ...(kitNow ? { kit: kitNow } : {}) } : null
   // The black and white and the punches as the video server says it drew them (or did not).
   const movesBack = body.look && typeof body.look === 'object' ? (body.look as { moves?: unknown }).moves : undefined
-  const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}${movesSaid(info.intent?.kit?.moves ?? null, movesBack)}` : ''
+  const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}${movesSaid(info.intent?.kit?.moves ?? null, movesBack)}${packSaid(kitNow.pack, kitNow.said, { season: !!kitNow.season })}` : ''
   const madeAt = now()
   // A video put together from clips says which (lib/studio-clips).
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''

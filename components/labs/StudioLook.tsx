@@ -18,6 +18,7 @@ import {
   CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, type KitChoice, type KitMix, type LookMode,
 } from '@/lib/look-kit'
 import { INTENSITIES, INTENSITY_WORDS, DEFAULT_INTENSITY } from '@/lib/intent-director'
+import { PACKS, PACK_IDS, packPlan, withPack, packsInSeason, todayUS, type PackChoice, type PackId, type SaleFacts } from '@/lib/event-packs'
 
 const PURPLE = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
@@ -54,12 +55,26 @@ const DEMO_SECONDS = 7
 function demoWords() { return SAMPLE.map((text, i) => ({ text, start: 0.4 + i * 0.36, end: 0.4 + i * 0.36 + 0.32 })) }
 
 /** One phone playing a look on a loop. */
-export function LookPhone({ mix, brand, title, width = 150, label }: { mix: KitMix; brand: string; title: string; width?: number; label?: string }) {
+/** A pack as the preview shows it: a sample offer on the packs that are about a sale. */
+const SAMPLE_SALE: SaleFacts = { percent: { n: '20', upTo: false }, code: 'SAVE20', price: null, ends: null, name: 'SALE', saidAt: 2.6, endOnly: false, source: 'words', left: [] }
+/** The pack a preview wears: the one chosen, or for Auto the one in season today (none out of season). */
+export function previewPack(choice: PackChoice | undefined): PackId | null {
+  const c = choice ?? 'auto'
+  if (c === 'off') return null
+  return c === 'auto' ? packsInSeason(todayUS())[0] ?? null : c
+}
+
+export function LookPhone({ mix, brand, title, width = 150, label, pack = null }: { mix: KitMix; brand: string; title: string; width?: number; label?: string; pack?: PackId | null }) {
   const stage = useRef<HTMLDivElement>(null)
   const [kit, setKit] = useState<Kit | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => { let on = true; void loadKit().then((k) => { if (!on) return; if (k) setKit(k); else setFailed(true) }); return () => { on = false } }, [])
-  const plan = useMemo(() => kitPlan({ mix, seconds: DEMO_SECONDS, words: demoWords(), title, hookEnd: 2.4, ctaFrom: 4.6, cueText: cueTextFor({ mode: 'own', own: mix, cueText: '', finePrint: '' }, brand) }), [mix, brand, title])
+  const plan = useMemo(() => {
+    const base = kitPlan({ mix, seconds: DEMO_SECONDS, words: demoWords(), title, hookEnd: 2.4, ctaFrom: 4.6, cueText: cueTextFor({ mode: 'own', own: mix, cueText: '', finePrint: '' }, brand) })
+    if (!pack) return base
+    const res = packPlan({ id: pack, why: 'preview' }, PACKS[pack].saleFirst ? SAMPLE_SALE : null, { seconds: DEMO_SECONDS, hookEnd: 2.4, ctaFrom: 4.6, level: 'story' })
+    return withPack(base, res, mix.color)
+  }, [mix, brand, title, pack])
   useEffect(() => {
     if (!kit || !stage.current) return
     const el = stage.current
@@ -102,7 +117,7 @@ function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => vo
 }
 
 /** The look for a set: the picker, the live preview, and the saved default. */
-export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false }: {
+export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false }: {
   kit: KitChoice
   onChange: (k: KitChoice) => void
   brand: string
@@ -113,6 +128,8 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   onSaveDefault: (k: KitChoice) => Promise<boolean>
   /** Editing with intent is on for this member (Labs): how much of it shows. */
   intent?: boolean
+  /** Event packs are on for this member (Labs, lib/event-packs). */
+  packs?: boolean
 }) {
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
@@ -122,6 +139,9 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   const cueBad = cueDraft.trim() !== '' && cueRefused(cueDraft)
   const isSaved = !!savedKit && JSON.stringify(cleanKit(savedKit)) === JSON.stringify(cleanKit(kit))
   const shown = title.trim() || 'the one thing I changed'
+  const packChoice: PackChoice = kit.pack ?? 'auto'
+  const inSeason = packs ? packsInSeason(todayUS()) : []
+  const shownPack = packs ? previewPack(packChoice) : null
   const phones: Array<{ mix: KitMix; label: string }> = kit.mode === 'classic' ? []
     : kit.mode === 'auto' ? [0, 1, 2].map((k) => ({ mix: mixFor(kit, k)!, label: `Video ${k + 1}` }))
       : [{ mix: mixFor(kit, 0)!, label: MODE_WORDS[kit.mode].name }]
@@ -145,7 +165,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
 
       {phones.length > 0 && (
         <div className="flex flex-wrap gap-3">
-          {phones.map((p) => <LookPhone key={`${p.label}-${JSON.stringify(p.mix)}`} mix={p.mix} brand={brand} title={shown} label={p.label} width={phones.length > 1 ? 120 : 150} />)}
+          {phones.map((p) => <LookPhone key={`${p.label}-${JSON.stringify(p.mix)}-${shownPack ?? ''}`} mix={p.mix} brand={brand} title={shown} label={p.label} width={phones.length > 1 ? 120 : 150} pack={shownPack} />)}
         </div>
       )}
 
@@ -180,6 +200,27 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
             {INTENSITIES.map((v) => <Chip key={v} on={(kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
           </Row>
           <p style={soft}>MVP reads what is said in each video and shows its shape: a before and after, a count, a question and its answer, the number that matters. {INTENSITY_WORDS[kit.intensity ?? DEFAULT_INTENSITY].says}. You can change it on each video after it is made, at no cost.</p>
+        </div>
+      )}
+
+      {kit.mode !== 'classic' && packs && (
+        <div className="space-y-1.5 text-[12.5px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor="look-event-pack" className="w-20 shrink-0 font-semibold">Event look</label>
+            <select id="look-event-pack" value={packChoice} onChange={(e) => set({ pack: e.target.value as PackChoice })}
+              className="rounded-xl border px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)', color: 'var(--text-1, inherit)' }}>
+              <option value="auto">Auto (recommended)</option>
+              <option value="off">Off</option>
+              {PACK_IDS.map((id) => <option key={id} value={id}>{PACKS[id].name}</option>)}
+            </select>
+          </div>
+          <p style={soft}>
+            {packChoice === 'auto'
+              ? <>MVP adds an event look only to a video that talks about the event in its weeks, or about a sale. {inSeason.length ? <>In season now: {inSeason.map((id) => PACKS[id].name).join(', ')}. {PACKS[inSeason[0]].when}.</> : 'No event is in season today, so only a sale the video gives adds a look.'}</>
+              : packChoice === 'off'
+                ? 'No event or sale looks on this set.'
+                : <>{PACKS[packChoice].says}. On every video in this set.{PACKS[packChoice].saleFirst ? ' The preview shows a sample offer: a video shows only the percent, code, price or end date its brand’s offer or its words give.' : ''}</>}
+          </p>
         </div>
       )}
 

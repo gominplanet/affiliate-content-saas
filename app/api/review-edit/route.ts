@@ -327,6 +327,8 @@ export async function GET(request: Request) {
     lookKit: lookKitOpen(g.tier, g.trybePlan),
     /** Editing with intent (lib/intent-run) and its overlays: titles that follow what is said, and how much of it shows. */
     intentEdit: lookKitOpen(g.tier, g.trybePlan),
+    /** Event packs (lib/event-packs): the holiday, a sale, Valentine's and the year's big events. Labs. */
+    eventPacks: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('event_packs', g.tier),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })

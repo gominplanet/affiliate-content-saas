@@ -16,6 +16,8 @@ Every piece is drawn from the time alone, by ingest-service/kit/kit.js: the
 same file MVP's video server draws each video's look with (kit-render.js). The reel names each piece at the top while it plays (section 7): it is
 the approval step before a piece reaches members. -->
 <script src="../../ingest-service/kit/kit.js"></script>
+<!-- The event packs reel (kit.html?reel=packs): made by scripts/look-kit/pack-reel.ts. -->
+<script src="pack-reel.js" onerror="window.PACK_REEL = []"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Permanent+Marker&family=Space+Mono:wght@700&family=Shrikhand&family=Bebas+Neue&family=Montserrat:wght@700;800&family=DM+Sans:wght@700;800&family=Space+Grotesk:wght@700&display=block">
 <style>
 html,body{margin:0;background:#000}
@@ -131,9 +133,20 @@ const OVERLAYS = [
 ]
 const OVERLAY_REEL = (() => { let t = 0; return OVERLAYS.map((o) => { const s = { ...o, from: t, to: t + o.len }; t += o.len; return s }) })()
 const OVERLAYS_ON = new URLSearchParams(location.search).get('reel') === 'overlays'
-window.END = OVERLAYS_ON ? OVERLAY_REEL[OVERLAY_REEL.length - 1].to : REEL[REEL.length - 1].to
+// THE EVENT PACKS REEL (lib/event-packs, Seb 2026-12-09): each pack laid on a video by the code members' videos use.
+const PACKS_ON = new URLSearchParams(location.search).get('reel') === 'packs'
+const PACK_SEGS = (() => { let t = 0; return (window.PACK_REEL || []).map((o) => { const s = { ...o, from: t, to: t + o.len }; t += o.len; return s }) })()
+window.END = PACKS_ON ? (PACK_SEGS.length ? PACK_SEGS[PACK_SEGS.length - 1].to : 1) : OVERLAYS_ON ? OVERLAY_REEL[OVERLAY_REEL.length - 1].to : REEL[REEL.length - 1].to
 
 window.render = (t) => {
+  if (PACKS_ON) {
+    const seg = PACK_SEGS.find((s) => t >= s.from && t < s.to) || PACK_SEGS[PACK_SEGS.length - 1]
+    footage(t, seg.grade || 'natural')
+    document.getElementById('vig').style.background = 'transparent'
+    document.getElementById('name').textContent = seg.name
+    document.getElementById('over').innerHTML = MVPKit.frame(seg.plan, t - seg.from)
+    return
+  }
   if (OVERLAYS_ON) {
     const seg = OVERLAY_REEL.find((s) => t >= s.from && t < s.to) || OVERLAY_REEL[OVERLAY_REEL.length - 1]
     footage(t, 'natural')

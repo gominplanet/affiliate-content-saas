@@ -21,6 +21,8 @@
 //
 // Pure, so it is tested (scripts/test-look-kit.ts).
 
+import { PACK_CHOICES, type PackChoice } from './event-packs'
+
 export const TITLE_STYLES = ['slam', 'highlight', 'marker', 'typewriter', 'tape', 'sticker', 'reveal'] as const
 export type TitleStyle = typeof TITLE_STYLES[number]
 /** The caption styles members can pick: the four on the approved reel. */
@@ -103,6 +105,8 @@ export interface KitChoice {
   finePrint: string
   /** How much of the editor's titles show (lib/intent-director INTENSITIES): Clean, Story or Bold. Labs. */
   intensity?: 'clean' | 'story' | 'bold'
+  /** The event pack (lib/event-packs): Auto (when the video talks about an event in its weeks, or a sale), Off, or one chosen. Labs. */
+  pack?: PackChoice
 }
 
 export const DEFAULT_KIT: KitChoice = { mode: 'auto', own: { ...PRESETS.bold }, cueText: '', finePrint: '' }
@@ -139,6 +143,7 @@ export function cleanKit(raw: unknown): KitChoice {
     cueText: cue && !cueRefused(cue) ? cue : '',
     finePrint: typeof r.finePrint === 'string' ? r.finePrint.replace(/[\u2013\u2014]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 140) : '',
     ...(r.intensity === 'clean' || r.intensity === 'story' || r.intensity === 'bold' ? { intensity: r.intensity } : {}),
+    ...(typeof r.pack === 'string' && (PACK_CHOICES as readonly string[]).includes(r.pack) && r.pack !== 'auto' ? { pack: r.pack as PackChoice } : {}),
   }
 }
 

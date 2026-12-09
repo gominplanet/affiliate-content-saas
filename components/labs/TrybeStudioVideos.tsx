@@ -85,6 +85,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
   // THE LOOK KIT (lib/look-kit): the picker, for those its Labs switch lets in, and their saved look.
   const [canKit, setCanKit] = useState(false)
   const [canIntent, setCanIntent] = useState(false)
+  const [canPacks, setCanPacks] = useState(false)
   // The Review Editor is Pro: TRYBE MVP Plus is never sent there (app/api/review-edit GET reviewEditor).
   const [hasEditor, setHasEditor] = useState(false)
   const [savedKit, setSavedKit] = useState<KitChoice | null>(null)
@@ -110,6 +111,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       setCanQuick(d.quickClips === true)
       setCanKit(d.lookKit === true)
       setCanIntent(d.intentEdit === true)
+      setCanPacks(d.eventPacks === true)
       setHasEditor(d.reviewEditor === true)
       setSavedKit(d.defaults?.kit ?? null)
       // Your saved look's style (title look, colour, size) is kept, but not its
@@ -293,7 +295,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           </div>
         )}
         {canKit && look.kit
-          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} intent={canIntent} /></div>
+          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} intent={canIntent} packs={canPacks} /></div>
           : <p className="text-[12px] mt-2" style={soft}>Coming next: caption styles, end cues and fine print.</p>}
       </div>
 
