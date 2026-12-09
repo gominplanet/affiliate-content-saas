@@ -20,7 +20,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
-import { DROP_MAX, EXTRA_PLACES, placeFits, readSettings, type LastBatch } from '@/lib/drop-plan'
+import { DROP_MAX, TRYBE_DROP_MAX, trybeAlone, EXTRA_PLACES, placeFits, readSettings, type LastBatch } from '@/lib/drop-plan'
 
 export const runtime = 'nodejs'
 
@@ -237,7 +237,11 @@ export async function POST(req: Request) {
   if (action === 'create') {
     const list = (Array.isArray(body.items) ? body.items : []) as NewItem[]
     if (list.length === 0) return NextResponse.json({ error: 'Add a video first.' }, { status: 400 })
-    if (list.length > DROP_MAX) return NextResponse.json({ error: `A drop holds ${DROP_MAX} videos.` }, { status: 400 })
+    // A DROP FOR TRYBE ALONE IS NOT A LIFTOFF BATCH (Seb, 2026-12-09, with 45
+    // videos on TRYBE's Upload page): it is held to 100, not a batch's 20, so
+    // a page already open sends them all on its next press, no reload.
+    const cap = trybeAlone(list) ? TRYBE_DROP_MAX : DROP_MAX
+    if (list.length > cap) return NextResponse.json({ error: cap === DROP_MAX ? `A drop holds ${DROP_MAX} videos. Launch these, then drop the rest in the next one.` : `One send to TRYBE holds ${cap} videos. Send these, then the rest.` }, { status: 400 })
     // THIS CREATOR'S OWN FILES in this project's storage, the same rule
     // Liftoff holds a video to: the drop hands these to YouTube, Amazon and
     // TRYBE with nobody watching.

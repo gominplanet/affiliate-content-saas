@@ -34,6 +34,7 @@ import { getScoutStatus, requestTrybeApi, requestTrybePutFile } from '@/lib/exte
 import { scoutAtLeast, SCOUT_TRYBE_SUBMIT_MIN_VERSION } from '@/lib/scout-version'
 import { readBrandStats, type MyBrand } from '@/lib/trybe-mybrands'
 import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
+import { dropGroups } from '@/lib/drop-plan'
 import DropTrybePicker, { emptyChoice, choiceBlocker, type TrybeChoice } from '@/components/labs/DropTrybePicker'
 import TrybeBriefCheck from '@/components/labs/TrybeBriefCheck'
 import TrybeUploadTell from '@/components/labs/TrybeUploadTell'
@@ -216,42 +217,57 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
    * videos alone. It deliberately does not reuse the draft the Drop page
    * keeps, because launching that draft from here would delete the videos the
    * creator is still setting up over there.
+   *
+   * ANY NUMBER, IN GROUPS OF 20 (Seb asked what A drop holds 20 videos means
+   * when uploading many videos inside TRYBE).
+   * A drop holds 20 because one drop is one Liftoff batch, which a TRYBE send
+   * never uses. This page let any number be added, then sent them all as one
+   * drop, so 21 or more were refused whole and nothing went. Now each 20 is
+   * its own record, sent one video at a time as before.
    */
   async function sendAll() {
     const go = vidsRef.current.filter((v) => v.stage === 'ready' && v.url && !choiceBlocker(v.choice))
     if (!go.length) return
     setSending(true)
+    const groups = dropGroups(go)
     try {
-      for (const v of go) mark(v.key, { stage: 'sending', step: 'Making the record', note: null })
-      const made = await browserHttp('/api/drop', { method: 'POST', body: {
-        action: 'create',
-        name: `TRYBE ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
-        items: go.map((v) => ({
-          fileName: v.name, sourceUrl: v.url, mimeType: v.type, sizeBytes: v.size,
-          durationSeconds: v.duration, width: v.width, height: v.height,
-          kind: v.vertical ? 'vertical' : 'long',
-          toLiftoff: false, toBlog: false, toTrybe: true, places: [], trybe: v.choice,
-        })),
-      } })
-      const items = (made.json.items ?? []) as Array<{ id: string; position: number }>
-      if (!made.ok || !items.length) {
-        // Nothing reached TRYBE: the videos go back to ready, saying why, so
-        // Send is there to press again (a failed card with no record had no
-        // way to be sent).
-        const why = String(made.json.error || 'MVP could not keep the record of this send.')
-        for (const v of go) mark(v.key, { stage: 'ready', step: null, note: `Not sent yet: ${why}` })
-        toast.error(why, { duration: 12000 })
-        return
+      for (const [gi, group] of groups.entries()) {
+        for (const v of group) mark(v.key, { stage: 'sending', step: gi === 0 ? 'Making the record' : 'Waiting for the videos before it', note: null })
       }
-      for (const m of items) {
-        const v = go[m.position]
-        if (v) mark(v.key, { itemId: m.id })
-      }
-      // One at a time, each through SCOUT, each with its own answer.
-      for (const m of items) {
-        const v = go[m.position]
-        if (!v) continue
-        await sendOne({ ...v, itemId: m.id })
+      for (const [gi, group] of groups.entries()) {
+        for (const v of group) mark(v.key, { step: 'Making the record' })
+        const made = await browserHttp('/api/drop', { method: 'POST', body: {
+          action: 'create',
+          name: `TRYBE ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${groups.length > 1 ? `, ${gi + 1} of ${groups.length}` : ''}`,
+          items: group.map((v) => ({
+            fileName: v.name, sourceUrl: v.url, mimeType: v.type, sizeBytes: v.size,
+            durationSeconds: v.duration, width: v.width, height: v.height,
+            kind: v.vertical ? 'vertical' : 'long',
+            toLiftoff: false, toBlog: false, toTrybe: true, places: [], trybe: v.choice,
+          })),
+        } })
+        const items = (made.json.items ?? []) as Array<{ id: string; position: number }>
+        if (!made.ok || !items.length) {
+          // Nothing of this group, or after it, reached TRYBE: those videos go
+          // back to ready, saying why, so Send is there to press again (a
+          // failed card with no record had no way to be sent). Groups before
+          // it keep what each card says.
+          const why = String(made.json.error || 'MVP could not keep the record of this send.')
+          for (const v of groups.slice(gi).flat()) mark(v.key, { stage: 'ready', step: null, note: `Not sent yet: ${why}` })
+          const notTried = groups.slice(gi).flat().length
+          toast.error(gi > 0 ? `The first videos were sent or tried. The other ${notTried} were not: ${why}` : why, { duration: 12000 })
+          return
+        }
+        for (const m of items) {
+          const v = group[m.position]
+          if (v) mark(v.key, { itemId: m.id })
+        }
+        // One at a time, each through SCOUT, each with its own answer.
+        for (const m of items) {
+          const v = group[m.position]
+          if (!v) continue
+          await sendOne({ ...v, itemId: m.id })
+        }
       }
     } catch (e) {
       // The record call itself threw: anything still "sending" never left.

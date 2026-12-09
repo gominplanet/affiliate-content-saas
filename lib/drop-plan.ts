@@ -18,6 +18,25 @@ import { isStudioDraftRow, WAITS_FOR_DRAFT } from '@/lib/studio-upload'
 /** A drop holds what one Liftoff batch holds. */
 export const DROP_MAX = MAX_ITEMS
 
+/** A drop that only goes to TRYBE makes no Liftoff batch, so it is not held to
+ *  a batch's 20: one send of many vertical videos goes through whole. */
+export const TRYBE_DROP_MAX = 100
+
+/** Every video in it goes to a TRYBE brand and nowhere else. */
+export function trybeAlone(items: Array<{ toTrybe?: unknown; toLiftoff?: unknown; toBlog?: unknown; places?: unknown } | null | undefined>): boolean {
+  return items.length > 0 && items.every((i) => !!i && i.toTrybe === true && i.toLiftoff !== true && i.toBlog !== true && !(Array.isArray(i.places) && i.places.length > 0))
+}
+
+/** Videos in the groups a drop can hold, in order. A TRYBE send of any number
+ *  makes one drop per group (it never uses Liftoff, which is why a drop stops
+ *  at 20), so 45 videos go as 20, 20 and 5 instead of being refused whole. */
+export function dropGroups<T>(list: T[], size = DROP_MAX): T[][] {
+  const n = Math.max(1, Math.floor(size))
+  const out: T[][] = []
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n))
+  return out
+}
+
 export type DropKind = 'long' | 'vertical'
 
 /** Vertical only when the frame says so. A file whose size the browser could

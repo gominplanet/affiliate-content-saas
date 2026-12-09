@@ -489,7 +489,10 @@ export default function DropBoard() {
     const room = DROP_MAX - vids.length
     const picked = Array.from(files).filter((f) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name))
     if (picked.length < Array.from(files).length) toast.error('Only video files can be dropped.')
-    if (picked.length > room) toast(`Taking the first ${Math.max(0, room)}. A drop holds ${DROP_MAX}.`, { duration: 7000 })
+    // Said with what to do next (Seb, 2026-12-09: "what does this mean"). One drop is one Liftoff batch.
+    if (picked.length > room) toast(room > 0
+      ? `Added the first ${room} of ${picked.length}. One drop holds ${DROP_MAX} videos: launch these, then drop the other ${picked.length - room} in the next one.`
+      : `This drop is full at ${DROP_MAX} videos. Launch it, then drop the other ${picked.length} in the next one.`, { duration: 12000 })
     const take = picked.slice(0, Math.max(0, room))
     if (take.length === 0) return
     const supabase = createBrowserClient()

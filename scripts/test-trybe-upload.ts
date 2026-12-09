@@ -10,6 +10,7 @@
 // on the Drop page.
 import { readFileSync, existsSync } from 'node:fs'
 import { canUsePreview, trybeAccess } from '../lib/labs-preview'
+import { dropGroups, DROP_MAX, TRYBE_DROP_MAX, trybeAlone } from '../lib/drop-plan'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined, detail?: unknown) => {
@@ -118,6 +119,28 @@ check('a video that is not vertical is pointed out, not blocked',
     D.indexOf('const refused = trybeOnlyRefusal(action, body)') > 0 && D.indexOf('const refused = trybeOnlyRefusal(action, body)') < D.indexOf("if (action === 'create') {"))
   check('the Drop page list stays Pro', /if \(g\.trybeOnly\) return NextResponse\.json\(\{ error: 'Drop is part of Pro\.' \}, \{ status: 403 \}\)/.test(D) && D.indexOf('if (g.trybeOnly) return') < D.indexOf("from('drops').select(DROP_COLS)"))
   check('what a TRYBE account is told has no dashes', !/[–—]| - /.test(D.match(/TRYBE_ONLY_WORDS = '([^']*)'/)?.[1] ?? '-'))
+}
+
+// ── Any number of videos, in groups a drop holds (Seb, 2026-12-09) ───────────
+{
+  // "What does this mean when trying to upload many videos inside of trybe: A
+  // drop holds 20 videos." The page took any number, then sent them as one
+  // drop, which the server refuses past 20, so nothing went.
+  const sizes = (n: number) => dropGroups(Array.from({ length: n }, (_, i) => i)).map((g) => g.length)
+  check('45 videos go as 20, 20 and 5', JSON.stringify(sizes(45)) === '[20,20,5]', sizes(45))
+  check('20 go as one, 21 as two, none as none', JSON.stringify(sizes(20)) === '[20]' && JSON.stringify(sizes(21)) === '[20,1]' && JSON.stringify(sizes(0)) === '[]')
+  check('in the order they were added, none lost or repeated', dropGroups(Array.from({ length: 47 }, (_, i) => i)).flat().join(',') === Array.from({ length: 47 }, (_, i) => i).join(','))
+  check('a group is never more than a drop holds', dropGroups(Array.from({ length: 103 }, (_, i) => i)).every((g) => g.length <= DROP_MAX && g.length > 0))
+  check('Upload videos sends each group as its own drop, one video at a time', /const groups = dropGroups\(go\)/.test(U) && /items: group\.map\(\(v\) => \(\{/.test(U) && /const v = group\[m\.position\]/.test(U) && !/items: go\.map/.test(U))
+  check('a group the record refuses sends it and every group after it back to ready, saying why', /for \(const v of groups\.slice\(gi\)\.flat\(\)\) mark\(v\.key, \{ stage: 'ready', step: null, note: `Not sent yet: \$\{why\}` \}\)/.test(U))
+  check('videos waiting for an earlier group say so', /'Waiting for the videos before it'/.test(U))
+  const DB = read('components/labs/DropBoard.tsx')
+  // A page already open, on the old code, sends all of them as one drop: the server takes it.
+  const v = { toTrybe: true, toLiftoff: false, toBlog: false, places: [] }
+  check('a send of videos for TRYBE alone counts as TRYBE alone', trybeAlone(Array.from({ length: 45 }, () => v)))
+  check('a video also for Liftoff, the blog or another place does not', !trybeAlone([v, { ...v, toLiftoff: true }]) && !trybeAlone([v, { ...v, toBlog: true }]) && !trybeAlone([{ ...v, places: ['tiktok'] }]) && !trybeAlone([{ ...v, toTrybe: false }]) && !trybeAlone([]))
+  check('the server holds a TRYBE-only drop to 100, any other to 20', TRYBE_DROP_MAX === 100 && /const cap = trybeAlone\(list\) \? TRYBE_DROP_MAX : DROP_MAX/.test(read('app/api/drop/route.ts')) && /if \(list\.length > cap\)/.test(read('app/api/drop/route.ts')))
+  check('the Drop page says what to do with the videos past 20, not only the limit', /launch these, then drop the other \$\{picked\.length - room\} in the next one/.test(DB) && /This drop is full at \$\{DROP_MAX\} videos\. Launch it, then drop the other/.test(DB))
 }
 
 // ── House style ──────────────────────────────────────────────────────────────
