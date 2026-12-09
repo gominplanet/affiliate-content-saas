@@ -29,7 +29,6 @@ import TopStrip from '@/components/trybe/TopStrip'
 import TrybeHabits from '@/components/trybe/TrybeHabits'
 import { readTopStrip } from '@/lib/trybe-strip-server'
 import { stripDay } from '@/lib/trybe-strip'
-import NextImage from 'next/image'
 import {
   Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet,
   ArrowRight, Check, Handshake, ShieldCheck, Sparkles,
@@ -60,22 +59,35 @@ const DISPLAY = { fontFamily: 'var(--font-jakarta), var(--font-sans), system-ui,
  *  TRYBE MVP Free alone, `${TOUR}-full` is TRYBE MVP Free then TRYBE MVP Plus. */
 const TOUR = '/videos/trybe-free-tour'
 
-function Nav() {
+// TRYBE'S OWN MENU (Seb, 2026-12-09: "if I click on features, it actually
+// brings me to the feature of MVP Affiliate. We should have tribe-free have a
+// different sort of top menu"). A creator who came for TRYBE (trybemvp.com
+// lands here) stays on this page: every link jumps to a part of it, and the
+// logo is TRYBE MVP's. MVP Affiliate's own pages are at the foot of the page.
+const TRYBE_MENU = (showPlan: boolean) => [
+  { label: 'What\u2019s free', href: '#whats-free' },
+  ...(showPlan ? [{ label: 'Video Builder', href: '#video-builder' }] : []),
+  { label: 'Pricing', href: '#plans' },
+  { label: 'Questions', href: '#questions' },
+]
+
+function Nav({ showPlan }: { showPlan: boolean }) {
   return (
     <nav className="sticky top-0 z-20 backdrop-blur-md px-5 sm:px-8 lg:px-12 py-4 flex items-center justify-between"
       style={{ backgroundColor: 'rgba(251,247,242,0.82)', borderBottom: `1px solid ${C.borderSoft}` }}>
-      <a href="/" className="flex items-center gap-2.5">
-        <NextImage src="/png/mvp-affiliate-trial.png" alt="MVP Affiliate" width={32} height={32} className="w-8 h-8 rounded-lg" />
-        <span className="text-[17px] font-extrabold tracking-tight" style={{ ...DISPLAY, color: C.text }}>MVP Affiliate</span>
+      {/* The plain mark: the gold plus is for TRYBE MVP Plus members (Seb, 2026-11-30). Smaller on a phone, so the button fits. */}
+      <a href="/trybe-free" className="flex items-center shrink-0" aria-label="TRYBE MVP, top of the page">
+        <span className="sm:hidden inline-flex"><TrybeMvpLogo height={17} plus={false} ink={C.text} /></span>
+        <span className="hidden sm:inline-flex"><TrybeMvpLogo height={22} plus={false} ink={C.text} /></span>
       </a>
       <div className="hidden lg:flex items-center gap-3 absolute left-1/2 -translate-x-1/2">
-        {[{ label: 'Features', href: '/features' }, { label: 'Pricing', href: '/pricing' }, { label: 'Affiliates', href: '/affiliates' }].map(a => (
+        {TRYBE_MENU(showPlan).map(a => (
           <a key={a.href} href={a.href} className="px-3 py-2 rounded-lg text-[15px] font-medium transition-colors hover:opacity-70" style={{ color: C.muted }}>{a.label}</a>
         ))}
       </div>
       <div className="flex items-center gap-3">
         <a href="/login" className="hidden sm:inline px-3 py-2 text-[15px] font-medium transition-colors hover:opacity-70" style={{ color: C.muted }}>Sign in</a>
-        <a href={TRYBE_FREE_SIGNUP} className="px-5 py-2.5 rounded-full text-[15px] font-bold text-white transition-transform hover:-translate-y-px whitespace-nowrap" style={{ backgroundColor: C.accent, boxShadow: C.glow }}>Start free on MVP</a>
+        <a href={TRYBE_FREE_SIGNUP} className="px-4 sm:px-5 py-2.5 rounded-full text-[14px] sm:text-[15px] font-bold text-white transition-transform hover:-translate-y-px whitespace-nowrap" style={{ backgroundColor: C.accent, boxShadow: C.glow }}>Start free<span className="hidden sm:inline"> on MVP</span></a>
       </div>
     </nav>
   )
@@ -153,7 +165,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
   ]
   return (
     <div style={{ backgroundColor: C.bg, color: C.text }} className="min-h-screen antialiased font-[family-name:var(--font-sans)]">
-      <Nav />
+      <Nav showPlan={showPlan} />
 
       {/* Hero: what it is on the left, the tour beside it. */}
       <header className="px-5 sm:px-8 lg:px-12 pt-12 sm:pt-20 pb-14 sm:pb-20">
@@ -391,11 +403,12 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
       </section>
 
       <footer className="py-10 text-center text-[13.5px]" style={{ borderTop: `1px solid ${C.borderSoft}`, color: C.faint, background: C.bg }}>
-        <a href="/" className="hover:opacity-70" style={{ color: C.soft }}>Back to home</a>
+        {/* MVP Affiliate's own pages, named as such (the menu above stays on this page). */}
+        <a href="/" className="hover:opacity-70" style={{ color: C.soft }}>MVP Affiliate home</a>
         <span className="mx-3">·</span>
-        <a href="/features" className="hover:opacity-70" style={{ color: C.soft }}>Features</a>
+        <a href="/features" className="hover:opacity-70" style={{ color: C.soft }}>MVP Affiliate features</a>
         <span className="mx-3">·</span>
-        <a href="/pricing" className="hover:opacity-70" style={{ color: C.soft }}>Pricing</a>
+        <a href="/pricing" className="hover:opacity-70" style={{ color: C.soft }}>All MVP plans</a>
         <div className="mt-3">MVP Affiliate: the workflow for Amazon influencers.</div>
       </footer>
     </div>
