@@ -28,7 +28,10 @@ export const LONG_AD_DAYS = 30
 
 const DAY = 86_400_000
 
-export interface AdRead { at: string; n: number }
+/** One Meta count. `page`: taken on the brand's own Page (migration 486). A 0
+ *  without it was found by the brand's name and says nothing of its ads
+ *  (lib/trybe-pick metaZeroByName), so it is never kept or read as a read. */
+export interface AdRead { at: string; n: number; page?: boolean }
 export type AdTrend = 'rising' | 'falling' | 'steady' | 'started' | 'stopped'
 
 export interface AdMomentum {
@@ -58,7 +61,10 @@ export function readAdReads(raw: unknown): AdRead[] {
   for (const r of list) {
     if (!r || typeof r !== 'object') continue
     const at = String((r as { at?: unknown }).at ?? ''), n = whole((r as { n?: unknown }).n)
-    if (n != null && Number.isFinite(Date.parse(at))) out.push({ at: new Date(Date.parse(at)).toISOString(), n })
+    const page = (r as { page?: unknown }).page === true
+    // A 0 not taken on the brand's own Page is no read (Seb, 2026-12-09).
+    if (n === 0 && !page) continue
+    if (n != null && Number.isFinite(Date.parse(at))) out.push({ at: new Date(Date.parse(at)).toISOString(), n, ...(page ? { page: true } : {}) })
   }
   return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
@@ -68,8 +74,10 @@ export function readAdReads(raw: unknown): AdRead[] {
  *  the newest AD_READS_MAX. Pure. */
 export function addAdRead(had: unknown, read: AdRead, before?: { n: number | null; at: string | null } | null): { reads: AdRead[] } {
   const all = readAdReads(had)
-  if (before && before.n != null && before.at && Number.isFinite(Date.parse(before.at)) && !all.length) all.push({ at: new Date(Date.parse(before.at)).toISOString(), n: Math.round(before.n) })
-  all.push({ at: new Date(Date.parse(read.at)).toISOString(), n: Math.round(read.n) })
+  // The count before, unless it was a 0 found by name (no read of its ads).
+  if (before && before.n != null && before.n > 0 && before.at && Number.isFinite(Date.parse(before.at)) && !all.length) all.push({ at: new Date(Date.parse(before.at)).toISOString(), n: Math.round(before.n) })
+  if (Math.round(read.n) === 0 && !read.page) return { reads: all.slice(-AD_READS_MAX) }
+  all.push({ at: new Date(Date.parse(read.at)).toISOString(), n: Math.round(read.n), ...(read.page ? { page: true } : {}) })
   const byDay = new Map<string, AdRead>()
   for (const r of all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) byDay.set(r.at.slice(0, 10), r)
   return { reads: Array.from(byDay.values()).slice(-AD_READS_MAX) }
@@ -84,9 +92,11 @@ export function readsFromChanges(changes: Array<{ before: string | null; after: 
     const t = Date.parse(c.at)
     if (!Number.isFinite(t)) continue
     const a = num(c.after), b = num(c.before)
+    // The log does not say how a count was taken, so a 0 in it may be one
+    // found by name: left out (Seb, 2026-12-09). The reads kept say it.
     // The count before the change was read before it: a day earlier at most.
-    if (b != null) out.push({ at: new Date(t - DAY).toISOString(), n: b })
-    if (a != null) out.push({ at: new Date(t).toISOString(), n: a })
+    if (b != null && b > 0) out.push({ at: new Date(t - DAY).toISOString(), n: b })
+    if (a != null && a > 0) out.push({ at: new Date(t).toISOString(), n: a })
   }
   return out.sort((x, y) => Date.parse(x.at) - Date.parse(y.at))
 }

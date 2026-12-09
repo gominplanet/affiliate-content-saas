@@ -60,7 +60,7 @@ async function main() {
   const kept = addAdRead(null, { at: iso(0), n: 30 }, { n: 12, at: iso(9) })
   check('each read kept with the count before it, one a day, the newest few', kept.reads.length === 2 && kept.reads[0].n === 12 && addAdRead(kept, { at: new Date(NOW + 3600_000).toISOString(), n: 31 }).reads.length === 2 && addAdRead({ reads: Array.from({ length: 40 }, (_, i) => ({ at: iso(40 - i), n: i })) }, { at: iso(0), n: 99 }).reads.length === AD_READS_MAX && readAdReads({ reads: [{ at: 'x', n: 1 }, { at: iso(1), n: -1 }] }).length === 0)
   check('the changes log reads as reads too', JSON.stringify(readsFromChanges([{ before: '4', after: '20', at: iso(10) }]).map((r) => r.n)) === '[4,20]')
-  check('the server keeps every read and weighs every search with them', /addAdRead\(had\?\.value, \{ at: now, n \}/.test(R) && /momentumOf\(reads, \{ n: fresh \? metaUsable\(r\) : null/.test(R) && /momentum: momentumBy\.get\(r\.brand_id\) \?\? null,\n\s+momentum/.test(R) === false && /momentum: momentumBy\.get\(r\.brand_id\) \?\? null/.test(R) && /<MomentumChip m=\{b\.momentum\} \/>/.test(O))
+  check('the server keeps every read and weighs every search with them', /addAdRead\(had\?\.value, \{ at: now, n, \.\.\.\(basis === 'page' \? \{ page: true \} : \{\}\) \}/.test(R) && /momentumOf\(reads, \{ n: fresh \? metaUsable\(r\) : null/.test(R) && /momentum: momentumBy\.get\(r\.brand_id\) \?\? null,\n\s+momentum/.test(R) === false && /momentum: momentumBy\.get\(r\.brand_id\) \?\? null/.test(R) && /<MomentumChip m=\{b\.momentum\} \/>/.test(O))
 
   // ── 4. Today's Hunt ──────────────────────────────────────────────────────────
   const first = iso(300)

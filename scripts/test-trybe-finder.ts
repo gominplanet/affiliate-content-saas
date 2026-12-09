@@ -185,7 +185,9 @@ check('Make videos step 3 says when you already filmed the product on Amazon', /
     spendingOf({ top100_hits: 0, top100_checked_at: at, meta_ads: null, meta_ads_checked_at: null }, now) === null)
   check('in the Top 100 is spending', spendingOf({ top100_hits: 2, top100_checked_at: at }, now) === true)
   check('Meta ads counted is spending', spendingOf({ meta_ads: 2100, meta_ads_checked_at: at, top100_hits: 0, top100_checked_at: at }, now) === true)
-  check('only a Meta read that found none is a no', spendingOf({ meta_ads: 0, meta_ads_checked_at: at, top100_hits: 0, top100_checked_at: at }, now) === false)
+  // Only on the brand's own Page (Seb, 2026-12-09, migration 486): a 0 by name says nothing.
+  check('only a Meta read on the brand\u2019s own Page that found none is a no', spendingOf({ meta_ads: 0, meta_ads_basis: 'page', meta_ads_checked_at: at, top100_hits: 0, top100_checked_at: at }, now) === false)
+  check('a 0 found by the brand\u2019s name is not known', spendingOf({ meta_ads: 0, meta_ads_basis: 'name', meta_ads_checked_at: at, top100_hits: 0, top100_checked_at: at }, now) === null && spendingOf({ meta_ads: 0, meta_ads_checked_at: at, top100_hits: 0, top100_checked_at: at }, now) === null)
   check('a count with no read date is not trusted', spendingOf({ meta_ads: 0, meta_ads_checked_at: null }) === null)
   check('nothing read is not known', spendingOf({}) === null)
   const R = read('app/api/labs/trybe/route.ts')

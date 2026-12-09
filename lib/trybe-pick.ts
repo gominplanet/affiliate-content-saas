@@ -25,6 +25,9 @@ export interface PickInput {
   totalCreators: number | null
   /** Active Meta ads mentioning the brand; null when not read. */
   metaAds: number | null
+  /** Counted by the brand's name and none found, with its own Page not found
+   *  yet: not "no ads", said as not counted (metaZeroByName). */
+  metaByName?: boolean
   metaAdsCheckedAt?: string | null
   /** Times in TRYBE's Top 100 now; null when the Top 100 was not read. */
   top100Hits: number | null
@@ -232,6 +235,9 @@ export function pickScore(p: PickInput): Pick {
     else if (n >= 10) { add('adSpend', 20); reasons.push({ text: `${n} Meta ads running now`, tone: 'good' }) }
     else if (n >= 1) { add('adSpend', 8); reasons.push({ text: `${n} Meta ad${n === 1 ? '' : 's'} running now`, tone: 'info' }) }
     else { add('adSpend', -15); reasons.push({ text: 'No Meta ads running now', tone: 'bad' }) }
+  } else if (p.metaByName) {
+    // Said as not known, never as none: no score either way (Seb, 2026-12-09).
+    reasons.push({ text: 'Meta ads not counted yet: its own Facebook Page is not found, and its ads may not use its name', tone: 'info' })
   }
   if (typeof p.top100Hits === 'number') {
     read++
@@ -503,9 +509,23 @@ export function metaTrustOf(p: { count: number | null | undefined; own?: number 
   return 'unchecked'
 }
 
+/** How a count was taken (migration 486): on the brand's own Facebook Page
+ *  ('page'), or by its name in the words of ads ('name'). null: before 486. */
+export type MetaBasis = 'page' | 'name'
+
+/** NONE BY NAME IS NOT NO ADS (Seb, 2026-12-09, Degree of Denim: "i don't
+ *  think the meta analysis is correct"). Without the brand's own Page, SCOUT
+ *  counts the ads whose words hold the brand's name, and brands rarely write
+ *  their own name in an ad. So a 0 found that way says nothing about the
+ *  brand's ads: only a 0 on its own Page means it runs none. Pure. */
+export function metaZeroByName(r: { meta_ads?: unknown; meta_ads_basis?: unknown }): boolean {
+  return r.meta_ads === 0 && r.meta_ads_basis !== 'page'
+}
+
 /** A count that can be used as the brand's ad spend, or null. Pure. */
-export function metaUsable(r: { meta_ads?: unknown; meta_ads_own?: unknown; meta_ads_sample?: unknown }): number | null {
+export function metaUsable(r: { meta_ads?: unknown; meta_ads_own?: unknown; meta_ads_sample?: unknown; meta_ads_basis?: unknown }): number | null {
   if (typeof r.meta_ads !== 'number') return null
+  if (metaZeroByName(r)) return null
   const t = metaTrustOf({ count: r.meta_ads, own: typeof r.meta_ads_own === 'number' ? r.meta_ads_own : null, sample: typeof r.meta_ads_sample === 'number' ? r.meta_ads_sample : null })
   return t === 'own' || t === 'unchecked' ? r.meta_ads : null
 }

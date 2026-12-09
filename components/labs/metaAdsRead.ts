@@ -82,7 +82,31 @@ async function save(results: SaveRow[]): Promise<{ galleryAds: number; cardsMiss
   return { galleryAds: Number(d.galleryAds) || 0, cardsMissed: Number(d.cardsMissed) || 0, saved: typeof d.saved === 'number' ? d.saved : results.length, kept: Number(d.kept) || 0, notOwn: Number(d.notOwnAds) || 0 }
 }
 
+/** THE BRAND'S OWN PAGE ON EVERY COUNT (Seb, 2026-12-09, Degree of Denim
+ *  read as running no ads). By name, SCOUT finds only the ads that write the
+ *  brand's name, which most do not. So every count first asks MVP for the Page
+ *  it keeps for each brand, or to look for one, as Star brands always did. A
+ *  brand already given its Page, or a look, is left as given. When MVP does
+ *  not answer, the brands are counted by name: a 0 that way reads as not
+ *  counted, never as none (lib/trybe-pick metaZeroByName). */
+export async function withMetaPages(brands: MetaAdsBrand[]): Promise<MetaAdsBrand[]> {
+  const need = brands.filter((b) => !b.pageId && !b.findPage)
+  if (!need.length) return brands
+  try {
+    const r = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'meta_targets', ids: need.map((b) => b.brandId) }), signal: AbortSignal.timeout(30_000) })
+    const d = await r.json().catch(() => ({})) as { targets?: Array<{ brandId?: unknown; pageId?: unknown; findPage?: unknown }> }
+    if (!r.ok || !Array.isArray(d.targets)) return brands
+    const by = new Map(d.targets.map((t) => [String(t.brandId), t]))
+    return brands.map((b) => {
+      const t = by.get(b.brandId)
+      if (!t || b.pageId || b.findPage) return b
+      return { ...b, ...(typeof t.pageId === 'string' && /^\d{5,30}$/.test(t.pageId) ? { pageId: t.pageId } : t.findPage === true ? { findPage: true } : {}) }
+    })
+  } catch { return brands }
+}
+
 export async function readMetaAds(brands: MetaAdsBrand[], opts: { cards?: boolean; onProgress?: (done: number, total: number) => void; gone?: () => boolean; stop?: () => boolean } = {}): Promise<MetaAdsRun> {
+  brands = await withMetaPages(brands)
   const run: MetaAdsRun = { total: brands.length, read: 0, noCount: 0, couldNot: 0, late: 0, notEnglish: '', stopped: '', cardsAsked: !!opts.cards, cardsSent: false, galleryAds: 0, cardsMissed: 0, looked: 0, picked: false, notOwn: 0, capped: 0, mixed: 0, doubled: 0, saved: 0, kept: 0, byPage: 0, byPhrase: 0, pageMissed: 0, pageWhys: {} }
   for (let i = 0; i < brands.length; i += 8) {
     if (opts.gone?.()) { run.stopped = 'You left the page.'; break }

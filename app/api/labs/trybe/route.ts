@@ -22,7 +22,7 @@
 import { INTRO_MAX_BYTES, cleanInputs, introSystem, introPrompt, parseIntro, readIntroVideo, introSuggest, introSample, isTrybeSampleUrl } from '@/lib/trybe-intro'
 import { sellsOf, type SellsRead } from '@/lib/trybe-sells'
 import { outreachNiche } from '@/lib/outreach-niche'
-import { pickScore, creatorProgramOf, readTopCreatives, tallyTop, META_ADS_FRESH_MS, readPriorities, weighScore, staticsOf, bucketDollars, metaTrustOf, metaUsable } from '@/lib/trybe-pick'
+import { pickScore, creatorProgramOf, readTopCreatives, tallyTop, META_ADS_FRESH_MS, readPriorities, weighScore, staticsOf, bucketDollars, metaTrustOf, metaUsable, metaZeroByName } from '@/lib/trybe-pick'
 import { adsPerCreator, adsPerReview, STAR_MIN_REVIEWS } from '@/lib/brand-popularity'
 import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, isNewWithin, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot, statusOf } from '@/lib/trybe-finder'
 import { payLines, payReadOf, estimatePay, payHighlight } from '@/lib/trybe-pay'
@@ -1541,6 +1541,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, last: byKey.get(KEY) ?? null, lastAuto })
   }
 
+  if (action === 'meta_targets') {
+    // THE BRAND'S OWN PAGE ON EVERY COUNT (Seb, 2026-12-09): the Top 100
+    // builder, Check for Meta ads and the ads gallery counted by name only, so
+    // a brand that never writes its name in an ad read as running none. Each
+    // count asks here first: the Page MVP keeps, or look for one (none found
+    // is looked for again after a month), exactly as Star brands does.
+    const ids = (Array.isArray(body.ids) ? body.ids : []).filter((x: unknown): x is string => typeof x === 'string' && !!x).map((x: string) => x.slice(0, 80)).slice(0, 400)
+    const pages = await metaPagesOf(admin, ids)
+    const targets = ids.map((id: string) => {
+      const p = pages.get(id)
+      return p?.id ? { brandId: id, pageId: p.id } : !p || Date.now() - Date.parse(p.at) > META_PAGE_RETRY_MS ? { brandId: id, findPage: true } : { brandId: id }
+    })
+    return NextResponse.json({ ok: true, targets })
+  }
+
   if (action === 'meta_ads') {
     // How many active Meta ads mention each brand, as SCOUT read Meta's Ad
     // Library in the creator's own Chrome. Shared; a count kept less than six
@@ -1569,22 +1584,34 @@ export async function POST(request: Request) {
     // saved: counts written; kept: counted this week already, so the older
     // count stays (the page says so, never "read" as if it was saved).
     let saved = 0, kept = 0
+    // HOW EACH COUNT WAS TAKEN (migration 486; Seb, 2026-12-09, Degree of
+    // Denim): on the brand's own Page, or by its name in the words of ads. A
+    // 0 by name says nothing (lib/trybe-pick metaZeroByName). Read when the
+    // column is there; without it every 0 reads as not counted.
+    const basisCol = !(await admin.from('trybe_directory').select('meta_ads_basis').limit(1)).error
     for (const x of list) {
       const id = typeof x.brandId === 'string' ? x.brandId.slice(0, 80) : ''
       const n = typeof x.count === 'number' && Number.isFinite(x.count) && x.count >= 0 && x.count <= 1_000_000 ? Math.round(x.count) : null
       if (!id || n == null) continue
       const stale = new Date(Date.now() - 6 * 86_400_000).toISOString()
       // meta_ads_sample is read when migration 453 has added it.
-      let { data: before, error: beforeErr } = await admin.from('trybe_directory').select('meta_ads, meta_ads_checked_at, meta_ads_sample').eq('brand_id', id).maybeSingle()
+      let { data: before, error: beforeErr } = await admin.from('trybe_directory').select(`meta_ads, meta_ads_checked_at, meta_ads_sample${basisCol ? ', meta_ads_basis' : ''}`).eq('brand_id', id).maybeSingle()
       if (beforeErr) ({ data: before } = await admin.from('trybe_directory').select('meta_ads, meta_ads_checked_at').eq('brand_id', id).maybeSingle())
+      const basis: 'page' | 'name' = x.basis === 'page' ? 'page' : 'name'
       // A member fills a count nobody read this week; an admin may correct one.
-      let q = admin.from('trybe_directory').update({ meta_ads: n, meta_ads_checked_at: now }).eq('brand_id', id)
-      if (tier !== 'admin') q = q.or(`meta_ads_checked_at.is.null,meta_ads_checked_at.lt.${stale}`)
+      // A count on the brand's own Page also replaces one taken by its name.
+      let q = admin.from('trybe_directory').update({ meta_ads: n, meta_ads_checked_at: now, ...(basisCol ? { meta_ads_basis: basis } : {}) }).eq('brand_id', id)
+      if (tier !== 'admin') q = q.or(`meta_ads_checked_at.is.null,meta_ads_checked_at.lt.${stale}${basisCol && basis === 'page' ? ',meta_ads_basis.is.null,meta_ads_basis.neq.page' : ''}`)
       const { data: up, error: upErr } = await q.select('brand_id')
       if (upErr) return NextResponse.json({ error: /does not exist|schema cache/i.test(upErr.message) ? setupWords(tier, 'Meta ad counts need migration 425 in Supabase first.') : upErr.message }, { status: 500 })
       const wrote = (up || []).length > 0
       if (wrote) saved++
       else kept++
+      // Kept as it was, but the same count from before 486 learns how it was
+      // taken, so an old 0 by name is not offered for counting again.
+      if (!wrote && basisCol && before && (before as Record<string, unknown>).meta_ads_basis == null && before.meta_ads === n) {
+        await admin.from('trybe_directory').update({ meta_ads_basis: basis }).eq('brand_id', id).is('meta_ads_basis', null)
+      }
       // IS IT THE BRAND'S (migration 453, lib/trybe-pick metaOwnOf): how many
       // of the ads SCOUT saw its own page runs. Saved on its own, so a
       // database without the columns never costs the count. Kept too when
@@ -1596,16 +1623,20 @@ export async function POST(request: Request) {
       if (sample != null && own != null && own <= sample && (wrote || (before && 'meta_ads_sample' in before && before.meta_ads_sample == null))) {
         await admin.from('trybe_directory').update({ meta_ads_own: own, meta_ads_sample: sample }).eq('brand_id', id)
       }
-      if (wrote) {
+      // A 0 by the brand's name is no read of its ads: it never goes into the
+      // history or What changed, so "fewer ads" is never said from it.
+      if (wrote && !(n === 0 && basis !== 'page')) {
+        // The count before, unless it was a 0 by name: no read of its ads either.
+        const beforeByName = before ? metaZeroByName(before as Record<string, unknown>) : false
         // AD MOMENTUM (lib/trybe-momentum): every read is kept, with the count
         // MVP had before it, so more or fewer ads than a month ago can be said.
         try {
           const key = `${AD_READS_PREFIX}${id}`
           const { data: had } = await admin.from('trybe_directory_meta').select('value').eq('key', key).maybeSingle()
-          await admin.from('trybe_directory_meta').upsert({ key, value: addAdRead(had?.value, { at: now, n }, before?.meta_ads_checked_at ? { n: typeof before.meta_ads === 'number' ? before.meta_ads : null, at: before.meta_ads_checked_at as string } : null), updated_at: now })
+          await admin.from('trybe_directory_meta').upsert({ key, value: addAdRead(had?.value, { at: now, n, ...(basis === 'page' ? { page: true } : {}) }, before?.meta_ads_checked_at && !beforeByName ? { n: typeof before.meta_ads === 'number' ? before.meta_ads : null, at: before.meta_ads_checked_at as string } : null), updated_at: now })
         } catch { /* the count is saved either way */ }
         // Only against a count read before: a first read is not "more ads".
-        const was = before?.meta_ads_checked_at ? (before.meta_ads as number | null) : undefined
+        const was = before?.meta_ads_checked_at && !beforeByName ? (before.meta_ads as number | null) : undefined
         if (was !== undefined && adsChange(was, n)) await logChanges(admin, [{ brand_id: id, kind: 'ads', before: String(was ?? 0), after: String(n) }])
       }
     }
@@ -2130,10 +2161,12 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const OWN_COLS = ', meta_ads_own, meta_ads_sample'
     // TRYBE's score in its three parts (migration 473, lib/trybe-score).
     const SCORE_COLS = ', trybe_score_parts, trybe_score_at'
+    // How each Meta count was taken (migration 486, lib/trybe-pick metaZeroByName).
+    const BASIS_COLS = ', meta_ads_basis'
     // What the brand's own page said (migration 474, lib/trybe-score withPageFacts).
     const PAGE_COLS = ', trybe_page'
     let COLS = BASE_COLS
-    for (const cols of [BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS + SCORE_COLS + PAGE_COLS, BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS + SCORE_COLS, BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS, BASE_COLS + PICK_COLS + POP_COLS, BASE_COLS + PICK_COLS]) {
+    for (const cols of [BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS + SCORE_COLS + PAGE_COLS + BASIS_COLS, BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS + SCORE_COLS + PAGE_COLS, BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS + SCORE_COLS, BASE_COLS + PICK_COLS + POP_COLS + OWN_COLS, BASE_COLS + PICK_COLS + POP_COLS, BASE_COLS + PICK_COLS]) {
       const probe = await admin.from('trybe_directory').select(cols).limit(1)
       if (!probe.error || !/does not exist|schema cache/i.test(probe.error.message)) { COLS = cols; break }
     }
@@ -2219,10 +2252,20 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           const { data: u } = await q.order('meta_ads', { ascending: false }).limit(1000)
           unchecked = (u || []) as Array<Record<string, any>> // eslint-disable-line @typescript-eslint/no-explicit-any
         }
+        // A 0 by name from before migration 486 is counted again first, once,
+        // with the brand's Page looked for: it may run ads under another name.
+        let byName: Array<Record<string, any>> = [] // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (COLS.includes('meta_ads_basis')) {
+          let q = admin.from('trybe_directory').select(LIGHT).eq('meta_ads', 0).is('meta_ads_basis', null).gte('meta_ads_checked_at', weekAgo)
+          if (since) q = q.gte('last_seen_at', since)
+          const { data: z } = await q.limit(3000)
+          byName = (z || []) as Array<Record<string, any>> // eslint-disable-line @typescript-eslint/no-explicit-any
+        }
         if (!stale.error) {
           const seenT = new Set<string>()
           const rated = (r: Record<string, any>) => (r.rating != null && r.rating !== '' ? 1 : 0) // eslint-disable-line @typescript-eslint/no-explicit-any
           starTodo = [
+            ...byName.sort((x, y) => rated(y) - rated(x)),
             ...unchecked.sort((x, y) => rated(y) - rated(x)),
             ...stale.rows.sort((x, y) => (x.meta_ads_checked_at ? 1 : 0) - (y.meta_ads_checked_at ? 1 : 0) || rated(y) - rated(x) || (Date.parse(x.meta_ads_checked_at) || 0) - (Date.parse(y.meta_ads_checked_at) || 0) || (y.top100_hits ?? 0) - (x.top100_hits ?? 0)),
           ].filter(r => !seenT.has(r.brand_id) && !!seenT.add(r.brand_id)).slice(0, 3000).map(r => ({ brand_id: String(r.brand_id), name: String(r.name || '') }))
@@ -2350,6 +2393,11 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // how many rated it, and its earnings when not lower (Seb, 2026-11-25,
     // Chef Preserve: 146 reviews and $500K+ on its page, 22 and $50K+ here).
     rows = rows.map(withPageFacts)
+    // NONE BY NAME IS NOT NO ADS (lib/trybe-pick metaZeroByName; Seb,
+    // 2026-12-09): a 0 found by the brand's name, not on its own Page, reads as
+    // not counted on every list, score, ratio, badge and brand page below.
+    // meta_by_name keeps that it was tried, for the order brands are counted in.
+    rows = rows.map((r) => (metaZeroByName(r) ? { ...r, meta_ads: null, meta_by_name: true } : r))
     // THE BRAND ON AMAZON (amazonContext): said as not read when a read
     // fails, never as "not on Amazon".
     const today = now.slice(0, 10)
@@ -2434,6 +2482,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       totalCreators: typeof r.total_creators === 'number' ? r.total_creators : null,
       // A count that is not the brand's (a common-word name) is not read.
       metaAds: typeof r.meta_ads === 'number' && r.meta_ads_checked_at && Date.now() - Date.parse(r.meta_ads_checked_at) < 4 * META_ADS_FRESH_MS ? metaUsable(r) : null,
+      metaByName: !!r.meta_by_name,
       top100Hits: topRead ? (r.top100_hits ?? 0) : null,
       top100BestRank: r.top100_best_rank ?? null,
       tiktokShop: tiktokShopOf(r),
@@ -2754,7 +2803,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // none on Meta, Seb 2026-10-21, says some are wrong), then never counted,
     // then counted a week ago or more. Star brands over all of TRYBE sends
     // them all, for Count all and the daily refresh.
-    const todoRank = (r: Record<string, any>) => r.meta_ads_checked_at && COLS.includes('meta_ads_sample') && r.meta_ads_sample == null && (r.meta_ads ?? 0) > 0 ? 0 : !r.meta_ads_checked_at ? 1 : Date.now() - Date.parse(r.meta_ads_checked_at) > META_ADS_FRESH_MS ? 2 : -1 // eslint-disable-line @typescript-eslint/no-explicit-any
+    const todoRank = (r: Record<string, any>) => r.meta_by_name && COLS.includes('meta_ads_basis') && r.meta_ads_basis == null ? 0 : r.meta_ads_checked_at && COLS.includes('meta_ads_sample') && r.meta_ads_sample == null && (r.meta_ads ?? 0) > 0 ? 0 : !r.meta_ads_checked_at ? 1 : Date.now() - Date.parse(r.meta_ads_checked_at) > META_ADS_FRESH_MS ? 2 : -1 // eslint-disable-line @typescript-eslint/no-explicit-any
     const metaTodo = sort === 'adsPerCreator'
       ? starTodo ?? shown.filter(x => todoRank(x.r) >= 0)
         .sort((a, b) => todoRank(a.r) - todoRank(b.r) || stars(b) - stars(a) || (Date.parse(a.r.meta_ads_checked_at) || 0) - (Date.parse(b.r.meta_ads_checked_at) || 0) || (b.r.top100_hits ?? 0) - (a.r.top100_hits ?? 0))
@@ -3457,7 +3506,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // no member is shown an empty week that is really a failed read.
     let readError: string | null = null
     for (let i = 0; i < ids.length; i += 200) {
-      const { data, error: de } = await admin.from('trybe_directory').select('brand_id, name, website, categories, pay_text, meta_ads, meta_ads_own, meta_ads_sample, meta_ads_checked_at, earnings_bucket, top100_hits, left_at, rating:raw->>reviewRating').in('brand_id', ids.slice(i, i + 200))
+      const CARD_COLS = 'brand_id, name, website, categories, pay_text, meta_ads, meta_ads_own, meta_ads_sample, meta_ads_checked_at, earnings_bucket, top100_hits, left_at, rating:raw->>reviewRating'
+      let { data, error: de } = await admin.from('trybe_directory').select(CARD_COLS + ', meta_ads_basis').in('brand_id', ids.slice(i, i + 200))
+      // Before migration 486: without the column, every 0 reads as not counted (metaUsable).
+      if (de && /does not exist|schema cache/i.test(de.message)) ({ data, error: de } = await admin.from('trybe_directory').select(CARD_COLS).in('brand_id', ids.slice(i, i + 200)))
       if (de) { readError = `MVP could not read the brands behind these changes (${de.message.slice(0, 120)})`; break }
       for (const r of (data || []) as Array<Record<string, any>>) dirBy.set(String(r.brand_id), r) // eslint-disable-line @typescript-eslint/no-explicit-any
     }

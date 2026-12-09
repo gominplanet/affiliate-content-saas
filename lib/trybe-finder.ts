@@ -596,7 +596,7 @@ export const APPROVES_MIN = 0.6
  *  Top 100 can only say yes. A no takes a Meta Ad Library read that found no
  *  ads; anything else is not known, and is listed after the brands that pass.
  *  Pure. */
-export function spendingOf(r: { meta_ads?: unknown; meta_ads_checked_at?: unknown; meta_ads_own?: unknown; meta_ads_sample?: unknown; top100_hits?: unknown; top100_checked_at?: unknown }, now = Date.now()): boolean | null {
+export function spendingOf(r: { meta_ads?: unknown; meta_ads_checked_at?: unknown; meta_ads_own?: unknown; meta_ads_sample?: unknown; meta_ads_basis?: unknown; top100_hits?: unknown; top100_checked_at?: unknown }, now = Date.now()): boolean | null {
   // A count that is not the brand's (a common-word name, lib/trybe-pick
   // metaUsable) says nothing either way, and neither does one over four
   // weeks old: the window Best bets and Star brands use, so a brand is never
