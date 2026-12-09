@@ -159,15 +159,26 @@ check('the reviewed-by line follows the page, the price buttons get dark words o
 check('phone comparison cards keep the highlighted column dark on its yellow in Night and Arcade', ['night', 'arcade'].every((id) => CSS.includes(`body.mvp-look-${id} .mvp-single-body table tr td.gr-vs-this { color: #1a1a1a; }`)))
 check('form hints use the field\'s own words, faded; header search keeps the header colour', /input::placeholder,\s*body\[class\*="mvp-look-"\] textarea::placeholder \{ color: currentColor; opacity: 0\.66; \}/.test(CSS))
 
+// ── the whole thumbnail in every look (1.4.52) ──
+// Seb, 2026-12-09: "most thumbnails that users will create with MVP are 16:9
+// ... when you bring those into a theme like this, it cuts off the edges".
+const LAY = read('wp-plugin/mvp-affiliate-theme/inc/looks-layout.php'), NIGHT = read('wp-plugin/mvp-affiliate-theme/looks/night/front-page.php'), NIGHT_POST = read('wp-plugin/mvp-affiliate-theme/looks/night/single.php')
+check('a blurred copy of the same picture sits behind every look picture, hidden from screen readers', /function mvp_look_fill\(int \$pid, string \$size\): string/.test(LAY) && /\['class' => 'mvp-fill', 'alt' => '', 'aria-hidden' => 'true'/.test(LAY) && (LAY.match(/\$fill \. \$img/g) || []).length === 2)
+check('Night’s tiles, cards and rows carry it too', (NIGHT.match(/mvp_look_fill\(/g) || []).length === 4 && /mvp_look_fill\(\(int\) get_the_ID\(\), 'mvp-card'\)/.test(NIGHT_POST))
+check('every look shows the thumbnail whole over its fill, never cut to the frame', /\.mvp-ls-img > img \{ position: relative; z-index: 1; object-fit: contain; \}/.test(CSS) && /\.mvp-ls-img > img\.mvp-fill \{ position: absolute; inset: 0; z-index: 0; object-fit: cover; filter: blur\(16px\)/.test(CSS) && /body\.mvp-look-night \.mvp-n-tile-img > img \{ z-index: 1; object-fit: contain;/.test(CSS) && /body\.mvp-look-night \.mvp-n-row-img > img \{ position: relative; z-index: 1; object-fit: contain; \}/.test(CSS))
+check('no 16:10 frame is left: they are 16:9, the shape of the thumbnails', !/aspect-ratio: 16 \/ 10/.test(CSS))
+check('round plates hold it inside the circle, arches at their foot, headline cards at the top, Pop’s print with no fill on its mat', /\.mvp-pantry-list \.mvp-ls-img > img:not\(\.mvp-fill\) \{ width: 87%; margin: 0 auto; \}/.test(CSS) && /\.mvp-gh-front \.mvp-ls-img > img:not\(\.mvp-fill\) \{ object-position: center bottom; \}/.test(CSS) && /\.mvp-ls--overlay \.mvp-ls-img > img:not\(\.mvp-fill\) \{ object-position: center top; \}/.test(CSS) && /\.mvp-pop-center \.mvp-ls-img > img\.mvp-fill \{ inset: 14px; width: calc\(100% - 28px\); height: calc\(100% - 28px\); filter: none; transform: none; \}/.test(CSS) && /\.mvp-pop-center \.mvp-ls-img img \{ aspect-ratio: 16 \/ 9; \}/.test(CSS))
+check('the theme makes its card pictures 16:9, so the whole thumbnail is in the file', /add_image_size\('mvp-card',\s+640,\s+360, true\)/.test(FN) && /add_image_size\('mvp-card-large', 1200, 675, true\)/.test(FN))
+
 // ── the release that carries it ──
 const STYLE = read('wp-plugin/mvp-affiliate-theme/style.css')
-check('theme 1.4.51 everywhere it is named; each look\'s layout from the release that added it', /Version: 1\.4\.51/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.51' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49') && (['pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.50'))
+check('theme 1.4.52 everywhere it is named; each look\'s layout from the release that added it', /Version: 1\.4\.52/.test(STYLE) && WP_VERSIONS.theme.version === '1.4.52' && BLOG_LOOKS_THEME_VERSION === '1.4.46' && blogLookInfo('night').layout?.from === '1.4.47' && (['ledger', 'pop', 'guide', 'glow', 'luxe'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.48') && (['trail', 'playroom', 'notebook', 'board', 'workshop', 'pulse'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.49') && (['pantry', 'greenhouse', 'arcade', 'paws', 'grid'] as const).every((id) => blogLookInfo(id).layout?.from === '1.4.50'))
 try {
   const zipStyle = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/style.css'], { encoding: 'utf8' })
   const zipCss = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/assets/css/looks.css'], { encoding: 'utf8' })
   const zipFn = execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', 'mvp-affiliate-theme/functions.php'], { encoding: 'utf8' })
   const zipOf = (f: string) => execFileSync('unzip', ['-p', 'public/mvp-affiliate-theme.zip', `mvp-affiliate-theme/${f}`], { encoding: 'utf8' })
-  check('the download members update from is this theme', /Version: 1\.4\.51/.test(zipStyle) && zipCss === CSS && zipFn === FN && zipOf('assets/css/main.css') === MAIN)
+  check('the download members update from is this theme', /Version: 1\.4\.52/.test(zipStyle) && zipCss === CSS && zipFn === FN && zipOf('assets/css/main.css') === MAIN)
   check('the download carries every layout file as it is here', NIGHT_FILES.every((f) => zipOf(f) === read(`${THEME}/${f}`)))
 } catch (e) {
   check('the theme zip can be read', false, e instanceof Error ? e.message : String(e))
@@ -199,4 +210,4 @@ check('a theme with its own layout says so, and says when the blog\'s theme is t
 check('no dashes in what the picker says', !DASH.test((PICK.match(/>[^<>{}]{3,}</g) || []).join(' ')))
 
 if (failures.length) { console.error(`blog looks: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
-console.log('blog looks: twenty-two one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, sixteen masthead looks with their own homepage, posts in every look, every word readable on every look, released as theme 1.4.51')
+console.log('blog looks: twenty-two one-click themes, the same in MVP, the theme and its stylesheet; Night with its own layout; every member, a known theme only, nothing that earns or discloses hidden, sixteen masthead looks with their own homepage, posts in every look, every word readable on every look, the whole thumbnail in every frame, released as theme 1.4.52')

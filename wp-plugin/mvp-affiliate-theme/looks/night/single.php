@@ -87,7 +87,7 @@ get_header();
       <div class="mvp-n-rail">
         <?php while ($related->have_posts()): $related->the_post(); ?>
         <a href="<?php the_permalink(); ?>" class="mvp-n-card">
-          <span class="mvp-n-card-img"><?php if (has_post_thumbnail()) the_post_thumbnail('mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
+          <span class="mvp-n-card-img"><?php if (has_post_thumbnail()) { echo mvp_look_fill((int) get_the_ID(), 'mvp-card'); the_post_thumbnail('mvp-card', ['loading' => 'lazy', 'alt' => '']); } ?></span>
           <span class="mvp-n-card-body"><span class="mvp-n-card-title"><?php the_title(); ?></span></span>
         </a>
         <?php endwhile; wp_reset_postdata(); ?>

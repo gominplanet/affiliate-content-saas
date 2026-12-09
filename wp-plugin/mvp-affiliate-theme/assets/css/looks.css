@@ -217,6 +217,16 @@ body.mvp-look-night .mvp-n-tile-img,
 body.mvp-look-night .mvp-n-tile-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 body.mvp-look-night .mvp-n-tile-img img { transition: transform .4s ease; }
 body.mvp-look-night .mvp-n-tile:hover .mvp-n-tile-img img { transform: scale(1.04); }
+/* The whole thumbnail on Night's tiles and cards too (theme 1.4.52), over its blurred copy. */
+body.mvp-look-night .mvp-n-tile-img > img { z-index: 1; object-fit: contain; object-position: center top; }
+body.mvp-look-night .mvp-n-tile-img > img.mvp-fill,
+body.mvp-look-night .mvp-n-tile:hover .mvp-n-tile-img > img.mvp-fill { z-index: 0; object-fit: cover; filter: blur(16px) saturate(1.15) brightness(0.88); transform: scale(1.25); }
+body.mvp-look-night .mvp-n-card-img,
+body.mvp-look-night .mvp-n-row-img { position: relative; isolation: isolate; }
+body.mvp-look-night .mvp-n-card-img > img,
+body.mvp-look-night .mvp-n-row-img > img { position: relative; z-index: 1; object-fit: contain; }
+body.mvp-look-night .mvp-n-card-img > img.mvp-fill,
+body.mvp-look-night .mvp-n-row-img > img.mvp-fill { position: absolute; inset: 0; z-index: 0; object-fit: cover; filter: blur(16px) saturate(1.15) brightness(0.88); transform: scale(1.25); }
 body.mvp-look-night .mvp-n-tile-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 12, 15, 0) 25%, rgba(10, 12, 15, 0.9) 100%); }
 body.mvp-look-night .mvp-n-tile-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 6px; padding: 16px; }
 body.mvp-look-night .mvp-n-tile--hero .mvp-n-tile-body { gap: 10px; padding: 28px; }
@@ -245,7 +255,7 @@ body.mvp-look-night .mvp-n-shelf-link { font-size: 14px; font-weight: 600; white
 body.mvp-look-night .mvp-n-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, calc((100% - 48px) / 4)); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; scrollbar-color: #3a3f49 transparent; }
 body.mvp-look-night .mvp-n-card { scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: #1c1f25; border: 1px solid #2a2e36; color: #eef0f3; }
 body.mvp-look-night .mvp-n-card:hover { border-color: var(--mvp-primary); opacity: 1; }
-body.mvp-look-night .mvp-n-card-img { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: #262b34; }
+body.mvp-look-night .mvp-n-card-img { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #262b34; }
 body.mvp-look-night .mvp-n-card-img img { width: 100%; height: 100%; object-fit: cover; }
 body.mvp-look-night .mvp-n-card-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
 body.mvp-look-night .mvp-n-card-title { font-family: var(--mvp-font-serif); font-size: 16px; line-height: 1.3; font-weight: 700; }
@@ -259,7 +269,7 @@ body.mvp-look-night .mvp-n-latest { padding-top: 36px; }
 body.mvp-look-night .mvp-n-latest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
 body.mvp-look-night .mvp-n-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; border-radius: 12px; color: #eef0f3; }
 body.mvp-look-night .mvp-n-row:hover { background: #1c1f25; opacity: 1; }
-body.mvp-look-night .mvp-n-row-img { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: #262b34; }
+body.mvp-look-night .mvp-n-row-img { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: #262b34; }
 body.mvp-look-night .mvp-n-row-img img { width: 100%; height: 100%; object-fit: cover; }
 body.mvp-look-night .mvp-n-row-title { display: block; font-family: var(--mvp-font-serif); font-size: 15.5px; line-height: 1.3; font-weight: 700; }
 body.mvp-look-night .mvp-n-row-meta { display: block; margin-top: 4px; font-size: 12.5px; color: #8f96a1; }
@@ -428,6 +438,16 @@ body.mvp-look-deals .mvp-utilitybar { background: #111111; }
 .mvp-ls-link:hover .mvp-ls-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .mvp-ls-img { display: block; overflow: hidden; aspect-ratio: 3 / 2; background: var(--mvp-bg-soft); }
 .mvp-ls-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* THE WHOLE THUMBNAIL, ALWAYS (theme 1.4.52; Seb, 2026-12-09: "most thumbnails
+   that users will create with MVP are 16:9 ... it cuts off the edges"). Every
+   frame keeps its theme's shape; the thumbnail is shown whole inside it, and a
+   soft blurred copy of the same picture (inc/looks-layout.php mvp_look_fill)
+   fills what is left. A 16:9 frame shows no fill at all. */
+.mvp-ls-img { position: relative; isolation: isolate; }
+.mvp-ls-img > img { position: relative; z-index: 1; object-fit: contain; }
+.mvp-ls-img > img.mvp-fill { position: absolute; inset: 0; z-index: 0; object-fit: cover; filter: blur(16px) saturate(1.15) brightness(0.88); transform: scale(1.25); }
+/* Headline on the picture: the picture at the top, so the words sit mostly on the fill. */
+.mvp-ls--overlay .mvp-ls-img > img:not(.mvp-fill) { object-position: center top; }
 .mvp-ls-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mvp-ls-kicker { font-family: var(--mvp-font-sans); font-size: 12px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--mvp-text); }
 .mvp-ls-title { margin: 0; font-size: 20px; line-height: 1.2; color: var(--mvp-text); text-wrap: balance; }
@@ -533,7 +553,7 @@ body.mvp-look-ledger .mvp-m-nav-list a { font-size: 15px; font-weight: 500; colo
 body.mvp-look-ledger .mvp-m-nav-list a:hover { background: transparent; color: #ffffff; text-decoration: underline; text-underline-offset: 6px; }
 body.mvp-look-ledger .mvp-m-nav-list .current-menu-item > a { color: #ffffff; box-shadow: inset 0 -3px 0 var(--mvp-primary); }
 body.mvp-look-ledger .mvp-ls-title { font-weight: 400; }
-body.mvp-look-ledger .mvp-ls--lead .mvp-ls-img { aspect-ratio: 16 / 10; }
+body.mvp-look-ledger .mvp-ls--lead .mvp-ls-img { aspect-ratio: 16 / 9; }
 body.mvp-look-ledger .mvp-ls--lead .mvp-ls-title { font-size: clamp(32px, 3.5vw, 50px); letter-spacing: -0.02em; }
 body.mvp-look-ledger .mvp-ls--text .mvp-ls-title,
 body.mvp-look-ledger .mvp-ls--card .mvp-ls-title { font-size: 22px; }
@@ -609,7 +629,9 @@ body.mvp-look-pop .mvp-ls-dek { font-family: "Source Serif 4", Georgia, serif; f
 .mvp-pop-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 .mvp-pop-col { padding-top: 72px; }
 .mvp-pop-center .mvp-ls-img { padding: 14px; border: 1px solid #bdbdbd; aspect-ratio: auto; background: #ffffff; }
-.mvp-pop-center .mvp-ls-img img { aspect-ratio: 4 / 3; }
+.mvp-pop-center .mvp-ls-img img { aspect-ratio: 16 / 9; }
+/* The print is 16:9 already: its copy lies exactly under the print, unblurred, never over the mat. */
+.mvp-pop-center .mvp-ls-img > img.mvp-fill { inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); filter: none; transform: none; }
 .mvp-pop-center .mvp-ls-text { align-items: center; text-align: center; }
 body.mvp-look-pop .mvp-pop-center .mvp-ls-kicker { align-self: center; }
 body.mvp-look-pop .mvp-pop-center .mvp-ls-title { font-size: clamp(40px, 4.8vw, 66px); line-height: 0.96; }
@@ -783,7 +805,7 @@ body.mvp-look-luxe .mvp-m-nav-list .current-menu-item > a { background: transpar
 body.mvp-look-luxe .mvp-ls-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: var(--mvp-primary); }
 body.mvp-look-luxe .mvp-ls-title { font-size: 25px; line-height: 1.12; }
 body.mvp-look-luxe .mvp-ls-meta { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
-body.mvp-look-luxe .mvp-ls--wide .mvp-ls-img { aspect-ratio: 16 / 10; }
+body.mvp-look-luxe .mvp-ls--wide .mvp-ls-img { aspect-ratio: 16 / 9; }
 body.mvp-look-luxe .mvp-ls--wide .mvp-ls-title { font-size: clamp(34px, 3.8vw, 54px); line-height: 1.02; }
 body.mvp-look-luxe .mvp-ls--wide .mvp-ls-dek { font-size: 16px; }
 .mvp-luxe-run { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--mvp-border); }
@@ -1082,7 +1104,7 @@ body.mvp-look-workshop .mvp-ls-kicker,
 body.mvp-look-workshop .mvp-ls-meta { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
 body.mvp-look-workshop .mvp-ls-kicker { color: var(--mvp-primary); }
 .mvp-shop-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-.mvp-shop-lead .mvp-ls-img { aspect-ratio: 16 / 10; }
+.mvp-shop-lead .mvp-ls-img { aspect-ratio: 16 / 9; }
 body.mvp-look-workshop .mvp-shop-lead .mvp-ls-title { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.05; }
 .mvp-shop-log { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: #ffffff; border: 1px solid var(--mvp-border); }
 .mvp-shop-log-title { align-self: flex-start; margin: 0; padding: 5px 10px; background: #f2b705; color: #161616; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -1334,6 +1356,8 @@ body.mvp-look-pantry .mvp-pantry-hero .mvp-ls-title { font-size: clamp(30px, 3.4
 body.mvp-look-pantry .mvp-pantry-plates .mvp-ls-title { font-size: 21px; }
 .mvp-pantry-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 40px; }
 .mvp-pantry-list .mvp-ls-img { border-radius: 50%; }
+.mvp-pantry-plates .mvp-ls-img > img:not(.mvp-fill),
+.mvp-pantry-list .mvp-ls-img > img:not(.mvp-fill) { width: 87%; margin: 0 auto; }
 body.mvp-look-pantry .mvp-lh { border-top: 2px dashed #c0331d; }
 body.mvp-look-pantry .mvp-lh-title { font-size: 30px; }
 body.mvp-look-pantry .mvp-single-body h2 { font-size: 32px; }
@@ -1376,6 +1400,8 @@ body.mvp-look-greenhouse .mvp-m-nav-list a { font-size: 15px; font-weight: 500; 
 body.mvp-look-greenhouse .mvp-ls-kicker { color: var(--mvp-primary); letter-spacing: 0.12em; }
 .mvp-gh-front .mvp-ls-img { border-radius: 999px 999px 14px 14px; }
 .mvp-gh-front .mvp-ls--row .mvp-ls-img { aspect-ratio: 4 / 5; border-radius: 999px 999px 10px 10px; }
+/* The arch's round top would clip the corners: the picture sits at its foot. */
+.mvp-gh-front .mvp-ls-img > img:not(.mvp-fill) { object-position: center bottom; }
 .mvp-gh-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px; align-items: start; }
 .mvp-gh-lead .mvp-ls-img { aspect-ratio: 4 / 4.4; }
 body.mvp-look-greenhouse .mvp-gh-lead .mvp-ls-title { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.08; }
@@ -1471,7 +1497,7 @@ body.mvp-look-arcade .mvp-ls-kicker { color: var(--mvp-primary); letter-spacing:
 body.mvp-look-arcade .mvp-ls-img { border-radius: 10px; }
 .mvp-arc-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .mvp-arc-hero .mvp-ls-link { border-radius: 14px; box-shadow: 0 0 0 2px #6c5cff, 0 0 32px rgba(108, 92, 255, 0.45); }
-.mvp-arc-hero .mvp-ls--overlay .mvp-ls-img { aspect-ratio: 16 / 10; }
+.mvp-arc-hero .mvp-ls--overlay .mvp-ls-img { aspect-ratio: 16 / 9; }
 body.mvp-look-arcade .mvp-arc-hero .mvp-ls-title { font-size: clamp(28px, 3vw, 42px); line-height: 1.08; }
 .mvp-arc-side { display: flex; flex-direction: column; gap: 16px; padding: 18px; border: 1px solid #2a2650; border-radius: 14px; background: #171430; }
 .mvp-arc-side-title { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--mvp-primary); }

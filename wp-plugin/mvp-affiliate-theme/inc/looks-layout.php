@@ -174,7 +174,8 @@ if (!function_exists('mvp_look_story')) {
 
         echo '<article class="mvp-ls mvp-ls--' . esc_attr($shape) . ($with_img ? '' : ' mvp-ls--noimg') . '">';
         echo '<a class="mvp-ls-link" href="' . esc_url(get_permalink($pid)) . '">';
-        if ($img !== '' && $shape !== 'side') echo '<span class="mvp-ls-img">' . $img . '</span>';
+        $fill = $img !== '' ? mvp_look_fill($pid, $o['size']) : '';
+        if ($img !== '' && $shape !== 'side') echo '<span class="mvp-ls-img">' . $fill . $img . '</span>';
         if ($shape === 'overlay') echo '<span class="mvp-ls-shade"></span>';
         echo '<span class="mvp-ls-text">';
         if ($kicker !== '') echo '<span class="mvp-ls-kicker">' . esc_html($kicker) . '</span>';
@@ -182,13 +183,28 @@ if (!function_exists('mvp_look_story')) {
         if ($shape === 'side' && ($dek !== '' || $img !== '')) {
             echo '<span class="mvp-ls-split">';
             if ($dek !== '') echo '<span class="mvp-ls-dek">' . esc_html($dek) . '</span>';
-            if ($img !== '') echo '<span class="mvp-ls-img">' . $img . '</span>';
+            if ($img !== '') echo '<span class="mvp-ls-img">' . $fill . $img . '</span>';
             echo '</span>';
         } elseif ($dek !== '') {
             echo '<span class="mvp-ls-dek">' . esc_html($dek) . '</span>';
         }
         if ($meta) echo '<span class="mvp-ls-meta">' . implode('<span class="mvp-ls-dot" aria-hidden="true"> · </span>', $meta) . '</span>';
         echo '</span></a></article>';
+    }
+}
+
+if (!function_exists('mvp_look_fill')) {
+    /**
+     * THE WHOLE THUMBNAIL, ALWAYS (theme 1.4.52; Seb, 2026-12-09: "most
+     * thumbnails that users will create with MVP are 16:9 ... when you bring
+     * those into a theme like this, it cuts off the edges"). A soft, blurred
+     * copy of the same picture sits behind it and fills what a frame of another
+     * shape leaves, so looks.css can show the thumbnail whole (contain) instead
+     * of cutting it to the frame. The same file, so nothing more is downloaded.
+     */
+    function mvp_look_fill(int $pid, string $size): string {
+        if (!$pid || !has_post_thumbnail($pid)) return '';
+        return (string) get_the_post_thumbnail($pid, $size, ['class' => 'mvp-fill', 'alt' => '', 'aria-hidden' => 'true', 'loading' => 'lazy', 'decoding' => 'async']);
     }
 }
 

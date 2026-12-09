@@ -26,6 +26,12 @@
 
 export const WP_VERSIONS = {
   theme: {
+    // 1.4.52 (2026-12-09): the whole thumbnail in every look (Seb: "most
+    // thumbnails that users will create with MVP are 16:9 ... it cuts off the
+    // edges"). Each frame keeps its look's shape; the 16:9 thumbnail is shown
+    // whole inside it over a soft blurred copy of itself. 16:10 frames become
+    // 16:9, round plates hold it inside the circle, arches set it at their
+    // foot, and headline-on-picture cards put it at the top.
     // 1.4.51 (2026-12-07): every theme readable (Seb found dark on dark text
     // in Arcade's At a glance table). Table cells set their text colour with
     // their background, the specs rows fill the box, phone table cards on
@@ -49,7 +55,7 @@ export const WP_VERSIONS = {
     // 1.4.46 (2026-12-07): one-click looks (Blog design → Themes, Labs):
     // Magazine, Clean, Night, Warm Home and Deal Hunter beside Editorial.
     // 1.4.45 (2026-10-19): the phone Buy bar names the store it opens.
-    version: '1.4.51',
+    version: '1.4.52',
     downloadUrl: 'https://www.mvpaffiliate.io/mvp-affiliate-theme.zip',
   },
   plugin: {

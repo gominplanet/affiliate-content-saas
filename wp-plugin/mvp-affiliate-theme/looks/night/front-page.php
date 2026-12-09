@@ -48,7 +48,7 @@ $mvp_n_cat = function ($pid) {
       <div class="mvp-n-bento">
         <a href="<?php echo esc_url(get_permalink($hero_id)); ?>" class="mvp-n-tile mvp-n-tile--hero">
           <?php if (has_post_thumbnail($hero_id)): ?>
-          <span class="mvp-n-tile-img"><?php echo get_the_post_thumbnail($hero_id, 'mvp-card-large', ['loading' => 'eager', 'fetchpriority' => 'high', 'alt' => '']); ?></span>
+          <span class="mvp-n-tile-img"><?php echo mvp_look_fill($hero_id, 'mvp-card-large') . get_the_post_thumbnail($hero_id, 'mvp-card-large', ['loading' => 'eager', 'fetchpriority' => 'high', 'alt' => '']); ?></span>
           <?php endif; ?>
           <span class="mvp-n-tile-shade"></span>
           <span class="mvp-n-tile-body">
@@ -70,7 +70,7 @@ $mvp_n_cat = function ($pid) {
         <?php foreach ($picks_ids as $pid): ?>
         <a href="<?php echo esc_url(get_permalink($pid)); ?>" class="mvp-n-tile">
           <?php if (has_post_thumbnail($pid)): ?>
-          <span class="mvp-n-tile-img"><?php echo get_the_post_thumbnail($pid, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
+          <span class="mvp-n-tile-img"><?php echo mvp_look_fill($pid, 'mvp-card') . get_the_post_thumbnail($pid, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
           <?php endif; ?>
           <span class="mvp-n-tile-shade"></span>
           <span class="mvp-n-tile-body">
@@ -166,7 +166,7 @@ $mvp_n_cat = function ($pid) {
       <div class="mvp-n-rail">
         <?php foreach ($cat_posts as $p): ?>
         <a href="<?php echo esc_url(get_permalink($p)); ?>" class="mvp-n-card">
-          <span class="mvp-n-card-img"><?php if (has_post_thumbnail($p)) echo get_the_post_thumbnail($p, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
+          <span class="mvp-n-card-img"><?php if (has_post_thumbnail($p)) echo mvp_look_fill((int) (is_object($p) ? $p->ID : $p), 'mvp-card') . get_the_post_thumbnail($p, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
           <span class="mvp-n-card-body">
             <span class="mvp-n-card-title"><?php echo esc_html(get_the_title($p)); ?></span>
             <?php if (mvp_affiliate_show_dates()): ?><span class="mvp-n-card-meta"><?php echo esc_html(get_the_date('M j, Y', $p)); ?></span><?php endif; ?>
@@ -193,7 +193,7 @@ $mvp_n_cat = function ($pid) {
         <?php foreach ($remaining_ids as $pid): $rc = $mvp_n_cat($pid); ?>
         <li>
           <a href="<?php echo esc_url(get_permalink($pid)); ?>" class="mvp-n-row">
-            <span class="mvp-n-row-img"><?php if (has_post_thumbnail($pid)) echo get_the_post_thumbnail($pid, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
+            <span class="mvp-n-row-img"><?php if (has_post_thumbnail($pid)) echo mvp_look_fill((int) $pid, 'mvp-card') . get_the_post_thumbnail($pid, 'mvp-card', ['loading' => 'lazy', 'alt' => '']); ?></span>
             <span class="mvp-n-row-text">
               <span class="mvp-n-row-title"><?php echo esc_html(get_the_title($pid)); ?></span>
               <?php if ($recent_dates || $rc !== ''): ?>
