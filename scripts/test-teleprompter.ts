@@ -173,7 +173,7 @@ check('then straight on to the B-roll', /Next: film B-roll/.test(P) && /rollRef\
 
 // ── THE COMPUTER ──
 const M = read('components/labs/StudioMixer.tsx')
-check('the Mixer has the teleprompter for voiceovers: in one go split, one by one into the columns', /Record with the teleprompter/.test(M) && /onAll=\{\(t\) => \{ setPrompter\(false\); void splitOne\(\[t\.file\]\) \}\}/.test(M) && /if \(t\.kind\) addRecorded\(t\.kind, t\.file, t\.seconds\)/.test(M) && /scripts=\{project\?\.scripts \?\? null\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
+check('the Mixer has the teleprompter for voiceovers: in one go split, one by one into the columns', /Record with the teleprompter/.test(M) && /onAll=\{\(t\) => \{ setPrompter\(false\); void splitOne\(\[t\.file\]\)\.then\(\(ok\) => \{ if \(!ok\) setKeptTake\(t\.file\) \}\) \}\}/.test(M) && /if \(t\.kind\) addRecorded\(t\.kind, t\.file, t\.seconds\)/.test(M) && /scripts=\{project\?\.scripts \?\? null\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
 check('parts recorded one by one are said as such on the computer', /recorded one by one with the teleprompter/.test(M))
 
 // ── EACH PHONE SCREEN OPENS AT ITS TOP (Seb, 2026-12-02: "every time I go to the next page ... brings me to the bottom") ──

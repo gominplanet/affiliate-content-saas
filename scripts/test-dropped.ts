@@ -8,7 +8,7 @@
 // browser's own words.
 
 import { readFileSync } from 'node:fs'
-import { isDropped, DROPPED_WORDS, savedAfter } from '../lib/dropped'
+import { isDropped, DROPPED_WORDS, savedAfter, fetchFresh, STALE_MS } from '../lib/dropped'
 import { noVoiceHeard } from '../lib/voice-split'
 
 const failures: string[] = []
@@ -45,9 +45,44 @@ const SC = read('components/labs/TrybeStudioScripts.tsx'), PL = read('components
 check('Write the scripts: no answer, then what MVP saved is shown, else said plainly', /const since = project\.updatedAt/.test(SC) && /looking for what it saves\.\.\./.test(SC) && /if \(p\?\.scripts\) \{ setErr\(null\); setNeedFacts\(null\); onProject\(p\); return \}/.test(SC) && /setErr\(DROPPED_WORDS\); return/.test(SC))
 check('Check the hooks: the same', /const since = project\.updatedAt/.test(PL) && /if \(p\?\.options\?\.plan\)/.test(PL) && /setErr\(DROPPED_WORDS\); return/.test(PL))
 
-if (failures.length) {
-  console.error(`test-dropped: ${failures.length} failed`)
-  for (const f of failures) console.error(`  ✗ ${f}`)
-  process.exit(1)
+// ── A LINE GONE STALE WHILE QUIET ────────────────────────────────────────────
+async function stale() {
+  const ok = new Response('{}', { status: 200 })
+  const fake = (plan: Array<'drop' | 'ok' | 'other'>, clock: { t: number }, takes = 0) => {
+    let n = 0
+    const send = (async () => { const step = plan[n++]; clock.t += takes; if (step === 'drop') throw new TypeError('Failed to fetch'); if (step === 'other') throw new Error('boom'); return ok }) as unknown as typeof fetch
+    return { send, sent: () => n }
+  }
+  const c1 = { t: 0 }, f1 = fake(['drop', 'ok'], c1, 50)
+  const r1 = await fetchFresh('/x', { method: 'POST', body: '{}' }, () => c1.t, f1.send)
+  check('failed at once with no answer: sent once more on a fresh line', r1.status === 200 && f1.sent() === 2)
+  const c2 = { t: 0 }, f2 = fake(['drop', 'ok'], c2, STALE_MS + 1)
+  let threw2 = false
+  try { await fetchFresh('/x', { method: 'POST' }, () => c2.t, f2.send) } catch { threw2 = true }
+  check('failed after longer: never sent twice (MVP may have it)', threw2 && f2.sent() === 1)
+  const c3 = { t: 0 }, f3 = fake(['drop', 'drop'], c3, 10)
+  let threw3 = false
+  try { await fetchFresh('/x', {}, () => c3.t, f3.send) } catch (e) { threw3 = e instanceof Error && isDropped(e.message) }
+  check('sent once more at most, then said', threw3 && f3.sent() === 2)
+  const c4 = { t: 0 }, f4 = fake(['other', 'ok'], c4, 10)
+  let threw4 = false
+  try { await fetchFresh('/x', {}, () => c4.t, f4.send) } catch { threw4 = true }
+  check('any other failure is not sent again', threw4 && f4.sent() === 1)
+  const c5 = { t: 0 }, f5 = fake(['drop', 'ok'], c5, 10)
+  const ac = new AbortController(); ac.abort()
+  let threw5 = false
+  try { await fetchFresh('/x', { signal: ac.signal }, () => c5.t, f5.send) } catch { threw5 = true }
+  check('a stopped request is not sent again', threw5 && f5.sent() === 1)
 }
-console.log('test-dropped: B-roll added as a recording goes in the B-roll column; no answer at all is said plainly with what to do')
+const MX = read('components/labs/StudioMixer.tsx')
+check('uploads, Write the scripts and Check the hooks send on a fresh line', /const ask = \(b: Record<string, unknown>, ms: number\) => fetchFresh\('\/api\/labs\/trybe-studio'/.test(MX) && /await fetchFresh\('\/api\/labs\/trybe-studio', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ action: 'scripts'/.test(read('components/labs/TrybeStudioScripts.tsx')) && /await fetchFresh\('\/api\/labs\/trybe-studio', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ action: 'mix_plan'/.test(read('components/labs/StudioPlan.tsx')))
+check('a teleprompter recording that could not be split is kept: sent again or saved, never recorded twice', /void splitOne\(\[t\.file\]\)\.then\(\(ok\) => \{ if \(!ok\) setKeptTake\(t\.file\) \}\)/.test(MX) && /Your recording is kept on this page, so you do not have to record it again\./.test(MX) && />Send it again</.test(MX) && /onClick=\{\(\) => saveLocal\(keptTake\)\}/.test(MX))
+
+void stale().then(() => {
+  if (failures.length) {
+    console.error(`test-dropped: ${failures.length} failed`)
+    for (const f of failures) console.error(`  ✗ ${f}`)
+    process.exit(1)
+  }
+  console.log('test-dropped: B-roll added as a recording goes in the B-roll column; no answer at all is said plainly with what to do')
+})

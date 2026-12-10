@@ -18,7 +18,7 @@ import { VIDEO_TYPES, MAX_PARTS, secondsOf, bodyText, type ModularScripts, type 
 import { readFacts } from '@/lib/shoot-sheet'
 import StudioSheet from '@/components/labs/StudioSheet'
 import StudioPlan from '@/components/labs/StudioPlan'
-import { isDropped, DROPPED_WORDS, savedSince } from '@/lib/dropped'
+import { isDropped, DROPPED_WORDS, savedSince, fetchFresh } from '@/lib/dropped'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -72,7 +72,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
     setBusy(true); setErr(null)
     const since = project.updatedAt
     try {
-      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scripts', projectId: project.id, videoType: type, ...counts, context, ...(needFacts ? { facts: facts.trim() } : {}) }), signal: AbortSignal.timeout(290_000) })
+      const r = await fetchFresh('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scripts', projectId: project.id, videoType: type, ...counts, context, ...(needFacts ? { facts: facts.trim() } : {}) }), signal: AbortSignal.timeout(290_000) })
       const j = await r.json().catch(() => ({}))
       if (r.status === 422 && j.needsFacts) { setNeedFacts(String(j.error || '')); return }
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)

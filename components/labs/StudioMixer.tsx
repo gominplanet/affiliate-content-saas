@@ -45,7 +45,7 @@ import { mixCombos, mixCounts, MIX_WORDS, type MixMode } from '@/lib/studio-mix'
 import { neededClips, brollPlan, apartWords } from '@/lib/studio-clips'
 import type { EditSettings } from '@/lib/review-edit'
 import { VOICE_NAME } from '@/lib/studio-render'
-import { isDropped, DROPPED_WORDS } from '@/lib/dropped'
+import { isDropped, DROPPED_WORDS, fetchFresh } from '@/lib/dropped'
 import type { Mix } from '@/lib/shoot-sheet'
 
 const ACCENT = 'var(--accent)'
@@ -234,6 +234,10 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   // while the voice is recorded; in one go it is split like any recording,
   // one by one each part goes straight into its column.
   const [prompter, setPrompter] = useState(false)
+  // A TELEPROMPTER RECORDING KEPT when it could not be split (Seb, 2026-12-10: no answer came back, and the
+  // recording was gone with the teleprompter): sent again, or saved to the computer, never recorded twice.
+  const [keptTake, setKeptTake] = useState<File | null>(null)
+  const splitKept = (f: File) => { setKeptTake(null); void splitOne([f]).then((ok) => { if (!ok) setKeptTake(f) }) }
 
   function addRecorded(part: Part, f: File, seconds: number): boolean {
     const sound = part !== 'broll' && isSound(f)
@@ -273,7 +277,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       setSplitting(`${tag}Uploading`)
       const u = await uploadTake(supabase, user.id, f, (sent) => setSplitting(`${tag}Uploading (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
       setSplitting(`${tag}MVP is listening and finding each hook, body and CTA. Usually under a minute.`)
-      const ask = (b: Record<string, unknown>, ms: number) => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
+      const ask = (b: Record<string, unknown>, ms: number) => fetchFresh('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
       const r = await ask({ action: asVoice ? 'split_voice' : 'split_video', url: u.url }, 290_000)
       type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
       const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[]; noVoice?: boolean }
@@ -488,13 +492,20 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
             subtitle="Voiceover"
             parts={scripts ? promptParts(scripts) : cueParts()}
             camera={false}
-            onAll={(t) => { setPrompter(false); void splitOne([t.file]) }}
+            onAll={(t) => { setPrompter(false); void splitOne([t.file]).then((ok) => { if (!ok) setKeptTake(t.file) }) }}
             onParts={async (takes) => { for (const t of takes) if (t.kind) addRecorded(t.kind, t.file, t.seconds); setPrompter(false); return null }}
             onClose={() => setPrompter(false)}
           />
         )}
         {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
         {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
+        {keptTake && !splitting && (
+          <p className="w-full text-[12.5px] flex flex-wrap items-center gap-2" style={{ color: 'var(--text)' }}>
+            Your recording is kept on this page, so you do not have to record it again.
+            <button type="button" onClick={() => splitKept(keptTake)} disabled={!!running} className="font-semibold disabled:opacity-50" style={{ color: ACCENT }}>Send it again</button>
+            <button type="button" onClick={() => saveLocal(keptTake)} className="font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Save it to this computer</button>
+          </p>
+        )}
       </div>
       {/* A MIXED SET (Seb, 2026-12-10): each hook, body and CTA says Face or Voice, and a video can be switched. */}
       <p className="text-[12.5px]" style={soft}>Mix them in one set: a clip marked <b>Face</b> shows you talking, a clip marked <b>Voice</b> plays over your B-roll. A sound file is always Voice; press the mark on a video to switch it.</p>

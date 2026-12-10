@@ -36,3 +36,24 @@ export async function savedSince<P extends { updatedAt?: string }>(o: { brandId:
   }
   return null
 }
+
+// ── A LINE GONE STALE WHILE QUIET (Seb, 2026-12-10: four "Failed to fetch"
+// in a row, each the first request after the page had sat talking to no one:
+// an upload going to storage, a voice being recorded, scripts being read; the
+// same press again worked). A router or VPN drops a connection that has been
+// quiet for a while without telling the browser, and Chrome does not send a
+// POST again by itself, so the request never reaches MVP. Failed that fast,
+// it is sent once more on a fresh line. Failed after longer, MVP may have it,
+// so it is not sent again (the caller looks for what MVP saved).
+export const STALE_MS = 10_000
+
+/** fetch, sent once more when it failed with no answer within STALE_MS. */
+export async function fetchFresh(input: string, init: RequestInit = {}, now: () => number = Date.now, send: typeof fetch = fetch): Promise<Response> {
+  const started = now()
+  try {
+    return await send(input, init)
+  } catch (e) {
+    if (!(e instanceof Error) || !isDropped(e.message) || now() - started > STALE_MS || init.signal?.aborted) throw e
+    return await send(input, init)
+  }
+}

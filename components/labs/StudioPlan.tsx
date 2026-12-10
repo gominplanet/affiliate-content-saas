@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { Loader2, AlertTriangle, Check, X, ListChecks, RefreshCw } from 'lucide-react'
 import { proposeMixes, readKeptCheck, planWords, type HookKind } from '@/lib/shoot-sheet'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
-import { isDropped, DROPPED_WORDS, savedSince } from '@/lib/dropped'
+import { isDropped, DROPPED_WORDS, savedSince, fetchFresh } from '@/lib/dropped'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -42,7 +42,7 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
     setBusy(true); setErr(null)
     const since = project.updatedAt
     try {
-      const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mix_plan', projectId: project.id, ...o }), signal: AbortSignal.timeout(200_000) })
+      const r = await fetchFresh('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mix_plan', projectId: project.id, ...o }), signal: AbortSignal.timeout(200_000) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       const p = j.project as BuilderProject
