@@ -18,7 +18,7 @@ import {
   CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, type KitChoice, type KitMix, type LookMode,
 } from '@/lib/look-kit'
 import { INTENSITIES, INTENSITY_WORDS, DEFAULT_INTENSITY } from '@/lib/intent-director'
-import { PACKS, PACK_IDS, packPlan, withPack, packsInSeason, todayUS, type PackChoice, type PackId, type SaleFacts } from '@/lib/event-packs'
+import { PACKS, PACK_GROUPS, packPlan, withPack, packsInSeason, todayUS, type PackChoice, type PackId, type SaleFacts } from '@/lib/event-packs'
 
 const PURPLE = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
@@ -211,7 +211,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
               className="rounded-xl border px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)', color: 'var(--text-1, inherit)' }}>
               <option value="auto">Auto (recommended)</option>
               <option value="off">Off</option>
-              {PACK_IDS.map((id) => <option key={id} value={id}>{PACKS[id].name}</option>)}
+              {PACK_GROUPS.map((g) => <optgroup key={g.name} label={g.name}>{g.ids.map((id) => <option key={id} value={id}>{PACKS[id].name}</option>)}</optgroup>)}
             </select>
           </div>
           <p style={soft}>

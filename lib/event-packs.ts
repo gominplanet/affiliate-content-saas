@@ -29,13 +29,15 @@
 import { boxDuring, type Box, type FaceSample } from './face-map'
 import { canUsePreview, previewOpenToPro } from './labs-preview'
 
-export const PACK_IDS = ['holiday', 'sale', 'valentines', 'newyear', 'lunar', 'stpatricks', 'easter', 'mothersday', 'graduation', 'fathersday', 'july4', 'summer', 'backtoschool', 'halloween', 'thanksgiving', 'blackfriday'] as const
+export const PACK_IDS = ['holiday', 'sale', 'valentines', 'newyear', 'lunar', 'stpatricks', 'easter', 'mothersday', 'graduation', 'fathersday', 'july4', 'summer', 'backtoschool', 'halloween', 'thanksgiving', 'blackfriday',
+  'birthday', 'gameday', 'mardigras', 'presidentsday', 'springbreak', 'spring', 'earthday', 'teacherweek', 'christmasjuly', 'laborday', 'grandparentsday', 'fall', 'winter', 'boxingday',
+  'travel', 'wedding', 'baby', 'pets', 'outdoors', 'selfcare'] as const
 export type PackId = typeof PACK_IDS[number]
 export const PACK_CHOICES = ['auto', 'off', ...PACK_IDS] as const
 export type PackChoice = typeof PACK_CHOICES[number]
 export type PackLevel = 'clean' | 'story' | 'bold'
 
-type FallShape = 'snow' | 'heart' | 'petal' | 'leaf' | 'shamrock' | 'star' | 'twinkle' | 'confetti' | 'bat' | 'blossom' | 'bubble'
+type FallShape = 'snow' | 'heart' | 'petal' | 'leaf' | 'shamrock' | 'star' | 'twinkle' | 'confetti' | 'bat' | 'blossom' | 'bubble' | 'balloon' | 'paw'
 type GarlandKind = 'bulbs' | 'bunting' | 'hearts' | 'lanterns'
 type EdgeKind = 'stripe' | 'glow' | 'ribbon' | 'dash' | 'notebook' | 'web' | 'blooms' | 'frost'
 
@@ -90,6 +92,16 @@ export function easterDay(y: number): string {
   return isoDay(y, month, day)
 }
 export const thanksgivingDay = (y: number) => nthWeekday(y, 11, 4, 4)
+/** The big American football final: the second Sunday of February. */
+export const gameDay = (y: number) => nthWeekday(y, 2, 0, 2)
+export const presidentsDay = (y: number) => nthWeekday(y, 2, 1, 3)
+export const laborDay = (y: number) => nthWeekday(y, 9, 1, 1)
+/** Mardi Gras (Fat Tuesday): 47 days before Easter. */
+export const mardiGras = (y: number) => addDays(easterDay(y), -47)
+/** Grandparents Day: the first Sunday after Labor Day. */
+export const grandparentsDay = (y: number) => addDays(laborDay(y), 6)
+/** Teacher Appreciation Week: the first full week of May, from its Monday. */
+export const teacherWeek = (y: number) => nthWeekday(y, 5, 1, 1)
 export const mothersDay = (y: number) => nthWeekday(y, 5, 0, 2)
 export const fathersDay = (y: number) => nthWeekday(y, 6, 0, 3)
 /** Lunar New Year's day (it follows the moon, so it is looked up). */
@@ -278,7 +290,236 @@ export const PACKS: Record<PackId, PackDef> = {
     edge: { hook: 'glow', end: 'dash', colors: ['#f5c542'] },
     sparkle: ['#fff3c4', '#f5c542'],
   },
+  // MORE OF THE YEAR (Seb, 2026-12-10: "Start creating more packs with any type of event that happens annually").
+  birthday: {
+    name: 'Birthday', says: 'Balloons floating up, bright bunting, sparkle around the product',
+    when: 'Any time of year, when the video talks about a birthday, a birthday gift or a party',
+    palette: ['#ff4f8b', '#ffd400', '#3bc9ff', '#7b2ff7', '#2fbf62'], accent: '#7b2ff7', light: '#ffd400', saleColor: '#ffd400',
+    window: null,
+    cues: /\b(birthday|birthdays|bday|birthday (gift|present|party|girl|boy)s?|happy birthday)\b/,
+    priority: 78,
+    fall: { shape: 'balloon', colors: ['#ff4f8b', '#ffd400', '#3bc9ff', '#7b2ff7', '#2fbf62'], dir: 'up' },
+    garland: { kind: 'bunting', colors: ['#ff4f8b', '#ffd400', '#3bc9ff', '#7b2ff7', '#2fbf62'] },
+    sparkle: ['#fff3c4', '#ffffff'],
+  },
+  gameday: {
+    name: 'Game Day', says: 'Green and white confetti, field green bunting, a turf green glow, fireworks at the end',
+    when: 'In the two weeks before the big February football final, when the video talks about it, game day or a watch party',
+    palette: ['#15803d', '#ffffff', '#7c4a1e', '#facc15'], accent: '#15803d', light: '#bbf7d0', saleColor: '#facc15',
+    window: (y) => [addDays(gameDay(y), -14), gameDay(y)],
+    cues: /\b(super bowl|superbowl|game day|gameday|big game|watch party|football party|tailgate|tailgating)\b/,
+    priority: 86,
+    fall: { shape: 'confetti', colors: ['#15803d', '#ffffff', '#facc15'] },
+    garland: { kind: 'bunting', colors: ['#15803d', '#ffffff', '#7c4a1e'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#15803d'] },
+    fireworks: ['#ffffff', '#facc15', '#22c55e'],
+  },
+  mardigras: {
+    name: 'Mardi Gras', says: 'Purple, green and gold confetti and bunting, gold sparkle',
+    when: 'In the two weeks before Fat Tuesday, when the video talks about Mardi Gras, Fat Tuesday or king cake',
+    palette: ['#6d28d9', '#16a34a', '#f5c542'], accent: '#6d28d9', light: '#f5c542', saleColor: '#f5c542',
+    window: (y) => [addDays(mardiGras(y), -14), mardiGras(y)],
+    cues: /\b(mardi gras|fat tuesday|king cake|carnival season)\b/,
+    priority: 80,
+    fall: { shape: 'confetti', colors: ['#6d28d9', '#16a34a', '#f5c542'] },
+    garland: { kind: 'bunting', colors: ['#6d28d9', '#16a34a', '#f5c542'] },
+    sparkle: ['#fff3c4'],
+  },
+  presidentsday: {
+    name: 'Presidents\u2019 Day', says: 'Red, white and blue bunting and stars, the sale on a badge when it is said',
+    when: 'In the week before Presidents\u2019 Day, when the video talks about it or its sale',
+    palette: ['#b91c1c', '#ffffff', '#1e3a8a'], accent: '#1e3a8a', light: '#bfdbfe', saleColor: '#b91c1c',
+    window: (y) => [addDays(presidentsDay(y), -7), presidentsDay(y)],
+    cues: /\b(presidents day|presidents weekend)\b/,
+    priority: 70, saleFirst: true,
+    fall: { shape: 'star', colors: ['#b91c1c', '#ffffff', '#1e3a8a'], size: 0.8 },
+    garland: { kind: 'bunting', colors: ['#b91c1c', '#ffffff', '#1e3a8a'] },
+  },
+  springbreak: {
+    name: 'Spring Break', says: 'Bubbles floating up, bright bunting, a sunny glow at the edges',
+    when: 'From March 1 to April 15, when the video talks about spring break',
+    palette: ['#06b6d4', '#facc15', '#f97316', '#ec4899'], accent: '#0891b2', light: '#fde68a', saleColor: '#f97316',
+    window: (y) => [isoDay(y, 3, 1), isoDay(y, 4, 15)],
+    cues: /\b(spring break|springbreak)\b/,
+    priority: 55,
+    fall: { shape: 'bubble', colors: ['#ffffff'], dir: 'up' },
+    garland: { kind: 'bunting', colors: ['#06b6d4', '#facc15', '#f97316', '#ec4899'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#facc15'] },
+  },
+  spring: {
+    name: 'Spring', says: 'Blossom drifting down, flowers in the corners, pastel bunting',
+    when: 'From March 20 to May 31, when the video talks about spring, spring cleaning or a spring refresh',
+    palette: ['#f9a8d4', '#a7f3d0', '#fde68a', '#c4b5fd'], accent: '#db2777', light: '#fde68a', saleColor: '#f9a8d4',
+    window: (y) => [isoDay(y, 3, 20), isoDay(y, 5, 31)],
+    cues: /\b(springtime|spring cleaning|this spring|spring (vibes|favorites?|refresh|essentials?|must haves?|is here|has sprung))\b/,
+    priority: 35,
+    fall: { shape: 'blossom', colors: ['#f9a8d4', '#ffffff', '#fbcfe8'] },
+    garland: { kind: 'bunting', colors: ['#f9a8d4', '#a7f3d0', '#fde68a', '#c4b5fd'] },
+    edge: { hook: 'blooms', end: 'blooms', colors: ['#f9a8d4', '#c4b5fd', '#fde68a'] },
+  },
+  earthday: {
+    name: 'Earth Day', says: 'Green leaves drifting down, flowers in the corners, a green glow',
+    when: 'From April 8 to April 22, when the video talks about Earth Day, zero waste or eco friendly swaps',
+    palette: ['#16a34a', '#0ea5e9', '#84cc16', '#ffffff'], accent: '#15803d', light: '#bbf7d0', saleColor: '#16a34a',
+    window: (y) => [isoDay(y, 4, 8), isoDay(y, 4, 22)],
+    cues: /\b(earth day|zero waste|plastic free|eco friendly|sustainable swaps?|reusable)\b/,
+    priority: 68,
+    fall: { shape: 'leaf', colors: ['#16a34a', '#22c55e', '#84cc16'] },
+    edge: { hook: 'blooms', end: 'glow', colors: ['#16a34a', '#0ea5e9', '#84cc16'] },
+  },
+  teacherweek: {
+    name: 'Teacher Appreciation', says: 'Gold stars drifting down, a notebook spiral down the side, primary colour bunting',
+    when: 'In the ten days before and during Teacher Appreciation Week in May, when the video talks about a gift for a teacher',
+    palette: ['#f94144', '#f9c74f', '#43aa8b', '#277da1'], accent: '#277da1', light: '#f9c74f', saleColor: '#f94144',
+    window: (y) => [addDays(teacherWeek(y), -10), addDays(teacherWeek(y), 4)],
+    cues: /\b(teacher appreciation|teacher gifts?|gifts? for (a |your |my )?teachers?|for (your|my) (kids |childs )?teachers?|thank you teacher)\b/,
+    priority: 82,
+    fall: { shape: 'star', colors: ['#f9c74f', '#facc15'], size: 0.9 },
+    garland: { kind: 'bunting', colors: ['#f94144', '#f9c74f', '#43aa8b', '#277da1'] },
+    edge: { hook: 'notebook', end: 'notebook', colors: ['#f94144'] },
+  },
+  christmasjuly: {
+    name: 'Christmas in July', says: 'Snow in summer, string lights along the top, a candy stripe at the end',
+    when: 'From July 10 to July 31, when the video talks about Christmas in July',
+    palette: ['#d62839', '#1f9d55', '#f5c542', '#ffffff'], accent: '#d62839', light: '#f5c542', saleColor: '#d62839',
+    window: (y) => [isoDay(y, 7, 10), isoDay(y, 7, 31)],
+    cues: /\b(christmas in july)\b/,
+    priority: 87,
+    fall: { shape: 'snow', colors: ['#ffffff'] },
+    garland: { kind: 'bulbs', colors: ['#e63946', '#f5c542', '#2a9d8f', '#3a86ff'] },
+    edge: { end: 'stripe', colors: ['#d62839', '#ffffff', '#f5c542'] },
+    sparkle: ['#fff3c4', '#ffffff'],
+  },
+  laborday: {
+    name: 'Labor Day', says: 'Red, white and blue bunting, a warm end of summer glow, the sale on a badge when it is said',
+    when: 'In the ten days before Labor Day, when the video talks about Labor Day or its sale',
+    palette: ['#b91c1c', '#ffffff', '#1d4ed8', '#f59e0b'], accent: '#1d4ed8', light: '#fde68a', saleColor: '#b91c1c',
+    window: (y) => [addDays(laborDay(y), -10), laborDay(y)],
+    cues: /\b(labor day|labour day|labor day weekend)\b/,
+    priority: 70, saleFirst: true,
+    garland: { kind: 'bunting', colors: ['#b91c1c', '#ffffff', '#1d4ed8'] },
+    edge: { hook: 'glow', end: 'dash', colors: ['#f59e0b'] },
+  },
+  grandparentsday: {
+    name: 'Grandparents Day', says: 'Flowers in the corners, a warm glow, soft sparkle around the product',
+    when: 'In the two weeks before Grandparents Day in September, when the video talks about a gift for a grandparent',
+    palette: ['#f59e0b', '#f472b6', '#a78bfa', '#ffffff'], accent: '#b45309', light: '#fde68a', saleColor: '#f59e0b',
+    window: (y) => [addDays(grandparentsDay(y), -14), grandparentsDay(y)],
+    cues: /\b(grandparents day|for (your|my) (grandma|grandpa|grandmother|grandfather|nana|papa|grandparents)|(gifts?|presents?) for (grandma|grandpa|grandparents))\b/,
+    priority: 80,
+    edge: { hook: 'blooms', end: 'glow', colors: ['#f472b6', '#a78bfa', '#f59e0b'] },
+    sparkle: ['#fff3c4', '#ffffff'],
+  },
+  fall: {
+    name: 'Fall', says: 'Autumn leaves drifting down, a warm amber glow at the edges',
+    when: 'From September 22 to November 25, when the video talks about fall, autumn, sweater weather or pumpkin spice',
+    palette: ['#ea580c', '#b45309', '#a16207', '#7c2d12'], accent: '#c2410c', light: '#fcd34d', saleColor: '#ea580c',
+    window: (y) => [isoDay(y, 9, 22), isoDay(y, 11, 25)],
+    cues: /\b(autumn|this fall|fall (vibes|favorites?|essentials?|season|must haves?|staples?|refresh)|sweater weather|pumpkin spice|cozy season)\b/,
+    priority: 35,
+    fall: { shape: 'leaf', colors: ['#ea580c', '#b45309', '#f59e0b', '#7c2d12'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#f59e0b'] },
+  },
+  winter: {
+    name: 'Winter', says: 'Snow, frosted corners, icy sparkle, and no Christmas: for winter care and cold weather',
+    when: 'From December 1 to March 10, when the video talks about winter, cold weather or a snow day',
+    palette: ['#93c5fd', '#e0f2fe', '#ffffff', '#1e3a8a'], accent: '#2563eb', light: '#bfdbfe', saleColor: '#2563eb',
+    window: (y) => [isoDay(y, 12, 1), isoDay(y + 1, 3, 10)],
+    cues: /\b(this winter|winter (skin|skincare|essentials?|favorites?|vibes|must haves?|care|coat|staples?)|wintertime|cold weather|snow day|freezing (outside|cold)|dry winter)\b/,
+    priority: 30,
+    fall: { shape: 'snow', colors: ['#ffffff'] },
+    edge: { hook: 'frost', end: 'frost', colors: ['#bfdbfe'] },
+    sparkle: ['#e0f2fe', '#ffffff'],
+  },
+  boxingday: {
+    name: 'Boxing Day', says: 'A gift ribbon and bow, gold sparkle, the sale on a badge when it is said, a coupon edge at the end',
+    when: 'From December 20 to December 31, when the video talks about Boxing Day',
+    palette: ['#b91c1c', '#f5c542', '#ffffff', '#141414'], accent: '#b91c1c', light: '#f5c542', saleColor: '#f5c542',
+    window: (y) => [isoDay(y, 12, 20), isoDay(y, 12, 31)],
+    cues: /\b(boxing day|boxing week)\b/,
+    priority: 95, saleFirst: true,
+    edge: { hook: 'ribbon', end: 'dash', colors: ['#b91c1c'] },
+    sparkle: ['#fff3c4', '#f5c542'],
+  },
+  // THEMES ANY TIME OF YEAR (Seb, 2026-12-10: "seasons like spring and summer and vacation and travel, back to
+  // school, all these things are themes that should be in the packs"): on when the video talks about them.
+  travel: {
+    name: 'Travel and Vacation', says: 'An airmail border on the hook and the end, a sunny glow, sparkle around the product',
+    when: 'Any time of year, when the video talks about a trip, a vacation, a flight, packing or a hotel',
+    palette: ['#d62839', '#ffffff', '#1d4ed8', '#facc15'], accent: '#1d4ed8', light: '#bfdbfe', saleColor: '#d62839',
+    window: null,
+    cues: /\b(vacation|vacay|travel|traveling|travelling|traveler|flight|flights|airport|carry on|suitcase|packing (list|for)|hotel|getaway|passport|road trip|girls trip|beach trip|family trip|jet lag)\b/,
+    priority: 50,
+    edge: { hook: 'stripe', end: 'stripe', colors: ['#d62839', '#ffffff', '#1d4ed8'] },
+    sparkle: ['#fff3c4', '#ffffff'],
+  },
+  wedding: {
+    name: 'Wedding', says: 'White and blush petals drifting down, flowers in the corners, gold sparkle',
+    when: 'Any time of year, when the video talks about a wedding, a bride, an engagement or a honeymoon',
+    palette: ['#ffffff', '#fbcfe8', '#f5d0a9', '#d4af37'], accent: '#be185d', light: '#fbcfe8', saleColor: '#d4af37',
+    window: null,
+    cues: /\b(wedding|weddings|bride|brides|bridal|bridesmaids?|engaged|engagement|honeymoon|bachelorette|save the date|maid of honor)\b/,
+    priority: 76,
+    fall: { shape: 'petal', colors: ['#ffffff', '#fbcfe8', '#fde2e4'] },
+    edge: { hook: 'blooms', end: 'blooms', colors: ['#ffffff', '#fbcfe8', '#f5d0a9'] },
+    sparkle: ['#fff3c4', '#ffffff'],
+  },
+  baby: {
+    name: 'Baby', says: 'Soft bubbles floating up, pastel bunting, hearts in the corners',
+    when: 'Any time of year, when the video talks about a baby shower, a newborn, a nursery or expecting',
+    palette: ['#bae6fd', '#fbcfe8', '#fef08a', '#bbf7d0'], accent: '#0ea5e9', light: '#fef08a', saleColor: '#fbcfe8',
+    window: null,
+    cues: /\b(baby shower|newborn|newborns|nursery|gender reveal|mom to be|moms to be|expecting|pregnancy|pregnant|baby registry|for (your|my|the) baby|first time moms?)\b/,
+    priority: 74,
+    fall: { shape: 'bubble', colors: ['#ffffff'], dir: 'up' },
+    garland: { kind: 'bunting', colors: ['#bae6fd', '#fbcfe8', '#fef08a', '#bbf7d0'] },
+    edge: { hook: 'blooms', end: 'blooms', shape: 'heart', colors: ['#bae6fd', '#fbcfe8', '#fef08a'] },
+  },
+  pets: {
+    name: 'Pets', says: 'Paw prints drifting down, bright bunting, a warm glow',
+    when: 'Any time of year, when the video talks about a dog, a cat, a puppy or a kitten as the one it is for',
+    palette: ['#f97316', '#0ea5e9', '#a16207', '#facc15'], accent: '#ea580c', light: '#fde68a', saleColor: '#f97316',
+    window: null,
+    cues: /\b(puppy|puppies|kitten|kittens|fur babies|fur baby|dog moms?|cat moms?|dog dads?|cat dads?|pet parents?|pet owners?|for (your|my) (dog|cat|pup|pet|dogs|cats|pets)|my (dog|cat|pup) (loves|is obsessed))\b/,
+    priority: 72,
+    fall: { shape: 'paw', colors: ['#a16207', '#f97316', '#78350f'] },
+    garland: { kind: 'bunting', colors: ['#f97316', '#0ea5e9', '#facc15'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#f59e0b'] },
+  },
+  outdoors: {
+    name: 'Outdoors and Camping', says: 'Green leaves drifting down, a forest green glow, sparkle around the product',
+    when: 'Any time of year, when the video talks about camping, hiking, a campfire or the outdoors',
+    palette: ['#166534', '#65a30d', '#a16207', '#0ea5e9'], accent: '#166534', light: '#bef264', saleColor: '#a16207',
+    window: null,
+    cues: /\b(camping|campfire|campsite|hiking|hike|hikes|backpacking|the outdoors|outdoorsy|tent|national park|trail run(ning)?)\b/,
+    priority: 52,
+    fall: { shape: 'leaf', colors: ['#166534', '#65a30d', '#4d7c0f'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#166534'] },
+    sparkle: ['#fff3c4'],
+  },
+  selfcare: {
+    name: 'Self Care', says: 'Bubbles floating up, a soft lavender glow, gentle sparkle around the product',
+    when: 'Any time of year, when the video talks about self care, a spa day, a bubble bath or me time',
+    palette: ['#c4b5fd', '#fbcfe8', '#ffffff', '#a7f3d0'], accent: '#7c3aed', light: '#e9d5ff', saleColor: '#c4b5fd',
+    window: null,
+    cues: /\b(self care|selfcare|spa day|spa night|pamper|pampering|me time|bubble bath|wind down routine|everything shower|reset day)\b/,
+    priority: 48,
+    fall: { shape: 'bubble', colors: ['#ffffff'], dir: 'up' },
+    edge: { hook: 'glow', end: 'glow', colors: ['#c4b5fd'] },
+    sparkle: ['#ffffff', '#f5f3ff'],
+  },
 }
+
+/** What falls or floats, in a member's words. */
+const FALL_WORDS: Record<FallShape, string> = { snow: 'snow', heart: 'hearts', petal: 'petals', leaf: 'leaves', shamrock: 'shamrocks', star: 'stars', twinkle: 'twinkles', confetti: 'confetti', bat: 'bats', blossom: 'blossom', bubble: 'bubbles', balloon: 'balloons', paw: 'paw prints' }
+
+/** How the look picker groups the packs. */
+export const PACK_GROUPS: Array<{ name: string; ids: PackId[] }> = [
+  { name: 'Holidays and events', ids: ['holiday', 'newyear', 'valentines', 'lunar', 'gameday', 'mardigras', 'stpatricks', 'easter', 'earthday', 'teacherweek', 'mothersday', 'graduation', 'fathersday', 'july4', 'christmasjuly', 'grandparentsday', 'halloween', 'thanksgiving'] },
+  { name: 'Seasons', ids: ['winter', 'springbreak', 'spring', 'summer', 'backtoschool', 'fall'] },
+  { name: 'Sales', ids: ['sale', 'presidentsday', 'laborday', 'blackfriday', 'boxingday'] },
+  { name: 'Themes, any time', ids: ['birthday', 'travel', 'wedding', 'baby', 'pets', 'outdoors', 'selfcare'] },
+]
 
 // ── THE WORDS ──
 /** Words made plain for matching: lower case, apostrophes out, other marks a space ($ and % kept). */
@@ -510,7 +751,7 @@ export function packPlan(pick: PackPick, facts: SaleFacts | null, o: { seconds: 
     const piece = (w: { from: number; to: number }, k: number, edges = false) => ({ shape: f.shape, from: w.from, to: w.to, n: n(k), colors: f.colors, ...(edges ? { area: 'edges' as const } : {}), ...(f.dir ? { dir: f.dir } : {}), ...(f.size ? { size: f.size } : {}) })
     const ws = L === 'clean' ? [H] : bodyLong ? [H, B, Ewin] : [H, Ewin]
     season.fall = ws.map((w) => piece(w, w === H ? (L === 'bold' ? 28 : L === 'story' ? 22 : 16) : w === B ? (L === 'bold' ? 14 : 10) : (L === 'bold' ? 24 : 18), w === B))
-    parts.push(`${f.shape === 'snow' ? 'snow' : f.shape === 'heart' ? 'hearts' : f.shape === 'confetti' ? 'confetti' : f.shape === 'bat' ? 'bats' : f.shape === 'bubble' ? 'bubbles' : f.shape === 'star' ? 'stars' : f.shape === 'leaf' ? 'leaves' : f.shape === 'shamrock' ? 'shamrocks' : f.shape === 'blossom' ? 'blossom' : 'petals'} ${where(ws)}`)
+    parts.push(`${FALL_WORDS[f.shape]} ${where(ws)}`)
   }
   // The garland along the top.
   if (def.garland) {

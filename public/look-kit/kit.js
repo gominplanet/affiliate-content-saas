@@ -358,6 +358,8 @@
     bat: (c) => box100(`<path d="${BAT}" fill="${c}" stroke="rgba(255,255,255,.35)" stroke-width="2"/>`),
     blossom: (c) => box100(`${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a} 50 50)" cx="50" cy="28" rx="15" ry="21" fill="${c}"/>`).join('')}<circle cx="50" cy="50" r="10" fill="#f5c542"/>`),
     bubble: () => box100('<circle cx="50" cy="50" r="44" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.85)" stroke-width="4"/><path d="M28 34 C32 26 40 22 46 22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'),
+    paw: (c) => box100(`<ellipse cx="50" cy="66" rx="22" ry="19" fill="${c}"/><ellipse cx="24" cy="40" rx="9" ry="12" fill="${c}" transform="rotate(-20 24 40)"/><ellipse cx="41" cy="26" rx="9" ry="12" fill="${c}" transform="rotate(-6 41 26)"/><ellipse cx="59" cy="26" rx="9" ry="12" fill="${c}" transform="rotate(6 59 26)"/><ellipse cx="76" cy="40" rx="9" ry="12" fill="${c}" transform="rotate(20 76 40)"/>`),
+    balloon: (c) => box100(`<path d="M50 64 Q46 80 54 92 Q60 100 52 108" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/><ellipse cx="50" cy="32" rx="25" ry="31" fill="${c}"/><path d="M46 62 L54 62 L50 67 Z" fill="${c}"/><ellipse cx="40" cy="20" rx="6" ry="10" fill="rgba(255,255,255,.45)" transform="rotate(-20 40 20)"/>`),
   }
   /** How each moves: its size, whole turns per loop, flaps per loop, how far it sways, a rock instead of a turn. */
   const FEEL = {
@@ -372,6 +374,8 @@
     bat: { size: 2, spin: 0, flutter: 12, sway: 2.4, tilt: 10, low: 0.6 },
     blossom: { size: 1.1, spin: 1, flutter: 0, sway: 1.4 },
     bubble: { size: 1.4, spin: 0, flutter: 0, sway: 1 },
+    balloon: { size: 2.2, spin: 0, flutter: 0, sway: 1.1, tilt: 8 },
+    paw: { size: 1.3, spin: 0, flutter: 0, sway: 0.8, tilt: 18 },
   }
   const FALL_SHAPES = Object.keys(SHAPE)
   const GARLAND_KINDS = ['bulbs', 'bunting', 'hearts', 'lanterns']

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import {
   PACKS, PACK_IDS, PACK_CHOICES, saleFacts, packFor, packPlan, withPack, keepPack, packSaid, packsInSeason, plainWords, spokenNumbers,
-  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, type Offer,
+  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, gameDay, presidentsDay, laborDay, mardiGras, grandparentsDay, teacherWeek, PACK_GROUPS, type Offer,
 } from '../lib/event-packs'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 import { packsOpen } from '../lib/event-packs'
@@ -58,7 +58,7 @@ check('the finished video’s report from the server names them', (SV.match(/sea
 
 // ── THE DAYS ──
 check('Easter, Thanksgiving, Mother’s Day and Father’s Day are worked out each year', easterDay(2026) === '2026-04-05' && easterDay(2027) === '2027-03-28' && thanksgivingDay(2026) === '2026-11-26' && thanksgivingDay(2027) === '2027-11-25' && mothersDay(2027) === '2027-05-09' && fathersDay(2027) === '2027-06-20' && addDays('2026-12-30', 3) === '2027-01-02')
-check('what is in season today', JSON.stringify(packsInSeason('2026-12-09')) === '["holiday"]' && packsInSeason('2027-02-10').includes('valentines') && packsInSeason('2027-02-10').includes('lunar') && packsInSeason('2026-11-20')[0] === 'blackfriday' && packsInSeason('2027-01-05').includes('newyear'))
+check('what is in season today', JSON.stringify(packsInSeason('2026-12-09')) === '["holiday","winter"]' && packsInSeason('2027-02-10').includes('valentines') && packsInSeason('2027-02-10').includes('lunar') && packsInSeason('2026-11-20')[0] === 'blackfriday' && packsInSeason('2027-01-05').includes('newyear'))
 check('words are read plain: case, apostrophes and spoken numbers', plainWords("Mother's DAY!") === ' mothers day ' && spokenNumbers('twenty five percent off') === '25 percent off' && spokenNumbers('fifteen percent') === '15 percent')
 
 // ── WHEN A PACK GOES ON ──
@@ -74,14 +74,36 @@ check('Valentine’s needs Valentine’s words, not a husband mentioned in Febru
 check('I love this is not a love holiday', packFor({ choice: 'auto', text: 'I love this so much', today: '2027-02-05', sale: null }) === null)
 check('a sale with no event: the sale pack', packFor({ choice: 'auto', text: text(plain), today: '2027-04-20', sale: saleFacts({ words: say('it is 20% off right now'), today: '2027-04-20' }) })?.id === 'sale')
 check('chosen for the set: on every video, Off: on none', packFor({ choice: 'valentines', text: text(plain), today: '2027-07-01', sale: null })?.id === 'valentines' && packFor({ choice: 'off', text: text(xmas), today: '2026-12-09', sale: null }) === null)
-check('every pack has its look, its words and (but the sale) its weeks and words that fit it', PACK_IDS.every((id) => { const p = PACKS[id]; return p.name && p.says && p.when && p.palette.length >= 2 && /^#[0-9a-f]{6}$/.test(p.accent) && (id === 'sale' || (!!p.window && !!p.cues)) }))
-check('every pack is in season somewhere in a year', PACK_IDS.filter((id) => id !== 'sale').every((id) => Array.from({ length: 366 }, (_, i) => addDays('2027-01-01', i)).some((d) => packsInSeason(d).includes(id))))
+check('every pack has its look, its words and (but the sale) its weeks and words that fit it', PACK_IDS.every((id) => { const p = PACKS[id]; return p.name && p.says && p.when && p.palette.length >= 2 && /^#[0-9a-f]{6}$/.test(p.accent) && (id === 'sale' || !!p.cues) && (id === 'sale' || PACK_GROUPS.some((g) => g.name === 'Themes, any time' && g.ids.includes(id)) || !!p.window) }))
+check('every pack is in season somewhere in a year', PACK_IDS.filter((id) => !!PACKS[id].window).every((id) => Array.from({ length: 366 }, (_, i) => addDays('2027-01-01', i)).some((d) => packsInSeason(d).includes(id))))
 check('each event is found from its own words in its own weeks', ([
   ['newyear', 'my new years resolution is better skin', '2026-12-30'], ['lunar', 'a lunar new year gift for my mom', '2027-02-01'], ['stpatricks', 'feeling lucky this st patricks day', '2027-03-12'],
   ['easter', 'perfect for an easter basket', '2027-03-20'], ['mothersday', 'the mothers day gift she wants', '2027-05-01'], ['graduation', 'a graduation gift idea', '2027-05-20'],
   ['fathersday', 'a fathers day gift for dad', '2027-06-10'], ['july4', 'for the fourth of july cookout', '2027-07-01'], ['summer', 'my summer beach bag', '2027-07-20'],
   ['backtoschool', 'a back to school must have', '2027-08-10'], ['halloween', 'my halloween costume', '2027-10-20'], ['thanksgiving', 'before thanksgiving dinner', '2027-11-15'],
 ] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id))
+
+// MORE OF THE YEAR (Seb, 2026-12-10)
+check('the moving days are worked out each year', gameDay(2027) === '2027-02-14' && presidentsDay(2027) === '2027-02-15' && laborDay(2027) === '2027-09-06' && mardiGras(2027) === '2027-02-09' && grandparentsDay(2027) === '2027-09-12' && teacherWeek(2027) === '2027-05-03', [gameDay(2027), presidentsDay(2027), laborDay(2027), mardiGras(2027), grandparentsDay(2027), teacherWeek(2027)])
+check('each new event is found from its own words in its own weeks', ([
+  ['gameday', 'snacks for the super bowl party', '2027-02-08'], ['mardigras', 'the king cake of my dreams', '2027-02-02'], ['presidentsday', 'the presidents day sale is on', '2027-02-12'],
+  ['springbreak', 'packing for spring break', '2027-03-15'], ['spring', 'my spring cleaning must have', '2027-04-20'], ['earthday', 'my zero waste swap for earth day', '2027-04-20'],
+  ['teacherweek', 'the best teacher gift', '2027-05-01'], ['christmasjuly', 'a christmas in july deal', '2027-07-20'], ['laborday', 'the labor day sale', '2027-09-01'],
+  ['grandparentsday', 'a gift for my grandma', '2027-09-05'], ['fall', 'my fall favorites this year', '2027-10-05'], ['winter', 'my winter skin routine', '2027-01-20'],
+  ['boxingday', 'boxing day deals', '2026-12-26'],
+] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id), PACK_IDS.length)
+check('a birthday any time of year', packFor({ choice: 'auto', text: 'the perfect birthday gift', today: '2027-06-03', sale: null })?.id === 'birthday' && packFor({ choice: 'auto', text: 'the perfect birthday gift', today: '2027-10-03', sale: null })?.id === 'birthday')
+check('everyday words are not events: I fall asleep, spring water, a winter coat said in July', packFor({ choice: 'auto', text: 'I fall asleep so fast', today: '2027-10-05', sale: null }) === null && packFor({ choice: 'auto', text: 'I drink spring water', today: '2027-04-20', sale: null }) === null && packFor({ choice: 'auto', text: 'my winter coat', today: '2027-07-05', sale: null }) === null)
+check('the particular wins: Christmas in July over summer, Boxing Day over the holidays, the football final over Valentine\u2019s', packFor({ choice: 'auto', text: 'christmas in july at the beach this summer', today: '2027-07-20', sale: null })?.id === 'christmasjuly' && packFor({ choice: 'auto', text: 'boxing day gift deals', today: '2026-12-26', sale: null })?.id === 'boxingday' && packFor({ choice: 'auto', text: 'super bowl party then date night', today: '2027-02-12', sale: null })?.id === 'gameday')
+check('themes any time of year, from their own words', ([
+  ['travel', 'packing for my vacation', '2027-03-03'], ['travel', 'my carry on essentials', '2027-10-03'], ['wedding', 'my bridesmaids loved this', '2027-06-03'],
+  ['baby', 'the best baby shower gift', '2027-09-03'], ['pets', 'my dog is obsessed with this', '2027-01-03'], ['pets', 'for your puppy', '2027-04-03'],
+  ['outdoors', 'perfect for camping trips', '2027-08-03'], ['selfcare', 'my sunday self care reset', '2027-11-03'],
+] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id))
+check('a theme gives way to the event in its weeks: a Christmas trip is the holidays', packFor({ choice: 'auto', text: 'my christmas vacation packing list', today: '2026-12-09', sale: null })?.id === 'holiday' && packFor({ choice: 'auto', text: 'my dog is obsessed with this', today: '2026-12-09', sale: null })?.id === 'pets')
+check('paw prints for pets', KIT.FALL_SHAPES.includes('paw') && packPlan({ id: 'pets', why: 'x' }, null, { seconds: 15, level: 'story' }).season!.fall![0].shape === 'paw')
+check('balloons float up on a birthday', (() => { const r = packPlan({ id: 'birthday', why: 'x' }, null, { seconds: 15, level: 'story' }); return r.season!.fall![0].shape === 'balloon' && r.season!.fall![0].dir === 'up' && /balloons on the hook/.test(r.notes[0]) && KIT.FALL_SHAPES.includes('balloon') })())
+check('the picker groups every pack once', PACK_GROUPS.flatMap((g) => g.ids).sort().join() === [...PACK_IDS].sort().join())
 
 // ── A SALE: ONLY WHAT IS SAID ──
 const offer: Offer = { text: 'Holiday sale: up to 30% off sitewide with code GLOW30', from: null, to: '2026-12-24', where: '' }
@@ -133,7 +155,7 @@ const RS = read('lib/review-edit-server.ts')
 check('each video put together gets its pack: the brand’s offer, its rules, its words, its face map, its look’s boldness', /const packsOpen = packsOpenFor\(kitAllowed, tier\)/.test(RS) && /saleFacts\(\{ words: said, offer, rules: rules \?/.test(RS) && /packPlan\(pick, facts, \{ seconds: all\.seconds, hookEnd: each\[0\]\?\.seconds \?\? null, ctaFrom, level: intensityOf\(intent, choice\.intensity\), faces \}\)/.test(RS) && /const plan = withPack\(looked, pack, mix\?\.color\)/.test(RS))
 check('its pieces are on the stills sheet, and the report says what was drawn', /pack \? pack\.titles\.filter\(\(t\) => t\.style !== 'confetti'\)/.test(RS) && /packSaid\(kitNow\.pack, kitNow\.said, \{ season: !!kitNow\.season \}\)/.test(RS))
 const L = read('components/labs/StudioLook.tsx')
-check('the look picker: Auto, Off or a pack, said in words, the preview wearing it', /id="look-event-pack"/.test(L) && /Auto \(recommended\)/.test(L) && /PACK_IDS\.map\(\(id\) => <option key=\{id\} value=\{id\}>\{PACKS\[id\]\.name\}<\/option>\)/.test(L) && /pack=\{shownPack\}/.test(L) && /The preview shows a sample offer/.test(L))
+check('the look picker: Auto, Off or a pack, said in words, the preview wearing it', /id="look-event-pack"/.test(L) && /Auto \(recommended\)/.test(L) && /PACK_GROUPS\.map\(\(g\) => <optgroup key=\{g\.name\} label=\{g\.name\}>/.test(L) && /pack=\{shownPack\}/.test(L) && /The preview shows a sample offer/.test(L))
 check('the picker shows it to those let in', /eventPacks: packsOpen\(lookKitOpen\(g\.tier, g\.trybePlan\), g\.tier\)/.test(read('app/api/review-edit/route.ts')) && /setCanPacks\(d\.eventPacks === true\)/.test(read('components/labs/TrybeStudioVideos.tsx')) && /packs=\{canPacks\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
 check('the browser preview has the new pieces', read('public/look-kit/kit.js') === read('ingest-service/kit/kit.js'))
 check('no dashes in what members read', ![read('lib/event-packs.ts'), L].some((t) => /[–—]|\s-\s[A-Za-z]/.test(t.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /['"`]/.test(l)).join('\n'))))

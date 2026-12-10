@@ -8,6 +8,7 @@
 // reaches members.
 //
 //   npx tsx scripts/look-kit/pack-reel.ts            writes scripts/look-kit/pack-reel.js (not kept in git)
+//   BATCH=2 npx tsx scripts/look-kit/pack-reel.ts    only the packs added on 2026-12-10 (BATCH=3: the themes any time of year)
 //   REEL=packs node scripts/look-kit/render.cjs <outDir>   then renders pack-reel.mp4
 
 import { writeFileSync } from 'node:fs'
@@ -21,7 +22,7 @@ const say = (s: string, from = 0.2, gap = 0.3) => s.split(' ').map((text, i) => 
 // The stand-in bottle (scripts/look-kit/kit.html), as the face map would mark it: held up all through.
 const BOTTLE: FaceSample[] = Array.from({ length: 15 }, (_, i) => ({ t: i * 0.5, face: null, product: [0.34, 0.3, 0.32, 0.38] }))
 
-interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer }
+interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer; batch?: 2 | 3 }
 const SEGS: Seg[] = [
   { name: 'Holiday · Story (the default)', choice: 'auto', today: '2026-12-09', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
   { name: 'Holiday · Clean', choice: 'auto', today: '2026-12-09', level: 'clean', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
@@ -44,9 +45,31 @@ const SEGS: Seg[] = [
   { name: 'Back to School', choice: 'auto', today: '2027-08-10', line: 'The back to school find every college student needs. Grab yours below.', title: 'DORM MUST HAVE' },
   { name: 'Halloween', choice: 'auto', today: '2027-10-20', line: 'This is my spooky season favourite for Halloween. So fun. Grab yours below.', title: 'SPOOKY SEASON' },
   { name: 'Thanksgiving', choice: 'auto', today: '2027-11-15', line: 'So thankful for this before Thanksgiving dinner this year. Grab yours below.', title: 'THANKFUL FOR THIS' },
+  // More of the year (Seb, 2026-12-10).
+  { batch: 2, name: 'Birthday (any time of year)', choice: 'auto', today: '2027-06-03', line: 'The perfect birthday gift for my best friend. She loved it. Grab yours below.', title: 'BIRTHDAY GIFT' },
+  { batch: 2, name: 'Game Day', choice: 'auto', today: '2027-02-08', line: 'My Super Bowl party snack hack this year. So easy. Grab yours below.', title: 'GAME DAY HACK' },
+  { batch: 2, name: 'Mardi Gras', choice: 'auto', today: '2027-02-02', line: 'Bringing this to the Mardi Gras party with a king cake. Grab yours below.', title: 'MARDI GRAS' },
+  { batch: 2, name: 'Presidents\u2019 Day (a sale)', choice: 'auto', today: '2027-02-12', line: 'The Presidents Day sale is 25% off with code PREZ25. Grab yours below.', title: 'LONG WEEKEND DEAL' },
+  { batch: 2, name: 'Spring Break', choice: 'auto', today: '2027-03-15', line: 'Packing this for spring break this year. Must have. Grab yours below.', title: 'SPRING BREAK BAG' },
+  { batch: 2, name: 'Spring', choice: 'auto', today: '2027-04-20', line: 'My spring cleaning must have this year. So satisfying. Grab yours below.', title: 'SPRING RESET' },
+  { batch: 2, name: 'Earth Day', choice: 'auto', today: '2027-04-20', line: 'My favourite zero waste swap for Earth Day. Plastic free. Grab yours below.', title: 'ZERO WASTE SWAP' },
+  { batch: 2, name: 'Teacher Appreciation', choice: 'auto', today: '2027-05-01', line: 'The best teacher gift for teacher appreciation week. Grab yours below.', title: 'TEACHER GIFT' },
+  { batch: 2, name: 'Christmas in July', choice: 'auto', today: '2027-07-20', line: 'The best Christmas in July deal I have found. Grab yours below.', title: 'CHRISTMAS IN JULY' },
+  { batch: 2, name: 'Labor Day (a sale)', choice: 'auto', today: '2027-09-01', line: 'The Labor Day sale is 30% off right now. Do not wait. Grab yours below.', title: 'LABOR DAY DEAL' },
+  { batch: 2, name: 'Grandparents Day', choice: 'auto', today: '2027-09-05', line: 'A gift for my grandma she uses every day. So sweet. Grab yours below.', title: 'FOR GRANDMA' },
+  { batch: 2, name: 'Fall', choice: 'auto', today: '2027-10-05', line: 'My fall favorites this year start with this one. Cozy. Grab yours below.', title: 'FALL FAVORITE' },
+  { batch: 2, name: 'Winter', choice: 'auto', today: '2027-01-20', line: 'My winter skin routine saver when it is freezing outside. Grab yours below.', title: 'WINTER SKIN SAVER' },
+  { batch: 2, name: 'Boxing Day (a sale)', choice: 'auto', today: '2026-12-26', line: 'The Boxing Day deal is 40% off with code BOX40. Grab yours below.', title: 'BOXING DAY DEAL' },
+  // Themes any time of year (Seb, 2026-12-10).
+  { batch: 3, name: 'Travel and Vacation', choice: 'auto', today: '2027-03-03', line: 'My carry on essential for every vacation. Saves my skin. Grab yours below.', title: 'CARRY ON MUST' },
+  { batch: 3, name: 'Wedding', choice: 'auto', today: '2027-06-03', line: 'I gave this to all my bridesmaids for the wedding. Grab yours below.', title: 'BRIDESMAID GIFT' },
+  { batch: 3, name: 'Baby', choice: 'auto', today: '2027-09-03', line: 'The best baby shower gift for a mom to be. Grab yours below.', title: 'BABY SHOWER GIFT' },
+  { batch: 3, name: 'Pets', choice: 'auto', today: '2027-01-03', line: 'My dog is obsessed with this new toy. Every dog mom needs it. Grab yours below.', title: 'DOG MOM FIND' },
+  { batch: 3, name: 'Outdoors and Camping', choice: 'auto', today: '2027-08-03', line: 'I take this on every camping trip and hike. Grab yours below.', title: 'CAMPING MUST' },
+  { batch: 3, name: 'Self Care', choice: 'auto', today: '2027-11-03', line: 'My Sunday self care reset starts with a bubble bath and this. Grab yours below.', title: 'SELF CARE SUNDAY' },
 ]
 
-const out = SEGS.map((s, k) => {
+const out = SEGS.filter((s) => (process.env.BATCH ? String(s.batch) === process.env.BATCH : true)).map((s, k) => {
   const words = say(s.line)
   const mix = AUTO_MIXES[k % AUTO_MIXES.length]
   const hookEnd = 2.6, ctaFrom = LEN - 2.4
