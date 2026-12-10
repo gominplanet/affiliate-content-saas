@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { Loader2, AlertTriangle, Check, X, ListChecks, RefreshCw } from 'lucide-react'
 import { proposeMixes, readKeptCheck, planWords, type HookKind } from '@/lib/shoot-sheet'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
+import { isDropped, DROPPED_WORDS, savedSince } from '@/lib/dropped'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -39,6 +40,7 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
 
   async function run(o: { count?: number; again?: boolean }) {
     setBusy(true); setErr(null)
+    const since = project.updatedAt
     try {
       const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mix_plan', projectId: project.id, ...o }), signal: AbortSignal.timeout(200_000) })
       const j = await r.json().catch(() => ({}))
@@ -46,7 +48,16 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
       const p = j.project as BuilderProject
       setCount(((p.options?.plan ?? null) as { count?: number } | null)?.count || 0)
       onProject(p)
-    } catch (e) { setErr(e instanceof Error ? e.message : 'No answer') } finally { setBusy(false) }
+    } catch (e) {
+      // NO ANSWER (lib/dropped): MVP may still be checking them; the plan it saves is picked up.
+      if (e instanceof Error && isDropped(e.message)) {
+        setErr('The connection dropped. MVP is probably still checking them: looking for what it saves...')
+        const p = await savedSince<BuilderProject>({ brandId: project.brandId, product: project.product, since })
+        if (p?.options?.plan) { setErr(null); setCount(((p.options.plan ?? null) as { count?: number } | null)?.count || 0); onProject(p); return }
+        setErr(DROPPED_WORDS); return
+      }
+      setErr(e instanceof Error ? (e.name === 'TimeoutError' ? 'No answer in three minutes. Try again.' : e.message) : 'No answer')
+    } finally { setBusy(false) }
   }
 
   return (

@@ -25,7 +25,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
-import { splitVoice, splitWords, needsMeaning, pickSplit, phoneTakes, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { splitVoice, splitWords, needsMeaning, pickSplit, phoneTakes, noVoiceHeard, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
 import { wordsWithin } from '@/lib/heard-words'
 import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
@@ -160,7 +160,12 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const heardPath = ownPath(audio.data.url, g.userId)
     if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
     const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
-    if (words.length < 2) return NextResponse.json({ error: 'MVP heard almost nothing in that recording. Check that it is the one with your voice.' }, { status: 400 })
+    // NO VOICE IN IT: B-roll added as a recording (lib/voice-split noVoiceHeard). The upload is not needed; the
+    // Video Builder puts the file in the B-roll column itself (noVoice), the phone says where to add it.
+    if (noVoiceHeard(words, Number(audio.data.durationSeconds) || 0)) {
+      await db.storage.from(BUCKET).remove([own]).catch(() => null)
+      return NextResponse.json({ error: 'MVP heard no voice in it, so it looks like B-roll. Add it as B-roll instead.', noVoice: true }, { status: 422 })
+    }
     const duration = Number(audio.data.durationSeconds) || words[words.length - 1].end + 1
     // The scripts and part names first; when they do not explain the
     // recording, it is read by what is said (Seb, 2026-11-28: "MVP shouldn't

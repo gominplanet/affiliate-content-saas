@@ -352,3 +352,18 @@ export function cutDone(job: CutJob, posted: { ok?: unknown; error?: unknown; cu
   if (!cut) return { ...job, parts, state: 'failed', at, error: 'The video server cut none of the parts.' }
   return { ...job, parts, state: 'done', at }
 }
+
+// ── NO VOICE: B-ROLL ADDED AS A RECORDING ──────────────────────────────────────
+// (Seb, 2026-12-10: "trying to upload some b-roll without voice.. now it all
+// failed"). B-roll put in Add recordings is heard as next to nothing: no
+// words, or the few the speech service writes for room noise ("Thank you",
+// "you"), or a stray word or two in a long clip. It is B-roll, not a failure.
+const SILENCE_SAYS = /^(?:(?:thank you|thanks)(?: (?:so much|very much|for watching))?|you|bye|music|applause|silence|(?:oh|okay|ok|um|uh|hmm|mm)(?: (?:oh|okay|ok|um|uh|hmm|mm))*)?$/
+
+/** Whether a recording holds no voice to cut: B-roll added as a recording. Pure. */
+export function noVoiceHeard(words: HeardWord[], duration: number): boolean {
+  if (words.length < 2) return true
+  if (SILENCE_SAYS.test(norm(words.map((w) => w.text).join(' ')))) return true
+  const spoken = words.reduce((n, w) => n + Math.max(0, w.end - w.start), 0)
+  return words.length < 5 && duration > 6 && spoken / duration < 0.15
+}

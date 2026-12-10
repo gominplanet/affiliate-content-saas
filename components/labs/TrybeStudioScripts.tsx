@@ -18,6 +18,7 @@ import { VIDEO_TYPES, MAX_PARTS, secondsOf, bodyText, type ModularScripts, type 
 import { readFacts } from '@/lib/shoot-sheet'
 import StudioSheet from '@/components/labs/StudioSheet'
 import StudioPlan from '@/components/labs/StudioPlan'
+import { isDropped, DROPPED_WORDS, savedSince } from '@/lib/dropped'
 
 const ACCENT = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -69,6 +70,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
 
   async function write() {
     setBusy(true); setErr(null)
+    const since = project.updatedAt
     try {
       const r = await fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scripts', projectId: project.id, videoType: type, ...counts, context, ...(needFacts ? { facts: facts.trim() } : {}) }), signal: AbortSignal.timeout(290_000) })
       const j = await r.json().catch(() => ({}))
@@ -76,7 +78,16 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
       if (!r.ok) throw new Error(j.error || `MVP answered ${r.status}`)
       setNeedFacts(null)
       onProject(j.project as BuilderProject)
-    } catch (e) { setErr(e instanceof Error ? (/timeout|abort/i.test(e.message) ? 'No answer in five minutes. Try again.' : e.message) : 'No answer') } finally { setBusy(false) }
+    } catch (e) {
+      // NO ANSWER (lib/dropped): MVP may still be writing them; what it saves is picked up.
+      if (e instanceof Error && isDropped(e.message)) {
+        setErr('The connection dropped. MVP is probably still writing them: looking for what it saves...')
+        const p = await savedSince<BuilderProject>({ brandId: project.brandId, product: project.product, since })
+        if (p?.scripts) { setErr(null); setNeedFacts(null); onProject(p); return }
+        setErr(DROPPED_WORDS); return
+      }
+      setErr(e instanceof Error ? (/timeout|abort/i.test(e.message) ? 'No answer in five minutes. Try again.' : e.message) : 'No answer')
+    } finally { setBusy(false) }
   }
 
   const sel = (k: keyof typeof counts, label: string, min: number) => (

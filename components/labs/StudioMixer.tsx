@@ -45,6 +45,7 @@ import { mixCombos, mixCounts, MIX_WORDS, type MixMode } from '@/lib/studio-mix'
 import { neededClips, brollPlan, apartWords } from '@/lib/studio-clips'
 import type { EditSettings } from '@/lib/review-edit'
 import { VOICE_NAME } from '@/lib/studio-render'
+import { isDropped, DROPPED_WORDS } from '@/lib/dropped'
 import type { Mix } from '@/lib/shoot-sheet'
 
 const ACCENT = 'var(--accent)'
@@ -240,6 +241,20 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     return true
   }
 
+  /** B-ROLL ADDED AS A RECORDING (Seb, 2026-12-10: "trying to upload some
+   *  b-roll without voice.. now it all failed"): MVP heard no voice in it
+   *  (lib/voice-split noVoiceHeard), so it goes in the B-roll column, as
+   *  Add b-roll would put it, instead of failing. */
+  async function addAsBroll(f: File): Promise<Said> {
+    if (!f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) return { tone: 'bad', text: 'MVP heard no voice in it, and it is not a video, so it was left out.' }
+    let facts = await readVideoFacts(f)
+    if (!facts.width || !facts.height) { const p = await playerFacts(f); facts = { ...facts, seconds: facts.seconds ?? p.seconds, width: p.width, height: p.height } }
+    if (facts.width && facts.height && facts.width > facts.height) return { tone: 'bad', text: 'MVP heard no voice in it, so it is B-roll, but it was filmed sideways. The Video Builder takes vertical 9:16 video only.' }
+    const key = `broll:${f.name}:${f.size}:${f.lastModified}`
+    setClips((c) => (c.broll.some((x) => x.key === key) ? c : { ...c, broll: [...c.broll, { key, file: f, name: f.name, seconds: facts.seconds }] }))
+    return { tone: 'ok', text: 'MVP heard no voice in it, so it went in the B-roll column.' }
+  }
+
   async function splitFile(f: File, tag: string): Promise<Said> {
     // A sound file is cut as a voice in any set (a mixed set); a video follows the set.
     const asVoice = voiceover || isSound(f)
@@ -261,7 +276,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       const ask = (b: Record<string, unknown>, ms: number) => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
       const r = await ask({ action: asVoice ? 'split_voice' : 'split_video', url: u.url }, 290_000)
       type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
-      const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[] }
+      const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[]; noVoice?: boolean }
+      if (d.noVoice) return await addAsBroll(f)
       if (!r.ok || !d.parts) return { tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }
       let parts: SplitPartOut[] = d.parts
       if (!asVoice && d.job) {
@@ -283,7 +299,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       const cut = parts.filter((p) => p.url).length
       return { tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${asVoice ? 'Listen' : 'Watch'} to check where it was cut.` }
     } catch (e) {
-      return { tone: 'bad', text: e instanceof Error ? e.message : 'The recording was not split. Try again.' }
+      // The browser's own words for no answer at all ("Failed to fetch"), said plainly (the upload says its own).
+      const msg = e instanceof Error ? e.message : ''
+      if (e instanceof Error && e.name === 'TimeoutError') return { tone: 'bad', text: 'MVP did not finish listening to it in five minutes, so it was stopped. Add it again.' }
+      if (isDropped(msg)) return { tone: 'bad', text: DROPPED_WORDS }
+      return { tone: 'bad', text: msg || 'The recording was not split. Try again.' }
     }
   }
 
