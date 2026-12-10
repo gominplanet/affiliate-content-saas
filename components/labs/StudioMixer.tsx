@@ -21,6 +21,13 @@
 // sound is used), and the B-roll is required, because it is the whole
 // picture: the video server lays the clips over the cut voice, taking turns
 // (lib/studio-render, ingest-service voiceoverShots).
+//
+// A MIXED SET (Seb, 2026-12-10: "a lot of beauty shots of the product ... some
+// voiceover work with no video ... and also talking head video. And then I want
+// MVP to create variation of videos like that"): each hook, body and CTA is
+// either on camera (it keeps the face) or voice over B-roll (a sound file, or
+// a video whose sound is used). A sound file is always voice; a video follows
+// the set and can be switched. B-roll is needed once any clip is voice.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import VoiceRecorder from '@/components/labs/VoiceRecorder'
@@ -46,11 +53,15 @@ const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 const VIDEO_NAME = /\.(mov|mp4|m4v|mts|m2ts|avi|mkv|webm|3gp)$/i
+/** A sound file with no picture: always voice over B-roll. */
+const SOUND_NAME = /\.(m4a|mp3|wav|aac|caf|ogg|opus|flac|aif|aiff)$/i
+const isSound = (f: File) => f.type.startsWith('audio/') || (!f.type.startsWith('video/') && SOUND_NAME.test(f.name))
+const VOICE_ACCEPT = 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4'
 
 type Part = 'hook' | 'body' | 'cta' | 'broll'
 /** A clip from this computer (file), or one already in MVP: a part cut from
  *  one recording (up), lib/voice-split. */
-interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string
+interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Voice over B-roll (true) or on camera (false); unset follows the set. */ voice?: boolean; /** A sound file or a cut sound: it has no picture to show. */ soundOnly?: boolean; /** The video is upright (9:16), so it can be shown on camera. */ upright?: boolean; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string
   /** Its words from the one recording, on its own clock, so MVP does not write it down again (lib/heard-words). */
   heard?: Array<{ start: number; end: number; text: string }> }
 const PARTS: Array<{ id: Part; title: string; short: string; says: string; voice: string }> = [
@@ -165,13 +176,15 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   }, [takeAll, phoneTakes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The parts, in their columns, each already in MVP. */
-  function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string) {
+  function fillParts(parts: Array<{ label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }>, from: string, path: string, voice?: boolean) {
     const add: Record<Part, Clip[]> = { hook: [], body: [], cta: [], broll: [] }
     for (const p of parts) {
       // B-roll filmed on the phone (Seb, 2026-12-02) goes in the B-roll column as it is.
       if ((p.kind !== 'hook' && p.kind !== 'body' && p.kind !== 'cta' && p.kind !== 'broll') || !p.url) continue
       const name = `${p.label} from ${from}`.slice(0, 120)
-      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
+      // Cut as sound (split_voice) it is voice only; cut from a talking video it is on camera.
+      const how = p.kind === 'broll' || voice === undefined ? {} : voice ? { voice: true, soundOnly: true } : { voice: false, upright: true }
+      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, ...how, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
     }
     // In the scripts' order (H1, H2, H3), so each column reads like the sheet.
     const byLine = (xs: Clip[]) => (xs.every((x) => x.label) ? [...xs].sort((a, b) => Number(a.label!.slice(1)) - Number(b.label!.slice(1))) : xs)
@@ -222,15 +235,18 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   const [prompter, setPrompter] = useState(false)
 
   function addRecorded(part: Part, f: File, seconds: number): boolean {
-    setClips((c) => ({ ...c, [part]: [...c[part], { key: `${part}:rec:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: Math.round(seconds * 10) / 10 }] }))
+    const sound = part !== 'broll' && isSound(f)
+    setClips((c) => ({ ...c, [part]: [...c[part], { key: `${part}:rec:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: Math.round(seconds * 10) / 10, ...(sound ? { voice: true, soundOnly: true } : {}) }] }))
     return true
   }
 
   async function splitFile(f: File, tag: string): Promise<Said> {
-    if (voiceover && !f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a sound or video file.` }
-    if (!voiceover && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a video file.` }
+    // A sound file is cut as a voice in any set (a mixed set); a video follows the set.
+    const asVoice = voiceover || isSound(f)
+    if (asVoice && !f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a sound or video file.` }
+    if (!asVoice && !f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) return { tone: 'bad', text: `${f.name} is not a video file.` }
     if (f.size > BULK_VIDEO_MAX_BYTES) return { tone: 'bad', text: `${f.name}: ${tooBigWords(f.size)}` }
-    if (!voiceover) {
+    if (!asVoice) {
       // Vertical 9:16 only, as every clip in the Video Builder.
       let facts = await readVideoFacts(f)
       if (!facts.width || !facts.height) { const pf = await playerFacts(f); facts = { ...facts, width: pf.width, height: pf.height } }
@@ -243,12 +259,12 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       const u = await uploadTake(supabase, user.id, f, (sent) => setSplitting(`${tag}Uploading (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
       setSplitting(`${tag}MVP is listening and finding each hook, body and CTA. Usually under a minute.`)
       const ask = (b: Record<string, unknown>, ms: number) => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
-      const r = await ask({ action: voiceover ? 'split_voice' : 'split_video', url: u.url }, 290_000)
+      const r = await ask({ action: asVoice ? 'split_voice' : 'split_video', url: u.url }, 290_000)
       type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
       const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[] }
       if (!r.ok || !d.parts) return { tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }
       let parts: SplitPartOut[] = d.parts
-      if (!voiceover && d.job) {
+      if (!asVoice && d.job) {
         // CUT IN THE BACKGROUND (ingest-service /cut-video): asked how it goes every few seconds.
         const n = d.parts.length
         setSplitting(`${tag}${d.words || `Found ${n} parts.`} The video server is cutting ${n === 1 ? 'it' : `all ${n}`} now: a long video takes a few minutes. Keep this tab open.`)
@@ -263,9 +279,9 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         if (done.state !== 'done' || !done.parts) return { tone: 'bad', text: done.error ? `The video was not cut: ${done.error}` : 'The video server did not finish cutting in 30 minutes. Add the video again.' }
         parts = done.parts
       }
-      fillParts(parts, f.name, u.path)
+      fillParts(parts, f.name, u.path, asVoice)
       const cut = parts.filter((p) => p.url).length
-      return { tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${voiceover ? 'Listen' : 'Watch'} to check where it was cut.` }
+      return { tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${asVoice ? 'Listen' : 'Watch'} to check where it was cut.` }
     } catch (e) {
       return { tone: 'bad', text: e instanceof Error ? e.message : 'The recording was not split. Try again.' }
     }
@@ -277,14 +293,22 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     setReading(part); setResult(null)
     const bad: string[] = []
     const ok: Clip[] = []
-    const voice = voiceover && part !== 'broll'
     for (const f of chosen) {
-      if (voice) {
-        // A voice: any sound file, or a video whose sound is used; its shape does not matter.
-        if (!f.type.startsWith('audio/') && !f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) { bad.push(`${f.name}: not a sound or video file.`); continue }
+      // A sound file in any set: voice over B-roll (a mixed set).
+      if (part !== 'broll' && isSound(f)) {
         if (f.size > BULK_VIDEO_MAX_BYTES) { bad.push(`${f.name}: ${tooBigWords(f.size)}`); continue }
         const p = await playerFacts(f)
-        ok.push({ key: `${part}:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: p.seconds })
+        ok.push({ key: `${part}:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: p.seconds, voice: true, soundOnly: true })
+        continue
+      }
+      if (voiceover && part !== 'broll') {
+        // A video whose sound is used; its shape does not matter, unless it is switched to on camera.
+        if (!f.type.startsWith('video/') && !VOICE_NAME.test(f.name)) { bad.push(`${f.name}: not a sound or video file.`); continue }
+        if (f.size > BULK_VIDEO_MAX_BYTES) { bad.push(`${f.name}: ${tooBigWords(f.size)}`); continue }
+        let vf = await readVideoFacts(f)
+        const p = await playerFacts(f)
+        if (!vf.width || !vf.height) vf = { ...vf, width: p.width, height: p.height }
+        ok.push({ key: `${part}:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: vf.seconds ?? p.seconds, voice: true, upright: !!(vf.width && vf.height && vf.height >= vf.width) })
         continue
       }
       if (!f.type.startsWith('video/') && !VIDEO_NAME.test(f.name)) { bad.push(`${f.name}: not a video file.`); continue }
@@ -293,7 +317,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       if (!facts.width || !facts.height) { const p = await playerFacts(f); facts = { ...facts, seconds: facts.seconds ?? p.seconds, width: p.width, height: p.height } }
       // Vertical 9:16 only (Seb, 2026-11-26): a sideways clip is left out and named.
       if (facts.width && facts.height && facts.width > facts.height) { bad.push(`${f.name}: filmed sideways. The Video Builder takes vertical 9:16 video only.`); continue }
-      ok.push({ key: `${part}:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: facts.seconds })
+      ok.push({ key: `${part}:${f.name}:${f.size}:${f.lastModified}`, file: f, name: f.name, seconds: facts.seconds, ...(part === 'broll' ? {} : { voice: false, upright: true }) })
     }
     setClips((c) => {
       const have = new Set(c[part].map((x) => x.key))
@@ -326,7 +350,12 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   const combos = useMemo(() => (mode === 'plan' ? planned.made : mixCombos(clips.hook.length, clips.body.length, clips.cta.length, mode)), [clips.hook.length, clips.body.length, clips.cta.length, mode, planned])
   const tooMany = trybeLeft !== null && combos.length > trybeLeft
   const need = useMemo(() => neededClips(trybeLeft !== null ? combos.slice(0, Math.max(0, trybeLeft)) : combos), [combos, trybeLeft])
-  const ready = clips.hook.length > 0 && clips.body.length > 0 && (!voiceover || clips.broll.length > 0)
+  /** Voice over B-roll, or on camera: the clip's own choice, else the set's. */
+  const voiceOf = (c: Clip) => c.voice ?? voiceover
+  const talkClips = [...clips.hook, ...clips.body, ...clips.cta]
+  const voiceCount = talkClips.filter(voiceOf).length
+  const mixed = voiceCount > 0 && voiceCount < talkClips.length
+  const ready = clips.hook.length > 0 && clips.body.length > 0 && (voiceCount === 0 || clips.broll.length > 0)
 
   async function process() {
     if (!ready || running) return
@@ -339,7 +368,9 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     // 1. The clips the videos use (lib/studio-clips), and their B-roll, each file uploaded once.
     const need = neededClips(list)
     // No shot twice in one video: hooks, bodies and CTAs each their own B-roll (lib/studio-clips brollPlan).
-    const shared = brollPlan(need, clips.broll.map((c) => c.seconds), voiceover)
+    // Each clip voice over B-roll or on camera (a mixed set), said per clip.
+    const voiceFlags = need.map((c) => voiceOf(clips[c.part][c.i]))
+    const shared = brollPlan(need, clips.broll.map((c) => c.seconds), false, voiceFlags)
     const brollOf = shared.clips.map((b) => b.files)
     const needed = new Set<string>()
     need.forEach((c, k) => { needed.add(clips[c.part][c.i].key); for (const r of brollOf[k]) needed.add(clips.broll[r].key) })
@@ -372,7 +403,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         body: JSON.stringify({
           action: 'studio_set', namePrefix: namePrefix || brand.name, settings,
           studio: { brandId: brand.id, ...(projectId ? { projectId } : {}), ...(voiceover ? { voiceover: true } : {}) },
-          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), review: take([up.get(clips[c.part][c.i].key)!]), ...(clips[c.part][c.i].heard ? { heard: clips[c.part][c.i].heard } : {}), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
+          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), voice: voiceFlags[k], review: take([up.get(clips[c.part][c.i].key)!]), ...(clips[c.part][c.i].heard ? { heard: clips[c.part][c.i].heard } : {}), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
           combos: list.map((cb) => ({ label: cb.label, parts: [lineOf('hook', cb.h), lineOf('body', cb.b), ...(cb.c != null ? [lineOf('cta', cb.c)] : [])] })),
         }),
       })
@@ -418,11 +449,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         <div className="flex-1 min-w-[16rem]">
           <p className="text-[14px] font-bold">{!hasScripts ? (voiceover ? 'Add your recordings' : 'Add your takes') : voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
           {!hasScripts && <p className="text-[12.5px]" style={soft}>No MVP script needed. Add every {voiceover ? 'recording' : 'take'} you made, as many as you like: whole videos, or single hooks, bodies and endings. MVP listens to each one and puts every part in its column.</p>}
-          <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
+          <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical, or a voice recording to play over your B-roll.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
         </div>
         <label className={`${btn} cursor-pointer`} style={{ border: '1px solid var(--border)', color: ACCENT }}>
           {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {!hasScripts ? (voiceover ? 'Add recordings' : 'Add takes') : voiceover ? 'Add one recording' : 'Add one video'}
-          <input type="file" multiple accept={voiceover ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
+          <input type="file" multiple accept={VOICE_ACCEPT} className="hidden" disabled={!!splitting || !!running} onChange={(e) => { void splitOne(e.target.files); e.target.value = '' }} />
         </label>
         {/* RECORD IT HERE (Seb, 2026-12-02): the voice from this computer's microphone, then split like an added file. */}
         {voiceover && (
@@ -445,6 +476,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
         {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
       </div>
+      {/* A MIXED SET (Seb, 2026-12-10): each hook, body and CTA says Face or Voice, and a video can be switched. */}
+      <p className="text-[12.5px]" style={soft}>Mix them in one set: a clip marked <b>Face</b> shows you talking, a clip marked <b>Voice</b> plays over your B-roll. A sound file is always Voice; press the mark on a video to switch it.</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {PARTS.map((p) => (
           <div key={p.id} className="rounded-2xl border p-3 flex flex-col gap-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
@@ -460,7 +493,16 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
                   <span className="font-semibold tabular-nums" style={{ color: ACCENT }}>{p.id === 'broll' ? '' : `${p.short}${i + 1}`}</span>
                   <span className="truncate flex-1" title={c.name}>{c.name}</span>
                   {c.seconds != null && <span className="tabular-nums" style={soft}>{Math.round(c.seconds)}s</span>}
-                  {c.up && <a href={c.up.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>{voiceover && p.id !== 'broll' ? 'Listen' : 'Watch'}</a>}
+                  {p.id !== 'broll' && (() => {
+                    const v = voiceOf(c)
+                    // A sound has no picture; a sideways video cannot fill an upright frame on camera.
+                    const fixed = c.soundOnly || (v && c.upright !== true)
+                    const why = c.soundOnly ? 'A sound file: it plays over your B-roll.' : v && c.upright !== true ? 'Plays over your B-roll. Only an upright video can be shown on camera.' : v ? 'Plays over your B-roll. Press to show you talking instead.' : 'Shows you talking. Press to play it over your B-roll instead.'
+                    return (
+                      <button type="button" disabled={!!running || !!fixed} onClick={() => setClips((x) => ({ ...x, [p.id]: x[p.id].map((y) => (y.key === c.key ? { ...y, voice: !v } : y)) }))} title={why} aria-label={`${c.name}: ${v ? 'voice over B-roll' : 'on camera'}. ${why}`} className="rounded-md px-1.5 py-0.5 text-[11px] font-bold disabled:cursor-default" style={v ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT } : { border: '1px solid var(--border)', color: 'var(--text)' }}>{v ? 'Voice' : 'Face'}</button>
+                    )
+                  })()}
+                  {c.up && <a href={c.up.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>{p.id !== 'broll' && (c.soundOnly || (c.voice === undefined && voiceover)) ? 'Listen' : 'Watch'}</a>}
                   {/* KEEP A COPY (Seb, 2026-12-02): a part in MVP, or a voice recorded here, saved to this computer. */}
                   {c.up ? <a href={downloadHref(c.up.url, downloadName(c.name, c.up.url))} className="font-semibold" style={{ color: ACCENT }} aria-label={`Download ${c.name}`}><Download size={12} /></a>
                     : c.file && c.key.includes(':rec:') ? <button type="button" onClick={() => saveLocal(c.file!)} className="font-semibold" style={{ color: ACCENT }} aria-label={`Download ${c.name}`}><Download size={12} /></button> : null}
@@ -470,9 +512,9 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
             </ul>
             <label className={`${btn} justify-center cursor-pointer mt-auto`} style={{ border: '1px dashed var(--border)', color: ACCENT }}>
               {reading === p.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add {p.title.toLowerCase()}
-              <input type="file" accept={voiceover && p.id !== 'broll' ? 'audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf,.mov,.mp4' : 'video/*,.mov,.mp4,.m4v'} multiple className="hidden" disabled={!!running || !!reading} onChange={(e) => { void pick(p.id, e.target.files); e.target.value = '' }} />
+              <input type="file" accept={p.id !== 'broll' ? VOICE_ACCEPT : 'video/*,.mov,.mp4,.m4v'} multiple className="hidden" disabled={!!running || !!reading} onChange={(e) => { void pick(p.id, e.target.files); e.target.value = '' }} />
             </label>
-            {voiceover && p.id !== 'broll' && <VoiceRecorder label={`Record a ${p.id === 'hook' ? 'hook' : p.id === 'body' ? 'body' : 'CTA'}`} disabled={!!running} onUse={async (f, secs) => addRecorded(p.id, f, secs)} />}
+            {p.id !== 'broll' && <VoiceRecorder label={`Record a ${voiceover ? '' : 'voice '}${p.id === 'hook' ? 'hook' : p.id === 'body' ? 'body' : 'CTA'}`} disabled={!!running} onUse={async (f, secs) => addRecorded(p.id, f, secs)} />}
             {p.id === 'broll' && <p className="text-[11.5px]" style={soft}>On your phone? Open TRYBE there and film B-roll straight into this set.</p>}
           </div>
         ))}
@@ -499,7 +541,9 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           <p className="text-[12.5px]" style={soft}>
             {combos.slice(0, 12).map((c) => c.label).join(', ')}{combos.length > 12 ? ` and ${combos.length - 12} more` : ''}.
             {' '}MVP edits each hook, body and CTA once ({need.length} {need.length === 1 ? 'clip' : 'clips'}), then puts every video together from them.
-            {voiceover
+            {mixed
+              ? ` Voice clips play over your B-roll as the whole picture; talking clips keep your face, with B-roll cut in over talking bodies and CTAs${clips.broll.length > 6 ? ', 6 clips each, taking turns' : ''}. No B-roll shot shows twice in one video.`
+              : voiceCount > 0
               ? ` Your B-roll is the whole picture, the clips taking turns over your voice${clips.broll.length > 6 ? ', 6 for each part' : ''}.`
               : clips.broll.length > 0 ? ` B-roll goes over the bodies and CTAs${clips.broll.length > 6 ? ', 6 clips each, taking turns' : ''}; the hooks stay on your face.` : ''}
             {' '}Each video uses one of your TRYBE ad edits.
@@ -513,7 +557,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           </div>
         </div>
       )}
-      {!ready && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Film size={13} /> {voiceover ? 'Add at least one hook, one body and one B-roll clip to start. CTAs are optional.' : 'Add at least one hook and one body to start. CTAs and B-roll are optional.'}</p>}
+      {!ready && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Film size={13} /> {clips.hook.length > 0 && clips.body.length > 0 ? `${voiceCount === 1 ? 'One clip is' : `${voiceCount} clips are`} marked Voice and play over B-roll: add at least one B-roll clip to start.` : voiceover ? 'Add at least one hook, one body and one B-roll clip to start. CTAs are optional.' : 'Add at least one hook and one body to start. CTAs and B-roll are optional. A voice clip needs B-roll to play over.'}</p>}
       {result && (
         <div className="text-[13px] space-y-1">
           <p style={{ color: result.added ? 'var(--text)' : RED }}>{result.added ? `${result.clips} ${result.clips === 1 ? 'clip is' : 'clips are'} in line to be edited, then ${result.added} ${result.added === 1 ? 'video is' : 'videos are'} put together from them. Each shows below as it goes` : 'Nothing was made'}{result.skipped ? `; ${result.skipped} not made, no TRYBE ad edits left` : ''}.</p>

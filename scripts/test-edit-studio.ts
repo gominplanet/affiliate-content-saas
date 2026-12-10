@@ -197,7 +197,7 @@ check('a voiceover set gets the mixer in its voiceover mode, its own state', /<S
   check('music: the set\'s accepted bed only, at 0.2, and the outcome saved', /async function musicFor\(/.test(RS) && /bed\.status !== 'accepted'/.test(RS) && /music: \{ url: music\.url, volume: 0\.2 \}/.test(RS) && /musicAfterAccept\(placed\.music, sent\.data\.music\)/.test(RS) && /musicAfterFinish\(info\.placed\?\.music, body\.music\)/.test(RS))
   const RT = read('app/api/review-edit/route.ts')
   check('voiceover: marked when added, refused without B-roll', /voiceover: \(body\.studio as \{ voiceover\?: unknown \}\)\.voiceover === true/.test(RT) && /studio\?\.voiceover && !broll/.test(RT) && /\.\.\.\(studio\.voiceover \? \{ info: \{ voiceover: true \} \} : \{\}\)/.test(RT))
-  check('voiceover: the mixer takes voice files for the parts and needs B-roll', /const voice = voiceover && part !== 'broll'/.test(MIX) && /\(!voiceover \|\| clips\.broll\.length > 0\)/.test(MIX) && /\.\.\.\(voiceover \? \{ voiceover: true \} : \{\}\)/.test(MIX))
+  check('voiceover: the mixer takes voice files for the parts and needs B-roll', /if \(voiceover && part !== 'broll'\)/.test(MIX) && /\(voiceCount === 0 \|\| clips\.broll\.length > 0\)/.test(MIX) && /\.\.\.\(voiceover \? \{ voiceover: true \} : \{\}\)/.test(MIX))
   const SV = read('ingest-service/server.js')
   check('the video server takes voiceovers at their own address and says it mixes music', /app\.post\(\['\/render-edit', '\/render-voiceover'\]/.test(SV) && /music: true, voiceover: true/.test(SV) && /music: built\.music \? 'mixed' : musicSaid \|\| 'left out'/.test(SV))
   check('a finished card says what was made, amber when the music was left out', /e\.status === 'done' && e\.note && <p className="text-\[12\.5px\]" style=\{\{ color: e\.placed\?\.music\?\.missed \? AMBER/.test(VID))
@@ -232,7 +232,7 @@ check('migration 476: the rules table and the two video columns, safe to run twi
   const jw = joinWords([{ words: [{ start: 0.5, end: 1, text: 'a' }], seconds: 4 }, { words: [{ start: 0.2, end: 0.6, text: 'b' }], seconds: 6.5 }])
   check('clip first: the whole video\u2019s words, each clip moved by the ones before it, for the rules check', jw.seconds === 10.5 && jw.words[1].start === 4.2 && jw.words[1].end === 4.6 && jw.words[0].start === 0.5)
   const RT2 = read('app/api/review-edit/route.ts')
-  check('clip first: one call makes the clips and the videos; only the videos are counted', /action === 'studio_set'/.test(RT2) && /studio_role: 'clip', studio_part: label/.test(RT2) && /studio_role: 'combo', studio_parts: c\.parts\.map/.test(RT2) && /info: \{ counted: true, (\.\.\.\(heard \? \{ heard \} : \{\}\), )?\.\.\.\(studio\.voiceover/.test(RT2) && /for \(let k = 0; k < vids\.length; k\+\+\) recordUsage/.test(RT2))
+  check('clip first: one call makes the clips and the videos; only the videos are counted', /action === 'studio_set'/.test(RT2) && /studio_role: 'clip', studio_part: label/.test(RT2) && /studio_role: 'combo', studio_parts: c\.parts\.map/.test(RT2) && /info: \{ counted: true, (\.\.\.\(heard \? \{ heard \} : \{\}\), )?\.\.\.\(vo \? \{ voiceover: true \}/.test(RT2) && /for \(let k = 0; k < vids\.length; k\+\+\) recordUsage/.test(RT2))
   check('clip first: never half a set, and the SQL said when migration 478 is missing', /Not half a set: the clips go again/.test(RT2) && /CLIP_SQL/.test(RT2))
   check('clip first: a video put together from clips is not re-cut on its own; a clip in videos is not removed', /This video is put together from its clips/.test(RT2) && /Remove \$\{count === 1 \? 'that video' : 'those videos'\} first/.test(RT2) && /Its clips, once no other video uses them/.test(read('lib/review-edit-server.ts')) && /await removeEdit\(db, row\)/.test(RT2))
   check('clip first: the Review Editor\u2019s own list leaves the joined videos out, and works before migration 478', /q = q\.or\('studio_role\.is\.null,studio_role\.neq\.combo'\)/.test(RT2) && /Before migration 478 there are none to leave out/.test(RT2))
@@ -381,12 +381,44 @@ check('migration 476: the rules table and the two video columns, safe to run twi
 
   // Wired.
   const MIX3 = read('components/labs/StudioMixer.tsx')
-  check('the mixer shares the B-roll out by part, sends each clip its stretch, and says what it did', /const shared = brollPlan\(need, clips\.broll\.map\(\(c\) => c\.seconds\), voiceover\)/.test(MIX3) && /brollRanges: shared\.clips\[k\]\.ranges/.test(MIX3) && /apartWords\(shared\.apart\)/.test(MIX3) && /\{result\.apart && /.test(MIX3))
+  check('the mixer shares the B-roll out by part, sends each clip its stretch, and says what it did', /const shared = brollPlan\(need, clips\.broll\.map\(\(c\) => c\.seconds\), false, voiceFlags\)/.test(MIX3) && /brollRanges: shared\.clips\[k\]\.ranges/.test(MIX3) && /apartWords\(shared\.apart\)/.test(MIX3) && /\{result\.apart && /.test(MIX3))
   const RT3 = read('app/api/review-edit/route.ts')
   check('each clip keeps its own stretch, checked', /brollRanges: cleanRanges\(c\.brollRanges, takeFiles\(broll\)\.length\)/.test(RT3))
   const SRV3 = read('lib/review-edit-server.ts')
   check('read with only its own shots, and the stretch kept when the read rewrites the clip', (SRV3.match(/shotsInRanges\(seen\.shots, row\.info\?\.brollRanges, seen\.info\?\.starts \?\? \[0\]\)/g) || []).length === 2 && (SRV3.match(/\.\.\.\(row\.info\?\.brollRanges \? \{ brollRanges: row\.info\.brollRanges \} : \{\}\)/g) || []).length === 2)
   check('a voiceover clip with its own stretch is laid whole by MVP', /const voPlan = voiceover && src\.broll \? voicePlan\(row, words, spec\) : null/.test(SRV3) && /return rangeWindows\(\{ windows, ranges, lengths, seconds: spec\.seconds \}\)/.test(SRV3))
+  // A MIXED SET (Seb, 2026-12-10: "beauty shots of the product ... voiceover work with no video ... talking
+  // head video ... variation of videos like that"): each clip is on camera or voice over B-roll, said per clip.
+  {
+    const mixNeed: NeededClip[] = [
+      { part: 'hook', i: 0, label: 'H1' }, { part: 'hook', i: 1, label: 'H2' },
+      { part: 'body', i: 0, label: 'B1' }, { part: 'body', i: 1, label: 'B2' }, { part: 'cta', i: 0, label: 'C1' },
+    ]
+    const secs = [6, 5, 7, 4, 8, 6]
+    const at2 = (plan: ReturnType<typeof brollPlan>, label: string) => plan.clips[mixNeed.findIndex((c) => c.label === label)]
+    const mixed = brollPlan(mixNeed, secs, false, [false, true, false, true, false])
+    check('mixed: the talking hook stays on the face, the voice hook gets B-roll as its picture', at2(mixed, 'H1').files.length === 0 && at2(mixed, 'H2').files.length > 0)
+    check('mixed: bodies and CTAs get B-roll, voice or talking, and no video shows a file twice', mixed.apart === 'files' && ['B1', 'B2', 'C1'].every((l) => at2(mixed, l).files.length > 0)
+      && ['H1', 'H2'].every((h) => ['B1', 'B2'].every((b) => { const [x, y, z] = [at2(mixed, h).files, at2(mixed, b).files, at2(mixed, 'C1').files]; return !x.some((f) => y.includes(f) || z.includes(f)) && !y.some((f) => z.includes(f)) })))
+    const same = (a: ReturnType<typeof brollPlan>, b: ReturnType<typeof brollPlan>) => JSON.stringify(a) === JSON.stringify(b)
+    check('every clip marked talking plans as a talking set; every clip marked voice as a voiceover set', same(brollPlan(mixNeed, secs, false, mixNeed.map(() => false)), brollPlan(mixNeed, secs, false)) && same(brollPlan(mixNeed, secs, false, mixNeed.map(() => true)), brollPlan(mixNeed, secs, true)))
+    const voiceBody = brollPlan(mixNeed, secs, false, [false, false, true, false, false])
+    check('a voice body in a talking set: no hook takes B-roll, the bodies still get it', voiceBody.apart === 'files' && at2(voiceBody, 'H1').files.length === 0 && at2(voiceBody, 'H2').files.length === 0 && at2(voiceBody, 'B1').files.length > 0)
+    const oneFile = brollPlan(mixNeed, [30], false, [false, true, false, false, false])
+    check('mixed with one long B-roll file: the voice hook gets its own stretch, the talking hook none', oneFile.apart === 'time' && at2(oneFile, 'H1').files.length === 0 && at2(oneFile, 'H2').ranges?.length === 1 && at2(oneFile, 'B1').ranges?.length === 1)
+
+    const RT4 = read('app/api/review-edit/route.ts')
+    check('the server takes each clip as voice or talking, the set’s choice when it does not say', /const vo = typeof c\.voice === 'boolean' \? c\.voice : studio\.voiceover/.test(RT4) && /\.\.\.\(vo \? \{ voiceover: true \} : \{\}\)/.test(RT4) && /if \(vo && !broll\)/.test(RT4))
+    const MIX4 = read('components/labs/StudioMixer.tsx')
+    check('the mixer marks each clip and sends the mark', /const voiceFlags = need\.map\(\(c\) => voiceOf\(clips\[c\.part\]\[c\.i\]\)\)/.test(MIX4) && /voice: voiceFlags\[k\]/.test(MIX4) && /const voiceOf = \(c: Clip\) => c\.voice \?\? voiceover/.test(MIX4))
+    check('a sound file is voice in any set, and is cut as a voice', /if \(part !== 'broll' && isSound\(f\)\)/.test(MIX4) && /const asVoice = voiceover \|\| isSound\(f\)/.test(MIX4) && /action: asVoice \? 'split_voice' : 'split_video'/.test(MIX4))
+    check('every hook, body and CTA column takes sound files and has a recorder', /accept=\{p\.id !== 'broll' \? VOICE_ACCEPT/.test(MIX4) && /\{p\.id !== 'broll' && <VoiceRecorder/.test(MIX4))
+    check('each clip shows Face or Voice, a sound or a sideways video never switched to the face', />\{v \? 'Voice' : 'Face'\}</.test(MIX4) && /const fixed = c\.soundOnly \|\| \(v && c\.upright !== true\)/.test(MIX4))
+    check('B-roll is needed once any clip is voice, and the page says why', /\(voiceCount === 0 \|\| clips\.broll\.length > 0\)/.test(MIX4) && /marked Voice and play over B-roll: add at least one B-roll clip to start/.test(MIX4))
+    check('the mixed set says what it will do', /Voice clips play over your B-roll as the whole picture; talking clips keep your face/.test(MIX4))
+    const SRV4 = read('lib/review-edit-server.ts')
+    check('the videos join voice and talking clips: the face map reads the talking ones, smooth cuts off beside a voice', /const talking = mine\.filter\(\(p\) => p\.info\?\.voiceover !== true\)/.test(SRV4) && /!\(mine as PartRow\[\]\)\.some\(\(p\) => p\.info\?\.voiceover === true\)/.test(SRV4))
+  }
   check('no dashes in what the creator reads', !/[\u2013\u2014]/.test(read('lib/studio-clips.ts').replace(/\/\/.*$/gm, '')) && !/[\u2013\u2014]/.test(read('lib/studio-render.ts').replace(/\/\/.*$/gm, '')))
 }
 

@@ -34,7 +34,7 @@ check('the set’s video type is saved on its own', /if \(action === 'video_type
 
 // ── as many takes as you filmed ──
 const M = read('components/labs/StudioMixer.tsx')
-check('several takes at once, each heard in turn', /<input type="file" multiple accept=\{voiceover \? 'audio/.test(M) && /for \(let i = 0; i < files\.length && !gone\.current; i\+\+\)/.test(M) && /const r = await splitFile\(f, many \?/.test(M))
+check('several takes at once, each heard in turn', /<input type="file" multiple accept=\{VOICE_ACCEPT\}/.test(M) && /for \(let i = 0; i < files\.length && !gone\.current; i\+\+\)/.test(M) && /const r = await splitFile\(f, many \?/.test(M))
 check('each take said on its own, a bad one never hiding the good ones', /said\.push\(many \? \{ \.\.\.r, text: `\$\{f\.name\}: \$\{r\.text\}` \} : r\)/.test(M) && /whitespace-pre-line/.test(M))
 check('a set with no MVP script asks for your takes, said plainly', /!hasScripts \? \(voiceover \? 'Add your recordings' : 'Add your takes'\)/.test(M) && /No MVP script needed\. Add every/.test(M) && /hasScripts=\{!!project\?\.scripts\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
 // ── the brand's rules, always (Seb, 2026-12-01: "brand rules and briefs are important notes that users should always have") ──

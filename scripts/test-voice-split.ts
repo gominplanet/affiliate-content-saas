@@ -135,7 +135,7 @@ check('the editor call is counted, has a deadline, and its answer is checked bef
 const SV = read('ingest-service/server.js')
 check('the video server cuts each part into its own file in the creator’s folder', /app\.post\('\/cut-audio'/.test(SV) && /source-edit-\$\{require\('crypto'\)\.randomUUID\(\)\}\.m4a/.test(SV) && /'-ss', start\.toFixed\(3\), '-i', src, '-t', len\.toFixed\(3\)/.test(SV))
 const MIX = read('components/labs/StudioMixer.tsx')
-check('the voiceover mixer takes one recording and fills the columns, each part to listen to', /Add one recording/.test(MIX) && /action: voiceover \? 'split_voice' : 'split_video'/.test(MIX) && /\{c\.up && <a href=\{c\.up\.url\}/.test(MIX) && /\.filter\(\(c\) => needed\.has\(c\.key\) && !c\.up && c\.file\)/.test(MIX))
+check('the voiceover mixer takes one recording and fills the columns, each part to listen to', /Add one recording/.test(MIX) && /action: asVoice \? 'split_voice' : 'split_video'/.test(MIX) && /\{c\.up && <a href=\{c\.up\.url\}/.test(MIX) && /\.filter\(\(c\) => needed\.has\(c\.key\) && !c\.up && c\.file\)/.test(MIX))
 check('the mixer asks for no scripts and no part names', /Say it your way: read the scripts, change them, or just talk\./.test(MIX) && !/Say each part&rsquo;s name before it/.test(MIX) && !/split by this set\\u2019s scripts/.test(MIX))
 for (const f of ['lib/voice-split.ts', 'lib/voice-split-meaning.ts', 'components/labs/StudioMixer.tsx']) check(`${f}: no dashes in what the creator reads`, !/[–—]/.test(read(f).replace(/\/\/.*$/gm, '')))
 
@@ -159,7 +159,7 @@ for (const f of ['lib/voice-split.ts', 'lib/voice-split-meaning.ts', 'components
   const SV2 = read('ingest-service/server.js')
   check('the server cuts each part from its own first frame, upright, at most 1080x1920, normal colour, sound kept', /app\.post\('\/cut-video'/.test(SV2) && /'-ss', start\.toFixed\(3\), '-i', src, '-t', len\.toFixed\(3\), '-map', '0:v:0', '-map', '0:a:0'/.test(SV2) && /force_original_aspect_ratio=decrease/.test(SV2) && /hdrChain\(info\.transfer\)/.test(SV2) && /renderQueue = renderQueue\.then/.test(SV2.slice(SV2.indexOf("app.post('/cut-video'"))))
   const MIX2 = read('components/labs/StudioMixer.tsx')
-  check('the talking mixer takes one vertical video, waits for the cut, and fills the columns', /'Add one video'/.test(MIX2) && /action: voiceover \? 'split_voice' : 'split_video'/.test(MIX2) && /action: 'split_status', job: d\.job/.test(MIX2) && /was filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(MIX2) && /fillParts\(parts, f\.name, u\.path\)/.test(MIX2))
+  check('the talking mixer takes one vertical video, waits for the cut, and fills the columns', /'Add one video'/.test(MIX2) && /action: asVoice \? 'split_voice' : 'split_video'/.test(MIX2) && /action: 'split_status', job: d\.job/.test(MIX2) && /was filmed sideways\. The Video Builder takes vertical 9:16 video only\./.test(MIX2) && /fillParts\(parts, f\.name, u\.path, asVoice\)/.test(MIX2))
 }
 
 if (failures.length) {

@@ -600,7 +600,7 @@ export async function POST(request: Request) {
       if (!studio) return NextResponse.json({ error: 'Which TRYBE brand is this set for?' }, { status: 400 })
       const probe = await db.from('review_edits').select('studio_role, studio_part, studio_parts').limit(1)
       if (probe.error) return NextResponse.json({ error: /studio_role|studio_part/.test(probe.error.message) ? CLIP_SQL : probe.error.message, needsSql: /studio_role|studio_part/.test(probe.error.message) }, { status: 503 })
-      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown; heard?: unknown }>
+      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown; heard?: unknown; voice?: unknown }>
       const rawCombos = (Array.isArray(body.combos) ? body.combos : []).slice(0, 300) as Array<{ label?: unknown; parts?: unknown }>
       const labels = rawClips.map((c) => String(c.label || ''))
       if (!rawClips.length || labels.some((l) => !/^[HBC]\d{1,2}$/.test(l)) || new Set(labels).size !== labels.length) return NextResponse.json({ error: 'The clips of this set are not named H1, B1, C1 and so on.' }, { status: 400 })
@@ -620,7 +620,10 @@ export async function POST(request: Request) {
         if ('error' in review) return NextResponse.json({ error: `${label}: ${review.error}` }, { status: 400 })
         const broll = c.broll ? await src(c.broll) : null
         if (broll && 'error' in broll) return NextResponse.json({ error: `${label}, its B-roll: ${broll.error}` }, { status: 400 })
-        if (studio.voiceover && !broll) return NextResponse.json({ error: `${label}: a voiceover clip needs B-roll, which is its picture.` }, { status: 400 })
+        // A MIXED SET (Seb, 2026-12-10): each clip says whether it is sound only (its picture the B-roll) or
+        // keeps the face; a clip that does not say follows the set.
+        const vo = typeof c.voice === 'boolean' ? c.voice : studio.voiceover
+        if (vo && !broll) return NextResponse.json({ error: `${label}: a voiceover clip needs B-roll, which is its picture.` }, { status: 400 })
         // ONE TRANSCRIPT PER RECORDING (lib/heard-words): a part cut from one
         // recording brings its own words, so it is not written down again.
         // Only a clip that is that one file; checked against its length when read.
@@ -630,7 +633,7 @@ export async function POST(request: Request) {
           review_src: review, broll_src: broll, product, settings: clipSettings(settings, partOf(label)),
           // Never one of the month's edits: the videos are.
           // Its own stretch of the set's B-roll, when the set shares files (lib/studio-clips brollPlan).
-          info: { counted: true, ...(heard ? { heard } : {}), ...(studio.voiceover ? { voiceover: true } : {}), ...(broll && cleanRanges(c.brollRanges, takeFiles(broll).length) ? { brollRanges: cleanRanges(c.brollRanges, takeFiles(broll).length) } : {}) },
+          info: { counted: true, ...(heard ? { heard } : {}), ...(vo ? { voiceover: true } : {}), ...(broll && cleanRanges(c.brollRanges, takeFiles(broll).length) ? { brollRanges: cleanRanges(c.brollRanges, takeFiles(broll).length) } : {}) },
           studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}),
           studio_role: 'clip', studio_part: label,
         })

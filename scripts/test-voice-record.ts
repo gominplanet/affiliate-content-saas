@@ -57,7 +57,7 @@ check('a copy can be kept straight from the browser', /download=\{take\.file\.na
 // ── THE COMPUTER: THE MIXER ──
 const M = read('components/labs/StudioMixer.tsx')
 check('voiceover sets: one recording for every part, split by MVP, with or without the teleprompter', /<VoiceRecorder label="Record here"[^>]*onUse=\{\(f\) => splitOne\(\[f\]\)\}/.test(M) && /Record with the teleprompter/.test(M))
-check('or one part at a time, in its own column (never the B-roll column)', /\{voiceover && p\.id !== 'broll' && <VoiceRecorder label=\{`Record a \$\{/.test(M) && /addRecorded\(p\.id, f, secs\)/.test(M))
+check('or one part at a time, in its own column (never the B-roll column), in any set', /\{p\.id !== 'broll' && <VoiceRecorder label=\{`Record a \$\{/.test(M) && /addRecorded\(p\.id, f, secs\)/.test(M))
 check('every added file downloads back; a recording not yet uploaded is saved from the browser', /href=\{downloadHref\(c\.up\.url, downloadName\(c\.name, c\.up\.url\)\)\}/.test(M) && /onClick=\{\(\) => saveLocal\(c\.file!\)\}/.test(M))
 check('B-roll from the phone is offered for the B-roll column', /p\.kind === 'broll'/.test(M) && /B-roll clip\$\{[^}]*\} filmed on your phone, ready for the B-roll column/.test(M) && /On your phone\? Open TRYBE there and film B-roll straight into this set\./.test(M))
 

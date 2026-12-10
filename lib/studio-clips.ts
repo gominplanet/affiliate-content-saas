@@ -89,15 +89,21 @@ export interface ClipBroll { files: number[]; ranges?: BrollRange[] }
 export type BrollApart = 'files' | 'time' | 'shared' | 'one'
 
 /** Each clip's B-roll, the parts kept apart. `seconds` is each B-roll file's
- *  length (null when unknown). Pure. */
-export function brollPlan(need: NeededClip[], seconds: Array<number | null | undefined>, voiceover: boolean): { clips: ClipBroll[]; apart: BrollApart } {
+ *  length (null when unknown). A MIXED SET (Seb, 2026-12-10: beauty shots,
+ *  voiceover with no video and talking heads in one set): `voice[k]` marks a
+ *  clip that is sound only, whose picture is its B-roll, in a set where the
+ *  others keep the face. A talking hook still opens on the face. Pure. */
+export function brollPlan(need: NeededClip[], seconds: Array<number | null | undefined>, voiceover: boolean, voice: boolean[] = []): { clips: ClipBroll[]; apart: BrollApart } {
   const n = seconds.length
-  const takes = (p: ClipPart) => voiceover || p !== 'hook'
+  const isVoice = (k: number) => voiceover || voice[k] === true
+  const voiceHook = need.some((c, k) => c.part === 'hook' && isVoice(k))
+  const takes = (p: ClipPart) => p !== 'hook' || voiceHook
+  const gets = (c: NeededClip, k: number) => c.part !== 'hook' || isVoice(k)
   const kinds = (['hook', 'body', 'cta'] as ClipPart[]).filter((p) => takes(p) && need.some((c) => c.part === p))
-  const old = (): ClipBroll[] => need.map((c, k) => ({ files: clipBroll(k, c.part, n, voiceover) }))
+  const old = (): ClipBroll[] => need.map((c, k) => ({ files: clipBroll(k, c.part, n, isVoice(k)) }))
   if (!n) return { clips: need.map(() => ({ files: [] })), apart: 'one' }
   if (kinds.length <= 1) return { clips: old(), apart: 'one' }
-  const share = voiceover ? BROLL_SHARE : TALK_SHARE
+  const share = voiceHook ? BROLL_SHARE : TALK_SHARE
   // The place of each clip among the clips of its part, so each opens on its own file.
   const nth = need.map((c, k) => need.slice(0, k).filter((d) => d.part === c.part).length)
 
@@ -123,7 +129,7 @@ export function brollPlan(need: NeededClip[], seconds: Array<number | null | und
     return {
       apart: 'files',
       clips: need.map((c, k) => {
-        if (!takes(c.part)) return { files: [] }
+        if (!gets(c, k)) return { files: [] }
         const pool = pools[c.part]
         const list = brollFor(nth[k], pool.length).map((x) => pool[x])
         const r = nth[k] % Math.max(1, list.length)
@@ -152,7 +158,7 @@ export function brollPlan(need: NeededClip[], seconds: Array<number | null | und
     }
     return { files, ranges }
   }
-  return { apart: 'time', clips: need.map((c) => (takes(c.part) ? pieces(c.part) : { files: [] })) }
+  return { apart: 'time', clips: need.map((c, k) => (gets(c, k) ? pieces(c.part) : { files: [] })) }
 }
 
 /** The stretches a clip was given, as MVP's server takes them from the
