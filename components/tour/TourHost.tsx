@@ -146,15 +146,14 @@ export function FloatingTourButton() {
   const c = useTour()
   if (!c || c.showing || (c.tour && c.headerInView) || (!c.tour && !c.app)) return null
   const page = !!c.tour
-  const fresh = page ? !c.seen.page : !c.seen.app
+  // Small and still (Seb, 2026-12-10: "a little smaller.. and do not make it breathe").
   return (
     <button type="button" data-tour="tour-float" onClick={page ? c.start : c.startApp}
       title={page ? 'See how this page works, step by step' : 'A tour of how MVP is laid out'}
       aria-label={page ? 'Lost? Take the tour of this page' : 'Lost? Take the tour of MVP'}
-      className="fixed z-30 right-4 bottom-20 sm:right-6 sm:bottom-6 inline-flex items-center gap-2 rounded-full pl-3.5 pr-4 py-3 text-[14px] font-bold shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="fixed z-30 right-4 bottom-20 sm:right-6 sm:bottom-6 inline-flex items-center gap-1.5 rounded-full pl-3 pr-3.5 py-2 text-[13px] font-bold shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
       style={{ background: 'var(--accent)', color: '#fff', outlineColor: 'var(--accent)' }}>
-      {fresh && <span aria-hidden="true" className="absolute inset-0 rounded-full motion-safe:animate-ping" style={{ background: 'var(--accent)', opacity: 0.3 }} />}
-      <HelpCircle size={19} className="relative" />
+      <HelpCircle size={16} className="relative" />
       <span className="relative hidden sm:inline">Lost? {page ? 'Take the tour' : 'Tour of MVP'}</span>
       <span className="relative sm:hidden">Tour</span>
     </button>
