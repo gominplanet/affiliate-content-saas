@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import {
   PACKS, PACK_IDS, PACK_CHOICES, saleFacts, packFor, packPlan, withPack, keepPack, packSaid, packsInSeason, plainWords, spokenNumbers,
-  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, gameDay, presidentsDay, laborDay, mardiGras, grandparentsDay, teacherWeek, PACK_GROUPS, type Offer,
+  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, memorialDay, smallBusinessSaturday, gameDay, presidentsDay, laborDay, mardiGras, grandparentsDay, teacherWeek, PACK_GROUPS, type Offer,
 } from '../lib/event-packs'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 import { packsOpen } from '../lib/event-packs'
@@ -102,6 +102,19 @@ check('themes any time of year, from their own words', ([
 ] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id))
 check('a theme gives way to the event in its weeks: a Christmas trip is the holidays', packFor({ choice: 'auto', text: 'my christmas vacation packing list', today: '2026-12-09', sale: null })?.id === 'holiday' && packFor({ choice: 'auto', text: 'my dog is obsessed with this', today: '2026-12-09', sale: null })?.id === 'pets')
 check('Travel\u2019s red and blue stripes are said as an airmail border', /an airmail border on the hook and at the end/.test(packPlan({ id: 'travel', why: 'x' }, null, { seconds: 15, level: 'story' }).notes[0]))
+// HERITAGE, REMEMBRANCE AND MORE (Seb, 2026-12-10, approved by name)
+check('Memorial Day and Small Business Saturday are worked out each year', memorialDay(2026) === '2026-05-25' && memorialDay(2027) === '2027-05-31' && smallBusinessSaturday(2026) === '2026-11-28', [memorialDay(2026), memorialDay(2027), smallBusinessSaturday(2026)])
+check('each approved event is found from its own words in its own weeks', ([
+  ['pride', 'our pride month collection', '2027-06-10'], ['juneteenth', 'celebrating juneteenth with', '2027-06-15'], ['blackhistory', 'my favourite black owned brand', '2027-02-10'],
+  ['womenshistory', 'a woman owned brand I love', '2027-03-20'], ['womensday', 'for international womens day', '2027-03-05'], ['memorialday', 'the memorial day sale', '2027-05-25'],
+  ['veteransday', 'the veterans day sale', '2026-11-08'], ['mothersdaysale', 'the mothers day sale is on', '2027-05-05'], ['smallbusiness', 'shop small this small business saturday', '2026-11-27'],
+  ['weddingseason', 'my wedding guest dress', '2027-07-10'], ['dogday', 'happy national dog day', '2027-08-26'], ['catday', 'a gift for my cat on national cat day', '2027-10-28'],
+  ['fitness', 'my leg day must have', '2027-07-10'], ['newyearfitness', 'my new year workout plan', '2027-01-05'], ['canadaday', 'happy canada day', '2027-07-01'],
+] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id))
+check('remembrance and heritage days stay calm: no confetti, fireworks or anything falling', (['memorialday', 'veteransday', 'juneteenth', 'blackhistory'] as const).every((id) => !PACKS[id].fireworks && !PACKS[id].fall))
+check('everyday words stay everyday: I take pride is not Pride, the dog days of summer are summer not Dog Day, black friday alone is Black Friday', packFor({ choice: 'auto', text: 'I take pride in my routine', today: '2027-06-10', sale: null }) === null && packFor({ choice: 'auto', text: 'the dog days of summer', today: '2027-08-22', sale: null })?.id === 'summer' && packFor({ choice: 'auto', text: 'my black friday pick', today: '2026-11-27', sale: null })?.id === 'blackfriday')
+check('the particular wins: a new year workout over New Year, shopping small over Black Friday, Canada Day over the Fourth', packFor({ choice: 'auto', text: 'my new year fitness goals', today: '2027-01-03', sale: null })?.id === 'newyearfitness' && packFor({ choice: 'auto', text: 'new year new me', today: '2027-01-03', sale: null })?.id === 'newyear' && packFor({ choice: 'auto', text: 'black friday or small business saturday shop small', today: '2026-11-27', sale: null })?.id === 'smallbusiness' && packFor({ choice: 'auto', text: 'canada day fireworks', today: '2027-07-01', sale: null })?.id === 'canadaday')
+check('lightning bolts for fitness, maple leaves for Canada Day', KIT.FALL_SHAPES.includes('bolt') && packPlan({ id: 'fitness', why: 'x' }, null, { seconds: 15, level: 'story' }).season!.fall![0].shape === 'bolt' && PACKS.canadaday.fall!.shape === 'leaf' && /maple leaves on the hook/.test(packPlan({ id: 'canadaday', why: 'x' }, null, { seconds: 15, level: 'story' }).notes[0]) && !packPlan({ id: 'smallbusiness', why: 'x' }, null, { seconds: 15, level: 'story' }).notes.some((n) => /No sale shown/.test(n)))
 check('paw prints for pets', KIT.FALL_SHAPES.includes('paw') && packPlan({ id: 'pets', why: 'x' }, null, { seconds: 15, level: 'story' }).season!.fall![0].shape === 'paw')
 check('balloons float up on a birthday', (() => { const r = packPlan({ id: 'birthday', why: 'x' }, null, { seconds: 15, level: 'story' }); return r.season!.fall![0].shape === 'balloon' && r.season!.fall![0].dir === 'up' && /balloons on the hook/.test(r.notes[0]) && KIT.FALL_SHAPES.includes('balloon') })())
 check('the picker groups every pack once', PACK_GROUPS.flatMap((g) => g.ids).sort().join() === [...PACK_IDS].sort().join())

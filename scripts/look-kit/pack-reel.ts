@@ -22,7 +22,7 @@ const say = (s: string, from = 0.2, gap = 0.3) => s.split(' ').map((text, i) => 
 // The stand-in bottle (scripts/look-kit/kit.html), as the face map would mark it: held up all through.
 const BOTTLE: FaceSample[] = Array.from({ length: 15 }, (_, i) => ({ t: i * 0.5, face: null, product: [0.34, 0.3, 0.32, 0.38] }))
 
-interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer; batch?: 2 | 3 }
+interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer; batch?: 2 | 3 | 4 }
 const SEGS: Seg[] = [
   { name: 'Holiday · Story (the default)', choice: 'auto', today: '2026-12-09', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
   { name: 'Holiday · Clean', choice: 'auto', today: '2026-12-09', level: 'clean', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
@@ -67,6 +67,22 @@ const SEGS: Seg[] = [
   { batch: 3, name: 'Pets', choice: 'auto', today: '2027-01-03', line: 'My dog is obsessed with this new toy. Every dog mom needs it. Grab yours below.', title: 'DOG MOM FIND' },
   { batch: 3, name: 'Outdoors and Camping', choice: 'auto', today: '2027-08-03', line: 'I take this on every camping trip and hike. Grab yours below.', title: 'CAMPING MUST' },
   { batch: 3, name: 'Self Care', choice: 'auto', today: '2027-11-03', line: 'My Sunday self care reset starts with a bubble bath and this. Grab yours below.', title: 'SELF CARE SUNDAY' },
+  // Heritage, remembrance and more (Seb, 2026-12-10, approved by name).
+  { batch: 4, name: 'Pride Month', choice: 'auto', today: '2027-06-10', line: 'Our Pride Month collection is finally here. Love is love. Shop it below.', title: 'HAPPY PRIDE' },
+  { batch: 4, name: 'Juneteenth', choice: 'auto', today: '2027-06-15', line: 'Celebrating Juneteenth with a brand I love. Shop it below.', title: 'JUNETEENTH' },
+  { batch: 4, name: 'Black History Month', choice: 'auto', today: '2027-02-10', line: 'My favourite Black owned brand this month. Shop it below.', title: 'BLACK OWNED' },
+  { batch: 4, name: 'Women\u2019s History Month', choice: 'auto', today: '2027-03-20', line: 'A woman owned brand I use every single day. Shop it below.', title: 'WOMAN OWNED' },
+  { batch: 4, name: 'International Women\u2019s Day', choice: 'auto', today: '2027-03-05', line: 'For International Womens Day, this one is for her. Shop it below.', title: 'FOR HER' },
+  { batch: 4, name: 'Memorial Day (a sale)', choice: 'auto', today: '2027-05-25', line: 'The Memorial Day sale is 20% off this weekend. Shop it below.', title: 'LONG WEEKEND' },
+  { batch: 4, name: 'Veterans Day (a sale)', choice: 'auto', today: '2026-11-08', line: 'The Veterans Day sale is 15% off with code THANKYOU15. Shop it below.', title: 'THANK YOU' },
+  { batch: 4, name: 'Mother\u2019s Day Sale', choice: 'auto', today: '2027-05-05', line: 'The Mothers Day sale is 25% off with code MOM25. Shop it below.', title: 'FOR MOM' },
+  { batch: 4, name: 'Small Business Saturday', choice: 'auto', today: '2026-11-27', line: 'Shop small this Small Business Saturday with this one. Shop it below.', title: 'SHOP SMALL' },
+  { batch: 4, name: 'Wedding Season', choice: 'auto', today: '2027-07-10', line: 'My go to wedding guest dress this wedding season. Shop it below.', title: 'WEDDING GUEST' },
+  { batch: 4, name: 'National Dog Day', choice: 'auto', today: '2027-08-26', line: 'Happy National Dog Day to my best boy. He loves this. Shop it below.', title: 'DOG DAY' },
+  { batch: 4, name: 'National Cat Day', choice: 'auto', today: '2027-10-28', line: 'A little treat for my cat on National Cat Day. Shop it below.', title: 'CAT DAY' },
+  { batch: 4, name: 'Fitness (any time)', choice: 'auto', today: '2027-07-10', line: 'My leg day must have at the gym. Every single workout. Shop it below.', title: 'LEG DAY' },
+  { batch: 4, name: 'New Year Workouts', choice: 'auto', today: '2027-01-05', line: 'My new year workout plan starts with this. Shop it below.', title: 'NEW YEAR GOALS' },
+  { batch: 4, name: 'Canada Day', choice: 'auto', today: '2027-07-01', line: 'Happy Canada Day. Bringing this to the lake. Shop it below.', title: 'CANADA DAY' },
 ]
 
 const out = SEGS.filter((s) => (process.env.BATCH ? String(s.batch) === process.env.BATCH : true)).map((s, k) => {
