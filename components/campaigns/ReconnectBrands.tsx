@@ -1,0 +1,288 @@
+'use client'
+
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// RECONNECT WITH BRANDS (lib/reconnect; Seb, 2026-12-10). Pick who (every brand
+// on your accepted campaigns, the brands you have talked with, or the ones you
+// never messaged), write the message (MVP writes three versions that take
+// turns), choose the pace and the window (tonight at 11 PM for 6 hours by
+// default, or now, or any hour), and this page sends through SCOUT while it is
+// open: one brand at a time, spread across the window, at most 500 a day.
+//
+// WHAT FAILURE LOOKS LIKE: each brand says sent, failed (with SCOUT's reason)
+// or skipped; five failures in a row pause the run and say why, so a signed
+// out Amazon never burns through the list.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check } from 'lucide-react'
+import { requestSendByAsin, requestBrandChats } from '@/lib/extension-frame'
+import {
+  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
+  messageProblems, splitMessage, type Audience, type Ask,
+} from '@/lib/reconnect'
+
+const PINK = 'var(--accent)'
+const soft = { color: 'var(--text-3)' }
+const MARK = '---- Add to Message Group ----'
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`
+const fmtWait = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
+
+interface Counts { accepted: number; messaged: number; never: number; recent: number; blocked: number; noChat: number; campaigns: number }
+interface RunRow { id: string; audience: Audience; per_day: number; window_hours: number; start_hour: number; time_zone: string; status: string; total: number }
+interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
+interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
+interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; error?: string }
+
+async function api(body?: Record<string, unknown>) {
+  const r = await fetch('/api/cc/reconnect', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+  const j = await r.json().catch(() => ({}))
+  return { ok: r.ok, ...j }
+}
+
+export default function ReconnectBrands() {
+  const [st, setSt] = useState<State | null>(null)
+  const load = useCallback(async () => { const j = await api(); setSt(j.error && !j.counts ? { error: j.error } : j) }, [])
+  useEffect(() => { void load() }, [load])
+
+  if (!st) return <div className="p-6 text-sm inline-flex items-center gap-2" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your brands…</div>
+  if (st.error) return <div className="p-6 text-sm">{st.error}</div>
+  if (st.needsSql) return <div className="p-6 text-sm">Reconnect needs its database tables first (migration 487). Once they are in, reload this page.</div>
+  const live = st.run && (st.run.status === 'running' || st.run.status === 'paused')
+  return (
+    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
+      <div>
+        <h1 className="text-xl font-bold">Reconnect with brands</h1>
+        <p className="text-sm mt-1" style={soft}>One message to each brand you choose, sent by SCOUT in your own Amazon account, spread out across a window you pick. At most {RECONNECT_MAX_PER_DAY} brands a day.</p>
+      </div>
+      {live ? <RunPanel st={st} reload={load} /> : <Setup st={st} reload={load} />}
+    </div>
+  )
+}
+
+function Guidance() {
+  return (
+    <div className="rounded-xl p-3 text-[13px] flex gap-2.5" style={{ background: 'rgba(124,58,237,.08)', border: '1px solid rgba(124,58,237,.25)' }}>
+      <Moon size={16} className="shrink-0 mt-0.5" style={{ color: PINK }} />
+      <div className="space-y-1">
+        <p className="font-semibold">While MVP sends, let it do its thing</p>
+        <p>Leave this page open and in front, keep your computer awake and plugged in, and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default.</p>
+      </div>
+    </div>
+  )
+}
+
+function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
+  const c = st.counts!
+  const [audience, setAudience] = useState<Audience>('accepted')
+  const [asks, setAsks] = useState<Ask[]>(['samples', 'collabs', 'plans'])
+  const [note, setNote] = useState('')
+  const [versions, setVersions] = useState<string[]>([''])
+  const [writing, setWriting] = useState(false)
+  const [perDay, setPerDay] = useState(RECONNECT_MAX_PER_DAY)
+  const [hours, setHours] = useState<number>(DEFAULT_WINDOW_HOURS)
+  const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
+  const [startHour, setStartHour] = useState(DEFAULT_START_HOUR)
+  const [skipDays, setSkipDays] = useState(90)
+  const [starting, setStarting] = useState(false)
+  const [err, setErr] = useState('')
+  const count = c[audience]
+  const segs = versions.map(splitMessage).filter((v) => v.length)
+  const problems = segs.flatMap((v, i) => messageProblems(v).map((p) => `Version ${i + 1}: ${p}`))
+  const every = Math.round((hours * 3600) / Math.max(1, Math.min(perDay, Math.max(1, count))))
+  const write = async () => {
+    setWriting(true); setErr('')
+    const j = await api({ action: 'draft', asks, note })
+    setWriting(false)
+    if (j.versions) setVersions(j.versions); else setErr(j.error || 'MVP could not write the message.')
+  }
+  const start = async () => {
+    setStarting(true); setErr('')
+    // Brands you talked with lately on Amazon are skipped too: SCOUT reads your inbox first (best effort).
+    let inbox: unknown[] = []
+    try { const r = await requestBrandChats(); if (r.ok && r.chats) inbox = r.chats } catch { /* best effort */ }
+    const h = when === 'night' ? DEFAULT_START_HOUR : when === 'now' ? new Date().getHours() : startHour
+    const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox })
+    setStarting(false)
+    if (!j.ok) { setErr(j.error || 'Could not start.'); return }
+    await reload()
+  }
+  return (
+    <div className="space-y-4">
+      <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
+        <h2 className="font-semibold text-[15px]">1. Who</h2>
+        {AUDIENCES.map((a) => (
+          <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer">
+            <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} className="mt-1" />
+            <span><b>{AUDIENCE_WORDS[a].name}</b> <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands)</span><br /><span style={soft}>{AUDIENCE_WORDS[a].says}</span></span>
+          </label>
+        ))}
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span>Skip brands I talked with in the last</span>
+          <select value={skipDays} onChange={(e) => setSkipDays(Number(e.target.value))} className="rounded-lg border px-2 py-1" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)' }}>
+            {[30, 60, 90, 180].map((d) => <option key={d} value={d}>{d} days</option>)}
+          </select>
+        </div>
+        <p className="text-[12.5px]" style={soft}>
+          MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns, one message per brand. Left out now: {c.recent.toLocaleString()} talked with lately, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through. On a very large account MVP holds part of your accepted campaigns; a SCOUT update will read your whole brand list.
+        </p>
+      </section>
+
+      <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
+        <h2 className="font-semibold text-[15px]">2. The message</h2>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+          {ASKS.map((a) => (
+            <label key={a} className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" checked={asks.includes(a)} onChange={(e) => setAsks((x) => (e.target.checked ? [...x, a] : x.filter((y) => y !== a)))} /> {ASK_WORDS[a]}
+            </label>
+          ))}
+        </div>
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="Anything to add (optional), for example: I just started doing livestreams" className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+        <button type="button" onClick={write} disabled={writing} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-60" style={{ background: PINK }}>
+          {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write three versions for me
+        </button>
+        <p className="text-[12.5px]" style={soft}>The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name and [[PRODUCT]] the product of theirs you promoted. A blank line starts a new chat message.</p>
+        {versions.map((v, i) => (
+          <div key={i} className="space-y-1">
+            <div className="flex items-center justify-between text-[12px] font-semibold"><span>Version {i + 1}</span>{versions.length > 1 && <button type="button" onClick={() => setVersions((x) => x.filter((_, k) => k !== i))} style={soft}>Remove</button>}</div>
+            <textarea value={v} onChange={(e) => setVersions((x) => x.map((y, k) => (k === i ? e.target.value : y)))} rows={5} placeholder="Hi [[BRAND]], I loved working with you on [[PRODUCT]]. I am accepting new samples and collaborations right now..." className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+          </div>
+        ))}
+        {versions.length < 5 && <button type="button" onClick={() => setVersions((x) => [...x, ''])} className="text-[12.5px] font-semibold" style={{ color: PINK }}>Add a version</button>}
+        {problems.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: '#e11d48' }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      </section>
+
+      <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
+        <h2 className="font-semibold text-[15px]">3. Pace and window</h2>
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="w-28 font-semibold">Brands a day</span>
+          <input type="range" min={25} max={RECONNECT_MAX_PER_DAY} step={25} value={perDay} onChange={(e) => setPerDay(Number(e.target.value))} />
+          <span className="tabular-nums font-semibold">{perDay}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="w-28 font-semibold">When</span>
+          {(['night', 'now', 'pick'] as const).map((w) => (
+            <label key={w} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="when" checked={when === w} onChange={() => setWhen(w)} />{w === 'night' ? 'Tonight at 11 PM (recommended)' : w === 'now' ? 'Start now' : 'Pick a time'}</label>
+          ))}
+          {when === 'pick' && (
+            <select value={startHour} onChange={(e) => setStartHour(Number(e.target.value))} className="rounded-lg border px-2 py-1" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)' }}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+            </select>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="w-28 font-semibold">For</span>
+          {WINDOW_HOURS.map((h) => <label key={h} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} />{h} hours</label>)}
+        </div>
+        <p className="text-[12.5px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${Math.ceil(count / perDay)} ${Math.ceil(count / perDay) === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
+      </section>
+
+      <Guidance />
+      {err && <p className="text-[13px]" style={{ color: '#e11d48' }}>{err}</p>}
+      <button type="button" onClick={start} disabled={starting || !count || !segs.length || problems.length > 0}
+        className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white inline-flex items-center gap-2 disabled:opacity-50" style={{ background: PINK }}>
+        {starting ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Start reconnecting with {count.toLocaleString()} brands
+      </button>
+    </div>
+  )
+}
+
+function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
+  const run = st.run!, p = st.progress!
+  const [line, setLine] = useState('')
+  const [scoutMissing, setScoutMissing] = useState(false)
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
+  // Keep the screen awake while this page is in front (where the browser allows it).
+  useEffect(() => {
+    if (run.status !== 'running') return
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let lock: any = null
+    const ask = async () => { try { if (document.visibilityState === 'visible') lock = await (navigator as any).wakeLock?.request('screen') } catch { /* not allowed */ } }
+    void ask()
+    const onVis = () => { void ask() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { document.removeEventListener('visibilitychange', onVis); try { lock?.release() } catch { /* gone */ } }
+  }, [run.status])
+  // THE SENDER: while the run is on and this page is open.
+  useEffect(() => {
+    if (run.status !== 'running') return
+    let stop = false
+    let fails = 0, done = 0
+    ;(async () => {
+      while (!stop && alive.current) {
+        const n = await api({ action: 'next' })
+        if (stop || !alive.current) break
+        if (n.target) {
+          setLine(`Sending to ${n.target.brand}…`)
+          const segments: string[] = n.segments || []
+          const r = await requestSendByAsin(n.target.asin, segments.join(`\n\n${MARK}\n\n`), n.target.campaignId ? [n.target.campaignId] : [])
+          if (r.error === 'not-installed') { setScoutMissing(true); setLine('SCOUT isn’t answering. That brand goes back in line on its own.'); break }
+          await api({ action: 'result', targetId: n.target.id, ok: r.ok, reason: r.ok ? null : r.reason || r.error, segments })
+          fails = r.ok ? 0 : fails + 1
+          done++
+          if (fails >= 5) {
+            await api({ action: 'pause' })
+            setLine('Paused: five brands in a row did not go. Check you are signed in to Amazon in this browser, then press Resume.')
+            await reload()
+            break
+          }
+          const secs = Number(n.gapSeconds) || 45
+          for (let s = secs; s > 0 && !stop && alive.current; s--) { setLine(`${r.ok ? `Sent to ${n.target.brand}.` : `${n.target.brand} did not go (${r.reason || r.error || 'no reason'}).`} Next brand in ${s} s. ${n.leftToday} more today.`); await sleep(1000) }
+          if (done % 5 === 0) void reload()
+        } else if (n.wait === 'window') {
+          setLine(`Waiting for the window: it opens in ${fmtWait(Number(n.opensInMinutes) || 0)}. Keep this page open.`)
+          await sleep(Math.min(10, Math.max(1, Number(n.opensInMinutes) || 1)) * 60_000)
+        } else if (n.wait === 'day') {
+          setLine(`Today’s ${run.per_day} are sent. The next go out in tomorrow’s window.`)
+          await sleep(15 * 60_000)
+        } else if (n.done) { setLine('Every brand in the list has had its message.'); await reload(); break }
+        else if (n.wait === 'paused') { await reload(); break }
+        else await sleep(60_000)
+      }
+    })()
+    return () => { stop = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.status, run.id])
+  const act = async (action: string) => { await api({ action }); setScoutMissing(false); await reload() }
+  const c = p.counts
+  return (
+    <div className="space-y-4">
+      <section className="rounded-xl p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-[15px]">{AUDIENCE_WORDS[run.audience].name}</h2>
+          <span className="text-[12px] font-bold uppercase rounded-full px-2.5 py-1" style={{ background: run.status === 'running' ? 'rgba(34,197,94,.15)' : 'rgba(234,179,8,.15)', letterSpacing: '0.05em' }}>{run.status === 'running' ? 'On' : 'Paused'}</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          {[['Sent', c.sent], ['In line', c.queued + c.sending], ['Did not go', c.failed], ['Skipped', c.skipped]].map(([k, v]) => (
+            <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-bold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[11.5px]" style={soft}>{k}</div></div>
+          ))}
+        </div>
+        <p className="text-[13px]">{p.sentToday} of {run.per_day} sent in the last 24 hours. Window: {hourLabel(run.start_hour)} for {run.window_hours} hours ({run.time_zone}). {p.nights ? `About ${p.nights} more ${p.nights === 1 ? 'day' : 'days'} to finish.` : ''}</p>
+        {run.status === 'running' && <p className="text-[13px] font-semibold inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {line || 'Starting…'}</p>}
+        {scoutMissing && <p className="text-[13px] inline-flex items-center gap-1.5" style={{ color: '#e11d48' }}><AlertTriangle size={13} /> Open Chrome with SCOUT on, then press Resume.</p>}
+        <div className="flex flex-wrap gap-2">
+          {run.status === 'running'
+            ? <button type="button" onClick={() => act('pause')} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ border: '1px solid var(--border)' }}><Pause size={13} /> Pause</button>
+            : <button type="button" onClick={() => act('resume')} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white" style={{ background: PINK }}><Play size={13} /> Resume</button>}
+          {scoutMissing && run.status === 'running' && <button type="button" onClick={() => { setScoutMissing(false); void act('resume') }} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ border: '1px solid var(--border)' }}><Play size={13} /> Resume sending</button>}
+          {c.failed > 0 && <button type="button" onClick={() => act('retry')} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ border: '1px solid var(--border)' }}><RotateCcw size={13} /> Try the {c.failed} again</button>}
+          <button type="button" onClick={() => { if (confirm('Stop this reconnect? Brands already messaged stay messaged; the rest are not sent.')) void act('stop') }} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ border: '1px solid var(--border)' }}><Square size={13} /> Stop</button>
+        </div>
+      </section>
+      <Guidance />
+      <section className="rounded-xl p-4 space-y-1.5" style={{ border: '1px solid var(--border)' }}>
+        <h3 className="font-semibold text-[14px]">Latest</h3>
+        {p.recent.length === 0 && <p className="text-[13px]" style={soft}>Nothing sent yet.</p>}
+        {p.recent.map((t) => (
+          <div key={t.id} className="flex flex-wrap items-center gap-2 text-[13px] py-1" style={{ borderTop: '1px solid var(--border)' }}>
+            {t.state === 'sent' ? <Check size={13} style={{ color: '#16a34a' }} /> : t.state === 'failed' ? <AlertTriangle size={13} style={{ color: '#e11d48' }} /> : <Loader2 size={13} style={soft} />}
+            <span className="font-semibold">{t.brand_name}</span>
+            <span style={soft}>{t.state === 'sent' ? 'sent' : t.state === 'failed' ? `did not go: ${t.reason || 'no reason'}` : t.state === 'skipped' ? t.reason || 'skipped' : 'sending'}</span>
+            <button type="button" onClick={async () => { await api({ action: 'skip_brand', brand: t.brand_name }); await reload() }} className="ml-auto text-[12px] inline-flex items-center gap-1" style={soft} title="Never message this brand from Reconnect again"><Ban size={12} /> Don&rsquo;t contact</button>
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}

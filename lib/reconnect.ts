@@ -1,0 +1,190 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// RECONNECT WITH BRANDS (Seb, 2026-12-10: "send a mass message to all of the
+// brands they've ever communicated with, or even better, all of the brands
+// that are on their active accepted campaigns ... I'm accepting new samples,
+// or I'm accepting new collaborations right now. What do you have in the
+// pipeline ... reigniting that connection"). One message per BRAND, never per
+// campaign, sent by SCOUT inside the member's own Amazon session through the
+// same path as the bulk message (lib/extension-frame requestSendByAsin).
+//
+// THE NIGHT RUN (Seb, same day: "we need to stretch that time out ... let
+// people know not to browse amazon pages and let MVP do its thing ...
+// preferably at night ... message 500 brands with a specific message through
+// a 6 hour period"). Each day's brands go out spread evenly across a window,
+// 11 PM for 6 hours by default, at most 500 a day, never two closer than 30
+// seconds, a little uneven so it is not machine regular. Brands messaged in
+// the last 90 days and brands the member marks "don't contact" are skipped.
+//
+// Pure, so it is tested (scripts/test-reconnect.ts).
+
+export const RECONNECT_MAX_PER_DAY = 500
+export const RECONNECT_DEFAULT_PER_DAY = 500
+export const WINDOW_HOURS = [4, 6, 8] as const
+export const DEFAULT_WINDOW_HOURS = 6
+/** When the night run starts, in the member's own time: hour of the day, 0 to 23. */
+export const DEFAULT_START_HOUR = 23
+/** Never two sends closer than this. */
+export const MIN_GAP_S = 30
+export const SKIP_DAYS_DEFAULT = 90
+/** Amazon's chat takes up to 1000 characters a message; MVP keeps under it. */
+export const MESSAGE_MAX = 950
+
+export const AUDIENCES = ['accepted', 'messaged', 'never'] as const
+export type Audience = typeof AUDIENCES[number]
+export const AUDIENCE_WORDS: Record<Audience, { name: string; says: string }> = {
+  accepted: { name: 'Every brand on my accepted campaigns', says: 'One message to each brand behind a campaign you have accepted' },
+  messaged: { name: 'Brands I have talked with before', says: 'Brands you messaged through MVP or chatted with on Amazon' },
+  never: { name: 'Accepted, but never messaged', says: 'Brands whose campaigns you accepted and never wrote to' },
+}
+
+/** What the message can say, ticked by the member. */
+export const ASKS = ['samples', 'collabs', 'plans', 'links'] as const
+export type Ask = typeof ASKS[number]
+export const ASK_WORDS: Record<Ask, string> = {
+  samples: 'I am accepting new samples right now',
+  collabs: 'I am open to new collaborations',
+  plans: 'Ask what they have planned for the months ahead',
+  links: 'Include my links (storefront, media kit)',
+}
+
+/** A brand's name made plain, so "CN1 Fragrance" and "cn1 fragrance " are one brand. */
+export function brandKey(name: string | null | undefined): string {
+  return String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(llc|inc|ltd|co|corp|official|store|shop)\b/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+export interface CampaignLite {
+  asin: string | null
+  brand_name: string | null
+  cc_campaign_id: string | null
+  product_title: string | null
+  accepted_at: string | null
+  amazon_joined_at: string | null
+  messaged_at: string | null
+  ends_at: string | null
+}
+/** One brand, ready to message: the campaign whose chat the message goes through. */
+export interface BrandTarget {
+  key: string
+  brand: string
+  asin: string
+  campaignId: string | null
+  product: string
+  acceptedAt: string | null
+  lastTalked: string | null
+}
+export interface Audiences {
+  accepted: BrandTarget[]
+  messaged: BrandTarget[]
+  never: BrandTarget[]
+  /** Brands left out because they were talked with in the skip window, or marked don't contact, or have nothing to send through. */
+  recent: number
+  blocked: number
+  noChat: number
+  /** How many accepted campaigns MVP holds for this member (a window of a very large account). */
+  campaigns: number
+}
+
+const validAsin = (a: string | null | undefined) => /^[A-Z0-9]{10}$/.test(String(a || '').toUpperCase())
+const later = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b)
+
+/** The member's brands in three lists, one target each: the newest accepted
+ *  campaign still running when there is one, with an ASIN to send through.
+ *  `talked` adds when each brand was last talked with outside the campaigns
+ *  table (MVP's sent messages, the Amazon inbox). Pure. */
+export function buildAudiences(rows: CampaignLite[], o: { now: Date; skipDays?: number; talked?: Map<string, string>; blocked?: Set<string> }): Audiences {
+  const skipDays = o.skipDays ?? SKIP_DAYS_DEFAULT
+  const cutoff = new Date(o.now.getTime() - skipDays * 864e5).toISOString()
+  const today = o.now.toISOString().slice(0, 10)
+  const byKey = new Map<string, { brand: string; rows: CampaignLite[] }>()
+  let campaigns = 0
+  for (const r of rows) {
+    const key = brandKey(r.brand_name)
+    if (!key) continue
+    if (r.accepted_at || r.amazon_joined_at) campaigns++
+    const g = byKey.get(key) ?? { brand: String(r.brand_name).trim(), rows: [] }
+    g.rows.push(r)
+    byKey.set(key, g)
+  }
+  const out: Audiences = { accepted: [], messaged: [], never: [], recent: 0, blocked: 0, noChat: 0, campaigns }
+  for (const [key, g] of byKey) {
+    if (o.blocked?.has(key)) { out.blocked++; continue }
+    const accepted = g.rows.filter((r) => r.accepted_at || r.amazon_joined_at)
+    let lastTalked: string | null = o.talked?.get(key) ?? null
+    for (const r of g.rows) lastTalked = later(lastTalked, r.messaged_at)
+    if (lastTalked && lastTalked >= cutoff) { out.recent++; continue }
+    // The campaign to send through: accepted, with an ASIN; still running first, then the newest.
+    const pool = (accepted.length ? accepted : g.rows).filter((r) => validAsin(r.asin))
+    if (!pool.length) { out.noChat++; continue }
+    const running = (r: CampaignLite) => !r.ends_at || r.ends_at >= today
+    const firstIf = (x: boolean, y: boolean) => (x === y ? 0 : x ? -1 : 1)
+    const pick = [...pool].sort((a, b) => firstIf(running(a), running(b)) || String(later(b.accepted_at, b.amazon_joined_at) || '').localeCompare(String(later(a.accepted_at, a.amazon_joined_at) || '')) || firstIf(!!a.cc_campaign_id, !!b.cc_campaign_id))[0]
+    const t: BrandTarget = {
+      key, brand: g.brand, asin: String(pick.asin).toUpperCase(), campaignId: pick.cc_campaign_id || null,
+      product: String(pick.product_title || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      acceptedAt: accepted.reduce<string | null>((m, r) => later(m, later(r.accepted_at, r.amazon_joined_at)), null), lastTalked,
+    }
+    if (accepted.length) out.accepted.push(t)
+    if (lastTalked) out.messaged.push(t)
+    if (accepted.length && !lastTalked) out.never.push(t)
+  }
+  // The warmest first: the newest accepted, and for brands talked with, the most recent conversation.
+  out.accepted.sort((a, b) => String(b.acceptedAt || '').localeCompare(String(a.acceptedAt || '')))
+  out.never.sort((a, b) => String(b.acceptedAt || '').localeCompare(String(a.acceptedAt || '')))
+  out.messaged.sort((a, b) => String(b.lastTalked || '').localeCompare(String(a.lastTalked || '')))
+  return out
+}
+
+// ── THE NIGHT RUN ──
+/** Minutes from midnight in the member's time zone. */
+export function localMinutes(now: Date, timeZone: string): number {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+    const h = Number(p.find((x) => x.type === 'hour')?.value ?? 0), m = Number(p.find((x) => x.type === 'minute')?.value ?? 0)
+    return (h % 24) * 60 + m
+  } catch { return now.getUTCHours() * 60 + now.getUTCMinutes() }
+}
+/** Where now sits against tonight's window: in it (and how many minutes are left), or how long until it opens. Pure. */
+export function inWindow(now: Date, o: { timeZone: string; startHour: number; hours: number }): { open: boolean; minutesLeft: number; opensIn: number } {
+  const m = localMinutes(now, o.timeZone), start = ((o.startHour % 24) + 24) % 24 * 60, len = o.hours * 60
+  const since = (m - start + 1440) % 1440
+  if (since < len) return { open: true, minutesLeft: len - since, opensIn: 0 }
+  return { open: false, minutesLeft: 0, opensIn: 1440 - since }
+}
+/** How many more can go out: at most the day's amount in any 24 hours. Pure. */
+export function allowance(sentAt: string[], perDay: number, now: Date): { left: number; sentToday: number } {
+  const since = now.getTime() - 864e5
+  const sentToday = sentAt.filter((t) => Date.parse(t) > since).length
+  return { left: Math.max(0, Math.min(RECONNECT_MAX_PER_DAY, perDay) - sentToday), sentToday }
+}
+/** The wait before the next brand, so what is left of the day's amount spreads across what is left of the
+ *  window: never under MIN_GAP_S, uneven by up to a fifth either way (`r` is 0 to 1). Pure. */
+export function gapSeconds(o: { left: number; minutesLeft: number; r: number }): number {
+  const even = o.left > 0 ? (o.minutesLeft * 60) / o.left : MIN_GAP_S
+  return Math.max(MIN_GAP_S, Math.round(even * (0.8 + 0.4 * Math.min(1, Math.max(0, o.r)))))
+}
+/** About how many nights a list takes at a day's amount. Pure. */
+export const nightsFor = (queued: number, perDay: number) => (queued <= 0 ? 0 : Math.ceil(queued / Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, perDay))))
+
+// ── THE MESSAGE ──
+/** One brand's message: its version (the versions take turns), its name and product filled in. Pure. */
+export function messageFor(versions: string[][], i: number, t: { brand: string; product: string; asin: string }): string[] {
+  const v = versions.length ? versions[((i % versions.length) + versions.length) % versions.length] : []
+  return v.map((seg) => seg.replace(/\[\[BRAND\]\]/g, t.brand).replace(/\[\[PRODUCT\]\]/g, t.product || 'your products').replace(/\[\[ASIN\]\]/g, t.asin).replace(/\s+([,.!?])/g, '$1').trim()).filter(Boolean)
+}
+/** What is wrong with a version, in plain words (empty when it is fine). Pure. */
+export function messageProblems(segs: string[]): string[] {
+  const out: string[] = []
+  const all = segs.join(' ')
+  if (!all.trim()) out.push('The message is empty.')
+  if (segs.some((s) => s.length > MESSAGE_MAX)) out.push(`A part of the message is over ${MESSAGE_MAX} characters (Amazon’s chat takes 1000).`)
+  if (/[\u2013\u2014]/.test(all)) out.push('It has a long dash; MVP’s messages use none.')
+  if (/\$\s?\d/.test(all)) out.push('It names a price; reconnect messages never do.')
+  const odd = all.match(/\[\[(?!BRAND\]\]|PRODUCT\]\]|ASIN\]\])[A-Z_]+\]\]/)
+  if (odd) out.push(`It has ${odd[0]}, which MVP cannot fill in.`)
+  return out
+}
+/** The parts of the message the member pasted or edited: split on blank lines, at most four. Pure. */
+export function splitMessage(text: string): string[] {
+  return String(text || '').replace(/\r/g, '').split(/\n\s*\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 4)
+}

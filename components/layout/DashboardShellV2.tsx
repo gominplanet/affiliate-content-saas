@@ -643,6 +643,7 @@ export default function DashboardShellV2({
             { href: '/joined-campaigns', icon: null, label: 'Joined' },
             { href: '/saved-campaigns', icon: null, label: 'Saved' },
             { href: '/epc-library', icon: null, label: "Amazon's EPC" },
+            { href: '/cc-reconnect', icon: null, label: 'Reconnect with brands', gate: canUsePreview('cc_reconnect', effectiveTier) },
           ],
         },
         // The networks beyond Amazon. Each page is still gated by the member's
