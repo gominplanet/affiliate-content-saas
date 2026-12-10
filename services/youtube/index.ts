@@ -1064,11 +1064,14 @@ export class YouTubeOAuthService {
   }
 
   /**
-   * NOT CALLED, AND KEPT ONLY TO SAY WHY. YouTube accepts this request and
-   * changes nothing: paidProductPlacementDetails can be read through the API
-   * but is not among the properties videos.update may set. Every Liftoff video
-   * read back No after it. Paid promotion is set in Studio (SCOUT, or by hand)
-   * and read back with readDisclosures.
+   * When MVP first tried this, YouTube accepted the request and changed
+   * nothing (every Liftoff video read back No). YouTube's own docs now list
+   * paidProductPlacementDetails as a writable part of videos.insert and
+   * videos.update (and since 2026-11-16 an upload that leaves it out is not
+   * declared at all), so MVP SETS IT IN THE UPLOAD ITSELF (uploadShort,
+   * startResumableUpload: `paidPromotion`). This update is called only by
+   * /api/youtube/apply when a read says No, and only the read after it
+   * counts. SCOUT's Studio step stays the fallback.
    */
   async setPaidPromotion(videoId: string, has: boolean): Promise<void> {
     const res = await fetchWithTimeout(`${BASE}/videos?part=paidProductPlacementDetails`, {
@@ -1148,11 +1151,16 @@ export class YouTubeOAuthService {
   // the authority for that upload (no token is needed to send to it), and
   // YouTube keeps it for about a week.
 
-  /** Open a resumable upload for `totalBytes` and return its address. */
-  async startResumableUpload(totalBytes: number, opts: Parameters<YouTubeOAuthService['uploadShort']>[1]): Promise<string> {
-    const meta = uploadMeta(opts)
-    const initRes = await fetchWithTimeout(
-      `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=${opts.notifySubscribers === true ? 'true' : 'false'}`,
+  /**
+   * Start a resumable upload session. The paid promotion answer rides in the
+   * upload (uploadParts). If YouTube ever refuses that part at the start, the
+   * session is opened again without it, once: the video still uploads, and
+   * the read-back afterwards says the box was not kept rather than the upload
+   * failing over a disclosure. Opening a session sends no video bytes.
+   */
+  private async openUpload(meta: ReturnType<typeof uploadMeta>, totalBytes: number, notify: boolean): Promise<Response> {
+    const open = (m: ReturnType<typeof uploadMeta>) => fetchWithTimeout(
+      `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=${uploadParts(m)}&notifySubscribers=${notify ? 'true' : 'false'}`,
       {
         method: 'POST',
         headers: {
@@ -1161,9 +1169,23 @@ export class YouTubeOAuthService {
           'X-Upload-Content-Type': 'video/*',
           'X-Upload-Content-Length': String(totalBytes),
         },
-        body: JSON.stringify(meta),
+        body: JSON.stringify(m),
       },
     )
+    const res = await open(meta)
+    if (res.ok || !meta.paidProductPlacementDetails || res.status !== 400) return res
+    const said = await res.clone().text().catch(() => '')
+    if (!/paidProductPlacement|unexpectedPart|invalidPart|\bpart\b/i.test(said)) return res
+    console.warn('[youtube] upload start refused the paid promotion part; opening it without', { said: ytBodySummary(said) })
+    const { paidProductPlacementDetails: _dropped, ...rest } = meta
+    void _dropped
+    return open(rest)
+  }
+
+  /** Open a resumable upload for `totalBytes` and return its address. */
+  async startResumableUpload(totalBytes: number, opts: Parameters<YouTubeOAuthService['uploadShort']>[1]): Promise<string> {
+    const meta = uploadMeta(opts)
+    const initRes = await this.openUpload(meta, totalBytes, opts.notifySubscribers === true)
     if (!initRes.ok) throw new Error(`YouTube upload init failed ${initRes.status}: ${ytBodySummary(await initRes.text())}`)
     const url = initRes.headers.get('location')
     if (!url) throw new Error('YouTube upload: no resumable session URL returned.')
@@ -1220,31 +1242,15 @@ export class YouTubeOAuthService {
       containsSyntheticMedia?: boolean
       /** Allow embedding. Sent so the video starts with it on. */
       embeddable?: boolean
+      /** YouTube's "Includes paid promotion" box (paidProductPlacementDetails), set IN THE UPLOAD. true ticks
+       *  it, false declares none; left out, YouTube leaves the video undeclared (its rule since 2026-11-16),
+       *  and its own detection then labels it and writes to the creator. */
+      paidPromotion?: boolean
     },
   ): Promise<{ id: string; channelId: string | null }> {
-    // YouTube caps combined tag length at ~500 chars — trim defensively.
-    const tags: string[] = []
-    let tagLen = 0
-    for (const t of (opts.tags || [])) {
-      const v = String(t).trim().slice(0, 40)
-      if (!v) continue
-      tagLen += v.length + 1
-      if (tagLen > 480 || tags.length >= 15) break
-      tags.push(v)
-    }
-    const meta = {
-      snippet: {
-        title: (opts.title || 'Short').slice(0, 100),
-        description: fitHashtags(opts.description || '', 'youtube_short').slice(0, 4900),
-        ...(tags.length ? { tags } : {}),
-      },
-      status: {
-        privacyStatus: opts.privacyStatus || 'public',
-        selfDeclaredMadeForKids: false,
-        ...(typeof opts.embeddable === 'boolean' ? { embeddable: opts.embeddable } : {}),
-        ...(typeof opts.containsSyntheticMedia === 'boolean' ? { containsSyntheticMedia: opts.containsSyntheticMedia } : {}),
-      },
-    }
+    // The same metadata the resumable path sends (uploadMeta): tags trimmed
+    // to YouTube's ~500 character cap, and the paid promotion answer.
+    const meta = uploadMeta(opts)
     // The bytes go out as-is. This used to be
     //   videoBytes.buffer.slice(byteOffset, byteOffset + byteLength)
     // which copies the ENTIRE video a second time purely to hand fetch a plain
@@ -1261,22 +1267,10 @@ export class YouTubeOAuthService {
     const body = videoBytes as unknown as BodyInit
 
     // 1) Initiate a resumable upload session — the upload URL comes back in Location.
-    const initRes = await fetchWithTimeout(
-      // notifySubscribers, ALWAYS SAID. YouTube defaults it to TRUE on insert,
-      // and this URL never set it, so every video MVP uploaded was marked to
-      // notify, including ones where the creator had chosen No.
-      `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=${opts.notifySubscribers === true ? 'true' : 'false'}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-          'Content-Type': 'application/json; charset=UTF-8',
-          'X-Upload-Content-Type': 'video/*',
-          'X-Upload-Content-Length': String(videoBytes.byteLength),
-        },
-        body: JSON.stringify(meta),
-      },
-    )
+    // notifySubscribers, ALWAYS SAID (openUpload). YouTube defaults it to TRUE
+    // on insert, and this URL never set it, so every video MVP uploaded was
+    // marked to notify, including ones where the creator had chosen No.
+    const initRes = await this.openUpload(meta, videoBytes.byteLength, opts.notifySubscribers === true)
     if (!initRes.ok) {
       const b = await initRes.text()
       throw new Error(`YouTube upload init failed ${initRes.status}: ${ytBodySummary(b)}`)
@@ -1504,7 +1498,13 @@ function rangeNext(range: string | null): number {
 
 /** The snippet and status an upload is opened with (shared by uploadShort and
  *  the resumable path, so the two can never send different settings). */
-function uploadMeta(opts: { title: string; description?: string; tags?: string[]; privacyStatus?: 'public' | 'unlisted' | 'private'; containsSyntheticMedia?: boolean; embeddable?: boolean }) {
+/** The parts an upload sends: paidProductPlacementDetails only when the paid promotion answer is in it
+ *  (YouTube requires every part in the body to be named in `part`). */
+function uploadParts(meta: { paidProductPlacementDetails?: unknown }): string {
+  return meta.paidProductPlacementDetails ? 'snippet,status,paidProductPlacementDetails' : 'snippet,status'
+}
+
+function uploadMeta(opts: { title: string; description?: string; tags?: string[]; privacyStatus?: 'public' | 'unlisted' | 'private'; containsSyntheticMedia?: boolean; embeddable?: boolean; paidPromotion?: boolean }) {
   const tags: string[] = []
   let tagLen = 0
   for (const t of (opts.tags || [])) {
@@ -1526,5 +1526,6 @@ function uploadMeta(opts: { title: string; description?: string; tags?: string[]
       ...(typeof opts.embeddable === 'boolean' ? { embeddable: opts.embeddable } : {}),
       ...(typeof opts.containsSyntheticMedia === 'boolean' ? { containsSyntheticMedia: opts.containsSyntheticMedia } : {}),
     },
+    ...(typeof opts.paidPromotion === 'boolean' ? { paidProductPlacementDetails: { hasPaidProductPlacement: opts.paidPromotion } } : {}),
   }
 }

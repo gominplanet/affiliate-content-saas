@@ -159,7 +159,9 @@ async function shorts(job: SendJob, it: SendItem, d: PlaceDeps): Promise<SendOut
     if (r.json.quotaExceeded) return { state: 'needs_you', detail: 'YouTube’s daily upload allowance is used up. Press Try again tomorrow.', payload: w.payload }
     return { state: r.status === 412 ? 'needs_you' : 'failed', detail: err(r, 'YouTube did not take it'), payload: w.payload }
   }
-  return { state: 'done', detail: 'Posted as a Short', url: str(r.json.url) || null, refId: str(r.json.videoId) || null, payload: w.payload }
+  // The paid promotion box as YouTube kept it (lib/youtube-disclosure): said on the row when it is not Yes.
+  const note = str(r.json.disclosureNote)
+  return { state: 'done', detail: note ? `Posted as a Short. ${note}` : r.json.paidPromotion === true ? 'Posted as a Short, marked Includes paid promotion' : 'Posted as a Short', url: str(r.json.url) || null, refId: str(r.json.videoId) || null, payload: w.payload }
 }
 
 async function facebook(job: SendJob, it: SendItem, d: PlaceDeps): Promise<SendOutcome> {

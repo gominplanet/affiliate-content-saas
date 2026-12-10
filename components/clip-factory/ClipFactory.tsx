@@ -846,6 +846,8 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
       }
       setPosted(p => ({ ...p, youtube: true }))
       markPosted('youtube')
+      // YouTube's "Includes paid promotion" box, as YouTube kept it (lib/youtube-disclosure).
+      if (data.disclosureNote) toast.warning(String(data.disclosureNote), { duration: 14_000 })
       setPanel(cur => (cur === 'youtube' ? null : cur))
       if (data.videoId) setYtVideoId(data.videoId as string)
       toast.success('Uploaded to YouTube. It may take a few minutes to process.')

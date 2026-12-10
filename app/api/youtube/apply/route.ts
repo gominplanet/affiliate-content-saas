@@ -13,10 +13,11 @@
  *   - Adds the video to a playlist (if `playlistId` provided)
  *
  * The AI-use answer (status.containsSyntheticMedia) is set here. Paid
- * promotion is only READ here: YouTube's API can read it but not set it
- * (paidProductPlacementDetails is not among what videos.update may change), so
- * SCOUT sets it in Studio first. Nothing is scheduled or made public unless it
- * reads back as Yes.
+ * promotion is READ here first: SCOUT sets it in Studio before this runs. When
+ * the read says No, MVP asks YouTube to set it (YouTube's docs now list
+ * paidProductPlacementDetails as writable on videos.update; an earlier try was
+ * accepted and changed nothing) and reads it again. Nothing is scheduled or
+ * made public unless it reads back as Yes.
  *
  * Things YouTube does NOT expose to apps (SCOUT does them in Studio):
  *   - Monetization access policy (only available with youtubepartner scope,
@@ -186,17 +187,31 @@ export async function POST(request: NextRequest) {
     const goesOut = !!body.publishAt || body.privacyStatus === 'public' || body.privacyStatus === 'unlisted'
     const disclosures: {
       asked: boolean; paidPromotion: boolean | null; aiUseNo: boolean | null; error: string | null
-    } = { asked: body.disclosures === true, paidPromotion: null, aiUseNo: null, error: null }
+      /** MVP asked YouTube to tick paid promotion because the first read said No. */
+      setByMvp: boolean
+    } = { asked: body.disclosures === true, paidPromotion: null, aiUseNo: null, error: null, setByMvp: false }
     let heldBack: string | null = null
     const statusUpdate = (async () => {
       if (disclosures.asked) {
-        // Read, not set: only Studio can set paid promotion (see the top).
+        // Read first: SCOUT normally ticked it in Studio already (see the top).
         try {
           const rb = await yt.readDisclosures(body.videoId)
           disclosures.paidPromotion = rb?.paidPromotion ?? null
           disclosures.aiUseNo = rb ? rb.containsSyntheticMedia === false : null
         } catch (re) {
           disclosures.error = disclosures.error ?? `could not read the video back: ${(re instanceof Error ? re.message : String(re)).slice(0, 160)}`
+        }
+        // A clear No: ask YouTube to tick it, then read again. Only the read
+        // decides; a set YouTube accepts but does not keep still reads No.
+        if (disclosures.paidPromotion === false && !disclosures.error) {
+          disclosures.setByMvp = true
+          try {
+            await yt.setPaidPromotion(body.videoId, true)
+            const rb3 = await yt.readDisclosures(body.videoId)
+            if (rb3) disclosures.paidPromotion = rb3.paidPromotion
+          } catch (se) {
+            disclosures.error = `YouTube would not take paid promotion: ${(se instanceof Error ? se.message : String(se)).slice(0, 160)}`
+          }
         }
         // NOT ASKED IS NOT "NOT CONFIRMED". A read refused for the shared
         // allowance said "YouTube did not confirm paid promotion" about a

@@ -1798,8 +1798,10 @@ function item(over: Partial<ItemRow> = {}): ItemRow {
   check('a locked row shows the time the uploader has, not the pattern',
     /fixedAt=\{it\.publish_at \?\? it\.planned_publish_at \?\? null\}/.test(SCREEN) && /const now = !locked &&/.test(SCREEN))
   // ── THE DISCLOSURES GO THROUGH YOUTUBE'S API, AND NOTHING IS ERASED ───
-  check('paid promotion is not "set" through the API, which accepts the call and changes nothing',
-    !/yt\.setPaidPromotion\(/.test(DRAIN) && (DRAIN.match(/YouTube only takes paid promotion in Studio/g) ?? []).length === 2)
+  check('paid promotion is ticked in the upload itself, and a video YouTube did not keep it on says so',
+    /\.\.\.\(disclose \? \{ containsSyntheticMedia: false, paidPromotion: true \} : \{\}\)/.test(DRAIN)
+    && (DRAIN.match(/MVP ticked it in the upload and YouTube did not keep it/g) ?? []).length === 2
+    && /export const HELD_FOR_PAID_PROMOTION = 'Kept private\. YouTube did not confirm paid promotion'/.test(readFileSync('lib/launch-batch.ts', 'utf8')))
   check('a video held for paid promotion is scheduled at its planned time once Studio has it',
     // The step itself lives in lib/launch-release, shared with saving a Studio
     // run, which asks at once instead of waiting for the ten-minute check.

@@ -457,7 +457,7 @@ export function TikTokDirectModal({
               }),
             })
             const yj = await yr.json().catch(() => ({}))
-            if (yr.ok) { setYtResult('done'); setYtUrl((yj.url as string) || null); onYouTubePosted?.((yj.videoId as string) || null) }
+            if (yr.ok) { setYtResult('done'); setYtUrl((yj.url as string) || null); onYouTubePosted?.((yj.videoId as string) || null); if (yj.disclosureNote) setYtErr(String(yj.disclosureNote)) }
             else { setYtResult('failed'); setYtErr((yj.error as string) || 'YouTube upload failed.') }
           } catch (e) {
             setYtResult('failed'); setYtErr(e instanceof Error ? e.message : 'YouTube upload failed.')
@@ -875,6 +875,7 @@ export function TikTokDirectModal({
         {ytResult === 'posting' && <p className="px-5 pb-1 text-[11px] text-[#FF0000] flex items-center gap-1.5"><Loader2 size={11} className="animate-spin" /> Also uploading to YouTube as a Short…</p>}
         {ytResult === 'done' && <p className="px-5 pb-1 text-[11px] text-[#34c759] flex items-center gap-1.5"><CheckCircle size={11} /> Posted to YouTube too{ytNote ? `, ${ytNote}` : ''}.{ytUrl && <a href={ytUrl} target="_blank" rel="noopener noreferrer" className="text-[#7C3AED] hover:underline inline-flex items-center gap-0.5 ml-1">Open <ExternalLink size={9} /></a>}</p>}
         {ytResult === 'failed' && <p className="px-5 pb-1 text-[11px] text-[#ff3b30] flex items-center gap-1.5"><AlertCircle size={11} /> YouTube: {ytErr || 'failed'} (TikTok was unaffected.)</p>}
+        {ytResult === 'done' && ytErr && <p className="px-5 pb-1 text-[11px] text-[#b45309] flex items-center gap-1.5"><AlertCircle size={11} /> YouTube: {ytErr}</p>}
 
         {/* Schedule for later (real video targets only, before posting) */}
         {!loading && !loadError && info && meta && canSchedule && publishStatus === 'idle' && (

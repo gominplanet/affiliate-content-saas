@@ -587,6 +587,9 @@ export default function LaunchpadPage() {
           // The same toggle on the upload as on the status call below, so the
           // two can never disagree about whether to notify.
           notifySubscribers: notifySubs,
+          // "Includes paid promotion" set in the upload itself when finishing details is on (SCOUT's Studio
+          // step still runs and is the fallback if YouTube's read back says No).
+          paidPromotion: finishDetails,
         }),
       })
       // Read the body as text first so a non-JSON error (a crash / 500 HTML page)

@@ -23,6 +23,7 @@ import { recordReachSample } from '@/lib/reach-pulse'
 import { fetchWithTimeout, UPLOAD_TIMEOUT_MS } from '@/lib/fetch-timeout'
 import { grantedScopes } from '@/lib/youtube-token-scopes'
 import { canUpload } from '@/lib/youtube-upload-grant'
+import { paidPromotionNote } from '@/lib/youtube-disclosure'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   if ('error' in pub) return pub.error
   const { supabase, user } = pub
 
-  let body: { videoUrl?: string; title?: string; description?: string; tags?: string[]; researchTags?: boolean; privacyStatus?: 'public' | 'unlisted' | 'private'; channelId?: string; notifySubscribers?: boolean }
+  let body: { videoUrl?: string; title?: string; description?: string; tags?: string[]; researchTags?: boolean; privacyStatus?: 'public' | 'unlisted' | 'private'; channelId?: string; notifySubscribers?: boolean; paidPromotion?: boolean }
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Bad request' }, { status: 400 }) }
   const videoUrl = (body.videoUrl || '').trim()
   if (!/^https:\/\//i.test(videoUrl)) return NextResponse.json({ error: 'A video URL is required.' }, { status: 400 })
@@ -107,7 +108,15 @@ export async function POST(request: Request) {
       // The creator's toggle. Anything but true is No, including a page that
       // never sent it: YouTube's own default is to notify.
       notifySubscribers: body.notifySubscribers === true,
+      // "Includes paid promotion", ticked IN THE UPLOAD unless the page says the video is not promotional.
+      // Everything MVP posts carries affiliate links or a brand's product; left out, YouTube leaves the
+      // video undeclared, labels it itself and writes to the creator about undeclared promotion.
+      paidPromotion: body.paidPromotion !== false,
     })
+    // WHAT YOUTUBE KEPT, said on the result: Yes, No (tick it in Studio), or unknown.
+    const disclosure = await yt.readDisclosures(id).catch(() => null)
+    const paidPromotion = disclosure ? disclosure.paidPromotion : null
+    const disclosureNote = paidPromotionNote(body.paidPromotion !== false, paidPromotion)
     recordUsage({ userId: user.id, tier, feature: 'youtube_short_upload', model: 'youtube-data-api', images: 1 })
     // Pulse: log this Short so the collector reads its views ~a day later and
     // learns which hashtags/times earn reach on YouTube. Best-effort, never blocks.
@@ -118,7 +127,7 @@ export async function POST(request: Request) {
       caption: description,
       productText: title,
     }).catch(() => {})
-    return NextResponse.json({ ok: true, videoId: id, url: `https://youtube.com/shorts/${id}` })
+    return NextResponse.json({ ok: true, videoId: id, url: `https://youtube.com/shorts/${id}`, paidPromotion, ...(disclosureNote ? { disclosureNote } : {}) })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'YouTube upload failed.'
     // 403 / insufficientPermissions → the stored token predates the upload scope.

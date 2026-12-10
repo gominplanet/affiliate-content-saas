@@ -45,8 +45,11 @@ const live = (src: string) => src
   check('the upload REQUIRES a notify choice',
     /\bnotifySubscribers: boolean/.test(upSig) && !/notifySubscribers\?:/.test(upSig),
     'optional is how it went missing: omitted, YouTube notifies')
+  // Both upload starts open their session through openUpload, which writes
+  // the URL; the choice is passed to it as the creator made it.
   check('and puts it in the upload URL, always',
-    /upload\/youtube\/v3\/videos\?[^`]*&notifySubscribers=\$\{opts\.notifySubscribers === true \? 'true' : 'false'\}/.test(YT),
+    /upload\/youtube\/v3\/videos\?[^`]*&notifySubscribers=\$\{notify \? 'true' : 'false'\}/.test(YT)
+    && (YT.match(/await this\.openUpload\(meta, [^,]+, opts\.notifySubscribers === true\)/g) ?? []).length === 2,
     'this URL never set it, so every upload was marked to notify')
 
   const stSig = YT.slice(YT.indexOf('async updateVideoStatus('), YT.indexOf('): Promise<void>', YT.indexOf('async updateVideoStatus(')))

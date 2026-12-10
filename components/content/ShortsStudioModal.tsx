@@ -360,7 +360,8 @@ export function ShortsStudioModal({
         }
         throw new Error(data.error || 'YouTube upload failed')
       }
-      toast.success('Uploaded to YouTube as a Short')
+      toast.success(data.paidPromotion === true ? 'Uploaded to YouTube as a Short, marked Includes paid promotion' : 'Uploaded to YouTube as a Short')
+      if (data.disclosureNote) toast.warning(String(data.disclosureNote), { duration: 14_000 })
       void markPosted(clip.id, 'youtube')
     } catch (e) {
       toast.error(errText(e))

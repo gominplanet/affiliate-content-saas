@@ -1234,7 +1234,9 @@ async function publishes(sb: Sb, left: Left): Promise<{ scheduled: number; faile
           privacyStatus: 'private' as const,
           notifySubscribers: notifyByBatch.get(it.batch_id) === true,
           embeddable: true,
-          ...(disclose ? { containsSyntheticMedia: false } : {}),
+          // Paid promotion set IN THE UPLOAD (YouTube's docs list it as writable there), so the read back
+          // below says Yes without waiting for SCOUT's Studio step, which stays the fallback.
+          ...(disclose ? { containsSyntheticMedia: false, paidPromotion: true } : {}),
         }
         let total = 0
         if (piecesOn) {
@@ -1282,7 +1284,7 @@ async function publishes(sb: Sb, left: Left): Promise<{ scheduled: number; faile
             // The batch's toggle, sent explicitly: left out, YouTube notifies.
             notifySubscribers: notifyByBatch.get(it.batch_id) === true,
             embeddable: true,
-            ...(disclose ? { containsSyntheticMedia: false } : {}),
+            ...(disclose ? { containsSyntheticMedia: false, paidPromotion: true } : {}),
             // What is left of this firing, less room to record the id.
             uploadTimeoutMs: left() - 20_000,
           })
@@ -1373,8 +1375,8 @@ async function publishes(sb: Sb, left: Left): Promise<{ scheduled: number; faile
       let heldBack: string | null = null
       if (!missed && !paidConfirmed) {
         heldBack = (goNow
-          ? `Kept private. YouTube did not confirm paid promotion on it${discloseError ? ` (${discloseError})` : ''}, so it was not made public. YouTube only takes paid promotion in Studio: once Studio has it (SCOUT's Studio step, or ticked by hand), give it a time and press Launch these too, or make it public in Studio.`
-          : `Kept private. YouTube did not confirm paid promotion on it${discloseError ? ` (${discloseError})` : ''}, so it is not scheduled yet. YouTube only takes paid promotion in Studio: once Studio has it (SCOUT's Studio step, or ticked by hand), MVP schedules it for ${missedWhen(String(it.planned_publish_at), missedZone)} on its own.`
+          ? `Kept private. YouTube did not confirm paid promotion on it${discloseError ? ` (${discloseError})` : ''}, so it was not made public. MVP ticked it in the upload and YouTube did not keep it: once Studio has it (SCOUT's Studio step, or ticked by hand), give it a time and press Launch these too, or make it public in Studio.`
+          : `Kept private. YouTube did not confirm paid promotion on it${discloseError ? ` (${discloseError})` : ''}, so it is not scheduled yet. MVP ticked it in the upload and YouTube did not keep it: once Studio has it (SCOUT's Studio step, or ticked by hand), MVP schedules it for ${missedWhen(String(it.planned_publish_at), missedZone)} on its own.`
         ).slice(0, 400)
       }
 
@@ -1967,9 +1969,9 @@ async function confirms(sb: Sb): Promise<{ published: number; late: number }> {
 /**
  * A VIDEO HELD FOR PAID PROMOTION IS SCHEDULED ONCE STUDIO HAS IT.
  *
- * YouTube's API can read paid promotion but not set it, so a batch video is
- * uploaded, held private with no time, and waits for Studio (SCOUT's Studio
- * step, or the creator ticking it by hand). This looks at those videos every
+ * The upload itself asks YouTube to tick paid promotion. When YouTube does not
+ * keep it, a batch video is held private with no time and waits for Studio
+ * (SCOUT's Studio step, or the creator ticking it by hand). This looks at those videos every
  * ten minutes each and, when YouTube reads paid promotion back as Yes, sets the
  * time the creator planned. Nobody has to come back and press anything.
  *

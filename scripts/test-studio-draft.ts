@@ -163,8 +163,11 @@ const CP = code(read('app/(dashboard)/co-pilot/page.tsx'))
   const CPX = read('app/(dashboard)/co-pilot/page.tsx')
   const readAt = AP.indexOf('const rb = await yt.readDisclosures(body.videoId)')
   const statusAt = AP.indexOf('await yt.updateVideoStatus(body.videoId, {')
-  check('the push reads paid promotion back before any status call, and does not pretend to set it',
-    readAt > -1 && statusAt > readAt && !/yt\.setPaidPromotion\(/.test(AP))
+  const setAt = AP.indexOf('await yt.setPaidPromotion(body.videoId, true)')
+  check('the push reads paid promotion back before any status call, sets it only on a clear No, and reads again',
+    readAt > -1 && statusAt > readAt && setAt > readAt && setAt < statusAt
+    && /if \(disclosures\.paidPromotion === false && !disclosures\.error\) \{/.test(AP)
+    && /const rb3 = await yt\.readDisclosures\(body\.videoId\)/.test(AP))
   check('nothing is scheduled or made public unless paid promotion read back',
     /if \(goesOut && disclosures\.paidPromotion !== true\) \{/.test(AP)
     && /privacyStatus: heldBack \? undefined : body\.privacyStatus,/.test(AP) && /publishAt: heldBack \? null : body\.publishAt \?\? null,/.test(AP))

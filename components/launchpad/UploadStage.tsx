@@ -290,6 +290,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
       if (!r.ok || !j.url) throw new Error(j.error || 'Publish failed')
       setPublished(j.url)
       toast.success('Published to YouTube as private. Review it, then make it public.')
+      if (j.disclosureNote) toast.warning(String(j.disclosureNote), { duration: 14_000 })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Publish failed')
     } finally { setPublishing(false) }
