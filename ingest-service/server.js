@@ -1991,7 +1991,7 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       else musicSaid = `left out: ${m.why}`
     }
     // The sound effects (lib/sfx) are mixed with the music; what was done is said back.
-    const { file: joinedFile, seconds, remade, mixed, smoothed, sfx: sfxSaid } = await joinClips({ clips: local, music, sfx: it.sfx && typeof it.sfx === 'object' ? it.sfx : null, work, threads: EDIT_THREADS, smooth: it.smooth === true, onPct: (p) => report('make', p) })
+    const { file: joinedFile, seconds, remade, mixed, smoothed, sfx: sfxSaid, level: levelSaid } = await joinClips({ clips: local, music, sfx: it.sfx && typeof it.sfx === 'object' ? it.sfx : null, level: it.level === true, work, threads: EDIT_THREADS, smooth: it.smooth === true, onPct: (p) => report('make', p) })
     // THE VIDEO'S OWN LOOK (Seb, 2026-12-01): the clips are made once without
     // captions or titles, so each video of a set wears its own look, drawn
     // here over the joined video: its grade, then the kit's track; its
@@ -2052,6 +2052,7 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       ...(it.smooth === true ? { smoothed } : {}),
       ...(it.music ? { music: mixed ? 'mixed' : musicSaid || 'left out' } : {}),
       ...(it.sfx ? { sfx: sfxSaid || { left: 'the video server did not mix them' } } : {}),
+      ...(it.level === true ? { level: levelSaid || { left: 'the video server did not level it' } } : {}),
     }
   } finally {
     try { fs.rmSync(work, { recursive: true, force: true }) } catch { /* ignore */ }

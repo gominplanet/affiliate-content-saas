@@ -103,7 +103,9 @@ interface Want { name: SfxName; at: number; rank: number; gain?: number }
  *  first title and the call to action; Normal adds the rest. Never two sounds
  *  within SFX_GAP, the more important kept; never more than one for every
  *  SFX_EVERY seconds. Pure. */
-export function sfxPlan(o: { level: SfxLevel; seconds: number; cuts: number[]; plan: Record<string, unknown> | null; moves?: { mono?: { until: number } | null; punches?: Array<{ at: number }> } | null; seed: string }): SfxCue[] {
+export function sfxPlan(o: { level: SfxLevel; seconds: number; cuts: number[]; plan: Record<string, unknown> | null; moves?: { mono?: { until: number } | null; punches?: Array<{ at: number }> } | null; seed: string
+  /** PRODUCT SOUNDS where the footage shows them (lib/set-eyes): a spray, a pump, a cap, at either level. */
+  actions?: Array<{ at: number; name: SfxName }> }): SfxCue[] {
   if (o.level === 'none' || !(o.seconds > 1)) return []
   const end = o.seconds - 0.25
   const want: Want[] = []
@@ -121,6 +123,8 @@ export function sfxPlan(o: { level: SfxLevel; seconds: number; cuts: number[]; p
   })
   const cta = o.plan?.cta && typeof o.plan.cta === 'object' ? Number((o.plan.cta as { from?: unknown }).from) : NaN
   if (Number.isFinite(cta) && cta < end) want.push({ name: 'ding', at: cta, rank: 1 })
+  // What the viewer sees happen, heard as it happens (just ahead of the frame, as sound reads late).
+  for (const a of o.actions ?? []) if (Number.isFinite(a.at) && a.at >= 0 && a.at < end && a.name in SFX_LIBRARY) want.push({ name: a.name, at: a.at - 0.04, rank: 2 })
   if (o.level === 'normal') {
     for (const c of Array.isArray(o.plan?.cues) ? (o.plan!.cues as Array<{ from?: unknown }>) : []) {
       const at = Number(c.from)

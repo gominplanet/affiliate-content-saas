@@ -17,6 +17,7 @@ import { storagePathFromPublicUrl } from '@/lib/storage-url'
 import { phoneTakes, PHONE_TAKE_KEEP_MS, type CutJob } from '@/lib/voice-split'
 import { readCatalog, catalogKept, CATALOG_KEEP_DAYS } from '@/lib/shot-catalog'
 import { readTable } from '@/lib/voice-lines'
+import { sweepLooks } from '@/lib/set-eyes-ai'
 
 /** A Video Builder set's one recording (its line table), as a storage path
  *  in the set owner's own folder, or null. */
@@ -234,5 +235,8 @@ export async function GET(request: Request) {
     }
   } catch { /* non-fatal */ }
 
-  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles, footage: { keptClips: catalogKeptClips, removedClips: catalogRemovedClips, sets: catalogSets, recordingsKept, recordingsRemoved, takesSwept: editTakesKnown } })
+  // WHAT MVP SAW (lib/set-eyes): a file's look is kept 14 days, then read again if the file is used again.
+  const looksSwept = await sweepLooks(sb)
+
+  return NextResponse.json({ ok: true, scanned: rows?.length || 0, storageDeleted, cloudinaryDeleted, cleared, sweptFiles, looksSwept, footage: { keptClips: catalogKeptClips, removedClips: catalogRemovedClips, sets: catalogSets, recordingsKept, recordingsRemoved, takesSwept: editTakesKnown } })
 }

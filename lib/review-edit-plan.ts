@@ -316,7 +316,9 @@ export type Frame = { at: number; jpg: string }
  *  server could take them. */
 export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[]; product?: string | null; kind?: VideoKind; frames?: Frame[]; who: Who
   /** The batch script this take was filmed from (lib/trybe-edit scriptText). */
-  script?: string | null }): Promise<Plan> {
+  script?: string | null
+  /** What MVP saw through the whole take, one picture a second (lib/set-eyes cameraText, Labs). */
+  seen?: string | null }): Promise<Plan> {
   const said = o.lines.map((l) => `${l.i} [${clock(l.start)}] ${l.text}`).join('\n')
   // SEVERAL B-ROLL FILES (Seb, 2026-11-04: "use snippets of each in
   // context"): each shot says its file, and the good shots of every file are
@@ -330,7 +332,9 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   // says; the title is its opening, never the product before the delay.
   const scripted = o.kind === 'trybe' && !!o.script
   const scriptPart = scripted ? `THE SCRIPT THEY WERE FILMING:\n${o.script}\n\n${SCRIPT_RULES}\n\n` : ''
-  const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}WHAT THEY SAID:\n${said}${shots}`
+  // WHAT MVP SAW THROUGH THE TAKE (lib/set-eyes, Labs): one picture a second, on the lines' clock.
+  const seenPart = o.seen?.trim() ? `\n\n${SEEN_HEAD}\n${o.seen.trim().slice(0, 2500)}\n${SEEN_RULES}` : ''
+  const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}WHAT THEY SAID:\n${said}${shots}${seenPart}`
   const system = o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM
   const model = scripted ? SCRIPT_MODEL : PLAN_MODEL
   const frames = (o.frames ?? []).filter((f) => f && typeof f.jpg === 'string' && f.jpg && Number.isFinite(f.at))
@@ -363,6 +367,10 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'review_edit_plan', model: WORDS_ONLY_MODEL })
   return { ...cleanPlan(jsonIn(textOf(msg as never)), o.lines, o.shots, o.words), read: 'words' }
 }
+
+/** What the plan is told about the take MVP watched one picture a second (lib/set-eyes). */
+export const SEEN_HEAD = 'ON CAMERA, FROM PICTURES ONE A SECOND THROUGH THE TAKE (the same clock as the lines):'
+export const SEEN_RULES = 'Use it: a line said while they show the product is worth keeping and is a good place for a slow zoom (keys). Never put a B-roll shot on a line while they show the product to the camera. What is said while they are not facing the camera ready to talk is setup, not for the viewer.'
 
 const CHANGE_SYSTEM = [
   'A creator is editing a product review video in MVP and types a change. Turn it into JSON, changing only what they asked for.',

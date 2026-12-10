@@ -16,7 +16,7 @@
 const { execFile } = require('child_process')
 const fs = require('fs')
 const path = require('path')
-const { clipsAudioGraph, clipList, musicChain, musicMix, smoothJoins, smoothChain, FPS, SFX_LIB_LUFS, SFX_MAX_CUES, sfxDb, sfxGraph } = require('./edit-filters')
+const { clipsAudioGraph, clipList, musicChain, musicMix, smoothJoins, smoothChain, FPS, SFX_LIB_LUFS, SFX_MAX_CUES, sfxDb, sfxGraph, LEVEL_LUFS, levelGain } = require('./edit-filters')
 const { loudnormJson } = require('./voice-lines')
 
 /** THE SOUND EFFECTS LIBRARY (lib/sfx), in the image next to this file. */
@@ -46,8 +46,8 @@ function sfxFiles(raw, seconds) {
 }
 
 /** The joined voice's loudness (LUFS), measured; null when it cannot be. */
-function voiceLufs(clips, frames, timeoutMs) {
-  const graph = `${clipsAudioGraph(frames.map((f) => f / FPS), 0)};[aj]loudnorm=print_format=json[o]`
+function voiceLufs(clips, frames, timeoutMs, gains = null) {
+  const graph = `${clipsAudioGraph(frames.map((f) => f / FPS), 0, gains)};[aj]loudnorm=print_format=json[o]`
   return new Promise((resolve) => {
     execFile('ffmpeg', ['-hide_banner', '-nostats', ...clips.flatMap((c) => ['-i', c.file]), '-filter_complex', graph, '-map', '[o]', '-f', 'null', '-'], { maxBuffer: 1024 * 1024 * 16, timeout: timeoutMs, killSignal: 'SIGKILL' }, (err, _so, se) => {
       const m = err ? null : loudnormJson(se)
@@ -55,6 +55,24 @@ function voiceLufs(clips, frames, timeoutMs) {
       resolve(Number.isFinite(v) && v > -60 ? Math.round(v * 10) / 10 : null)
     })
   })
+}
+
+/** One clip's own loudness (LUFS), or null when it cannot be measured. */
+function clipLufs(file, timeoutMs) {
+  return new Promise((resolve) => {
+    execFile('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], { maxBuffer: 1024 * 1024 * 16, timeout: timeoutMs, killSignal: 'SIGKILL' }, (err, _so, se) => {
+      const m = err ? null : loudnormJson(se)
+      const v = m ? Number(m.input_i) : NaN
+      resolve(Number.isFinite(v) && v > -70 ? Math.round(v * 10) / 10 : null)
+    })
+  })
+}
+
+/** Each clip measured (two at a time) and its gain to LEVEL_LUFS. */
+async function levelClips(clips, timeoutMs = 60_000) {
+  const before = new Array(clips.length).fill(null)
+  for (let i = 0; i < clips.length; i += 2) await Promise.all(clips.slice(i, i + 2).map(async (c, j) => { before[i + j] = await clipLufs(c.file, timeoutMs) }))
+  return { target: LEVEL_LUFS, before, gains: before.map(levelGain) }
 }
 
 /** Every Video Builder clip's picture is written the same way, so clips join
@@ -111,7 +129,7 @@ function clipProblem(info, frames, bytes) {
  * { mixed, missing, voice } or { left: why }; null when none were asked) }.
  * Sound effects that cannot be mixed leave the video without them, said.
  */
-async function joinClips({ clips, music = null, sfx = null, work, threads = '2', smooth = false, onPct = () => {} }) {
+async function joinClips({ clips, music = null, sfx = null, level = false, work, threads = '2', smooth = false, onPct = () => {} }) {
   if (!Array.isArray(clips) || !clips.length) throw new Error('no clips to join')
   const frames = clips.map((c) => c.frames)
   const total = frames.reduce((a, b) => a + b, 0)
@@ -140,14 +158,20 @@ async function joinClips({ clips, music = null, sfx = null, work, threads = '2',
   }
   onPct(60)
   const out = path.join(work, 'out.mp4')
-  const sound = clipsAudioGraph(frames.map((f) => f / FPS), 1)
+  // THE VOICE LEVELLED (Labs): each clip to the same loudness before the music and the sounds go on; said either way.
+  let levelSaid = null
+  if (level) {
+    try { levelSaid = await levelClips(clips) } catch (e) { levelSaid = { left: String((e && e.message) || e).slice(0, 160) } }
+  }
+  const gains = levelSaid && Array.isArray(levelSaid.gains) ? levelSaid.gains : null
+  const sound = clipsAudioGraph(frames.map((f) => f / FPS), 1, gains)
   const inputs = ['-i', picture, ...clips.flatMap((c) => ['-i', c.file])]
   // THE SOUND EFFECTS, over the voice and the music; on any failure the video is made without them, said.
   let sfxSaid = null
   const fx = sfx ? sfxFiles(sfx, seconds) : null
   if (fx && fx.found.length) {
     try {
-      const voice = await voiceLufs(clips, frames, 2 * 60_000)
+      const voice = await voiceLufs(clips, frames, 2 * 60_000, gains)
       const under = Math.max(4, Math.min(20, Number(sfx.under) || 10))
       const cues = fx.found.map((c) => ({ at: c.at, db: sfxDb(voice, under, c.loudest, c.gain) }))
       const withMusic = !!(music && music.file)
@@ -158,7 +182,7 @@ async function joinClips({ clips, music = null, sfx = null, work, threads = '2',
       sfxSaid = { mixed: cues.length, missing: fx.missing, voice }
     } catch (e) { sfxSaid = { left: String((e && e.message) || e).slice(0, 160) } }
   } else if (fx) sfxSaid = { mixed: 0, missing: fx.missing }
-  if (sfxSaid && sfxSaid.mixed) { onPct(95); return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length, sfx: sfxSaid } }
+  if (sfxSaid && sfxSaid.mixed) { onPct(95); return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length, sfx: sfxSaid, level: levelSaid } }
   if (music && music.file) {
     const graph = `${sound};${musicChain(clips.length + 1, seconds, music.volume)};${musicMix('aj', 2)}`
     await run([...inputs, '-stream_loop', '-1', '-i', music.file, '-filter_complex', graph, '-map', '0:v:0', '-map', '[amx]',
@@ -167,7 +191,7 @@ async function joinClips({ clips, music = null, sfx = null, work, threads = '2',
     await run([...inputs, '-filter_complex', sound, '-map', '0:v:0', '-map', '[aj]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', out], 5 * 60_000, 'the sound')
   }
   onPct(95)
-  return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length, sfx: sfxSaid }
+  return { file: out, seconds, remade, mixed: !!(music && music.file), smoothed: blends.length, sfx: sfxSaid, level: levelSaid }
 }
 
-module.exports = { CLIP_VIDEO_ARGS, clipFrames, clipProblem, joinClips, sfxFiles, SFX_DIR }
+module.exports = { CLIP_VIDEO_ARGS, clipFrames, clipProblem, joinClips, sfxFiles, SFX_DIR, clipLufs, levelClips }

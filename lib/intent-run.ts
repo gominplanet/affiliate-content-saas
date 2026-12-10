@@ -58,9 +58,14 @@ export interface IntentKept {
 
 /** The key a video's intent is kept under: its words, rules and product (not
  *  its look or level, which are applied after the call). Pure. */
-export function intentKey(o: { words: IntentWord[]; rules: IntentRules; product: string }): string {
-  return hashText(JSON.stringify([INTENT_VERSION, o.words.map((w) => [w.text, Math.round(w.start * 10), Math.round(w.end * 10)]), o.rules, o.product]))
+export function intentKey(o: { words: IntentWord[]; rules: IntentRules; product: string; broll?: IntentScreen }): string {
+  // What is on screen joins the key only when it was seen (lib/set-eyes), so plans kept without it stay kept.
+  const seen = o.broll?.length ? [o.broll.map((b) => [b.shows, Math.round(b.from * 10), Math.round(b.to * 10)])] : []
+  return hashText(JSON.stringify([INTENT_VERSION, o.words.map((w) => [w.text, Math.round(w.start * 10), Math.round(w.end * 10)]), o.rules, o.product, ...seen]))
 }
+
+/** What is on screen through the video, as MVP saw it one picture a second (lib/set-eyes). */
+export type IntentScreen = Array<{ clip: string; shows: string; from: number; to: number }>
 
 /** The level a video shows: the member's choice on its card, else the look's, else Story. Pure. */
 export function intensityOf(kept: IntentKept | null | undefined, chosen: unknown): Intensity {
@@ -89,7 +94,7 @@ export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: numb
 /** The director, once per video's words: its plan checked, then shown at the
  *  video's level with the member's edits. A plan already kept for the same
  *  words is shaped again without a call. Never throws. */
-export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; who: { userId: string; tier: string }; kept?: IntentKept | null; intensity?: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; learned?: string[] }): Promise<IntentKept> {
+export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; product: string; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; who: { userId: string; tier: string }; kept?: IntentKept | null; intensity?: Intensity; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; learned?: string[]; broll?: IntentScreen }): Promise<IntentKept> {
   const key = intentKey(o)
   const intensity = o.intensity ?? intensityOf(o.kept, null)
   const shape = (k: IntentKept) => ({ ...shapeKept(k, { ...o, intensity }), words: packWords(o.words) })
@@ -106,7 +111,7 @@ export async function runIntent(o: { words: IntentWord[]; cuts: number[]; rules:
       model: INTENT_MODEL, max_tokens: 4000, system: intentSystem(DRAWN_TODAY),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tools: [INTENT_TOOL as any], tool_choice: { type: 'tool', name: INTENT_TOOL.name },
-      messages: [{ role: 'user', content: intentInput({ words: o.words, cuts: o.cuts, rules: o.rules, product: o.product, recent: o.recent, learned: o.learned }) }],
+      messages: [{ role: 'user', content: intentInput({ words: o.words, cuts: o.cuts, rules: o.rules, product: o.product, recent: o.recent, learned: o.learned, broll: o.broll }) }],
     }, { signal: AbortSignal.timeout(75_000) })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'intent_edit', model: INTENT_MODEL })
     const tool = (msg.content as Array<{ type: string; input?: unknown }>).find((b) => b.type === 'tool_use')

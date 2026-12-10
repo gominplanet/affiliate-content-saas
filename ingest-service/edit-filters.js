@@ -271,9 +271,26 @@ function sfxGraph(first, cues, base) {
  *  longer than its picture (the encoder's padding), and joining the files as
  *  they are put a silence at every join and the voice later after each one.
  *  Stereo, 48 kHz, out [aj]. Pure. */
-function clipsAudioGraph(seconds, first = 1) {
-  const each = seconds.map((d, i) => `[${first + i}:a:0]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=end=${(Number(d) || 0).toFixed(4)}[ac${i}]`)
-  return `${each.join(';')};${seconds.map((_, i) => `[ac${i}]`).join('')}concat=n=${seconds.length}:v=0:a=1[aj]`
+function clipsAudioGraph(seconds, first = 1, gains = null) {
+  // THE VOICE LEVELLED (lib/set-eyes, Labs): each clip's own gain to LEVEL_LUFS, and a limiter so a raised clip never clips.
+  const gainOf = (i) => (Array.isArray(gains) && Number.isFinite(Number(gains[i])) && Math.abs(Number(gains[i])) >= 0.1 ? `,volume=${Number(gains[i]).toFixed(1)}dB` : '')
+  const levelled = Array.isArray(gains) && gains.some((_, i) => gainOf(i))
+  const each = seconds.map((d, i) => `[${first + i}:a:0]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS${gainOf(i)},apad,atrim=end=${(Number(d) || 0).toFixed(4)}[ac${i}]`)
+  return `${each.join(';')};${seconds.map((_, i) => `[ac${i}]`).join('')}concat=n=${seconds.length}:v=0:a=1${levelled ? `[acat];[acat]alimiter=limit=${LEVEL_CEILING}:level=false[aj]` : '[aj]'}`
+}
+
+// ── THE VOICE LEVELLED (Seb, 2026-12-10: a loud hook and a quiet body stay that way) ──
+/** Every clip's voice is brought to this loudness. */
+const LEVEL_LUFS = -16
+/** Never raised or lowered by more than this, in dB: a clip that would need more is a recording problem, not a level. */
+const LEVEL_MAX = 12
+/** The limiter's ceiling (about -1.5 dBFS), so a raised clip never clips. */
+const LEVEL_CEILING = 0.84
+/** A clip's gain to LEVEL_LUFS from its measured loudness; 0 when it could not be measured or is silence. Pure. */
+function levelGain(lufs) {
+  const v = Number(lufs)
+  if (lufs == null || !Number.isFinite(v) || v <= -50) return 0
+  return Math.round(Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, LEVEL_LUFS - v)) * 10) / 10
 }
 
 /** Where each clip's picture starts in the joined video, and how long it
@@ -1013,5 +1030,5 @@ const GRADES = {
 }
 
 module.exports = {
-  SFX_LIB_LUFS, SFX_VOICE_GUESS, SFX_MAX_CUES, sfxDb, sfxGraph,
+  SFX_LIB_LUFS, SFX_VOICE_GUESS, SFX_MAX_CUES, sfxDb, sfxGraph, LEVEL_LUFS, LEVEL_MAX, LEVEL_CEILING, levelGain,
   GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
