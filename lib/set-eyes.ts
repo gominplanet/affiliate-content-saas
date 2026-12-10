@@ -27,6 +27,7 @@ import { ROLES, ROLE_WORDS, readBox, type Box, type Role } from './shot-catalog'
 import type { Shot, Segment } from './review-edit'
 import { toOutput } from './review-edit'
 import { hashText } from './studio-rules'
+import type { CutoutKept } from './product-cutout'
 
 /** One picture a second, small: about 350 tokens each. */
 export const EYES_WIDTH = 384
@@ -174,6 +175,8 @@ export function eyesShots(files: Array<EyesFile | null>, starts: number[]): Shot
 export interface EyesKept {
   broll: { actions: EyesHit[]; looked: number } | null
   camera: { shows: OnCamera['shows']; away: Array<[number, number]>; actions: EyesHit[]; frames: number; face?: Box } | null
+  /** The product cut out of the set's B-roll (lib/product-cutout), or why there is none. */
+  cutout?: CutoutKept | null
   at: string
 }
 

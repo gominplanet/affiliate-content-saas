@@ -93,6 +93,8 @@ async function kitPage(plan) {
     const css = fontFaceCss()
     if (css) await page.addStyleTag({ content: css })
     await page.evaluate((p) => window.setPlan(p), plan)
+    // The product pop-outs' pictures, loaded before the first frame (one that will not load is left out, and counted).
+    const pictures = Array.isArray(plan && plan.products) && plan.products.length ? await page.evaluate(() => window.loadPictures()) : 0
     // Every font the kit uses, loaded before the first frame (never a fallback face without a word).
     const missing = await page.evaluate(async (fams) => {
       const out = []
@@ -107,7 +109,7 @@ async function kitPage(plan) {
     if (missing.length) throw new Error(`the look's fonts could not be loaded (${missing.join(', ')})`)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
-    return { page, cdp }
+    return { page, cdp, pictures }
   } catch (e) {
     try { await page.close() } catch { /* ignore */ }
     throw e
@@ -140,7 +142,7 @@ function holds(htmls) {
 async function renderKitTrack({ plan, seconds, dir, onPct = () => {}, budgetMs = KIT_BUDGET_MS }) {
   const started = Date.now()
   const total = Math.max(1, Math.round(Number(seconds) * FPS))
-  const { page, cdp } = await kitPage(plan)
+  const { page, cdp, pictures } = await kitPage(plan)
   try {
     // What each frame shows, read first (no pictures yet), then each distinct one drawn once.
     const htmls = await page.evaluate(({ n, fps }) => { const out = []; for (let i = 0; i < n; i++) out.push(window.htmlAt(i / fps)); return out }, { n: total, fps: FPS })
@@ -151,7 +153,7 @@ async function renderKitTrack({ plan, seconds, dir, onPct = () => {}, budgetMs =
     for (const r of runs) {
       if (Date.now() - started > budgetMs) throw new Error(`the look took longer than ${Math.round(budgetMs / 60_000)} minutes to draw`)
       if (!files.has(r.html)) {
-        await page.evaluate((h) => { document.getElementById('stage').innerHTML = h }, r.html)
+        await page.evaluate((h) => window.showHtml(h), r.html)
         const f = path.join(work, `p${files.size}.png`)
         fs.writeFileSync(f, await shot(cdp))
         files.set(r.html, f)
@@ -169,7 +171,7 @@ async function renderKitTrack({ plan, seconds, dir, onPct = () => {}, budgetMs =
     await runFf(['-f', 'concat', '-safe', '0', '-i', listFile, '-vf', `fps=${FPS},format=argb`, '-frames:v', String(total), '-c:v', 'qtrle', out], 5 * 60_000)
     for (const f of files.values()) { try { fs.unlinkSync(f) } catch { /* ignore */ } }
     onPct(100)
-    return { file: out, frames: total, drawn, ms: Date.now() - started }
+    return { file: out, frames: total, drawn, ms: Date.now() - started, products: pictures }
   } finally {
     try { await page.close() } catch { /* ignore */ }
     releaseSoon()
@@ -248,6 +250,14 @@ function cleanKitPlan(raw, seconds) {
   if (d && str(d.text, 160)) out.disclaimer = { text: str(d.text, 160), from: num(d.from, 0, end, 0) }
   const masks = (Array.isArray(p.masks) ? p.masks : []).slice(0, 4).map((m) => (m && str(m.label, 24) ? { label: str(m.label, 24), x: num(m.x, 0, 1, 0), y: num(m.y, 0, 1, 0), w: num(m.w, 0.02, 1, 0.2), h: num(m.h, 0.01, 1, 0.05), from: num(m.from, 0, end, 0), to: num(m.to, 0, end, end), ...(m.rotate != null ? { rotate: num(m.rotate, -15, 15, -3) } : {}) } : null)).filter(Boolean)
   if (masks.length) out.masks = masks
+  // PRODUCT POP-OUTS (lib/product-cutout): the product cut out of the creator's own B-roll, at up to three
+  // moments. Its address only (https); the video server fetches it before drawing (server.js localProducts).
+  const products = (Array.isArray(p.products) ? p.products : []).slice(0, 12).map((q) => {
+    if (!q || typeof q !== 'object' || !/^https:\/\/[^\s"'<>\\]+$/i.test(String(q.url || '')) || String(q.url).length > 800) return null
+    const from = num(q.from, 0, end, 0), to = num(q.to, 0, end, 0)
+    return to - from >= 0.5 ? { url: String(q.url), x: num(q.x, 0.1, 0.9, 0.5), y: num(q.y, 0.1, 0.85, 0.4), w: num(q.w, 0.08, 0.6, 0.3), from, to, rotate: num(q.rotate, -15, 15, 0) } : null
+  }).filter(Boolean).slice(0, 3)
+  if (products.length) out.products = products
   // A progress bar with its marks named up front (editing with intent: a list, a test).
   const pg = p.progress && typeof p.progress === 'object' ? p.progress : null
   const marks = pg && Array.isArray(pg.marks) ? pg.marks.slice(0, 8).map((m) => (m && str(m.text, 24) ? { text: str(m.text, 24), at: num(m.at, 0, end, 0) } : null)).filter(Boolean) : []

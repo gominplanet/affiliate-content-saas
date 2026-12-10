@@ -840,6 +840,21 @@
   const FLASH_HZ = 2
   const STACKED = ['chevrons', 'ring', 'arrow']
 
+  // ── PRODUCT POP-OUTS (lib/product-cutout; Seb, 2026-12-10: "go with Product cutouts") ──────────────
+  // The product cut out of the creator's own B-roll, popped on with a white die-cut edge and a soft
+  // shadow, held still (so it is drawn once), and popped off. Its picture is a file the video server
+  // fetched (src), or its address in a preview (url).
+  const PRODUCT_EDGE = [[5, 0], [-5, 0], [0, 5], [0, -5], [4, 4], [-4, 4], [4, -4], [-4, -4]].map(([x, y]) => `drop-shadow(${x}px ${y}px 0 #fff)`).join(' ') + ' drop-shadow(0 16px 22px rgba(0,0,0,.42))'
+  function PRODUCT(o, f, dur) {
+    const src = o.src || o.url
+    if (!src) return ''
+    const pin = spring(f, 9, 170, 0.8)
+    const off = interp(f, [dur - 6, dur], [1, 0], E.inOut(E.quad))
+    const tilt = (o.rotate ?? 0) + (1 - pin) * (o.rotate < 0 ? -10 : 10)
+    const img = `<img src="${esc(src)}" alt="" style="display:block;width:${W * (o.w ?? 0.3)}px;height:auto;filter:${PRODUCT_EDGE}">`
+    return at(o.x ?? 0.5, o.y ?? 0.4, tilt, Math.max(0, (0.3 + 0.7 * pin) * off), img, `opacity:${Math.min(1, 3 * pin) * off}`)
+  }
+
   /** Two places at most, so a settled piece gives the same HTML each frame. */
   const round = (html) => html.replace(/-?\d+\.\d{3,}/g, (m) => String(Math.round(Number(m) * 100) / 100))
 
@@ -854,7 +869,8 @@
    *      masks?: [{ label, x, y, w, h, from, to, rotate?, color?, ink? }],
    *      progress?: { from, to, marks: [{ text, at }], color? },
    *      checklist?: { from, to, title?, items: [{ text, at }], x?, y?, color? },
- *      season?: an event pack's layer, drawn under the titles (SEASON above) }
+ *      season?: an event pack's layer, drawn under the titles (SEASON above),
+   *      products?: [{ src | url, x, y, w, from, to, rotate? }]   (product pop-outs, over the pack, under the titles) }
    *  Empty ('') when nothing is on screen. Pure. */
   function frame(plan, t, cache) {
     const p = plan || {}
@@ -864,6 +880,8 @@
     if (p.disclaimer && p.disclaimer.text && t >= (p.disclaimer.from || 0)) html += FINE({ text: p.disclaimer.text, y: p.disclaimer.y ?? (stacked && t >= cta.from ? 0.826 : 0.822) }, (t - (p.disclaimer.from || 0)) * FPS)
     // An event pack's layer (snow, lights, an edge, sparkle, fireworks), under every title.
     if (p.season && typeof p.season === 'object') html += SEASON(p.season, t)
+    // The product popping out, over the pack and under every title.
+    for (const q of p.products || []) if (q && (q.src || q.url) && t >= q.from && t < q.to) html += PRODUCT(q, (t - q.from) * FPS, (q.to - q.from) * FPS)
     for (const ti of p.titles || []) {
       if (!ti || !TITLE[ti.style] || !ti.text || t < ti.from || t >= ti.to) continue
       html += TITLE[ti.style](ti, (t - ti.from) * FPS, (ti.to - ti.from) * FPS)
@@ -892,7 +910,7 @@
     return round(html)
   }
 
-  const KIT = { W, H, FPS, LOOP_S, FALL_SHAPES, GARLAND_KINDS, EDGE_KINDS, SEASON, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, REACT_KINDS, FLASH_HZ, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION }
+  const KIT = { W, H, FPS, LOOP_S, FALL_SHAPES, GARLAND_KINDS, EDGE_KINDS, SEASON, TITLE_STYLES, CAPTION_STYLES, CUE_VARIANTS, REACT_KINDS, FLASH_HZ, GRADES, spring, interp, captionGroups, cueRefused, inkOn, frame, TITLE, CUE, FINE, PROGRESS, CHECKLIST, LABEL, CAPTION, PRODUCT }
   root.MVPKit = KIT
   if (typeof module === 'object' && module && module.exports) module.exports = KIT
 })(typeof window !== 'undefined' ? window : globalThis)

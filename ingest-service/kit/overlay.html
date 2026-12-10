@@ -20,9 +20,22 @@ const stage = document.getElementById('stage')
 const cache = {}
 let plan = null
 window.setPlan = (p) => { plan = p; cache.key = null }
+/** Every picture on the stage ready to be drawn (a product pop-out's cut-out). */
+const ready = () => Promise.all([...stage.querySelectorAll('img')].map((i) => (i.complete && i.naturalWidth ? null : i.decode().catch(() => null))))
 /** Draws the frame at t; returns its HTML, so the server knows an empty or unchanged frame without a picture. */
-window.drawAt = (t) => { const html = MVPKit.frame(plan, t, cache); stage.innerHTML = html; return html }
+window.drawAt = async (t) => { const html = MVPKit.frame(plan, t, cache); stage.innerHTML = html; await ready(); return html }
+/** Puts a frame's HTML on the stage, its pictures ready. */
+window.showHtml = async (h) => { stage.innerHTML = h; await ready() }
 window.htmlAt = (t) => MVPKit.frame(plan, t, cache)
+/** The product pop-outs' pictures loaded before the first frame; one that will not load is taken out of the plan. Returns how many loaded. */
+const held = []
+window.loadPictures = async () => {
+  const ps = (plan && Array.isArray(plan.products)) ? plan.products : []
+  // Only a file the video server fetched first: nothing is fetched while a video is made.
+  const ok = await Promise.all(ps.map(async (p) => { if (!/^file:\/\//.test(String(p.src || ''))) return false; const i = new Image(); i.src = p.src; held.push(i); try { await i.decode(); return i.naturalWidth > 0 } catch { return false } }))
+  if (ps.length) { plan.products = ps.filter((_, k) => ok[k]); cache.key = null }
+  return ok.filter(Boolean).length
+}
 </script>
 </body>
 </html>

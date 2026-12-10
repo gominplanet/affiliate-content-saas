@@ -332,6 +332,8 @@ export async function GET(request: Request) {
     eventPacks: packsOpen(lookKitOpen(g.tier, g.trybePlan), g.tier),
     /** Sound effects (lib/sfx): Labs, admin first, and only inside a look (lib/labs-preview sound_effects). */
     soundEffects: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('sound_effects', g.tier),
+    /** Product pop-outs (lib/product-cutout): the product cut out of the set's B-roll by MVP's eyes, inside a look. Labs, admin first. */
+    productCutouts: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('set_eyes', g.tier),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })

@@ -1362,6 +1362,30 @@ function refreshKitHealth() {
 setTimeout(refreshKitHealth, 5_000)
 /** What MVP sent as the look, kept to what the kit draws (kit-render cleanKitPlan). */
 const kitOf = (raw, seconds) => (raw && typeof raw === 'object' ? cleanKitPlan(raw, seconds) : null)
+
+/** THE PRODUCT POP-OUTS' PICTURES (lib/product-cutout), fetched into the
+ *  video's folder before the kit is drawn, so the kit's page fetches
+ *  nothing. One that will not come is taken out and said. Null when the
+ *  plan has none. */
+async function localProducts(plan, dir) {
+  if (!plan || !Array.isArray(plan.products) || !plan.products.length) return null
+  const got = new Map(), kept = [], missed = []
+  for (const p of plan.products) {
+    try {
+      if (!got.has(p.url)) {
+        const f = path.join(dir, `product-${got.size}.png`)
+        await assertPublicHttpUrl(p.url)
+        const size = await downloadToFile(p.url, f)
+        if (!(size > 200) || size > 8 * 1024 * 1024) throw new Error('the cut-out was empty or too big')
+        got.set(p.url, f)
+      }
+      kept.push({ ...p, src: 'file://' + got.get(p.url) })
+    } catch (e) { missed.push(`its picture could not be fetched (${String((e && e.message) || e).slice(0, 100)})`) }
+  }
+  if (kept.length) plan.products = kept
+  else delete plan.products
+  return { asked: kept.length + missed.length, missed }
+}
 // Encoder threads per format. A small box stays at 2; a bigger one goes faster.
 const EDIT_THREADS = String(Math.max(1, Math.min(8, Number(process.env.EDIT_THREADS) || 2)))
 const EDIT_MAX_SOURCE_SEC = 60 * 60
@@ -1437,7 +1461,9 @@ function runFfmpeg(args, timeoutMs, label) {
 app.post('/probe', async (req, res) => {
   if (SECRET && req.get('x-ingest-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' })
   const n = Math.max(0, Math.min(40, Math.floor(Number(req.body?.frames) || 0)))
-  const width = Math.max(160, Math.min(480, Math.floor(Number(req.body?.width) || 320)))
+  // Full size (up to 1080 wide) only for three chosen moments at most: a product cut out of a frame (lib/product-cutout).
+  const few = Array.isArray(req.body?.at) && req.body.at.length > 0 && req.body.at.length <= 3
+  const width = Math.max(160, Math.min(few ? 1080 : 480, Math.floor(Number(req.body?.width) || 320)))
   const parts = takeParts(req.body?.parts, String(req.body?.url || '').trim(), req.body?.auth)
   if (!parts) return res.status(400).json({ error: 'bad url' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-'))
@@ -1470,7 +1496,7 @@ app.post('/probe', async (req, res) => {
         const where = partAt(lengths, at)
         const p = parts[where.i]
         try {
-          await runFfmpeg(['-ss', String(where.at), ...authArgs(p.auth), '-i', p.url, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '5', '-y', out], 60_000, 'frame')
+          await runFfmpeg(['-ss', String(where.at), ...authArgs(p.auth), '-i', p.url, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', width > 480 ? '2' : '5', '-y', out], 60_000, 'frame')
           if (fs.existsSync(out)) frames.push({ at, jpg: fs.readFileSync(out).toString('base64') })
         } catch { /* a frame that would not come is left out */ }
       }))
@@ -2006,9 +2032,12 @@ async function assembleOne(it, clips, files, musics, dir, userId, report) {
       let kitFile = null, kitSaid = null
       if (plan) {
         try {
+          const prod = await localProducts(plan, work)
           const tr = await renderKitTrack({ plan, seconds, dir: work, onPct: (p) => report('look', p) })
           kitFile = tr.file
-          kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!plan.captions, titles: (plan.titles || []).length, cue: !!plan.cta, finePrint: !!plan.disclaimer, season: seasonSaid(plan) }
+          // The pop-outs as drawn: asked, drawn (their pictures loaded), and why any was not.
+          const products = prod ? { asked: prod.asked, drawn: tr.products || 0, missed: [...prod.missed, ...(prod.asked - prod.missed.length > (tr.products || 0) ? ['its picture would not open'] : [])] } : null
+          kitSaid = { drawn: true, frames: tr.frames, pictures: tr.drawn, seconds: Math.round(tr.ms / 100) / 10, captions: !!plan.captions, titles: (plan.titles || []).length, cue: !!plan.cta, finePrint: !!plan.disclaimer, season: seasonSaid(plan), ...(products ? { products } : {}) }
         } catch (e) {
           console.error('[assemble-edit] look kit left out', e && e.message)
           kitSaid = { missed: String((e && e.message) || e).slice(0, 200) }

@@ -55,7 +55,11 @@ import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map
 import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, packsOpen as packsOpenFor, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
 import { mapClipFaces } from '@/lib/face-map-ai'
 import { EYES_SYSTEM, CAMERA_SYSTEM, EYES_WIDTH, eyesTimes, eyesKey, eyesAsk, readEyesReply, readCameraReply, eyesShots, eyesActions, eyesLeftOut, cameraText, clearOfShows, clipSounds, clipScreen, videoEyes, levelWords, eyesWords, type EyesFile, type EyesHit, type EyesKept, type OnCamera } from '@/lib/set-eyes'
-import { lookWithEyes, keptLook, keepLook } from '@/lib/set-eyes-ai'
+import { lookWithEyes, keptLook, keepLook, onceForSet, keptCutout, keepCutout } from '@/lib/set-eyes-ai'
+import { CUTOUT_VERSION, CUTOUT_GRAB, CUTOUT_SYSTEM, cutoutKey, cutoutPicks, grabTimes, cropBox, alphaBounds, cutRefused, readCutoutCheck, cutoutCardWords, cutoutPlan, cutoutWords, isCutout, shownSpans, steadyFace, screenSpans, laidSpans, type CutoutKept, type CutoutMissed } from '@/lib/product-cutout'
+import { rehostToFal, removeBackground } from '@/lib/thumbnail-generators'
+import { hashText } from '@/lib/studio-rules'
+import sharp from 'sharp'
 import { learnedRules as intentRules, editLogKey, type EditLogEntry } from '@/lib/intent-review'
 import type { IntentRules, Structure } from '@/lib/intent-director'
 
@@ -379,6 +383,8 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     const eyesOn = row.studio_role === 'clip' && canUsePreview('set_eyes', who.tier)
     const cameraLook: Promise<OnCamera | null> = eyesOn ? eyesOnCamera(row, src.review, probe.data.duration, lines, who).catch(() => null) : Promise.resolve(null)
     const eyes = eyesOn && src.broll ? await eyesOnBroll(db, row, src.broll, who).catch(() => null) : null
+    // THE PRODUCT CUT OUT of what MVP saw (lib/product-cutout), once for the set, beside the rest of the read.
+    const cutLook = eyes ? cutoutForSet(db, row, eyes, who).catch(() => null) : Promise.resolve(null)
     const seen = eyes ? { shots: eyes.shots, info: eyes.info, unseen: eyes.unseen } : src.broll ? await lookAtBroll(db, row.id, src.broll, who) : { shots: [] as Shot[], info: undefined, unseen: [] as number[] }
     // Its own stretch of the set's B-roll, so no video shows a shot twice.
     const shots: Shot[] = shotsInRanges(seen.shots, row.info?.brollRanges, seen.info?.starts ?? [0])
@@ -418,7 +424,8 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     // B-roll never covers the creator showing the product to the camera.
     let cleared = 0
     if (camera?.shows.length) { const c = clearOfShows(plan.placements, lines, camera.shows); plan.placements = c.placements; cleared = c.cleared }
-    const eyesNote = eyesOn ? eyesWords({ camera, eyes, hadBroll: !!src.broll, cleared }) : ''
+    const cut = await cutLook
+    const eyesNote = eyesOn ? eyesWords({ camera, eyes, hadBroll: !!src.broll, cleared }) + cutoutCardWords(cut?.kept, !!cut?.made) : ''
     const settings = cleanSettings(row.settings)
     if (!settings.title.text && plan.title) settings.title.text = plan.title
     const brollNote = (files.length > 1 ? ` ${files.length} files joined into one video.` : '')
@@ -432,7 +439,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     await set(db, row.id, {
       status: 'ready_to_make', attempts: 0,
       note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}${shots.length ? `, ${plan.placements.length} B-roll ${plan.placements.length === 1 ? 'moment' : 'moments'}` : ''}. Waiting for its turn on the video server.${brollNote}`,
-      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera) } : {}), counted: true }, words, shots, plan, settings,
+      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera, cut) } : {}), counted: true }, words, shots, plan, settings,
     })
     // ONE OF THE MONTH'S EDITED VIDEOS, counted once: the first time it is
     // read. Try again and Make it again never count it twice; removing it
@@ -448,7 +455,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
  *  a second, looked at once for the whole set and kept, so every hook, body
  *  and CTA that uses it reads the same look. Null when no file could be
  *  looked at (the old look is used, and said). */
-async function eyesOnBroll(db: Db, row: EditRow, broll: Readable, who: { userId: string; tier: string }): Promise<{ shots: Shot[]; info: { duration: number; starts: number[] }; unseen: number[]; actions: EyesHit[]; looked: number; fresh: number; files: number; leftOut: string } | null> {
+async function eyesOnBroll(db: Db, row: EditRow, broll: Readable, who: { userId: string; tier: string }): Promise<{ shots: Shot[]; info: { duration: number; starts: number[] }; unseen: number[]; actions: EyesHit[]; looked: number; fresh: number; files: number; leftOut: string; looks: Array<EyesFile | null>; keys: Array<string | null>; parts: Readable[] } | null> {
   const files = takeFiles(row.broll_src)
   const parts = joined(broll) ? broll.parts : [broll]
   if (!files.length || files.length !== parts.length) return null
@@ -469,13 +476,19 @@ async function eyesOnBroll(db: Db, row: EditRow, broll: Readable, who: { userId:
     await Promise.all(parts.slice(i, i + 2).map(async (p, j) => {
       const k = i + j
       if (looks[k] || !(lengths[k] > 0)) return
-      const fp = await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { ...p, at: eyesTimes(lengths[k]), width: EYES_WIDTH }, 240_000)
-      if (!fp.ok || !Array.isArray(fp.data.frames) || !fp.data.frames.length) return
-      const raw = await lookWithEyes({ system: EYES_SYSTEM, ask: eyesAsk({ seconds: lengths[k], stills: fp.data.frames.map((f) => f.at), product: row.product }), stills: fp.data.frames, who, feature: 'studio_eyes_broll' })
-      if (!raw) return
-      looks[k] = readEyesReply(raw, { seconds: lengths[k], frames: fp.data.frames.length, at })
-      fresh++
-      if (keys[k]) await keepLook(db, keys[k]!, looks[k]!)
+      const look = async (): Promise<EyesFile | null> => {
+        const fp = await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { ...p, at: eyesTimes(lengths[k]), width: EYES_WIDTH }, 240_000)
+        if (!fp.ok || !Array.isArray(fp.data.frames) || !fp.data.frames.length) return null
+        const raw = await lookWithEyes({ system: EYES_SYSTEM, ask: eyesAsk({ seconds: lengths[k], stills: fp.data.frames.map((f) => f.at), product: row.product }), stills: fp.data.frames, who, feature: 'studio_eyes_broll' })
+        if (!raw) return null
+        const l = readEyesReply(raw, { seconds: lengths[k], frames: fp.data.frames.length, at })
+        if (keys[k]) await keepLook(db, keys[k]!, l)
+        return l
+      }
+      // The set's other clips, read beside this one, wait for this look rather than paying for it again.
+      const got = keys[k] ? await onceForSet(db, keys[k]!, () => keptLook(db, keys[k]!), look) : { value: await look(), made: true }
+      looks[k] = got.value
+      if (got.value && got.made) fresh++
     }))
   }
   if (!looks.some(Boolean)) return null
@@ -483,8 +496,96 @@ async function eyesOnBroll(db: Db, row: EditRow, broll: Readable, who: { userId:
   return {
     shots: eyesShots(looks, starts), info: { duration: Math.round(lengths.reduce((t, d) => t + d, 0) * 100) / 100, starts },
     unseen: looks.map((l, k) => (l ? -1 : k)).filter((k) => k >= 0), actions: eyesActions(looks, starts),
-    looked: looks.reduce((t, l) => t + (l?.frames ?? 0), 0), fresh, files: files.length, leftOut: eyesLeftOut(looks),
+    looked: looks.reduce((t, l) => t + (l?.frames ?? 0), 0), fresh, files: files.length, leftOut: eyesLeftOut(looks), looks, keys, parts,
   }
+}
+
+/** THE PRODUCT, CUT OUT (lib/product-cutout, Labs): from the best moment of
+ *  the set's B-roll MVP saw, once for the set and kept (the set's other
+ *  clips wait for it). Why there is none is kept too, so they do not try
+ *  again. Null when it could not be read or made. */
+async function cutoutForSet(db: Db, row: EditRow, eyes: { looks: Array<EyesFile | null>; keys: Array<string | null>; parts: Readable[] }, who: { userId: string; tier: string }): Promise<{ kept: CutoutKept; made: boolean } | null> {
+  // Never holds up the clip: past its time the clip is read without it (the set's next read picks up what was kept).
+  let stop: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((res) => { stop = setTimeout(() => res(null), CUTOUT_BUDGET_MS) })
+  try { return await Promise.race([cutoutOnce(db, row, eyes, who), late]) } finally { clearTimeout(stop) }
+}
+const CUTOUT_BUDGET_MS = 110_000
+async function cutoutOnce(db: Db, row: EditRow, eyes: { looks: Array<EyesFile | null>; keys: Array<string | null>; parts: Readable[] }, who: { userId: string; tier: string }): Promise<{ kept: CutoutKept; made: boolean } | null> {
+  const key = cutoutKey(row.user_id, eyes.keys)
+  const make = async (): Promise<CutoutKept> => {
+    const c = await cutProduct(db, row, eyes, who)
+    if (key) await keepCutout(db, key, c)
+    return c
+  }
+  if (!key) return { kept: await make(), made: true }
+  const got = await onceForSet(db, key, () => keptCutout(db, key), make, { waitMs: 60_000 })
+  return got.value ? { kept: got.value, made: got.made } : null
+}
+
+/** One cut: a sharp full-size frame of the best moment, cropped to the
+ *  product, its background removed, its shape checked, then looked at by
+ *  MVP on grey. Used only on a plain yes; else the next best moment, then
+ *  why there is none. */
+async function cutProduct(db: Db, row: EditRow, eyes: { looks: Array<EyesFile | null>; keys: Array<string | null>; parts: Readable[] }, who: { userId: string; tier: string }): Promise<CutoutKept> {
+  const at = now()
+  const miss = (why: string): CutoutMissed => ({ v: CUTOUT_VERSION, missed: why, at })
+  const picks = cutoutPicks(eyes.looks)
+  if (!picks.length) return miss('no moment of your B-roll showed the product clearly and whole')
+  let last = ''
+  for (const pick of picks.slice(0, 2)) {
+    const look = eyes.looks[pick.k]
+    if (!look || !eyes.parts[pick.k]) continue
+    const fp = await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { ...eyes.parts[pick.k], at: grabTimes(pick.at, look.seconds), width: CUTOUT_GRAB }, 120_000)
+    if (!fp.ok || !Array.isArray(fp.data.frames) || !fp.data.frames.length) { last = 'MVP’s video server could not take a picture of it'; continue }
+    // The sharpest of the pictures, cropped to the product.
+    let best: { crop: Buffer; sharpness: number } | null = null
+    for (const f of fp.data.frames) {
+      try {
+        const buf = Buffer.from(f.jpg, 'base64')
+        const meta = await sharp(buf).metadata()
+        if (!meta.width || !meta.height) continue
+        if (meta.width < 640) { last = 'the video server sent pictures too small to cut from (it is being updated)'; continue }
+        const crop = await sharp(buf).extract(cropBox(pick.box, meta.width, meta.height)).jpeg({ quality: 92 }).toBuffer()
+        const st = await sharp(crop).greyscale().convolve({ width: 3, height: 3, kernel: [0, 1, 0, 1, -4, 1, 0, 1, 0] }).stats()
+        const sharpness = st.channels[0]?.stdev ?? 0
+        if (!best || sharpness > best.sharpness) best = { crop, sharpness }
+      } catch { /* the next picture */ }
+    }
+    if (!best) continue
+    const hosted = await rehostToFal(`data:image/jpeg;base64,${best.crop.toString('base64')}`)
+    const cutUrl = hosted ? await removeBackground(hosted) : null
+    recordUsage({ userId: row.user_id, tier: who.tier, feature: 'studio_eyes_cutout', model: 'fal-rembg', images: 1 })
+    if (!cutUrl) { last = 'the background could not be removed this time'; continue }
+    let png: Buffer
+    try {
+      const r = await fetch(cutUrl, { signal: AbortSignal.timeout(30_000) })
+      if (!r.ok) { last = 'the cut-out could not be fetched'; continue }
+      png = Buffer.from(await r.arrayBuffer())
+    } catch { last = 'the cut-out could not be fetched'; continue }
+    let trimmed: { data: Buffer; info: { width: number; height: number } }
+    try {
+      const { data: alpha, info } = await sharp(png).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true })
+      const b = alphaBounds(alpha, info.width, info.height)
+      const no = cutRefused(b)
+      if (no || !b) { last = no ?? 'nothing was left after the background was removed'; continue }
+      const left = Math.max(0, b.x - 6), top = Math.max(0, b.y - 6)
+      trimmed = await sharp(png).extract({ left, top, width: Math.min(info.width - left, b.w + 12), height: Math.min(info.height - top, b.h + 12) })
+        .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer({ resolveWithObject: true })
+    } catch { last = 'the cut-out could not be read'; continue }
+    // LOOKED AT BY MVP, on grey: the product alone and whole, or not used.
+    const grey = await sharp({ create: { width: trimmed.info.width + 40, height: trimmed.info.height + 40, channels: 3, background: '#808080' } })
+      .composite([{ input: trimmed.data, left: 20, top: 20 }]).jpeg({ quality: 88 }).toBuffer()
+    const small = await sharp(grey).resize({ width: 512, height: 512, fit: 'inside' }).jpeg({ quality: 85 }).toBuffer()
+    const check = readCutoutCheck(await lookWithEyes({ system: CUTOUT_SYSTEM, ask: `THE PRODUCT: ${row.product || 'not named'}\nThe cut-out follows.`, stills: [{ at: 0, jpg: small.toString('base64') }], who, feature: 'studio_eyes_cutout_check' }))
+    if (!check.ok) { last = `the cut did not pass MVP’s look (${check.why})`; continue }
+    const path = `${row.user_id}/cutout-${hashText(`${eyes.keys[pick.k] || row.id}:${pick.at}`)}.png`
+    const { error } = await db.storage.from(EDIT_BUCKET).upload(path, trimmed.data, { contentType: 'image/png', upsert: true })
+    if (error) { last = 'the cut-out could not be saved'; continue }
+    const url = db.storage.from(EDIT_BUCKET).getPublicUrl(path).data.publicUrl as string
+    return { v: CUTOUT_VERSION, url, w: trimmed.info.width, h: trimmed.info.height, from: eyes.looks.length > 1 ? `B-roll file ${pick.k + 1} at ${pick.at}s` : `your B-roll at ${pick.at}s`, what: check.what, at }
+  }
+  return miss(last || 'no moment of your B-roll gave a clean cut')
 }
 
 /** MVP'S EYES ON A TALKING CLIP (lib/set-eyes, Labs): the whole clip one
@@ -497,8 +598,8 @@ async function eyesOnCamera(row: EditRow, review: Readable, seconds: number, lin
 }
 
 /** What a clip keeps of what MVP saw: the product sounds and the moments it was shown, for the video it goes into. */
-function eyesKept(eyes: { actions: EyesHit[]; looked: number } | null, camera: OnCamera | null) {
-  return { broll: eyes ? { actions: eyes.actions, looked: eyes.looked } : null, camera: camera ? { shows: camera.shows, away: camera.away, actions: camera.actions, frames: camera.frames, ...(camera.face ? { face: camera.face } : {}) } : null, at: new Date().toISOString() }
+function eyesKept(eyes: { actions: EyesHit[]; looked: number } | null, camera: OnCamera | null, cut?: { kept: CutoutKept } | null): EyesKept {
+  return { broll: eyes ? { actions: eyes.actions, looked: eyes.looked } : null, camera: camera ? { shows: camera.shows, away: camera.away, actions: camera.actions, frames: camera.frames, ...(camera.face ? { face: camera.face } : {}) } : null, ...(cut ? { cutout: cut.kept } : {}), at: new Date().toISOString() }
 }
 
 
@@ -571,6 +672,8 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   // MVP'S EYES (lib/set-eyes, Labs): the set's B-roll one picture a second, each file looked at once for the set.
   const eyesOn = clip && canUsePreview('set_eyes', who.tier)
   const eyes = eyesOn ? await eyesOnBroll(db, row, src.broll, who).catch(() => null) : null
+  // THE PRODUCT CUT OUT of what MVP saw (lib/product-cutout), once for the set, beside the rest of the read.
+  const cutLook = eyes ? cutoutForSet(db, row, eyes, who).catch(() => null) : Promise.resolve(null)
   const seen = eyes ? { shots: eyes.shots, info: eyes.info, unseen: eyes.unseen } : await lookAtBroll(db, row.id, src.broll, who)
   // Its own stretch of the set's B-roll, so no video shows a shot twice.
   const pool = shotsInRanges(seen.shots, row.info?.brollRanges, seen.info?.starts ?? [0])
@@ -582,13 +685,14 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   if (!settings.title.text && plan.title) settings.title.text = plan.title
   const clips = takeFiles(row.broll_src).length
   const matched = plan.placements.length
+  const cut = await cutLook
   await set(db, row.id, {
     status: 'ready_to_make', attempts: 0,
     note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}. Waiting for its turn on the video server. Voiceover${files.length > 1 ? ` from ${files.length} voice files joined in order` : ''}, over ${clips} B-roll ${clips === 1 ? 'clip' : 'clips'} that make the whole picture.`
       + (matched ? ` MVP matched a shot to ${matched} of its ${lines.length} lines by what they say.` : pool.length ? ' MVP could not match shots to the lines this time, so the clips take turns.' : ' MVP could not look at the B-roll this time, so the clips take turns.')
       + (row.info?.brollRanges ? ' Its B-roll is its own stretch of the set’s footage, so no shot repeats in its videos.' : '')
-      + (known ? HEARD_NOTE : '') + (quick ? QUICK_NOTE : '') + (eyesOn ? eyesWords({ camera: null, eyes, hadBroll: true, cleared: 0, voice: true }) : ''),
-    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, null) } : {}), counted: true },
+      + (known ? HEARD_NOTE : '') + (quick ? QUICK_NOTE : '') + (eyesOn ? eyesWords({ camera: null, eyes, hadBroll: true, cleared: 0, voice: true }) + cutoutCardWords(cut?.kept, !!cut?.made) : ''),
+    info: { voiceover: true, review: { duration, width: 1080, height: 1920, hasAudio: true, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(seen.info ? { broll: { ...seen.info, ...(seen.unseen.length ? { unseen: seen.unseen } : {}) } } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, null, cut) } : {}), counted: true },
     words, shots: pool, plan, settings,
   })
   if (!row.info?.counted) recordUsage({ userId: row.user_id, tier: who.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
@@ -810,6 +914,8 @@ export interface Placed {
   sfx?: { level: SfxLevel; cues: Array<{ name: string; at: number }>; said?: unknown } | null
   /** THE VOICE LEVELLED (lib/set-eyes, Labs): the clips by their labels, and what the video server said it did. */
   level?: { labels: string[]; said?: unknown } | null
+  /** PRODUCT POP-OUTS (lib/product-cutout, Labs): when each was asked for, each moment left out with why, or why there were none. */
+  cutout?: { spots: Array<{ from: number; to: number }>; missed: string[]; none?: string } | null
 }
 /** What the video server said about the look kit on one video (ingest-service kit-render). */
 export interface KitBack { drawn?: boolean; missed?: string; titles?: number; captions?: boolean; cue?: boolean; finePrint?: boolean; season?: string[] }
@@ -1246,9 +1352,14 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const laid = e && !vo ? spec.inserts : undefined
       const sounds = e ? clipSounds({ seconds, broll: e.broll?.actions ?? [], laid, windows, starts, camera: vo ? [] : e.camera?.actions ?? [], segments: spec.segments }) : []
       const screen = e ? clipScreen({ seconds, shots: p.shots || [], laid, windows, starts, camera: vo ? null : e.camera ?? null, segments: spec.segments }) : []
-      return { words: outputWords(p.words || [], spec.segments), seconds, sounds, screen, eyes: !!e }
+      // Where the face is (its face map, else where MVP saw it), and when the creator holds the product up, for the pop-outs.
+      const faces = p.info?.faces?.samples?.length ? p.info.faces.samples : !vo && e?.camera?.face ? steadyFace(e.camera.face, seconds) : []
+      const shown = !vo && e?.camera?.shows?.length ? shownSpans(e.camera.shows, spec.segments) : []
+      return { words: outputWords(p.words || [], spec.segments), seconds, sounds, screen, eyes: !!e, faces, shown }
     })
-    return { each, all: joinWords(each), seen: videoEyes(each), eyes: each.some((x) => x.eyes) }
+    const seen = videoEyes(each)
+    const spans = screenSpans(seen.screen, laidSpans(each.map((x) => ({ seconds: x.seconds, spans: x.shown }))))
+    return { each, all: joinWords(each), seen, eyes: each.some((x) => x.eyes), cut: { ...spans, faces: videoFaces(each.map((x) => ({ seconds: x.seconds, faces: x.faces }))) } }
   }
   // WHAT EACH VIDEO SHOWS, BY WHAT IS SAID (lib/intent-run): one call per
   // video, 8 at a time, none started after two and a half minutes (a video
@@ -1336,7 +1447,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     if (st.state !== 'ready') { await set(db, c.id, { status: st.state === 'failed' ? 'failed' : 'waiting', note: st.note, info: { ...(c.info || {}), clipFailed: st.state === 'failed' } }); continue }
     const token = job(c.id)
     if (!token) { await set(db, c.id, { status: 'failed', note: 'MVP\u2019s video server is not set up for background work.' }); continue }
-    const { each, all, seen } = timeline(mine as PartRow[])
+    const { each, all, seen, cut: cutSpans } = timeline(mine as PartRow[])
     // THE WHOLE VIDEO AGAINST THE BRAND'S RULES.
     if (rules) await db.from('review_edits').update({ trybe_check: checkCut({ words: all.words, seconds: all.seconds, campaign: rules }) }).eq('id', c.id)
     // ITS LOOK: the clips were made bare for it, so its captions, hero title
@@ -1362,11 +1473,28 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const faces = videoFaces((mine as PartRow[]).map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.faces?.samples })))
       if (pick) pack = packPlan(pick, facts, { seconds: all.seconds, hookEnd: each[0]?.seconds ?? null, ctaFrom, level: intensityOf(intent, choice.intensity), faces })
     }
-    const plan = withPack(looked, pack, mix?.color)
+    const packed = withPack(looked, pack, mix?.color)
+    // ITS PRODUCT POP-OUTS (lib/product-cutout, Labs): the set's cut-out when the product is named or pointed at, and by
+    // the call to action; never over the face, a title or the captions, nor while the product is already on screen.
+    let plan = packed
+    let cutPlaced: Placed['cutout'] = null
+    if (levelOn && choice?.cutout) {
+      const kept = (mine as PartRow[]).map((p) => p.info?.eyes?.cutout).find((x) => !!x) ?? null
+      if (!packed) cutPlaced = { spots: [], missed: [], none: 'the look had nothing to draw on this video' }
+      else if (!kept) cutPlaced = { spots: [], missed: [], none: 'no cut-out was kept when its clips were read (they were read before pop-outs, MVP could not look at its B-roll, or the cut ran out of time)' }
+      else if (!isCutout(kept)) cutPlaced = { spots: [], missed: [], none: kept.missed }
+      else {
+        const titles = (Array.isArray(packed.titles) ? packed.titles as Array<Record<string, unknown>> : []).map((t) => ({ from: Number(t.from), to: Number(t.to), ...(typeof t.x === 'number' ? { x: t.x } : {}), ...(typeof t.y === 'number' ? { y: t.y } : {}) })).filter((t) => t.to > t.from)
+        const capY = packed.captions && typeof packed.captions === 'object' && typeof (packed.captions as { y?: unknown }).y === 'number' ? (packed.captions as { y: number }).y : null
+        const r = cutoutPlan({ seconds: all.seconds, cutout: { w: kept.w, h: kept.h }, words: all.words, product: c.product || null, hookEnd: each[0]?.seconds ?? null, ctaFrom, busy: cutSpans.busy, onCamera: cutSpans.onCamera, faces: cutSpans.faces, titles, captionsY: capY })
+        if (r.spots.length) plan = { ...packed, products: r.spots.map((x) => ({ url: kept.url, x: x.x, y: x.y, w: x.w, from: x.from, to: x.to, rotate: x.rotate })) }
+        cutPlaced = { spots: r.spots.map((x) => ({ from: x.from, to: x.to })), missed: r.missed }
+      }
+    }
     // ITS SOUND EFFECTS: where its clips meet, on its titles, zooms and call to action (lib/sfx), placed from the times above.
     const sfxLevel: SfxLevel = sfxOpen && choice?.sfx ? choice.sfx : 'none'
-    const sfx = sfxLevel === 'none' ? [] : sfxPlan({ level: sfxLevel, seconds: all.seconds, cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []), plan, moves: plan && intent?.kit?.moves ? intent.kit.moves : null, seed: c.id, actions: seen.sounds.map((h) => ({ at: h.at, name: h.action })) })
-    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}), ...(sfxLevel !== 'none' ? { sfx: { level: sfxLevel, cues: sfx.map((x) => ({ name: x.name, at: x.at })) } } : {}), ...(levelOn ? { level: { labels: (mine as PartRow[]).map((p, j) => p.studio_part || `Clip ${j + 1}`) } } : {}) }
+    const sfx = sfxLevel === 'none' ? [] : sfxPlan({ level: sfxLevel, seconds: all.seconds, cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []), plan, moves: plan && intent?.kit?.moves ? intent.kit.moves : null, seed: c.id, actions: [...seen.sounds.map((h) => ({ at: h.at, name: h.action })), ...(cutPlaced?.spots ?? []).map((x) => ({ at: x.from, name: 'pop' as const }))] })
+    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}), ...(sfxLevel !== 'none' ? { sfx: { level: sfxLevel, cues: sfx.map((x) => ({ name: x.name, at: x.at })) } } : {}), ...(levelOn ? { level: { labels: (mine as PartRow[]).map((p, j) => p.studio_part || `Clip ${j + 1}`) } } : {}), ...(cutPlaced ? { cutout: cutPlaced } : {}) }
     await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(intent ? { intent } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
@@ -1494,7 +1622,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   if (sheetMissed) viewer += ` The stills sheet could not be made (${sheetMissed}).`
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${cutoutWords(info.placed?.cutout, kitBack)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.

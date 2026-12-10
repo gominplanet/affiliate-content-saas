@@ -109,6 +109,8 @@ export interface KitChoice {
   pack?: PackChoice
   /** Sound effects (lib/sfx): Subtle or Normal; none when unset. Labs. */
   sfx?: 'subtle' | 'normal'
+  /** Product pop-outs (lib/product-cutout): the product cut out of the set's B-roll, popped on screen. Off when unset. Labs. */
+  cutout?: boolean
 }
 
 export const DEFAULT_KIT: KitChoice = { mode: 'auto', own: { ...PRESETS.bold }, cueText: '', finePrint: '' }
@@ -147,6 +149,7 @@ export function cleanKit(raw: unknown): KitChoice {
     ...(r.intensity === 'clean' || r.intensity === 'story' || r.intensity === 'bold' ? { intensity: r.intensity } : {}),
     ...(typeof r.pack === 'string' && (PACK_CHOICES as readonly string[]).includes(r.pack) && r.pack !== 'auto' ? { pack: r.pack as PackChoice } : {}),
     ...(r.sfx === 'subtle' || r.sfx === 'normal' ? { sfx: r.sfx } : {}),
+    ...(r.cutout === true ? { cutout: true } : {}),
   }
 }
 

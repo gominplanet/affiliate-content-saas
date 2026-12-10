@@ -118,7 +118,7 @@ function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => vo
 }
 
 /** The look for a set: the picker, the live preview, and the saved default. */
-export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false, sfx = false }: {
+export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false, sfx = false, cutouts = false }: {
   kit: KitChoice
   onChange: (k: KitChoice) => void
   brand: string
@@ -133,6 +133,8 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   packs?: boolean
   /** Sound effects are on for this member (Labs, lib/sfx). */
   sfx?: boolean
+  /** Product pop-outs are on for this member (Labs, lib/product-cutout). */
+  cutouts?: boolean
 }) {
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
@@ -212,6 +214,16 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
             {SFX_LEVELS.map((v) => <Chip key={v} on={(kit.sfx ?? 'none') === v} onClick={() => set({ sfx: v === 'none' ? undefined : v })} title={SFX_WORDS[v].says}>{SFX_WORDS[v].name}</Chip>)}
           </Row>
           <p style={soft}>{SFX_WORDS[kit.sfx ?? 'none'].says}. Each sound sits under your voice, set from how loud your voice is in that video. Every finished video says how many it got, or that it got none and why.</p>
+        </div>
+      )}
+
+      {kit.mode !== 'classic' && cutouts && (
+        <div className="space-y-1.5 text-[12.5px]">
+          <Row name="Product">
+            <Chip on={!kit.cutout} onClick={() => set({ cutout: undefined })} title="No product pop-out">Off</Chip>
+            <Chip on={kit.cutout === true} onClick={() => set({ cutout: true })} title="The product cut out of your B-roll pops on screen">Pop out</Chip>
+          </Row>
+          <p style={soft}>{kit.cutout ? 'MVP cuts your product out of your own B-roll, checks the cut by eye, and pops it on screen with a white edge when you name it or point at it, and again by your call to action. Never over your face or while the product is already on screen.' : 'No product pop-out.'} Every finished video says when it popped out, or why it did not.</p>
         </div>
       )}
 
