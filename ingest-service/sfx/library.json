@@ -1,0 +1,486 @@
+{
+ "level": -16,
+ "sounds": {
+  "blip": 4,
+  "box": 4,
+  "cap": 4,
+  "click": 2,
+  "correct": 4,
+  "ding": 4,
+  "drop": 4,
+  "droplet": 4,
+  "kaching": 4,
+  "pop": 2,
+  "pump": 4,
+  "riser": 4,
+  "scratch": 4,
+  "shutter": 4,
+  "sparkle": 4,
+  "spray": 3,
+  "swipe": 4,
+  "thump": 4,
+  "tick": 4,
+  "typing": 4,
+  "whoosh-fast": 4,
+  "whoosh-soft": 4,
+  "wrong": 4,
+  "zip": 4
+ },
+ "takes": {
+  "blip-1": {
+   "seconds": 0.34,
+   "loudest": -16,
+   "gain": 0.1
+  },
+  "blip-2": {
+   "seconds": 0.447,
+   "loudest": -16,
+   "gain": -2.3
+  },
+  "blip-3": {
+   "seconds": 0.405,
+   "loudest": -16,
+   "gain": -2.3
+  },
+  "blip-4": {
+   "seconds": 0.572,
+   "loudest": -16,
+   "gain": -2.4
+  },
+  "box-1": {
+   "seconds": 1.643,
+   "loudest": -17.3,
+   "gain": 0
+  },
+  "box-2": {
+   "seconds": 1.565,
+   "loudest": -20.8,
+   "gain": 1.4
+  },
+  "box-3": {
+   "seconds": 1.809,
+   "loudest": -21.2,
+   "gain": 2.9
+  },
+  "box-4": {
+   "seconds": 1.583,
+   "loudest": -21.1,
+   "gain": 0
+  },
+  "cap-1": {
+   "seconds": 0.114,
+   "loudest": -23.6,
+   "gain": 4.6
+  },
+  "cap-2": {
+   "seconds": 0.114,
+   "loudest": -28.7,
+   "gain": 6.1
+  },
+  "cap-3": {
+   "seconds": 0.103,
+   "loudest": -26,
+   "gain": 6.3
+  },
+  "cap-4": {
+   "seconds": 0.113,
+   "loudest": -25.5,
+   "gain": 10.2
+  },
+  "click-1": {
+   "seconds": 0.077,
+   "loudest": -29.6,
+   "gain": 6.4
+  },
+  "click-2": {
+   "seconds": 0.069,
+   "loudest": -24.8,
+   "gain": 8.8
+  },
+  "correct-1": {
+   "seconds": 0.771,
+   "loudest": -16,
+   "gain": 4.6
+  },
+  "correct-2": {
+   "seconds": 1.13,
+   "loudest": -16,
+   "gain": -4.8
+  },
+  "correct-3": {
+   "seconds": 1.046,
+   "loudest": -16,
+   "gain": -2.9
+  },
+  "correct-4": {
+   "seconds": 1.093,
+   "loudest": -16,
+   "gain": 3.1
+  },
+  "ding-1": {
+   "seconds": 1.305,
+   "loudest": -16,
+   "gain": -1.4
+  },
+  "ding-2": {
+   "seconds": 1.113,
+   "loudest": -16,
+   "gain": -0.8
+  },
+  "ding-3": {
+   "seconds": 1.166,
+   "loudest": -16,
+   "gain": -4
+  },
+  "ding-4": {
+   "seconds": 1.405,
+   "loudest": -16,
+   "gain": -3.3
+  },
+  "drop-1": {
+   "seconds": 1.697,
+   "loudest": -16,
+   "gain": -1.4
+  },
+  "drop-2": {
+   "seconds": 2.14,
+   "loudest": -16,
+   "gain": 2.9
+  },
+  "drop-3": {
+   "seconds": 1.896,
+   "loudest": -16,
+   "gain": 2.8
+  },
+  "drop-4": {
+   "seconds": 1.528,
+   "loudest": -16,
+   "gain": -2.5
+  },
+  "droplet-1": {
+   "seconds": 0.413,
+   "loudest": -22.6,
+   "gain": 13.7
+  },
+  "droplet-2": {
+   "seconds": 0.247,
+   "loudest": -18.3,
+   "gain": 13.6
+  },
+  "droplet-3": {
+   "seconds": 0.252,
+   "loudest": -16,
+   "gain": 13.2
+  },
+  "droplet-4": {
+   "seconds": 0.161,
+   "loudest": -19.6,
+   "gain": 10.9
+  },
+  "kaching-1": {
+   "seconds": 1.736,
+   "loudest": -16,
+   "gain": 1.9
+  },
+  "kaching-2": {
+   "seconds": 1.699,
+   "loudest": -16,
+   "gain": 3.4
+  },
+  "kaching-3": {
+   "seconds": 1.765,
+   "loudest": -16,
+   "gain": 3.8
+  },
+  "kaching-4": {
+   "seconds": 1.57,
+   "loudest": -16,
+   "gain": -1.6
+  },
+  "pop-1": {
+   "seconds": 0.092,
+   "loudest": -25.5,
+   "gain": 0.5
+  },
+  "pop-2": {
+   "seconds": 0.053,
+   "loudest": -20.8,
+   "gain": 3.4
+  },
+  "pump-1": {
+   "seconds": 1.029,
+   "loudest": -24.5,
+   "gain": 18.4
+  },
+  "pump-2": {
+   "seconds": 1.148,
+   "loudest": -26.2,
+   "gain": 6.9
+  },
+  "pump-3": {
+   "seconds": 1.314,
+   "loudest": -22.5,
+   "gain": 14.8
+  },
+  "pump-4": {
+   "seconds": 0.909,
+   "loudest": -25,
+   "gain": 7.7
+  },
+  "riser-1": {
+   "seconds": 1.513,
+   "loudest": -16,
+   "gain": -4.8
+  },
+  "riser-2": {
+   "seconds": 1.704,
+   "loudest": -21.1,
+   "gain": 0.6
+  },
+  "riser-3": {
+   "seconds": 1.845,
+   "loudest": -16,
+   "gain": -2.7
+  },
+  "riser-4": {
+   "seconds": 1.237,
+   "loudest": -16,
+   "gain": 0.4
+  },
+  "scratch-1": {
+   "seconds": 0.91,
+   "loudest": -16,
+   "gain": -4.7
+  },
+  "scratch-2": {
+   "seconds": 0.789,
+   "loudest": -16,
+   "gain": -3.3
+  },
+  "scratch-3": {
+   "seconds": 0.743,
+   "loudest": -16,
+   "gain": -5.2
+  },
+  "scratch-4": {
+   "seconds": 0.939,
+   "loudest": -16,
+   "gain": -4.2
+  },
+  "shutter-1": {
+   "seconds": 0.235,
+   "loudest": -20.2,
+   "gain": -0.7
+  },
+  "shutter-2": {
+   "seconds": 0.299,
+   "loudest": -19.3,
+   "gain": 1.9
+  },
+  "shutter-3": {
+   "seconds": 0.22,
+   "loudest": -16,
+   "gain": 4.7
+  },
+  "shutter-4": {
+   "seconds": 0.25,
+   "loudest": -17.2,
+   "gain": 2.6
+  },
+  "sparkle-1": {
+   "seconds": 1.543,
+   "loudest": -16,
+   "gain": 6.4
+  },
+  "sparkle-2": {
+   "seconds": 1.035,
+   "loudest": -16,
+   "gain": 14.7
+  },
+  "sparkle-3": {
+   "seconds": 1.425,
+   "loudest": -16,
+   "gain": 14
+  },
+  "sparkle-4": {
+   "seconds": 1.206,
+   "loudest": -16,
+   "gain": 11
+  },
+  "spray-1": {
+   "seconds": 1.871,
+   "loudest": -16,
+   "gain": 15.8
+  },
+  "spray-2": {
+   "seconds": 1.798,
+   "loudest": -16,
+   "gain": 18
+  },
+  "spray-3": {
+   "seconds": 1.763,
+   "loudest": -16,
+   "gain": 17.6
+  },
+  "swipe-1": {
+   "seconds": 0.533,
+   "loudest": -16.2,
+   "gain": 0.1
+  },
+  "swipe-2": {
+   "seconds": 0.321,
+   "loudest": -16.1,
+   "gain": 0.8
+  },
+  "swipe-3": {
+   "seconds": 0.387,
+   "loudest": -16,
+   "gain": 0.2
+  },
+  "swipe-4": {
+   "seconds": 0.314,
+   "loudest": -16.2,
+   "gain": 1.3
+  },
+  "thump-1": {
+   "seconds": 0.611,
+   "loudest": -16,
+   "gain": 8.6
+  },
+  "thump-2": {
+   "seconds": 0.621,
+   "loudest": -16,
+   "gain": 7.3
+  },
+  "thump-3": {
+   "seconds": 0.882,
+   "loudest": -16,
+   "gain": 3
+  },
+  "thump-4": {
+   "seconds": 0.816,
+   "loudest": -16,
+   "gain": 7.2
+  },
+  "tick-1": {
+   "seconds": 2.15,
+   "loudest": -16.1,
+   "gain": 9.7
+  },
+  "tick-2": {
+   "seconds": 2.601,
+   "loudest": -20,
+   "gain": 3.1
+  },
+  "tick-3": {
+   "seconds": 2.139,
+   "loudest": -16.4,
+   "gain": 10.1
+  },
+  "tick-4": {
+   "seconds": 3,
+   "loudest": -19.1,
+   "gain": 6.2
+  },
+  "typing-1": {
+   "seconds": 1.774,
+   "loudest": -21.4,
+   "gain": 6.3
+  },
+  "typing-2": {
+   "seconds": 1.243,
+   "loudest": -20,
+   "gain": 11.8
+  },
+  "typing-3": {
+   "seconds": 1.805,
+   "loudest": -19.3,
+   "gain": 12
+  },
+  "typing-4": {
+   "seconds": 2.612,
+   "loudest": -20.6,
+   "gain": 9.5
+  },
+  "whoosh-fast-1": {
+   "seconds": 1.059,
+   "loudest": -18.4,
+   "gain": 1.6
+  },
+  "whoosh-fast-2": {
+   "seconds": 0.916,
+   "loudest": -17.2,
+   "gain": 8.4
+  },
+  "whoosh-fast-3": {
+   "seconds": 1.07,
+   "loudest": -16,
+   "gain": 4.4
+  },
+  "whoosh-fast-4": {
+   "seconds": 1.185,
+   "loudest": -17,
+   "gain": 5.9
+  },
+  "whoosh-soft-1": {
+   "seconds": 0.904,
+   "loudest": -16,
+   "gain": 15.2
+  },
+  "whoosh-soft-2": {
+   "seconds": 0.685,
+   "loudest": -16,
+   "gain": 17.4
+  },
+  "whoosh-soft-3": {
+   "seconds": 1.108,
+   "loudest": -16,
+   "gain": 9.1
+  },
+  "whoosh-soft-4": {
+   "seconds": 0.709,
+   "loudest": -16,
+   "gain": 17.6
+  },
+  "wrong-1": {
+   "seconds": 0.723,
+   "loudest": -16,
+   "gain": 2.4
+  },
+  "wrong-2": {
+   "seconds": 0.711,
+   "loudest": -16,
+   "gain": 0.6
+  },
+  "wrong-3": {
+   "seconds": 0.776,
+   "loudest": -16,
+   "gain": -0.4
+  },
+  "wrong-4": {
+   "seconds": 0.739,
+   "loudest": -16,
+   "gain": 2.4
+  },
+  "zip-1": {
+   "seconds": 1.563,
+   "loudest": -16,
+   "gain": 6
+  },
+  "zip-2": {
+   "seconds": 1.7,
+   "loudest": -16,
+   "gain": 16.1
+  },
+  "zip-3": {
+   "seconds": 1.577,
+   "loudest": -17.2,
+   "gain": 16.8
+  },
+  "zip-4": {
+   "seconds": 1.752,
+   "loudest": -16,
+   "gain": 12.8
+  }
+ }
+}

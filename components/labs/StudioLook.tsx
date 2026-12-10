@@ -18,6 +18,7 @@ import {
   CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, type KitChoice, type KitMix, type LookMode,
 } from '@/lib/look-kit'
 import { INTENSITIES, INTENSITY_WORDS, DEFAULT_INTENSITY } from '@/lib/intent-director'
+import { SFX_LEVELS, SFX_WORDS } from '@/lib/sfx'
 import { PACKS, PACK_GROUPS, packPlan, withPack, packsInSeason, todayUS, type PackChoice, type PackId, type SaleFacts } from '@/lib/event-packs'
 
 const PURPLE = 'var(--accent)'
@@ -117,7 +118,7 @@ function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => vo
 }
 
 /** The look for a set: the picker, the live preview, and the saved default. */
-export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false }: {
+export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false, sfx = false }: {
   kit: KitChoice
   onChange: (k: KitChoice) => void
   brand: string
@@ -130,6 +131,8 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   intent?: boolean
   /** Event packs are on for this member (Labs, lib/event-packs). */
   packs?: boolean
+  /** Sound effects are on for this member (Labs, lib/sfx). */
+  sfx?: boolean
 }) {
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
@@ -200,6 +203,15 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
             {INTENSITIES.map((v) => <Chip key={v} on={(kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
           </Row>
           <p style={soft}>MVP reads what is said in each video and shows its shape: a before and after, a count, a question and its answer, the number that matters. {INTENSITY_WORDS[kit.intensity ?? DEFAULT_INTENSITY].says}. You can change it on each video after it is made, at no cost.</p>
+        </div>
+      )}
+
+      {kit.mode !== 'classic' && sfx && (
+        <div className="space-y-1.5 text-[12.5px]">
+          <Row name="Sound">
+            {SFX_LEVELS.map((v) => <Chip key={v} on={(kit.sfx ?? 'none') === v} onClick={() => set({ sfx: v === 'none' ? undefined : v })} title={SFX_WORDS[v].says}>{SFX_WORDS[v].name}</Chip>)}
+          </Row>
+          <p style={soft}>{SFX_WORDS[kit.sfx ?? 'none'].says}. Each sound sits under your voice, set from how loud your voice is in that video. Every finished video says how many it got, or that it got none and why.</p>
         </div>
       )}
 

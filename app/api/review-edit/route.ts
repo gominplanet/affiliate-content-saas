@@ -330,6 +330,8 @@ export async function GET(request: Request) {
     intentEdit: lookKitOpen(g.tier, g.trybePlan),
     /** Event packs (lib/event-packs): the holiday, a sale, Valentine's and the year's big events. Pro and TRYBE MVP Plus. */
     eventPacks: packsOpen(lookKitOpen(g.tier, g.trybePlan), g.tier),
+    /** Sound effects (lib/sfx): Labs, admin first, and only inside a look (lib/labs-preview sound_effects). */
+    soundEffects: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('sound_effects', g.tier),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })

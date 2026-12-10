@@ -107,6 +107,8 @@ export interface KitChoice {
   intensity?: 'clean' | 'story' | 'bold'
   /** The event pack (lib/event-packs): Auto (when the video talks about an event in its weeks, or a sale), Off, or one chosen. Labs. */
   pack?: PackChoice
+  /** Sound effects (lib/sfx): Subtle or Normal; none when unset. Labs. */
+  sfx?: 'subtle' | 'normal'
 }
 
 export const DEFAULT_KIT: KitChoice = { mode: 'auto', own: { ...PRESETS.bold }, cueText: '', finePrint: '' }
@@ -144,6 +146,7 @@ export function cleanKit(raw: unknown): KitChoice {
     finePrint: typeof r.finePrint === 'string' ? r.finePrint.replace(/[\u2013\u2014]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 140) : '',
     ...(r.intensity === 'clean' || r.intensity === 'story' || r.intensity === 'bold' ? { intensity: r.intensity } : {}),
     ...(typeof r.pack === 'string' && (PACK_CHOICES as readonly string[]).includes(r.pack) && r.pack !== 'auto' ? { pack: r.pack as PackChoice } : {}),
+    ...(r.sfx === 'subtle' || r.sfx === 'normal' ? { sfx: r.sfx } : {}),
   }
 }
 

@@ -54,6 +54,9 @@ RUN npx playwright install --with-deps --only-shell chromium \
 # while a video is made. A font that cannot be fetched is said on /health.
 COPY kit ./kit
 RUN sh kit/get-fonts.sh
+# THE SOUND EFFECTS LIBRARY (lib/sfx, scripts/make-sfx-library.mjs): 24 short
+# sounds, a few takes each, mixed into Video Builder videos (clip-join.js).
+COPY sfx ./sfx
 # server.js requires these at runtime: every one must be in the image.
 COPY server.js render-filters.js edit-filters.js join-takes.js clip-join.js voice-lines.js clip-intake.js kit-render.js ./
 

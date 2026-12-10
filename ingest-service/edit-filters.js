@@ -223,6 +223,39 @@ function stereoChain(channels) {
   return `${Number(channels) === 1 ? 'pan=stereo|c0=c0|c1=c0,' : ''}aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo`
 }
 
+// ── SOUND EFFECTS (lib/sfx; Seb, 2026-12-10) ─────────────────────────────────
+// Short sounds from the library in the image (ingest-service/sfx, made by
+// scripts/make-sfx-library.mjs), laid over a video's mixed sound at the
+// moments MVP placed them, each set a number of dB under the voice's own
+// measured loudness, so a quiet recording never gets loud effects.
+
+/** The level each take is made to: its loudest 400 ms (library.json says each one's own). */
+const SFX_LIB_LUFS = -16
+/** The voice's level when it cannot be measured (a phone voice is usually near it). */
+const SFX_VOICE_GUESS = -18
+/** At most this many sounds in one video. */
+const SFX_MAX_CUES = 16
+
+/** A sound's gain in dB: `under` dB under the voice, from the take's own
+ *  loudest moment, plus the cue's own gain; held between -40 and +12. Pure. */
+function sfxDb(voiceLufs, under, loudest, gain) {
+  const v = voiceLufs != null && Number.isFinite(Number(voiceLufs)) && Number(voiceLufs) > -60 ? Number(voiceLufs) : SFX_VOICE_GUESS
+  const l = Number.isFinite(Number(loudest)) ? Number(loudest) : SFX_LIB_LUFS
+  return Math.round(Math.max(-40, Math.min(12, v - (Number(under) || 10) - l + (Number(gain) || 0))) * 100) / 100
+}
+
+/** The sounds laid over the mixed sound `base`, each read from its own input
+ *  (from `first` on), set to its gain and delayed to its moment, added as they
+ *  are (amix with normalize=0, so the voice keeps its level). Ends as [afx],
+ *  as long as `base`. Pure. */
+function sfxGraph(first, cues, base) {
+  const each = cues.map((c, i) => {
+    const ms = Math.max(0, Math.round((Number(c.at) || 0) * 1000))
+    return `[${first + i}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=${(Number(c.db) || 0).toFixed(2)}dB,adelay=${ms}|${ms}[fx${i}]`
+  })
+  return `${each.join(';')};[${base}]${cues.map((_, i) => `[fx${i}]`).join('')}amix=inputs=${cues.length + 1}:duration=first:dropout_transition=0:normalize=0[afx]`
+}
+
 // ── CLIP FIRST (Seb, 2026-11-27: "start the faster clip first method") ──────
 // A Video Builder set's hooks, bodies and CTAs are each edited once, as a
 // clip, and every video is those clips joined one after another (server.js
@@ -980,4 +1013,5 @@ const GRADES = {
 }
 
 module.exports = {
+  SFX_LIB_LUFS, SFX_VOICE_GUESS, SFX_MAX_CUES, sfxDb, sfxGraph,
   GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

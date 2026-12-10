@@ -50,6 +50,7 @@ import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } fr
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
 import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, type IntentKept } from '@/lib/intent-run'
+import { sfxPlan, sfxWords, SFX_UNDER_VOICE, type SfxLevel } from '@/lib/sfx'
 import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
 import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, packsOpen as packsOpenFor, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
 import { mapClipFaces } from '@/lib/face-map-ai'
@@ -730,6 +731,8 @@ export interface Placed {
   kit?: { mix: KitMix; said?: KitBack; pack?: PackKept; season?: boolean } | null
   /** A clip made without captions or a title, for the look drawn when its videos are put together. */
   bare?: boolean
+  /** SOUND EFFECTS (lib/sfx): the level chosen, each sound placed, and what the video server said it mixed. */
+  sfx?: { level: SfxLevel; cues: Array<{ name: string; at: number }>; said?: unknown } | null
 }
 /** What the video server said about the look kit on one video (ingest-service kit-render). */
 export interface KitBack { drawn?: boolean; missed?: string; titles?: number; captions?: boolean; cue?: boolean; finePrint?: boolean; season?: string[] }
@@ -1131,6 +1134,8 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // EVENT PACKS (lib/event-packs; Seb, 2026-12-09): the holiday, a sale, Valentine's and the year's big events,
   // put on a video that talks about them. Wherever the look kit is: Pro and TRYBE MVP Plus since 2026-12-10.
   const packsOpen = packsOpenFor(kitAllowed, tier)
+  // SOUND EFFECTS (lib/sfx; Seb, 2026-12-10): Labs first, and only when the set's look asks for them.
+  const sfxOpen = kitAllowed && canUsePreview('sound_effects', tier)
   const offer = packsOpen ? await offerOf(db, first).catch(() => null) : null
   const today = todayUS()
   let nextK = 0
@@ -1146,7 +1151,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const job = (id: string) => makeRenderJob({ shortId: `edit-${id}`, userId: first.user_id, reservationId: null })
   const clipUrls: string[] = []
   const clipIndex = new Map<string, number>()
-  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown>; qaStills?: number[] }[] = []
+  const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown>; qaStills?: number[]; sfx?: { under: number; cues: Array<{ name: string; take: number; at: number; gain: number }> } }[] = []
   const sentIds: string[] = []
   // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
   const timeline = (mine: PartRow[]) => {
@@ -1269,7 +1274,10 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       if (pick) pack = packPlan(pick, facts, { seconds: all.seconds, hookEnd: each[0]?.seconds ?? null, ctaFrom, level: intensityOf(intent, choice.intensity), faces })
     }
     const plan = withPack(looked, pack, mix?.color)
-    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}) }
+    // ITS SOUND EFFECTS: where its clips meet, on its titles, zooms and call to action (lib/sfx), placed from the times above.
+    const sfxLevel: SfxLevel = sfxOpen && choice?.sfx ? choice.sfx : 'none'
+    const sfx = sfxLevel === 'none' ? [] : sfxPlan({ level: sfxLevel, seconds: all.seconds, cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []), plan, moves: plan && intent?.kit?.moves ? intent.kit.moves : null, seed: c.id })
+    const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}), ...(sfxLevel !== 'none' ? { sfx: { level: sfxLevel, cues: sfx.map((x) => ({ name: x.name, at: x.at })) } } : {}) }
     await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(intent ? { intent } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
@@ -1281,7 +1289,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const moves = plan && intent?.kit?.moves ? intent.kit.moves : null
     // The stills sheet: one frame 0.7 s into each title the editor placed, and just after the colour comes back.
     const qaStills = [...new Set([...(plan && intent?.kit ? stillsAt(intent.kit, all.seconds) : []), ...(pack ? pack.titles.filter((t) => t.style !== 'confetti').map((t) => Math.round(Math.min(t.to - 0.05, t.from + 0.7) * 100) / 100) : [])])].filter((t) => t >= 0 && t < all.seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}) })
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}), ...(sfx.length && sfxLevel !== 'none' ? { sfx: { under: SFX_UNDER_VOICE[sfxLevel], cues: sfx } } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return
@@ -1364,7 +1372,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   // THE LOOK KIT as the video server says it went: drawn, or left out and why.
   const kitBack = (body.kit ?? (body.look && typeof body.look === 'object' ? (body.look as { kit?: unknown }).kit : undefined)) as KitBack | undefined
   const kitNow = info.placed?.kit ? { ...info.placed.kit, said: kitBack && typeof kitBack === 'object' ? kitBack : { missed: 'MVP’s video server did not say (it is being updated)' } } : null
-  const placedNow = info.placed ? { ...info.placed, music, ...(kitNow ? { kit: kitNow } : {}) } : null
+  const placedNow = info.placed ? { ...info.placed, music, ...(kitNow ? { kit: kitNow } : {}), ...(info.placed.sfx ? { sfx: { ...info.placed.sfx, said: body.sfx ?? null } } : {}) } : null
   // The black and white and the punches as the video server says it drew them (or did not).
   const movesBack = body.look && typeof body.look === 'object' ? (body.look as { moves?: unknown }).moves : undefined
   const lookNote = kitNow ? ` ${kitSaid(kitNow.said, kitNow.mix)}${movesSaid(info.intent?.kit?.moves ?? null, movesBack)}${packSaid(kitNow.pack, kitNow.said, { season: !!kitNow.season })}` : ''
@@ -1397,7 +1405,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   if (sheetMissed) viewer += ` The stills sheet could not be made (${sheetMissed}).`
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${smoothWords(body.smoothed)}${lookNote}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
