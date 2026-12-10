@@ -380,8 +380,8 @@
     bolt: { size: 1.3, spin: 0, flutter: 0, sway: 0.6, tilt: 14 },
   }
   const FALL_SHAPES = Object.keys(SHAPE)
-  const GARLAND_KINDS = ['bulbs', 'bunting', 'hearts', 'lanterns']
-  const EDGE_KINDS = ['stripe', 'glow', 'ribbon', 'dash', 'notebook', 'web', 'blooms', 'frost']
+  const GARLAND_KINDS = ['bulbs', 'bunting', 'hearts', 'lanterns', 'moons', 'picado']
+  const EDGE_KINDS = ['stripe', 'glow', 'ribbon', 'dash', 'notebook', 'web', 'blooms', 'frost', 'powder']
   /** What falls (or floats up, dir 'up') through a window: n of them over the whole frame, or only down its
    *  sides (area 'edges', the middle kept clear for the face and the product). The far ones small and slow,
    *  the near ones bigger and twice as fast. */
@@ -416,8 +416,8 @@
     const u = loopU(F)
     const dropY = f > 45 ? 0 : -(1 - spring(f, 14, 120)) * 0.12 * H
     const y0 = 0.006 * H, sag = 0.045 * H
-    const wire = kind === 'bulbs' ? '#1d3b2a' : kind === 'lanterns' ? '#c9a227' : '#f4ead5'
-    const per = kind === 'lanterns' ? 4 : kind === 'bunting' ? 8 : 7
+    const wire = kind === 'bulbs' ? '#1d3b2a' : kind === 'lanterns' || kind === 'moons' ? '#c9a227' : '#f4ead5'
+    const per = kind === 'lanterns' ? 4 : kind === 'bunting' || kind === 'picado' ? 8 : kind === 'moons' ? 6 : 7
     let wires = '', things = '', j = 0
     for (const [x0, x1] of [[-0.02 * W, 0.5 * W], [0.5 * W, 1.02 * W]]) {
       const cx = (x0 + x1) / 2, cy = y0 + 2 * sag
@@ -436,6 +436,18 @@
         } else if (kind === 'bunting') {
           const fw = 0.068 * W, fh = 0.078 * W
           things += `<g transform="translate(${px} ${py}) rotate(${5 * swing})"><path d="M${-fw / 2} 0 L${fw / 2} 0 L0 ${fh} Z" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width="2" stroke-linejoin="round"/><path d="M${-fw / 2 + 8} 7 L${fw / 2 - 8} 7" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-dasharray="6 5"/></g>`
+        } else if (kind === 'moons') {
+          // Crescent moons and stars hanging at different lengths (Ramadan and Eid).
+          const r = 0.03 * W, len = (0.014 + 0.012 * (j % 3)) * H
+          const shape = j % 2 ? `<path transform="translate(${-0.05 * W} ${len - 0.012 * W}) scale(${(0.1 * W) / 100})" d="${STAR5}" fill="${c}"/>` : `<path transform="translate(0 ${len + r})" d="M0 ${-r} A${r} ${r} 0 0 0 0 ${r} A${1.25 * r} ${1.25 * r} 0 0 1 0 ${-r} Z" fill="${c}"/>`
+          things += `<g transform="translate(${px} ${py}) rotate(${4 * swing})"><line x1="0" y1="0" x2="0" y2="${len}" stroke="${wire}" stroke-width="2.5"/>${shape}</g>`
+        } else if (kind === 'picado') {
+          // Papel picado: cut paper flags with a scalloped edge and little cut outs.
+          const fw = 0.1 * W, fh = 0.085 * W, sc = 6
+          let edge = `M${-fw / 2} 0 H${fw / 2} V${fh * 0.82}`
+          for (let q = sc; q > 0; q--) edge += ` Q${-fw / 2 + (fw * (q - 0.5)) / sc} ${fh} ${-fw / 2 + (fw * (q - 1)) / sc} ${fh * 0.82}`
+          const holes = [[-0.25, 0.3], [0, 0.22], [0.25, 0.3], [-0.12, 0.55], [0.12, 0.55]].map(([hx, hy]) => { const d = 0.055 * fw, x = hx * fw, y = hy * fh; return `M${x} ${y - d} L${x + d} ${y} L${x} ${y + d} L${x - d} ${y} Z` }).join(' ')
+          things += `<g transform="translate(${px} ${py}) rotate(${5 * swing})"><path d="${edge} Z ${holes}" fill="${c}" fill-rule="evenodd" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/></g>`
         } else if (kind === 'hearts') {
           const hs = 0.06 * W, len = (0.012 + 0.012 * (j % 2)) * H
           things += `<g transform="translate(${px} ${py}) rotate(${7 * swing})"><line x1="0" y1="0" x2="0" y2="${len}" stroke="${wire}" stroke-width="3"/><g transform="translate(${-hs / 2} ${len - 0.12 * hs}) scale(${hs / 100})"><path d="${HEART}" fill="${c}" stroke="#fff" stroke-width="6"/></g></g>`
@@ -505,6 +517,11 @@
       const legs = [-1, 1].map((sd) => [0, 1, 2, 3].map((k) => `<path d="M0 ${k * 6 - 6} q${sd * 26} ${-14 + k * 6} ${sd * 40} ${8 + k * 8}" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>`).join('')).join('')
       const spider = `<line x1="${sx}" y1="0" x2="${sx}" y2="${sy}" stroke="rgba(255,255,255,.8)" stroke-width="2"/><g transform="translate(${sx} ${sy})">${legs}<ellipse cx="0" cy="0" rx="18" ry="22" fill="#111"/><circle cx="0" cy="-24" r="12" fill="#111"/><circle cx="-5" cy="-26" r="3" fill="#fff"/><circle cx="5" cy="-26" r="3" fill="#fff"/></g>`
       return box(svg(web(false) + web(true) + spider))
+    }
+    if (kind === 'powder') {
+      // Soft clouds of colour in the corners and along the sides (Holi).
+      const at = [['0% 0%', 34], ['100% 0%', 34], ['0% 100%', 30], ['100% 100%', 30], ['0% 50%', 22], ['100% 55%', 22]]
+      return box(`<div style="position:absolute;inset:0;background:${at.map(([p, r], k) => `radial-gradient(circle at ${p},${cs[k % cs.length]}d0,${cs[k % cs.length]}00 ${r}%)`).join(',')}"></div>`)
     }
     if (kind === 'blooms') {
       const heart = o.shape === 'heart'

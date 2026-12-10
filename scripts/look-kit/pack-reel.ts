@@ -22,7 +22,7 @@ const say = (s: string, from = 0.2, gap = 0.3) => s.split(' ').map((text, i) => 
 // The stand-in bottle (scripts/look-kit/kit.html), as the face map would mark it: held up all through.
 const BOTTLE: FaceSample[] = Array.from({ length: 15 }, (_, i) => ({ t: i * 0.5, face: null, product: [0.34, 0.3, 0.32, 0.38] }))
 
-interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer; batch?: 2 | 3 | 4 }
+interface Seg { name: string; choice: PackChoice; today: string; line: string; title: string; level?: PackLevel; offer?: Offer; batch?: 2 | 3 | 4 | 5 }
 const SEGS: Seg[] = [
   { name: 'Holiday · Story (the default)', choice: 'auto', today: '2026-12-09', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
   { name: 'Holiday · Clean', choice: 'auto', today: '2026-12-09', level: 'clean', line: 'This is the best Christmas gift I found this year. It is so cozy. Grab yours below.', title: 'BEST GIFT' },
@@ -83,6 +83,17 @@ const SEGS: Seg[] = [
   { batch: 4, name: 'Fitness (any time)', choice: 'auto', today: '2027-07-10', line: 'My leg day must have at the gym. Every single workout. Shop it below.', title: 'LEG DAY' },
   { batch: 4, name: 'New Year Workouts', choice: 'auto', today: '2027-01-05', line: 'My new year workout plan starts with this. Shop it below.', title: 'NEW YEAR GOALS' },
   { batch: 4, name: 'Canada Day', choice: 'auto', today: '2027-07-01', line: 'Happy Canada Day. Bringing this to the lake. Shop it below.', title: 'CANADA DAY' },
+  // Faith and culture, and sales named for a company's event (Seb, 2026-12-10).
+  { batch: 5, name: 'Diwali', choice: 'auto', today: '2026-11-01', line: 'My Diwali outfit is finally ready. So festive. Shop it below.', title: 'HAPPY DIWALI' },
+  { batch: 5, name: 'Ramadan and Eid', choice: 'auto', today: '2027-02-20', line: 'What I bring to iftar this Ramadan. So good. Shop it below.', title: 'RAMADAN MUBARAK' },
+  { batch: 5, name: 'Holi', choice: 'auto', today: '2027-03-18', line: 'Getting ready for Holi with this one. So fun. Shop it below.', title: 'HAPPY HOLI' },
+  { batch: 5, name: 'Passover', choice: 'auto', today: '2027-04-18', line: 'Setting the seder table for Passover this year. Shop it below.', title: 'CHAG SAMEACH' },
+  { batch: 5, name: 'Rosh Hashanah', choice: 'auto', today: '2027-09-28', line: 'Apples and honey for Rosh Hashanah this year. Shop it below.', title: 'SHANA TOVA' },
+  { batch: 5, name: 'Kwanzaa', choice: 'auto', today: '2026-12-27', line: 'A Kwanzaa gift idea for the whole family. Shop it below.', title: 'HAPPY KWANZAA' },
+  { batch: 5, name: 'D\u00eda de los Muertos', choice: 'auto', today: '2026-10-28', line: 'Building my ofrenda for D\u00eda de los Muertos this year. Shop it below.', title: 'MY OFRENDA' },
+  { batch: 5, name: 'Cinco de Mayo', choice: 'auto', today: '2027-05-03', line: 'My Cinco de Mayo party snacks this year. So easy. Shop it below.', title: 'PARTY SNACKS' },
+  { batch: 5, name: 'Deal Days (a sale)', choice: 'auto', today: '2027-07-12', line: 'My Prime Day pick is 30% off with code DEAL30. Shop it below.', title: 'DEAL DAYS PICK' },
+  { batch: 5, name: '11.11 Sale', choice: 'auto', today: '2026-11-10', line: 'The 11.11 sale is 20% off with code ELEVEN20. Shop it below.', title: '11.11 DEAL' },
 ]
 
 const out = SEGS.filter((s) => (process.env.BATCH ? String(s.batch) === process.env.BATCH : true)).map((s, k) => {

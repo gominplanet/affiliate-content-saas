@@ -32,15 +32,16 @@ import { canUsePreview, previewOpenToPro } from './labs-preview'
 export const PACK_IDS = ['holiday', 'sale', 'valentines', 'newyear', 'lunar', 'stpatricks', 'easter', 'mothersday', 'graduation', 'fathersday', 'july4', 'summer', 'backtoschool', 'halloween', 'thanksgiving', 'blackfriday',
   'birthday', 'gameday', 'mardigras', 'presidentsday', 'springbreak', 'spring', 'earthday', 'teacherweek', 'christmasjuly', 'laborday', 'grandparentsday', 'fall', 'winter', 'boxingday',
   'travel', 'wedding', 'baby', 'pets', 'outdoors', 'selfcare',
-  'pride', 'juneteenth', 'blackhistory', 'womenshistory', 'womensday', 'memorialday', 'veteransday', 'mothersdaysale', 'smallbusiness', 'weddingseason', 'dogday', 'catday', 'fitness', 'newyearfitness', 'canadaday'] as const
+  'pride', 'juneteenth', 'blackhistory', 'womenshistory', 'womensday', 'memorialday', 'veteransday', 'mothersdaysale', 'smallbusiness', 'weddingseason', 'dogday', 'catday', 'fitness', 'newyearfitness', 'canadaday',
+  'diwali', 'ramadan', 'holi', 'passover', 'roshhashanah', 'kwanzaa', 'dayofthedead', 'cincodemayo', 'dealdays', 'singlesday'] as const
 export type PackId = typeof PACK_IDS[number]
 export const PACK_CHOICES = ['auto', 'off', ...PACK_IDS] as const
 export type PackChoice = typeof PACK_CHOICES[number]
 export type PackLevel = 'clean' | 'story' | 'bold'
 
 type FallShape = 'snow' | 'heart' | 'petal' | 'leaf' | 'shamrock' | 'star' | 'twinkle' | 'confetti' | 'bat' | 'blossom' | 'bubble' | 'balloon' | 'paw' | 'bolt'
-type GarlandKind = 'bulbs' | 'bunting' | 'hearts' | 'lanterns'
-type EdgeKind = 'stripe' | 'glow' | 'ribbon' | 'dash' | 'notebook' | 'web' | 'blooms' | 'frost'
+type GarlandKind = 'bulbs' | 'bunting' | 'hearts' | 'lanterns' | 'moons' | 'picado'
+type EdgeKind = 'stripe' | 'glow' | 'ribbon' | 'dash' | 'notebook' | 'web' | 'blooms' | 'frost' | 'powder'
 
 /** A pack: its look and when Auto uses it. */
 export interface PackDef {
@@ -56,8 +57,8 @@ export interface PackDef {
   light: string
   /** The sale pieces' colour, when the pack carries a sale. */
   saleColor: string
-  /** Its weeks in a year, or null for any time. */
-  window: ((y: number) => [string, string] | null) | null
+  /** Its weeks in a year (more than one span for a festival twice a year), or null for any time. */
+  window: ((y: number) => [string, string] | Array<[string, string]> | null) | null
   /** What said makes it fit (on the words made plain: lower case, no apostrophes). */
   cues: RegExp | null
   priority: number
@@ -118,6 +119,22 @@ export const mothersDay = (y: number) => nthWeekday(y, 5, 0, 2)
 export const fathersDay = (y: number) => nthWeekday(y, 6, 0, 3)
 /** Lunar New Year's day (it follows the moon, so it is looked up). */
 export const LUNAR_NEW_YEAR: Record<number, string> = { 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-03', 2031: '2031-01-23', 2032: '2032-02-11', 2033: '2033-01-31' }
+// FESTIVALS THAT FOLLOW THE MOON, LOOKED UP (through 2030; a later year goes on only when chosen for a set,
+// until its dates are added). Ramadan and the Eids can move a day with the moon sighting: the weeks around
+// them are wide enough to hold it.
+export const DIWALI: Record<number, string> = { 2025: '2025-10-20', 2026: '2026-11-08', 2027: '2027-10-29', 2028: '2028-10-17', 2029: '2029-11-05', 2030: '2030-10-26' }
+export const HOLI: Record<number, string> = { 2026: '2026-03-04', 2027: '2027-03-22', 2028: '2028-03-11', 2029: '2029-03-01', 2030: '2030-03-20' }
+/** Passover's first day (it begins the evening before). */
+export const PASSOVER: Record<number, string> = { 2026: '2026-04-02', 2027: '2027-04-22', 2028: '2028-04-11', 2029: '2029-03-31', 2030: '2030-04-18' }
+/** Rosh Hashanah's first day (it begins the evening before). */
+export const ROSH_HASHANAH: Record<number, string> = { 2026: '2026-09-12', 2027: '2027-10-02', 2028: '2028-09-21', 2029: '2029-09-10', 2030: '2030-09-28' }
+/** Ramadan's first day, Eid al Fitr and Eid al Adha. */
+export const RAMADAN: Record<number, { start: string; fitr: string; adha: string }> = {
+  2026: { start: '2026-02-18', fitr: '2026-03-20', adha: '2026-05-27' }, 2027: { start: '2027-02-08', fitr: '2027-03-10', adha: '2027-05-16' },
+  2028: { start: '2028-01-28', fitr: '2028-02-27', adha: '2028-05-05' }, 2029: { start: '2029-01-16', fitr: '2029-02-15', adha: '2029-04-24' },
+  2030: { start: '2030-01-06', fitr: '2030-02-05', adha: '2030-04-13' },
+}
+
 /** Today where most members are (New York), as YYYY-MM-DD. */
 export function todayUS(now = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
@@ -687,6 +704,115 @@ export const PACKS: Record<PackId, PackDef> = {
     garland: { kind: 'bunting', colors: ['#d52b1e', '#ffffff'] },
     fireworks: ['#d52b1e', '#ffffff'],
   },
+  // FAITH AND CULTURE (Seb, 2026-12-10: "yes add those"). Passover, Rosh Hashanah and Ramadan and Eid stay calm
+  // (flowers, a glow, quiet sparkle). Diwali's fireworks, Holi's colour and the papel picado of Dia de los
+  // Muertos and Cinco de Mayo are their own traditions; never skulls, costumes or any other stereotype.
+  diwali: {
+    name: 'Diwali', says: 'Warm gold string lights, marigold petals drifting down, gold sparkle, fireworks at the end',
+    when: 'In the two weeks before Diwali, when the video talks about Diwali',
+    palette: ['#f97316', '#f5c542', '#db2777', '#6b21a8'], accent: '#c2410c', light: '#fde68a', saleColor: '#f5c542',
+    window: (y) => (DIWALI[y] ? [addDays(DIWALI[y], -14), addDays(DIWALI[y], 2)] : null),
+    cues: /\b(diwali|deepavali|happy diwali|diya|diyas|rangoli)\b/,
+    priority: 88,
+    fall: { shape: 'petal', colors: ['#f97316', '#f5c542', '#fb923c'] }, fallWord: 'marigold petals',
+    garland: { kind: 'bulbs', colors: ['#f5c542', '#fdba74', '#fff3c4'] },
+    sparkle: ['#fff3c4', '#f5c542'], fireworks: ['#f5c542', '#f97316', '#db2777', '#ffffff'],
+  },
+  ramadan: {
+    name: 'Ramadan and Eid', says: 'Gold crescent moons and stars hanging along the top, a deep teal glow, quiet gold sparkle',
+    when: 'Through Ramadan to just after Eid al Fitr, and the week around Eid al Adha, when the video talks about Ramadan or Eid',
+    palette: ['#0f766e', '#d4af37', '#1e3a8a', '#ffffff'], accent: '#0f766e', light: '#fde68a', saleColor: '#d4af37',
+    window: (y) => (RAMADAN[y] ? [[addDays(RAMADAN[y].start, -7), addDays(RAMADAN[y].fitr, 3)], [addDays(RAMADAN[y].adha, -7), addDays(RAMADAN[y].adha, 3)]] : null),
+    cues: /\b(ramadan|ramzan|ramadan mubarak|eid|eid mubarak|eid al fitr|eid al adha|iftar|suhoor|suhur)\b/,
+    priority: 88,
+    garland: { kind: 'moons', colors: ['#d4af37', '#f5d77a'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#0f766e'] },
+    sparkle: ['#fff3c4'],
+  },
+  holi: {
+    name: 'Holi', says: 'Clouds of bright colour in the corners, colourful confetti, bright bunting',
+    when: 'In the ten days before Holi, when the video talks about Holi or the festival of colours',
+    palette: ['#ec4899', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#a855f7'], accent: '#db2777', light: '#fde68a', saleColor: '#ec4899',
+    window: (y) => (HOLI[y] ? [addDays(HOLI[y], -10), addDays(HOLI[y], 1)] : null),
+    cues: /\b(holi|happy holi|festival of colou?rs)\b/,
+    priority: 88,
+    fall: { shape: 'confetti', colors: ['#ec4899', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#a855f7'] },
+    garland: { kind: 'bunting', colors: ['#ec4899', '#facc15', '#22c55e', '#3b82f6', '#f97316'] },
+    edge: { hook: 'powder', end: 'powder', colors: ['#ec4899', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#a855f7'] },
+  },
+  passover: {
+    name: 'Passover', says: 'Soft blue and white flowers in the corners, a gentle glow, quiet sparkle',
+    when: 'In the two weeks before Passover and through it, when the video talks about Passover or a seder',
+    palette: ['#1d4ed8', '#ffffff', '#d4af37', '#93c5fd'], accent: '#1d4ed8', light: '#bfdbfe', saleColor: '#d4af37',
+    window: (y) => (PASSOVER[y] ? [addDays(PASSOVER[y], -14), addDays(PASSOVER[y], 7)] : null),
+    cues: /\b(passover|pesach|seder|seder plate|matzah|matzo|chag sameach)\b/,
+    priority: 88,
+    edge: { hook: 'blooms', end: 'glow', colors: ['#93c5fd', '#ffffff', '#1d4ed8'] },
+    sparkle: ['#ffffff', '#e0ecff'],
+  },
+  roshhashanah: {
+    name: 'Rosh Hashanah', says: 'A warm honey gold glow, red and gold flowers on the hook, quiet gold sparkle',
+    when: 'In the ten days before Rosh Hashanah, when the video talks about Rosh Hashanah or the Jewish New Year',
+    palette: ['#b91c1c', '#d4a017', '#ffffff', '#7c2d12'], accent: '#b91c1c', light: '#fde68a', saleColor: '#d4a017',
+    window: (y) => (ROSH_HASHANAH[y] ? [addDays(ROSH_HASHANAH[y], -10), addDays(ROSH_HASHANAH[y], 2)] : null),
+    cues: /\b(rosh hashanah|rosh hashana|jewish new year|shana tova|shanah tovah|apples and honey)\b/,
+    priority: 88,
+    edge: { hook: 'blooms', end: 'glow', colors: ['#b91c1c', '#d4a017', '#fca5a5'] },
+    sparkle: ['#fff3c4', '#d4a017'],
+  },
+  kwanzaa: {
+    name: 'Kwanzaa', says: 'Red, black and green bunting, a warm glow, quiet gold sparkle',
+    when: 'From December 19 to January 1, when the video talks about Kwanzaa',
+    palette: ['#b91c1c', '#141414', '#15803d', '#d4a017'], accent: '#15803d', light: '#fde68a', saleColor: '#d4a017',
+    window: (y) => [isoDay(y, 12, 19), isoDay(y + 1, 1, 1)],
+    cues: /\b(kwanzaa|habari gani|kinara)\b/,
+    priority: 91,
+    garland: { kind: 'bunting', colors: ['#b91c1c', '#141414', '#15803d'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#d4a017'] },
+    sparkle: ['#fff3c4'],
+  },
+  dayofthedead: {
+    name: 'D\u00eda de los Muertos', says: 'Papel picado along the top, marigold petals drifting down, a warm glow',
+    when: 'From October 20 to November 2, when the video talks about D\u00eda de los Muertos or an ofrenda',
+    palette: ['#f97316', '#db2777', '#7c3aed', '#14b8a6', '#facc15'], accent: '#c2410c', light: '#fde68a', saleColor: '#f97316',
+    window: (y) => [isoDay(y, 10, 20), isoDay(y, 11, 2)],
+    cues: /\b(dia de los muertos|dia de muertos|day of the dead|ofrenda|cempasuchil)\b/,
+    priority: 89,
+    fall: { shape: 'petal', colors: ['#f97316', '#facc15', '#fb923c'] }, fallWord: 'marigold petals',
+    garland: { kind: 'picado', colors: ['#f97316', '#db2777', '#7c3aed', '#14b8a6', '#facc15'] },
+    edge: { hook: 'glow', end: 'glow', colors: ['#f97316'] },
+  },
+  cincodemayo: {
+    name: 'Cinco de Mayo', says: 'Bright papel picado along the top, colourful confetti',
+    when: 'From April 28 to May 5, when the video talks about Cinco de Mayo',
+    palette: ['#16a34a', '#ffffff', '#dc2626', '#f97316', '#facc15', '#0ea5e9'], accent: '#16a34a', light: '#fde68a', saleColor: '#dc2626',
+    window: (y) => [isoDay(y, 4, 28), isoDay(y, 5, 5)],
+    cues: /\b(cinco de mayo)\b/,
+    priority: 85,
+    fall: { shape: 'confetti', colors: ['#16a34a', '#dc2626', '#facc15', '#0ea5e9', '#f97316'] },
+    garland: { kind: 'picado', colors: ['#16a34a', '#dc2626', '#f97316', '#facc15', '#0ea5e9', '#ec4899'] },
+  },
+  // SALES NAMED FOR A COMPANY'S EVENT (Seb, 2026-12-10): plain names on the video; on only when the creator says them.
+  dealdays: {
+    name: 'Deal Days', says: 'The offer on a badge when it is said, the code at the end, sparkle, a coupon edge. Never a store\u2019s own name or look',
+    when: 'In July and in October, when the video talks about Prime Day, Prime Big Deal Days or deal days',
+    palette: ['#0d9488', '#facc15', '#ffffff', '#141414'], accent: '#0d9488', light: '#fde68a', saleColor: '#facc15',
+    window: (y) => [[isoDay(y, 6, 25), isoDay(y, 7, 31)], [isoDay(y, 10, 1), isoDay(y, 10, 20)]],
+    cues: /\b(prime day|prime big deal days|prime deal days|big deal days|deal days)\b/,
+    priority: 96, saleFirst: true,
+    edge: { hook: 'glow', end: 'dash', colors: ['#facc15'] },
+    sparkle: ['#fff3c4', '#facc15'],
+  },
+  singlesday: {
+    name: '11.11 Sale', says: 'Red and gold: the offer on a badge when it is said, the code at the end, gold sparkle, a coupon edge',
+    when: 'From November 1 to November 11, when the video talks about Singles\u2019 Day or 11.11',
+    palette: ['#dc2626', '#f5c542', '#ffffff', '#141414'], accent: '#dc2626', light: '#fde68a', saleColor: '#f5c542',
+    window: (y) => [isoDay(y, 11, 1), isoDay(y, 11, 11)],
+    cues: /\b(singles day|double 11|double eleven|11\.11|eleven eleven)\b/,
+    priority: 97, saleFirst: true,
+    edge: { hook: 'glow', end: 'dash', colors: ['#f5c542'] },
+    sparkle: ['#fff3c4', '#f5c542'],
+  },
 }
 
 /** What falls or floats, in a member's words. */
@@ -695,16 +821,17 @@ const FALL_WORDS: Record<FallShape, string> = { snow: 'snow', heart: 'hearts', p
 /** How the look picker groups the packs. */
 export const PACK_GROUPS: Array<{ name: string; ids: PackId[] }> = [
   { name: 'Holidays and events', ids: ['holiday', 'newyear', 'valentines', 'lunar', 'gameday', 'mardigras', 'stpatricks', 'easter', 'earthday', 'teacherweek', 'mothersday', 'graduation', 'fathersday', 'july4', 'canadaday', 'christmasjuly', 'dogday', 'grandparentsday', 'catday', 'halloween', 'thanksgiving'] },
+  { name: 'Faith and culture', ids: ['ramadan', 'holi', 'passover', 'cincodemayo', 'roshhashanah', 'diwali', 'dayofthedead', 'kwanzaa'] },
   { name: 'Heritage and remembrance', ids: ['blackhistory', 'womensday', 'womenshistory', 'memorialday', 'pride', 'juneteenth', 'veteransday'] },
   { name: 'Seasons', ids: ['newyearfitness', 'winter', 'springbreak', 'spring', 'weddingseason', 'summer', 'backtoschool', 'fall'] },
-  { name: 'Sales', ids: ['sale', 'presidentsday', 'mothersdaysale', 'laborday', 'blackfriday', 'smallbusiness', 'boxingday'] },
+  { name: 'Sales', ids: ['sale', 'presidentsday', 'mothersdaysale', 'dealdays', 'laborday', 'singlesday', 'blackfriday', 'smallbusiness', 'boxingday'] },
   { name: 'Themes, any time', ids: ['birthday', 'travel', 'wedding', 'baby', 'pets', 'fitness', 'outdoors', 'selfcare'] },
 ]
 
 // ── THE WORDS ──
 /** Words made plain for matching: lower case, apostrophes out, other marks a space ($ and % kept). */
 export function plainWords(s: string): string {
-  return ` ${String(s || '').toLowerCase().replace(/[’'`]/g, '').replace(/[^a-z0-9%$.]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim()} `
+  return ` ${String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'`]/g, '').replace(/[^a-z0-9%$.]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim()} `
 }
 const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
 const ONES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 }
@@ -846,7 +973,11 @@ export interface PackPick { id: PackId; why: string; variant?: string }
 function inWindow(def: PackDef, today: string): boolean {
   if (!def.window) return true
   const y = Number(today.slice(0, 4))
-  return [y - 1, y].some((yy) => { const w = def.window!(yy); return !!w && w[0] <= today && today <= w[1] })
+  return [y - 1, y].some((yy) => {
+    const w = def.window!(yy)
+    const spans: Array<[string, string]> = !w ? [] : Array.isArray(w[0]) ? (w as Array<[string, string]>) : [w as [string, string]]
+    return spans.some(([a, b]) => a <= today && today <= b)
+  })
 }
 /** The packs whose weeks today is in (for the look picker's preview). */
 export function packsInSeason(today: string): PackId[] {
@@ -937,7 +1068,7 @@ export function packPlan(pick: PackPick, facts: SaleFacts | null, o: { seconds: 
   if (def.garland) {
     const ws = L === 'bold' ? [whole] : [H, Ewin]
     season.garland = ws.map((w) => ({ kind: def.garland!.kind, from: w.from, to: w.to, colors: v?.garland ?? def.garland!.colors }))
-    parts.push(`${def.garland.kind === 'bulbs' ? 'string lights' : def.garland.kind === 'lanterns' ? 'lanterns' : def.garland.kind === 'hearts' ? 'a string of hearts' : 'bunting'} along the top ${where(ws)}`)
+    parts.push(`${({ bulbs: 'string lights', lanterns: 'lanterns', hearts: 'a string of hearts', bunting: 'bunting', moons: 'crescent moons and stars', picado: 'papel picado' } as Record<GarlandKind, string>)[def.garland.kind]} along the top ${where(ws)}`)
   }
   // The edge.
   if (def.edge) {
@@ -946,7 +1077,7 @@ export function packPlan(pick: PackPick, facts: SaleFacts | null, o: { seconds: 
     const endKind = e.end ?? e.hook
     const list: NonNullable<SeasonPlan['edge']> = []
     const say: string[] = []
-    const word = (k: EdgeKind) => def.edgeNames?.[k] ?? ({ stripe: 'a candy stripe', glow: 'a glow at the edges', ribbon: 'a gift ribbon', dash: 'a coupon edge', notebook: 'a notebook spiral', web: 'cobwebs and a spider', blooms: def.edge?.shape === 'heart' ? 'hearts in the corners' : 'flowers in the corners', frost: 'frosted corners' }[k])
+    const word = (k: EdgeKind) => def.edgeNames?.[k] ?? ({ stripe: 'a candy stripe', glow: 'a glow at the edges', ribbon: 'a gift ribbon', dash: 'a coupon edge', notebook: 'a notebook spiral', web: 'cobwebs and a spider', blooms: def.edge?.shape === 'heart' ? 'hearts in the corners' : 'flowers in the corners', frost: 'frosted corners', powder: 'clouds of colour in the corners' }[k])
     const colors = v?.edgeColors ?? e.colors
     if (hookKind) list.push({ kind: hookKind, from: H.from, to: H.to, colors, ...(e.shape ? { shape: e.shape } : {}) })
     if (endKind) list.push({ kind: endKind, from: Ewin.from, to: Ewin.to, colors, ...(e.shape ? { shape: e.shape } : {}) })
