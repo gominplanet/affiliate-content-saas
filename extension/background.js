@@ -12190,6 +12190,75 @@ function liftoffWake(minutes) {
   try { chrome.alarms.create(LIFTOFF_ALARM, { delayInMinutes: Math.max(1, Math.min(1440, minutes)) }) } catch (e) {}
 }
 
+// ── 1.68.0 RECONNECT WITH BRANDS, SENT WITH THE MVP PAGE CLOSED ──────────────
+// (MVP lib/reconnect-server; Seb, 2026-12-10: "make it send overnight without
+// the page opening"). The Reconnect page hands SCOUT a key that opens that one
+// run and nothing else. SCOUT wakes itself with an alarm, asks MVP for the next
+// brand (MVP decides the window, the day's amount and the pace), sends it in
+// the shared hidden tab exactly as a bulk message is sent, reports what
+// happened, and sleeps until the next brand is due. While it sends it asks
+// Chrome to keep the computer awake, and lets go while it waits. A stale key,
+// or a run stopped or done, makes SCOUT forget it.
+const RECONNECT_ALARM = 'mvp-reconnect'
+const RECONNECT_STORE = 'mvpReconnect'
+let reconnectBusy = false
+function reconnectStayAwake(on) {
+  try { if (!chrome.power) return; if (on) chrome.power.requestKeepAwake('system'); else chrome.power.releaseKeepAwake() } catch (e) {}
+}
+function reconnectWake(seconds) {
+  try { chrome.alarms.create(RECONNECT_ALARM, { delayInMinutes: Math.max(0.5, Math.min(1440, seconds / 60)) }) } catch (e) {}
+}
+async function reconnectForget() {
+  try { await chrome.storage.local.remove(RECONNECT_STORE) } catch (e) {}
+  try { chrome.alarms.clear(RECONNECT_ALARM) } catch (e) {}
+  reconnectStayAwake(false)
+}
+async function reconnectCall(st, body) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => { try { ctrl.abort() } catch (e) {} }, 25000)
+  try {
+    const r = await fetch(st.origin + '/api/cc/reconnect/runner', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + st.key }, body: JSON.stringify(body), signal: ctrl.signal })
+    if (r.status === 401) return { stop: true }
+    return await r.json().catch(() => ({}))
+  } finally { clearTimeout(timer) }
+}
+async function reconnectTick() {
+  if (reconnectBusy) return
+  let st = null
+  try { st = (await chrome.storage.local.get(RECONNECT_STORE))[RECONNECT_STORE] || null } catch (e) {}
+  if (!st || !st.key || !LIFTOFF_ORIGINS.test(st.origin || '')) return
+  reconnectBusy = true
+  try {
+    const n = await reconnectCall(st, { action: 'next' })
+    if (n.stop || n.done) { await reconnectForget(); return }
+    if (n.target) {
+      reconnectStayAwake(true)
+      const segs = Array.isArray(n.segments) ? n.segments.map(String) : []
+      const text = segs.join('\n\n---- Add to Message Group ----\n\n')
+      let r = null
+      try {
+        r = n.target.asin
+          ? await sendByAsinApi(String(n.target.asin), text, n.target.campaignId ? [String(n.target.campaignId)] : [])
+          : await sendByAsinApi('', text, [], String(n.target.gcorId || ''))
+      } catch (e) { r = { ok: false, reason: 'exception' } }
+      await reconnectCall(st, { action: 'result', targetId: n.target.id, ok: !!(r && r.ok), reason: r && r.ok ? null : ((r && (r.reason || r.error)) || 'no reason given'), segments: segs })
+      reconnectWake(Number(n.gapSeconds) || 45)
+      return
+    }
+    reconnectStayAwake(false)
+    if (n.wait === 'window') reconnectWake(Math.min(60, Math.max(1, Number(n.opensInMinutes) || 30)) * 60)
+    else if (n.wait === 'day') reconnectWake(15 * 60)
+    else if (n.wait === 'paused') reconnectWake(10 * 60)
+    else reconnectWake(60)
+  } catch (e) {
+    reconnectWake(120)
+  } finally {
+    reconnectBusy = false
+  }
+}
+try { chrome.alarms.onAlarm.addListener((a) => { if (a && a.name === RECONNECT_ALARM) void reconnectTick() }) } catch (e) {}
+try { chrome.runtime.onStartup.addListener(() => { void reconnectTick() }) } catch (e) {}
+
 // A background tab is ours when SCOUT opened it, or when its address says so:
 // after a restart or an update SCOUT no longer knows the id it opened.
 const LIFTOFF_BG_URL = /\/liftoff\?(.*&)?background=1(&|$)/
@@ -12330,6 +12399,28 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   }
   // The page asks SCOUT to keep Liftoff running (or to stop), from its own
   // origin, which is where the background tab will be opened.
+  // 1.68.0: the Reconnect page hands SCOUT its run (or takes it back), from MVP's own origin only.
+  if (msg.type === 'MVP_RECONNECT_AUTO') {
+    let origin = ''
+    try { origin = new URL((sender && (sender.url || (sender.tab && sender.tab.url))) || '').origin } catch (e) {}
+    if (!LIFTOFF_ORIGINS.test(origin)) { sendResponse({ ok: false, error: 'bad-origin' }); return false }
+    if (msg.on === true && typeof msg.key === 'string' && /^[A-Za-z0-9_-]{30,80}$/.test(msg.key)) {
+      void chrome.storage.local.set({ [RECONNECT_STORE]: { key: msg.key, origin, runId: String(msg.runId || '').slice(0, 64), since: Date.now() } })
+        .then(() => { void reconnectTick(); sendResponse({ ok: true, on: true, alarms: !!chrome.alarms, keepAwake: !!chrome.power }) })
+        .catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    } else {
+      void reconnectForget().then(() => sendResponse({ ok: true, on: false }))
+    }
+    return true
+  }
+  if (msg.type === 'MVP_RECONNECT_STATE') {
+    void chrome.storage.local.get(RECONNECT_STORE).then((o) => {
+      const st = o && o[RECONNECT_STORE]
+      try { chrome.alarms.get(RECONNECT_ALARM, (a) => sendResponse({ ok: true, on: !!(st && st.key), runId: (st && st.runId) || null, nextAt: a ? a.scheduledTime : null })) }
+      catch (e) { sendResponse({ ok: true, on: !!(st && st.key), runId: (st && st.runId) || null, nextAt: null }) }
+    })
+    return true
+  }
   if (msg.type === 'MVP_LIFTOFF_AUTO') {
     let origin = ''
     try { origin = new URL((sender && (sender.url || (sender.tab && sender.tab.url))) || '').origin } catch (e) {}

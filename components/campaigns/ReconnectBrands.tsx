@@ -15,8 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check } from 'lucide-react'
-import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
-import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION } from '@/lib/scout-version'
+import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
+import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION } from '@/lib/scout-version'
 import {
   AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
   messageProblems, splitMessage, type Audience, type Ask,
@@ -30,7 +30,19 @@ const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'P
 const fmtWait = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
 
 interface Counts { chats: number; accepted: number; messaged: number; never: number; recent: number; blocked: number; noChat: number; campaigns: number }
-interface RunRow { id: string; audience: Audience; per_day: number; window_hours: number; start_hour: number; time_zone: string; status: string; total: number }
+interface RunRow { id: string; audience: Audience; per_day: number; window_hours: number; start_hour: number; time_zone: string; status: string; total: number; runner?: string | null; runner_seen_at?: string | null; paused_reason?: string | null }
+
+/** HAND THE RUN TO SCOUT (SCOUT 1.68.0): a fresh key for this run, given to SCOUT, which then sends with this
+ *  page closed. An older SCOUT, or a handover that fails, leaves the page sending, and says so. */
+async function handToScout(): Promise<'scout' | 'page' | 'old'> {
+  const s = await getScoutStatus()
+  if (!s.installed || !scoutAtLeast(s.version, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION)) { await api({ action: 'page_runner' }); return 'old' }
+  const k = await api({ action: 'runner_key' })
+  if (!k.key) { await api({ action: 'page_runner' }); return 'page' }
+  const h = await requestReconnectAuto(true, k.key, k.runId)
+  if (!h.ok) { await api({ action: 'page_runner' }); return 'page' }
+  return 'scout'
+}
 interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
 interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
 interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; error?: string }
@@ -61,13 +73,15 @@ export default function ReconnectBrands() {
   )
 }
 
-function Guidance() {
+function Guidance({ scout = false }: { scout?: boolean }) {
   return (
     <div className="rounded-xl p-3 text-[13px] flex gap-2.5" style={{ background: 'rgba(124,58,237,.08)', border: '1px solid rgba(124,58,237,.25)' }}>
       <Moon size={16} className="shrink-0 mt-0.5" style={{ color: PINK }} />
       <div className="space-y-1">
         <p className="font-semibold">While MVP sends, let it do its thing</p>
-        <p>Leave this page open and in front, keep your computer awake and plugged in, and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default.</p>
+        {scout
+          ? <p>SCOUT sends this on its own, so you can close MVP. Keep the computer on, plugged in and Chrome open (SCOUT keeps the computer awake while it sends), and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default.</p>
+          : <p>Leave this page open and in front, keep your computer awake and plugged in, and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default. With SCOUT {SCOUT_RECONNECT_BACKGROUND_MIN_VERSION} or newer, SCOUT sends with this page closed.</p>}
       </div>
     </div>
   )
@@ -123,6 +137,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox, ...(audience === 'chats' ? { brands } : {}) })
     setStarting(false)
     if (!j.ok) { setErr(j.error || 'Could not start.'); return }
+    await handToScout()
     await reload()
   }
   return (
@@ -222,9 +237,27 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
     document.addEventListener('visibilitychange', onVis)
     return () => { document.removeEventListener('visibilitychange', onVis); try { lock?.release() } catch { /* gone */ } }
   }, [run.status])
-  // THE SENDER: while the run is on and this page is open.
+  // SCOUT SENDS IT (1.68.0): this page only shows how it goes, and hands the run back to SCOUT if SCOUT lost it.
+  const scoutRuns = run.runner === 'scout'
+  const [scoutNext, setScoutNext] = useState<number | null>(null)
   useEffect(() => {
-    if (run.status !== 'running') return
+    if (!scoutRuns || run.status !== 'running') return
+    let on = true, rehanded = false
+    const look = async () => {
+      const s = await requestReconnectState()
+      if (!on) return
+      if (s.ok && !s.on && !rehanded) { rehanded = true; await handToScout() }
+      setScoutNext(s.ok && s.nextAt ? s.nextAt : null)
+      void reload()
+    }
+    void look()
+    const t = setInterval(look, 30_000)
+    return () => { on = false; clearInterval(t) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoutRuns, run.status, run.id])
+  // THE PAGE SENDS IT: an older SCOUT, while the run is on and this page is open.
+  useEffect(() => {
+    if (run.status !== 'running' || run.runner === 'scout') return
     let stop = false
     let fails = 0, done = 0
     ;(async () => {
@@ -241,8 +274,8 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
           await api({ action: 'result', targetId: n.target.id, ok: r.ok, reason: r.ok ? null : r.reason || r.error, segments })
           fails = r.ok ? 0 : fails + 1
           done++
+          // Five in a row that did not go pause the run on MVP's side (lib/reconnect-server), with the reason.
           if (fails >= 5) {
-            await api({ action: 'pause' })
             setLine('Paused: five brands in a row did not go. Check you are signed in to Amazon in this browser, then press Resume.')
             await reload()
             break
@@ -263,8 +296,15 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
     })()
     return () => { stop = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.status, run.id])
-  const act = async (action: string) => { await api({ action }); setScoutMissing(false); await reload() }
+  }, [run.status, run.id, run.runner])
+  const act = async (action: string) => {
+    await api({ action })
+    setScoutMissing(false)
+    if (action === 'resume') await handToScout()
+    if (action === 'stop') { try { await requestReconnectAuto(false) } catch { /* SCOUT forgets it on its own */ } }
+    await reload()
+  }
+  const seen = run.runner_seen_at ? Math.max(0, Math.round((Date.now() - Date.parse(run.runner_seen_at)) / 60_000)) : null
   const c = p.counts
   return (
     <div className="space-y-4">
@@ -279,7 +319,13 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
           ))}
         </div>
         <p className="text-[13px]">{p.sentToday} of {run.per_day} sent in the last 24 hours. Window: {hourLabel(run.start_hour)} for {run.window_hours} hours ({run.time_zone}). {p.nights ? `About ${p.nights} more ${p.nights === 1 ? 'day' : 'days'} to finish.` : ''}</p>
-        {run.status === 'running' && <p className="text-[13px] font-semibold inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {line || 'Starting…'}</p>}
+        {run.status === 'running' && scoutRuns && (
+          <p className="text-[13px] font-semibold inline-flex flex-wrap items-center gap-1.5"><Check size={13} style={{ color: '#16a34a' }} /> SCOUT is sending this in the background. You can close this page.
+            <span className="font-normal" style={soft}>{seen == null ? 'SCOUT has not checked in yet.' : `SCOUT last checked in ${seen === 0 ? 'just now' : `${seen} min ago`}.`}{scoutNext ? ` It wakes next at ${new Date(scoutNext).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''}</span>
+          </p>
+        )}
+        {run.status === 'running' && !scoutRuns && <p className="text-[13px] font-semibold inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {line || 'Starting…'}</p>}
+        {run.status === 'paused' && run.paused_reason && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: '#b45309' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {run.paused_reason}</p>}
         {scoutMissing && <p className="text-[13px] inline-flex items-center gap-1.5" style={{ color: '#e11d48' }}><AlertTriangle size={13} /> Open Chrome with SCOUT on, then press Resume.</p>}
         <div className="flex flex-wrap gap-2">
           {run.status === 'running'
@@ -290,7 +336,7 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
           <button type="button" onClick={() => { if (confirm('Stop this reconnect? Brands already messaged stay messaged; the rest are not sent.')) void act('stop') }} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ border: '1px solid var(--border)' }}><Square size={13} /> Stop</button>
         </div>
       </section>
-      <Guidance />
+      <Guidance scout={scoutRuns} />
       <section className="rounded-xl p-4 space-y-1.5" style={{ border: '1px solid var(--border)' }}>
         <h3 className="font-semibold text-[14px]">Latest</h3>
         {p.recent.length === 0 && <p className="text-[13px]" style={soft}>Nothing sent yet.</p>}

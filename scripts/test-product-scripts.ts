@@ -10,6 +10,7 @@
 // scene for every line; what went in is said; SCOUT 1.58.0 reads the reviews
 // without a reviewer's name, with why the critical ones are missing; the
 // tool sits in Labs for the team first.
+import { SCOUT_PERMISSIONS } from '../lib/scout-version'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import {
@@ -150,7 +151,7 @@ check('SCOUT reads the words and stars, never a reviewer\'s name or picture', /\
   check('SCOUT 1.58.0 or later, the app agrees, the reviews page allowed on a host it already has, no new permission',
     /^1\.(5[8-9]|[6-9]\d)\./.test(M.version) && read('lib/scout-version.ts').includes(`SCOUT_LATEST_VERSION = '${M.version}'`) && /SCOUT_AMAZON_REVIEWS_MIN_VERSION = '1\.58\.0'/.test(read('lib/scout-version.ts'))
     && M.host_permissions.includes('https://www.amazon.com/product-reviews/*') && M.host_permissions.includes('https://www.amazon.com/dp/*')
-    && JSON.stringify(M.permissions.slice().sort()) === JSON.stringify(['activeTab', 'alarms', 'downloads', 'scripting', 'storage', 'tabs']))
+    && JSON.stringify(M.permissions.slice().sort()) === JSON.stringify([...SCOUT_PERMISSIONS].sort()))
   check('the store note says what 1.58.0 reads', /\*\*1\.58\.0\*\*: Amazon reviews for MVP's Video Scripts/.test(read('extension/CHROME-WEB-STORE.md')))
 
   // ── THE PAGE AND THE ROUTE ─────────────────────────────────────────────────

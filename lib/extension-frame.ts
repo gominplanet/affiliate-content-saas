@@ -424,6 +424,22 @@ export async function requestSendByBrand(gcorId: string, message: string): Promi
   return { ok: !!resp.ok, error: resp.error, reason: resp.reason, groups: resp.groups, campaignId: resp.campaignId, brand: resp.brand }
 }
 
+/** SCOUT 1.68.0: hand a Reconnect run to SCOUT (on, with the run's key) so it sends with the page closed,
+ *  or take it back (off). */
+export async function requestReconnectAuto(on: boolean, key?: string, runId?: string): Promise<{ ok: boolean; on?: boolean; keepAwake?: boolean; error?: string }> {
+  if (!(await isExtensionAvailable())) return { ok: false, error: 'not-installed' }
+  const resp = await sendToExtension<{ ok?: boolean; on?: boolean; keepAwake?: boolean; error?: string }>({ type: 'MVP_RECONNECT_AUTO', on, ...(on ? { key, runId } : {}) }, 15000)
+  if (!resp) return { ok: false, error: 'timeout' }
+  return { ok: !!resp.ok, on: resp.on, keepAwake: resp.keepAwake, error: resp.error }
+}
+/** Whether SCOUT holds a Reconnect run, and when it wakes next. */
+export async function requestReconnectState(): Promise<{ ok: boolean; on?: boolean; runId?: string | null; nextAt?: number | null; error?: string }> {
+  if (!(await isExtensionAvailable())) return { ok: false, error: 'not-installed' }
+  const resp = await sendToExtension<{ ok?: boolean; on?: boolean; runId?: string | null; nextAt?: number | null; error?: string }>({ type: 'MVP_RECONNECT_STATE' }, 10000)
+  if (!resp) return { ok: false, error: 'timeout' }
+  return { ok: !!resp.ok, on: resp.on, runId: resp.runId, nextAt: resp.nextAt }
+}
+
 export interface BrandChat { brand: string; lastMsgTs: number; lastReadTs: number; unread: boolean }
 export interface BrandChatsResult { ok: boolean; chats?: BrandChat[]; error?: string }
 

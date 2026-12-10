@@ -13,7 +13,8 @@ import {
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
-import { SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION } from '../lib/scout-version'
+import { SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION } from '../lib/scout-version'
+import { pauseWords, hashKey, newRunnerKey, PAUSE_AFTER_FAILS } from '../lib/reconnect-server'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 
 const failures: string[] = []
@@ -75,15 +76,29 @@ check('a blank line starts a new chat message, four at most', JSON.stringify(spl
 const BG = read('extension/background.js'), CT = read('extension/content.js')
 check('SCOUT reads the brand list Seb captured, read only, in the creator’s session', /fetch\('\/connect\/api\/brands', \{\s*method: 'GET', credentials: 'include'/.test(BG) && /b\.brandNameDisplayString/.test(BG) && /msg\.type === 'MVP_CC_BRANDS'/.test(BG))
 check('and sends by brand id through the same path, finding a campaign with Amazon’s brand filter', /msg\.type === 'MVP_CC_SEND_BY_BRAND'/.test(BG) && /sendByAsinApi\('', msg\.message \|\| '', \[\], String\(msg\.gcorId \|\| ''\)\)/.test(BG) && /gcorIdList: \(!A && gcorId\) \? \[gcorId\] : null/.test(CT) && /'no-campaign-for-brand'/.test(CT))
-check('SCOUT 1.67.0 is the release: manifest, MVP, the minimum, the news and the store notes', JSON.parse(read('extension/manifest.json')).version === '1.67.0' && SCOUT_LATEST_VERSION === '1.67.0' && SCOUT_CC_BRANDS_MIN_VERSION === '1.67.0' && !!SCOUT_RELEASES.find((r) => r.version === '1.67.0' && r.notes.every((n) => n.text.length <= 110)) && /Latest release: \*\*1\.67\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
+check('SCOUT 1.67.0 brought the brand list (later releases keep it): the minimum, the news and the store notes', SCOUT_CC_BRANDS_MIN_VERSION === '1.67.0' && JSON.parse(read('extension/manifest.json')).version === SCOUT_LATEST_VERSION && !!SCOUT_RELEASES.find((r) => r.version === '1.67.0' && r.notes.every((n) => n.text.length <= 110)) && /\*\*1\.67\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
 check('an older SCOUT is said, and the list waits for it', /Needs SCOUT \$\{SCOUT_CC_BRANDS_MIN_VERSION\}/.test(read('components/campaigns/ReconnectBrands.tsx')))
 check('brands by id need migration 488, said in words', /add column if not exists gcor_id text/.test(read('supabase/migrations/488_reconnect_brand_ids.sql')) && /alter column asin drop not null/.test(read('supabase/migrations/488_reconnect_brand_ids.sql')) && /migration 488/.test(read('app/api/cc/reconnect/route.ts')))
 
+// ── SENT BY SCOUT WITH THE PAGE CLOSED (SCOUT 1.68.0) ──
+const R = read('app/api/cc/reconnect/route.ts'), SV = read('lib/reconnect-server.ts')
+const RR = read('app/api/cc/reconnect/runner/route.ts'), PG = read('components/campaigns/ReconnectBrands.tsx')
+const k1 = newRunnerKey(), k2 = newRunnerKey()
+check('SCOUT\u2019s key is random and only its hash is kept', k1 !== k2 && /^[A-Za-z0-9_-]{40,}$/.test(k1) && hashKey(k1).length === 64 && hashKey(k1) !== k1 && /runner_key_hash: hashKey\(key\)/.test(R) && !/runner_key: /.test(R))
+check('the key opens one run: next and result, nothing else; stale, stopped or done means stop', /\.eq\('runner_key_hash', hashKey\(key\)\)/.test(RR) && /stop: true/.test(RR) && /r\.status === 'stopped' \|\| r\.status === 'done'/.test(RR) && /action === 'next'/.test(RR) && /action === 'result'/.test(RR) && !/from\('campaigns'\)|from\('integrations'\)/.test(RR))
+check('a new key on every start and resume; stop takes it away', /if \(action === 'runner_key'\)/.test(R) && /action === 'resume'\) await handToScout\(\)/.test(PG) && /runner_key_hash: null/.test(R) && /requestReconnectAuto\(false\)/.test(PG))
+check('five failures in a row pause the run on MVP\u2019s side with the reason, for SCOUT too', PAUSE_AFTER_FAILS === 5 && /paused_reason: words/.test(SV) && /Amazon looks signed out in Chrome/.test(pauseWords(['not-signed-in', 'x', 'y', 'z', 'w'])) && /the last: no-context-token/.test(pauseWords(['no-context-token'])))
+check('SCOUT wakes itself, asks MVP, sends as a bulk message does, reports, sleeps until the next is due', /const RECONNECT_ALARM = 'mvp-reconnect'/.test(BG) && /\/api\/cc\/reconnect\/runner/.test(BG) && /reconnectWake\(Number\(n\.gapSeconds\) \|\| 45\)/.test(BG) && /sendByAsinApi\('', text, \[\], String\(n\.target\.gcorId \|\| ''\)\)/.test(BG) && /a\.name === RECONNECT_ALARM\) void reconnectTick\(\)/.test(BG) && /onStartup\.addListener\(\(\) => \{ void reconnectTick\(\) \}\)/.test(BG))
+check('only MVP\u2019s own pages can hand SCOUT a run', /msg\.type === 'MVP_RECONNECT_AUTO'/.test(BG) && /if \(!LIFTOFF_ORIGINS\.test\(origin\)\) \{ sendResponse\(\{ ok: false, error: 'bad-origin' \}\)/.test(BG.slice(BG.indexOf("msg.type === 'MVP_RECONNECT_AUTO'"))))
+check('the computer stays awake only while sending, and is let go while waiting', /chrome\.power\.requestKeepAwake\('system'\)/.test(BG) && /chrome\.power\.releaseKeepAwake\(\)/.test(BG) && JSON.parse(read('extension/manifest.json')).permissions.includes('power') && /New permission `power`/.test(read('extension/CHROME-WEB-STORE.md')))
+check('SCOUT 1.68.0 is the release, and an older SCOUT leaves the page sending, said', SCOUT_LATEST_VERSION === '1.68.0' && SCOUT_RECONNECT_BACKGROUND_MIN_VERSION === '1.68.0' && JSON.parse(read('extension/manifest.json')).version === '1.68.0' && !!SCOUT_RELEASES.find((r) => r.version === '1.68.0') && /if \(run\.status !== 'running' \|\| run\.runner === 'scout'\) return/.test(PG) && /SCOUT sends with this page closed/.test(PG))
+check('the page says SCOUT is sending, when it last checked in and when it wakes next', /SCOUT is sending this in the background\. You can close this page\./.test(PG) && /SCOUT last checked in/.test(PG) && /It wakes next at/.test(PG))
+check('sending with the page closed is migration 489, said in words', /add column if not exists runner_key_hash text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /add column if not exists paused_reason text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /migration 489/.test(R))
+
 // ── THE ROUTE, THE PAGE, THE GATE ──
-const R = read('app/api/cc/reconnect/route.ts')
 check('Labs first: admin only', canUsePreview('cc_reconnect', 'admin') && !canUsePreview('cc_reconnect', 'pro'))
-check('the route checks the window, the day’s amount and hands out one brand at a time', /inWindow\(now, \{ timeZone: run\.time_zone, startHour: run\.start_hour, hours: run\.window_hours \}\)/.test(R) && /allowance\(sent, run\.per_day, now\)/.test(R) && /\.eq\('state', 'queued'\)\.select\('id'\)/.test(R) && /lt\('leased_at'/.test(R))
-check('a sent message is logged where Brand Hub and the 90 day skip read it', /from\('brand_messages'\)\.insert\(\{ user_id: ownerId, brand_name: t\.brand_name, direction: 'outbound', channel: 'cc'/.test(R) && /messaged_at: now\.toISOString\(\)/.test(R))
+check('the window, the day’s amount and one brand at a time, decided on MVP’s side for the page and SCOUT alike', /inWindow\(now, \{ timeZone: run\.time_zone, startHour: run\.start_hour, hours: run\.window_hours \}\)/.test(SV) && /allowance\(sent, run\.per_day, now\)/.test(SV) && /\.eq\('state', 'queued'\)\.select\('id'\)/.test(SV) && /lt\('leased_at'/.test(SV) && /nextBrand\(db, run as unknown as RunRow, now\)/.test(R))
+check('a sent message is logged where Brand Hub and the 90 day skip read it', /from\('brand_messages'\)\.insert\(\{ user_id: run\.user_id, brand_name: t\.brand_name, direction: 'outbound', channel: 'cc'/.test(SV) && /messaged_at: now\.toISOString\(\)/.test(SV))
 check('a version with a problem is refused, said in words', /messageProblems\(v\)/.test(R))
 check('one run at a time', /A reconnect is already going\. Stop it first to start another\./.test(R))
 const P = read('components/campaigns/ReconnectBrands.tsx')

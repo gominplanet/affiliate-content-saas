@@ -23,6 +23,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { outreachNiche } from '@/lib/outreach-niche'
+import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
 import {
   buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
   AUDIENCES, ASKS, ASK_WORDS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
@@ -80,11 +81,6 @@ async function talkedOf(db: Db, userId: string, inbox: Array<{ brand?: unknown; 
 async function blockedOf(db: Db, userId: string): Promise<Set<string>> {
   const { data } = await anyDb(db).from('reconnect_skip').select('brand_key').eq('user_id', userId)
   return new Set(((data ?? []) as Array<{ brand_key: string }>).map((r) => r.brand_key))
-}
-async function sentTimes(db: Db, userId: string): Promise<string[]> {
-  const since = new Date(Date.now() - 864e5).toISOString()
-  const { data } = await anyDb(db).from('reconnect_targets').select('sent_at').eq('user_id', userId).gt('sent_at', since).limit(1000)
-  return ((data ?? []) as Array<{ sent_at: string }>).map((r) => r.sent_at)
 }
 async function latestRun(db: Db, userId: string) {
   const { data, error } = await anyDb(db).from('reconnect_runs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle()
@@ -205,6 +201,9 @@ export async function POST(request: Request) {
   if (action === 'pause' || action === 'resume' || action === 'stop') {
     const status = action === 'pause' ? 'paused' : action === 'resume' ? 'running' : 'stopped'
     await anyDb(db).from('reconnect_runs').update({ status, updated_at: now.toISOString() }).eq('id', run.id)
+    // The pause reason goes once the member resumes or stops (a database without migration 489 skips this).
+    if (action !== 'pause') await anyDb(db).from('reconnect_runs').update({ paused_reason: null }).eq('id', run.id)
+    if (action === 'stop') await anyDb(db).from('reconnect_runs').update({ runner_key_hash: null }).eq('id', run.id)
     if (action === 'stop') await anyDb(db).from('reconnect_targets').update({ state: 'queued', leased_at: null }).eq('run_id', run.id).eq('state', 'sending')
     return NextResponse.json({ ok: true, status })
   }
@@ -223,42 +222,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true })
   }
 
-  if (action === 'next') {
-    if (run.status !== 'running') return NextResponse.json({ wait: 'paused', status: run.status })
-    const win = inWindow(now, { timeZone: run.time_zone, startHour: run.start_hour, hours: run.window_hours })
-    if (!win.open) return NextResponse.json({ wait: 'window', opensInMinutes: win.opensIn })
-    const sent = await sentTimes(db, ownerId)
-    const { left } = allowance(sent, run.per_day, now)
-    if (left <= 0) return NextResponse.json({ wait: 'day', sentToday: sent.length })
-    // Hand back one brand that went missing mid send (a closed tab), then the next in line.
-    await anyDb(db).from('reconnect_targets').update({ state: 'queued', leased_at: null }).eq('run_id', run.id).eq('state', 'sending').lt('leased_at', new Date(now.getTime() - 10 * 60_000).toISOString())
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: cand } = await anyDb(db).from('reconnect_targets').select('*').eq('run_id', run.id).eq('state', 'queued').order('rank', { ascending: true }).limit(1).maybeSingle()
-      if (!cand) {
-        const { count } = await anyDb(db).from('reconnect_targets').select('id', { count: 'exact', head: true }).eq('run_id', run.id).eq('state', 'sending')
-        if (!count) await anyDb(db).from('reconnect_runs').update({ status: 'done', updated_at: now.toISOString() }).eq('id', run.id)
-        return NextResponse.json({ done: !count })
-      }
-      const { data: got } = await anyDb(db).from('reconnect_targets').update({ state: 'sending', leased_at: now.toISOString(), tries: (cand.tries || 0) + 1, updated_at: now.toISOString() }).eq('id', cand.id).eq('state', 'queued').select('id')
-      if (!got?.length) continue
-      const segments = messageFor(run.versions, cand.rank, { brand: cand.brand_name, product: cand.product || '', asin: cand.asin })
-      return NextResponse.json({ target: { id: cand.id, brand: cand.brand_name, asin: cand.asin, gcorId: cand.gcor_id ?? null, campaignId: cand.cc_campaign_id, product: cand.product }, segments, gapSeconds: gapSeconds({ left, minutesLeft: win.minutesLeft, r: Math.random() }), leftToday: left - 1 })
-    }
-    return NextResponse.json({ wait: 'busy' })
-  }
+  if (action === 'next') return NextResponse.json(await nextBrand(db, run as unknown as RunRow, now))
 
   if (action === 'result') {
-    const id = String(body.targetId || '')
-    const ok = body.ok === true
-    const { data: t } = await anyDb(db).from('reconnect_targets').select('*').eq('id', id).eq('user_id', ownerId).maybeSingle()
-    if (!t) return NextResponse.json({ error: 'Not found.' }, { status: 404 })
-    const reason = ok ? null : String(body.reason || 'SCOUT did not say').slice(0, 200)
-    await anyDb(db).from('reconnect_targets').update({ state: ok ? 'sent' : 'failed', reason, sent_at: ok ? now.toISOString() : null, leased_at: null, updated_at: now.toISOString() }).eq('id', id)
-    if (ok) {
-      const text = (Array.isArray(body.segments) ? body.segments : []).map(String).join('\n\n').slice(0, 6000)
-      if (t.asin) { try { await anyDb(db).from('campaigns').update({ messaged_at: now.toISOString(), ...(text ? { last_message: text.slice(0, 4000) } : {}) }).eq('user_id', ownerId).eq('asin', t.asin) } catch { /* best effort */ } }
-      try { await anyDb(db).from('brand_messages').insert({ user_id: ownerId, brand_name: t.brand_name, direction: 'outbound', channel: 'cc', body: text || '(reconnect message)' }) } catch { /* best effort */ }
-    }
+    const r = await recordResult(db, run as unknown as RunRow, { targetId: String(body.targetId || ''), ok: body.ok === true, reason: body.reason, segments: body.segments }, now)
+    return r.error ? NextResponse.json({ error: r.error }, { status: 404 }) : NextResponse.json(r)
+  }
+
+  // SCOUT TAKES THE RUN OVER (SCOUT 1.68.0): a fresh key for this run only, its hash kept; the page hands the
+  // key to SCOUT, which sends overnight with the page closed. Asked again on every start and resume, so an
+  // old key stops working.
+  if (action === 'runner_key') {
+    const key = newRunnerKey()
+    const { error: ke } = await anyDb(db).from('reconnect_runs').update({ runner: 'scout', runner_key_hash: hashKey(key), updated_at: now.toISOString() }).eq('id', run.id)
+    if (ke) return NextResponse.json({ needsSql: true, error: 'Sending with the page closed needs one more database step first (migration 489).' }, { status: 409 })
+    return NextResponse.json({ key, runId: run.id })
+  }
+  if (action === 'page_runner') {
+    await anyDb(db).from('reconnect_runs').update({ runner: 'page', runner_key_hash: null, updated_at: now.toISOString() }).eq('id', run.id)
     return NextResponse.json({ ok: true })
   }
 

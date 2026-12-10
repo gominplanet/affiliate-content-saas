@@ -16,6 +16,7 @@
 // checked to be one for everyone, after the requests in the tab finish, and
 // the background check to keep it fresh with no new permissions.
 
+import { SCOUT_PERMISSIONS } from '../lib/scout-version'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { SCOUT_LATEST_VERSION } from '../lib/scout-version'
@@ -124,7 +125,7 @@ async function main() {
   check('the alarm is made once, not reset each time SCOUT wakes', /const have = await chrome\.alarms\.get\(TRYBE_FRESH_ALARM\); if \(!have\) chrome\.alarms\.create/.test(BG))
   check('TRYBE reopened behind only for a creator working in MVP who used TRYBE from it, signed in', /14 \* 86400000/.test(keep) && /\|\| !signed\) return/.test(keep) && /if \(!mvp\.length\) return/.test(keep) && /await trybeOpenBehind\(mvp\[0\]\.id, false\)/.test(keep))
   check('opened behind, TRYBE is pinned; opened for the creator, it is not', /active: !!focus, pinned: !focus/.test(fnSrc('trybeOpenBehind')))
-  check('no new permissions: alarms and tabs, as before', JSON.stringify(MANIFEST.permissions) === JSON.stringify(['activeTab', 'scripting', 'storage', 'tabs', 'downloads', 'alarms']) && !MANIFEST.permissions.includes('cookies'))
+  check('no new permissions but the approved list (lib/scout-version SCOUT_PERMISSIONS), and never cookies', JSON.stringify([...MANIFEST.permissions].sort()) === JSON.stringify([...SCOUT_PERMISSIONS].sort()) && !MANIFEST.permissions.includes('cookies'))
 
   // ── MVP asks only for what only the creator can do ─────────────────────────
   const GATE = readFileSync('components/labs/TrybeTabGate.tsx', 'utf8')

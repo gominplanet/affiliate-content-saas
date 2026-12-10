@@ -8,7 +8,14 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.67.0'
+export const SCOUT_LATEST_VERSION = '1.68.0'
+
+/** THE PERMISSIONS SCOUT IS APPROVED TO HOLD (extension/manifest.json "permissions"). Every check that
+ *  guards "no new permission" reads this one list, so adding one is a single, deliberate change here.
+ *  1.68.0 added 'power' (Seb, 2026-12-10: "make it send overnight without the page opening"): SCOUT keeps
+ *  the computer from sleeping only while it sends a Reconnect run the member scheduled. It carries no
+ *  install warning in Chrome, so the update arrives without asking members to approve anything. */
+export const SCOUT_PERMISSIONS = ['activeTab', 'alarms', 'downloads', 'power', 'scripting', 'storage', 'tabs'] as const
 
 /** One-line "what's new". No longer shown in a nag (store installs auto-update);
  *  kept as a changelog note for whoever bumps the version. */
@@ -141,6 +148,8 @@ export const SCOUT_TRYBE_PUBLIC_MIN_VERSION = '1.66.0'
 /** The oldest SCOUT that reads every brand in the creator's Creator Connections Messages and sends to a
  *  brand by its id (Reconnect with brands, lib/reconnect). */
 export const SCOUT_CC_BRANDS_MIN_VERSION = '1.67.0'
+/** The oldest SCOUT that sends a Reconnect run itself, with the MVP page closed (alarms, the run's own key). */
+export const SCOUT_RECONNECT_BACKGROUND_MIN_VERSION = '1.68.0'
 /** The oldest SCOUT that sends TRYBE requests in a tab behind MVP's, taking
  *  the screen only when a send needs it (Labs). */
 export const SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION = '1.41.7'

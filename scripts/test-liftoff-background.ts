@@ -13,6 +13,7 @@
 // creator is doing, the background run retrying things that failed, SCOUT
 // closing a tab the creator opened, a tab reopening every five minutes for
 // ever over work that is stuck, or another site switching it on.
+import { SCOUT_PERMISSIONS } from '../lib/scout-version'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { liftoffPending } from '../lib/liftoff-pending'
@@ -28,7 +29,8 @@ check('SCOUT can set alarms', (M.permissions ?? []).includes('alarms'))
 // ALARMS IS THE ONLY NEW PERMISSION, and it carries no install warning. A
 // permission with a warning makes Chrome switch SCOUT off on update until each
 // creator approves it again, which would stop every Amazon upload at once.
-const APPROVED = ['activeTab', 'scripting', 'storage', 'tabs', 'downloads', 'alarms']
+// The one approved list (lib/scout-version SCOUT_PERMISSIONS); 1.68.0 added 'power' for Reconnect overnight.
+const APPROVED: string[] = [...SCOUT_PERMISSIONS]
 check('and no other permission was added', JSON.stringify([...(M.permissions ?? [])].sort()) === JSON.stringify([...APPROVED].sort()),
   `permissions are ${JSON.stringify(M.permissions)}`)
 check('the manifest and the app agree on the version', M.version === SCOUT_LATEST_VERSION, `${M.version} vs ${SCOUT_LATEST_VERSION}`)

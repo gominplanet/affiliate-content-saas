@@ -9,6 +9,7 @@
 // the Page, hands it back next time, never replaces a known Page with "none
 // found", treats a Page's ads as the brand's own, says how each count was
 // taken, and links to the Page.
+import { SCOUT_PERMISSIONS } from '../lib/scout-version'
 import { readFileSync } from 'node:fs'
 import { adLibraryUrl } from '../lib/trybe-pick'
 import { metaBrandOf, metaAdsWords, type MetaAdsRun } from '../components/labs/metaAdsRead'
@@ -41,7 +42,7 @@ check('SCOUT counts a known Page first, falls back to the name when it does not 
 check('SCOUT only looks for a Page when MVP asks, and not on a Facebook in another language', /if \(b\.findPage && !\(got && got\.lang && !\/\^en\/\.test\(got\.lang\)\)\)/.test(BG))
 const M = JSON.parse(read('extension/manifest.json'))
 check('SCOUT 1.57.0 or later, the app agrees, no new permission', /^1\.(5[7-9]|[6-9]\d)\./.test(M.version) && read('lib/scout-version.ts').includes(`SCOUT_LATEST_VERSION = '${M.version}'`) && /SCOUT_META_PAGE_MIN_VERSION = '1\.57\.0'/.test(read('lib/scout-version.ts'))
-  && JSON.stringify(M.permissions.slice().sort()) === JSON.stringify(['activeTab', 'alarms', 'downloads', 'scripting', 'storage', 'tabs']))
+  && JSON.stringify(M.permissions.slice().sort()) === JSON.stringify([...SCOUT_PERMISSIONS].sort()))
 
 // ── MVP ──────────────────────────────────────────────────────────────────────
 const R = read('app/api/labs/trybe/route.ts')
