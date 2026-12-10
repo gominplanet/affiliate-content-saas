@@ -49,6 +49,7 @@ import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
 import { videoBuilderOpen, lookKitOpen } from '@/lib/trybe-plan'
+import { packsOpen } from '@/lib/event-packs'
 import { spendGate } from '@/lib/ai-spend'
 import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
 import { outputsRemovedAt } from '@/lib/review-edit-retention'
@@ -327,8 +328,8 @@ export async function GET(request: Request) {
     lookKit: lookKitOpen(g.tier, g.trybePlan),
     /** Editing with intent (lib/intent-run) and its overlays: titles that follow what is said, and how much of it shows. */
     intentEdit: lookKitOpen(g.tier, g.trybePlan),
-    /** Event packs (lib/event-packs): the holiday, a sale, Valentine's and the year's big events. Labs. */
-    eventPacks: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('event_packs', g.tier),
+    /** Event packs (lib/event-packs): the holiday, a sale, Valentine's and the year's big events. Pro and TRYBE MVP Plus. */
+    eventPacks: packsOpen(lookKitOpen(g.tier, g.trybePlan), g.tier),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })

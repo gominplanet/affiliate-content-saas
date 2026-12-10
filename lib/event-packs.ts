@@ -27,6 +27,7 @@
 // Pure, so it is tested (scripts/test-event-packs.ts).
 
 import { boxDuring, type Box, type FaceSample } from './face-map'
+import { canUsePreview, previewOpenToPro } from './labs-preview'
 
 export const PACK_IDS = ['holiday', 'sale', 'valentines', 'newyear', 'lunar', 'stpatricks', 'easter', 'mothersday', 'graduation', 'fathersday', 'july4', 'summer', 'backtoschool', 'halloween', 'thanksgiving', 'blackfriday'] as const
 export type PackId = typeof PACK_IDS[number]
@@ -634,4 +635,12 @@ export function packSaid(kept: PackKept | null | undefined, back: { drawn?: bool
   if (!back || !back.drawn) return ''
   if (asked.season && !(Array.isArray(back.season) && back.season.length)) return ` The ${kept.name} look was not drawn: MVP’s video server is being updated. Make the video again later to add it.`
   return ` ${kept.notes.join(' ')}`
+}
+
+/** WHO GETS EVENT PACKS: wherever the look kit is (Pro, the team and TRYBE
+ *  MVP Plus, lib/trybe-plan lookKitOpen), once their Labs switch is open to
+ *  Pro (Seb, 2026-12-10: "Open the [packs] to Pro and Plus"); admin only
+ *  before. Pure. */
+export function packsOpen(lookKitOpen: boolean, tier: unknown): boolean {
+  return lookKitOpen && (previewOpenToPro('event_packs') || canUsePreview('event_packs', tier))
 }

@@ -16,6 +16,8 @@ import {
   easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, type Offer,
 } from '../lib/event-packs'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
+import { packsOpen } from '../lib/event-packs'
+import { lookKitOpen } from '../lib/trybe-plan'
 import { canUsePreview } from '../lib/labs-preview'
 import type { FaceSample } from '../lib/face-map'
 
@@ -124,15 +126,15 @@ check('no pack, the plan as it was', withPack(plan, null, '#ffd400') === plan)
 
 // ── THE CHOICE, THE GATE, THE REPORT ──
 check('a set keeps its pack choice; Auto is the default and not written', cleanKit({ ...DEFAULT_KIT, pack: 'valentines' }).pack === 'valentines' && cleanKit({ ...DEFAULT_KIT, pack: 'auto' }).pack === undefined && cleanKit({ ...DEFAULT_KIT, pack: 'nope' }).pack === undefined && PACK_CHOICES.includes('off'))
-check('Labs first: admin only until Seb has seen real videos', canUsePreview('event_packs', 'admin') && !canUsePreview('event_packs', 'pro'))
+check('open to Pro and TRYBE MVP Plus, wherever the look kit is; never without it', canUsePreview('event_packs', 'pro') && packsOpen(lookKitOpen('pro', null), 'pro') && packsOpen(lookKitOpen('free', 'month'), 'free') && packsOpen(lookKitOpen('admin', null), 'admin') && !packsOpen(lookKitOpen('free', null), 'free') && !packsOpen(false, 'pro'))
 const kept = keepPack(story)
 check('the finished video says what went on, as the server drew it', packSaid(kept, { drawn: true, season: ['fall', 'garland'] }, { season: true }).includes('Holiday look') && /not drawn: MVP’s video server is being updated/.test(packSaid(kept, { drawn: true }, { season: true })) && packSaid(kept, { drawn: false }, { season: true }) === '' && packSaid(null, { drawn: true, season: ['fall'] }, { season: true }) === '')
 const RS = read('lib/review-edit-server.ts')
-check('each video put together gets its pack: the brand’s offer, its rules, its words, its face map, its look’s boldness', /const packsOpen = kitAllowed && canUsePreview\('event_packs', tier\)/.test(RS) && /saleFacts\(\{ words: said, offer, rules: rules \?/.test(RS) && /packPlan\(pick, facts, \{ seconds: all\.seconds, hookEnd: each\[0\]\?\.seconds \?\? null, ctaFrom, level: intensityOf\(intent, choice\.intensity\), faces \}\)/.test(RS) && /const plan = withPack\(looked, pack, mix\?\.color\)/.test(RS))
+check('each video put together gets its pack: the brand’s offer, its rules, its words, its face map, its look’s boldness', /const packsOpen = packsOpenFor\(kitAllowed, tier\)/.test(RS) && /saleFacts\(\{ words: said, offer, rules: rules \?/.test(RS) && /packPlan\(pick, facts, \{ seconds: all\.seconds, hookEnd: each\[0\]\?\.seconds \?\? null, ctaFrom, level: intensityOf\(intent, choice\.intensity\), faces \}\)/.test(RS) && /const plan = withPack\(looked, pack, mix\?\.color\)/.test(RS))
 check('its pieces are on the stills sheet, and the report says what was drawn', /pack \? pack\.titles\.filter\(\(t\) => t\.style !== 'confetti'\)/.test(RS) && /packSaid\(kitNow\.pack, kitNow\.said, \{ season: !!kitNow\.season \}\)/.test(RS))
 const L = read('components/labs/StudioLook.tsx')
 check('the look picker: Auto, Off or a pack, said in words, the preview wearing it', /id="look-event-pack"/.test(L) && /Auto \(recommended\)/.test(L) && /PACK_IDS\.map\(\(id\) => <option key=\{id\} value=\{id\}>\{PACKS\[id\]\.name\}<\/option>\)/.test(L) && /pack=\{shownPack\}/.test(L) && /The preview shows a sample offer/.test(L))
-check('the picker shows it to those let in', /eventPacks: lookKitOpen\(g\.tier, g\.trybePlan\) && canUsePreview\('event_packs', g\.tier\)/.test(read('app/api/review-edit/route.ts')) && /setCanPacks\(d\.eventPacks === true\)/.test(read('components/labs/TrybeStudioVideos.tsx')) && /packs=\{canPacks\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
+check('the picker shows it to those let in', /eventPacks: packsOpen\(lookKitOpen\(g\.tier, g\.trybePlan\), g\.tier\)/.test(read('app/api/review-edit/route.ts')) && /setCanPacks\(d\.eventPacks === true\)/.test(read('components/labs/TrybeStudioVideos.tsx')) && /packs=\{canPacks\}/.test(read('components/labs/TrybeStudioVideos.tsx')))
 check('the browser preview has the new pieces', read('public/look-kit/kit.js') === read('ingest-service/kit/kit.js'))
 check('no dashes in what members read', ![read('lib/event-packs.ts'), L].some((t) => /[–—]|\s-\s[A-Za-z]/.test(t.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /['"`]/.test(l)).join('\n'))))
 check('no year in any pack’s words', PACK_IDS.every((id) => !/\b20\d\d\b/.test(`${PACKS[id].name} ${PACKS[id].says} ${PACKS[id].when}`)))

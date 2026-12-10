@@ -200,8 +200,9 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // EVENT PACKS (lib/event-packs; Seb, 2026-12-09: "build a holiday pack the best way you know how. Then ...
   // a sales pack ... Then ... Valentine's Day ... And then ... the biggest events of the year"): snow, lights,
   // hearts, fireworks, a sale's badge and code, put on a Video Builder video that talks about the event in its
-  // weeks, or about a sale. Admin first, so Seb sees real videos made with them before members do.
-  event_packs: 'admin',
+  // weeks, or about a sale. Admin first; OPEN since 2026-12-10 (Seb, after the preview reel: "Open the
+  // [packs] to Pro and Plus"): wherever the look kit is, Pro and TRYBE MVP Plus (lib/event-packs packsOpen).
+  event_packs: 'labs',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }

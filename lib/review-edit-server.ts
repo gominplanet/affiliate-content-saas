@@ -51,7 +51,7 @@ import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
 import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, type IntentKept } from '@/lib/intent-run'
 import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
-import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
+import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, packsOpen as packsOpenFor, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
 import { mapClipFaces } from '@/lib/face-map-ai'
 import { learnedRules as intentRules, editLogKey, type EditLogEntry } from '@/lib/intent-review'
 import type { IntentRules, Structure } from '@/lib/intent-director'
@@ -1129,8 +1129,8 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const kitAllowed = await kitOpenFor(db, first.user_id).catch(() => false)
   const intentAllowed = kitAllowed
   // EVENT PACKS (lib/event-packs; Seb, 2026-12-09): the holiday, a sale, Valentine's and the year's big events,
-  // put on a video that talks about them. Admin first (lib/labs-preview event_packs).
-  const packsOpen = kitAllowed && canUsePreview('event_packs', tier)
+  // put on a video that talks about them. Wherever the look kit is: Pro and TRYBE MVP Plus since 2026-12-10.
+  const packsOpen = packsOpenFor(kitAllowed, tier)
   const offer = packsOpen ? await offerOf(db, first).catch(() => null) : null
   const today = todayUS()
   let nextK = 0
