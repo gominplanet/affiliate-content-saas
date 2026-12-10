@@ -403,6 +403,27 @@ export async function requestSendByAsin(asin: string, message: string, campaignI
   return { ok: !!resp.ok, error: resp.error, reason: resp.reason, groups: resp.groups, campaignId: resp.campaignId, brand: resp.brand }
 }
 
+/** RECONNECT WITH BRANDS (SCOUT 1.67.0, lib/reconnect): every brand in the creator's Creator Connections
+ *  Messages, from Amazon's own list behind that page, with Amazon's brand id. */
+export interface CcBrand { gcorId: string; brand: string }
+export async function requestCcBrands(): Promise<{ ok: boolean; brands?: CcBrand[]; seen?: number; error?: string }> {
+  if (!(await isExtensionAvailable())) return { ok: false, error: 'not-installed' }
+  const resp = await sendToExtension<{ ok?: boolean; brands?: CcBrand[]; seen?: number; error?: string }>({ type: 'MVP_CC_BRANDS' }, 42000)
+  if (!resp) return { ok: false, error: 'timeout' }
+  return { ok: !!resp.ok, brands: resp.brands, seen: resp.seen, error: resp.error }
+}
+/** One message to a brand by Amazon's brand id (SCOUT 1.67.0): SCOUT finds one of the creator's campaigns
+ *  with it through Amazon's brand filter, then sends exactly as requestSendByAsin does. */
+export async function requestSendByBrand(gcorId: string, message: string): Promise<MessageBrandResult & { campaignId?: string; brand?: string | null }> {
+  const g = String(gcorId || '').trim()
+  if (!/^[0-9]{1,12}$/.test(g)) return { ok: false, error: 'no-brand-id' }
+  if (!message.trim()) return { ok: false, error: 'no-message' }
+  if (!(await isExtensionAvailable())) return { ok: false, error: 'not-installed' }
+  const resp = await sendToExtension<{ ok?: boolean; error?: string; reason?: string; groups?: number; campaignId?: string; brand?: string | null }>({ type: 'MVP_CC_SEND_BY_BRAND', gcorId: g, message }, 125000)
+  if (!resp) return { ok: false, error: 'timeout' }
+  return { ok: !!resp.ok, error: resp.error, reason: resp.reason, groups: resp.groups, campaignId: resp.campaignId, brand: resp.brand }
+}
+
 export interface BrandChat { brand: string; lastMsgTs: number; lastReadTs: number; unread: boolean }
 export interface BrandChatsResult { ok: boolean; chats?: BrandChat[]; error?: string }
 

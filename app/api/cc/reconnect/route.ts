@@ -24,7 +24,7 @@ import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { outreachNiche } from '@/lib/outreach-niche'
 import {
-  buildAudiences, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
+  buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
   AUDIENCES, ASKS, ASK_WORDS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
   type Audience, type Ask, type CampaignLite,
 } from '@/lib/reconnect'
@@ -177,15 +177,23 @@ export async function POST(request: Request) {
     if (missingTable(pe)) return NextResponse.json({ needsSql: true, error: 'Reconnect needs its database tables first.' }, { status: 409 })
     if (prior && (prior.status === 'running' || prior.status === 'paused')) return NextResponse.json({ error: 'A reconnect is already going. Stop it first to start another.' }, { status: 409 })
     const inbox = Array.isArray(body.inbox) ? (body.inbox as Array<{ brand?: unknown; lastMsgTs?: unknown }>) : []
-    const aud = buildAudiences(await campaignsOf(db, ownerId), { now, skipDays, talked: await talkedOf(db, ownerId, inbox), blocked: await blockedOf(db, ownerId) })
-    const list = aud[audience]
+    const rows = await campaignsOf(db, ownerId)
+    const talked = await talkedOf(db, ownerId, inbox), blocked = await blockedOf(db, ownerId)
+    // Every brand in the creator's Messages, as SCOUT read it on the page (SCOUT 1.67.0).
+    const brands = audience === 'chats' ? (Array.isArray(body.brands) ? body.brands : []).slice(0, 60_000).map((b) => ({ gcorId: String((b as { gcorId?: unknown })?.gcorId || ''), brand: String((b as { brand?: unknown })?.brand || '') })).filter((b) => /^[0-9]{1,12}$/.test(b.gcorId) && b.brand.trim()) : []
+    if (audience === 'chats' && !brands.length) return NextResponse.json({ error: 'SCOUT read no brands from your Messages. Open Creator Connections once in Chrome, then try again.' }, { status: 400 })
+    const list = audience === 'chats' ? chatAudience(brands, rows, { now, skipDays, talked, blocked }).list : buildAudiences(rows, { now, skipDays, talked, blocked })[audience]
     if (!list.length) return NextResponse.json({ error: 'No brands to message in that list right now.' }, { status: 400 })
     const { data: run, error: re } = await anyDb(db).from('reconnect_runs').insert({ user_id: ownerId, audience, versions, per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, skip_days: skipDays, status: 'running', total: list.length }).select('*').single()
     if (re || !run) return NextResponse.json({ error: re?.message || 'Could not start.' }, { status: 500 })
     for (let i = 0; i < list.length; i += 500) {
-      const rows = list.slice(i, i + 500).map((t, k) => ({ run_id: run.id, user_id: ownerId, brand_key: t.key, brand_name: t.brand.slice(0, 200), asin: t.asin, cc_campaign_id: t.campaignId, product: t.product, rank: i + k }))
-      const { error } = await anyDb(db).from('reconnect_targets').insert(rows)
-      if (error) return NextResponse.json({ error: `Started, but only ${i} of ${list.length} brands were saved (${error.message}).` }, { status: 500 })
+      const chunk = list.slice(i, i + 500).map((t, k) => ({ run_id: run.id, user_id: ownerId, brand_key: t.key, brand_name: t.brand.slice(0, 200), asin: t.asin, cc_campaign_id: t.campaignId, product: t.product, rank: i + k, ...(t.gcorId ? { gcor_id: t.gcorId } : {}) }))
+      const { error } = await anyDb(db).from('reconnect_targets').insert(chunk)
+      if (error) {
+        // Brands known only by Amazon's id need migration 488; say so, and take the run back.
+        if (/gcor_id|null value in column "asin"/i.test(error.message)) { await anyDb(db).from('reconnect_runs').delete().eq('id', run.id); return NextResponse.json({ needsSql: true, error: 'Every brand in your Messages needs one more database step first (migration 488).' }, { status: 409 }) }
+        return NextResponse.json({ error: `Started, but only ${i} of ${list.length} brands were saved (${error.message}).` }, { status: 500 })
+      }
     }
     return NextResponse.json({ ok: true, run, total: list.length })
   }
@@ -234,7 +242,7 @@ export async function POST(request: Request) {
       const { data: got } = await anyDb(db).from('reconnect_targets').update({ state: 'sending', leased_at: now.toISOString(), tries: (cand.tries || 0) + 1, updated_at: now.toISOString() }).eq('id', cand.id).eq('state', 'queued').select('id')
       if (!got?.length) continue
       const segments = messageFor(run.versions, cand.rank, { brand: cand.brand_name, product: cand.product || '', asin: cand.asin })
-      return NextResponse.json({ target: { id: cand.id, brand: cand.brand_name, asin: cand.asin, campaignId: cand.cc_campaign_id, product: cand.product }, segments, gapSeconds: gapSeconds({ left, minutesLeft: win.minutesLeft, r: Math.random() }), leftToday: left - 1 })
+      return NextResponse.json({ target: { id: cand.id, brand: cand.brand_name, asin: cand.asin, gcorId: cand.gcor_id ?? null, campaignId: cand.cc_campaign_id, product: cand.product }, segments, gapSeconds: gapSeconds({ left, minutesLeft: win.minutesLeft, r: Math.random() }), leftToday: left - 1 })
     }
     return NextResponse.json({ wait: 'busy' })
   }
@@ -248,7 +256,7 @@ export async function POST(request: Request) {
     await anyDb(db).from('reconnect_targets').update({ state: ok ? 'sent' : 'failed', reason, sent_at: ok ? now.toISOString() : null, leased_at: null, updated_at: now.toISOString() }).eq('id', id)
     if (ok) {
       const text = (Array.isArray(body.segments) ? body.segments : []).map(String).join('\n\n').slice(0, 6000)
-      try { await anyDb(db).from('campaigns').update({ messaged_at: now.toISOString(), ...(text ? { last_message: text.slice(0, 4000) } : {}) }).eq('user_id', ownerId).eq('asin', t.asin) } catch { /* best effort */ }
+      if (t.asin) { try { await anyDb(db).from('campaigns').update({ messaged_at: now.toISOString(), ...(text ? { last_message: text.slice(0, 4000) } : {}) }).eq('user_id', ownerId).eq('asin', t.asin) } catch { /* best effort */ } }
       try { await anyDb(db).from('brand_messages').insert({ user_id: ownerId, brand_name: t.brand_name, direction: 'outbound', channel: 'cc', body: text || '(reconnect message)' }) } catch { /* best effort */ }
     }
     return NextResponse.json({ ok: true })

@@ -55,6 +55,13 @@ export type ScoutRelease = { version: string; date: string; notes: ScoutNote[] }
  *  manual: at most 110 characters), plain words, no dashes. */
 export const SCOUT_RELEASES: ScoutRelease[] = [
   {
+    version: '1.67.0',
+    date: '2026-12-10',
+    notes: [
+      { text: 'Reconnect with brands reads every brand in your Messages and can write to each one.', href: '/cc-reconnect', gate: 'cc_reconnect' },
+    ],
+  },
+  {
     version: '1.66.0',
     date: '2026-12-07',
     notes: [

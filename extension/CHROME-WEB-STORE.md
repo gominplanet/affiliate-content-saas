@@ -23,7 +23,9 @@ and commit them. Then upload the store build:
    fields carry over. The extension **id does not change** on an update, so no
    env changes are needed. Chrome auto-updates store users once approved.
 
-Latest release: **1.66.0**: a brand's public page and product list on TRYBE, read through SCOUT. When the creator opens a brand in MVP, filters brands by whether they take sample requests, or runs the team's daily refresh, SCOUT reads, from the creator's own TRYBE tab, the two public reads TRYBE's own brand page makes (GET /backend/api/public/brand/<id> and its /products), a few at a time with a pause between them, and hands them to MVP, so MVP's server never asks TRYBE for anything. Read only: GET on those two addresses and nothing else, on a host SCOUT already has. No new permissions.
+Latest release: **1.67.0**: Reconnect with brands. When the creator starts a Reconnect in MVP, SCOUT reads the list of brands in their own Creator Connections Messages (Amazon's own brand list, read only, in their session) and sends each chosen brand the creator's message through one of their campaigns with that brand, at the pace the creator set.
+
+Previous: **1.66.0**: a brand's public page and product list on TRYBE, read through SCOUT. When the creator opens a brand in MVP, filters brands by whether they take sample requests, or runs the team's daily refresh, SCOUT reads, from the creator's own TRYBE tab, the two public reads TRYBE's own brand page makes (GET /backend/api/public/brand/<id> and its /products), a few at a time with a pause between them, and hands them to MVP, so MVP's server never asks TRYBE for anything. Read only: GET on those two addresses and nothing else, on a host SCOUT already has. No new permissions.
 
 Previous: **1.65.0**: decline a brand's TRYBE invite from MVP. When the creator presses Decline on MVP's Invites page (and confirms), SCOUT sends, from the creator's own TRYBE tab, the one request TRYBE's own Decline button sends: the same invite address Accept uses, with { action: 'decline' }. Nothing else is ever sent to it. No new permissions and no new host.
 

@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.66.0'
+export const SCOUT_LATEST_VERSION = '1.67.0'
 
 /** One-line "what's new". No longer shown in a nag (store installs auto-update);
  *  kept as a changelog note for whoever bumps the version. */
@@ -138,6 +138,9 @@ export const SCOUT_TRYBE_DECLINE_MIN_VERSION = '1.65.0'
  *  owner's decision, 2026-12-07: TRYBE data reaches MVP only through members'
  *  SCOUT, so MVP's server no longer reads them). */
 export const SCOUT_TRYBE_PUBLIC_MIN_VERSION = '1.66.0'
+/** The oldest SCOUT that reads every brand in the creator's Creator Connections Messages and sends to a
+ *  brand by its id (Reconnect with brands, lib/reconnect). */
+export const SCOUT_CC_BRANDS_MIN_VERSION = '1.67.0'
 /** The oldest SCOUT that sends TRYBE requests in a tab behind MVP's, taking
  *  the screen only when a send needs it (Labs). */
 export const SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION = '1.41.7'

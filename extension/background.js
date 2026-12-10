@@ -1440,6 +1440,48 @@ function fetchChatInboxInPage() {
     } catch (e) { return { ok: false, error: String(e && e.message || e) } }
   })()
 }
+// 1.67.0 RECONNECT WITH BRANDS (MVP lib/reconnect; Seb, 2026-12-10): every brand in the creator's Creator
+// Connections Messages, from Amazon's own list behind that page (GET /connect/api/brands, seen in Seb's
+// Chrome: [{ gcorId, brandNameDisplayString }]). Read only, in the creator's own session, like the inbox.
+function fetchCcBrandsInPage() {
+  return (async () => {
+    try {
+      let storeId = ''
+      try {
+        const m = (document.body && document.body.innerText || '').match(/Store\s*ID:\s*([a-z0-9-]+-\d{2})/i)
+        if (m) storeId = m[1]
+      } catch (e) {}
+      const r = await fetch('/connect/api/brands', {
+        method: 'GET', credentials: 'include',
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'x-request-bamf': 'T1', ...(storeId ? { storeid: storeId } : {}) },
+      })
+      if (!r.ok) return { ok: false, error: 'http ' + r.status }
+      const j = await r.json()
+      const list = Array.isArray(j) ? j : (j && Array.isArray(j.brands) ? j.brands : [])
+      const brands = list
+        .map((b) => ({ gcorId: String((b && b.gcorId) || '').trim(), brand: String((b && (b.brandNameDisplayString || b.brandName)) || '').trim() }))
+        .filter((b) => /^[0-9]{1,12}$/.test(b.gcorId) && b.brand)
+      return { ok: true, brands, seen: list.length }
+    } catch (e) { return { ok: false, error: String(e && e.message || e) } }
+  })()
+}
+async function getCcBrands() {
+  let tab = null
+  const ka = startKeepAlive()
+  try {
+    tab = await chrome.tabs.create({ url: 'https://affiliate-program.amazon.com/p/connect/requests?status=opportunity&type=affiliate-plus', active: false })
+    await waitForTabLoad(tab.id, 15000)
+    await _sleep(700)
+    const res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: fetchCcBrandsInPage })
+    return (res && res[0] && res[0].result) || { ok: false, error: 'no-result' }
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) }
+  } finally {
+    if (tab != null) { try { await chrome.tabs.remove(tab.id) } catch (e) {} }
+    stopKeepAlive(ka)
+  }
+}
+
 async function getBrandChats() {
   let tab = null
   const ka = startKeepAlive()
@@ -1509,7 +1551,7 @@ function releaseSendTabSoon(ms) {
   }, ms || 45000)
 }
 
-async function sendByAsinApi(asin, message, campaignIdsHint) {
+async function sendByAsinApi(asin, message, campaignIdsHint, gcorId) {
   if (!message || !message.trim()) return { ok: false, error: 'no-message' }
   await ensureRecipesLoaded()
   // Use the learned recipe when we have one; otherwise fall back to the built-in
@@ -1572,7 +1614,7 @@ async function sendByAsinApi(asin, message, campaignIdsHint) {
     if (storeId && storeId !== _ccStoreId) { _ccStoreId = storeId; try { chrome.storage.local.set({ ccStoreId: storeId }) } catch (e) {} }
     a.storeId = storeId || null
     const payload = {
-      asin: asin || '', segments: splitCcGroups(message), campaignIdsHint: campaignIdsHint || [],
+      asin: asin || '', gcorId: gcorId || '', segments: splitCcGroups(message), campaignIdsHint: campaignIdsHint || [],
       creatorId: _ccCreatorId, creatorName: _ccCreatorName || '', headers: sendHeaders, storeId,
       sendTemplate, searchTemplate,
       MSG: MSG_PLACEHOLDER, CTX: CTX_PLACEHOLDER, CAMP: CAMPAIGN_PLACEHOLDER,
@@ -13131,6 +13173,22 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     // hidden tab, so MVP can flag brands that replied.
     const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 40000)
     getBrandChats()
+      .then((res) => { clearTimeout(timeout); sendResponse(res) })
+      .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
+    return true
+  }
+  if (msg.type === 'MVP_CC_BRANDS') {
+    // 1.67.0: every brand in the creator's Messages (Reconnect with brands).
+    const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 40000)
+    getCcBrands()
+      .then((res) => { clearTimeout(timeout); sendResponse(res) })
+      .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
+    return true
+  }
+  if (msg.type === 'MVP_CC_SEND_BY_BRAND') {
+    // 1.67.0: one message to a brand by Amazon's brand id, through any of the creator's campaigns with it.
+    const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 120000)
+    sendByAsinApi('', msg.message || '', [], String(msg.gcorId || ''))
       .then((res) => { clearTimeout(timeout); sendResponse(res) })
       .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
     return true

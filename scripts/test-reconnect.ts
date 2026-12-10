@@ -9,10 +9,12 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import {
-  buildAudiences, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
+  buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
+import { SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION } from '../lib/scout-version'
+import { SCOUT_RELEASES } from '../lib/scout-news'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -42,6 +44,14 @@ check('don’t contact is never messaged', buildAudiences([row({ brand_name: 'Go
 check('the warmest first: newest accepted, most recent conversation', aud.accepted[0].key === 'bravo' && aud.messaged[0].key === 'bravo')
 check('MVP says how many accepted campaigns it holds', aud.campaigns === 6, aud.campaigns)
 
+// ── EVERY BRAND IN THE MESSAGES (SCOUT 1.67.0 reads Amazon's list: [{ gcorId, brandNameDisplayString }]) ──
+const listed = [{ gcorId: '675714', brand: '+ Lux Unfiltered' }, { gcorId: '172342', brand: 'Alpha' }, { gcorId: '215103', brand: 'Bravo' }, { gcorId: '375348', brand: 'Foxtrot' }, { gcorId: '9', brand: 'Golf' }, { gcorId: 'x1', brand: 'Bad id' }, { gcorId: '172342', brand: 'ALPHA' }]
+const chats = chatAudience(listed, rows, { now, skipDays: 90, talked: new Map([[brandKey('Foxtrot'), '2026-12-08T00:00:00Z']]), blocked: new Set([brandKey('Golf')]) })
+check('every brand in the messages, once each, the talked with lately and don’t contact left out', JSON.stringify(chats.list.map((t) => t.key)) === JSON.stringify(['bravo', 'alpha', 'lux unfiltered']) && chats.recent === 1 && chats.blocked === 1, chats.list.map((t) => t.key))
+check('a brand MVP holds a campaign for goes through it, with its product; the rest by Amazon’s brand id', chats.list[1].asin === 'B00000000B' && chats.list[1].gcorId === '172342' && chats.list[2].asin === null && chats.list[2].gcorId === '675714' && chats.list[2].product === '')
+check('a brand talked with through MVP lately is skipped from the messages list too', chatAudience([{ gcorId: '1', brand: 'Charlie' }], rows, { now }).recent === 1)
+check('with no product, [[PRODUCT]] reads your products', messageFor([['About [[PRODUCT]]']], 0, { brand: 'X', product: '', asin: null })[0] === 'About your products')
+
 // ── THE WINDOW AND THE PACE ──
 check('the night run is the default: 11 PM for 6 hours, 500 a day at most', DEFAULT_START_HOUR === 23 && DEFAULT_WINDOW_HOURS === 6 && RECONNECT_MAX_PER_DAY === 500 && RECONNECT_DEFAULT_PER_DAY === 500)
 const ny = 'America/New_York'
@@ -61,6 +71,14 @@ check('versions take turns, each brand’s name and product filled in', JSON.str
 check('a version with a problem says it', messageProblems(['']).length === 1 && messageProblems(['x'.repeat(951)]).some((p) => /950/.test(p)) && messageProblems(['A deal — now']).some((p) => /dash/.test(p)) && messageProblems(['only $20']).some((p) => /price/.test(p)) && messageProblems(['Hi [[NAME]]']).some((p) => /\[\[NAME\]\]/.test(p)) && messageProblems(['Hi [[BRAND]], [[PRODUCT]]']).length === 0)
 check('a blank line starts a new chat message, four at most', JSON.stringify(splitMessage('one\n\ntwo\n\n\nthree')) === JSON.stringify(['one', 'two', 'three']) && splitMessage('a\n\nb\n\nc\n\nd\n\ne').length === 4)
 
+// ── SCOUT 1.67.0 ──
+const BG = read('extension/background.js'), CT = read('extension/content.js')
+check('SCOUT reads the brand list Seb captured, read only, in the creator’s session', /fetch\('\/connect\/api\/brands', \{\s*method: 'GET', credentials: 'include'/.test(BG) && /b\.brandNameDisplayString/.test(BG) && /msg\.type === 'MVP_CC_BRANDS'/.test(BG))
+check('and sends by brand id through the same path, finding a campaign with Amazon’s brand filter', /msg\.type === 'MVP_CC_SEND_BY_BRAND'/.test(BG) && /sendByAsinApi\('', msg\.message \|\| '', \[\], String\(msg\.gcorId \|\| ''\)\)/.test(BG) && /gcorIdList: \(!A && gcorId\) \? \[gcorId\] : null/.test(CT) && /'no-campaign-for-brand'/.test(CT))
+check('SCOUT 1.67.0 is the release: manifest, MVP, the minimum, the news and the store notes', JSON.parse(read('extension/manifest.json')).version === '1.67.0' && SCOUT_LATEST_VERSION === '1.67.0' && SCOUT_CC_BRANDS_MIN_VERSION === '1.67.0' && !!SCOUT_RELEASES.find((r) => r.version === '1.67.0' && r.notes.every((n) => n.text.length <= 110)) && /Latest release: \*\*1\.67\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
+check('an older SCOUT is said, and the list waits for it', /Needs SCOUT \$\{SCOUT_CC_BRANDS_MIN_VERSION\}/.test(read('components/campaigns/ReconnectBrands.tsx')))
+check('brands by id need migration 488, said in words', /add column if not exists gcor_id text/.test(read('supabase/migrations/488_reconnect_brand_ids.sql')) && /alter column asin drop not null/.test(read('supabase/migrations/488_reconnect_brand_ids.sql')) && /migration 488/.test(read('app/api/cc/reconnect/route.ts')))
+
 // ── THE ROUTE, THE PAGE, THE GATE ──
 const R = read('app/api/cc/reconnect/route.ts')
 check('Labs first: admin only', canUsePreview('cc_reconnect', 'admin') && !canUsePreview('cc_reconnect', 'pro'))
@@ -70,7 +88,7 @@ check('a version with a problem is refused, said in words', /messageProblems\(v\
 check('one run at a time', /A reconnect is already going\. Stop it first to start another\./.test(R))
 const P = read('components/campaigns/ReconnectBrands.tsx')
 check('the page says to leave Amazon alone and keep the computer awake, night by default', /don&rsquo;t open Amazon pages in this browser until the window ends/.test(P) && /Tonight at 11 PM \(recommended\)/.test(P) && /'Start now'/.test(P) && /'Pick a time'/.test(P) && /wakeLock/.test(P))
-check('it sends through SCOUT’s own path and reports every brand', /requestSendByAsin\(n\.target\.asin/.test(P) && /action: 'result', targetId: n\.target\.id, ok: r\.ok/.test(P))
+check('it sends through SCOUT’s own path (by campaign, else by brand id) and reports every brand', /requestSendByAsin\(n\.target\.asin/.test(P) && /requestSendByBrand\(String\(n\.target\.gcorId/.test(P) && /action: 'result', targetId: n\.target\.id, ok: r\.ok/.test(P))
 check('five failures in a row pause the run and say why', /fails >= 5/.test(P) && /five brands in a row did not go/.test(P))
 check('brands talked with lately on Amazon are read from the inbox first', /requestBrandChats\(\)/.test(P) && /talkedOf\(db, ownerId, inbox\)/.test(R))
 check('the menu shows it to those let in', /href: '\/cc-reconnect', icon: null, label: 'Reconnect with brands', gate: canUsePreview\('cc_reconnect', effectiveTier\)/.test(read('components/layout/DashboardShellV2.tsx')) && existsSync('app/(dashboard)/cc-reconnect/page.tsx'))

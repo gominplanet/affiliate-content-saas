@@ -72,9 +72,9 @@ check('SCOUT allows GET on a brand’s public page and its products, and nothing
   check('the rule takes the two paths MVP asks for, and no other', re.test(publicBrandPath('38b1d30a-67e7-454c-9ccb-c5b4e3c9b9db')) && re.test(publicProductsPath('38b1d30a-67e7-454c-9ccb-c5b4e3c9b9db'))
     && !re.test('/backend/api/public/brand/38b1d30a/products/1') && !re.test('/backend/api/public/brand/38b1d30a/products?x=1') && !re.test('/backend/api/public/creators/38b1d30a'))
 }
-check('SCOUT 1.66.0 is the release: manifest, MVP, the minimum and the news', MF.version === '1.66.0' && SCOUT_LATEST_VERSION === '1.66.0' && SCOUT_TRYBE_PUBLIC_MIN_VERSION === '1.66.0' && scoutAtLeast(MF.version, SCOUT_TRYBE_PUBLIC_MIN_VERSION)
+check('SCOUT 1.66.0 shipped this (later releases keep it): manifest, MVP, the minimum and the news', SCOUT_TRYBE_PUBLIC_MIN_VERSION === '1.66.0' && scoutAtLeast(MF.version, SCOUT_TRYBE_PUBLIC_MIN_VERSION) && scoutAtLeast(SCOUT_LATEST_VERSION, '1.66.0') && MF.version === SCOUT_LATEST_VERSION
   && !!SCOUT_RELEASES.find((x) => x.version === '1.66.0')?.notes.every((n) => n.text.length <= 110 && !DASH.test(n.text))
-  && /Latest release: \*\*1\.66\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')) && /Previous: \*\*1\.65\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
+  && /\*\*1\.66\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')) && /Previous: \*\*1\.65\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
 
 // ── 3. what SCOUT hands over is kept exactly as MVP's own reads were ──────
 const RAW = { success: true, data: [

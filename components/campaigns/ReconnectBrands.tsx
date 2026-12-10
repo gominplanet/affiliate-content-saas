@@ -15,7 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check } from 'lucide-react'
-import { requestSendByAsin, requestBrandChats } from '@/lib/extension-frame'
+import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
+import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION } from '@/lib/scout-version'
 import {
   AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
   messageProblems, splitMessage, type Audience, type Ask,
@@ -28,7 +29,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`
 const fmtWait = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
 
-interface Counts { accepted: number; messaged: number; never: number; recent: number; blocked: number; noChat: number; campaigns: number }
+interface Counts { chats: number; accepted: number; messaged: number; never: number; recent: number; blocked: number; noChat: number; campaigns: number }
 interface RunRow { id: string; audience: Audience; per_day: number; window_hours: number; start_hour: number; time_zone: string; status: string; total: number }
 interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
 interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
@@ -73,7 +74,24 @@ function Guidance() {
 }
 
 function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
-  const c = st.counts!
+  // EVERY BRAND IN YOUR MESSAGES: read by SCOUT 1.67.0 from Amazon's own list behind that page.
+  const [brands, setBrands] = useState<CcBrand[] | null>(null)
+  const [brandsNote, setBrandsNote] = useState('Reading the brands in your Amazon messages through SCOUT…')
+  useEffect(() => {
+    let on = true
+    ;(async () => {
+      const s = await getScoutStatus()
+      if (!on) return
+      if (!s.installed) { setBrandsNote('Needs SCOUT in Chrome to read the brands in your Amazon messages.'); return }
+      if (!scoutAtLeast(s.version, SCOUT_CC_BRANDS_MIN_VERSION)) { setBrandsNote(`Needs SCOUT ${SCOUT_CC_BRANDS_MIN_VERSION} (you have ${s.version || 'an older one'}). It updates itself from the Chrome Web Store.`); return }
+      const r = await requestCcBrands()
+      if (!on) return
+      if (r.ok && r.brands?.length) { setBrands(r.brands); setBrandsNote(''); setAudience((a) => (a === 'accepted' ? 'chats' : a)) }
+      else setBrandsNote(r.ok ? 'SCOUT found no brands in your Amazon messages.' : `SCOUT could not read your Amazon messages (${r.error || 'no answer'}). Open Creator Connections once in Chrome, then reload.`)
+    })()
+    return () => { on = false }
+  }, [])
+  const c = { ...st.counts!, chats: brands?.length ?? 0 }
   const [audience, setAudience] = useState<Audience>('accepted')
   const [asks, setAsks] = useState<Ask[]>(['samples', 'collabs', 'plans'])
   const [note, setNote] = useState('')
@@ -102,7 +120,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     let inbox: unknown[] = []
     try { const r = await requestBrandChats(); if (r.ok && r.chats) inbox = r.chats } catch { /* best effort */ }
     const h = when === 'night' ? DEFAULT_START_HOUR : when === 'now' ? new Date().getHours() : startHour
-    const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox })
+    const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox, ...(audience === 'chats' ? { brands } : {}) })
     setStarting(false)
     if (!j.ok) { setErr(j.error || 'Could not start.'); return }
     await reload()
@@ -112,9 +130,9 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
       <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
         <h2 className="font-semibold text-[15px]">1. Who</h2>
         {AUDIENCES.map((a) => (
-          <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer">
-            <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} className="mt-1" />
-            <span><b>{AUDIENCE_WORDS[a].name}</b> <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands)</span><br /><span style={soft}>{AUDIENCE_WORDS[a].says}</span></span>
+          <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
+            <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} disabled={a === 'chats' && !brands} className="mt-1" />
+            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' ? ', before the skips below' : ''})</span>}<br /><span style={soft}>{a === 'chats' && brandsNote ? brandsNote : AUDIENCE_WORDS[a].says}</span></span>
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -216,7 +234,9 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
         if (n.target) {
           setLine(`Sending to ${n.target.brand}…`)
           const segments: string[] = n.segments || []
-          const r = await requestSendByAsin(n.target.asin, segments.join(`\n\n${MARK}\n\n`), n.target.campaignId ? [n.target.campaignId] : [])
+          const text = segments.join(`\n\n${MARK}\n\n`)
+          // Through the brand's campaign when MVP knows one; else by Amazon's brand id (SCOUT 1.67.0).
+          const r = n.target.asin ? await requestSendByAsin(n.target.asin, text, n.target.campaignId ? [n.target.campaignId] : []) : await requestSendByBrand(String(n.target.gcorId || ''), text)
           if (r.error === 'not-installed') { setScoutMissing(true); setLine('SCOUT isn’t answering. That brand goes back in line on its own.'); break }
           await api({ action: 'result', targetId: n.target.id, ok: r.ok, reason: r.ok ? null : r.reason || r.error, segments })
           fails = r.ok ? 0 : fails + 1

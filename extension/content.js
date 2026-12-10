@@ -394,6 +394,9 @@ async function ccSendInPage(opts) {
   }
   try {
     const { asin, segments, campaignIdsHint, headers, sendTemplate, searchTemplate, MSG, CTX, CAMP, CREATOR, ACTOR } = opts
+    // 1.67.0 RECONNECT: a brand from the creator's Messages brand list comes with Amazon's own brand id (gcorId)
+    // and no product. Its campaign is found with Amazon's brand filter (filterOptions.gcorIdList) instead.
+    const gcorId = /^[0-9]{1,12}$/.test(String(opts.gcorId || '')) ? String(opts.gcorId) : ''
     let creatorId = opts.creatorId
     if (!creatorId) {
       try { const html = (document.documentElement && document.documentElement.innerHTML) || ''; const m = html.match(/amzn1\.creator\.[a-z0-9-]+/i); if (m) creatorId = m[0] } catch (e) {}
@@ -452,25 +455,26 @@ async function ccSendInPage(opts) {
     const resolve = async (statuses) => {
       const body = JSON.stringify({
         campaignId: null, brandId: null,
-        filterOptions: { campaignType: 'BOUNTY_BOARD', availableSlotsOnly: null, interestTags: null, providingSamplesOnly: null, statuses, commissionPercentageFilters: null, dateRange: null, campaignBrowseNodes: null, earlyAccessOnly: null, gcorIdList: null, campaignQualifiers: null, contentTypes: null, adId: null, storeIds: null, creatorIds: null, flatFeeRanges: null, rangeFilters: null, socialChannels: null, premiumCreator: null, contractStatus: null, ratingStar: null, reviewCount: null, priceRange: null, budgetAvailabilityScoreList: null, dealMetadata: null },
+        filterOptions: { campaignType: 'BOUNTY_BOARD', availableSlotsOnly: null, interestTags: null, providingSamplesOnly: null, statuses, commissionPercentageFilters: null, dateRange: null, campaignBrowseNodes: null, earlyAccessOnly: null, gcorIdList: (!A && gcorId) ? [gcorId] : null, campaignQualifiers: null, contentTypes: null, adId: null, storeIds: null, creatorIds: null, flatFeeRanges: null, rangeFilters: null, socialChannels: null, premiumCreator: null, contractStatus: null, ratingStar: null, reviewCount: null, priceRange: null, budgetAvailabilityScoreList: null, dealMetadata: null },
         sortOptions: [{ name: 'CAMPAIGN_TITLE', order: 'ASCENDING' }],
         nextToken: null, pageNumber: 1, pageSize: 30, creatorId,
-        searchOptions: [{ fieldName: 'brandName', searchString: A }, { fieldName: 'campaignName', searchString: A }, { fieldName: 'asin', searchString: A }],
+        searchOptions: A ? [{ fieldName: 'brandName', searchString: A }, { fieldName: 'campaignName', searchString: A }, { fieldName: 'asin', searchString: A }] : null,
       })
       const r = await fetchT('/connect/api/collaboration/search', { method: 'POST', headers: hdr(), body, credentials: 'include' }, 12000)
       const j = await r.json().catch(() => null)
       const ads = (j && j.responses && j.responses[0] && j.responses[0].ads) || []
       const hasAsin = (a) => Array.isArray(a.campaignAsins) && a.campaignAsins.map((x) => String(x).toUpperCase()).includes(A)
-      return ads.filter(hasAsin)
+      // By the brand's id: any of its campaigns opens the same brand chat.
+      return A ? ads.filter(hasAsin) : ads.filter((a) => a && a.campaignId).slice(0, 3)
     }
-    if (A && creatorId) {
+    if ((A || gcorId) && creatorId) {
       try {
         let chosen = await resolve(['SCHEDULED', 'DELIVERING'])
         if (!chosen.length) { chosen = await resolve(null); if (chosen.length) unjoined = true }
         for (const a of chosen) { if (a.campaignId && !campaignIds.includes(a.campaignId)) campaignIds.push(a.campaignId); if (!brand && a.brandName) brand = a.brandName }
       } catch (e) { resolveErr = e && e.message ? e.message : String(e) }
     }
-    if (!campaignIds.length) return { ok: false, reason: (A && !creatorId) ? 'no-creator-id' : 'no-campaign-for-asin', error: resolveErr || undefined, creatorId: creatorId || undefined, via: 'content' }
+    if (!campaignIds.length) return { ok: false, reason: ((A || gcorId) && !creatorId) ? 'no-creator-id' : (!A && gcorId) ? 'no-campaign-for-brand' : 'no-campaign-for-asin', error: resolveErr || undefined, creatorId: creatorId || undefined, via: 'content' }
     const findToken = (j) => {
       try { const abs = (j && j.responses && j.responses[0] && j.responses[0].addressBook) || []; for (const e of abs) { const t = e.contextValidatorToken || e.contextToken; if (t && t.length > 20) return t } } catch (e) {}
       return null

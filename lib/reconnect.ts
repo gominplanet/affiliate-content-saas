@@ -30,9 +30,10 @@ export const SKIP_DAYS_DEFAULT = 90
 /** Amazon's chat takes up to 1000 characters a message; MVP keeps under it. */
 export const MESSAGE_MAX = 950
 
-export const AUDIENCES = ['accepted', 'messaged', 'never'] as const
+export const AUDIENCES = ['chats', 'accepted', 'messaged', 'never'] as const
 export type Audience = typeof AUDIENCES[number]
 export const AUDIENCE_WORDS: Record<Audience, { name: string; says: string }> = {
+  chats: { name: 'Every brand in my Amazon messages', says: 'Every brand in your Creator Connections Messages, read by SCOUT. The widest list' },
   accepted: { name: 'Every brand on my accepted campaigns', says: 'One message to each brand behind a campaign you have accepted' },
   messaged: { name: 'Brands I have talked with before', says: 'Brands you messaged through MVP or chatted with on Amazon' },
   never: { name: 'Accepted, but never messaged', says: 'Brands whose campaigns you accepted and never wrote to' },
@@ -67,13 +68,18 @@ export interface CampaignLite {
 export interface BrandTarget {
   key: string
   brand: string
-  asin: string
+  /** The product the message goes through; null for a brand known only by Amazon's brand id. */
+  asin: string | null
+  /** Amazon's brand id, from the Messages brand list (SCOUT 1.67.0). */
+  gcorId?: string | null
   campaignId: string | null
   product: string
   acceptedAt: string | null
   lastTalked: string | null
 }
 export interface Audiences {
+  /** Filled by chatAudience from SCOUT's brand list; empty from the campaigns alone. */
+  chats: BrandTarget[]
   accepted: BrandTarget[]
   messaged: BrandTarget[]
   never: BrandTarget[]
@@ -106,7 +112,7 @@ export function buildAudiences(rows: CampaignLite[], o: { now: Date; skipDays?: 
     g.rows.push(r)
     byKey.set(key, g)
   }
-  const out: Audiences = { accepted: [], messaged: [], never: [], recent: 0, blocked: 0, noChat: 0, campaigns }
+  const out: Audiences = { chats: [], accepted: [], messaged: [], never: [], recent: 0, blocked: 0, noChat: 0, campaigns }
   for (const [key, g] of byKey) {
     if (o.blocked?.has(key)) { out.blocked++; continue }
     const accepted = g.rows.filter((r) => r.accepted_at || r.amazon_joined_at)
@@ -133,6 +139,37 @@ export function buildAudiences(rows: CampaignLite[], o: { now: Date; skipDays?: 
   out.never.sort((a, b) => String(b.acceptedAt || '').localeCompare(String(a.acceptedAt || '')))
   out.messaged.sort((a, b) => String(b.lastTalked || '').localeCompare(String(a.lastTalked || '')))
   return out
+}
+
+/** EVERY BRAND IN THE CREATOR'S MESSAGES (SCOUT 1.67.0 reads Amazon's own list: { gcorId, brand }). One
+ *  target each, minus the talked with lately and the don't contact. A brand MVP also holds a campaign for
+ *  goes through that campaign (and names its product); the rest go by Amazon's brand id, SCOUT finding one
+ *  of the creator's campaigns with it. Known brands first, newest accepted first, then Amazon's order. Pure. */
+export function chatAudience(brands: Array<{ gcorId: string; brand: string }>, rows: CampaignLite[], o: { now: Date; skipDays?: number; talked?: Map<string, string>; blocked?: Set<string> }): { list: BrandTarget[]; recent: number; blocked: number } {
+  const skipDays = o.skipDays ?? SKIP_DAYS_DEFAULT
+  const cutoff = new Date(o.now.getTime() - skipDays * 864e5).toISOString()
+  const known = buildAudiences(rows, o)
+  const byKey = new Map<string, BrandTarget>()
+  for (const t of [...known.accepted, ...known.messaged]) if (!byKey.has(t.key)) byKey.set(t.key, t)
+  // Brands the campaigns table says were talked with lately (buildAudiences left them out of its lists).
+  const lastFromRows = new Map<string, string>()
+  for (const r of rows) { const k = brandKey(r.brand_name); if (k && r.messaged_at) lastFromRows.set(k, later(lastFromRows.get(k) ?? null, r.messaged_at)!) }
+  const seen = new Set<string>()
+  const front: BrandTarget[] = [], back: BrandTarget[] = []
+  let recent = 0, blocked = 0
+  for (const b of brands) {
+    const key = brandKey(b.brand)
+    if (!key || seen.has(key) || !/^[0-9]{1,12}$/.test(String(b.gcorId))) continue
+    seen.add(key)
+    if (o.blocked?.has(key)) { blocked++; continue }
+    const last = later(o.talked?.get(key) ?? null, lastFromRows.get(key) ?? null)
+    if (last && last >= cutoff) { recent++; continue }
+    const t = byKey.get(key)
+    if (t) front.push({ ...t, gcorId: String(b.gcorId), lastTalked: last })
+    else back.push({ key, brand: b.brand.trim().slice(0, 200), asin: null, gcorId: String(b.gcorId), campaignId: null, product: '', acceptedAt: null, lastTalked: last })
+  }
+  front.sort((a, b) => String(b.acceptedAt || '').localeCompare(String(a.acceptedAt || '')))
+  return { list: [...front, ...back], recent, blocked }
 }
 
 // ── THE NIGHT RUN ──
@@ -168,9 +205,9 @@ export const nightsFor = (queued: number, perDay: number) => (queued <= 0 ? 0 : 
 
 // ── THE MESSAGE ──
 /** One brand's message: its version (the versions take turns), its name and product filled in. Pure. */
-export function messageFor(versions: string[][], i: number, t: { brand: string; product: string; asin: string }): string[] {
+export function messageFor(versions: string[][], i: number, t: { brand: string; product: string; asin: string | null }): string[] {
   const v = versions.length ? versions[((i % versions.length) + versions.length) % versions.length] : []
-  return v.map((seg) => seg.replace(/\[\[BRAND\]\]/g, t.brand).replace(/\[\[PRODUCT\]\]/g, t.product || 'your products').replace(/\[\[ASIN\]\]/g, t.asin).replace(/\s+([,.!?])/g, '$1').trim()).filter(Boolean)
+  return v.map((seg) => seg.replace(/\[\[BRAND\]\]/g, t.brand).replace(/\[\[PRODUCT\]\]/g, t.product || 'your products').replace(/\[\[ASIN\]\]/g, t.asin || '').replace(/\s+([,.!?])/g, '$1').trim()).filter(Boolean)
 }
 /** What is wrong with a version, in plain words (empty when it is fine). Pure. */
 export function messageProblems(segs: string[]): string[] {
