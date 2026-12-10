@@ -101,6 +101,7 @@ check('themes any time of year, from their own words', ([
   ['outdoors', 'perfect for camping trips', '2027-08-03'], ['selfcare', 'my sunday self care reset', '2027-11-03'],
 ] as const).every(([id, t, d]) => packFor({ choice: 'auto', text: t, today: d, sale: null })?.id === id))
 check('a theme gives way to the event in its weeks: a Christmas trip is the holidays', packFor({ choice: 'auto', text: 'my christmas vacation packing list', today: '2026-12-09', sale: null })?.id === 'holiday' && packFor({ choice: 'auto', text: 'my dog is obsessed with this', today: '2026-12-09', sale: null })?.id === 'pets')
+check('Travel\u2019s red and blue stripes are said as an airmail border', /an airmail border on the hook and at the end/.test(packPlan({ id: 'travel', why: 'x' }, null, { seconds: 15, level: 'story' }).notes[0]))
 check('paw prints for pets', KIT.FALL_SHAPES.includes('paw') && packPlan({ id: 'pets', why: 'x' }, null, { seconds: 15, level: 'story' }).season!.fall![0].shape === 'paw')
 check('balloons float up on a birthday', (() => { const r = packPlan({ id: 'birthday', why: 'x' }, null, { seconds: 15, level: 'story' }); return r.season!.fall![0].shape === 'balloon' && r.season!.fall![0].dir === 'up' && /balloons on the hook/.test(r.notes[0]) && KIT.FALL_SHAPES.includes('balloon') })())
 check('the picker groups every pack once', PACK_GROUPS.flatMap((g) => g.ids).sort().join() === [...PACK_IDS].sort().join())

@@ -67,6 +67,8 @@ export interface PackDef {
   fireworks?: string[]
   /** A sale is what it is about (its sale pieces show even at Clean). */
   saleFirst?: boolean
+  /** What its edges are called when not the usual (Travel's red and blue stripes are an airmail border). */
+  edgeNames?: Partial<Record<EdgeKind, string>>
   /** The same pack in other colours when something else is said (Hanukkah in the holiday pack). */
   variants?: Array<{ name: string; cue: RegExp; palette: string[]; accent: string; light: string; garland?: string[]; sparkle?: string[]; edgeColors?: string[]; edge?: { hook?: EdgeKind; end?: EdgeKind } }>
 }
@@ -451,6 +453,7 @@ export const PACKS: Record<PackId, PackDef> = {
     cues: /\b(vacation|vacay|travel|traveling|travelling|traveler|flight|flights|airport|carry on|suitcase|packing (list|for)|hotel|getaway|passport|road trip|girls trip|beach trip|family trip|jet lag)\b/,
     priority: 50,
     edge: { hook: 'stripe', end: 'stripe', colors: ['#d62839', '#ffffff', '#1d4ed8'] },
+    edgeNames: { stripe: 'an airmail border' },
     sparkle: ['#fff3c4', '#ffffff'],
   },
   wedding: {
@@ -766,7 +769,7 @@ export function packPlan(pick: PackPick, facts: SaleFacts | null, o: { seconds: 
     const endKind = e.end ?? e.hook
     const list: NonNullable<SeasonPlan['edge']> = []
     const say: string[] = []
-    const word = (k: EdgeKind) => ({ stripe: 'a candy stripe', glow: 'a glow at the edges', ribbon: 'a gift ribbon', dash: 'a coupon edge', notebook: 'a notebook spiral', web: 'cobwebs and a spider', blooms: def.edge?.shape === 'heart' ? 'hearts in the corners' : 'flowers in the corners', frost: 'frosted corners' }[k])
+    const word = (k: EdgeKind) => def.edgeNames?.[k] ?? ({ stripe: 'a candy stripe', glow: 'a glow at the edges', ribbon: 'a gift ribbon', dash: 'a coupon edge', notebook: 'a notebook spiral', web: 'cobwebs and a spider', blooms: def.edge?.shape === 'heart' ? 'hearts in the corners' : 'flowers in the corners', frost: 'frosted corners' }[k])
     const colors = v?.edgeColors ?? e.colors
     if (hookKind) list.push({ kind: hookKind, from: H.from, to: H.to, colors, ...(e.shape ? { shape: e.shape } : {}) })
     if (endKind) list.push({ kind: endKind, from: Ewin.from, to: Ewin.to, colors, ...(e.shape ? { shape: e.shape } : {}) })
