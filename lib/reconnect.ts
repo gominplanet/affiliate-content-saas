@@ -277,14 +277,30 @@ export function brandRowsAsCampaigns(rows: Array<BrandRow & { seen_at?: string |
   return rows.map((r) => ({ asin: r.asin, brand_name: r.brand_name, cc_campaign_id: r.cc_campaign_id, product_title: r.product, accepted_at: null, amazon_joined_at: r.seen_at || '2000-01-01T00:00:00.000Z', messaged_at: null, ends_at: null }))
 }
 
-/** What the brand read has done, in one sentence for the page. Pure. */
-export function readSaid(r: BrandRead | null): string {
+/** Amazon's count of the creator's accepted campaigns, when there really is one. When Amazon sends no
+ *  count, SCOUT answers with the number it read, so a "total" equal to the part just read while the part
+ *  says there is more is SCOUT's own count (Seb, 2026-12-10: "4,500 of the 4,500" stopped the read and
+ *  threw its place away). A count below what has been read is not Amazon's either. Pure. */
+export function amazonTotalOf(total: unknown, o: { part: number; readSoFar: number; more: boolean }): number | null {
+  if (total == null || total === '') return null
+  const n = Math.round(Number(total))
+  if (!Number.isFinite(n) || n <= 0) return null
+  if (o.more && n === o.part) return null
+  if (n < o.readSoFar) return null
+  return n
+}
+
+/** What the brand read has done, in one sentence for the page. `canCarryOn`: the creator's SCOUT carries a
+ *  read on (READ_ON_VERSION or newer); false only when MVP knows it does not. Pure. */
+export function readSaid(r: BrandRead | null, canCarryOn?: boolean): string {
   if (!r) return 'SCOUT has not read your accepted campaigns on Amazon yet. Update brand list reads them.'
   const of = typeof r.amazon_total === 'number' && r.amazon_total > 0 ? ` of the ${r.amazon_total.toLocaleString('en-US')} Amazon lists` : ''
   const head = `SCOUT has read ${r.campaigns_read.toLocaleString('en-US')}${of} accepted campaigns: ${r.brands.toLocaleString('en-US')} brands.`
   if (r.status === 'done') return `${head} That is all of them.`
   if (r.status === 'stuck') return `${head} Amazon started over instead of carrying on, so the read stopped there.`
-  if (!r.next_token && !r.next_page) return `${head} SCOUT ${READ_ON_VERSION} or newer reads the rest; this SCOUT reads the first part each time.`
+  if (!r.next_token && !r.next_page) return canCarryOn === false
+    ? `${head} SCOUT ${READ_ON_VERSION} or newer reads the rest; this SCOUT reads the first part each time.`
+    : `${head} Amazon has more, but this read did not keep its place, so Update brand list starts again from the first campaign and keeps going.`
   return `${head} Update brand list carries on from there.`
 }
 

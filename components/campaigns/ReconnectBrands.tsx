@@ -91,11 +91,14 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   // EVERY BRAND IN YOUR MESSAGES: read by SCOUT 1.67.0 from Amazon's own list behind that page.
   const [brands, setBrands] = useState<CcBrand[] | null>(null)
   const [brandsNote, setBrandsNote] = useState('Reading the brands in your Amazon messages through SCOUT…')
+  // Does this SCOUT carry a brand read on from where it stopped (lib/reconnect readSaid)? Unknown until read.
+  const [carries, setCarries] = useState<boolean | undefined>(undefined)
   const mounted = useRef(true)
   useEffect(() => () => { mounted.current = false }, [])
   const readMessages = useCallback(async (first: boolean) => {
     const s = await getScoutStatus()
     if (!mounted.current) return
+    setCarries(s.installed ? scoutAtLeast(s.version, SCOUT_CC_BRAND_READ_MIN_VERSION) : undefined)
     if (!s.installed) { setBrandsNote('Needs SCOUT in Chrome to read the brands in your Amazon messages.'); return }
     if (!scoutAtLeast(s.version, SCOUT_CC_BRANDS_MIN_VERSION)) { setBrandsNote(`Needs SCOUT ${SCOUT_CC_BRANDS_MIN_VERSION} (you have ${s.version || 'an older one'}). It updates itself from the Chrome Web Store.`); return }
     const r = await requestCcBrands()
@@ -199,7 +202,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           One message per brand. Left out now: {c.recent.toLocaleString()} talked with lately, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.
         </p>
         <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
-          <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>
+          <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read, carries)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={updateBrands} disabled={upd.busy} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
               {upd.busy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Update brand list

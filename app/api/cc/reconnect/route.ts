@@ -28,7 +28,7 @@ import { outreachNiche } from '@/lib/outreach-niche'
 import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
 import {
   buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
-  campaignBrands, brandRowsAsCampaigns,
+  campaignBrands, brandRowsAsCampaigns, amazonTotalOf,
   AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
   type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead,
 } from '@/lib/reconnect'
@@ -232,7 +232,6 @@ export async function POST(request: Request) {
     // run again here). `fresh` starts the read over; otherwise it carries on.
     const list = (Array.isArray(body.brands) ? body.brands : []).slice(0, 30_000) as Array<Record<string, unknown>>
     const partCampaigns = Math.max(0, Math.min(100_000, Math.round(Number(body.campaignsCount) || 0)))
-    const total = Number(body.total)
     const nextToken = typeof body.nextToken === 'string' && body.nextToken.length < 4000 ? body.nextToken : null
     const nextPage = body.nextPage != null && Number.isFinite(Number(body.nextPage)) ? Math.max(1, Math.round(Number(body.nextPage))) : null
     const firstId = String(body.firstCampaignId || '').slice(0, 80) || null
@@ -251,7 +250,9 @@ export async function POST(request: Request) {
       if (error) return NextResponse.json({ error: `Saved ${i} of ${rows.length} brands from this part (${error.message}).` }, { status: 500 })
     }
     const read = (fresh || !prev ? 0 : Number(prev.campaigns_read) || 0) + partCampaigns
-    const amazonTotal = Number.isFinite(total) && total > 0 ? Math.round(total) : (fresh ? null : prev?.amazon_total ?? null)
+    // Amazon's own count only (lib/reconnect amazonTotalOf): SCOUT's count of one part is never taken for it.
+    const kept = fresh || !prev ? null : Number(prev.amazon_total) > read ? Math.round(Number(prev.amazon_total)) : null
+    const amazonTotal = amazonTotalOf(body.total, { part: partCampaigns, readSoFar: read, more: !!(nextToken || nextPage) || body.hasMore === true }) ?? kept
     const more = !!(nextToken || nextPage) && partCampaigns > 0 && (amazonTotal == null || read < amazonTotal)
     const status = more || body.hasMore === true ? 'partial' : 'done'
     const row = { user_id: ownerId, status, campaigns_read: read, amazon_total: amazonTotal, next_token: more ? nextToken : null, next_page: more ? nextPage : null, updated_at: now.toISOString(), error: null, ...(fresh || !prev ? { first_campaign_id: firstId, started_at: now.toISOString() } : {}) }

@@ -11,7 +11,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import {
   buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
-  campaignBrands, brandRowsAsCampaigns, readSaid, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
+  campaignBrands, brandRowsAsCampaigns, readSaid, amazonTotalOf, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
 import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '../lib/scout-version'
@@ -127,13 +127,24 @@ check('no dashes in what members read', ![read('lib/reconnect.ts'), P].some((t) 
   check('read brands count as accepted, merged with the campaigns MVP holds, once each', aud.accepted.length === 2 && aud.never.length === 2)
   const base = { campaigns_read: 6000, amazon_total: 211353, brands: 2400, updated_at: null }
   check('the page says how far the read got, out of what Amazon lists', /SCOUT has read 6,000 of the 211,353 Amazon lists accepted campaigns: 2,400 brands\. Update brand list carries on from there\./.test(readSaid({ ...base, status: 'partial', next_token: 'x' })))
-  check('a SCOUT that cannot carry on says which one can', new RegExp(`SCOUT ${READ_ON_VERSION.replace(/\./g, '\\.')} or newer reads the rest`).test(readSaid({ ...base, status: 'partial' })) && READ_ON_VERSION === SCOUT_CC_BRAND_READ_MIN_VERSION)
+  check('a SCOUT that cannot carry on says which one can', new RegExp(`SCOUT ${READ_ON_VERSION.replace(/\./g, '\\.')} or newer reads the rest`).test(readSaid({ ...base, status: 'partial' }, false)) && READ_ON_VERSION === SCOUT_CC_BRAND_READ_MIN_VERSION)
+  // Seb, 2026-12-10: "not loading all of my campaigns". SCOUT 1.69.0 read 4,500 and the page said
+  // "4,500 of the 4,500 Amazon lists" and blamed an older SCOUT: the count was SCOUT's own.
+  check('a read that lost its place never blames the SCOUT that can carry on', /Amazon has more, but this read did not keep its place, so Update brand list starts again from the first campaign/.test(readSaid({ ...base, status: 'partial' }, true)) && !/or newer reads the rest/.test(readSaid({ ...base, status: 'partial' }, true)) && !/or newer reads the rest/.test(readSaid({ ...base, status: 'partial' })))
+  check('SCOUT counting its own part is not Amazon\'s total', amazonTotalOf(4500, { part: 4500, readSoFar: 4500, more: true }) === null)
+  check('nor on a later part', amazonTotalOf(4500, { part: 4500, readSoFar: 9000, more: true }) === null)
+  check('a count below what was read is not Amazon\'s', amazonTotalOf(3000, { part: 1500, readSoFar: 6000, more: false }) === null)
+  check('Amazon\'s real count is kept', amazonTotalOf(211353, { part: 4500, readSoFar: 4500, more: true }) === 211353)
+  check('the whole list in one part: its count stands', amazonTotalOf(2100, { part: 2100, readSoFar: 2100, more: false }) === 2100)
+  check('no count, no total', amazonTotalOf(undefined, { part: 30, readSoFar: 30, more: true }) === null && amazonTotalOf(null, { part: 30, readSoFar: 30, more: true }) === null && amazonTotalOf(0, { part: 30, readSoFar: 30, more: false }) === null)
   check('done, stuck and never read are each said', /That is all of them/.test(readSaid({ ...base, status: 'done' })) && /Amazon started over/.test(readSaid({ ...base, status: 'stuck' })) && /has not read your accepted campaigns/.test(readSaid(null)))
   const RT = read('app/api/cc/reconnect/route.ts')
   check('each part is saved one row per brand, and a read Amazon restarted is stopped, said', /action === 'brands_save'/.test(RT) && /from\('reconnect_brands'\)\.upsert\(rows\.slice\(i, i \+ 500\), \{ onConflict: 'user_id,brand_key' \}\)/.test(RT) && /Amazon started over from the first campaign instead of carrying on/.test(RT))
   check('the lists and a run use the read brands too', (RT.match(/await allRowsOf\(db, ownerId\)/g) ?? []).length === 2 && /brandRead: await readOf\(db, ownerId, all\.read\.length\)/.test(RT))
   check('the brand list is migration 490, safe to run twice', /create table if not exists public\.reconnect_brands/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /create table if not exists public\.reconnect_brand_reads/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /migration 490/.test(RT))
   const PP = read('components/campaigns/ReconnectBrands.tsx')
+  check('the save takes Amazon\'s count only', /amazonTotalOf\(body\.total, \{ part: partCampaigns, readSoFar: read, more: !!\(nextToken \|\| nextPage\) \|\| body\.hasMore === true \}\) \?\? kept/.test(RT))
+  check('the page tells readSaid whether this SCOUT carries on', /readSaid\(read, carries\)/.test(PP) && /setCarries\(s\.installed \? scoutAtLeast\(s\.version, SCOUT_CC_BRAND_READ_MIN_VERSION\) : undefined\)/.test(PP))
   check('the page has Update brand list, reads Messages again, and can stop after a part', /Update brand list\n/.test(PP) && /await readMessages\(false\)/.test(PP) && /Stop after this part/.test(PP) && /stopRead\.current = true/.test(PP))
   check('SCOUT 1.69.0 carries on part by part; an older SCOUT reads the first part and says so', /scoutAtLeast\(s\.version, SCOUT_CC_BRAND_READ_MIN_VERSION\)/.test(PP) && /requestCcBrandRead\(\{ startToken: token, startPage: page \}\)/.test(PP) && /requestMyCcCampaigns\(\{ maxPages: 55 \}\)/.test(PP) && /This SCOUT reads the first part only/.test(PP))
   check('SCOUT reads a part from where the last stopped, with a pause, and says where the next starts', /msg\.type === 'MVP_CC_BRAND_READ'/.test(BG) && /startToken: \(params && params\.startToken\) \|\| null/.test(BG) && /let first = await runPage\(v, startPage, startToken\)/.test(BG) && /diag\.nextToken = \(!ended && lastPageFull && nextToken\) \|\| null/.test(BG) && /if \(opts\.pauseMs\) await new Promise/.test(BG))
