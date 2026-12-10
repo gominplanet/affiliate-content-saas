@@ -1041,8 +1041,25 @@ export function withPack(plan: Record<string, unknown> | null, res: PackResult |
   if (mine.length || res.titles.length) next.titles = [...mine.slice(0, room), ...res.titles]
   if (plan.cta && typeof plan.cta === 'object') next.cta = { ...(plan.cta as Record<string, unknown>), color: res.accent }
   if (Array.isArray(plan.cues)) next.cues = (plan.cues as Array<Record<string, unknown>>).map((c) => ({ ...c, color: res.accent }))
-  if (plan.captions && typeof plan.captions === 'object') next.captions = { ...(plan.captions as Record<string, unknown>), color: res.accent }
+  if (plan.captions && typeof plan.captions === 'object') {
+    const c = plan.captions as Record<string, unknown>
+    next.captions = { ...c, color: captionColor(String(c.style || ''), res) }
+  }
   return next
+}
+
+/** How light a colour is, 0 to 1. Pure. */
+export function lightness(hex: string): number {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+}
+/** The pack's colour for each caption style, so the words always read: karaoke lights the spoken words on a
+ *  dark box (a light colour); word box puts white words on the colour (a dark one, else near black); boxed and
+ *  pop pick their own ink. Pure. */
+export function captionColor(style: string, res: Pick<PackResult, 'accent' | 'light'>): string {
+  if (style === 'karaoke') return res.light
+  if (style === 'wordbox') return lightness(res.accent) < 0.55 ? res.accent : '#141414'
+  return res.accent
 }
 
 /** What is kept on the video about its pack (review_edits.info.placed.kit.pack). */

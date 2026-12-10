@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import {
   PACKS, PACK_IDS, PACK_CHOICES, saleFacts, packFor, packPlan, withPack, keepPack, packSaid, packsInSeason, plainWords, spokenNumbers,
-  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, memorialDay, smallBusinessSaturday, gameDay, presidentsDay, laborDay, mardiGras, grandparentsDay, teacherWeek, PACK_GROUPS, type Offer,
+  easterDay, thanksgivingDay, mothersDay, fathersDay, addDays, memorialDay, lightness, captionColor, smallBusinessSaturday, gameDay, presidentsDay, laborDay, mardiGras, grandparentsDay, teacherWeek, PACK_GROUPS, type Offer,
 } from '../lib/event-packs'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 import { packsOpen } from '../lib/event-packs'
@@ -158,6 +158,7 @@ const plan = { titles: [{ style: 'highlight', text: 'hi', color: '#ffd400', from
 const dressed = withPack(plan, story, '#ffd400') as { titles: Array<Record<string, unknown>>; cta: { color: string }; captions: { color: string }; season: unknown }
 check('the pack’s colours on the captions, the end cue and the titles in the look’s colour', dressed.cta.color === '#d62839' && dressed.captions.color === '#d62839' && dressed.titles[0].color === '#f5c542' && dressed.titles[1].accent === '#d62839' && !!dressed.season)
 check('the sale’s pieces join the titles, sixteen at most', dressed.titles.some((t) => t.style === 'ticket') && (withPack({ titles: Array.from({ length: 16 }, (_, i) => ({ style: 'slam', text: `t${i}`, from: i, to: i + 1 })) }, story, null) as { titles: unknown[] }).titles.length === 16)
+check('captions always read: karaoke takes a light colour, word box a dark one, in every pack', PACK_IDS.every((id) => { const p = PACKS[id]; return lightness(captionColor('karaoke', p)) >= 0.55 && lightness(captionColor('wordbox', p)) < 0.55 }) && (withPack({ captions: { style: 'karaoke', color: '#ffd400', words: [] } }, packPlan({ id: 'juneteenth', why: 'x' }, null, { seconds: 15, level: 'story' }), '#ffd400') as { captions: { color: string } }).captions.color === PACKS.juneteenth.light, PACK_IDS.filter((id) => lightness(captionColor('karaoke', PACKS[id])) < 0.55 || lightness(captionColor('wordbox', PACKS[id])) >= 0.55))
 check('no pack, the plan as it was', withPack(plan, null, '#ffd400') === plan)
 
 // ── THE CHOICE, THE GATE, THE REPORT ──
