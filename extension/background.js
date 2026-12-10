@@ -1717,6 +1717,9 @@ function ccListMyCampaignsInPage(opts) {
       // any of a creator's joined campaigns — even at 100k+ — without pulling them
       // all. Matches brand OR product OR ASIN, mirroring Amazon's search box.
       const kw = String(opts.keyword || '').trim()
+      // UPDATE BRAND LIST (1.69.0): carry on from where the last read stopped.
+      const startToken = typeof opts.startToken === 'string' && opts.startToken ? opts.startToken : null
+      const startPage = Math.max(1, Math.round(Number(opts.startPage) || 1))
       const searchOptionsFor = () => kw
         ? [{ fieldName: 'brandName', searchString: kw }, { fieldName: 'campaignName', searchString: kw }, { fieldName: 'asin', searchString: kw }]
         : []
@@ -1736,6 +1739,9 @@ function ccListMyCampaignsInPage(opts) {
             // carried; only token-less responses use the incrementing pageNumber.
             o.pageNumber = nextToken ? 1 : pageNumber
             if (!o.pageSize || o.pageSize < 30) o.pageSize = 30
+            // UPDATE BRAND LIST (1.69.0) asks for bigger pages; a page Amazon
+            // refuses at that size is asked again at 30 (v.small).
+            if (opts.pageSize && !v.small) o.pageSize = Math.max(30, Math.min(100, Number(opts.pageSize) || 30))
             if (!o.creatorId && creatorId) o.creatorId = creatorId
             // Broaden the type so we get EVERY joined campaign, not just the type the
             // active tab happened to default to (that's the 44-vs-666 gap).
@@ -1839,11 +1845,16 @@ function ccListMyCampaignsInPage(opts) {
       }
 
       let picked = null
-      for (const v of variants) {
+      for (let v of variants) {
         // Skip the diagnostic-only probe unless every real variant came up empty.
         if (v.diagOnly && out.length) continue
         try {
-          const first = await runPage(v, 1, null)
+          let first = await runPage(v, startPage, startToken)
+          if (opts.pageSize && v.capturedBody && (first.status >= 400 || !first.ads.length)) {
+            diag.variants.push({ label: v.label + '@' + opts.pageSize, status: first.status, ads: first.ads.length })
+            v = { ...v, small: true }
+            first = await runPage(v, startPage, startToken)
+          }
           diag.variants.push({ label: v.label, status: first.status, ads: first.ads.length, err: first.errText || undefined })
           if (first.ads.length) {
             if (v.diagOnly) { tallyStatuses(first.ads); continue }
@@ -1865,8 +1876,9 @@ function ccListMyCampaignsInPage(opts) {
             collect(first.ads)
             if (first.total != null) diag.total = first.total
             let nextToken = first.nextToken
-            let pages = 1
+            let pages = startPage
             let lastPageFull = first.ads.length >= 30
+            let ended = false
             // Paginate up to maxPages (default 60 ≈ 1800; the keyword search caps
             // lower for a fast, responsive query). Do NOT stop just because nextToken
             // is absent — some responses paginate by pageNumber with no token. Carry
@@ -1874,17 +1886,21 @@ function ccListMyCampaignsInPage(opts) {
             // page adds NO new campaigns (dedup-aware) so token-less and token-based
             // pagination both terminate correctly.
             const maxPages = Math.max(1, opts.maxPages || 60)
-            for (let pageNumber = 2; pageNumber <= maxPages; pageNumber++) {
+            for (let pageNumber = startPage + 1; pageNumber < startPage + maxPages; pageNumber++) {
+              if (opts.pauseMs) await new Promise((r) => setTimeout(r, Math.min(3000, Number(opts.pauseMs) || 0)))
               const p = await runPage(v, pageNumber, nextToken)
               const added = collect(p.ads)
               pages = pageNumber
               nextToken = p.nextToken
               lastPageFull = p.ads.length >= 30
               if (p.total != null) diag.total = p.total
-              if (!added) break
+              if (!added) { ended = true; break }
             }
-            diag.pagesFetched = pages
+            diag.pagesFetched = pages - startPage + 1
             diag.fetched = out.length
+            // Where the next read carries on (1.69.0): Amazon's cursor, or the next page number.
+            diag.nextToken = (!ended && lastPageFull && nextToken) || null
+            diag.nextPage = !ended && lastPageFull ? pages + 1 : null
             // More may exist if we stopped at the page cap while pages were still
             // full (or Amazon's total exceeds what we fetched).
             diag.hasMore = (typeof diag.total === 'number' && out.length < diag.total) || (pages >= maxPages && !!(nextToken || lastPageFull))
@@ -1897,7 +1913,7 @@ function ccListMyCampaignsInPage(opts) {
 
       diag.picked = picked ? picked.label : null
       diag.statusCounts = statusCounts
-      return { ok: true, campaigns: out, creatorId, total: (typeof diag.total === 'number' ? diag.total : out.length), hasMore: !!diag.hasMore, diag }
+      return { ok: true, campaigns: out, creatorId, total: (typeof diag.total === 'number' ? diag.total : out.length), hasMore: !!diag.hasMore, nextToken: diag.nextToken || null, nextPage: diag.nextPage || null, diag }
     } catch (e) { return { ok: false, error: e && e.message ? e.message : 'exception', diag } }
   })()
 }
@@ -1958,6 +1974,10 @@ async function listMyCampaignsApi(params) {
         keyword,
         maxPages,
         earlyAccessOnly: !!(params && params.earlyAccessOnly),
+        startToken: (params && params.startToken) || null,
+        startPage: (params && params.startPage) || 1,
+        pageSize: (params && params.pageSize) || null,
+        pauseMs: (params && params.pauseMs) || 0,
       }],
     })
     const out = (res && res[0] && res[0].result) || { ok: false, reason: 'no-result' }
@@ -13317,6 +13337,18 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
       .then((res) => { clearTimeout(timeout); sendResponse(res) })
       .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
     return true // async response — keep the channel open
+  }
+  if (msg.type === 'MVP_CC_BRAND_READ') {
+    // UPDATE BRAND LIST (1.69.0): one part of the creator's accepted campaigns,
+    // from where the last part stopped (Amazon's cursor or a page number), with
+    // a short pause between pages. Up to 200 pages a part, so the page asks
+    // part after part and MVP keeps one row per brand.
+    const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 330000)
+    const pages = Math.max(1, Math.min(200, Math.round(Number(msg.maxPages) || 150)))
+    listMyCampaignsApi({ maxPages: pages, startToken: typeof msg.startToken === 'string' ? msg.startToken.slice(0, 4000) : null, startPage: Number(msg.startPage) || 1, pageSize: Number(msg.pageSize) || null, pauseMs: Math.max(0, Math.min(3000, Number(msg.pauseMs) || 250)) })
+      .then((res) => { clearTimeout(timeout); sendResponse(res) })
+      .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
+    return true // async response, keep the channel open
   }
   if (msg.type === 'MVP_CC_NEW_CAMPAIGNS') {
     // AMAZON'S NEWEST CAMPAIGNS, for the team's daily pull (1.53.0; Seb,

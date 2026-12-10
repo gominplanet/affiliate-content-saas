@@ -11,6 +11,8 @@
 //   POST { action: 'next' }   the next brand to send, if the window and the day allow
 //   POST { action: 'result' } what happened to it (the message is logged for Brand Hub)
 //   POST { action: 'pause' | 'resume' | 'stop' | 'retry' | 'skip_brand' }
+//   POST { action: 'brands_save' }  Update brand list: the accepted campaigns
+//                             SCOUT read from Amazon, kept one row per brand
 //
 // Behind Labs (lib/labs-preview cc_reconnect). WHAT FAILURE LOOKS LIKE: a
 // brand that did not go is "failed" with SCOUT's reason, never "sent".
@@ -26,8 +28,9 @@ import { outreachNiche } from '@/lib/outreach-niche'
 import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
 import {
   buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
-  AUDIENCES, ASKS, ASK_WORDS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
-  type Audience, type Ask, type CampaignLite,
+  campaignBrands, brandRowsAsCampaigns,
+  AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
+  type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead,
 } from '@/lib/reconnect'
 
 export const runtime = 'nodejs'
@@ -67,6 +70,32 @@ async function campaignsOf(db: Db, userId: string): Promise<CampaignLite[]> {
   }
   return out
 }
+/** The brands Update brand list read from Amazon (migration 490), up to 150,000. Empty before the SQL. */
+async function brandRowsOf(db: Db, userId: string): Promise<Array<BrandRow & { seen_at: string }>> {
+  const out: Array<BrandRow & { seen_at: string }> = []
+  for (let from = 0; from < 150_000; from += 1000) {
+    const { data, error } = await anyDb(db).from('reconnect_brands').select('brand_key,brand_name,asin,cc_campaign_id,product,seen_at')
+      .eq('user_id', userId).order('brand_key', { ascending: true }).range(from, from + 999)
+    if (error || !Array.isArray(data)) break
+    out.push(...(data as Array<BrandRow & { seen_at: string }>))
+    if (data.length < 1000) break
+  }
+  return out
+}
+/** Where the brand read stands, with the brands it has found. null before the first read or the SQL. */
+async function readOf(db: Db, userId: string, brands: number): Promise<BrandRead | null> {
+  const { data, error } = await anyDb(db).from('reconnect_brand_reads').select('status,campaigns_read,amazon_total,next_token,next_page,updated_at').eq('user_id', userId).maybeSingle()
+  if (error || !data) return null
+  return { ...(data as Omit<BrandRead, 'brands'>), brands }
+}
+/** Accepted campaigns MVP holds, plus the brands read from Amazon, as one list. */
+async function allRowsOf(db: Db, userId: string) {
+  const held = await campaignsOf(db, userId)
+  const read = await brandRowsOf(db, userId)
+  return { rows: [...held, ...brandRowsAsCampaigns(read)], held: held.filter((r) => r.accepted_at || r.amazon_joined_at).length, read }
+}
+const missingReadTable = (e: { message?: string; code?: string } | null) => !!e && (e.code === '42P01' || /reconnect_brand(s|_reads)/.test(String(e.message || '')) && /does not exist|schema cache/i.test(String(e.message || '')))
+
 /** When each brand was last talked with outside the campaigns table: MVP's sent messages, earlier reconnects, and the Amazon inbox the page read. */
 async function talkedOf(db: Db, userId: string, inbox: Array<{ brand?: unknown; lastMsgTs?: unknown }>): Promise<Map<string, string>> {
   const talked = new Map<string, string>()
@@ -105,12 +134,14 @@ export async function GET() {
   const { run, error } = await latestRun(db, ownerId)
   if (missingTable(error)) return NextResponse.json({ needsSql: true })
   const now = new Date()
-  const aud = buildAudiences(await campaignsOf(db, ownerId), { now, skipDays: run?.skip_days ?? SKIP_DAYS_DEFAULT, talked: await talkedOf(db, ownerId, []), blocked: await blockedOf(db, ownerId) })
+  const all = await allRowsOf(db, ownerId)
+  const aud = buildAudiences(all.rows, { now, skipDays: run?.skip_days ?? SKIP_DAYS_DEFAULT, talked: await talkedOf(db, ownerId, []), blocked: await blockedOf(db, ownerId) })
   const sent = await sentTimes(db, ownerId)
   const prog = run ? await progressOf(db, run) : null
   const left = run ? allowance(sent, run.per_day, now).left : 0
   return NextResponse.json({
-    counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: aud.campaigns },
+    counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held },
+    brandRead: await readOf(db, ownerId, all.read.length),
     run, progress: prog ? { ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day) } : null,
     limits: { maxPerDay: RECONNECT_MAX_PER_DAY, windows: WINDOW_HOURS, messageMax: MESSAGE_MAX },
   })
@@ -137,10 +168,12 @@ export async function POST(request: Request) {
     const name = (ops('signoff') || s('brand_name') || s('creator_name') || s('display_name')).slice(0, 80)
     const intro = ops('intro').slice(0, 400)
     const links = asks.includes('links') ? [ops('storefrontUrl'), s('media_kit_url'), ops('linktree') || s('linktree_url') || s('website_url')].filter((x) => /^https?:\/\//.test(x)).slice(0, 3) : []
-    const sys = `You write short, warm chat messages a UGC and affiliate creator sends to Amazon brands they already work with or have worked with, through Amazon Creator Connections' brand chat. The goal: reconnect and invite new work. Rules: under 600 characters; plain friendly sentences; address the brand as [[BRAND]] once; you may mention [[PRODUCT]] once as the product of theirs the creator promoted; never a price, a percent, a claim about sales or results, or a promise; no long dashes; no subject line; no emoji unless one at most at the end; sign off with the creator's first name if given. ${niche.rule || ''}`
+    // A GENERAL HELLO, NOT A THANK YOU (Seb, 2026-12-10): most of these brands never talked with the
+    // creator, and the ones that did work with thousands of creators.
+    const sys = `You write short, friendly chat messages a UGC and affiliate creator sends to Amazon brands through Amazon Creator Connections' brand chat. Most of these brands have never talked with this creator, and the ones that have work with thousands of creators, so this is a warm, general hello that rekindles a connection, not a thank you. Rules: under 450 characters; plain, natural sentences; address the brand as [[BRAND]] once; never say or suggest that you worked together before, loved working with them or enjoyed their products; ${asks.includes('product') ? 'name [[PRODUCT]] once, neutrally, never as past work together' : 'never mention [[PRODUCT]] or any specific product'}; if you say what the creator makes, at most three categories; never a price, a percent, a claim about sales or results, or a promise; no long dashes; no subject line; no emoji unless one at most at the end; sign off with the creator's name if given. ${niche.rule || ''}`
     const user = [
       name ? `Sign off as: ${name}` : '', intro ? `Who the creator is (true, may be used): ${intro}` : '', niche.fact ? `What they make: ${niche.fact}` : '',
-      `Say: ${asks.filter((a) => a !== 'links').map((a) => ASK_WORDS[a]).join('; ') || 'that they would love to work together again'}.`,
+      `Say: ${asks.filter((a) => a !== 'links').map((a) => ASK_SAYS[a]).join('; ') || 'that they would love to see where they can help the brand'}.`,
       links.length ? `Include these links as they are: ${links.join(' ')}` : '', note ? `The creator adds: ${note}` : '',
       'Write THREE different versions (different openings and wording, same meaning). Answer as JSON: {"versions":["...","...","..."]}',
     ].filter(Boolean).join('\n')
@@ -173,7 +206,7 @@ export async function POST(request: Request) {
     if (missingTable(pe)) return NextResponse.json({ needsSql: true, error: 'Reconnect needs its database tables first.' }, { status: 409 })
     if (prior && (prior.status === 'running' || prior.status === 'paused')) return NextResponse.json({ error: 'A reconnect is already going. Stop it first to start another.' }, { status: 409 })
     const inbox = Array.isArray(body.inbox) ? (body.inbox as Array<{ brand?: unknown; lastMsgTs?: unknown }>) : []
-    const rows = await campaignsOf(db, ownerId)
+    const { rows } = await allRowsOf(db, ownerId)
     const talked = await talkedOf(db, ownerId, inbox), blocked = await blockedOf(db, ownerId)
     // Every brand in the creator's Messages, as SCOUT read it on the page (SCOUT 1.67.0).
     const brands = audience === 'chats' ? (Array.isArray(body.brands) ? body.brands : []).slice(0, 60_000).map((b) => ({ gcorId: String((b as { gcorId?: unknown })?.gcorId || ''), brand: String((b as { brand?: unknown })?.brand || '') })).filter((b) => /^[0-9]{1,12}$/.test(b.gcorId) && b.brand.trim()) : []
@@ -192,6 +225,40 @@ export async function POST(request: Request) {
       }
     }
     return NextResponse.json({ ok: true, run, total: list.length })
+  }
+
+  if (action === 'brands_save') {
+    // One part of the accepted campaigns SCOUT read, already one row per brand (lib/reconnect campaignBrands,
+    // run again here). `fresh` starts the read over; otherwise it carries on.
+    const list = (Array.isArray(body.brands) ? body.brands : []).slice(0, 30_000) as Array<Record<string, unknown>>
+    const partCampaigns = Math.max(0, Math.min(100_000, Math.round(Number(body.campaignsCount) || 0)))
+    const total = Number(body.total)
+    const nextToken = typeof body.nextToken === 'string' && body.nextToken.length < 4000 ? body.nextToken : null
+    const nextPage = body.nextPage != null && Number.isFinite(Number(body.nextPage)) ? Math.max(1, Math.round(Number(body.nextPage))) : null
+    const firstId = String(body.firstCampaignId || '').slice(0, 80) || null
+    const fresh = body.fresh === true
+    const { data: prev, error: pe } = await anyDb(db).from('reconnect_brand_reads').select('*').eq('user_id', ownerId).maybeSingle()
+    if (missingReadTable(pe)) return NextResponse.json({ needsSql: true, error: 'Update brand list needs one more database step first (migration 490).' }, { status: 409 })
+    // AMAZON STARTED OVER: a carried-on read whose first campaign is the read's very first one did not carry on.
+    if (!fresh && prev?.first_campaign_id && firstId && firstId === prev.first_campaign_id && Number(prev.campaigns_read) > 0) {
+      await anyDb(db).from('reconnect_brand_reads').update({ status: 'stuck', updated_at: now.toISOString() }).eq('user_id', ownerId)
+      return NextResponse.json({ stuck: true, error: 'Amazon started over from the first campaign instead of carrying on, so MVP stopped the read there.' })
+    }
+    const rows = campaignBrands(list.map((b) => ({ campaignId: b.cc_campaign_id, asin: b.asin, brand: b.brand_name, name: b.product }))).map((b) => ({ ...b, user_id: ownerId, seen_at: now.toISOString() }))
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await anyDb(db).from('reconnect_brands').upsert(rows.slice(i, i + 500), { onConflict: 'user_id,brand_key' })
+      if (missingReadTable(error)) return NextResponse.json({ needsSql: true, error: 'Update brand list needs one more database step first (migration 490).' }, { status: 409 })
+      if (error) return NextResponse.json({ error: `Saved ${i} of ${rows.length} brands from this part (${error.message}).` }, { status: 500 })
+    }
+    const read = (fresh || !prev ? 0 : Number(prev.campaigns_read) || 0) + partCampaigns
+    const amazonTotal = Number.isFinite(total) && total > 0 ? Math.round(total) : (fresh ? null : prev?.amazon_total ?? null)
+    const more = !!(nextToken || nextPage) && partCampaigns > 0 && (amazonTotal == null || read < amazonTotal)
+    const status = more || body.hasMore === true ? 'partial' : 'done'
+    const row = { user_id: ownerId, status, campaigns_read: read, amazon_total: amazonTotal, next_token: more ? nextToken : null, next_page: more ? nextPage : null, updated_at: now.toISOString(), error: null, ...(fresh || !prev ? { first_campaign_id: firstId, started_at: now.toISOString() } : {}) }
+    const { error: we } = await anyDb(db).from('reconnect_brand_reads').upsert(row, { onConflict: 'user_id' })
+    if (we) return NextResponse.json({ error: `The brands were saved, but MVP could not note how far the read got (${we.message}).` }, { status: 500 })
+    const { count } = await anyDb(db).from('reconnect_brands').select('brand_key', { count: 'exact', head: true }).eq('user_id', ownerId)
+    return NextResponse.json({ ok: true, added: rows.length, read: { status, campaigns_read: read, amazon_total: amazonTotal, brands: count ?? 0, updated_at: row.updated_at, next_token: row.next_token, next_page: row.next_page } })
   }
 
   const { run, error } = await latestRun(db, ownerId)

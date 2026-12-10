@@ -11,9 +11,10 @@ import { readFileSync, existsSync } from 'node:fs'
 import {
   buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
+  campaignBrands, brandRowsAsCampaigns, readSaid, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
-import { SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION } from '../lib/scout-version'
+import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '../lib/scout-version'
 import { pauseWords, hashKey, newRunnerKey, PAUSE_AFTER_FAILS } from '../lib/reconnect-server'
 import { SCOUT_RELEASES } from '../lib/scout-news'
 
@@ -91,7 +92,7 @@ check('five failures in a row pause the run on MVP\u2019s side with the reason, 
 check('SCOUT wakes itself, asks MVP, sends as a bulk message does, reports, sleeps until the next is due', /const RECONNECT_ALARM = 'mvp-reconnect'/.test(BG) && /\/api\/cc\/reconnect\/runner/.test(BG) && /reconnectWake\(Number\(n\.gapSeconds\) \|\| 45\)/.test(BG) && /sendByAsinApi\('', text, \[\], String\(n\.target\.gcorId \|\| ''\)\)/.test(BG) && /a\.name === RECONNECT_ALARM\) void reconnectTick\(\)/.test(BG) && /onStartup\.addListener\(\(\) => \{ void reconnectTick\(\) \}\)/.test(BG))
 check('only MVP\u2019s own pages can hand SCOUT a run', /msg\.type === 'MVP_RECONNECT_AUTO'/.test(BG) && /if \(!LIFTOFF_ORIGINS\.test\(origin\)\) \{ sendResponse\(\{ ok: false, error: 'bad-origin' \}\)/.test(BG.slice(BG.indexOf("msg.type === 'MVP_RECONNECT_AUTO'"))))
 check('the computer stays awake only while sending, and is let go while waiting', /chrome\.power\.requestKeepAwake\('system'\)/.test(BG) && /chrome\.power\.releaseKeepAwake\(\)/.test(BG) && JSON.parse(read('extension/manifest.json')).permissions.includes('power') && /New permission `power`/.test(read('extension/CHROME-WEB-STORE.md')))
-check('SCOUT 1.68.0 is the release, and an older SCOUT leaves the page sending, said', SCOUT_LATEST_VERSION === '1.68.0' && SCOUT_RECONNECT_BACKGROUND_MIN_VERSION === '1.68.0' && JSON.parse(read('extension/manifest.json')).version === '1.68.0' && !!SCOUT_RELEASES.find((r) => r.version === '1.68.0') && /if \(run\.status !== 'running' \|\| run\.runner === 'scout'\) return/.test(PG) && /SCOUT sends with this page closed/.test(PG))
+check('SCOUT 1.68.0 is the release, and an older SCOUT leaves the page sending, said', scoutAtLeast(SCOUT_LATEST_VERSION, '1.68.0') && SCOUT_RECONNECT_BACKGROUND_MIN_VERSION === '1.68.0' && JSON.parse(read('extension/manifest.json')).version === SCOUT_LATEST_VERSION && !!SCOUT_RELEASES.find((r) => r.version === '1.68.0') && /if \(run\.status !== 'running' \|\| run\.runner === 'scout'\) return/.test(PG) && /SCOUT sends with this page closed/.test(PG))
 check('the page says SCOUT is sending, when it last checked in and when it wakes next', /SCOUT is sending this in the background\. You can close this page\./.test(PG) && /SCOUT last checked in/.test(PG) && /It wakes next at/.test(PG))
 check('sending with the page closed is migration 489, said in words', /add column if not exists runner_key_hash text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /add column if not exists paused_reason text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /migration 489/.test(R))
 
@@ -109,6 +110,45 @@ check('brands talked with lately on Amazon are read from the inbox first', /requ
 check('the menu shows it to those let in', /href: '\/cc-reconnect', icon: null, label: 'Reconnect with brands', gate: canUsePreview\('cc_reconnect', effectiveTier\)/.test(read('components/layout/DashboardShellV2.tsx')) && existsSync('app/(dashboard)/cc-reconnect/page.tsx'))
 check('the tables are a migration, safe to run twice', /create table if not exists public\.reconnect_runs/.test(read('supabase/migrations/487_reconnect_brands.sql')) && /create table if not exists public\.reconnect_targets/.test(read('supabase/migrations/487_reconnect_brands.sql')) && /check \(per_day between 1 and 500\)/.test(read('supabase/migrations/487_reconnect_brands.sql')))
 check('no dashes in what members read', ![read('lib/reconnect.ts'), P].some((t) => /[–—]|\s-\s[A-Za-z]/.test(t.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /['"`>]/.test(l)).join('\n'))))
+
+
+// ── UPDATE BRAND LIST (Seb, 2026-12-10: "it hasn't really scouted all of the brands") ──
+{
+  const rows = campaignBrands([
+    { campaignId: 'c1', asin: '', brand: 'Acme Home', name: 'Mop' },
+    { campaignId: 'c2', asin: 'b00000000a', brand: ' acme   home ', name: 'Bucket' },
+    { campaignId: 'c3', asin: 'B00000000B', brand: 'Zed', name: 'Lamp' },
+    { campaignId: 'c4', asin: 'B00000000C', brand: '', name: 'No brand' },
+  ])
+  check('one row per brand, the campaign with an ASIN wins, a nameless brand is dropped',
+    rows.length === 2 && rows.find((r) => r.brand_key === brandKey('Acme Home'))?.asin === 'B00000000A' && rows.find((r) => r.brand_key === brandKey('Acme Home'))?.cc_campaign_id === 'c2')
+  const held: CampaignLite[] = [{ asin: 'B00000000Z', brand_name: 'Acme Home', cc_campaign_id: 'h1', product_title: 'Held', accepted_at: '2026-01-01T00:00:00.000Z', amazon_joined_at: null, messaged_at: null, ends_at: null }]
+  const aud = buildAudiences([...held, ...brandRowsAsCampaigns(rows.map((r) => ({ ...r, seen_at: '2026-12-10T00:00:00.000Z' })))], { now: new Date('2026-12-10T12:00:00Z') })
+  check('read brands count as accepted, merged with the campaigns MVP holds, once each', aud.accepted.length === 2 && aud.never.length === 2)
+  const base = { campaigns_read: 6000, amazon_total: 211353, brands: 2400, updated_at: null }
+  check('the page says how far the read got, out of what Amazon lists', /SCOUT has read 6,000 of the 211,353 Amazon lists accepted campaigns: 2,400 brands\. Update brand list carries on from there\./.test(readSaid({ ...base, status: 'partial', next_token: 'x' })))
+  check('a SCOUT that cannot carry on says which one can', new RegExp(`SCOUT ${READ_ON_VERSION.replace(/\./g, '\\.')} or newer reads the rest`).test(readSaid({ ...base, status: 'partial' })) && READ_ON_VERSION === SCOUT_CC_BRAND_READ_MIN_VERSION)
+  check('done, stuck and never read are each said', /That is all of them/.test(readSaid({ ...base, status: 'done' })) && /Amazon started over/.test(readSaid({ ...base, status: 'stuck' })) && /has not read your accepted campaigns/.test(readSaid(null)))
+  const RT = read('app/api/cc/reconnect/route.ts')
+  check('each part is saved one row per brand, and a read Amazon restarted is stopped, said', /action === 'brands_save'/.test(RT) && /from\('reconnect_brands'\)\.upsert\(rows\.slice\(i, i \+ 500\), \{ onConflict: 'user_id,brand_key' \}\)/.test(RT) && /Amazon started over from the first campaign instead of carrying on/.test(RT))
+  check('the lists and a run use the read brands too', (RT.match(/await allRowsOf\(db, ownerId\)/g) ?? []).length === 2 && /brandRead: await readOf\(db, ownerId, all\.read\.length\)/.test(RT))
+  check('the brand list is migration 490, safe to run twice', /create table if not exists public\.reconnect_brands/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /create table if not exists public\.reconnect_brand_reads/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /migration 490/.test(RT))
+  const PP = read('components/campaigns/ReconnectBrands.tsx')
+  check('the page has Update brand list, reads Messages again, and can stop after a part', /Update brand list\n/.test(PP) && /await readMessages\(false\)/.test(PP) && /Stop after this part/.test(PP) && /stopRead\.current = true/.test(PP))
+  check('SCOUT 1.69.0 carries on part by part; an older SCOUT reads the first part and says so', /scoutAtLeast\(s\.version, SCOUT_CC_BRAND_READ_MIN_VERSION\)/.test(PP) && /requestCcBrandRead\(\{ startToken: token, startPage: page \}\)/.test(PP) && /requestMyCcCampaigns\(\{ maxPages: 55 \}\)/.test(PP) && /This SCOUT reads the first part only/.test(PP))
+  check('SCOUT reads a part from where the last stopped, with a pause, and says where the next starts', /msg\.type === 'MVP_CC_BRAND_READ'/.test(BG) && /startToken: \(params && params\.startToken\) \|\| null/.test(BG) && /let first = await runPage\(v, startPage, startToken\)/.test(BG) && /diag\.nextToken = \(!ended && lastPageFull && nextToken\) \|\| null/.test(BG) && /if \(opts\.pauseMs\) await new Promise/.test(BG))
+  check('SCOUT 1.69.0 is out with a note', scoutAtLeast(SCOUT_LATEST_VERSION, '1.69.0') && SCOUT_CC_BRAND_READ_MIN_VERSION === '1.69.0' && !!SCOUT_RELEASES.find((r) => r.version === '1.69.0'))
+}
+
+// ── A RECONNECT IS A GENERAL HELLO (Seb, 2026-12-10: "you're just rekindling something that might have never existed") ──
+{
+  check('the options include back creating content, helping the brand and Amazon and YouTube', ['back', 'help', 'platforms', 'product'].every((a) => (ASKS as readonly string[]).includes(a)) && Object.keys(ASK_SAYS).length === ASKS.length && Object.keys(ASK_WORDS).length === ASKS.length)
+  check('by default it says hello, offers help and collaborations, and names no product', JSON.stringify(DEFAULT_ASKS) === JSON.stringify(['back', 'help', 'collabs']))
+  const RT = read('app/api/cc/reconnect/route.ts')
+  check('the writer never claims past work, and names a product only when ticked', /never say or suggest that you worked together before, loved working with them or enjoyed their products/.test(RT) && /asks\.includes\('product'\) \? 'name \[\[PRODUCT\]\] once, neutrally/.test(RT) && /never mention \[\[PRODUCT\]\] or any specific product/.test(RT) && /at most three categories/.test(RT))
+  const PP = read('components/campaigns/ReconnectBrands.tsx')
+  check('the page example and help text say hello, not thank you', !/loved working with you on/.test(PP) && /we are back creating content and would love to see where we can help your brand/.test(PP) && /no &ldquo;we loved working with you&rdquo;/.test(PP))
+}
 
 if (failures.length) { console.error(`reconnect: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('reconnect: one message per brand, three lists, the talked-with and don’t contact left out, a night window by default or any time, 500 a day at most, spread across the window, versions taking turns, every brand reported')

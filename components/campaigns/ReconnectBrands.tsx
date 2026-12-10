@@ -14,12 +14,12 @@
 // out Amazon never burns through the list.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check } from 'lucide-react'
-import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
-import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION } from '@/lib/scout-version'
+import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw } from 'lucide-react'
+import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
+import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '@/lib/scout-version'
 import {
-  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
-  messageProblems, splitMessage, type Audience, type Ask,
+  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
+  messageProblems, splitMessage, campaignBrands, readSaid, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
 
 const PINK = 'var(--accent)'
@@ -45,7 +45,7 @@ async function handToScout(): Promise<'scout' | 'page' | 'old'> {
 }
 interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
 interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
-interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; error?: string }
+interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; brandRead?: BrandRead | null; error?: string }
 
 async function api(body?: Record<string, unknown>) {
   const r = await fetch('/api/cc/reconnect', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
@@ -91,23 +91,62 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   // EVERY BRAND IN YOUR MESSAGES: read by SCOUT 1.67.0 from Amazon's own list behind that page.
   const [brands, setBrands] = useState<CcBrand[] | null>(null)
   const [brandsNote, setBrandsNote] = useState('Reading the brands in your Amazon messages through SCOUT…')
-  useEffect(() => {
-    let on = true
-    ;(async () => {
-      const s = await getScoutStatus()
-      if (!on) return
-      if (!s.installed) { setBrandsNote('Needs SCOUT in Chrome to read the brands in your Amazon messages.'); return }
-      if (!scoutAtLeast(s.version, SCOUT_CC_BRANDS_MIN_VERSION)) { setBrandsNote(`Needs SCOUT ${SCOUT_CC_BRANDS_MIN_VERSION} (you have ${s.version || 'an older one'}). It updates itself from the Chrome Web Store.`); return }
-      const r = await requestCcBrands()
-      if (!on) return
-      if (r.ok && r.brands?.length) { setBrands(r.brands); setBrandsNote(''); setAudience((a) => (a === 'accepted' ? 'chats' : a)) }
-      else setBrandsNote(r.ok ? 'SCOUT found no brands in your Amazon messages.' : `SCOUT could not read your Amazon messages (${r.error || 'no answer'}). Open Creator Connections once in Chrome, then reload.`)
-    })()
-    return () => { on = false }
+  const mounted = useRef(true)
+  useEffect(() => () => { mounted.current = false }, [])
+  const readMessages = useCallback(async (first: boolean) => {
+    const s = await getScoutStatus()
+    if (!mounted.current) return
+    if (!s.installed) { setBrandsNote('Needs SCOUT in Chrome to read the brands in your Amazon messages.'); return }
+    if (!scoutAtLeast(s.version, SCOUT_CC_BRANDS_MIN_VERSION)) { setBrandsNote(`Needs SCOUT ${SCOUT_CC_BRANDS_MIN_VERSION} (you have ${s.version || 'an older one'}). It updates itself from the Chrome Web Store.`); return }
+    const r = await requestCcBrands()
+    if (!mounted.current) return
+    if (r.ok && r.brands?.length) { setBrands(r.brands); setBrandsNote(''); if (first) setAudience((a) => (a === 'accepted' ? 'chats' : a)) }
+    else setBrandsNote(r.ok ? 'SCOUT found no brands in your Amazon messages.' : `SCOUT could not read your Amazon messages (${r.error || 'no answer'}). Open Creator Connections once in Chrome, then press Update brand list.`)
   }, [])
+  useEffect(() => { void readMessages(true) }, [readMessages])
+
+  // UPDATE BRAND LIST (Seb, 2026-12-10): the Messages list again, then SCOUT reads the accepted campaigns on
+  // Amazon. SCOUT 1.69.0 reads part after part, carrying on from where it stopped; an older SCOUT reads the
+  // first part only (it gives up after 90 seconds). Each part is saved as it lands, one row per brand.
+  const [read, setRead] = useState<BrandRead | null>(st.brandRead ?? null)
+  const [upd, setUpd] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' })
+  const stopRead = useRef(false)
+  const updateBrands = async () => {
+    stopRead.current = false
+    setUpd({ busy: true, note: 'SCOUT is reading the brands in your Amazon messages…' })
+    await readMessages(false)
+    const s = await getScoutStatus()
+    if (!s.installed) { setUpd({ busy: false, note: 'Needs SCOUT in Chrome to read your accepted campaigns.' }); return }
+    const carryOn = scoutAtLeast(s.version, SCOUT_CC_BRAND_READ_MIN_VERSION)
+    let token = carryOn && read?.status === 'partial' ? read.next_token ?? null : null
+    let page = carryOn && read?.status === 'partial' ? read.next_page ?? null : null
+    let fresh = !(token || page)
+    let note = ''
+    for (let part = 1; part <= 500; part++) {
+      setUpd({ busy: true, note: `SCOUT is reading your accepted campaigns on Amazon${part > 1 ? `, part ${part}` : ''}. Keep this page open and don't browse Amazon meanwhile; a part takes a few minutes. You can stop and carry on later.` })
+      const r = carryOn ? await requestCcBrandRead({ startToken: token, startPage: page }) : await requestMyCcCampaigns({ maxPages: 55 })
+      if (!mounted.current) return
+      if (!r.ok) { note = `SCOUT could not read your accepted campaigns (${r.error || r.reason || 'no answer'}). Open Creator Connections once in Chrome, then press Update brand list again.`; break }
+      const brandRows = campaignBrands(r.campaigns)
+      const j = await api({
+        action: 'brands_save', brands: brandRows, campaignsCount: r.campaigns.length, firstCampaignId: r.campaigns[0]?.campaignId || null,
+        total: r.total, hasMore: r.hasMore, fresh,
+        ...(carryOn && 'nextToken' in r ? { nextToken: r.nextToken ?? null, nextPage: r.nextPage ?? null } : {}),
+      })
+      if (j.read) setRead(j.read as BrandRead)
+      if (!j.ok) { note = j.error || 'MVP could not save the brands SCOUT read.'; break }
+      fresh = false
+      token = j.read?.next_token ?? null; page = j.read?.next_page ?? null
+      if (!carryOn) { note = `This SCOUT reads the first part only. SCOUT ${SCOUT_CC_BRAND_READ_MIN_VERSION} reads the rest; Chrome installs it once the Web Store approves it.`; break }
+      if (j.read?.status !== 'partial' || !(token || page)) break
+      if (stopRead.current) { note = 'Stopped. Update brand list carries on from here.'; break }
+    }
+    setUpd({ busy: false, note })
+    await reload()
+  }
   const c = { ...st.counts!, chats: brands?.length ?? 0 }
   const [audience, setAudience] = useState<Audience>('accepted')
-  const [asks, setAsks] = useState<Ask[]>(['samples', 'collabs', 'plans'])
+  const [asks, setAsks] = useState<Ask[]>(DEFAULT_ASKS)
   const [note, setNote] = useState('')
   const [versions, setVersions] = useState<string[]>([''])
   const [writing, setWriting] = useState(false)
@@ -157,8 +196,18 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           </select>
         </div>
         <p className="text-[12.5px]" style={soft}>
-          MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns, one message per brand. Left out now: {c.recent.toLocaleString()} talked with lately, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through. On a very large account MVP holds part of your accepted campaigns; a SCOUT update will read your whole brand list.
+          One message per brand. Left out now: {c.recent.toLocaleString()} talked with lately, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.
         </p>
+        <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
+          <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={updateBrands} disabled={upd.busy} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
+              {upd.busy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Update brand list
+            </button>
+            {upd.busy && <button type="button" onClick={() => { stopRead.current = true }} className="text-[12.5px] font-semibold" style={soft}>Stop after this part</button>}
+          </div>
+          {upd.note && <p className={upd.busy ? '' : 'font-medium'}>{upd.note}</p>}
+        </div>
       </section>
 
       <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
@@ -174,11 +223,11 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         <button type="button" onClick={write} disabled={writing} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-60" style={{ background: PINK }}>
           {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write three versions for me
         </button>
-        <p className="text-[12.5px]" style={soft}>The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name and [[PRODUCT]] the product of theirs you promoted. A blank line starts a new chat message.</p>
+        <p className="text-[12.5px]" style={soft}>Most of these brands have never talked with you, so keep it a friendly hello: no &ldquo;we loved working with you&rdquo;. The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name; [[PRODUCT]], if you use it, one of their products from your campaigns. A blank line starts a new chat message.</p>
         {versions.map((v, i) => (
           <div key={i} className="space-y-1">
             <div className="flex items-center justify-between text-[12px] font-semibold"><span>Version {i + 1}</span>{versions.length > 1 && <button type="button" onClick={() => setVersions((x) => x.filter((_, k) => k !== i))} style={soft}>Remove</button>}</div>
-            <textarea value={v} onChange={(e) => setVersions((x) => x.map((y, k) => (k === i ? e.target.value : y)))} rows={5} placeholder="Hi [[BRAND]], I loved working with you on [[PRODUCT]]. I am accepting new samples and collaborations right now..." className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+            <textarea value={v} onChange={(e) => setVersions((x) => x.map((y, k) => (k === i ? e.target.value : y)))} rows={5} placeholder="Hi [[BRAND]], we are back creating content and would love to see where we can help your brand. Open to new collaborations right now..." className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
           </div>
         ))}
         {versions.length < 5 && <button type="button" onClick={() => setVersions((x) => [...x, ''])} className="text-[12.5px] font-semibold" style={{ color: PINK }}>Add a version</button>}

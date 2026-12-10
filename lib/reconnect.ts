@@ -33,21 +33,39 @@ export const MESSAGE_MAX = 950
 export const AUDIENCES = ['chats', 'accepted', 'messaged', 'never'] as const
 export type Audience = typeof AUDIENCES[number]
 export const AUDIENCE_WORDS: Record<Audience, { name: string; says: string }> = {
-  chats: { name: 'Every brand in my Amazon messages', says: 'Every brand in your Creator Connections Messages, read by SCOUT. The widest list' },
+  chats: { name: 'Every brand in my Amazon messages', says: 'Every brand you have a chat with in Creator Connections Messages, read by SCOUT' },
   accepted: { name: 'Every brand on my accepted campaigns', says: 'One message to each brand behind a campaign you have accepted' },
   messaged: { name: 'Brands I have talked with before', says: 'Brands you messaged through MVP or chatted with on Amazon' },
   never: { name: 'Accepted, but never messaged', says: 'Brands whose campaigns you accepted and never wrote to' },
 }
 
-/** What the message can say, ticked by the member. */
-export const ASKS = ['samples', 'collabs', 'plans', 'links'] as const
+/** What the message can say, ticked by the member. A RECONNECT IS A GENERAL HELLO (Seb, 2026-12-10): most
+ *  brands never talked with the creator, and the ones that did work with thousands of creators, so nothing
+ *  claims past work, and a product is named only when the member ticks it. */
+export const ASKS = ['back', 'help', 'collabs', 'samples', 'platforms', 'plans', 'product', 'links'] as const
 export type Ask = typeof ASKS[number]
 export const ASK_WORDS: Record<Ask, string> = {
-  samples: 'I am accepting new samples right now',
-  collabs: 'I am open to new collaborations',
+  back: 'We are back creating content',
+  help: 'We would love to see where we can help their brand',
+  collabs: 'Open to new collaborations',
+  samples: 'Accepting new samples right now',
+  platforms: 'We make videos for Amazon and YouTube',
   plans: 'Ask what they have planned for the months ahead',
+  product: 'Name one of their products from my campaigns',
   links: 'Include my links (storefront, media kit)',
 }
+/** What each tick tells the writer. */
+export const ASK_SAYS: Record<Ask, string> = {
+  back: 'the creator is back at it and creating content again',
+  help: 'they would love to see where they can help the brand',
+  collabs: 'they are open to new collaborations',
+  samples: 'they are accepting new samples right now',
+  platforms: 'they make videos for Amazon (listings and their storefront) and YouTube',
+  plans: 'ask what the brand has planned for the months ahead',
+  product: 'name [[PRODUCT]] once, neutrally (for example that it caught their eye), never as past work together',
+  links: 'include the links given',
+}
+export const DEFAULT_ASKS: Ask[] = ['back', 'help', 'collabs']
 
 /** A brand's name made plain, so "CN1 Fragrance" and "cn1 fragrance " are one brand. */
 export function brandKey(name: string | null | undefined): string {
@@ -225,3 +243,48 @@ export function messageProblems(segs: string[]): string[] {
 export function splitMessage(text: string): string[] {
   return String(text || '').replace(/\r/g, '').split(/\n\s*\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 4)
 }
+
+// ── UPDATE BRAND LIST (Seb, 2026-12-10) ─────────────────────────────────────
+// MVP holds a window of a large account's accepted campaigns (867 of about
+// 211,000 for Seb), so "Every brand on my accepted campaigns" counted 409.
+// SCOUT reads Amazon's accepted campaigns page by page and MVP keeps one row
+// per brand (reconnect_brands); SCOUT 1.69.0 carries on from where it stopped.
+
+/** The SCOUT that carries a read on from where it stopped (lib/scout-version SCOUT_CC_BRAND_READ_MIN_VERSION). */
+export const READ_ON_VERSION = '1.69.0'
+
+export interface ReadCampaign { campaignId?: unknown; asin?: unknown; brand?: unknown; name?: unknown }
+export interface BrandRow { brand_key: string; brand_name: string; asin: string | null; cc_campaign_id: string | null; product: string | null }
+export interface BrandRead { status: string; campaigns_read: number; amazon_total: number | null; brands: number; updated_at: string | null; next_token?: string | null; next_page?: number | null }
+
+/** One row per brand from the campaigns SCOUT read: the first campaign with an ASIN wins. Pure. */
+export function campaignBrands(list: ReadCampaign[]): BrandRow[] {
+  const by = new Map<string, BrandRow>()
+  for (const c of list) {
+    const name = String(c?.brand || '').replace(/\s+/g, ' ').trim().slice(0, 200)
+    const key = brandKey(name)
+    if (!key) continue
+    const asin = String(c?.asin || '').toUpperCase()
+    const row: BrandRow = { brand_key: key, brand_name: name, asin: validAsin(asin) ? asin : null, cc_campaign_id: String(c?.campaignId || '').slice(0, 80) || null, product: String(c?.name || '').replace(/\s+/g, ' ').trim().slice(0, 160) || null }
+    const had = by.get(key)
+    if (!had || (!had.asin && row.asin)) by.set(key, row)
+  }
+  return [...by.values()]
+}
+
+/** Read brands as campaign rows, so the lists treat them as accepted campaigns. Pure. */
+export function brandRowsAsCampaigns(rows: Array<BrandRow & { seen_at?: string | null }>): CampaignLite[] {
+  return rows.map((r) => ({ asin: r.asin, brand_name: r.brand_name, cc_campaign_id: r.cc_campaign_id, product_title: r.product, accepted_at: null, amazon_joined_at: r.seen_at || '2000-01-01T00:00:00.000Z', messaged_at: null, ends_at: null }))
+}
+
+/** What the brand read has done, in one sentence for the page. Pure. */
+export function readSaid(r: BrandRead | null): string {
+  if (!r) return 'SCOUT has not read your accepted campaigns on Amazon yet. Update brand list reads them.'
+  const of = typeof r.amazon_total === 'number' && r.amazon_total > 0 ? ` of the ${r.amazon_total.toLocaleString('en-US')} Amazon lists` : ''
+  const head = `SCOUT has read ${r.campaigns_read.toLocaleString('en-US')}${of} accepted campaigns: ${r.brands.toLocaleString('en-US')} brands.`
+  if (r.status === 'done') return `${head} That is all of them.`
+  if (r.status === 'stuck') return `${head} Amazon started over instead of carrying on, so the read stopped there.`
+  if (!r.next_token && !r.next_page) return `${head} SCOUT ${READ_ON_VERSION} or newer reads the rest; this SCOUT reads the first part each time.`
+  return `${head} Update brand list carries on from there.`
+}
+

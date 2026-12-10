@@ -635,6 +635,19 @@ export async function requestMyCcCampaigns(opts?: { keyword?: string; maxPages?:
   return { ok: !!resp.ok, campaigns: Array.isArray(resp.campaigns) ? resp.campaigns : [], total: resp.total, hasMore: resp.hasMore, error: resp.error, reason: resp.reason, diag: resp.diag }
 }
 
+/** UPDATE BRAND LIST (SCOUT 1.69.0): one part of the creator's accepted campaigns, from where the last
+ *  part stopped (Amazon's cursor, or a page number). nextToken / nextPage say where the next part starts;
+ *  both null means Amazon's list ended. Best-effort: resolves, never throws. */
+export async function requestCcBrandRead(opts: { startToken?: string | null; startPage?: number | null; maxPages?: number; pageSize?: number }): Promise<{ ok: boolean; campaigns: MyCcCampaign[]; total?: number; hasMore?: boolean; nextToken?: string | null; nextPage?: number | null; error?: string; reason?: string }> {
+  if (!(await isExtensionAvailable())) return { ok: false, campaigns: [], error: 'not-installed' }
+  const resp = await sendToExtension<{ ok?: boolean; campaigns?: MyCcCampaign[]; total?: number; hasMore?: boolean; nextToken?: string | null; nextPage?: number | null; error?: string; reason?: string }>(
+    { type: 'MVP_CC_BRAND_READ', startToken: opts.startToken || null, startPage: opts.startPage || 1, maxPages: opts.maxPages ?? 150, pageSize: opts.pageSize ?? 100, pauseMs: 250 },
+    340000,
+  )
+  if (!resp) return { ok: false, campaigns: [], error: 'timeout' }
+  return { ok: !!resp.ok, campaigns: Array.isArray(resp.campaigns) ? resp.campaigns : [], total: resp.total, hasMore: resp.hasMore, nextToken: resp.nextToken ?? null, nextPage: resp.nextPage ?? null, error: resp.error, reason: resp.reason }
+}
+
 /**
  * LIVE brand search of NEW Creator Connections opportunities in the creator's own
  * grid — the top-up that makes Browse match Amazon's live count. SCOUT opens the
