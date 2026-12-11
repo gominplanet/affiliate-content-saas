@@ -164,7 +164,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   }
   // The counts for the skip picked here, with your Amazon chats: until they land, the page's first counts.
   const [skipDays, setSkipDays] = useState(90)
-  const [live, setLive] = useState<{ counts: Omit<Counts, 'chats'> & { chats?: number }; skipDays: number } | null>(null)
+  const [live, setLive] = useState<{ counts: Omit<Counts, 'chats'> & { chats?: number; talkedEver?: number }; skipDays: number } | null>(null)
   const [counting, setCounting] = useState(false)
   useEffect(() => {
     if (inbox === null) return
@@ -173,12 +173,17 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     void api({ action: 'counts', skipDays, inbox, ...(brands?.length ? { brands } : {}) }).then((j) => {
       if (!on) return
       setCounting(false)
-      if (j.ok && j.counts) setLive({ counts: j.counts as Omit<Counts, 'chats'> & { chats?: number }, skipDays })
+      if (j.ok && j.counts) setLive({ counts: j.counts as Omit<Counts, 'chats'> & { chats?: number; talkedEver?: number }, skipDays })
     })
     return () => { on = false }
   }, [skipDays, inbox, brands, st.counts])
   const c: Counts = live ? { ...live.counts, chats: live.counts.chats ?? brands?.length ?? 0 } : { ...st.counts!, chats: brands?.length ?? 0 }
   const chatsAfterSkips = !!live && live.counts.chats != null
+  // AMAZON'S LIST CAN COME BACK SHORT: say so rather than call it every brand.
+  const talkedEver = live?.counts.talkedEver ?? 0
+  const chatsShort = !!brands && talkedEver > brands.length
+    ? `Amazon listed ${brands.length.toLocaleString()} brands to SCOUT, but MVP alone has a message to ${talkedEver.toLocaleString()}, so this is only part of your Messages.`
+    : ''
   const [audience, setAudience] = useState<Audience>('accepted')
   const [asks, setAsks] = useState<Ask[]>(DEFAULT_ASKS)
   const [note, setNote] = useState('')
@@ -233,7 +238,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         {AUDIENCES.map((a) => (
           <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
             <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} disabled={a === 'chats' && !brands} className="mt-1" />
-            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={soft}>{a === 'chats' && brandsNote ? brandsNote : AUDIENCE_WORDS[a].says}</span></span>
+            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={a === 'chats' && chatsShort && !brandsNote ? { color: '#b45309' } : soft}>{a === 'chats' && brandsNote ? brandsNote : a === 'chats' && chatsShort ? chatsShort : AUDIENCE_WORDS[a].says}</span></span>
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">

@@ -176,7 +176,10 @@ export async function POST(request: Request) {
     const talked = await talkedOf(db, ownerId, inbox), blocked = await blockedOf(db, ownerId)
     const aud = buildAudiences(all.rows, { now, skipDays, talked, blocked })
     const chats = brands.length ? chatAudience(brands, all.rows, { now, skipDays, talked, blocked }).list.length : null
-    return NextResponse.json({ ok: true, counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held, ...(chats == null ? {} : { chats }) } })
+    // Every brand MVP knows you have a chat with, so the page can say when Amazon's Messages list came back short
+    // (Seb, 2026-12-11: it listed 40 the morning after Reconnect sent to 330, every one of which landed).
+    const talkedEver = new Set([...talked.keys(), ...all.rows.filter((r) => r.messaged_at).map((r) => brandKey(r.brand_name))].filter(Boolean)).size
+    return NextResponse.json({ ok: true, counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held, talkedEver, ...(chats == null ? {} : { chats }) } })
   }
 
   if (action === 'draft') {
