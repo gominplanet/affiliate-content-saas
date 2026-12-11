@@ -8,7 +8,7 @@
 // positions. Made with ffmpeg here: white dots on black are zoomed, and every
 // dot of every frame is measured against where the zoom curve puts it.
 
-const { execFileSync } = require('child_process')
+const { execFileSync, spawnSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const E = require('./edit-filters')
@@ -53,6 +53,9 @@ function worstOff(fr, zoomAt, fx, fy) {
 }
 const same = (a, b) => a.length === b.length && Buffer.compare(a, b) === 0
 
+// The picture checks need ffmpeg (here and on the video server, not on the website's build).
+let said = 'ffmpeg not here, the picture checks were skipped'
+if (spawnSync('ffmpeg', ['-hide_banner', '-version']).status === 0) {
 const plain = frames([])
 
 // ── The slow push-in ─────────────────────────────────────────────────────────
@@ -80,6 +83,8 @@ const punchOff = worstOff(punch, (t) => E.punchAt(moves.punches, t), 0.5, 0.35)
 check('the punch keeps every point on its path toward the face, within a third of a pixel, on time', punchOff < 0.35, punchOff)
 const after = punch.filter((f, k) => k / FPS > 0.8 + E.PUNCH_LEN + 0.1 && !same(f, plain[k])).length
 check('after the punch the picture is untouched', after === 0, after)
+said = `push-in ${slowOff.toFixed(2)} px off its path at worst, punch ${punchOff.toFixed(2)} px; zoompan was ${oldOff.toFixed(2)} px`
+}
 
 // ── Nothing draws on whole pixels any more ───────────────────────────────────
 const src = fs.readFileSync(path.join(__dirname, 'edit-filters.js'), 'utf8')
@@ -88,4 +93,4 @@ const big = E.buildEditGraph({ segments: [[0, 5], [6, 8]], srcW: 1080, srcH: 192
 check('the edit draws its push-ins smoothly, only inside them', /perspective=.*interpolation=cubic:eval=frame:enable='between\(n,14,91\)'\[mz\]/.test(big.graph), big.graph)
 
 if (fails.length) { console.error(`smooth zoom: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
-console.log(`smooth zoom: all passed (push-in ${slowOff.toFixed(2)} px off its path at worst, punch ${punchOff.toFixed(2)} px; zoompan was ${oldOff.toFixed(2)} px)`)
+console.log(`smooth zoom: all passed (${said})`)
