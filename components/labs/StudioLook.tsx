@@ -118,7 +118,7 @@ function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => vo
 }
 
 /** The look for a set: the picker, the live preview, and the saved default. */
-export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false, sfx = false, cutouts = false }: {
+export default function StudioLook({ kit, onChange, brand, title, savedKit, onSaveDefault, intent = false, packs = false, sfx = false, cutouts = false, captions = true }: {
   kit: KitChoice
   onChange: (k: KitChoice) => void
   brand: string
@@ -135,6 +135,8 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   sfx?: boolean
   /** Product pop-outs are on for this member (Labs, lib/product-cutout). */
   cutouts?: boolean
+  /** The Captions option above: off, the preview draws no captions either. */
+  captions?: boolean
 }) {
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
@@ -156,10 +158,14 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   const shown = title.trim() || 'the one thing I changed'
   const packChoice: PackChoice = kit.pack ?? 'auto'
   const inSeason = packs ? packsInSeason(todayUS()) : []
-  const shownPack = packs ? previewPack(packChoice) : null
+  // THE PREVIEW SHOWS WHAT THE VIDEO GETS (Seb, 2026-12-11, on None still wearing snow and lights: "we need that
+  // sample demo to look like what they've selected"): an event look only where the video can get one (the server
+  // asks extrasOn too), and no captions when Captions is off above.
+  const shownPack = packs && extrasOn(kit) ? previewPack(packChoice) : null
+  const shownMix = (m: KitMix): KitMix => captions ? m : { ...m, captions: 'none' }
   const phones: Array<{ mix: KitMix; label: string }> = kit.mode === 'classic' ? []
-    : kit.mode === 'auto' ? [0, 1, 2].map((k) => ({ mix: mixFor(kit, k)!, label: `Video ${k + 1}` }))
-      : [{ mix: mixFor(kit, 0)!, label: MODE_WORDS[kit.mode].name }]
+    : kit.mode === 'auto' ? [0, 1, 2].map((k) => ({ mix: shownMix(mixFor(kit, k)!), label: `Video ${k + 1}` }))
+      : [{ mix: shownMix(mixFor(kit, 0)!), label: MODE_WORDS[kit.mode].name }]
 
   return (
     <div className="rounded-xl p-3 sm:p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>

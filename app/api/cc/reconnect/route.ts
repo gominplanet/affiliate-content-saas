@@ -60,7 +60,7 @@ async function who() {
   const db = createAdminClient()
   const { data } = await anyDb(db).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
   const tier = String(data?.tier || 'free')
-  if (!canUsePreview('cc_reconnect', tier)) return { error: NextResponse.json({ error: 'Reconnect with brands is in Labs.' }, { status: 403 }) }
+  if (!canUsePreview('cc_reconnect', tier)) return { error: NextResponse.json({ error: 'Reconnect with brands is part of Pro.' }, { status: 403 }) }
   return { ownerId: auth.ownerId, tier, db }
 }
 

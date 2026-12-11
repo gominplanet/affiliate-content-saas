@@ -97,7 +97,7 @@ check('the page says SCOUT is sending, when it last checked in and when it wakes
 check('sending with the page closed is migration 489, said in words', /add column if not exists runner_key_hash text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /add column if not exists paused_reason text/.test(read('supabase/migrations/489_reconnect_scout_runner.sql')) && /migration 489/.test(R))
 
 // ── THE ROUTE, THE PAGE, THE GATE ──
-check('Labs first: admin only', canUsePreview('cc_reconnect', 'admin') && !canUsePreview('cc_reconnect', 'pro'))
+check('open to Pro (Seb, 2026-12-11), not to the free tier', canUsePreview('cc_reconnect', 'admin') && canUsePreview('cc_reconnect', 'pro') && !canUsePreview('cc_reconnect', 'free'))
 check('the window, the day’s amount and one brand at a time, decided on MVP’s side for the page and SCOUT alike', /inWindow\(now, \{ timeZone: run\.time_zone, startHour: run\.start_hour, hours: run\.window_hours \}\)/.test(SV) && /allowance\(sent, run\.per_day, now\)/.test(SV) && /\.eq\('state', 'queued'\)\.select\('id'\)/.test(SV) && /lt\('leased_at'/.test(SV) && /nextBrand\(db, run as unknown as RunRow, now\)/.test(R))
 check('a sent message is logged where Brand Hub and the 90 day skip read it', /from\('brand_messages'\)\.insert\(\{ user_id: run\.user_id, brand_name: t\.brand_name, direction: 'outbound', channel: 'cc'/.test(SV) && /messaged_at: now\.toISOString\(\)/.test(SV))
 check('a version with a problem is refused, said in words', /messageProblems\(v\)/.test(R))

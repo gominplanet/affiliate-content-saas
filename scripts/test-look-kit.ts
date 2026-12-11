@@ -131,7 +131,7 @@ const V = read('components/labs/TrybeStudioVideos.tsx'), L = read('components/la
 check('the picker shows for those let in, in the set’s options', /setCanKit\(d\.lookKit === true\)/.test(V) && /lookKit: lookKitOpen\(g\.tier, g\.trybePlan\)/.test(RT) && /<StudioLook kit=\{look\.kit\}/.test(V))
 check('a new set starts on the saved look, else Auto', /kit: savedKit \?\? \{ \.\.\.DEFAULT_KIT, own: \{ \.\.\.DEFAULT_KIT\.own \} \}/.test(V))
 check('the preview plays the same file the server draws with', /s\.src = '\/look-kit\/kit\.js'/.test(L) && /kit\.frame\(plan, /.test(L) && /prefers-reduced-motion/.test(L))
-check('Auto previews three videos, each its own look', /\[0, 1, 2\]\.map\(\(k\) => \(\{ mix: mixFor\(kit, k\)!, label: `Video \$\{k \+ 1\}` \}\)\)/.test(L))
+check('Auto previews three videos, each its own look', /\[0, 1, 2\]\.map\(\(k\) => \(\{ mix: shownMix\(mixFor\(kit, k\)!\), label: `Video \$\{k \+ 1\}` \}\)\)/.test(L))
 check('pre-select: the look every new set starts with, only the look changed in the saved look', /if \(action === 'save_kit'\)/.test(RT) && /const settings = \{ \.\.\.cleanSettings\(cur\?\.settings \?\? DEFAULT_SETTINGS\), callouts: \[\], kit \}/.test(RT) && /'Use for all my new sets'/.test(L))
 check('the classic title switch gives way to title words in a look', /\{!kitOn && <Toggle on=\{look\.title\.on\}/.test(V) && /id="look-title-words"/.test(V))
 check('a refused end cue is said, not silently dropped', /An end cue never says free, sale, off, deal, discount, a % or a \$/.test(L))

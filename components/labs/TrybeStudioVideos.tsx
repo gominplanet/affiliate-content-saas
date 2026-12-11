@@ -308,7 +308,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           </div>
         )}
         {canKit && look.kit
-          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} intent={canIntent} packs={canPacks} sfx={canSfx} cutouts={canCutout} /></div>
+          ? <div className="mt-3"><StudioLook kit={look.kit} onChange={(k) => set({ kit: k })} brand={brand.name} title={look.title.text} savedKit={savedKit} onSaveDefault={saveKit} intent={canIntent} packs={canPacks} sfx={canSfx} cutouts={canCutout} captions={look.captions} /></div>
           : <p className="text-[12px] mt-2" style={soft}>Coming next: caption styles, end cues and fine print.</p>}
       </div>
 

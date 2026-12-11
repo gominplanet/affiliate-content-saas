@@ -69,6 +69,8 @@ check('sound effects, pop-outs and event looks are offered only where they can b
 check('the end cue words are asked only when an end cue shows', /\{mix0 && mix0\.cue !== 'none' && <label/.test(P))
 check('My own can leave the colour as filmed', /onClick=\{\(\) => setOwn\(\{ grade: 'none' \}\)\}/.test(P))
 check('the title words are asked only when a title is drawn', /\{kitOn && look\.kit && mixFor\(look\.kit, 0\)\?\.title !== 'none' && \(/.test(V))
+check('the preview wears an event look only where the video can get one: none under None or Classic', /const shownPack = packs && extrasOn\(kit\) \? previewPack\(packChoice\) : null/.test(P))
+check('the preview draws no captions when Captions is off above', /const shownMix = \(m: KitMix\): KitMix => captions \? m : \{ \.\.\.m, captions: 'none' \}/.test(P) && (P.match(/mix: shownMix\(mixFor\(kit, /g) || []).length === 2 && /captions=\{look\.captions\} \/>/.test(V))
 check('no dashes in what members read', ![P, read('lib/look-kit.ts')].some((t) => /[–—]/.test(t.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n'))))
 
 if (fails.length) { console.error(`look none: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
