@@ -30,7 +30,7 @@ import { VIDEO_TYPES } from '@/lib/studio-scripts'
 import { readPlan } from '@/lib/shoot-sheet'
 import type { DriveState } from '@/components/review-editor/drive-picker'
 import DropTrybePicker, { emptyChoice, choiceBlocker, type TrybeChoice } from '@/components/labs/DropTrybePicker'
-import { DEFAULT_SETTINGS, TITLE_LOOKS, TITLE_COLORS, cleanSettings, type EditSettings, type TitleLook, type TitleColor, type LogoSize } from '@/lib/review-edit'
+import { DEFAULT_SETTINGS, TITLE_LOOKS, TITLE_COLORS, cleanSettings, joinsOf, JOIN_CUTS, JOIN_WORDS, type JoinCuts, type EditSettings, type TitleLook, type TitleColor, type LogoSize } from '@/lib/review-edit'
 import { browserHttp, sendDropToTrybe } from '@/lib/drop-run'
 import { requestTrybeApi, requestTrybePutFile } from '@/lib/extension-frame'
 import type { MyBrand } from '@/lib/trybe-mybrands'
@@ -279,7 +279,14 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           <Toggle on={look.captions} onChange={(v) => set({ captions: v })} label="Captions" says="Word by word, from what is said." />
           <Toggle on={look.broll} onChange={(v) => set({ broll: v })} label="B-roll over the talk" says="When you add B-roll files with the takes." />
           <Toggle on={look.zooms} onChange={(v) => set({ zooms: v })} label="Zooms" says="Slow push-ins on the key lines." />
-          <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside the same take blends instead of jumping." />
+          <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside a take blends instead of jumping." />
+          <label className="flex items-start gap-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
+            <span className="flex-1"><span className="text-[13.5px] font-semibold block">Where clips meet</span><span className="text-[12px]" style={soft}>Hook to body to CTA. Jump cuts are normal in UGC; mixed keeps a set from looking alike.</span>
+              <select aria-label="Where clips meet" value={joinsOf(look)} onChange={(e) => set({ joins: e.target.value as JoinCuts })} className="mt-1.5 rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+                {JOIN_CUTS.map((j) => <option key={j} value={j}>{JOIN_WORDS[j]}</option>)}
+              </select>
+            </span>
+          </label>
           {canQuick && <Toggle on={look.quickClips === true} onChange={(v) => set({ quickClips: v })} label="Quick hooks and CTAs (Labs)" says="Cut from their words alone, kept as said with the dead air out. Bodies keep MVP's plan." />}
           <Toggle on={look.color} onChange={(v) => set({ color: v })} label="Colour boost" says="A gentle lift to colour and contrast." />
           {!kitOn && <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />}

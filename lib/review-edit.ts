@@ -542,6 +542,9 @@ export interface EditSettings {
    *  dissolves over a sixth of a second instead of jumping (ingest-service
    *  edit-filters smoothChain). On unless turned off. */
   smoothCuts: boolean
+  /** WHERE ONE CLIP MEETS THE NEXT in a Video Builder video (hook to body to CTA; joinsOf): plain jump cuts,
+   *  blended, or mixed. Unset on a look from before the choice. */
+  joins?: JoinCuts
   /** QUICK HOOKS AND CTAS (lib/labs-preview quick_clips): a Video Builder
    *  set's hooks and CTAs cut from their words alone, no AI plan. Off unless
    *  ticked, and only for those its Labs switch lets in. */
@@ -643,6 +646,7 @@ export function cleanSettings(raw: unknown, base: EditSettings = DEFAULT_SETTING
     calloutLook,
     // A look saved before smooth cuts existed has them on.
     smoothCuts: typeof r.smoothCuts === 'boolean' ? r.smoothCuts : base.smoothCuts !== false,
+    ...((JOIN_CUTS as unknown[]).includes(r.joins) ? { joins: r.joins as JoinCuts } : base.joins ? { joins: base.joins } : {}),
     ...((typeof r.quickClips === 'boolean' ? r.quickClips : base.quickClips === true) ? { quickClips: true } : {}),
     // The look kit: a saved choice cleaned, else the base's, else none (Classic).
     ...(r.kit && typeof r.kit === 'object' ? { kit: cleanKit(r.kit) } : base.kit ? { kit: cleanKit(base.kit) } : {}),
@@ -676,6 +680,37 @@ export function deadSpaceReport(cuts: Array<{ kind: string; restored?: boolean; 
 
 /** The smooth cuts a video got, said only when there were some. Pure. */
 export const smoothWords = (n: unknown): string => (Number(n) > 0 ? ` ${Number(n)} ${Number(n) === 1 ? 'cut' : 'cuts'} blended smooth.` : '')
+
+// WHERE ONE CLIP MEETS THE NEXT (Seb, 2026-12-11: "jump cuts are totally acceptable in the ugc world ...
+// can we make this randomized? or user option select?"). The set chooses: plain jump cuts, blended over a
+// sixth of a second, or mixed, where each video picks one at random by its own id (so a video made again
+// keeps its pick, and a set does not all look alike). Cuts inside a take follow Smooth cuts.
+export type JoinCuts = 'mix' | 'jump' | 'blend'
+export const JOIN_CUTS: JoinCuts[] = ['mix', 'jump', 'blend']
+export const JOIN_WORDS: Record<JoinCuts, string> = { mix: 'Mixed: each video picks at random', jump: 'Jump cuts', blend: 'Blended' }
+/** The set's choice; a look from before it: plain jump cuts with Smooth cuts off, mixed with it on. Pure. */
+export function joinsOf(s: Pick<EditSettings, 'joins' | 'smoothCuts'>): JoinCuts {
+  return s.joins && JOIN_CUTS.includes(s.joins) ? s.joins : s.smoothCuts === false ? 'jump' : 'mix'
+}
+/** Whether this video's joins blend: mixed picks by the video's id (FNV-1a), about half and half. Pure. */
+export function joinsBlend(choice: JoinCuts, id: string): boolean {
+  if (choice !== 'mix') return choice === 'blend'
+  let h = 0x811c9dc5
+  for (const ch of `joins:${id}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
+  // Mixed once more (murmur3's finish), so ids a character apart still pick apart.
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16
+  return (h & 1) === 1
+}
+/** What a video's joins got, as the video server said: blended (how many) or plain jump cuts, and whether it
+ *  was picked at random. A blend asked for and not said is said. Empty with no join. Pure. */
+export function joinsWords(o: { choice: JoinCuts; blend: boolean; count: number }, smoothed: unknown): string {
+  if (!(o.count >= 1)) return ''
+  const how = o.choice === 'mix' ? ', picked at random for this video' : ''
+  if (!o.blend) return ` Where its clips meet: plain jump cuts${how}.`
+  if (smoothed == null) return ` Where its clips meet: to be blended${how}, but MVP\u2019s video server did not say it blended them.`
+  const n = Number(smoothed) || 0
+  return n > 0 ? ` Where its clips meet: ${n} ${n === 1 ? 'cut' : 'cuts'} blended${how}.` : ` Where its clips meet: to be blended${how}, but the video server blended none.`
+}
 
 /** Everything the video server needs for one edit, worked out from the plan
  *  and the settings. Pure. */
