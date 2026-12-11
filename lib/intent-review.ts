@@ -15,7 +15,7 @@
 // Pure and free of server code, so the card uses it too (tested in
 // scripts/test-intent-review.ts).
 
-import { withEdits, atIntensity, levelsOf, soundOffRead, INTENT_TITLE_STYLES, CTA_STYLES, REACT_KINDS, INTENSITIES, type IntentPlan, type IntentWord, type IntentEdit, type Intensity, type MomentDevice, type BeatType } from './intent-director'
+import { withEdits, atIntensity, levelsOf, soundOffRead, cleanTitles, INTENT_TITLE_STYLES, CTA_STYLES, REACT_KINDS, INTENSITIES, type IntentPlan, type IntentWord, type IntentEdit, type Intensity, type MomentDevice, type BeatType } from './intent-director'
 
 /** The video's words, kept small on the video (text, start, end), so its card can show the read and the beat map without the clips. */
 export type PackedWords = Array<[string, number, number]>
@@ -45,6 +45,9 @@ export interface ReviewRow {
   /** The level it first shows at, and whether it shows at the video's level. */
   level: Intensity
   shows: boolean
+  /** Left out by MVP to keep the titles clean (lib/intent-director cleanTitles): it repeats the voice, or
+   *  the video was busy. A change to it makes it the member's, and it shows. */
+  cleaned: 'repeat' | 'busy' | null
   text: string
   sub: string | null
   /** The other half of its pair, by row, when it has one (taking one out takes both). */
@@ -65,6 +68,8 @@ export function reviewRows(plan: IntentPlan, words: IntentWord[], level: Intensi
   for (const e of edits ?? []) last.set(e.i, { ...(last.get(e.i) ?? { i: e.i, at: e.at }), ...e })
   const gonePairs = new Set([...last.values()].filter((e) => e.remove && plan.moments[e.i]?.pair).map((e) => plan.moments[e.i].pair!))
   const RANK: Record<Intensity, number> = { clean: 0, story: 1, bold: 2 }
+  // What MVP leaves out to keep the titles clean at this level, as the video is made (lib/intent-run shapeKept).
+  const cleaned = new Map(shownAt(plan, words, level, edits).out.map((x) => [plan.moments.indexOf(x.m), x.why]))
   return plan.moments.map((m, i) => {
     const e = last.get(i)
     const device = e?.device && !m.pair && (m.device === 'title' || m.device === 'stamp') ? e.device : m.device
@@ -73,7 +78,7 @@ export function reviewRows(plan: IntentPlan, words: IntentWord[], level: Intensi
     return {
       i, at: Math.round((m.word_i === 0 ? Math.min(0.1, words[0]?.start ?? 0.1) : words[m.word_i]?.start ?? 0) * 10) / 10,
       device, name: DEVICE_WORDS[device], style: (e?.style ?? m.style) || null,
-      level: level0, shows: RANK[level0] <= RANK[level],
+      level: level0, shows: RANK[level0] <= RANK[level] && !cleaned.has(i), cleaned: cleaned.get(i) ?? null,
       text: e?.text ?? m.text, sub: (e?.sub ?? m.sub) || null, pairWith: other >= 0 ? other : null,
       removed: !!e?.remove || (!!m.pair && gonePairs.has(m.pair)), edited: !!e && (e.text != null || e.sub != null || !!e.device || !!e.style),
       swap: !m.pair && (m.device === 'title' || m.device === 'stamp') ? ['title', 'stamp'] as Array<'title' | 'stamp'> : [],
@@ -85,7 +90,13 @@ export function reviewRows(plan: IntentPlan, words: IntentWord[], level: Intensi
 
 /** What a viewer with the sound off would read, with these changes at this level, before anything is made. Pure. */
 export function previewRead(plan: IntentPlan, words: IntentWord[], level: Intensity, edits: IntentEdit[] | null | undefined): string[] {
-  return soundOffRead(atIntensity(withEdits(plan, edits), words, level), words)
+  return soundOffRead(shownAt(plan, words, level, edits).plan, words)
+}
+/** What shows at a level with the member's edits, the titles kept clean as the video is made (a moment the
+ *  edits made new is the member's, and stays). Pure. */
+function shownAt(plan: IntentPlan, words: IntentWord[], level: Intensity, edits: IntentEdit[] | null | undefined) {
+  const original = new Set(plan.moments)
+  return cleanTitles(atIntensity(withEdits(plan, edits), words, level), words, (m) => !original.has(m))
 }
 
 const clean = (v: unknown, max = 60) => (typeof v === 'string' ? v.replace(/[\u2013\u2014]/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max) : null)

@@ -16,7 +16,7 @@ import type { FaceSample } from '@/lib/face-map'
 import { packWords, type PackedWords } from '@/lib/intent-review'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { hashText } from '@/lib/studio-rules'
-import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type KitChecklist, type KitCue, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
+import { intentSystem, INTENT_TOOL, intentInput, readIntent, keepPassing, intentToKit, soundOffRead, ctaStart, atIntensity, withEdits, cleanTitles, titleWarnings, CLEAN_NOTE, DRAWN_TODAY, DEFAULT_INTENSITY, INTENSITY_WORDS, type IntentWord, type IntentRules, type Structure, type KitTitle, type KitMoves, type KitChecklist, type KitCue, type IntentPlan, type Intensity, type IntentEdit, type SLOTS } from '@/lib/intent-director'
 
 export const INTENT_MODEL = 'claude-sonnet-5'
 /** Bumped when the prompt changes, so kept plans are made again. v2
@@ -73,20 +73,32 @@ export function intensityOf(kept: IntentKept | null | undefined, chosen: unknown
   return ok(kept?.member?.intensity) ? kept!.member!.intensity! : ok(chosen) ? chosen : DEFAULT_INTENSITY
 }
 
+/** The two title warnings (lib/intent-director titleWarnings), said again for what shows. */
+const TITLE_WARNING = /repeats what is said at that moment, so it reads as a second caption|seconds is busy \(3 to 5 per 30 seconds\)/
+
 /** A kept plan shown at a level with the member's edits: placed, read with the
  *  sound off, what an edit broke taken out and said. No model call. Pure. */
 export function shapeKept(kept: IntentKept, o: { words: IntentWord[]; cuts: number[]; rules: IntentRules; recent: Structure[]; seconds: number; style: string; ctaFrom?: number | null; intensity: Intensity; product?: string; slots?: Partial<typeof SLOTS>; focus?: { x: number; y: number } | null; faces?: FaceSample[] | null }): IntentKept {
   if (!kept.plan) return { ...kept, read: [], kit: undefined, intensity: o.intensity }
-  const base = { ...kept, intensity: o.intensity }
   // The member's edits are checked like the director's moments (a word the brand bans is not shown, and said).
   const edited = withEdits(kept.plan, kept.member?.edits)
   const ctx = { words: o.words, cuts: o.cuts, rules: o.rules, recent: o.recent, devices: DRAWN_TODAY, product: o.product }
   const checked = kept.member?.edits?.length ? keepPassing(edited, ctx) : { plan: edited, dropped: [] as string[] }
-  const shown = checked.plan ? atIntensity(checked.plan, o.words, o.intensity) : null
-  const dropped = [...kept.dropped.filter((d) => !d.startsWith('Your change: ')), ...checked.dropped.map((d) => `Your change: ${d}`)]
+  const level = checked.plan ? atIntensity(checked.plan, o.words, o.intensity) : null
+  // THE TITLES KEPT CLEAN (Seb, 2026-12-11: "make the title avoid warnings"; lib/intent-director cleanTitles):
+  // a title that repeats the voice, and titles past busy, left out of what shows and said. The member's own
+  // changes stay (a moment the edits made new is theirs).
+  const original = new Set(kept.plan.moments)
+  const tidy = level ? cleanTitles(level, o.words, (m) => !original.has(m)) : null
+  const shown = tidy ? tidy.plan : null
+  // The title warnings said for what shows, not for the whole plan.
+  const warnings = [...(kept.warnings ?? []).filter((w) => !TITLE_WARNING.test(w)), ...(shown ? titleWarnings(shown, o.words) : [])]
+  const base = { ...kept, intensity: o.intensity, warnings }
+  const dropped = [...kept.dropped.filter((d) => !d.startsWith('Your change: ') && !d.startsWith(CLEAN_NOTE)), ...checked.dropped.map((d) => `Your change: ${d}`), ...(tidy?.notes ?? [])]
   if (!shown || !shown.moments.length) return { ...base, dropped, read: [], kit: undefined, missed: `nothing the director chose shows at ${INTENSITY_WORDS[o.intensity].name}` }
   const kit = intentToKit(shown, o.words, { seconds: o.seconds, ctaFrom: o.ctaFrom ?? ctaStart(o.words), style: o.style, slots: o.slots, focus: o.focus, faces: o.faces })
-  const all = [...dropped, ...kit.notes]
+  // Shaped again on each make (and again with the faces), so a note is said once.
+  const all = [...new Set([...dropped, ...kit.notes])]
   if (!kit.titles.length && !kit.progress && !kit.checklist && !kit.cues.length && !kit.moves) return { ...base, dropped: all, read: [], kit: undefined, missed: 'nothing the director chose could be placed' }
   return { ...base, missed: undefined, dropped: all, read: soundOffRead(shown, o.words), kit: { titles: kit.titles, progress: kit.progress, checklist: kit.checklist, cues: kit.cues, captionsY: kit.captionsY, moves: kit.moves } }
 }

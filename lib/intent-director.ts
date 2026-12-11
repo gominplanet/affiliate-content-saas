@@ -383,6 +383,75 @@ export interface IntentIssue { level: 'stop' | 'warn'; text: string; /** The mom
 /** What the words say at a moment, around it. */
 const saidAround = (words: IntentWord[], t: number, before = 0.6, after = 1.6) => words.filter((w) => w.end >= t - before && w.start <= t + after).map((w) => bare(w.text)).join(' ')
 
+/** A title that says what the voice says at that moment, so it reads as a second caption. Not counted: a
+ *  strike's first half (the old belief, crossed out), a hook title cut from the spoken hook (section 4.12),
+ *  a counter's one punchy figure (4.4: Vera V02's 99.9%), a boarding pass, a lower third and a checklist
+ *  item (they name the thing as it is named: K49, K54). Calls to action, arrows and reactions are not
+ *  titles. Pure. */
+export function repeatsVoice(m: IntentMoment, words: IntentWord[]): boolean {
+  const w = words[m.word_i]
+  if (!w || !isTitle(m) || ['strike', 'counter', 'pass', 'lower', 'check'].includes(m.device) || w.start <= 0.6) return false
+  const t = bare(m.text)
+  return t.split(' ').length >= 2 && ` ${saidAround(words, w.start)} `.includes(` ${t} `)
+}
+/** Busy past this many titles per 30 seconds (Movira v2: 12 in 85 s). The aim is 3 to 5. */
+export const BUSY_PER30 = 6
+/** The titles counted for how busy a video is: the hook counted, a pair once. Pure. */
+const titlesCounted = (moments: IntentMoment[]) => moments.filter((m) => isTitle(m) && !(m.pair && m.pairRole === 'second')).length
+const secondsOf = (words: IntentWord[]) => (words.length ? words[words.length - 1].end : 0)
+const isBusy = (moments: IntentMoment[], seconds: number) => seconds > 8 && (titlesCounted(moments) * 30) / seconds > BUSY_PER30
+/** What the checks warn about the titles: one that repeats the voice, and too many. Pure. */
+export function titleWarnings(plan: IntentPlan, words: IntentWord[]): string[] {
+  const out = plan.moments.filter((m) => repeatsVoice(m, words)).map((m) => `"${m.text}" repeats what is said at that moment, so it reads as a second caption. Show the shape, or a fact the voice does not say.`)
+  const seconds = secondsOf(words)
+  if (isBusy(plan.moments, seconds)) out.push(`${titlesCounted(plan.moments)} moments in ${Math.round(seconds)} seconds is busy (3 to 5 per 30 seconds). Clean beats busy.`)
+  return out
+}
+/** The start of every note cleanTitles writes, so a plan shaped again says them once. */
+export const CLEAN_NOTE = 'Kept clean: '
+
+/** THE TITLES KEPT CLEAN (Seb, 2026-12-11: "make the title avoid warnings"). What the checks only warned
+ *  about is taken out of the titles shown, and said: a title that repeats the voice at that moment, then,
+ *  while the video is still busy, the boldest and most crowded titles, one at a time. The hook, the
+ *  structural device, calls to action and the member's own changes (keep) always stay: a pair goes whole.
+ *  Pure. */
+export function cleanTitles(plan: IntentPlan, words: IntentWord[], keep: (m: IntentMoment) => boolean = () => false): { plan: IntentPlan; out: Array<{ m: IntentMoment; why: 'repeat' | 'busy' }>; notes: string[] } {
+  const lv = levelsOf(plan, words)
+  const fixed = (m: IntentMoment) => keep(m) || !isTitle(m) || lv.get(m) === 'clean'
+  const partners = (m: IntentMoment) => plan.moments.filter((o) => o !== m && !!m.pair && o.pair === m.pair)
+  const out: Array<{ m: IntentMoment; why: 'repeat' | 'busy' }> = []
+  const notes: string[] = []
+  let moments = plan.moments
+  const take = (m: IntentMoment, why: 'repeat' | 'busy') => {
+    // A pair goes whole, unless the member changed its other half (then neither goes).
+    const with_ = partners(m)
+    if (with_.some((o) => keep(o) || lv.get(o) === 'clean')) return false
+    for (const x of [m, ...with_]) if (moments.includes(x)) out.push({ m: x, why })
+    moments = moments.filter((x) => x !== m && !with_.includes(x))
+    return true
+  }
+  for (const m of plan.moments) {
+    if (!moments.includes(m) || fixed(m) || !repeatsVoice(m, words)) continue
+    if (take(m, 'repeat')) notes.push(`${CLEAN_NOTE}"${m.text}" left out: it says what the voice says at that moment, so it would read as a second caption.`)
+  }
+  const seconds = secondsOf(words)
+  const before = titlesCounted(moments)
+  const busy: string[] = []
+  const at = (m: IntentMoment) => momentAt(m, words)
+  const tried = new Set<IntentMoment>()
+  while (isBusy(moments, seconds)) {
+    const titled = moments.filter(isTitle)
+    const gap = (m: IntentMoment) => Math.min(Infinity, ...titled.filter((o) => o !== m && !partners(m).includes(o)).map((o) => Math.abs(at(o) - at(m))))
+    const pick = titled.filter((m) => !fixed(m) && !tried.has(m) && !(m.pair && m.pairRole === 'second'))
+      .sort((a, b) => RANK[lv.get(b) ?? 'story'] - RANK[lv.get(a) ?? 'story'] || gap(a) - gap(b) || at(b) - at(a))[0]
+    if (!pick) break
+    tried.add(pick)
+    if (take(pick, 'busy')) busy.push(`"${pick.text}"`)
+  }
+  if (busy.length) notes.push(`${CLEAN_NOTE}${busy.join(', ')} left out: ${before} titles in ${Math.round(seconds)} seconds would be busy (3 to 5 per 30 seconds).`)
+  return { plan: out.length ? { ...plan, moments } : plan, out, notes }
+}
+
 /** The checks a plan must pass before anything is drawn (section 12): anchors
  *  real and on the intended word, pairs complete, no title that repeats the
  *  caption, every title inside the brand's rules, one structural device not
@@ -523,18 +592,8 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
     if (t - lastPunch < 4) out.push({ level: 'stop', text: `A punch zoom at ${t.toFixed(1)} s comes ${(t - lastPunch).toFixed(1)} s after the last: punches land on a turn or a punchline, a few per video, never in a row.`, m: mi })
     else lastPunch = t
   })
-  // A title is not the caption at that moment.
-  for (const m of plan.moments) {
-    const w = words[m.word_i]
-    // A strike's first half is the old belief, said: it is shown crossed out. The hook title may be a cut of the spoken hook (section 4.12).
-    // A counter echoes one punchy figure on purpose (4.4: Vera V02's 99.9%).
-    // A boarding pass, a lower third and a checklist item name the thing as it is named (K49's BRITISH COLUMBIA pass, K54's list).
-    // A call to action says what the voice asks for, on purpose; an arrow's label and a reaction are not titles.
-    if (!w || !isTitle(m) || ['strike', 'counter', 'pass', 'lower', 'check'].includes(m.device) || w.start <= 0.6) continue
-    const said = ` ${saidAround(words, w.start)} `
-    const t = bare(m.text)
-    if (t.split(' ').length >= 2 && said.includes(` ${t} `)) out.push({ level: 'warn', text: `"${m.text}" repeats what is said at that moment, so it reads as a second caption. Show the shape, or a fact the voice does not say.` })
-  }
+  // A title is not the caption at that moment (repeatsVoice).
+  for (const m of plan.moments) if (repeatsVoice(m, words)) out.push({ level: 'warn', text: `"${m.text}" repeats what is said at that moment, so it reads as a second caption. Show the shape, or a fact the voice does not say.` })
   // Every title inside the brand's rules.
   const r = ctx.rules ?? {}
   plan.moments.forEach((m, mi) => {
@@ -547,9 +606,7 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
   // One structural device, not the last video's.
   if (plan.structure.device !== 'none' && ctx.recent?.[0] === plan.structure.device) out.push({ level: 'warn', text: `The last video also used ${plan.structure.device.replace('_', ' ')}: neighbours look like a template. Choose another.` })
   // Density: 3 to 5 moments per 30 seconds, the hook counted, a pair counted once (Movira v2: 12 in 85 s).
-  const counted = plan.moments.filter((m) => isTitle(m) && !(m.pair && m.pairRole === 'second')).length
-  const per30 = seconds > 0 ? (counted * 30) / seconds : 0
-  if (seconds > 8 && per30 > 6) out.push({ level: 'warn', text: `${counted} moments in ${Math.round(seconds)} seconds is busy (3 to 5 per 30 seconds). Clean beats busy.` })
+  if (isBusy(plan.moments, seconds)) out.push({ level: 'warn', text: `${titlesCounted(plan.moments)} moments in ${Math.round(seconds)} seconds is busy (3 to 5 per 30 seconds). Clean beats busy.` })
   // The hook title on screen by 0.5 s, or from the first word when speech starts later.
   const titled = plan.moments.filter(isTitle)
   const firstAt = Math.min(...titled.map((m) => momentAt(m, words)))

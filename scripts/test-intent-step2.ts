@@ -122,7 +122,8 @@ const KEPT: IntentKept = { key: intentKey({ words: RK55, rules: {}, product: 'Ki
 const shapeO = { words: RK55, cuts: [], rules: { neverSay: ['Tumi'] }, recent: [], seconds: 26, style: 'highlight', ctaFrom: 22.613 }
 const bold = shapeKept(KEPT, { ...shapeO, intensity: 'bold' })
 const clean = shapeKept(KEPT, { ...shapeO, intensity: 'clean' })
-check('one kept plan, shown at each level with no new call: Clean has the strike alone, Bold the punch too', clean.kit?.titles.length === 1 && !clean.kit?.moves && bold.kit?.titles.length === 3 && bold.kit?.moves?.punches.length === 1 && clean.read.length === 2 && bold.intensity === 'bold', { clean: clean.kit, bold: bold.kit })
+// FOR LIFE says what she says at that moment, so it is left out as the video is made (lib/intent-director cleanTitles, 2026-12-11).
+check('one kept plan, shown at each level with no new call: Clean has the strike alone, Bold the punch too', clean.kit?.titles.length === 1 && !clean.kit?.moves && bold.kit?.titles.length === 2 && !bold.kit.titles.some((t) => t.text === 'FOR LIFE') && bold.kit?.moves?.punches.length === 1 && clean.read.length === 2 && bold.intensity === 'bold', { clean: clean.kit, bold: bold.kit })
 const banned = shapeKept({ ...KEPT, member: { edits: [{ i: 2, text: 'BETTER THAN TUMI', at: 'x' }] } }, { ...shapeO, intensity: 'story' })
 check('a member’s edit the brand’s rules ban is not shown, and said as theirs', !banned.read.some((r) => /TUMI/.test(r)) && banned.dropped.some((d) => /^Your change: .*TUMI.*rules ban/i.test(d)), banned)
 check('the level: the member’s on the card, else the set’s look, else Story', intensityOf({ ...KEPT, member: { intensity: 'bold' } }, 'clean') === 'bold' && intensityOf(KEPT, 'clean') === 'clean' && intensityOf(null, undefined) === 'story' && intensityOf(null, 'loud') === 'story')

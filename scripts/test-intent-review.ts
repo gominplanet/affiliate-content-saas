@@ -35,7 +35,8 @@ check('a pair’s halves point at each other; only a plain title can be swapped 
 check('every device has a name for the member', MOMENT_DEVICES.every((d) => !!DEVICE_WORDS[d]))
 
 // ── THE READ BEFORE ANYTHING IS MADE ──
-check('the read at Story', previewRead(P, RK, 'story', []).join(' > ') === "I DON'T NEED ANYTHING [crossed out] > HE NEEDS THIS > FOR LIFE > 7+ (DAYS PACKED)", previewRead(P, RK, 'story', []))
+// FOR LIFE says what she says at that moment: left out as the video is made, so not in the preview (cleanTitles, 2026-12-11).
+check('the read at Story', previewRead(P, RK, 'story', []).join(' > ') === "I DON'T NEED ANYTHING [crossed out] > HE NEEDS THIS > 7+ (DAYS PACKED)", previewRead(P, RK, 'story', []))
 check('the read at Clean: the strike alone', previewRead(P, RK, 'clean', []).join(' > ') === "I DON'T NEED ANYTHING [crossed out] > HE NEEDS THIS")
 const edited = [{ i: 2, text: 'COVERED FOR LIFE', at: '' }, { i: 3, remove: true, at: '' }]
 check('the read with the member’s changes, as they type', previewRead(P, RK, 'story', edited).join(' > ') === "I DON'T NEED ANYTHING [crossed out] > HE NEEDS THIS > COVERED FOR LIFE")

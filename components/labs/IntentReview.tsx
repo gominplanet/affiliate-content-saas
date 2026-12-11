@@ -112,7 +112,9 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
             <li key={r.i} className="rounded-lg px-2 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1" style={{ border: '1px solid var(--border)', opacity: r.removed ? 0.55 : r.shows ? 1 : 0.7 }}>
               <span className="tabular-nums w-11 shrink-0" style={soft}>{r.at.toFixed(1)}s</span>
               <span className="font-semibold">{r.name}</span>
-              <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: r.shows ? 'var(--text-2)' : AMBER }} title={r.shows ? 'Shows at this level' : `Shows at ${LEVEL_WORDS[r.level]}`}>{r.shows ? LEVEL_WORDS[r.level] : `at ${LEVEL_WORDS[r.level]}`}</span>
+              {r.cleaned && !r.removed
+                ? <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: AMBER }} title={`${r.cleaned === 'repeat' ? 'MVP left it out: it says what the voice says at that moment, so it would read as a second caption.' : 'MVP left it out to keep the video clean (3 to 5 titles per 30 seconds).'} Change its words to bring it back.`}>Left out</span>
+                : <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: r.shows ? 'var(--text-2)' : AMBER }} title={r.shows ? 'Shows at this level' : `Shows at ${LEVEL_WORDS[r.level]}`}>{r.shows ? LEVEL_WORDS[r.level] : `at ${LEVEL_WORDS[r.level]}`}</span>}
               {hasWords
                 ? <input aria-label={`${r.name} words`} value={r.text} disabled={r.removed} maxLength={60} onChange={(e) => change(r.i, { text: e.target.value })}
                     className="flex-1 min-w-[9rem] rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)', textDecoration: r.removed ? 'line-through' : undefined }} />
