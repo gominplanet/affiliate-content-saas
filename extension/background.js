@@ -1447,28 +1447,33 @@ function fetchChatInboxInPage() {
 // only, in the creator's own session, paced, until Amazon gives no next token or the time is up. Each chat's
 // brand id is taken from its channel id (<creator>#<brand id>#ENTITY...) when there is one; MVP uses those ids
 // only once they agree with Amazon's own brand list.
+// 1.71.0 (Seb, 2026-12-11: 1.70.0 read 100 chats and called it every one): every request now carries what the
+// Messages page sends with it (storeId, maxSize, actorId, nextToken, actorName, in that order, from what SCOUT has
+// learned of the creator), and a next page that brings nothing new is said as that, never as the end.
 function fetchAllChatsInPage(opts) {
   return (async () => {
     const maxPages = Math.max(1, Math.min(200, Number(opts && opts.maxPages) || 80))
     const budgetMs = Math.max(10000, Math.min(150000, Number(opts && opts.budgetMs) || 100000))
     const t0 = Date.now()
     try {
-      let storeId = ''
+      let storeId = String((opts && opts.storeId) || '')
       try {
         const m = (document.body && document.body.innerText || '').match(/Store\s*ID:\s*([a-z0-9-]+-\d{2})/i)
         if (m) storeId = m[1]
       } catch (e) {}
-      let actorId = ''
-      try {
-        const m = ((document.documentElement && document.documentElement.innerHTML) || '').match(/amzn1\.creator\.[a-z0-9-]+/i)
-        if (m) actorId = m[0]
-      } catch (e) {}
-      // Amazon's next page token, wherever the answer carries it.
-      const findToken = (o, depth) => {
-        if (!o || typeof o !== 'object' || depth > 4) return ''
-        for (const k of Object.keys(o)) { if (/^(next|pagination)token$/i.test(k) && typeof o[k] === 'string' && o[k]) return o[k] }
-        for (const k of Object.keys(o)) { const v = o[k]; if (k !== 'addressBook' && v && typeof v === 'object') { const t = findToken(v, depth + 1); if (t) return t } }
-        return ''
+      let actorId = /^amzn1\.creator\.[a-z0-9-]+$/i.test(String((opts && opts.creatorId) || '')) ? String(opts.creatorId) : ''
+      if (!actorId) {
+        try {
+          const m = ((document.documentElement && document.documentElement.innerHTML) || '').match(/amzn1\.creator\.[a-z0-9-]+/i)
+          if (m) actorId = m[0]
+        } catch (e) {}
+      }
+      // Amazon's next page token, wherever the answer carries it, and where that was (for what SCOUT says).
+      const findToken = (o, depth, path) => {
+        if (!o || typeof o !== 'object' || depth > 4) return null
+        for (const k of Object.keys(o)) { if (/^(next|pagination)token$/i.test(k) && typeof o[k] === 'string' && o[k]) return { token: o[k], at: path.concat(k).join('.') } }
+        for (const k of Object.keys(o)) { const v = o[k]; if (k !== 'addressBook' && v && typeof v === 'object') { const t = findToken(v, depth + 1, path.concat(k)); if (t) return t } }
+        return null
       }
       const idIn = (v) => { const m = typeof v === 'string' ? v.match(/#([0-9]{1,12})#ENTITY/) : null; return m ? m[1] : '' }
       const idOf = (b) => {
@@ -1483,11 +1488,19 @@ function fetchAllChatsInPage(opts) {
       }
       const chats = []
       const seen = new Set()
-      let token = '', pages = 0, more = false, tokenSeen = false, actorName = ''
+      let token = '', pages = 0, more = false, tokenSeen = false, stalled = false, tokenAt = ''
+      let actorName = String((opts && opts.creatorName) || '').slice(0, 120)
+      let sent = []
       for (;;) {
         if (pages >= maxPages || Date.now() - t0 > budgetMs) { more = !!token; break }
-        const q = new URLSearchParams({ maxSize: '100' })
-        if (token) { if (actorId) q.set('actorId', actorId); q.set('nextToken', token); if (actorName) q.set('actorName', actorName) }
+        // As the Messages page asks: storeId, maxSize, actorId, nextToken, actorName.
+        const q = new URLSearchParams()
+        if (storeId) q.set('storeId', storeId)
+        q.set('maxSize', '100')
+        if (actorId) q.set('actorId', actorId)
+        if (token) q.set('nextToken', token)
+        if (actorName) q.set('actorName', actorName)
+        sent = Array.from(q.keys())
         const ctrl = new AbortController()
         const timer = setTimeout(() => { try { ctrl.abort() } catch (e) {} }, 15000)
         let r
@@ -1519,15 +1532,18 @@ function fetchAllChatsInPage(opts) {
           fresh++
           chats.push({ brand, lastMsgTs, ...(gcorId ? { gcorId } : {}) })
         }
-        const next = findToken(j, 0)
-        if (next) tokenSeen = true
+        // A next page that brings nothing new: Amazon did not move on, so there may be more. Never the end.
+        if (token && !fresh && book.length) { stalled = true; more = true; break }
+        const found = findToken(j, 0, [])
+        const next = found ? found.token : ''
+        if (found) { tokenSeen = true; tokenAt = found.at }
         // No next token: the end, unless a full page came back without one (then the list may go on).
         if (!next) { more = !tokenSeen && book.length >= 100; break }
-        if (next === token || !fresh) break
+        if (next === token) { stalled = true; more = true; break }
         token = next
         await new Promise((res) => setTimeout(res, 350))
       }
-      return { ok: true, chats, pages, more }
+      return { ok: true, chats, pages, more, stalled, diag: { tokenAt, sent } }
     } catch (e) { return { ok: false, error: String(e && e.message || e) } }
   })()
 }
@@ -1538,7 +1554,16 @@ async function getAllBrandChats() {
     tab = await chrome.tabs.create({ url: 'https://affiliate-program.amazon.com/p/connect/requests?status=opportunity&type=affiliate-plus', active: false })
     await waitForTabLoad(tab.id, 15000)
     await _sleep(700)
-    const res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: fetchAllChatsInPage, args: [{ maxPages: 80, budgetMs: 110000 }] })
+    // What the Messages page sends with each read, as SCOUT has learned it: the store id, the creator's id and name.
+    let storeId = _ccStoreId || ''
+    try {
+      for (let i = (_ccNetRing || []).length - 1; i >= 0 && !storeId; i--) {
+        const h = (_ccNetRing[i] && _ccNetRing[i].headers) || {}
+        const k = Object.keys(h).find((x) => x.toLowerCase() === 'storeid')
+        if (k && h[k]) storeId = String(h[k])
+      }
+    } catch (e) {}
+    const res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: fetchAllChatsInPage, args: [{ maxPages: 80, budgetMs: 110000, storeId, creatorId: _ccCreatorId || '', creatorName: _ccCreatorName || '' }] })
     return (res && res[0] && res[0].result) || { ok: false, error: 'no-result' }
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) }

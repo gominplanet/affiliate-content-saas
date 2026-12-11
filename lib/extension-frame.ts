@@ -450,14 +450,14 @@ export interface BrandChatsResult { ok: boolean; chats?: BrandChat[]; error?: st
  */
 /** A chat as SCOUT 1.70.0 reads it for Reconnect: the brand, its last message and, when its channel carries one, the brand id. */
 export interface MessagesChat { brand: string; lastMsgTs: number; gcorId?: string }
-export interface AllBrandChatsResult { ok: boolean; chats?: MessagesChat[]; pages?: number; more?: boolean; error?: string }
+export interface AllBrandChatsResult { ok: boolean; chats?: MessagesChat[]; pages?: number; more?: boolean; stalled?: boolean; diag?: { tokenAt?: string; sent?: string[] }; error?: string }
 /** EVERY CHAT in the creator's Creator Connections Messages (SCOUT 1.70.0): 100 at a time with Amazon's next page
  *  token, for up to about two minutes. `more`: SCOUT stopped (time, or a page Amazon refused) with chats left. */
 export async function requestAllBrandChats(): Promise<AllBrandChatsResult> {
   if (!(await isExtensionAvailable())) return { ok: false, error: 'not-installed' }
   const resp = await sendToExtension<AllBrandChatsResult>({ type: 'MVP_CC_CHATS_ALL' }, 135000)
   if (!resp) return { ok: false, error: 'timeout' }
-  return { ok: !!resp.ok, chats: resp.chats, pages: resp.pages, more: resp.more, error: resp.error }
+  return { ok: !!resp.ok, chats: resp.chats, pages: resp.pages, more: resp.more, stalled: resp.stalled, diag: resp.diag, error: resp.error }
 }
 
 export async function requestBrandChats(): Promise<BrandChatsResult> {

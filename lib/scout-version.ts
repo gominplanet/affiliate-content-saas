@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.70.0'
+export const SCOUT_LATEST_VERSION = '1.71.0'
 
 /** THE PERMISSIONS SCOUT IS APPROVED TO HOLD (extension/manifest.json "permissions"). Every check that
  *  guards "no new permission" reads this one list, so adding one is a single, deliberate change here.

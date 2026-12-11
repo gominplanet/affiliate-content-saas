@@ -116,7 +116,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   // SCOUT 1.70.0 reads every chat in Creator Connections Messages, 100 at a time with Amazon's next page token;
   // an older SCOUT reads the newest 100.
   const [inbox, setInbox] = useState<MessagesChat[] | null>(null)
-  const [inboxRead, setInboxRead] = useState<{ all: boolean; more: boolean }>({ all: false, more: false })
+  const [inboxRead, setInboxRead] = useState<{ all: boolean; more: boolean; stalled: boolean }>({ all: false, more: false, stalled: false })
   useEffect(() => {
     void (async () => {
       const s = await getScoutStatus()
@@ -125,7 +125,10 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         if (scoutAtLeast(s.version, SCOUT_CC_CHATS_ALL_MIN_VERSION)) {
           const r = await requestAllBrandChats()
           if (!mounted.current) return
-          if (r.ok && r.chats) { setInbox(r.chats); setInboxRead({ all: true, more: !!r.more }); return }
+          // SCOUT 1.70.0 called a next page that brought nothing new the end (Seb, 2026-12-11: 100 chats, "every
+          // one"): pages past the first with no more chats than the pages before them is that, said as such.
+          const stalled = !!r.stalled || ((r.pages ?? 1) > 1 && (r.chats?.length ?? 0) <= 100 * ((r.pages ?? 1) - 1))
+          if (r.ok && r.chats) { setInbox(r.chats); setInboxRead({ all: true, more: !!r.more || stalled, stalled }); return }
         }
         const r = await requestBrandChats()
         if (mounted.current) setInbox(r.ok && r.chats ? r.chats.map((x) => ({ brand: x.brand, lastMsgTs: x.lastMsgTs })) : [])
@@ -304,7 +307,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           One message per brand. Left out now: {c.recent.toLocaleString()} talked with in the last {live?.skipDays ?? skipDays} days, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.{counting ? ' Counting again…' : ''}
         </p>
         <p className="text-[12.5px]" style={soft}>
-          Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats (every one takes up to two minutes)' : inbox.length ? `, or among the ${inbox.length.toLocaleString()} ${!inboxRead.all ? `newest chats SCOUT read in your Amazon messages (SCOUT ${SCOUT_CC_CHATS_ALL_MIN_VERSION} reads them all)` : inboxRead.more ? 'chats SCOUT read in your Amazon messages before its two minutes ran out (there are more)' : 'chats in your Amazon messages, every one, read by SCOUT'}` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
+          Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats (every one takes up to two minutes)' : inbox.length ? `, or among the ${inbox.length.toLocaleString()} ${!inboxRead.all ? `newest chats SCOUT read in your Amazon messages (SCOUT ${SCOUT_CC_CHATS_ALL_MIN_VERSION} reads them all)` : inboxRead.stalled ? 'newest chats SCOUT read in your Amazon messages (when it asked Amazon for the next ones, nothing new came back, so there may be more)' : inboxRead.more ? 'chats SCOUT read in your Amazon messages before its two minutes ran out (there are more)' : 'chats in your Amazon messages, every one, read by SCOUT'}` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
         </p>
         <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
           <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read, carries)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>
