@@ -162,4 +162,13 @@ check('no dashes in what members read', ![read('lib/reconnect.ts'), P].some((t) 
 }
 
 if (failures.length) { console.error(`reconnect: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
+// Seb, 2026-12-11: "taking too long to write message".
+{
+  const RW = read('app/api/cc/reconnect/route.ts'), PW = read('components/campaigns/ReconnectBrands.tsx')
+  check('the three versions are written side by side, one short call each, each opening its own way', /await Promise\.all\(OPENINGS\.map\(\(opening\) => one\(opening, WRITER_MODEL, WRITE_MS\)/.test(RW) && /max_tokens: 400/.test(RW) && (RW.match(/^  'Open with /gm) || []).length === 3)
+  check('a version that fails or is slow is written again on the quicker model, inside the route’s time', /\.catch\(\(\) => one\(opening, QUICK_MODEL, QUICK_MS\)\)/.test(RW) && /maxRetries: 0/.test(RW) && /const WRITE_MS = 25_000/.test(RW) && /const QUICK_MS = 15_000/.test(RW) && /export const maxDuration = 60/.test(RW))
+  check('what came back is shown; nothing at all says why', /const versions = \[\.\.\.new Set\(got\.filter\(Boolean\)\)\]/.test(RW) && /MVP could not write the message \(\$\{why\[0\] \|\| 'no answer'\}\)/.test(RW))
+  check('the page counts the seconds, stops after a minute and says so beside the button, and never spins forever', /Writing three versions, \$\{writeSecs\} s/.test(PW) && /const WRITE_WAIT_MS = 60_000/.test(PW) && /api\(\{ action: 'draft', asks, note \}, WRITE_WAIT_MS\)/.test(PW) && /did not answer within a minute, so it was stopped/.test(PW) && /\} finally \{\n\s+clearInterval\(tick\)\n\s+setWriting\(false\)/.test(PW) && /\{writeSaid && <p/.test(PW))
+  check('fewer than three back is said, not hidden', /MVP wrote \$\{j\.versions\.length\} of the three versions this time/.test(PW))
+}
 console.log('reconnect: one message per brand, three lists, the talked-with and don’t contact left out, a night window by default or any time, 500 a day at most, spread across the window, versions taking turns, every brand reported')

@@ -38,6 +38,17 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const WRITER_MODEL = 'claude-sonnet-4-6'
+/** Tried when the writer fails or is slow, so the member always gets versions. */
+const QUICK_MODEL = 'claude-haiku-4-5-20251001'
+/** How long each version may take on each model: 25 + 15 seconds, inside maxDuration and the page's minute. */
+const WRITE_MS = 25_000
+const QUICK_MS = 15_000
+/** Each version opens its own way, so brands do not all get the same words. */
+const OPENINGS = [
+  'Open with a warm hello to [[BRAND]].',
+  'Open with what the creator makes, then greet [[BRAND]].',
+  'Open with the news (what the creator is open to right now), then greet [[BRAND]].',
+]
 type Db = ReturnType<typeof createAdminClient>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const anyDb = (db: Db) => db as any
@@ -175,20 +186,27 @@ export async function POST(request: Request) {
       name ? `Sign off as: ${name}` : '', intro ? `Who the creator is (true, may be used): ${intro}` : '', niche.fact ? `What they make: ${niche.fact}` : '',
       `Say: ${asks.filter((a) => a !== 'links').map((a) => ASK_SAYS[a]).join('; ') || 'that they would love to see where they can help the brand'}.`,
       links.length ? `Include these links as they are: ${links.join(' ')}` : '', note ? `The creator adds: ${note}` : '',
-      'Write THREE different versions (different openings and wording, same meaning). Answer as JSON: {"versions":["...","...","..."]}',
     ].filter(Boolean).join('\n')
-    try {
-      const msg = await createAnthropicClient().messages.create({ model: WRITER_MODEL, max_tokens: 1200, system: sys, messages: [{ role: 'user', content: user }] }, { signal: AbortSignal.timeout(45_000) })
-      try { const u = usageFromAnthropic(msg); recordUsage({ userId: ownerId, tier, feature: 'cc_reconnect', model: WRITER_MODEL, input: u.input, output: u.output }) } catch { /* best effort */ }
+    // THREE AT ONCE (Seb, 2026-12-11: "taking too long to write message"): one short call per version, side by
+    // side, each opening its own way, so the wait is one short message instead of three written in a row. A call
+    // that fails or does not answer in WRITE_MS is made again on the quicker model; whatever came back is shown.
+    const one = async (opening: string, model: string, ms: number): Promise<string> => {
+      const msg = await createAnthropicClient().messages.create({ model, max_tokens: 400, system: sys, messages: [{ role: 'user', content: `${user}\n${opening} Write ONE version. Answer as JSON: {"message":"..."}` }] }, { signal: AbortSignal.timeout(ms), maxRetries: 0 })
+      try { const u = usageFromAnthropic(msg); recordUsage({ userId: ownerId, tier, feature: 'cc_reconnect', model, input: u.input, output: u.output }) } catch { /* best effort */ }
       const text = (msg.content as Array<{ type: string; text?: string }>).filter((b) => b.type === 'text').map((b) => b.text || '').join('')
       const m = text.match(/\{[\s\S]*\}/)
-      const versions = m ? ((JSON.parse(m[0]) as { versions?: unknown }).versions as unknown[] | undefined) ?? [] : []
-      const clean = versions.map((v) => String(v || '').replace(/[–—]/g, ', ').trim()).filter(Boolean).slice(0, 3)
-      if (!clean.length) return NextResponse.json({ error: 'MVP could not write the message this time. Try again, or write your own.' }, { status: 502 })
-      return NextResponse.json({ versions: clean })
-    } catch (e) {
-      return NextResponse.json({ error: `MVP could not write the message (${e instanceof Error ? e.message.slice(0, 80) : 'no answer'}). Try again, or write your own.` }, { status: 502 })
+      const v = m ? String((JSON.parse(m[0]) as { message?: unknown }).message || '') : ''
+      const clean = v.replace(/[–—]/g, ', ').trim()
+      if (!clean) throw new Error('an empty answer')
+      return clean
     }
+    const why: string[] = []
+    const got = await Promise.all(OPENINGS.map((opening) => one(opening, WRITER_MODEL, WRITE_MS)
+      .catch(() => one(opening, QUICK_MODEL, QUICK_MS))
+      .catch((e) => { why.push(e instanceof Error ? e.message.slice(0, 80) : 'no answer'); return '' })))
+    const versions = [...new Set(got.filter(Boolean))]
+    if (!versions.length) return NextResponse.json({ error: `MVP could not write the message (${why[0] || 'no answer'}). Try again, or write your own.` }, { status: 502 })
+    return NextResponse.json({ versions })
   }
 
   if (action === 'start') {

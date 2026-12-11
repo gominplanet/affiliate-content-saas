@@ -47,8 +47,13 @@ interface Recent { id: string; brand_name: string; product: string | null; state
 interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
 interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; brandRead?: BrandRead | null; error?: string }
 
-async function api(body?: Record<string, unknown>) {
-  const r = await fetch('/api/cc/reconnect', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+/** How long the page waits for the three versions (the server gives up on a call by 40 seconds). */
+const WRITE_WAIT_MS = 60_000
+
+/** A call to the Reconnect route; with ms, it is stopped after that long (a TimeoutError the caller says). */
+async function api(body?: Record<string, unknown>, ms?: number) {
+  const signal = ms ? AbortSignal.timeout(ms) : undefined
+  const r = await fetch('/api/cc/reconnect', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal } : { cache: 'no-store', signal })
   const j = await r.json().catch(() => ({}))
   return { ok: r.ok, ...j }
 }
@@ -153,6 +158,8 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [note, setNote] = useState('')
   const [versions, setVersions] = useState<string[]>([''])
   const [writing, setWriting] = useState(false)
+  const [writeSecs, setWriteSecs] = useState(0)
+  const [writeSaid, setWriteSaid] = useState('')
   const [perDay, setPerDay] = useState(RECONNECT_MAX_PER_DAY)
   const [hours, setHours] = useState<number>(DEFAULT_WINDOW_HOURS)
   const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
@@ -164,11 +171,23 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const segs = versions.map(splitMessage).filter((v) => v.length)
   const problems = segs.flatMap((v, i) => messageProblems(v).map((p) => `Version ${i + 1}: ${p}`))
   const every = Math.round((hours * 3600) / Math.max(1, Math.min(perDay, Math.max(1, count))))
+  // Seb, 2026-12-11: "taking too long to write message". The seconds show while MVP writes, and the page stops
+  // waiting after a minute and says so, instead of a spinner that never ends.
   const write = async () => {
-    setWriting(true); setErr('')
-    const j = await api({ action: 'draft', asks, note })
-    setWriting(false)
-    if (j.versions) setVersions(j.versions); else setErr(j.error || 'MVP could not write the message.')
+    setWriting(true); setErr(''); setWriteSaid(''); setWriteSecs(0)
+    const tick = setInterval(() => setWriteSecs((n) => n + 1), 1000)
+    try {
+      const j = await api({ action: 'draft', asks, note }, WRITE_WAIT_MS)
+      if (Array.isArray(j.versions) && j.versions.length) {
+        setVersions(j.versions)
+        if (j.versions.length < 3) setWriteSaid(`MVP wrote ${j.versions.length} of the three versions this time. Try again for more, or add your own.`)
+      } else setWriteSaid(j.error || 'MVP could not write the message. Try again, or write your own.')
+    } catch (e) {
+      setWriteSaid(e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer within a minute, so it was stopped. Try again, or write your own.' : 'MVP could not be reached. Check your connection and try again.')
+    } finally {
+      clearInterval(tick)
+      setWriting(false)
+    }
   }
   const start = async () => {
     setStarting(true); setErr('')
@@ -224,8 +243,9 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         </div>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="Anything to add (optional), for example: I just started doing livestreams" className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
         <button type="button" onClick={write} disabled={writing} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-60" style={{ background: PINK }}>
-          {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write three versions for me
+          {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {writing ? `Writing three versions, ${writeSecs} s` : 'Write three versions for me'}
         </button>
+        {writeSaid && <p className="text-[13px]" style={{ color: '#e11d48' }}>{writeSaid}</p>}
         <p className="text-[12.5px]" style={soft}>Most of these brands have never talked with you, so keep it a friendly hello: no &ldquo;we loved working with you&rdquo;. The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name; [[PRODUCT]], if you use it, one of their products from your campaigns. A blank line starts a new chat message.</p>
         {versions.map((v, i) => (
           <div key={i} className="space-y-1">
