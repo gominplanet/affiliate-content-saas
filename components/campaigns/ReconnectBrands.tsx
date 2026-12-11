@@ -112,6 +112,16 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     else setBrandsNote(r.ok ? 'SCOUT found no brands in your Amazon messages.' : `SCOUT could not read your Amazon messages (${r.error || 'no answer'}). Open Creator Connections once in Chrome, then press Update brand list.`)
   }, [])
   useEffect(() => { void readMessages(true) }, [readMessages])
+  // YOUR AMAZON CHATS, for the counts (Seb, 2026-12-11): SCOUT reads the newest chats in Creator Connections
+  // Messages (Amazon gives at most 100 at a time), so the skip below counts them before Start, as Start does.
+  const [inbox, setInbox] = useState<unknown[] | null>(null)
+  useEffect(() => {
+    void (async () => {
+      const s = await getScoutStatus()
+      if (!s.installed) { if (mounted.current) setInbox([]); return }
+      try { const r = await requestBrandChats(); if (mounted.current) setInbox(r.ok && r.chats ? r.chats : []) } catch { if (mounted.current) setInbox([]) }
+    })()
+  }, [])
 
   // UPDATE BRAND LIST (Seb, 2026-12-10): the Messages list again, then SCOUT reads the accepted campaigns on
   // Amazon. SCOUT 1.69.0 reads part after part, carrying on from where it stopped; an older SCOUT reads the
@@ -152,7 +162,23 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     setUpd({ busy: false, note })
     await reload()
   }
-  const c = { ...st.counts!, chats: brands?.length ?? 0 }
+  // The counts for the skip picked here, with your Amazon chats: until they land, the page's first counts.
+  const [skipDays, setSkipDays] = useState(90)
+  const [live, setLive] = useState<{ counts: Omit<Counts, 'chats'> & { chats?: number }; skipDays: number } | null>(null)
+  const [counting, setCounting] = useState(false)
+  useEffect(() => {
+    if (inbox === null) return
+    let on = true
+    setCounting(true)
+    void api({ action: 'counts', skipDays, inbox, ...(brands?.length ? { brands } : {}) }).then((j) => {
+      if (!on) return
+      setCounting(false)
+      if (j.ok && j.counts) setLive({ counts: j.counts as Omit<Counts, 'chats'> & { chats?: number }, skipDays })
+    })
+    return () => { on = false }
+  }, [skipDays, inbox, brands, st.counts])
+  const c: Counts = live ? { ...live.counts, chats: live.counts.chats ?? brands?.length ?? 0 } : { ...st.counts!, chats: brands?.length ?? 0 }
+  const chatsAfterSkips = !!live && live.counts.chats != null
   const [audience, setAudience] = useState<Audience>('accepted')
   const [asks, setAsks] = useState<Ask[]>(DEFAULT_ASKS)
   const [note, setNote] = useState('')
@@ -164,7 +190,6 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [hours, setHours] = useState<number>(DEFAULT_WINDOW_HOURS)
   const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
   const [startHour, setStartHour] = useState(DEFAULT_START_HOUR)
-  const [skipDays, setSkipDays] = useState(90)
   const [starting, setStarting] = useState(false)
   const [err, setErr] = useState('')
   const count = c[audience]
@@ -208,7 +233,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         {AUDIENCES.map((a) => (
           <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
             <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} disabled={a === 'chats' && !brands} className="mt-1" />
-            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' ? ', before the skips below' : ''})</span>}<br /><span style={soft}>{a === 'chats' && brandsNote ? brandsNote : AUDIENCE_WORDS[a].says}</span></span>
+            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={soft}>{a === 'chats' && brandsNote ? brandsNote : AUDIENCE_WORDS[a].says}</span></span>
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -218,7 +243,10 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           </select>
         </div>
         <p className="text-[12.5px]" style={soft}>
-          One message per brand. Left out now: {c.recent.toLocaleString()} talked with lately, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.
+          One message per brand. Left out now: {c.recent.toLocaleString()} talked with in the last {live?.skipDays ?? skipDays} days, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.{counting ? ' Counting again…' : ''}
+        </p>
+        <p className="text-[12.5px]" style={soft}>
+          Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats' : inbox.length ? `, or among the ${inbox.length} newest chats SCOUT read in your Amazon messages` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
         </p>
         <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
           <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read, carries)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>

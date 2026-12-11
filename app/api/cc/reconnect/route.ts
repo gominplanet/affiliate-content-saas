@@ -166,6 +166,19 @@ export async function POST(request: Request) {
   const action = String(body.action || '')
   const now = new Date()
 
+  // THE COUNTS AS START WOULD SEE THEM (Seb, 2026-12-11, asking how "95 brands I have talked with" is worked out):
+  // the skip the member picked, and the Amazon chats SCOUT read on the page, not the last run's skip without them.
+  if (action === 'counts') {
+    const skipDays = Math.max(0, Math.min(365, Math.round(Number(body.skipDays ?? SKIP_DAYS_DEFAULT))))
+    const inbox = Array.isArray(body.inbox) ? (body.inbox as Array<{ brand?: unknown; lastMsgTs?: unknown }>) : []
+    const brands = (Array.isArray(body.brands) ? body.brands : []).slice(0, 60_000).map((b) => ({ gcorId: String((b as { gcorId?: unknown })?.gcorId || ''), brand: String((b as { brand?: unknown })?.brand || '') })).filter((b) => /^[0-9]{1,12}$/.test(b.gcorId) && b.brand.trim())
+    const all = await allRowsOf(db, ownerId)
+    const talked = await talkedOf(db, ownerId, inbox), blocked = await blockedOf(db, ownerId)
+    const aud = buildAudiences(all.rows, { now, skipDays, talked, blocked })
+    const chats = brands.length ? chatAudience(brands, all.rows, { now, skipDays, talked, blocked }).list.length : null
+    return NextResponse.json({ ok: true, counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held, ...(chats == null ? {} : { chats }) } })
+  }
+
   if (action === 'draft') {
     const asks = (Array.isArray(body.asks) ? body.asks : []).filter((a): a is Ask => (ASKS as readonly string[]).includes(String(a)))
     const note = String(body.note || '').slice(0, 600)
