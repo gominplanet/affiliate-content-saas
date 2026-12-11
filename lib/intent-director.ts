@@ -458,7 +458,7 @@ export function cleanTitles(plan: IntentPlan, words: IntentWord[], keep: (m: Int
  *  shared with the last video, density, the structure off before the CTA, and
  *  inserts on cuts. Placement (faces, the 4:5 box) is checked where titles
  *  are placed. Pure. */
-export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?: number[]; rules?: IntentRules; recent?: Structure[]; devices?: MomentDevice[]; product?: string }): IntentIssue[] {
+export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?: number[]; rules?: IntentRules; recent?: Structure[]; devices?: MomentDevice[]; product?: string; /** The director's inserts are laid into the video (not yet: see below). */ insertsDrawn?: boolean }): IntentIssue[] {
   const { words } = ctx
   const out: IntentIssue[] = []
   const seconds = words.length ? words[words.length - 1].end : 0
@@ -618,12 +618,14 @@ export function checkIntent(plan: IntentPlan, ctx: { words: IntentWord[]; cuts?:
     const last = plan.moments.filter((m) => m.device === 'progress' || m.device === 'tag' || m.device === 'check').map((m) => (words[m.word_i]?.start ?? 0) + m.dur)
     if (last.some((e) => e > cta + 0.05)) out.push({ level: 'warn', text: 'The list device runs into the call to action: end it before the CTA, or run it across the end card.' })
   }
-  // Inserts start or end on a cut.
-  const cuts = ctx.cuts ?? []
-  for (const x of plan.inserts) {
+  // Inserts start on a cut. Checked only once they are drawn: no video lays the director's inserts yet (its
+  // B-roll comes from each clip's own edit), so until 2026-12-11 this warned about B-roll no video showed
+  // (Seb's Vera V2: "The insert Close-up of rose gold link chain ... so its jump cut shows").
+  const cuts = ctx.insertsDrawn ? ctx.cuts ?? [] : []
+  for (const x of ctx.insertsDrawn ? plan.inserts : []) {
     const w = words[x.word_i]
     if (!w) { out.push({ level: 'stop', text: `The insert ${x.clip} is anchored on word ${x.word_i}, which the video does not have.` }); continue }
-    if (x.end_on_cut && cuts.length && !cuts.some((c) => Math.abs(c - w.start) < 0.6)) out.push({ level: 'warn', text: `The insert ${x.clip} neither starts nor ends near a cut in the take, so its jump cut shows.` })
+    if (x.end_on_cut && cuts.length && !cuts.some((c) => Math.abs(c - w.start) < 0.6)) out.push({ level: 'warn', text: `The insert ${x.clip} does not start near a cut in the take, so its jump cut shows.` })
   }
   return out
 }

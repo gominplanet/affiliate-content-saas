@@ -73,8 +73,9 @@ export function intensityOf(kept: IntentKept | null | undefined, chosen: unknown
   return ok(kept?.member?.intensity) ? kept!.member!.intensity! : ok(chosen) ? chosen : DEFAULT_INTENSITY
 }
 
-/** The two title warnings (lib/intent-director titleWarnings), said again for what shows. */
-const TITLE_WARNING = /repeats what is said at that moment, so it reads as a second caption|seconds is busy \(3 to 5 per 30 seconds\)/
+/** The two title warnings (lib/intent-director titleWarnings), said again for what shows; and the warning
+ *  about the director's inserts, kept on videos made before 2026-12-11, which no video draws. */
+const TITLE_WARNING = /repeats what is said at that moment, so it reads as a second caption|seconds is busy \(3 to 5 per 30 seconds\)|near a cut in the take, so its jump cut shows/
 
 /** A kept plan shown at a level with the member's edits: placed, read with the
  *  sound off, what an edit broke taken out and said. No model call. Pure. */

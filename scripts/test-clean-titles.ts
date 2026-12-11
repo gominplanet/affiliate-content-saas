@@ -98,9 +98,18 @@ check('the card: changing its words brings it back', reviewRows(P, V, 'bold', ed
 const IR = read('components/labs/IntentReview.tsx')
 check('the card says Left out, and how to bring it back', /r\.cleaned && !r\.removed/.test(IR) && />Left out</.test(IR) && /Change its words to bring it back\./.test(IR))
 
+// ── THE DIRECTOR'S INSERTS (Seb, 2026-12-11: "same for jump cut") ────────────
+// No video lays them (its B-roll comes from each clip's own edit), so no video warns about them.
+const withInsert: IntentPlan = { ...c1.plan, inserts: [{ beat: 'b1', clip: 'Close-up of a copper bracelet on a wrist (6.24 to 9.47 s)', word_i: at(V, 'copper'), end_on_cut: true, why: 'shows it' }] }
+check('an insert nowhere near a cut: no warning while no video draws inserts', !checkIntent(withInsert, { words: V, cuts: [2.1, 20] }).some((x) => /jump cut/.test(x.text)))
+check('the check still works for when they are drawn', checkIntent(withInsert, { words: V, cuts: [2.1, 20], insertsDrawn: true }).some((x) => x.text === 'The insert Close-up of a copper bracelet on a wrist (6.24 to 9.47 s) does not start near a cut in the take, so its jump cut shows.'))
+const old: IntentKept = { ...kept, plan: withInsert, warnings: ['The insert Close-up of rose gold link chain bracelet on wrist (6.24 to 9.47 s) neither starts nor ends near a cut in the take, so its jump cut shows.'] }
+check('a video made before says it no more once made again', shapeKept(old, o).warnings.length === 0, shapeKept(old, o).warnings)
+check('nothing that makes a video asks for the insert check', !/insertsDrawn: true/.test(read('lib/intent-run.ts')) && !/insertsDrawn: true/.test(read('lib/review-edit-server.ts')))
+
 if (failures.length) {
   console.error(`test-clean-titles: ${failures.length} failed`)
   for (const f of failures) console.error(`  ✗ ${f}`)
   process.exit(1)
 }
-console.log('test-clean-titles: a title that repeats the voice, and titles past busy, are left out and said; the hook, the structure, calls to action and the member’s changes stay; the card shows what is made')
+console.log('test-clean-titles: a title that repeats the voice, and titles past busy, are left out and said; the hook, the structure, calls to action and the member’s changes stay; the card shows what is made; the director\u2019s inserts, which no video lays, are not warned about')
