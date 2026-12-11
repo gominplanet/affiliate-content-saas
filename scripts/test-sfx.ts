@@ -111,7 +111,7 @@ const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
 {
   const server = readFileSync('lib/review-edit-server.ts', 'utf8')
   check('server: gated by the look and the Labs switch', /const sfxOpen = kitAllowed && canUsePreview\('sound_effects', tier\)/.test(server))
-  check('server: only a look that asks for them', /const sfxLevel: SfxLevel = sfxOpen && choice\?\.sfx \? choice\.sfx : 'none'/.test(server))
+  check('server: only a look that asks for them', /const sfxLevel: SfxLevel = sfxOpen && choice\?\.sfx && extrasOn\(choice\) \? choice\.sfx : 'none'/.test(server))
   check('server: sends the cues and how far under the voice', /sfx: \{ under: SFX_UNDER_VOICE\[sfxLevel\], cues: sfx \}/.test(server))
   check('server: keeps what the video server said', /said: body\.sfx \?\? null/.test(server))
   check('server: the note says it', /sfxWords\(info\.placed\?\.sfx\?\.cues\?\.length \?\? 0, body\.sfx, !!info\.placed\?\.sfx\)/.test(server))
@@ -121,7 +121,7 @@ const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
   check('page: reads the flag', /setCanSfx\(d\.soundEffects === true\)/.test(page))
   check('page: hands it to the look', /sfx=\{canSfx\}/.test(page))
   const look = readFileSync('components/labs/StudioLook.tsx', 'utf8')
-  check('look: a Sound row, only with the flag and a look', /kit\.mode !== 'classic' && sfx && \(/.test(look) && /<Row name="Sound">/.test(look))
+  check('look: a Sound row, only with the flag and a look', /extrasOn\(kit\) && sfx && \(/.test(look) && /<Row name="Sound">/.test(look))
   check('look: none clears it', /set\(\{ sfx: v === 'none' \? undefined : v \}\)/.test(look))
 }
 

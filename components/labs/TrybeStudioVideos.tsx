@@ -24,7 +24,7 @@ import StudioMusic from '@/components/labs/StudioMusic'
 import StudioLines from '@/components/labs/StudioLines'
 import StudioLook from '@/components/labs/StudioLook'
 import IntentReview from '@/components/labs/IntentReview'
-import { DEFAULT_KIT, type KitChoice } from '@/lib/look-kit'
+import { DEFAULT_KIT, mixFor, type KitChoice } from '@/lib/look-kit'
 import type { BuilderProject } from '@/components/labs/TrybeStudioScripts'
 import { VIDEO_TYPES } from '@/lib/studio-scripts'
 import { readPlan } from '@/lib/shoot-sheet'
@@ -291,7 +291,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           <Toggle on={look.color} onChange={(v) => set({ color: v })} label="Colour boost" says="A gentle lift to colour and contrast." />
           {!kitOn && <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />}
         </div>
-        {kitOn && (
+        {kitOn && look.kit && mixFor(look.kit, 0)?.title !== 'none' && (
           <label className="mt-2 flex flex-col gap-1 text-[12.5px]">
             <span className="font-semibold">Title words <span className="font-normal" style={soft}>(drawn in the look&rsquo;s title style; empty: MVP writes one for each video)</span></span>
             <input id="look-title-words" value={look.title.text} onChange={(e) => setTitle({ text: e.target.value.slice(0, 60) })} placeholder="Empty for one each" className="rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />

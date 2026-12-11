@@ -39,7 +39,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
 import { roleWindows, ctaTimes, endCue, lookFor, flashes, qaWords, talkingInserts, type LineTime, type Window as RoleWindow, type RenderQa } from '@/lib/variation'
-import { mixFor, kitPlan, cueTextFor, kitSaid, type KitMix, type KitChoice } from '@/lib/look-kit'
+import { mixFor, kitPlan, cueTextFor, kitSaid, pieceOn, extrasOn, type KitMix, type KitChoice } from '@/lib/look-kit'
 import { planRoleShots } from '@/lib/variation-ai'
 import { readRules, rulesText, rulesKey, viewerWords, nextFix, stillsWords, sharedLook, LOOK_ROUNDS, STILLS_BUDGET_MS, STILL_ROUND_MS, type MakeFix, type StillRound } from '@/lib/studio-learned'
 import { watchAsViewer } from '@/lib/studio-learned-ai'
@@ -49,7 +49,7 @@ import { drawAccent } from '@/lib/accents-draw'
 import { dueToGo, SWEEP_FROM, KEEP_SENT_DAYS, KEEP_CLIP_DAYS, type SendLike } from '@/lib/edited-videos'
 import type { HookKind } from '@/lib/shoot-sheet'
 import { comboState, remakeOnClip, joinWords, joinClipFailure, joinClipStep, joinClipNote, shortPicture, type ClipState } from '@/lib/studio-clips'
-import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, type IntentKept } from '@/lib/intent-run'
+import { runIntent, withIntent, eachLimited, intensityOf, movesSaid, shapeKept, stillsAt, movesKept, type IntentKept } from '@/lib/intent-run'
 import { sfxPlan, sfxWords, SFX_UNDER_VOICE, type SfxLevel } from '@/lib/sfx'
 import { videoFaces, faceFocus, facesSaid, type ClipFaces } from '@/lib/face-map'
 import { saleFacts, packFor, packPlan, withPack, keepPack, packSaid, todayUS, packsOpen as packsOpenFor, type Offer, type PackKept, type PackResult } from '@/lib/event-packs'
@@ -1044,7 +1044,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     hookEnd: jn0?.lineTimes?.find((l) => l.kind === 'hook')?.end ?? null, ctaFrom: jn0?.lineTimes?.find((l) => l.kind === 'cta')?.at ?? null,
     cueText: cueTextFor(kitChoice, await brandNameOf(db, row).catch(() => null)), finePrint: kitChoice.finePrint,
   }) : null
-  const title = !clipBare && settings.title.on && settings.title.text ? await titleImage(db, row, settings.title) : null
+  const title = !clipBare && kitChoice?.mode !== 'none' && settings.title.on && settings.title.text ? await titleImage(db, row, settings.title) : null
   // A title on for the whole video (a disclosure) stays to the last frame.
   const titleTo = settings.title.seconds === 0 ? spec.seconds + 1 : 0.3 + settings.title.seconds
   const shown = spec.pictures.filter((p): p is Extract<PictureTime, { from: number }> => 'from' in p)
@@ -1067,7 +1067,8 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   /** The CTA frame and this look's accents, drawn with the fixes asked for. */
   const framePics = async (fix: MakeFix | undefined): Promise<typeof calloutPics> => {
     const out: typeof calloutPics = []
-    if (!jn || !look) return out
+    // None: nothing drawn but the captions, so no accent titles, offer or end cue either.
+    if (!jn || !look || kitChoice?.mode === 'none') return out
     const ctaAt = jn.lineTimes?.find((l) => l.kind === 'cta')?.at ?? null
     const times = ctaTimes({ ctaAt, seconds: spec.seconds })
     const cl = { ...settings.calloutLook, look: look.titleLook, color: look.titleColor }
@@ -1141,7 +1142,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     const times = qaMoments(spec.seconds, settings.title.on && settings.title.text ? 0.8 : null, [...calloutPics, ...frame].map((c) => c.startSec), jn.windows ?? [])
     const base = {
       userId: row.user_id, times, duration: row.info.review.duration, segments: spec.segments, words: spec.words, zooms: spec.zooms,
-      captionStyle: look.caption, grade: kitMix ? kitMix.grade : look.grade, color: settings.color, logo: logoSpec, title: titleSpec, ...(kit ? { kit } : {}),
+      captionStyle: look.caption, grade: kitMix ? (kitMix.grade === 'none' ? undefined : kitMix.grade) : look.grade, color: settings.color, logo: logoSpec, title: titleSpec, ...(kit ? { kit } : {}),
       ...(voiceover && src.broll ? { voiceover: { clips: joined(src.broll) ? src.broll.parts : [src.broll], plan: voPlan, labelStyle: look.id } }
         // One file each, or the files the render joins first: the same as the render is sent.
         : { ...(joined(src.review) ? { mainParts: src.review.parts } : { mainUrl: src.review.url, mainAuth: src.review.auth }), ...(brollNow ? { ...(joined(brollNow) ? { brollParts: brollNow.parts } : { brollUrl: brollNow.url, brollAuth: brollNow.auth }), inserts: spec.inserts } : {}) }),
@@ -1196,7 +1197,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     // A shoot sheet variation (lib/variation): its own caption look and grade, and the copy without captions.
     ...(jn && jn.k != null ? { captionStyle: lookFor(jn.k).caption, grade: lookFor(jn.k).grade, ...(jn.clean ? { alsoClean: true } : {}) } : {}),
     // THE LOOK KIT: the plan the video server draws, and the look's grade.
-    ...(kit && kitMix ? { kit, grade: kitMix.grade } : {}),
+    ...(kit && kitMix ? { kit, ...(kitMix.grade !== 'none' ? { grade: kitMix.grade } : {}) } : {}),
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
     segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
     // Dead Space is made in the shape it was filmed (lib/review-edit deadSpaceFormat).
@@ -1382,7 +1383,8 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const ruleOf: IntentRules = rules ? { neverSay: rules.product.neverSay, noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, approvedClaims: rules.rules.approvedClaims.map((x) => x.text) } : {}
     const todo = combos.filter((c) => {
       const cs = cleanSettings(c.settings)
-      return comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state === 'ready' && cs.kind === 'trybe' && !!cs.kit && cs.kit.mode !== 'classic'
+      // The editor only where its titles are on (never under None or Classic): a set with them off costs no call.
+      return comboState((c.studio_parts || []).map((id) => partState(parts.get(id)))).state === 'ready' && cs.kind === 'trybe' && !!cs.kit && pieceOn(cs.kit, 'editor')
     })
     // THE FACE MAP (step 3, lib/face-map): each clip of these videos looked at once, beside the director's
     // calls, and kept on the clip; a look that failed is tried again on a later make, after ten minutes. B-roll
@@ -1464,11 +1466,12 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const lookWords = bare && cs.captions ? all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) : []
     const ctaFrom = mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null
     const heroText = (cleanSettings((mine[0] as PartRow).settings).title.text || cs.title.text || '').trim() || null
-    const intent = intents.get(c.id) ?? null
+    // The editor's moves the member turned off are taken out before anything reads them.
+    const intent = movesKept(intents.get(c.id) ?? null, { punches: pieceOn(choice, 'punches'), mono: pieceOn(choice, 'mono') })
     const looked = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
     // ITS EVENT PACK: the one the set chose, or (Auto) the event the video talks about in its weeks, or its sale.
     let pack: PackResult | null = null
-    if (looked && choice && packsOpen && (choice.pack ?? 'auto') !== 'off') {
+    if (looked && choice && extrasOn(choice) && packsOpen && (choice.pack ?? 'auto') !== 'off') {
       const said = all.words.map((w) => ({ text: w.text, start: w.start }))
       const facts = saleFacts({ words: said, offer, rules: rules ? { noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, neverSay: rules.product.neverSay } : {}, today })
       const pick = packFor({ choice: choice.pack ?? 'auto', text: said.map((w) => w.text).join(' '), offerText: offer?.text ?? '', today, sale: facts })
@@ -1480,7 +1483,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     // the call to action; never over the face, a title or the captions, nor while the product is already on screen.
     let plan = packed
     let cutPlaced: Placed['cutout'] = null
-    if (levelOn && choice?.cutout) {
+    if (levelOn && choice?.cutout && extrasOn(choice)) {
       const kept = (mine as PartRow[]).map((p) => p.info?.eyes?.cutout).find((x) => !!x) ?? null
       if (!packed) cutPlaced = { spots: [], missed: [], none: 'the look had nothing to draw on this video' }
       else if (!kept) cutPlaced = { spots: [], missed: [], none: 'no cut-out was kept when its clips were read (they were read before pop-outs, MVP could not look at its B-roll, or the cut ran out of time)' }
@@ -1499,10 +1502,12 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const joinChoice = joinsOf(cleanSettings(c.settings))
     const smooth = talkingJoins && joinsBlend(joinChoice, c.id)
     // ITS SOUND EFFECTS: where its clips meet, on its titles, zooms and call to action (lib/sfx), placed from the times above.
-    const sfxLevel: SfxLevel = sfxOpen && choice?.sfx ? choice.sfx : 'none'
+    const sfxLevel: SfxLevel = sfxOpen && choice?.sfx && extrasOn(choice) ? choice.sfx : 'none'
     const sfx = sfxLevel === 'none' ? [] : sfxPlan({ level: sfxLevel, seconds: all.seconds, cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []), plan, moves: plan && intent?.kit?.moves ? intent.kit.moves : null, seed: c.id, actions: [...seen.sounds.map((h) => ({ at: h.at, name: h.action })), ...(cutPlaced?.spots ?? []).map((x) => ({ at: x.from, name: 'pop' as const }))] })
     const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}), ...(sfxLevel !== 'none' ? { sfx: { level: sfxLevel, cues: sfx.map((x) => ({ name: x.name, at: x.at })) } } : {}), ...(levelOn ? { level: { labels: (mine as PartRow[]).map((p, j) => p.studio_part || `Clip ${j + 1}`) } } : {}), ...(cutPlaced ? { cutout: cutPlaced } : {}), ...(talkingJoins && mine.length > 1 ? { joins: { choice: joinChoice, blend: smooth, count: mine.length - 1 } } : {}) }
-    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(intent ? { intent } : {}) } })
+    // With the editor off (or None), an earlier make's editor plan goes, so the video's card never shows titles it does not have.
+    const editorOff = !!cs.kit && !pieceOn(cs.kit, 'editor')
+    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(editorOff ? { intent: undefined } : intent ? { intent } : {}) } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
       return clipIndex.get(p.id)!
@@ -1511,7 +1516,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const moves = plan && intent?.kit?.moves ? intent.kit.moves : null
     // The stills sheet: one frame 0.7 s into each title the editor placed, and just after the colour comes back.
     const qaStills = [...new Set([...(plan && intent?.kit ? stillsAt(intent.kit, all.seconds) : []), ...(pack ? pack.titles.filter((t) => t.style !== 'confetti').map((t) => Math.round(Math.min(t.to - 0.05, t.from + 0.7) * 100) / 100) : [])])].filter((t) => t >= 0 && t < all.seconds - 0.05).sort((a, b) => a - b).slice(0, 8)
-    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, grade: mix.grade } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}), ...(sfx.length && sfxLevel !== 'none' ? { sfx: { under: SFX_UNDER_VOICE[sfxLevel], cues: sfx } } : {}), ...(levelOn ? { level: true } : {}) })
+    items.push({ job: token, parts: idx, ...(music && 'url' in music ? { music: { url: music.url, volume: 0.2 } } : {}), ...(smooth ? { smooth: true } : {}), ...(plan && mix ? { kit: plan, ...(mix.grade !== 'none' ? { grade: mix.grade } : {}) } : {}), ...(lookWords.length ? { words: lookWords } : {}), ...(moves ? { moves: moves as unknown as Record<string, unknown> } : {}), ...(qaStills.length ? { qaStills } : {}), ...(sfx.length && sfxLevel !== 'none' ? { sfx: { under: SFX_UNDER_VOICE[sfxLevel], cues: sfx } } : {}), ...(levelOn ? { level: true } : {}) })
     sentIds.push(c.id)
   }
   if (!items.length) return

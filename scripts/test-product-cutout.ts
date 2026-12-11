@@ -224,7 +224,7 @@ const base = { seconds: 16, cutout: { w: 600, h: 800 }, words: [w('toner', 3), w
   check('refused by shape before it is looked at, looked at before it is used', R.indexOf('cutRefused(b)') < R.indexOf('readCutoutCheck(await lookWithEyes') && /if \(!check\.ok\) \{ last = /.test(R))
   check('the cut-out fetched with a deadline', /fetch\(cutUrl, \{ signal: AbortSignal\.timeout\(30_000\) \}\)/.test(R))
   check('never holds up reading the clip', /Promise\.race\(\[cutoutOnce\(db, row, eyes, who\), late\]\)/.test(R) && /const CUTOUT_BUDGET_MS = 110_000/.test(R))
-  check('placed only when chosen, Labs', /if \(levelOn && choice\?\.cutout\) \{/.test(R))
+  check('placed only when chosen, Labs', /if \(levelOn && choice\?\.cutout && extrasOn\(choice\)\) \{/.test(R))
   check('placed from the face, the screen and the titles', /busy: cutSpans\.busy, onCamera: cutSpans\.onCamera, faces: cutSpans\.faces, titles, captionsY: capY/.test(R))
   check('a pop with each one', /name: 'pop' as const/.test(R))
   check('what happened, on the finished card', /\$\{cutoutWords\(info\.placed\?\.cutout, kitBack\)\}/.test(R))

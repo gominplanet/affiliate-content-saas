@@ -175,6 +175,17 @@ export async function eachLimited<T>(jobs: Array<() => Promise<T>>, at: number, 
 /** The grade split and the punches as the video server says it drew them,
  *  against what was asked: drawn, or not drawn and said (a server from before
  *  step 2 draws neither). Empty when none was asked. Pure. */
+/** The editor's kit with the moves the member turned off taken out (Seb, 2026-12-11: give people the option to turn
+ *  things off): no punch-ins, or no black and white. Everything downstream (what is drawn, the sound effects on them,
+ *  what the video says it drew) reads this, so it never claims a move it was told to leave out. Pure. */
+export function movesKept(kept: IntentKept | null, on: { punches: boolean; mono: boolean }): IntentKept | null {
+  const m = kept?.kit?.moves
+  if (!kept || !kept.kit || !m || (on.punches && on.mono)) return kept
+  const mono = on.mono ? m.mono : null
+  const punches = on.punches ? m.punches : []
+  return { ...kept, kit: { ...kept.kit, moves: mono || punches.length ? { ...m, mono, punches } : null } }
+}
+
 export function movesSaid(asked: KitMoves | null | undefined, back: unknown): string {
   if (!asked || (!asked.mono && !asked.punches.length)) return ''
   const b = back && typeof back === 'object' ? (back as { mono?: unknown; punches?: unknown }) : null

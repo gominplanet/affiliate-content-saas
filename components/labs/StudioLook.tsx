@@ -5,7 +5,7 @@
 // THE LOOK PICKER (Seb, 2026-12-01: "how are the users able to select or
 // pre-select things they want or the looks that they want for their videos?
 // Have that as an option or user option"). Auto, the kit's three looks, the
-// member's own, or Classic, each playing live: the preview is drawn by the
+// member's own, Classic, or None (just the captions), each playing live: the preview is drawn by the
 // very file MVP's video server draws the videos with (public/look-kit/kit.js,
 // a copy of ingest-service/kit/kit.js kept the same by a check), so what a
 // member sees here is what their videos get. "Use for all my new sets" makes
@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Palette, Check } from 'lucide-react'
 import {
   LOOK_MODES, MODE_WORDS, TITLE_STYLES, TITLE_WORDS, CAPTION_STYLES, CAPTION_WORDS, CUE_VARIANTS, CUE_WORDS, KIT_GRADES, GRADE_WORDS, KIT_COLORS,
-  CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, type KitChoice, type KitMix, type LookMode,
+  CUE_MAX, cueRefused, mixFor, kitPlan, cueTextFor, cleanKit, pieceOn, extrasOn, PIECE_WORDS, type KitChoice, type KitMix, type LookMode, type KitPiece,
 } from '@/lib/look-kit'
 import { INTENSITIES, INTENSITY_WORDS, DEFAULT_INTENSITY } from '@/lib/intent-director'
 import { SFX_LEVELS, SFX_WORDS } from '@/lib/sfx'
@@ -139,6 +139,16 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<KitChoice>) => onChange(cleanKit({ ...kit, ...patch }))
   const setOwn = (patch: Partial<KitMix>) => onChange(cleanKit({ ...kit, own: { ...kit.own, ...patch } }))
+  /** Turn one piece on or off (KIT_PIECES), whatever the look. */
+  const setPiece = (piece: KitPiece, on: boolean) => set({ off: on ? (kit.off ?? []).filter((x) => x !== piece) : [...(kit.off ?? []), piece] })
+  const onOff = (piece: KitPiece) => (
+    <Row key={piece} name={PIECE_WORDS[piece].name}>
+      <Chip on={pieceOn(kit, piece)} onClick={() => setPiece(piece, true)} title={PIECE_WORDS[piece].says}>On</Chip>
+      <Chip on={!pieceOn(kit, piece)} onClick={() => setPiece(piece, false)} title={`No ${PIECE_WORDS[piece].name.toLowerCase()}`}>Off</Chip>
+    </Row>
+  )
+  const mix0 = mixFor(kit, 0)
+  const editorOn = intent && pieceOn(kit, 'editor')
   const [cueDraft, setCueDraft] = useState(kit.cueText)
   useEffect(() => { setCueDraft(kit.cueText) }, [kit.cueText])
   const cueBad = cueDraft.trim() !== '' && cueRefused(cueDraft)
@@ -195,20 +205,50 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
           </Row>
           <Row name="Grade">
             {KIT_GRADES.map((g) => <Chip key={g} on={kit.own.grade === g} onClick={() => setOwn({ grade: g })}>{GRADE_WORDS[g]}</Chip>)}
+            <Chip on={kit.own.grade === 'none'} onClick={() => setOwn({ grade: 'none' })} title="The colour stays as filmed">None</Chip>
           </Row>
         </div>
       )}
 
-      {kit.mode !== 'classic' && intent && (
+      {/* NONE (Seb, 2026-12-11): the captions alone, in the style and colour picked here, when they are on above. */}
+      {kit.mode === 'none' && (
+        <div className="space-y-2.5 text-[12.5px]">
+          <Row name="Captions">
+            {CAPTION_STYLES.map((s) => <Chip key={s} on={kit.own.captions === s} onClick={() => setOwn({ captions: s })} title={CAPTION_WORDS[s].says}>{CAPTION_WORDS[s].name}</Chip>)}
+          </Row>
+          <Row name="Colour">
+            {KIT_COLORS.map((c) => (
+              <button key={c} type="button" onClick={() => setOwn({ color: c })} aria-label={`Caption colour ${c}`} aria-pressed={kit.own.color === c}
+                className="w-7 h-7 rounded-full" style={{ background: c, boxShadow: kit.own.color === c ? `0 0 0 2px var(--bg, #fff), 0 0 0 4px ${PURPLE}` : 'inset 0 0 0 1px rgba(0,0,0,.15)' }} />
+            ))}
+          </Row>
+          <p style={soft}>No title, end cue, colour grade, editor&rsquo;s titles, sound effects or pop-outs. Turn Captions off above for a video with nothing drawn on it at all. Music, B-roll, zooms and how clips meet follow the options above.</p>
+        </div>
+      )}
+
+      {/* WHAT GOES ON IT (Seb, 2026-12-11: "give people optionality"): each piece of a ready-made look on or off. */}
+      {kit.mode !== 'classic' && kit.mode !== 'none' && kit.mode !== 'own' && (
+        <div className="space-y-1.5 text-[12.5px]">
+          {onOff('title')}
+          {onOff('cue')}
+          {onOff('grade')}
+        </div>
+      )}
+
+      {extrasOn(kit) && intent && (
         <div className="space-y-1.5 text-[12.5px]">
           <Row name="Titles">
-            {INTENSITIES.map((v) => <Chip key={v} on={(kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
+            <Chip on={!editorOn} onClick={() => setPiece('editor', false)} title={`No ${PIECE_WORDS.editor.name.toLowerCase()}`}>Off</Chip>
+            {INTENSITIES.map((v) => <Chip key={v} on={editorOn && (kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v, off: (kit.off ?? []).filter((x) => x !== 'editor') })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
           </Row>
-          <p style={soft}>MVP reads what is said in each video and shows its shape: a before and after, a count, a question and its answer, the number that matters. {INTENSITY_WORDS[kit.intensity ?? DEFAULT_INTENSITY].says}. You can change it on each video after it is made, at no cost.</p>
+          {editorOn && onOff('punches')}
+          {editorOn && onOff('mono')}
+          {editorOn ? <p style={soft}>MVP reads what is said in each video and shows its shape: a before and after, a count, a question and its answer, the number that matters. {INTENSITY_WORDS[kit.intensity ?? DEFAULT_INTENSITY].says}. You can change it on each video after it is made, at no cost.</p>
+            : <p style={soft}>No editor&rsquo;s titles, punch-ins or black and white: MVP does not read your videos for them.</p>}
         </div>
       )}
 
-      {kit.mode !== 'classic' && sfx && (
+      {extrasOn(kit) && sfx && (
         <div className="space-y-1.5 text-[12.5px]">
           <Row name="Sound">
             {SFX_LEVELS.map((v) => <Chip key={v} on={(kit.sfx ?? 'none') === v} onClick={() => set({ sfx: v === 'none' ? undefined : v })} title={SFX_WORDS[v].says}>{SFX_WORDS[v].name}</Chip>)}
@@ -217,7 +257,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
         </div>
       )}
 
-      {kit.mode !== 'classic' && cutouts && (
+      {extrasOn(kit) && cutouts && (
         <div className="space-y-1.5 text-[12.5px]">
           <Row name="Product">
             <Chip on={!kit.cutout} onClick={() => set({ cutout: undefined })} title="No product pop-out">Off</Chip>
@@ -227,7 +267,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
         </div>
       )}
 
-      {kit.mode !== 'classic' && packs && (
+      {extrasOn(kit) && packs && (
         <div className="space-y-1.5 text-[12.5px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <label htmlFor="look-event-pack" className="w-20 shrink-0 font-semibold">Event look</label>
@@ -250,12 +290,12 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
 
       {kit.mode !== 'classic' && (
         <div className="grid sm:grid-cols-2 gap-2 text-[12.5px]">
-          <label className="flex flex-col gap-1">
+          {mix0 && mix0.cue !== 'none' && <label className="flex flex-col gap-1">
             <span className="font-semibold">End cue words <span className="font-normal" style={soft}>(empty: {cueTextFor({ ...kit, cueText: '' }, brand)})</span></span>
             <input id="look-cue-text" value={cueDraft} maxLength={CUE_MAX} onChange={(e) => setCueDraft(e.target.value)} onBlur={() => set({ cueText: cueDraft })}
               placeholder="SHOP THE SERUM" className="rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: cueBad ? '#e11d48' : 'var(--border)' }} />
             {cueBad && <span style={{ color: '#e11d48' }}>An end cue never says free, sale, off, deal, discount, a % or a $. These words are not used.</span>}
-          </label>
+          </label>}
           <label className="flex flex-col gap-1">
             <span className="font-semibold">Fine print <span className="font-normal" style={soft}>(optional, to the end)</span></span>
             <input id="look-fine-print" value={kit.finePrint} maxLength={140} onChange={(e) => set({ finePrint: e.target.value })}

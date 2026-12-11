@@ -14,7 +14,14 @@
 //          style, caption style or grade (the kit's section 5);
 //   Clean, Story, Bold   the kit's v1, v2 and v3, one look on every video;
 //   My own                the member's title, captions, end cue, colour and grade;
-//   Classic               MVP's look from before the kit.
+//   Classic               MVP's look from before the kit;
+//   None                  just the edit: the captions when they are on, nothing
+//                         else drawn (Seb, 2026-12-11: "if it's none, then people
+//                         just get their video edited with captions").
+// And each piece can be turned off on its own (KIT_PIECES): the hook title, the
+// end cue, the colour grade, the editor's titles, its punch-ins and its black
+// and white ("there's so many different things that we need to give people
+// optionality").
 //
 // Each video's look becomes a plan for the kit (kitPlan): its hero title on
 // the hook, its captions, its end cue on the CTA and its fine print.
@@ -33,7 +40,7 @@ export type CueVariant = typeof CUE_VARIANTS[number]
 /** The nine grades (the video server's ffmpeg GRADES). */
 export const KIT_GRADES = ['natural', 'bright', 'warm', 'cool', 'film', 'teal', 'pastel', 'neon', 'punch'] as const
 export type KitGrade = typeof KIT_GRADES[number]
-export const LOOK_MODES = ['auto', 'clean', 'story', 'bold', 'own', 'classic'] as const
+export const LOOK_MODES = ['auto', 'clean', 'story', 'bold', 'own', 'classic', 'none'] as const
 export type LookMode = typeof LOOK_MODES[number]
 
 /** When Seb approved the pieces members can pick (the preview reel). */
@@ -67,8 +74,20 @@ export const GRADE_WORDS: Record<KitGrade, string> = {
 /** The accent colours offered: the kit's own. One per video. */
 export const KIT_COLORS = ['#ffd400', '#e4572e', '#ff2e63', '#ff4f8b', '#7b2ff7', '#2fbf62', '#00a6c8', '#f6c945', '#141414'] as const
 
-/** One video's look. */
-export interface KitMix { title: TitleStyle | 'none'; captions: CaptionStyle | 'none'; cue: CueVariant | 'none'; grade: KitGrade; color: string }
+/** One video's look. A grade of none: the colour is left as filmed. */
+export interface KitMix { title: TitleStyle | 'none'; captions: CaptionStyle | 'none'; cue: CueVariant | 'none'; grade: KitGrade | 'none'; color: string }
+
+/** THE PIECES A MEMBER CAN TURN OFF, whatever the look (Seb, 2026-12-11). */
+export const KIT_PIECES = ['title', 'cue', 'grade', 'editor', 'punches', 'mono'] as const
+export type KitPiece = typeof KIT_PIECES[number]
+export const PIECE_WORDS: Record<KitPiece, { name: string; says: string }> = {
+  title: { name: 'Hook title', says: 'The big title on the hook' },
+  cue: { name: 'End cue', says: 'The label that points to the product at the end' },
+  grade: { name: 'Colour grade', says: 'The look’s colour; off, the colour stays as filmed' },
+  editor: { name: 'Editor’s titles', says: 'The titles MVP places from what you say: a before and after, a count, the number that matters' },
+  punches: { name: 'Punch-ins', says: 'A quick push toward your face on a key word' },
+  mono: { name: 'Black and white', says: 'A before in black and white that turns to colour on its word' },
+}
 
 /** THE MIXES AUTO ROTATES THROUGH (the kit's section 5): neighbours never
  *  share a title style, title font, caption style or grade, and five in a row
@@ -93,6 +112,7 @@ export const MODE_WORDS: Record<LookMode, { name: string; says: string }> = {
   bold: { name: PRESETS.bold.name, says: PRESETS.bold.says },
   own: { name: 'My own', says: 'Pick the title, captions, end cue, colour and grade yourself' },
   classic: { name: 'Classic', says: 'MVP’s look from before the kit' },
+  none: { name: 'None', says: 'Just your edit: the captions when they are on above, and nothing else drawn on it' },
 }
 
 /** The look chosen for a set, kept in its options and in the member's saved look. */
@@ -111,6 +131,19 @@ export interface KitChoice {
   sfx?: 'subtle' | 'normal'
   /** Product pop-outs (lib/product-cutout): the product cut out of the set's B-roll, popped on screen. Off when unset. Labs. */
   cutout?: boolean
+  /** The pieces turned off (KIT_PIECES); none when unset. */
+  off?: KitPiece[]
+}
+
+/** Whether a piece is on under a choice: off when the member turned it off, and everything is off under None. Pure. */
+export function pieceOn(choice: KitChoice | null | undefined, piece: KitPiece): boolean {
+  if (!choice || choice.mode === 'classic' || choice.mode === 'none') return false
+  if (choice.mode === 'own' && (piece === 'title' || piece === 'cue' || piece === 'grade')) return choice.own[piece] !== 'none'
+  return !(choice.off ?? []).includes(piece)
+}
+/** Whether the extras (sound effects, product pop-outs, event looks) may be added: never under None or Classic. Pure. */
+export function extrasOn(choice: KitChoice | null | undefined): boolean {
+  return !!choice && choice.mode !== 'classic' && choice.mode !== 'none'
 }
 
 export const DEFAULT_KIT: KitChoice = { mode: 'auto', own: { ...PRESETS.bold }, cueText: '', finePrint: '' }
@@ -141,7 +174,7 @@ export function cleanKit(raw: unknown): KitChoice {
       title: o.title === 'none' ? 'none' : pick(o.title, TITLE_STYLES, d.title as TitleStyle),
       captions: o.captions === 'none' ? 'none' : pick(o.captions, CAPTION_STYLES, d.captions as CaptionStyle),
       cue: o.cue === 'none' ? 'none' : pick(o.cue, CUE_VARIANTS, d.cue as CueVariant),
-      grade: pick(o.grade, KIT_GRADES, d.grade),
+      grade: o.grade === 'none' ? 'none' : pick(o.grade, KIT_GRADES, d.grade as KitGrade),
       color: isHex(o.color) ? o.color.toLowerCase() : d.color,
     },
     cueText: cue && !cueRefused(cue) ? cue : '',
@@ -150,16 +183,21 @@ export function cleanKit(raw: unknown): KitChoice {
     ...(typeof r.pack === 'string' && (PACK_CHOICES as readonly string[]).includes(r.pack) && r.pack !== 'auto' ? { pack: r.pack as PackChoice } : {}),
     ...(r.sfx === 'subtle' || r.sfx === 'normal' ? { sfx: r.sfx } : {}),
     ...(r.cutout === true ? { cutout: true } : {}),
+    ...(Array.isArray(r.off) && r.off.some((x) => (KIT_PIECES as readonly unknown[]).includes(x)) ? { off: KIT_PIECES.filter((x) => (r.off as unknown[]).includes(x)) } : {}),
   }
 }
 
-/** Video k's look under a choice; null for Classic (MVP's earlier look). Pure. */
+/** Video k's look under a choice; null for Classic (MVP's earlier look). None is the captions alone, in the
+ *  member's caption style and colour. A piece turned off is left out of the mix. Pure. */
 export function mixFor(choice: KitChoice, k: number): KitMix | null {
   if (choice.mode === 'classic') return null
-  if (choice.mode === 'own') return { ...choice.own }
-  if (choice.mode === 'auto') return { ...AUTO_MIXES[((Math.floor(k) % AUTO_MIXES.length) + AUTO_MIXES.length) % AUTO_MIXES.length] }
-  const p = PRESETS[choice.mode]
-  return { title: p.title, captions: p.captions, cue: p.cue, grade: p.grade, color: p.color }
+  if (choice.mode === 'none') return { title: 'none', captions: choice.own.captions === 'none' ? 'wordbox' : choice.own.captions, cue: 'none', grade: 'none', color: choice.own.color }
+  const base: KitMix = choice.mode === 'own' ? { ...choice.own }
+    : choice.mode === 'auto' ? { ...AUTO_MIXES[((Math.floor(k) % AUTO_MIXES.length) + AUTO_MIXES.length) % AUTO_MIXES.length] }
+      : (({ title, captions, cue, grade, color }) => ({ title, captions, cue, grade, color }))(PRESETS[choice.mode])
+  // My own picks its title, end cue and grade itself (each has a None), so the switches are for the other looks.
+  const off = new Set(choice.mode === 'own' ? [] : choice.off ?? [])
+  return { ...base, ...(off.has('title') ? { title: 'none' as const } : {}), ...(off.has('cue') ? { cue: 'none' as const } : {}), ...(off.has('grade') ? { grade: 'none' as const } : {}) }
 }
 
 /** A title broken into at most two lines near its middle, for the styles
@@ -229,5 +267,6 @@ export function kitSaid(k: { drawn?: boolean; missed?: string; titles?: number; 
     k.cue && mix.cue !== 'none' ? `${CUE_WORDS[mix.cue].name} end cue` : null,
     k.finePrint ? 'fine print' : null,
   ].filter(Boolean)
-  return parts.length ? `Look: ${parts.join(', ')}, ${GRADE_WORDS[mix.grade].toLowerCase()} colour.` : ''
+  const colour = mix.grade === 'none' ? 'colour as filmed' : `${GRADE_WORDS[mix.grade].toLowerCase()} colour`
+  return parts.length ? `Look: ${parts.join(', ')}, ${colour}.` : ''
 }

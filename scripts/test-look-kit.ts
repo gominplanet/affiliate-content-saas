@@ -86,7 +86,7 @@ check('Playwright pinned to one version', JSON.parse(read('ingest-service/packag
 check('fonts fetched into the image are never shipped from a laptop', /kit\/fonts/.test(read('ingest-service/.dockerignore')) && /ingest-service\/kit\/fonts\//.test(read('.gitignore')))
 
 // ── WHAT A MEMBER CHOOSES ──
-check('six choices: Auto, Clean, Story, Bold, My own, Classic', LOOK_MODES.join(',') === 'auto,clean,story,bold,own,classic')
+check('seven choices: Auto, Clean, Story, Bold, My own, Classic, None', LOOK_MODES.join(',') === 'auto,clean,story,bold,own,classic,none')
 const font = (t: string) => (t === 'typewriter' || t === 'tape' ? 'Space Mono' : t)
 const nb = AUTO_MIXES.map((m, i) => [m, AUTO_MIXES[(i + 1) % AUTO_MIXES.length]] as const)
 check('Auto: neighbours never share a title style, title font, caption style or grade (the kit’s rotation)', nb.every(([a, b]) => a.title !== b.title && font(a.title as string) !== font(b.title as string) && a.captions !== b.captions && a.grade !== b.grade))
@@ -119,10 +119,10 @@ check('the card says what the server drew, and when it drew nothing, why and wha
 // ── EACH VIDEO SENDS ITS LOOK ──
 const R = read('lib/review-edit-server.ts')
 check('the look only for a member who has it (Pro or TRYBE MVP Plus), else Classic', /return \(await kitOpenFor\(db, row\.user_id\)\) \? settings\.kit : null/.test(R) && /return lookKitOpen\(String\(data\?\.tier \|\| 'pro'\), trybePlanOf\(data\)\)/.test(R))
-check('a set’s clips are made bare (no captions, no title), for the look drawn when put together', /const clipBare = !!kitChoice && row\.studio_role === 'clip'/.test(R) && /words: clipBare \? \[\] : spec\.words/.test(R) && /const title = !clipBare && settings\.title\.on/.test(R) && /\.\.\.\(clipBare \? \{ bare: true \} : \{\}\)/.test(R))
-check('a whole video sends its plan and grade; the classic title and end cue go as fallbacks', /\.\.\.\(kit && kitMix \? \{ kit, grade: kitMix\.grade \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.cta \? \{ kitAlt: true \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.titles \? \{ kitAlt: true \} : \{\}\)/.test(R))
-check('the stills before the render show the look', /grade: kitMix \? kitMix\.grade : look\.grade, color: settings\.color, logo: logoSpec, title: titleSpec, \.\.\.\(kit \? \{ kit \} : \{\}\)/.test(R))
-check('put together: each video’s look, its number running on through the set', /if \(choice && !Number\.isInteger\(kitK\)\) kitK = first\.studio_project_id \? nextK\+\+ : kitKOf\(c\.id\)/.test(R) && /\.\.\.\(plan && mix \? \{ kit: plan, grade: mix\.grade \} : \{\}\), \.\.\.\(lookWords\.length \? \{ words: lookWords \} : \{\}\)/.test(R))
+check('a set’s clips are made bare (no captions, no title), for the look drawn when put together', /const clipBare = !!kitChoice && row\.studio_role === 'clip'/.test(R) && /words: clipBare \? \[\] : spec\.words/.test(R) && /const title = !clipBare && kitChoice\?\.mode !== 'none' && settings\.title\.on/.test(R) && /\.\.\.\(clipBare \? \{ bare: true \} : \{\}\)/.test(R))
+check('a whole video sends its plan and grade; the classic title and end cue go as fallbacks', /\.\.\.\(kit && kitMix \? \{ kit, \.\.\.\(kitMix\.grade !== 'none' \? \{ grade: kitMix\.grade \} : \{\}\) \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.cta \? \{ kitAlt: true \} : \{\}\)/.test(R) && /\.\.\.\(kit\?\.titles \? \{ kitAlt: true \} : \{\}\)/.test(R))
+check('the stills before the render show the look', /grade: kitMix \? \(kitMix\.grade === 'none' \? undefined : kitMix\.grade\) : look\.grade, color: settings\.color, logo: logoSpec, title: titleSpec, \.\.\.\(kit \? \{ kit \} : \{\}\)/.test(R))
+check('put together: each video’s look, its number running on through the set', /if \(choice && !Number\.isInteger\(kitK\)\) kitK = first\.studio_project_id \? nextK\+\+ : kitKOf\(c\.id\)/.test(R) && /\.\.\.\(plan && mix \? \{ kit: plan, \.\.\.\(mix\.grade !== 'none' \? \{ grade: mix\.grade \} : \{\}\) \} : \{\}\), \.\.\.\(lookWords\.length \? \{ words: lookWords \} : \{\}\)/.test(R))
 check('bare clips are still captioned when the look can no longer be drawn', /const lookWords = bare && cs\.captions \?/.test(R))
 check('the card is written from what the server said, never from the choice alone', /const kitBack = \(body\.kit \?\? \(body\.look/.test(R) && /did not say \(it is being updated\)/.test(R) && /\$\{lookNote\}/.test(R))
 
