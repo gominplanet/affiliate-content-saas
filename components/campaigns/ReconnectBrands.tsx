@@ -14,12 +14,12 @@
 // out Amazon never burns through the list.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw } from 'lucide-react'
+import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw, X, Bookmark } from 'lucide-react'
 import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestAllBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand, type MessagesChat } from '@/lib/extension-frame'
 import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION, SCOUT_CC_CHATS_ALL_MIN_VERSION } from '@/lib/scout-version'
 import {
   AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
-  messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, type Audience, type Ask, type BrandRead,
+  messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, cleanSaved, SAVED_MAX, type SavedMessage, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
 
 const PINK = 'var(--accent)'
@@ -45,7 +45,7 @@ async function handToScout(): Promise<'scout' | 'page' | 'old'> {
 }
 interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
 interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
-interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; brandRead?: BrandRead | null; error?: string }
+interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; brandRead?: BrandRead | null; saved?: SavedMessage[] | null; error?: string }
 
 /** How long the page waits for the three versions (the server gives up on a call by 40 seconds). */
 const WRITE_WAIT_MS = 60_000
@@ -214,6 +214,40 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
   const [startHour, setStartHour] = useState(DEFAULT_START_HOUR)
   const [starting, setStarting] = useState(false)
+  // SAVED MESSAGES (Seb, 2026-12-11: "save the outgoing message so users can go back and use it.. save up to 5
+  // different messages"): up to five, each with its versions; one click puts it back in the boxes.
+  const [saved, setSaved] = useState<SavedMessage[] | null>(st.saved ?? null)
+  const [saveName, setSaveName] = useState('')
+  const [saveSaid, setSaveSaid] = useState('')
+  const [savingMsg, setSavingMsg] = useState(false)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const current = cleanSaved(versions)
+  const sameAs = (m: SavedMessage) => current.length > 0 && JSON.stringify(m.versions) === JSON.stringify(current)
+  const editing = saved?.find((m) => m.id === loadedId) ?? null
+  const pickSaved = (m: SavedMessage) => {
+    if (current.length && !(saved ?? []).some(sameAs) && !window.confirm(`Put “${m.name}” in place of the message in the boxes?`)) return
+    setVersions(m.versions.length ? [...m.versions] : [''])
+    setLoadedId(m.id); setSaveName(m.name); setSaveSaid('')
+  }
+  const saveMsg = async (asNew: boolean) => {
+    setSavingMsg(true); setSaveSaid('')
+    const j = await api({ action: 'save_message', versions, name: saveName, ...(editing && !asNew ? { id: editing.id } : {}) })
+    setSavingMsg(false)
+    if (Array.isArray(j.saved)) setSaved(j.saved as SavedMessage[])
+    if (!j.ok) { setSaveSaid(j.error || 'MVP could not save the message.'); return }
+    const list = (j.saved ?? []) as SavedMessage[]
+    const mine = editing && !asNew ? list.find((m) => m.id === editing.id) : list.at(-1)
+    if (mine) { setLoadedId(mine.id); setSaveName(mine.name) }
+    setSaveSaid(editing && !asNew ? 'Saved over it.' : 'Saved. Use it again from here on any run.')
+  }
+  const removeSaved = async (m: SavedMessage) => {
+    if (!window.confirm(`Delete the saved message “${m.name}”? The boxes keep what is in them.`)) return
+    const j = await api({ action: 'delete_message', id: m.id })
+    if (Array.isArray(j.saved)) setSaved(j.saved as SavedMessage[])
+    if (!j.ok) { setSaveSaid(j.error || 'MVP could not delete the message.'); return }
+    if (loadedId === m.id) setLoadedId(null)
+    setSaveSaid('Deleted.')
+  }
   const [err, setErr] = useState('')
   const count = c[audience]
   const segs = versions.map(splitMessage).filter((v) => v.length)
@@ -307,6 +341,37 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         ))}
         {versions.length < 5 && <button type="button" onClick={() => setVersions((x) => [...x, ''])} className="text-[12.5px] font-semibold" style={{ color: PINK }}>Add a version</button>}
         {problems.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: '#e11d48' }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+        <div className="rounded-lg p-2.5 space-y-2 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
+          <p className="font-semibold inline-flex items-center gap-1.5"><Bookmark size={13} /> Saved messages{saved ? ` (${saved.length} of ${SAVED_MAX})` : ''}</p>
+          {saved === null ? <p style={soft}>Saving messages needs one more database step first (migration 491).</p> : <>
+            {saved.length === 0
+              ? <p style={soft}>None yet. Save this message to use it again on a later run.</p>
+              : (
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Saved messages">
+                  {saved.map((m) => (
+                    <span key={m.id} className="inline-flex items-center rounded-full border" style={{ borderColor: sameAs(m) ? PINK : 'var(--border)' }}>
+                      <button type="button" onClick={() => pickSaved(m)} title={m.versions.join('\n\n')} aria-pressed={sameAs(m)} className="pl-2.5 pr-1 py-1 font-semibold" style={sameAs(m) ? { color: PINK } : undefined}>
+                        {m.name}{m.versions.length > 1 ? ` (${m.versions.length} versions)` : ''}
+                      </button>
+                      <button type="button" onClick={() => void removeSaved(m)} aria-label={`Delete the saved message ${m.name}`} className="pr-2 pl-0.5 py-1" style={soft}><X size={12} /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <input value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={60} placeholder="Name it (optional)" aria-label="Name for the saved message" className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+              {editing ? <>
+                <button type="button" onClick={() => void saveMsg(false)} disabled={savingMsg || !current.length} className="rounded-lg px-2.5 py-1 font-semibold border disabled:opacity-60" style={{ borderColor: PINK, color: PINK }}>Save over &ldquo;{editing.name}&rdquo;</button>
+                {saved.length < SAVED_MAX && <button type="button" onClick={() => void saveMsg(true)} disabled={savingMsg || !current.length} className="rounded-lg px-2.5 py-1 font-semibold border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>Save as a new message</button>}
+              </> : (
+                <button type="button" onClick={() => void saveMsg(true)} disabled={savingMsg || !current.length || saved.length >= SAVED_MAX} className="rounded-lg px-2.5 py-1 font-semibold border disabled:opacity-60" style={{ borderColor: PINK, color: PINK }}>Save this message</button>
+              )}
+              {savingMsg && <Loader2 size={13} className="animate-spin" />}
+            </div>
+            {!editing && saved.length >= SAVED_MAX && <p style={soft}>{SAVED_MAX} saved: delete one to save another.</p>}
+            {saveSaid && <p className="font-medium">{saveSaid}</p>}
+          </>}
+        </div>
       </section>
 
       <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>

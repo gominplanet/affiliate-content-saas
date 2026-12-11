@@ -28,9 +28,9 @@ import { outreachNiche } from '@/lib/outreach-niche'
 import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
 import {
   buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
-  campaignBrands, brandRowsAsCampaigns, amazonTotalOf,
+  campaignBrands, brandRowsAsCampaigns, amazonTotalOf, cleanSaved, savedName, SAVED_MAX,
   AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
-  type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead,
+  type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead, type SavedMessage,
 } from '@/lib/reconnect'
 
 export const runtime = 'nodejs'
@@ -138,6 +138,14 @@ async function progressOf(db: Db, run: Run) {
   return { counts, recent: recent ?? [] }
 }
 
+/** The member's saved messages, oldest first; null before migration 491. */
+async function savedOf(db: Db, userId: string): Promise<SavedMessage[] | null> {
+  const { data, error } = await anyDb(db).from('reconnect_saved_messages').select('id,name,versions,updated_at').eq('user_id', userId).order('created_at', { ascending: true }).limit(SAVED_MAX)
+  if (error) return null
+  return (data ?? []) as SavedMessage[]
+}
+const SAVED_SQL = 'Saving messages needs one more database step first (migration 491).'
+
 export async function GET() {
   const w = await who()
   if ('error' in w) return w.error
@@ -153,6 +161,7 @@ export async function GET() {
   return NextResponse.json({
     counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held },
     brandRead: await readOf(db, ownerId, all.read.length),
+    saved: await savedOf(db, ownerId),
     run, progress: prog ? { ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day) } : null,
     limits: { maxPerDay: RECONNECT_MAX_PER_DAY, windows: WINDOW_HOURS, messageMax: MESSAGE_MAX },
   })
@@ -165,6 +174,33 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const action = String(body.action || '')
   const now = new Date()
+
+  // SAVED MESSAGES (Seb, 2026-12-11: "save the outgoing message so users can go back and use it.. save up to 5
+  // different messages"): the versions as written, by name; saving over one keeps its place.
+  if (action === 'save_message') {
+    const versions = cleanSaved(body.versions)
+    if (!versions.length) return NextResponse.json({ error: 'Write the message first, then save it.' }, { status: 400 })
+    const name = savedName(body.name, versions)
+    const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null
+    const before = await savedOf(db, ownerId)
+    if (before === null) return NextResponse.json({ needsSql: true, error: SAVED_SQL }, { status: 409 })
+    if (id && before.some((s) => s.id === id)) {
+      const { error } = await anyDb(db).from('reconnect_saved_messages').update({ name, versions, updated_at: now.toISOString() }).eq('id', id).eq('user_id', ownerId)
+      if (error) return NextResponse.json({ error: 'MVP could not save the message. Try again.' }, { status: 500 })
+    } else {
+      if (before.length >= SAVED_MAX) return NextResponse.json({ error: `You have ${SAVED_MAX} saved messages. Delete one to save another.`, saved: before }, { status: 409 })
+      const { error } = await anyDb(db).from('reconnect_saved_messages').insert({ user_id: ownerId, name, versions })
+      if (error) return NextResponse.json({ error: 'MVP could not save the message. Try again.' }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true, saved: await savedOf(db, ownerId) })
+  }
+  if (action === 'delete_message') {
+    const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null
+    if (!id) return NextResponse.json({ error: 'No message named.' }, { status: 400 })
+    const { error } = await anyDb(db).from('reconnect_saved_messages').delete().eq('id', id).eq('user_id', ownerId)
+    if (error) return NextResponse.json({ error: 'MVP could not delete the message. Try again.' }, { status: 500 })
+    return NextResponse.json({ ok: true, saved: await savedOf(db, ownerId) })
+  }
 
   // THE COUNTS AS START WOULD SEE THEM (Seb, 2026-12-11, asking how "95 brands I have talked with" is worked out):
   // the skip the member picked, and the Amazon chats SCOUT read on the page, not the last run's skip without them.

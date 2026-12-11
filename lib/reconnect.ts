@@ -220,6 +220,27 @@ export function mergeChatBrands(listed: Array<{ gcorId: string; brand: string }>
   return { brands: out, added: out.length - listed.length, idsAgree }
 }
 
+// ── SAVED MESSAGES (Seb, 2026-12-11: "save the outgoing message so users can go back and use it.. save up to
+// 5 different messages"; migration 491) ──
+/** How many messages a member can keep. */
+export const SAVED_MAX = 5
+/** A saved message as the member keeps it: its versions, in order. */
+export interface SavedMessage { id: string; name: string; versions: string[]; updated_at: string }
+/** The versions worth keeping: text, trimmed, the empty ones out, at most five, each within 5,000 characters. Pure. */
+export function cleanSaved(versions: unknown): string[] {
+  return (Array.isArray(versions) ? versions : []).map((v) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, 5000)).filter(Boolean).slice(0, 5)
+}
+/** The name a saved message shows: the member's own (60 characters at most), or the opening words of its first
+ *  version. Pure. */
+export function savedName(name: unknown, versions: string[]): string {
+  const own = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  if (own) return own
+  const first = (versions[0] || '').replace(/\s+/g, ' ').trim()
+  if (first.length <= 48) return first || 'Saved message'
+  const cut = first.slice(0, 48)
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 24 ? cut.lastIndexOf(' ') : 48)}…`
+}
+
 // ── THE NIGHT RUN ──
 /** Minutes from midnight in the member's time zone. */
 export function localMinutes(now: Date, timeZone: string): number {

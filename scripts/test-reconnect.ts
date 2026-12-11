@@ -12,6 +12,7 @@ import {
   buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
   campaignBrands, brandRowsAsCampaigns, readSaid, amazonTotalOf, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
+  cleanSaved, savedName, SAVED_MAX,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
 import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '../lib/scout-version'
@@ -143,6 +144,17 @@ check('no dashes in what members read', ![read('lib/reconnect.ts'), P].some((t) 
   check('the counts follow the skip picked and the Amazon chats, as Start does', /if \(action === 'counts'\) \{/.test(RT) && /const aud = buildAudiences\(all\.rows, \{ now, skipDays, talked, blocked \}\)/.test(RT) && /void api\(\{ action: 'counts', skipDays, inbox: inboxOut, /.test(read('components/campaigns/ReconnectBrands.tsx')) && /\}, \[skipDays, inbox, inboxOut, msgBrands, st\.counts\]\)/.test(read('components/campaigns/ReconnectBrands.tsx')))
   check('the page says what talked with means and how many Amazon chats were read', /Talked with means MVP has a message to that brand/.test(read('components/campaigns/ReconnectBrands.tsx')) && /among the \$\{inbox\.length\.toLocaleString\(\)\} /.test(read('components/campaigns/ReconnectBrands.tsx')))
   check('a short Amazon Messages list is said, not called every brand', /const talkedEver = new Set\(\[\.\.\.talked\.keys\(\), /.test(RT) && /so this is only part of your Messages/.test(read('components/campaigns/ReconnectBrands.tsx')))
+  // SAVED MESSAGES (Seb, 2026-12-11: "save up to 5 different messages")
+  check('a saved message keeps its versions, trimmed, the empty ones out, five at most', JSON.stringify(cleanSaved(['  Hi [[BRAND]]\r\n\nSecond  ', '', '   ', 'Two', 'Three', 'Four', 'Five', 'Six'])) === JSON.stringify(['Hi [[BRAND]]\n\nSecond', 'Two', 'Three', 'Four', 'Five']) && cleanSaved('nope').length === 0)
+  check('a saved message is named by the member, or by its opening words', savedName('  My  holiday hello ', ['x']) === 'My holiday hello' && savedName('', ['Hi [[BRAND]], short one']) === 'Hi [[BRAND]], short one' && /\u2026$/.test(savedName('', ['Hi [[BRAND]], we are back creating content and would love to see where we can help'])) && savedName('', ['Hi [[BRAND]], we are back creating content and would love to see where we can help']).length <= 49 && savedName('', []) === 'Saved message' && SAVED_MAX === 5)
+  check('saving keeps five at most, saves over its own message only, and deletes only its own', /if \(before\.length >= SAVED_MAX\) return NextResponse\.json\(\{ error: `You have \$\{SAVED_MAX\} saved messages\. Delete one to save another\.`/.test(RT) && /if \(id && before\.some\(\(s\) => s\.id === id\)\)/.test(RT) && /\.update\(\{ name, versions, updated_at: now\.toISOString\(\) \}\)\.eq\('id', id\)\.eq\('user_id', ownerId\)/.test(RT) && /\.from\('reconnect_saved_messages'\)\.delete\(\)\.eq\('id', id\)\.eq\('user_id', ownerId\)/.test(RT) && /saved: await savedOf\(db, ownerId\),/.test(RT))
+  {
+    const SQL = read('supabase/migrations/491_reconnect_saved_messages.sql')
+    check('migration 491 makes the saved messages table, safe to run twice, behind row security', /create table if not exists public\.reconnect_saved_messages/.test(SQL) && /create index if not exists/.test(SQL) && /enable row level security/.test(SQL) && /on delete cascade/.test(SQL))
+    const P2 = read('components/campaigns/ReconnectBrands.tsx')
+    check('the page saves, puts a saved message back in the boxes, saves over it, and deletes after asking', /action: 'save_message', versions, name: saveName/.test(P2) && /setVersions\(m\.versions\.length \? \[\.\.\.m\.versions\] : \[''\]\)/.test(P2) && /Save over &ldquo;\{editing\.name\}&rdquo;/.test(P2) && /window\.confirm\(`Delete the saved message/.test(P2) && /\{SAVED_MAX\} saved: delete one to save another\./.test(P2))
+    check('a message typed in the boxes is not lost to a saved one without asking', /if \(current\.length && !\(saved \?\? \[\]\)\.some\(sameAs\) && !window\.confirm\(/.test(P2))
+  }
   check('the lists and a run use the read brands too', (RT.match(/await allRowsOf\(db, ownerId\)/g) ?? []).length === 3 && /brandRead: await readOf\(db, ownerId, all\.read\.length\)/.test(RT))
   check('the brand list is migration 490, safe to run twice', /create table if not exists public\.reconnect_brands/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /create table if not exists public\.reconnect_brand_reads/.test(read('supabase/migrations/490_reconnect_brand_list.sql')) && /migration 490/.test(RT))
   const PP = read('components/campaigns/ReconnectBrands.tsx')
