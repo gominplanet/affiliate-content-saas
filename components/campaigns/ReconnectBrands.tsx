@@ -14,11 +14,11 @@
 // out Amazon never burns through the list.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw, X, Bookmark } from 'lucide-react'
+import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw, X, Bookmark, Clock } from 'lucide-react'
 import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestAllBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand, type MessagesChat } from '@/lib/extension-frame'
 import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION, SCOUT_CC_CHATS_ALL_MIN_VERSION } from '@/lib/scout-version'
 import {
-  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
+  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY, hourWords, windowWords,
   messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, cleanSaved, SAVED_MAX, type SavedMessage, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
 
@@ -26,7 +26,13 @@ const PINK = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
 const MARK = '---- Add to Message Group ----'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`
+const hourLabel = hourWords
+/** A time as the member reads it: "today at 12:00 PM", "tomorrow at 12:00 PM", or the weekday. */
+function whenWords(iso: string): string {
+  const d = new Date(iso), now = new Date()
+  const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === new Date(now.getTime() + 864e5).toDateString() ? 'tomorrow' : d.toLocaleDateString([], { weekday: 'long' })
+  return `${day} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
 const fmtWait = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
 
 interface Counts { chats: number; accepted: number; messaged: number; never: number; recent: number; blocked: number; noChat: number; campaigns: number }
@@ -44,7 +50,7 @@ async function handToScout(): Promise<'scout' | 'page' | 'old'> {
   return 'scout'
 }
 interface Recent { id: string; brand_name: string; product: string | null; state: string; reason: string | null; sent_at: string | null; updated_at: string }
-interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number }
+interface Progress { counts: Record<string, number>; recent: Recent[]; sentToday: number; leftToday: number; nights: number; nextAt?: string; roomAt?: string | null; windowOpen?: boolean }
 interface State { needsSql?: boolean; counts?: Counts; run?: RunRow | null; progress?: Progress | null; brandRead?: BrandRead | null; saved?: SavedMessage[] | null; error?: string }
 
 /** How long the page waits for the three versions (the server gives up on a call by 40 seconds). */
@@ -85,8 +91,8 @@ function Guidance({ scout = false }: { scout?: boolean }) {
       <div className="space-y-1">
         <p className="font-semibold">While MVP sends, let it do its thing</p>
         {scout
-          ? <p>SCOUT sends this on its own, so you can close MVP. Keep the computer on, plugged in and Chrome open (SCOUT keeps the computer awake while it sends), and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default.</p>
-          : <p>Leave this page open and in front, keep your computer awake and plugged in, and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. That is why night is the default. With SCOUT {SCOUT_RECONNECT_BACKGROUND_MIN_VERSION} or newer, SCOUT sends with this page closed.</p>}
+          ? <p>SCOUT sends this on its own, so you can close MVP. Keep the computer on, plugged in and Chrome open (SCOUT keeps the computer awake while it sends), and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. So pick hours you are away from the computer: overnight, or while you are at work with Chrome left on.</p>
+          : <p>Leave this page open and in front, keep your computer awake and plugged in, and don&rsquo;t open Amazon pages in this browser until the window ends. SCOUT is using your Amazon account to send, and browsing Amazon at the same time can interrupt it. So pick hours you are away from the computer: overnight, or while you are at work. With SCOUT {SCOUT_RECONNECT_BACKGROUND_MIN_VERSION} or newer, SCOUT sends with this page closed.</p>}
       </div>
     </div>
   )
@@ -216,6 +222,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [hours, setHours] = useState<number>(DEFAULT_WINDOW_HOURS)
   const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
   const [startHour, setStartHour] = useState(DEFAULT_START_HOUR)
+  const firstHour = when === 'night' ? DEFAULT_START_HOUR : when === 'now' ? new Date().getHours() : startHour
   const [starting, setStarting] = useState(false)
   // SAVED MESSAGES (Seb, 2026-12-11: "save the outgoing message so users can go back and use it.. save up to 5
   // different messages"): up to five, each with its versions; one click puts it back in the boxes.
@@ -280,7 +287,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     // 100 now if that read has not landed yet (best effort).
     let chats: Array<{ brand: string; lastMsgTs: number }> = inboxOut
     if (inbox === null) { try { const r = await requestBrandChats(); if (r.ok && r.chats) chats = r.chats.map((x) => ({ brand: x.brand, lastMsgTs: x.lastMsgTs })) } catch { /* best effort */ } }
-    const h = when === 'night' ? DEFAULT_START_HOUR : when === 'now' ? new Date().getHours() : startHour
+    const h = firstHour
     const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox: chats, ...(audience === 'chats' ? { brands: msgBrands } : {}) })
     setStarting(false)
     if (!j.ok) { setErr(j.error || 'Could not start.'); return }
@@ -387,7 +394,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <span className="w-28 font-semibold">When</span>
           {(['night', 'now', 'pick'] as const).map((w) => (
-            <label key={w} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="when" checked={when === w} onChange={() => setWhen(w)} />{w === 'night' ? 'Tonight at 11 PM (recommended)' : w === 'now' ? 'Start now' : 'Pick a time'}</label>
+            <label key={w} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="when" checked={when === w} onChange={() => setWhen(w)} />{w === 'night' ? 'Tonight at 11 PM (recommended)' : w === 'now' ? 'Start now' : 'Pick my hours'}</label>
           ))}
           {when === 'pick' && (
             <select value={startHour} onChange={(e) => setStartHour(Number(e.target.value))} className="rounded-lg border px-2 py-1" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)' }}>
@@ -399,6 +406,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           <span className="w-28 font-semibold">For</span>
           {WINDOW_HOURS.map((h) => <label key={h} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} />{h} hours</label>)}
         </div>
+        <p className="text-[13px] font-semibold">Sends from {windowWords(firstHour, hours)} every day, your time. You can change the hours while it runs.</p>
         <p className="text-[12.5px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${Math.ceil(count / perDay)} ${Math.ceil(count / perDay) === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
       </section>
 
@@ -479,7 +487,7 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
           setLine(`Waiting for the window: it opens in ${fmtWait(Number(n.opensInMinutes) || 0)}. Keep this page open.`)
           await sleep(Math.min(10, Math.max(1, Number(n.opensInMinutes) || 1)) * 60_000)
         } else if (n.wait === 'day') {
-          setLine(`Today’s ${run.per_day} are sent. The next go out in tomorrow’s window.`)
+          setLine(`The day’s ${run.per_day} are used (every send in the last 24 hours counts, earlier reconnects too). The next go out once those are a day old, inside your hours.`)
           await sleep(15 * 60_000)
         } else if (n.done) { setLine('Every brand in the list has had its message.'); await reload(); break }
         else if (n.wait === 'paused') { await reload(); break }
@@ -498,6 +506,25 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
   }
   const seen = run.runner_seen_at ? Math.max(0, Math.round((Date.now() - Date.parse(run.runner_seen_at)) / 60_000)) : null
   const c = p.counts
+  // CHANGE THE HOURS (2026-12-11): new hours or a new day's amount without stopping the reconnect.
+  const [edit, setEdit] = useState(false)
+  const [ePer, setEPer] = useState(run.per_day)
+  const [eStart, setEStart] = useState(run.start_hour)
+  const [eHours, setEHours] = useState(run.window_hours)
+  const [saving, setSaving] = useState(false)
+  const [editSaid, setEditSaid] = useState('')
+  const openEdit = () => { setEPer(run.per_day); setEStart(run.start_hour); setEHours(run.window_hours); setEditSaid(''); setEdit(true) }
+  const saveHours = async () => {
+    setSaving(true); setEditSaid('')
+    const j = await api({ action: 'schedule', perDay: ePer, hours: eHours, startHour: eStart, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, 30_000).catch(() => ({ ok: false, error: 'MVP did not answer. Try again.' }))
+    if (!j.ok) { setEditSaid(j.error || 'Could not save the new hours.'); setSaving(false); return }
+    // SCOUT asks MVP again now instead of at its next wake, so the new hours count at once.
+    if (run.status === 'running' && scoutRuns) await handToScout()
+    setSaving(false); setEdit(false)
+    await reload()
+  }
+  const full = !!p.roomAt
+  const nextWords = p.nextAt ? whenWords(p.nextAt) : ''
   return (
     <div className="space-y-4">
       <section className="rounded-xl p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
@@ -510,7 +537,42 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
             <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-bold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[11.5px]" style={soft}>{k}</div></div>
           ))}
         </div>
-        <p className="text-[13px]">{p.sentToday} of {run.per_day} sent in the last 24 hours. Window: {hourLabel(run.start_hour)} for {run.window_hours} hours ({run.time_zone}). {p.nights ? `About ${p.nights} more ${p.nights === 1 ? 'day' : 'days'} to finish.` : ''}</p>
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span><Clock size={13} className="inline -mt-0.5 mr-1" style={soft} />Sends from <b>{windowWords(run.start_hour, run.window_hours)}</b> every day ({run.time_zone}), up to <b>{run.per_day}</b> brands in any 24 hours.</span>
+          {!edit && <button type="button" onClick={openEdit} className="rounded-lg px-2.5 py-1 text-[12.5px] font-semibold" style={{ border: '1px solid var(--border)' }}>Change hours</button>}
+        </div>
+        {edit && (
+          <div className="rounded-lg p-3 space-y-2 text-[13px]" style={{ border: '1px solid var(--border)' }}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-28 font-semibold">Starts at</span>
+              <select value={eStart} onChange={(e) => setEStart(Number(e.target.value))} className="rounded-lg border px-2 py-1" style={{ borderColor: 'var(--border)', background: 'var(--bg, #fff)' }}>
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-28 font-semibold">For</span>
+              {WINDOW_HOURS.map((h) => <label key={h} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="edit-hours" checked={eHours === h} onChange={() => setEHours(h)} />{h} hours</label>)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-28 font-semibold">Brands a day</span>
+              <input type="range" min={25} max={RECONNECT_MAX_PER_DAY} step={25} value={ePer} onChange={(e) => setEPer(Number(e.target.value))} />
+              <span className="tabular-nums font-semibold">{ePer}</span>
+            </div>
+            <p className="font-semibold">Sends from {windowWords(eStart, eHours)} every day, your time.</p>
+            {editSaid && <p style={{ color: '#e11d48' }}>{editSaid}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={saveHours} disabled={saving} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-50" style={{ background: PINK }}>{saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Save the new hours</button>
+              <button type="button" onClick={() => setEdit(false)} disabled={saving} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}>Cancel</button>
+            </div>
+          </div>
+        )}
+        <p className="text-[13px]">
+          {full
+            ? <>{p.sentToday} brands went out in the last 24 hours (every reconnect counts, earlier ones too), and you picked {run.per_day} a day, so the next one waits until enough of those are a day old. </>
+            : <>{p.sentToday} sent in the last 24 hours, room for {p.leftToday} more. </>}
+          {run.status === 'running' && nextWords && !(p.windowOpen && !full) && <b>The next brand goes {nextWords}. </b>}
+          {p.nights ? `About ${p.nights} more ${p.nights === 1 ? 'day' : 'days'} to finish.` : ''}
+        </p>
         {run.status === 'running' && scoutRuns && (
           <p className="text-[13px] font-semibold inline-flex flex-wrap items-center gap-1.5"><Check size={13} style={{ color: '#16a34a' }} /> SCOUT is sending this in the background. You can close this page.
             <span className="font-normal" style={soft}>{seen == null ? 'SCOUT has not checked in yet.' : `SCOUT last checked in ${seen === 0 ? 'just now' : `${seen} min ago`}.`}{scoutNext ? ` It wakes next at ${new Date(scoutNext).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''}</span>

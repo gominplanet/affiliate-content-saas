@@ -20,7 +20,8 @@
 
 export const RECONNECT_MAX_PER_DAY = 500
 export const RECONNECT_DEFAULT_PER_DAY = 500
-export const WINDOW_HOURS = [4, 6, 8] as const
+// 10 and 12 hours (2026-12-11): a member at work all day can send through the working day with Chrome left on.
+export const WINDOW_HOURS = [4, 6, 8, 10, 12] as const
 export const DEFAULT_WINDOW_HOURS = 6
 /** When the night run starts, in the member's own time: hour of the day, 0 to 23. */
 export const DEFAULT_START_HOUR = 23
@@ -269,6 +270,31 @@ export function gapSeconds(o: { left: number; minutesLeft: number; r: number }):
   const even = o.left > 0 ? (o.minutesLeft * 60) / o.left : MIN_GAP_S
   return Math.max(MIN_GAP_S, Math.round(even * (0.8 + 0.4 * Math.min(1, Math.max(0, o.r)))))
 }
+/** An hour of the day in words: 0 is 12:00 AM, 13 is 1:00 PM. Pure. */
+export const hourWords = (h: number) => { const x = ((Math.round(h) % 24) + 24) % 24; return `${((x + 11) % 12) + 1}:00 ${x < 12 ? 'AM' : 'PM'}` }
+/** The window as the member reads it: "11:00 PM to 5:00 AM". Pure. */
+export const windowWords = (startHour: number, hours: number) => `${hourWords(startHour)} to ${hourWords(startHour + hours)}`
+/** When the day's amount next has room: null when it has room now. The amount counts every send in the last
+ *  24 hours, earlier reconnects too, so after a big run the next sends wait for those to be a day old. Pure. */
+export function roomAt(sentAt: string[], perDay: number, now: Date): Date | null {
+  const cap = Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, perDay))
+  const since = now.getTime() - 864e5
+  const recent = sentAt.map((t) => Date.parse(t)).filter((t) => t > since).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  if (recent.length < cap) return null
+  return new Date(recent[recent.length - cap] + 864e5 + 60_000)
+}
+/** When the next brand can go: the day's amount has room and the window is open. Now, when both hold. Pure. */
+export function nextSendAt(o: { now: Date; sentAt: string[]; perDay: number; timeZone: string; startHour: number; hours: number }): Date {
+  const room = roomAt(o.sentAt, o.perDay, o.now)
+  const t = room && room > o.now ? room : o.now
+  const w = inWindow(t, { timeZone: o.timeZone, startHour: o.startHour, hours: o.hours })
+  if (w.open) return t
+  // To the top of the hour the window opens (the local minutes leave the seconds out).
+  const at = new Date(t.getTime() + w.opensIn * 60_000)
+  at.setUTCSeconds(0, 0)
+  return at
+}
+
 /** About how many nights a list takes at a day's amount. Pure. */
 export const nightsFor = (queued: number, perDay: number) => (queued <= 0 ? 0 : Math.ceil(queued / Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, perDay))))
 

@@ -27,7 +27,7 @@ import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { outreachNiche } from '@/lib/outreach-niche'
 import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
 import {
-  buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, messageFor, messageProblems,
+  buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, nextSendAt, roomAt, messageFor, messageProblems,
   campaignBrands, brandRowsAsCampaigns, amazonTotalOf, cleanSaved, savedName, SAVED_MAX,
   AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
   type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead, type SavedMessage,
@@ -162,7 +162,13 @@ export async function GET() {
     counts: { accepted: aud.accepted.length, messaged: aud.messaged.length, never: aud.never.length, recent: aud.recent, blocked: aud.blocked, noChat: aud.noChat, campaigns: all.held },
     brandRead: await readOf(db, ownerId, all.read.length),
     saved: await savedOf(db, ownerId),
-    run, progress: prog ? { ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day) } : null,
+    run, progress: prog ? {
+      ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day),
+      // When the next brand can go, and whether earlier sends (any reconnect) fill the day's amount until then.
+      nextAt: nextSendAt({ now, sentAt: sent, perDay: run!.per_day, timeZone: run!.time_zone, startHour: run!.start_hour, hours: run!.window_hours }).toISOString(),
+      roomAt: roomAt(sent, run!.per_day, now)?.toISOString() ?? null,
+      windowOpen: inWindow(now, { timeZone: run!.time_zone, startHour: run!.start_hour, hours: run!.window_hours }).open,
+    } : null,
     limits: { maxPerDay: RECONNECT_MAX_PER_DAY, windows: WINDOW_HOURS, messageMax: MESSAGE_MAX },
   })
 }
@@ -344,6 +350,20 @@ export async function POST(request: Request) {
     if (action === 'stop') await anyDb(db).from('reconnect_runs').update({ runner_key_hash: null }).eq('id', run.id)
     if (action === 'stop') await anyDb(db).from('reconnect_targets').update({ state: 'queued', leased_at: null }).eq('run_id', run.id).eq('state', 'sending')
     return NextResponse.json({ ok: true, status })
+  }
+
+  // New hours or a new day's amount for the reconnect going now; the next brand is decided with them (2026-12-11).
+  if (action === 'schedule') {
+    if (run.status !== 'running' && run.status !== 'paused') return NextResponse.json({ error: 'This reconnect has finished. Start a new one to pick new hours.' }, { status: 409 })
+    const perDay = Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, Math.round(Number(body.perDay) || run.per_day)))
+    const hours = (WINDOW_HOURS as readonly number[]).includes(Number(body.hours)) ? Number(body.hours) : run.window_hours
+    const sh = Number(body.startHour)
+    const startHour = Number.isFinite(sh) ? Math.max(0, Math.min(23, Math.round(sh))) : run.start_hour
+    let timeZone = run.time_zone
+    if (typeof body.timeZone === 'string' && body.timeZone.length < 60) { try { new Intl.DateTimeFormat('en-US', { timeZone: body.timeZone }); timeZone = body.timeZone } catch { /* keep the run's own */ } }
+    const { error: se } = await anyDb(db).from('reconnect_runs').update({ per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, updated_at: now.toISOString() }).eq('id', run.id).eq('user_id', ownerId)
+    if (se) return NextResponse.json({ error: se.message }, { status: 500 })
+    return NextResponse.json({ ok: true, perDay, hours, startHour, timeZone })
   }
 
   if (action === 'retry') {

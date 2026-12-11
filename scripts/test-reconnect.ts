@@ -12,7 +12,7 @@ import {
   buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
   campaignBrands, brandRowsAsCampaigns, readSaid, amazonTotalOf, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
-  cleanSaved, savedName, SAVED_MAX,
+  cleanSaved, savedName, SAVED_MAX, WINDOW_HOURS, hourWords, windowWords, roomAt, nextSendAt,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
 import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '../lib/scout-version'
@@ -66,6 +66,19 @@ const times = Array.from({ length: 499 }, (_, i) => new Date(now.getTime() - i *
 check('at most the day’s amount in any 24 hours', allowance(times, 500, now).left === 1 && allowance(times, 250, now).left === 0 && allowance([...times, new Date(now.getTime() - 25 * 3600_000).toISOString()], 500, now).sentToday === 499 && allowance([], 900, now).left === 500)
 check('500 across 6 hours: about one every 43 seconds, a little uneven', gapSeconds({ left: 500, minutesLeft: 360, r: 0.5 }) === 43 && gapSeconds({ left: 500, minutesLeft: 360, r: 0 }) >= 34 && gapSeconds({ left: 500, minutesLeft: 360, r: 1 }) <= 52)
 check('never two closer than 30 seconds, and it stretches to fill what is left of the window', gapSeconds({ left: 500, minutesLeft: 60, r: 0 }) === MIN_GAP_S && gapSeconds({ left: 100, minutesLeft: 360, r: 0.5 }) === 216)
+// ── YOUR OWN HOURS (Seb, 2026-12-11: "goes to work all day and leaves their computer on") ──
+check('windows up to 12 hours, for a working day', WINDOW_HOURS.join(',') === '4,6,8,10,12')
+check('the hours read as a range', windowWords(23, 6) === '11:00 PM to 5:00 AM' && windowWords(12, 4) === '12:00 PM to 4:00 PM' && windowWords(8, 10) === '8:00 AM to 6:00 PM' && hourWords(0) === '12:00 AM' && hourWords(24) === '12:00 AM')
+{
+  // Seb's day: 330 went out overnight from an earlier run, then a new run at 100 a day, 12 PM for 4 hours (UTC-4).
+  const lp = 'America/Lower_Princes', at = new Date('2026-12-11T17:00:00Z')
+  const night = Array.from({ length: 330 }, (_, i) => new Date(Date.parse('2026-12-11T04:00:00Z') + i * 54_000).toISOString())
+  const room = roomAt(night, 100, at)
+  check('earlier sends fill the day: room comes when enough are a day old', !!room && room.getTime() === Date.parse(night[230]) + 864e5 + 60_000 && roomAt(night, 500, at) === null)
+  check('and the next brand waits for both the room and the window', nextSendAt({ now: at, sentAt: night, perDay: 100, timeZone: lp, startHour: 12, hours: 4 }).toISOString() === '2026-12-12T16:00:00.000Z')
+  check('with room and the window open, the next brand goes now', nextSendAt({ now: at, sentAt: night, perDay: 500, timeZone: lp, startHour: 12, hours: 4 }).getTime() === at.getTime())
+  check('with room but the window shut, at the top of the hour it opens', nextSendAt({ now: new Date('2026-12-11T21:20:30Z'), sentAt: [], perDay: 100, timeZone: lp, startHour: 12, hours: 4 }).toISOString() === '2026-12-12T16:00:00.000Z')
+}
 check('how many days a list takes', nightsFor(1200, 500) === 3 && nightsFor(0, 500) === 0 && nightsFor(10, 5000) === 1)
 
 // ── THE MESSAGE ──
@@ -104,7 +117,10 @@ check('a sent message is logged where Brand Hub and the 90 day skip read it', /f
 check('a version with a problem is refused, said in words', /messageProblems\(v\)/.test(R))
 check('one run at a time', /A reconnect is already going\. Stop it first to start another\./.test(R))
 const P = read('components/campaigns/ReconnectBrands.tsx')
-check('the page says to leave Amazon alone and keep the computer awake, night by default', /don&rsquo;t open Amazon pages in this browser until the window ends/.test(P) && /Tonight at 11 PM \(recommended\)/.test(P) && /'Start now'/.test(P) && /'Pick a time'/.test(P) && /wakeLock/.test(P))
+check('the page says to leave Amazon alone and keep the computer awake, night by default', /don&rsquo;t open Amazon pages in this browser until the window ends/.test(P) && /Tonight at 11 PM \(recommended\)/.test(P) && /'Start now'/.test(P) && /'Pick my hours'/.test(P) && /wakeLock/.test(P))
+check('the hours, the day’s amount and the time zone change on a running reconnect, checked, for the member’s own run', /action === 'schedule'/.test(R) && /run\.status !== 'running' && run\.status !== 'paused'/.test(R) && /\(WINDOW_HOURS as readonly number\[\]\)\.includes\(Number\(body\.hours\)\) \? Number\(body\.hours\) : run\.window_hours/.test(R) && /new Intl\.DateTimeFormat\('en-US', \{ timeZone: body\.timeZone \}\)/.test(R) && /update\(\{ per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, updated_at: now\.toISOString\(\) \}\)\.eq\('id', run\.id\)\.eq\('user_id', ownerId\)/.test(R))
+check('the page shows when the next brand goes, and says when earlier sends fill the day', /nextAt: nextSendAt\(/.test(R) && /roomAt: roomAt\(sent, run!\.per_day, now\)/.test(R) && /every reconnect counts, earlier ones too/.test(P) && /The next brand goes \{nextWords\}/.test(P))
+check('Change hours saves, and SCOUT asks again at once', /Change hours/.test(P) && /action: 'schedule', perDay: ePer, hours: eHours, startHour: eStart/.test(P) && /if \(run\.status === 'running' && scoutRuns\) await handToScout\(\)/.test(P))
 check('it sends through SCOUT’s own path (by campaign, else by brand id) and reports every brand', /requestSendByAsin\(n\.target\.asin/.test(P) && /requestSendByBrand\(String\(n\.target\.gcorId/.test(P) && /action: 'result', targetId: n\.target\.id, ok: r\.ok/.test(P))
 check('five failures in a row pause the run and say why', /fails >= 5/.test(P) && /five brands in a row did not go/.test(P))
 check('brands talked with lately on Amazon are read from the inbox first', /requestBrandChats\(\)/.test(P) && /talkedOf\(db, ownerId, inbox\)/.test(R))
