@@ -278,34 +278,49 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       const u = await uploadTake(supabase, user.id, f, (sent) => setSplitting(`${tag}Uploading (${Math.min(99, Math.round((sent / Math.max(1, f.size)) * 100))}%)`))
       setSplitting(`${tag}MVP is listening and finding each hook, body and CTA. Usually under a minute.`)
       const ask = (b: Record<string, unknown>, ms: number) => fetchFresh('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(ms), body: JSON.stringify({ projectId, brandId: brand.id, ...b }) })
-      const r = await ask({ action: asVoice ? 'split_voice' : 'split_video', url: u.url }, 290_000)
+      // IN THE BACKGROUND (Seb, 2026-12-10: "when I say send to MVP, no answer comes back from MVP"): MVP
+      // answers at once with a job and listens after; this page asks how it is going every few seconds,
+      // each question short and new, so a connection cut on the way costs one question, not the recording.
+      const r = await ask({ action: asVoice ? 'split_voice' : 'split_video', url: u.url, background: true }, 60_000)
       type SplitPartOut = { label: string; kind: Part; url?: string; seconds?: number; bytes?: number; words?: Clip['heard'] }
-      const d = await r.json().catch(() => ({})) as { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[]; noVoice?: boolean }
+      type SplitAnswer = { error?: string; words?: string; missing?: string[]; job?: string; parts?: SplitPartOut[]; noVoice?: boolean; state?: string; listening?: boolean }
+      const d = await r.json().catch(() => ({})) as SplitAnswer
       if (d.noVoice) return await addAsBroll(f)
-      if (!r.ok || !d.parts) return { tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }
-      let parts: SplitPartOut[] = d.parts
-      if (!asVoice && d.job) {
-        // CUT IN THE BACKGROUND (ingest-service /cut-video): asked how it goes every few seconds.
-        const n = d.parts.length
-        setSplitting(`${tag}${d.words || `Found ${n} parts.`} The video server is cutting ${n === 1 ? 'it' : `all ${n}`} now: a long video takes a few minutes. Keep this tab open.`)
-        let done: { state?: string; error?: string; parts?: SplitPartOut[] } = {}
-        for (let i = 0; i < 360 && !gone.current; i++) {
-          await new Promise((ok) => setTimeout(ok, 5000))
-          const st = await ask({ action: 'split_status', job: d.job }, 30_000).then((x) => x.json()).catch(() => null) as typeof done | null
+      if (!r.ok || (!d.parts && !d.job)) return { tone: 'bad', text: d.error || `MVP answered ${r.status}. Try again.` }
+      let parts: SplitPartOut[] = d.parts ?? []
+      let found: SplitAnswer = d
+      if (d.job) {
+        // Listened to on MVP's server, then (a talking take) cut by the video server: asked how it goes.
+        let done: SplitAnswer = {}
+        let cutting = false
+        for (let i = 0; i < 400 && !gone.current; i++) {
+          await new Promise((ok) => setTimeout(ok, i < 40 ? 3000 : 5000))
+          const st = await ask({ action: 'split_status', job: d.job }, 30_000).then((x) => (x.ok ? x.json() : null)).catch(() => null) as SplitAnswer | null
           if (!st) continue
           if (st.state === 'done' || st.state === 'failed') { done = st; break }
+          if (!cutting && !st.listening && st.parts?.length) {
+            cutting = true
+            const n = st.parts.length
+            setSplitting(`${tag}${st.words || `Found ${n} parts.`} The video server is cutting ${n === 1 ? 'it' : `all ${n}`} now: a long video takes a few minutes. Keep this tab open.`)
+          }
         }
         if (gone.current) return { tone: 'bad', text: 'Stopped: you left the page before it was cut.' }
-        if (done.state !== 'done' || !done.parts) return { tone: 'bad', text: done.error ? `The video was not cut: ${done.error}` : 'The video server did not finish cutting in 30 minutes. Add the video again.' }
+        if (done.noVoice) return await addAsBroll(f)
+        if (done.state !== 'done' || !done.parts) {
+          if (done.state === 'failed' && done.error) return { tone: 'bad', text: done.listening ? done.error : `The video was not cut: ${done.error}` }
+          return { tone: 'bad', text: 'MVP did not finish in 30 minutes. Add it again.' }
+        }
         parts = done.parts
+        found = done
       }
       fillParts(parts, f.name, u.path, asVoice)
       const cut = parts.filter((p) => p.url).length
-      return { tone: d.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${d.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${asVoice ? 'Listen' : 'Watch'} to check where it was cut.` }
+      if (!cut) return { tone: 'bad', text: `${found.words || ''} None of the parts could be cut. Add it again.`.trim() }
+      return { tone: found.missing?.length || cut < parts.length ? 'warn' : 'ok', text: `${found.words || ''}${cut < parts.length ? ` ${parts.length - cut} could not be cut.` : ''} Each part is in its column below: press ${asVoice ? 'Listen' : 'Watch'} to check where it was cut.` }
     } catch (e) {
       // The browser's own words for no answer at all ("Failed to fetch"), said plainly (the upload says its own).
       const msg = e instanceof Error ? e.message : ''
-      if (e instanceof Error && e.name === 'TimeoutError') return { tone: 'bad', text: 'MVP did not finish listening to it in five minutes, so it was stopped. Add it again.' }
+      if (e instanceof Error && e.name === 'TimeoutError') return { tone: 'bad', text: 'MVP did not answer in time, so it was stopped. Add it again.' }
       if (isDropped(msg)) return { tone: 'bad', text: DROPPED_WORDS }
       return { tone: 'bad', text: msg || 'The recording was not split. Try again.' }
     }

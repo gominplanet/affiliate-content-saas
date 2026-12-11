@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { isDropped, DROPPED_WORDS, savedAfter, fetchFresh, STALE_MS } from '../lib/dropped'
-import { noVoiceHeard } from '../lib/voice-split'
+import { noVoiceHeard, LISTEN_STALE_MS, CUT_STALE_MS } from '../lib/voice-split'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -26,7 +26,7 @@ check('a real recording: a voice', !noVoiceHeard('Here is what most people do no
 check('thank you inside a real line: a voice', !noVoiceHeard('Thank you so much for watching this one, grab it below'.split(' ').map((t, i) => w(t, i * 0.4, i * 0.4 + 0.35)), 6))
 
 const R = read('app/api/labs/trybe-studio/route.ts')
-check('the split says no voice, and frees the upload', /if \(noVoiceHeard\(words, Number\(audio\.data\.durationSeconds\) \|\| 0\)\) \{\n\s+await db\.storage\.from\(BUCKET\)\.remove\(\[own\]\)/.test(R) && /noVoice: true \}, \{ status: 422 \}/.test(R) && /Add it as B-roll instead\./.test(R))
+check('the split says no voice, and frees the upload', /if \(noVoiceHeard\(words, Number\(audio\.data\.durationSeconds\) \|\| 0\)\) \{\n\s+await db\.storage\.from\(BUCKET\)\.remove\(\[own\]\)/.test(R) && /return \{ status: 422, body: \{ error: 'MVP heard no voice in it, so it looks like B-roll\. Add it as B-roll instead\.', noVoice: true \} \}/.test(R) && /Add it as B-roll instead\./.test(R))
 const M = read('components/labs/StudioMixer.tsx')
 check('the Video Builder puts it in the B-roll column itself', /if \(d\.noVoice\) return await addAsBroll\(f\)/.test(M) && /so it went in the B-roll column\./.test(M) && /broll: \[\.\.\.c\.broll, \{ key, file: f, name: f\.name, seconds: facts\.seconds \}\]/.test(M))
 check('a sideways clip with no voice is still left out, and said', /so it is B-roll, but it was filmed sideways/.test(M))
@@ -78,11 +78,24 @@ const MX = read('components/labs/StudioMixer.tsx')
 check('uploads, Write the scripts and Check the hooks send on a fresh line', /const ask = \(b: Record<string, unknown>, ms: number\) => fetchFresh\('\/api\/labs\/trybe-studio'/.test(MX) && /await fetchFresh\('\/api\/labs\/trybe-studio', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ action: 'scripts'/.test(read('components/labs/TrybeStudioScripts.tsx')) && /await fetchFresh\('\/api\/labs\/trybe-studio', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ action: 'mix_plan'/.test(read('components/labs/StudioPlan.tsx')))
 check('a teleprompter recording that could not be split is kept: sent again or saved, never recorded twice', /void splitOne\(\[t\.file\]\)\.then\(\(ok\) => \{ if \(!ok\) setKeptTake\(t\.file\) \}\)/.test(MX) && /Your recording is kept on this page, so you do not have to record it again\./.test(MX) && />Send it again</.test(MX) && /onClick=\{\(\) => saveLocal\(keptTake\)\}/.test(MX))
 
+// ── LISTENED TO IN THE BACKGROUND (Seb, 2026-12-10: "when I say send to MVP, no answer comes back") ──
+const RS = read('app/api/labs/trybe-studio/route.ts')
+check('the split runs after the answer, from next/server', /import \{ NextResponse, after \} from 'next\/server'/.test(RS) && /after\(async \(\) => \{\n\s+const out: SplitOut = await splitWork\(action, body, g, db, project, now, jobId\)/.test(RS))
+check('the mixer is answered at once with a job, kept before the answer', /if \(body\.background === true && body\.from !== 'phone'\)/.test(RS) && /const start: CutJob = \{[^}]*state: 'cutting'[^}]*listening: true \}/.test(RS) && RS.indexOf("upsert({ key: `studiocut:${jobId}`, value: start") < RS.indexOf('return NextResponse.json({ job: jobId, listening: true })'))
+check('the job ends done with the parts, or failed with why (and no voice said as B-roll)', /state: 'done', listening: false, at, parts: out\.body\.parts/.test(RS) && /state: 'failed', at, error: out\.body\.error \|\| 'MVP stopped before it finished', \.\.\.\(out\.body\.noVoice \? \{ noVoice: true \} : \{\}\)/.test(RS))
+check('a talking take is cut under the same job, finished by the callback', /const cutId = jobId \|\| crypto\.randomUUID\(\)/.test(RS) && /if \(out\.status === 200 && out\.body\.job\) return/.test(RS))
+check('the page without background (the phone) is answered as before', /const out = await splitWork\(action, body, g, db, project, now\)\n\s+return NextResponse\.json\(out\.body, \{ status: out\.status \}\)/.test(RS))
+check('one still listening after the function’s five minutes is said to have stopped', LISTEN_STALE_MS > 300_000 && LISTEN_STALE_MS < CUT_STALE_MS && /st\.listening && Date\.now\(\) - Date\.parse\(st\.at\) > LISTEN_STALE_MS/.test(RS))
+check('jobs from the computer never crowd the phone’s takes out of the list', /\.eq\('value->>phone', 'true'\)\.order\('updated_at'/.test(RS))
+const MB = read('components/labs/StudioMixer.tsx')
+check('the mixer asks for the background, then asks how it goes on short new questions', /action: asVoice \? 'split_voice' : 'split_video', url: u\.url, background: true \}, 60_000\)/.test(MB) && /ask\(\{ action: 'split_status', job: d\.job \}, 30_000\)/.test(MB))
+check('the answer from the job: no voice goes to B-roll, a failure says why, nothing cut is not success', /if \(done\.noVoice\) return await addAsBroll\(f\)/.test(MB) && /done\.listening \? done\.error : `The video was not cut: \$\{done\.error\}`/.test(MB) && /None of the parts could be cut\. Add it again\./.test(MB))
+
 void stale().then(() => {
   if (failures.length) {
     console.error(`test-dropped: ${failures.length} failed`)
     for (const f of failures) console.error(`  ✗ ${f}`)
     process.exit(1)
   }
-  console.log('test-dropped: B-roll added as a recording goes in the B-roll column; no answer at all is said plainly with what to do')
+  console.log('test-dropped: B-roll added as a recording goes in the B-roll column; no answer at all is said plainly with what to do; a recording is listened to in the background')
 })

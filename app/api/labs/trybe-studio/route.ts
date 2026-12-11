@@ -17,7 +17,7 @@
 //
 // For Pro, the team and TRYBE MVP Plus (lib/trybe-plan videoBuilderOpen).
 
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { readTemplates, templatesBlock, type TemplatesRead } from '@/lib/trybe-templates'
@@ -25,7 +25,7 @@ import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { spendGate } from '@/lib/ai-spend'
 import { cleanLines, chatText, chatLinks } from '@/lib/studio-chat'
-import { splitVoice, splitWords, needsMeaning, pickSplit, phoneTakes, noVoiceHeard, type CutJob, CUT_STALE_MS } from '@/lib/voice-split'
+import { splitVoice, splitWords, needsMeaning, pickSplit, phoneTakes, noVoiceHeard, type CutJob, type SplitHow, CUT_STALE_MS, LISTEN_STALE_MS } from '@/lib/voice-split'
 import { wordsWithin } from '@/lib/heard-words'
 import { splitByMeaning } from '@/lib/voice-split-meaning'
 import { makeRenderJob } from '@/lib/render-job'
@@ -113,6 +113,90 @@ export async function GET(req: Request) {
   return NextResponse.json(out(row))
 }
 
+// ONE RECORDING, EVERY PART (lib/voice-split; Seb, 2026-11-28: "could I
+// send everything at once in one file where I just say all the hooks, all
+// the bodies, and all the CTAs, and let MVP do the rest?"). The recording,
+// uploaded by the creator, is written down word by word, each part of the
+// set's scripts is found in it (or each part's name said aloud), and the
+// video server cuts each into its own file for the mixer's columns. The one
+// recording is deleted once cut; what was not heard is named. Answered as
+// { status, body }: straight to the page, or kept for it (background).
+interface SplitOut { status: number; body: { error?: string; noVoice?: boolean; split?: unknown; job?: string; words?: string; how?: SplitHow; missing?: string[]; parts?: CutJob['parts'] } }
+async function splitWork(action: string, body: Record<string, unknown>, g: { userId: string; tier: string | null }, db: Db, project: ProjectRow, now: string, jobId?: string): Promise<SplitOut> {
+  const url = typeof body.url === 'string' ? body.url : ''
+  // FROM A PHONE (Seb, 2026-12-01): the parts are kept for the computer's
+  // mixer, named by the recording's file, and offered there until used.
+  const fromPhone = body.from === 'phone'
+  const takeName = typeof body.name === 'string' ? body.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120) : ''
+  const own = ownPath(url, g.userId)
+  if (!own || !/\/source-edit-/.test(own)) return { status: 400, body: { error: 'That recording is not one of your uploads. Add it again.' } }
+  if (!transcriptionConfigured()) return { status: 503, body: { error: 'MVP cannot write down what you say right now (no speech service set up).' } }
+  const audio = await videoServer<{ url: string; durationSeconds?: number }>('/stream-audio', { url, userId: g.userId }, 295_000)
+  if (!audio.ok) return { status: 502, body: { error: audio.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not hear the recording: ${audio.error}.` } }
+  // The brand and the product as the hint, so the captions spell their names right.
+  const cues = await transcribeToCues(audio.data.url, { prompt: `${project.brand_name || ''} ${project.product}`.trim() })
+  recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_voice_split', model: 'fal-whisper', images: 1 })
+  const heardPath = ownPath(audio.data.url, g.userId)
+  if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
+  const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
+  // NO VOICE IN IT: B-roll added as a recording (lib/voice-split noVoiceHeard). The upload is not needed; the
+  // Video Builder puts the file in the B-roll column itself (noVoice), the phone says where to add it.
+  if (noVoiceHeard(words, Number(audio.data.durationSeconds) || 0)) {
+    await db.storage.from(BUCKET).remove([own]).catch(() => null)
+    return { status: 422, body: { error: 'MVP heard no voice in it, so it looks like B-roll. Add it as B-roll instead.', noVoice: true } }
+  }
+  const duration = Number(audio.data.durationSeconds) || words[words.length - 1].end + 1
+  // The scripts and part names first; when they do not explain the
+  // recording, it is read by what is said (Seb, 2026-11-28: "MVP shouldn't
+  // rely solely on the script"), and by its shape when that cannot run.
+  const first = splitVoice(words, project.scripts as ModularScripts | null, duration)
+  const meaning = needsMeaning(first, words) ? await splitByMeaning({ words, scripts: project.scripts as ModularScripts | null, product: project.product, duration, who: { userId: g.userId, tier: g.tier } }) : null
+  const split = pickSplit(first, meaning, words, duration)
+  if (!split.found.length) return { status: 422, body: { error: splitWords(split), split } }
+  const cuts = split.found.map((f) => ({ id: f.label, start: f.start, end: f.end }))
+
+  // A TALKING TAKE (Seb, 2026-11-28: "one long video of me just talking ...
+  // and have it properly cut"): minutes of video to cut, so the video server
+  // cuts it in the background and posts each part back (cut-callback); the
+  // Video Builder asks how it is going (split_status).
+  if (action === 'split_video') {
+    const cutId = jobId || crypto.randomUUID()
+    const job = makeRenderJob({ shortId: `cut-${cutId}`, userId: g.userId, reservationId: null })
+    if (!job) return { status: 503, body: { error: 'MVP\u2019s video server is not set up for background work.' } }
+    // Each part's own words ride with it, so its clip is never written down again (lib/heard-words).
+    const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end) }))
+    const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split), ...(fromPhone ? { phone: true, ...(takeName ? { name: takeName } : {}) } : {}) }
+    const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${cutId}`, value: state, updated_at: now })
+    if (kept.error) return { status: 500, body: { error: `MVP found the parts but could not keep track of the cut: ${kept.error.message}` } }
+    const sent = await videoServer<{ accepted?: boolean }>('/cut-video', { url, userId: g.userId, job, callbackUrl: `${appUrl()}/api/labs/trybe-studio/cut-callback`, cuts }, 60_000)
+    if (!sent.ok) {
+      await db.from('trybe_directory_meta').upsert({ key: `studiocut:${cutId}`, value: { ...state, state: 'failed', error: sent.error }, updated_at: now })
+      return { status: 502, body: { error: sent.status === 404 ? 'MVP found the parts, but its video server is being updated and cannot cut them yet. Try again in a few minutes.' : `MVP found the parts but the video server would not cut them: ${sent.error}.` } }
+    }
+    return { status: 200, body: { job: cutId, words: splitWords(split), how: split.how, missing: split.missing, parts: parts.map((p) => ({ ...p, words: undefined })) } }
+  }
+
+  const cut = await videoServer<{ cuts: Array<{ id: string; url: string; seconds: number; bytes: number }> }>('/cut-audio', { url, userId: g.userId, cuts }, 180_000)
+  if (!cut.ok) return { status: 502, body: { error: cut.status === 404 ? 'MVP found the parts, but its video server is being updated and cannot cut them yet. Try again in a few minutes.' : `MVP found the parts but could not cut them: ${cut.error}.` } }
+  // The one recording is not needed once cut.
+  await db.storage.from(BUCKET).remove([own]).catch(() => null)
+  const byId = new Map(cut.data.cuts.map((c) => [c.id, c]))
+  if (fromPhone) {
+    // Kept for the computer, the same way a talking take's cut is kept.
+    const takeId = crypto.randomUUID()
+    const kept: CutJob = {
+      userId: g.userId, projectId: project.id, state: 'done', at: now, own: '', missing: split.missing, words: splitWords(split), phone: true, ...(takeName ? { name: takeName } : {}),
+      parts: split.found.map((f) => { const c = byId.get(f.label); return { label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(c ? { url: c.url, seconds: c.seconds, bytes: c.bytes } : {}) } }),
+    }
+    const keep = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${takeId}`, value: kept, updated_at: now })
+    if (keep.error) return { status: 500, body: { error: `MVP cut your recording but could not keep the parts for your computer: ${keep.error.message}. Send it again.` } }
+  }
+  return { status: 200, body: {
+    words: splitWords(split), how: split.how, missing: split.missing,
+    parts: split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(byId.get(f.label) ? { url: byId.get(f.label)!.url, seconds: byId.get(f.label)!.seconds, bytes: byId.get(f.label)!.bytes } : {}) })).filter((p) => 'url' in p),
+  } }
+}
+
 // THE VIDEO BUILDER'S PROJECTS (migration 477): one per creator, brand and
 // product, holding the video type, the modular scripts and the options.
 async function projectAction(action: string, body: Record<string, unknown>, g: { userId: string; tier: string | null }, db: Db): Promise<NextResponse> {
@@ -136,86 +220,34 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
   if (!pr) return NextResponse.json({ error: 'That video set is not yours or is gone.' }, { status: 404 })
   const project = pr as ProjectRow
 
-  // ONE RECORDING, EVERY PART (lib/voice-split; Seb, 2026-11-28: "could I
-  // send everything at once in one file where I just say all the hooks, all
-  // the bodies, and all the CTAs, and let MVP do the rest?"). The recording,
-  // uploaded by the creator, is written down word by word, each part of the
-  // set's scripts is found in it (or each part's name said aloud), and the
-  // video server cuts each into its own file for the mixer's columns. The one
-  // recording is deleted once cut; what was not heard is named.
   if (action === 'split_voice' || action === 'split_video') {
-    const url = typeof body.url === 'string' ? body.url : ''
-    // FROM A PHONE (Seb, 2026-12-01): the parts are kept for the computer's
-    // mixer, named by the recording's file, and offered there until used.
-    const fromPhone = body.from === 'phone'
-    const takeName = typeof body.name === 'string' ? body.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120) : ''
-    const own = ownPath(url, g.userId)
-    if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That recording is not one of your uploads. Add it again.' }, { status: 400 })
-    if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
-    const audio = await videoServer<{ url: string; durationSeconds?: number }>('/stream-audio', { url, userId: g.userId }, 295_000)
-    if (!audio.ok) return NextResponse.json({ error: audio.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not hear the recording: ${audio.error}.` }, { status: 502 })
-    // The brand and the product as the hint, so the captions spell their names right.
-    const cues = await transcribeToCues(audio.data.url, { prompt: `${project.brand_name || ''} ${project.product}`.trim() })
-    recordUsage({ userId: g.userId, tier: g.tier, feature: 'studio_voice_split', model: 'fal-whisper', images: 1 })
-    const heardPath = ownPath(audio.data.url, g.userId)
-    if (heardPath) await db.storage.from(BUCKET).remove([heardPath]).catch(() => null)
-    const words = tidyWordTimes(cleanWords(cues.map((c) => ({ start: c.start, end: c.end, text: c.text }))))
-    // NO VOICE IN IT: B-roll added as a recording (lib/voice-split noVoiceHeard). The upload is not needed; the
-    // Video Builder puts the file in the B-roll column itself (noVoice), the phone says where to add it.
-    if (noVoiceHeard(words, Number(audio.data.durationSeconds) || 0)) {
-      await db.storage.from(BUCKET).remove([own]).catch(() => null)
-      return NextResponse.json({ error: 'MVP heard no voice in it, so it looks like B-roll. Add it as B-roll instead.', noVoice: true }, { status: 422 })
-    }
-    const duration = Number(audio.data.durationSeconds) || words[words.length - 1].end + 1
-    // The scripts and part names first; when they do not explain the
-    // recording, it is read by what is said (Seb, 2026-11-28: "MVP shouldn't
-    // rely solely on the script"), and by its shape when that cannot run.
-    const first = splitVoice(words, project.scripts as ModularScripts | null, duration)
-    const meaning = needsMeaning(first, words) ? await splitByMeaning({ words, scripts: project.scripts as ModularScripts | null, product: project.product, duration, who: { userId: g.userId, tier: g.tier } }) : null
-    const split = pickSplit(first, meaning, words, duration)
-    if (!split.found.length) return NextResponse.json({ error: splitWords(split), split }, { status: 422 })
-    const cuts = split.found.map((f) => ({ id: f.label, start: f.start, end: f.end }))
-
-    // A TALKING TAKE (Seb, 2026-11-28: "one long video of me just talking ...
-    // and have it properly cut"): minutes of video to cut, so the video server
-    // cuts it in the background and posts each part back (cut-callback); the
-    // Video Builder asks how it is going (split_status).
-    if (action === 'split_video') {
+    // IN THE BACKGROUND (Seb, 2026-12-10: "when I say send to MVP, no answer comes back from MVP"): the
+    // computer's mixer is answered at once with a job, the listening and cutting run after the answer
+    // (next/server after), and the page asks how it is going (split_status). No request is held open for
+    // minutes, so a connection cut on the way loses nothing: the next question finds the parts.
+    if (body.background === true && body.from !== 'phone') {
+      const own = ownPath(typeof body.url === 'string' ? body.url : '', g.userId)
+      if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That recording is not one of your uploads. Add it again.' }, { status: 400 })
+      if (!transcriptionConfigured()) return NextResponse.json({ error: 'MVP cannot write down what you say right now (no speech service set up).' }, { status: 503 })
       const jobId = crypto.randomUUID()
-      const job = makeRenderJob({ shortId: `cut-${jobId}`, userId: g.userId, reservationId: null })
-      if (!job) return NextResponse.json({ error: 'MVP\u2019s video server is not set up for background work.' }, { status: 503 })
-      // Each part's own words ride with it, so its clip is never written down again (lib/heard-words).
-      const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end) }))
-      const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split), ...(fromPhone ? { phone: true, ...(takeName ? { name: takeName } : {}) } : {}) }
-      const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: state, updated_at: now })
-      if (kept.error) return NextResponse.json({ error: `MVP found the parts but could not keep track of the cut: ${kept.error.message}` }, { status: 500 })
-      const sent = await videoServer<{ accepted?: boolean }>('/cut-video', { url, userId: g.userId, job, callbackUrl: `${appUrl()}/api/labs/trybe-studio/cut-callback`, cuts }, 60_000)
-      if (!sent.ok) {
-        await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: { ...state, state: 'failed', error: sent.error }, updated_at: now })
-        return NextResponse.json({ error: sent.status === 404 ? 'MVP found the parts, but its video server is being updated and cannot cut them yet. Try again in a few minutes.' : `MVP found the parts but the video server would not cut them: ${sent.error}.` }, { status: 502 })
-      }
-      return NextResponse.json({ job: jobId, words: splitWords(split), how: split.how, missing: split.missing, parts: parts.map((p) => ({ ...p, words: undefined })) })
+      const start: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts: [], missing: [], words: '', listening: true }
+      const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: start, updated_at: now })
+      if (kept.error) return NextResponse.json({ error: `MVP could not keep track of the recording: ${kept.error.message}. Add it again.` }, { status: 500 })
+      after(async () => {
+        const out: SplitOut = await splitWork(action, body, g, db, project, now, jobId).catch((e) => ({ status: 500, body: { error: e instanceof Error && e.message ? e.message : 'MVP stopped before it finished' } }))
+        // A talking take handed to the video server: its cut is kept under this job, and cut-callback finishes it.
+        if (out.status === 200 && out.body.job) return
+        const at = new Date().toISOString()
+        const value: CutJob = out.status === 200 && Array.isArray(out.body.parts)
+          ? { ...start, state: 'done', listening: false, at, parts: out.body.parts, missing: out.body.missing ?? [], words: out.body.words ?? '', ...(out.body.how ? { how: out.body.how } : {}) }
+          : { ...start, state: 'failed', at, error: out.body.error || 'MVP stopped before it finished', ...(out.body.noVoice ? { noVoice: true } : {}) }
+        // Not kept: split_status says it stopped once LISTEN_STALE_MS has passed.
+        try { await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value, updated_at: at }) } catch { /* said by split_status */ }
+      })
+      return NextResponse.json({ job: jobId, listening: true })
     }
-
-    const cut = await videoServer<{ cuts: Array<{ id: string; url: string; seconds: number; bytes: number }> }>('/cut-audio', { url, userId: g.userId, cuts }, 180_000)
-    if (!cut.ok) return NextResponse.json({ error: cut.status === 404 ? 'MVP found the parts, but its video server is being updated and cannot cut them yet. Try again in a few minutes.' : `MVP found the parts but could not cut them: ${cut.error}.` }, { status: 502 })
-    // The one recording is not needed once cut.
-    await db.storage.from(BUCKET).remove([own]).catch(() => null)
-    const byId = new Map(cut.data.cuts.map((c) => [c.id, c]))
-    if (fromPhone) {
-      // Kept for the computer, the same way a talking take's cut is kept.
-      const jobId = crypto.randomUUID()
-      const kept: CutJob = {
-        userId: g.userId, projectId: project.id, state: 'done', at: now, own: '', missing: split.missing, words: splitWords(split), phone: true, ...(takeName ? { name: takeName } : {}),
-        parts: split.found.map((f) => { const c = byId.get(f.label); return { label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(c ? { url: c.url, seconds: c.seconds, bytes: c.bytes } : {}) } }),
-      }
-      const keep = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${jobId}`, value: kept, updated_at: now })
-      if (keep.error) return NextResponse.json({ error: `MVP cut your recording but could not keep the parts for your computer: ${keep.error.message}. Send it again.` }, { status: 500 })
-    }
-    return NextResponse.json({
-      words: splitWords(split), how: split.how, missing: split.missing,
-      parts: split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end), ...(byId.get(f.label) ? { url: byId.get(f.label)!.url, seconds: byId.get(f.label)!.seconds, bytes: byId.get(f.label)!.bytes } : {}) })).filter((p) => 'url' in p),
-    })
+    const out = await splitWork(action, body, g, db, project, now)
+    return NextResponse.json(out.body, { status: out.status })
   }
 
   // HOW THE CREATOR FILMED (Seb, 2026-12-01: "just upload their takes"):
@@ -233,7 +265,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
   // server, its parts kept 7 days until the mixer puts them in its columns.
   if (action === 'takes') {
     const { data, error } = await db.from('trybe_directory_meta').select('key, value').like('key', 'studiocut:%')
-      .eq('value->>projectId', project.id).eq('value->>userId', g.userId).order('updated_at', { ascending: false }).limit(20)
+      .eq('value->>projectId', project.id).eq('value->>userId', g.userId).eq('value->>phone', 'true').order('updated_at', { ascending: false }).limit(20)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const jobs = ((data || []) as Array<{ key: string; value: CutJob }>).map((r) => ({ id: r.key.slice('studiocut:'.length), job: r.value }))
     return NextResponse.json({ takes: phoneTakes(jobs).map(({ id, job }) => ({
@@ -307,6 +339,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const { data: hit } = await db.from('trybe_directory_meta').select('value').eq('key', `studiocut:${jobId}`).maybeSingle()
     const st = (hit?.value ?? null) as CutJob | null
     if (!st || st.userId !== g.userId) return NextResponse.json({ error: 'That cut is not yours or is gone.' }, { status: 404 })
+    if (st.state === 'cutting' && st.listening && Date.now() - Date.parse(st.at) > LISTEN_STALE_MS) return NextResponse.json({ ...st, own: undefined, userId: undefined, state: 'failed', error: 'MVP stopped before it finished listening to it (it ran out of time). Add it again.' })
     if (st.state === 'cutting' && Date.now() - Date.parse(st.at) > CUT_STALE_MS) return NextResponse.json({ ...st, own: undefined, userId: undefined, state: 'failed', error: 'MVP\u2019s video server stopped before it finished cutting (it may have restarted). Add the video again.' })
     return NextResponse.json({ ...st, own: undefined, userId: undefined })
   }

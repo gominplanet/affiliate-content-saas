@@ -326,9 +326,19 @@ export interface CutJob {
   name?: string
   /** Put in the mixer's columns, or set aside, on the computer. */
   used?: boolean
+  /** Still being heard and split on MVP's own server, in the background (Seb, 2026-12-10: "no answer
+   *  comes back from MVP"): the page was answered at once and asks how it goes (split_status). */
+  listening?: boolean
+  /** Heard no voice in it: B-roll added as a recording (noVoiceHeard). */
+  noVoice?: boolean
+  /** How the parts were found (scripts, part names, meaning, shape). */
+  how?: SplitHow
 }
 /** A cut not posted back in this long was lost (the server restarted). */
 export const CUT_STALE_MS = 45 * 60_000
+/** Listening runs inside one server call of at most 5 minutes (maxDuration 300), so one still
+ *  listening after this long was stopped: the page says so instead of waiting half an hour. */
+export const LISTEN_STALE_MS = 6 * 60_000
 /** A phone recording's parts wait this long for the computer (the storage
  *  sweep keeps them as long: app/api/cron/purge-shorts-sources). */
 export const PHONE_TAKE_KEEP_MS = 7 * 86_400_000

@@ -61,7 +61,7 @@ check('and it has Try again', /e\.status === 'failed' && e\.studio\?\.role === '
 
 // ── THE IPHONE TAKE AND THE NAMES ──
 check('the take is recorded at a steady 30 frames a second', /captureStream\?\.\(30\) : undefined/.test(read('components/labs/PromptStudio.tsx')))
-check('takes are written down with the brand and the product as the hint', (API.match(/transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/g) || []).length === 2 && /prompt: `\$\{project\.brand_name \|\| ''\} \$\{project\.product\}`\.trim\(\) \}\)\n    recordUsage\(\{ userId: g\.userId, tier: g\.tier, feature: 'studio_voice_split'/.test(read('app/api/labs/trybe-studio/route.ts')))
+check('takes are written down with the brand and the product as the hint', (API.match(/transcribeToCues\(audio\.data\.url, \{ prompt: await nameHint\(db, row\) \}\)/g) || []).length === 2 && /prompt: `\$\{project\.brand_name \|\| ''\} \$\{project\.product\}`\.trim\(\) \}\)\n\s+recordUsage\(\{ userId: g\.userId, tier: g\.tier, feature: 'studio_voice_split'/.test(read('app/api/labs/trybe-studio/route.ts')))
 
 // ── A NEW TAKE, NOT TRY AGAIN (Seb, 2026-12-03: B1 at 0.0 seconds of picture, with Try again offered) ──
 check('a clip short of picture needs a new take', needsNewTake(shortPicture('B1', 0, 32.9)) && !needsNewTake('MVP heard no words in B1.') && !needsNewTake(null))
