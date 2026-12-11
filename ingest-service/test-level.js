@@ -38,6 +38,12 @@ check('gains of zero: nothing added', E.clipsAudioGraph([1.5, 1.5], 1, [0, 0]) =
 const SV = read('server.js'), CJ = read('clip-join.js')
 check('the join levels only when asked', /level: it\.level === true/.test(SV) && /if \(level\) \{/.test(CJ))
 check('the result says what it did, or why not', /\.\.\.\(it\.level === true \? \{ level: levelSaid \|\| \{ left: 'the video server did not level it' \} \} : \{\}\)/.test(SV))
+{
+  // Until 2026-12-11 /assemble-edit's own list of each video's asks left these out, so assembleOne never
+  // saw them: no video was levelled, blended or given its sound effects.
+  const batch = SV.slice(SV.indexOf("app.post('/assemble-edit'"), SV.indexOf('res.status(202).json({ accepted: true, items: items.length'))
+  check('the batch keeps each video\u2019s asks: levelled, blended, its sound effects', batch.length > 0 && /level: !!\(it && it\.level === true\)/.test(batch) && /smooth: !!\(it && it\.smooth === true\)/.test(batch) && /sfx: it && it\.sfx && typeof it\.sfx === 'object'/.test(batch))
+}
 check('a measure that fails leaves the voice as it was, said', /catch \(e\) \{ levelSaid = \{ left: /.test(CJ))
 check('the sound effects are set against the levelled voice', /voiceLufs\(clips, frames, 2 \* 60_000, gains\)/.test(CJ))
 

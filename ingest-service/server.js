@@ -2114,10 +2114,16 @@ app.post('/assemble-edit', async (req, res) => {
     moves: it && it.moves && typeof it.moves === 'object' ? it.moves : null,
     // The seconds of the stills sheet (one frame 0.7 s into each title MVP's editor placed).
     qaStills: Array.isArray(it && it.qaStills) ? it.qaStills.slice(0, 8) : [],
+    // THE JOIN'S OWN ASKS: cuts blended smooth (2026-12-07), sound effects under the voice and the voice
+    // levelled (2026-12-10). Kept here, or assembleOne never sees them: until 2026-12-11 this list left
+    // all three out, so no video was blended, given its sound effects or levelled, and each said so.
+    smooth: !!(it && it.smooth === true),
+    sfx: it && it.sfx && typeof it.sfx === 'object' && !Array.isArray(it.sfx) ? it.sfx : null,
+    level: !!(it && it.level === true),
   })).filter((it) => it.job && it.parts.length)
   if (!items.length) return res.status(400).json({ error: 'items required' })
   for (const it of items) editJobs.set(editIdOf(it.job), { at: Date.now(), stage: 'wait', pct: null, since: Date.now() })
-  res.status(202).json({ accepted: true, items: items.length, music: true, look: true, moves: true })
+  res.status(202).json({ accepted: true, items: items.length, music: true, look: true, moves: true, smooth: true, sfx: true, level: true })
   renderQueue = renderQueue.then(async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assemble-'))
     const files = new Map(), musics = new Map()
