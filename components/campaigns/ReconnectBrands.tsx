@@ -13,13 +13,13 @@
 // or skipped; five failures in a row pause the run and say why, so a signed
 // out Amazon never burns through the list.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, AlertTriangle, Check, RefreshCw } from 'lucide-react'
-import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand } from '@/lib/extension-frame'
-import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '@/lib/scout-version'
+import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestAllBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand, type MessagesChat } from '@/lib/extension-frame'
+import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION, SCOUT_CC_CHATS_ALL_MIN_VERSION } from '@/lib/scout-version'
 import {
   AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY,
-  messageProblems, splitMessage, campaignBrands, readSaid, type Audience, type Ask, type BrandRead,
+  messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
 
 const PINK = 'var(--accent)'
@@ -112,16 +112,31 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     else setBrandsNote(r.ok ? 'SCOUT found no brands in your Amazon messages.' : `SCOUT could not read your Amazon messages (${r.error || 'no answer'}). Open Creator Connections once in Chrome, then press Update brand list.`)
   }, [])
   useEffect(() => { void readMessages(true) }, [readMessages])
-  // YOUR AMAZON CHATS, for the counts (Seb, 2026-12-11): SCOUT reads the newest chats in Creator Connections
-  // Messages (Amazon gives at most 100 at a time), so the skip below counts them before Start, as Start does.
-  const [inbox, setInbox] = useState<unknown[] | null>(null)
+  // YOUR AMAZON CHATS, for the counts (Seb, 2026-12-11): the skip below counts them before Start, as Start does.
+  // SCOUT 1.70.0 reads every chat in Creator Connections Messages, 100 at a time with Amazon's next page token;
+  // an older SCOUT reads the newest 100.
+  const [inbox, setInbox] = useState<MessagesChat[] | null>(null)
+  const [inboxRead, setInboxRead] = useState<{ all: boolean; more: boolean }>({ all: false, more: false })
   useEffect(() => {
     void (async () => {
       const s = await getScoutStatus()
       if (!s.installed) { if (mounted.current) setInbox([]); return }
-      try { const r = await requestBrandChats(); if (mounted.current) setInbox(r.ok && r.chats ? r.chats : []) } catch { if (mounted.current) setInbox([]) }
+      try {
+        if (scoutAtLeast(s.version, SCOUT_CC_CHATS_ALL_MIN_VERSION)) {
+          const r = await requestAllBrandChats()
+          if (!mounted.current) return
+          if (r.ok && r.chats) { setInbox(r.chats); setInboxRead({ all: true, more: !!r.more }); return }
+        }
+        const r = await requestBrandChats()
+        if (mounted.current) setInbox(r.ok && r.chats ? r.chats.map((x) => ({ brand: x.brand, lastMsgTs: x.lastMsgTs })) : [])
+      } catch { if (mounted.current) setInbox([]) }
     })()
   }, [])
+  /** What the server needs of a chat: the brand and when it last spoke. */
+  const inboxOut = useMemo(() => (inbox ?? []).map((x) => ({ brand: x.brand, lastMsgTs: x.lastMsgTs })), [inbox])
+  // EVERY BRAND IN MESSAGES: Amazon's list, plus the brands of your chats once their ids agree with it.
+  const merged = useMemo(() => (brands ? mergeChatBrands(brands, inbox ?? []) : null), [brands, inbox])
+  const msgBrands = merged?.brands ?? null
 
   // UPDATE BRAND LIST (Seb, 2026-12-10): the Messages list again, then SCOUT reads the accepted campaigns on
   // Amazon. SCOUT 1.69.0 reads part after part, carrying on from where it stopped; an older SCOUT reads the
@@ -170,19 +185,22 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     if (inbox === null) return
     let on = true
     setCounting(true)
-    void api({ action: 'counts', skipDays, inbox, ...(brands?.length ? { brands } : {}) }).then((j) => {
+    void api({ action: 'counts', skipDays, inbox: inboxOut, ...(msgBrands?.length ? { brands: msgBrands } : {}) }).then((j) => {
       if (!on) return
       setCounting(false)
       if (j.ok && j.counts) setLive({ counts: j.counts as Omit<Counts, 'chats'> & { chats?: number; talkedEver?: number }, skipDays })
     })
     return () => { on = false }
-  }, [skipDays, inbox, brands, st.counts])
-  const c: Counts = live ? { ...live.counts, chats: live.counts.chats ?? brands?.length ?? 0 } : { ...st.counts!, chats: brands?.length ?? 0 }
+  }, [skipDays, inbox, inboxOut, msgBrands, st.counts])
+  const c: Counts = live ? { ...live.counts, chats: live.counts.chats ?? msgBrands?.length ?? 0 } : { ...st.counts!, chats: msgBrands?.length ?? 0 }
   const chatsAfterSkips = !!live && live.counts.chats != null
   // AMAZON'S LIST CAN COME BACK SHORT: say so rather than call it every brand.
   const talkedEver = live?.counts.talkedEver ?? 0
-  const chatsShort = !!brands && talkedEver > brands.length
-    ? `Amazon listed ${brands.length.toLocaleString()} brands to SCOUT, but MVP alone has a message to ${talkedEver.toLocaleString()}, so this is only part of your Messages.`
+  const chatsShort = !!msgBrands && talkedEver > msgBrands.length
+    ? `Amazon listed ${msgBrands.length.toLocaleString()} brands to SCOUT, but MVP alone has a message to ${talkedEver.toLocaleString()}, so this is only part of your Messages.${inbox === null ? ' SCOUT is still reading your chats.' : ''}`
+    : ''
+  const chatsAdded = merged && merged.added > 0 && brands
+    ? `${brands.length.toLocaleString()} from Amazon's brand list and ${merged.added.toLocaleString()} more from your chats, read by SCOUT`
     : ''
   const [audience, setAudience] = useState<Audience>('accepted')
   const [asks, setAsks] = useState<Ask[]>(DEFAULT_ASKS)
@@ -221,11 +239,12 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   }
   const start = async () => {
     setStarting(true); setErr('')
-    // Brands you talked with lately on Amazon are skipped too: SCOUT reads your inbox first (best effort).
-    let inbox: unknown[] = []
-    try { const r = await requestBrandChats(); if (r.ok && r.chats) inbox = r.chats } catch { /* best effort */ }
+    // Brands you talked with lately on Amazon are skipped too: the chats SCOUT read on this page, or the newest
+    // 100 now if that read has not landed yet (best effort).
+    let chats: Array<{ brand: string; lastMsgTs: number }> = inboxOut
+    if (inbox === null) { try { const r = await requestBrandChats(); if (r.ok && r.chats) chats = r.chats.map((x) => ({ brand: x.brand, lastMsgTs: x.lastMsgTs })) } catch { /* best effort */ } }
     const h = when === 'night' ? DEFAULT_START_HOUR : when === 'now' ? new Date().getHours() : startHour
-    const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox, ...(audience === 'chats' ? { brands } : {}) })
+    const j = await api({ action: 'start', audience, versions: segs, perDay, hours, startHour: h, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skipDays, inbox: chats, ...(audience === 'chats' ? { brands: msgBrands } : {}) })
     setStarting(false)
     if (!j.ok) { setErr(j.error || 'Could not start.'); return }
     await handToScout()
@@ -238,7 +257,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         {AUDIENCES.map((a) => (
           <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
             <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} disabled={a === 'chats' && !brands} className="mt-1" />
-            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={a === 'chats' && chatsShort && !brandsNote ? { color: '#b45309' } : soft}>{a === 'chats' && brandsNote ? brandsNote : a === 'chats' && chatsShort ? chatsShort : AUDIENCE_WORDS[a].says}</span></span>
+            <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={a === 'chats' && chatsShort && !brandsNote ? { color: '#b45309' } : soft}>{a === 'chats' && brandsNote ? brandsNote : a === 'chats' && chatsShort ? chatsShort : a === 'chats' && chatsAdded ? chatsAdded : AUDIENCE_WORDS[a].says}</span></span>
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -251,7 +270,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           One message per brand. Left out now: {c.recent.toLocaleString()} talked with in the last {live?.skipDays ?? skipDays} days, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.{counting ? ' Counting again…' : ''}
         </p>
         <p className="text-[12.5px]" style={soft}>
-          Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats' : inbox.length ? `, or among the ${inbox.length} newest chats SCOUT read in your Amazon messages` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
+          Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats (every one takes up to two minutes)' : inbox.length ? `, or among the ${inbox.length.toLocaleString()} ${!inboxRead.all ? `newest chats SCOUT read in your Amazon messages (SCOUT ${SCOUT_CC_CHATS_ALL_MIN_VERSION} reads them all)` : inboxRead.more ? 'chats SCOUT read in your Amazon messages before its two minutes ran out (there are more)' : 'chats in your Amazon messages, every one, read by SCOUT'}` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
         </p>
         <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
           <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read, carries)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>

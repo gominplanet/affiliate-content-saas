@@ -23,7 +23,9 @@ and commit them. Then upload the store build:
    fields carry over. The extension **id does not change** on an update, so no
    env changes are needed. Chrome auto-updates store users once approved.
 
-Latest release: **1.69.0**: Update brand list on Reconnect with brands. When the creator presses it in MVP, SCOUT reads the creator's own accepted Creator Connections campaigns in parts, with the same request Amazon's own campaigns page makes (collaboration/search, read only, in their session), carrying on from where the last part stopped and pausing between pages, so MVP can list every brand behind those campaigns. No new permissions and no new host.
+Latest release: **1.70.0**: Reconnect with brands reads every chat in the creator's own Creator Connections Messages. The Messages page reads its chats 100 at a time with a next page token; SCOUT makes the same read only requests (chat/get, in their session, paced) until Amazon gives no next token, so MVP knows every brand the creator has talked with and can skip them. No new permissions and no new host.
+
+Previous: **1.69.0**: Update brand list on Reconnect with brands. When the creator presses it in MVP, SCOUT reads the creator's own accepted Creator Connections campaigns in parts, with the same request Amazon's own campaigns page makes (collaboration/search, read only, in their session), carrying on from where the last part stopped and pausing between pages, so MVP can list every brand behind those campaigns. No new permissions and no new host.
 
 Previous: **1.68.0**: Reconnect with brands sends on its own schedule. When the creator starts a Reconnect in MVP, MVP hands SCOUT a key for that one run; SCOUT wakes itself with an alarm, asks MVP for the next brand, sends it as above and sleeps until the next is due, so the run continues with the MVP page closed. New permission `power`: SCOUT keeps the computer from sleeping only while it is sending a run the creator scheduled, and releases it while waiting.
 

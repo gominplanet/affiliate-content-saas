@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.69.0'
+export const SCOUT_LATEST_VERSION = '1.70.0'
 
 /** THE PERMISSIONS SCOUT IS APPROVED TO HOLD (extension/manifest.json "permissions"). Every check that
  *  guards "no new permission" reads this one list, so adding one is a single, deliberate change here.
@@ -153,6 +153,9 @@ export const SCOUT_RECONNECT_BACKGROUND_MIN_VERSION = '1.68.0'
 /** Update brand list on Reconnect reads the accepted campaigns part by part, carrying on from where it
  *  stopped (MVP_CC_BRAND_READ). Older SCOUT reads only the first part, inside its 90 second limit. */
 export const SCOUT_CC_BRAND_READ_MIN_VERSION = '1.69.0'
+/** The oldest SCOUT that reads every chat in the creator's Messages, 100 at a time with Amazon's next page token
+ *  (MVP_CC_CHATS_ALL). Older SCOUT reads the newest 100. */
+export const SCOUT_CC_CHATS_ALL_MIN_VERSION = '1.70.0'
 /** The oldest SCOUT that sends TRYBE requests in a tab behind MVP's, taking
  *  the screen only when a send needs it (Labs). */
 export const SCOUT_TRYBE_BACKGROUND_SEND_MIN_VERSION = '1.41.7'

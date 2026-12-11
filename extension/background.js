@@ -1440,6 +1440,113 @@ function fetchChatInboxInPage() {
     } catch (e) { return { ok: false, error: String(e && e.message || e) } }
   })()
 }
+// 1.70.0 EVERY CHAT IN MESSAGES (MVP Reconnect with brands; Seb, 2026-12-11: Amazon's brand list behind
+// Messages gave 40 brands the morning after Reconnect sent to 330, every one of which landed). The Messages page
+// reads its chats 100 at a time and asks for the next 100 with the nextToken the last answer carried (seen in
+// Seb's Chrome: GET /connect/api/chat/get?maxSize=100&actorId=<creator>&nextToken=<token>). The same reads, read
+// only, in the creator's own session, paced, until Amazon gives no next token or the time is up. Each chat's
+// brand id is taken from its channel id (<creator>#<brand id>#ENTITY...) when there is one; MVP uses those ids
+// only once they agree with Amazon's own brand list.
+function fetchAllChatsInPage(opts) {
+  return (async () => {
+    const maxPages = Math.max(1, Math.min(200, Number(opts && opts.maxPages) || 80))
+    const budgetMs = Math.max(10000, Math.min(150000, Number(opts && opts.budgetMs) || 100000))
+    const t0 = Date.now()
+    try {
+      let storeId = ''
+      try {
+        const m = (document.body && document.body.innerText || '').match(/Store\s*ID:\s*([a-z0-9-]+-\d{2})/i)
+        if (m) storeId = m[1]
+      } catch (e) {}
+      let actorId = ''
+      try {
+        const m = ((document.documentElement && document.documentElement.innerHTML) || '').match(/amzn1\.creator\.[a-z0-9-]+/i)
+        if (m) actorId = m[0]
+      } catch (e) {}
+      // Amazon's next page token, wherever the answer carries it.
+      const findToken = (o, depth) => {
+        if (!o || typeof o !== 'object' || depth > 4) return ''
+        for (const k of Object.keys(o)) { if (/^(next|pagination)token$/i.test(k) && typeof o[k] === 'string' && o[k]) return o[k] }
+        for (const k of Object.keys(o)) { const v = o[k]; if (k !== 'addressBook' && v && typeof v === 'object') { const t = findToken(v, depth + 1); if (t) return t } }
+        return ''
+      }
+      const idIn = (v) => { const m = typeof v === 'string' ? v.match(/#([0-9]{1,12})#ENTITY/) : null; return m ? m[1] : '' }
+      const idOf = (b) => {
+        if (/^[0-9]{1,12}$/.test(String(b.gcorId || ''))) return String(b.gcorId)
+        for (const k of Object.keys(b)) {
+          const v = b[k]
+          const id = idIn(v)
+          if (id) return id
+          if (v && typeof v === 'object' && !Array.isArray(v)) for (const k2 of Object.keys(v)) { const id2 = idIn(v[k2]); if (id2) return id2 }
+        }
+        return ''
+      }
+      const chats = []
+      const seen = new Set()
+      let token = '', pages = 0, more = false, tokenSeen = false, actorName = ''
+      for (;;) {
+        if (pages >= maxPages || Date.now() - t0 > budgetMs) { more = !!token; break }
+        const q = new URLSearchParams({ maxSize: '100' })
+        if (token) { if (actorId) q.set('actorId', actorId); q.set('nextToken', token); if (actorName) q.set('actorName', actorName) }
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => { try { ctrl.abort() } catch (e) {} }, 15000)
+        let r
+        try {
+          r = await fetch('/connect/api/chat/get?' + q.toString(), {
+            method: 'GET', credentials: 'include', signal: ctrl.signal,
+            headers: { accept: 'application/json', 'content-type': 'application/json', 'x-request-bamf': 'T1', ...(storeId ? { storeid: storeId } : {}) },
+          })
+        } catch (e) {
+          if (!pages) return { ok: false, error: 'no answer' }
+          more = true; break
+        } finally { clearTimeout(timer) }
+        if (!r.ok) { if (!pages) return { ok: false, error: 'http ' + r.status }; more = true; break }
+        const j = await r.json()
+        pages++
+        const addr = (((j.responses || [])[0] || {}).addresses || [])[0] || {}
+        if (!actorId && typeof addr.actorId === 'string' && /^amzn1\.creator\./.test(addr.actorId)) actorId = addr.actorId
+        if (!actorName && typeof addr.actorName === 'string') actorName = addr.actorName
+        const book = addr.addressBook || []
+        let fresh = 0
+        for (const b of book) {
+          if (!b || b.actorType !== 'BRAND' || !b.actorName) continue
+          const brand = String(b.actorName).trim()
+          const lastMsgTs = Number(b.lastMsgTimeStamp) || 0
+          const gcorId = idOf(b)
+          const key = brand.toLowerCase() + '|' + gcorId + '|' + lastMsgTs
+          if (seen.has(key)) continue
+          seen.add(key)
+          fresh++
+          chats.push({ brand, lastMsgTs, ...(gcorId ? { gcorId } : {}) })
+        }
+        const next = findToken(j, 0)
+        if (next) tokenSeen = true
+        // No next token: the end, unless a full page came back without one (then the list may go on).
+        if (!next) { more = !tokenSeen && book.length >= 100; break }
+        if (next === token || !fresh) break
+        token = next
+        await new Promise((res) => setTimeout(res, 350))
+      }
+      return { ok: true, chats, pages, more }
+    } catch (e) { return { ok: false, error: String(e && e.message || e) } }
+  })()
+}
+async function getAllBrandChats() {
+  let tab = null
+  const ka = startKeepAlive()
+  try {
+    tab = await chrome.tabs.create({ url: 'https://affiliate-program.amazon.com/p/connect/requests?status=opportunity&type=affiliate-plus', active: false })
+    await waitForTabLoad(tab.id, 15000)
+    await _sleep(700)
+    const res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: fetchAllChatsInPage, args: [{ maxPages: 80, budgetMs: 110000 }] })
+    return (res && res[0] && res[0].result) || { ok: false, error: 'no-result' }
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) }
+  } finally {
+    if (tab != null) { try { await chrome.tabs.remove(tab.id) } catch (e) {} }
+    stopKeepAlive(ka)
+  }
+}
 // 1.67.0 RECONNECT WITH BRANDS (MVP lib/reconnect; Seb, 2026-12-10): every brand in the creator's Creator
 // Connections Messages, from Amazon's own list behind that page (GET /connect/api/brands, seen in Seb's
 // Chrome: [{ gcorId, brandNameDisplayString }]). Read only, in the creator's own session, like the inbox.
@@ -13284,6 +13391,14 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     // hidden tab, so MVP can flag brands that replied.
     const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 40000)
     getBrandChats()
+      .then((res) => { clearTimeout(timeout); sendResponse(res) })
+      .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
+    return true
+  }
+  if (msg.type === 'MVP_CC_CHATS_ALL') {
+    // 1.70.0: every chat in the creator's Messages, 100 at a time with Amazon's next page token (Reconnect).
+    const timeout = setTimeout(() => sendResponse({ ok: false, error: 'timeout' }), 130000)
+    getAllBrandChats()
       .then((res) => { clearTimeout(timeout); sendResponse(res) })
       .catch((e) => { clearTimeout(timeout); sendResponse({ ok: false, error: e && e.message ? e.message : 'error' }) })
     return true

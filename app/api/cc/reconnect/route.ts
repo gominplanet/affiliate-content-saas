@@ -115,7 +115,7 @@ async function talkedOf(db: Db, userId: string, inbox: Array<{ brand?: unknown; 
   for (const m of (msgs ?? []) as Array<{ brand_name: string | null; created_at: string }>) note(m.brand_name, m.created_at)
   const { data: sent } = await anyDb(db).from('reconnect_targets').select('brand_name,sent_at').eq('user_id', userId).not('sent_at', 'is', null).limit(20_000)
   for (const s of (sent ?? []) as Array<{ brand_name: string; sent_at: string }>) note(s.brand_name, s.sent_at)
-  for (const c of inbox.slice(0, 2000)) { const ts = Number(c.lastMsgTs); if (ts > 0) note(c.brand, new Date(ts).toISOString()) }
+  for (const c of inbox.slice(0, 20_000)) { const ts = Number(c.lastMsgTs); if (ts > 0) note(c.brand, new Date(ts).toISOString()) }
   return talked
 }
 async function blockedOf(db: Db, userId: string): Promise<Set<string>> {

@@ -190,6 +190,36 @@ export function chatAudience(brands: Array<{ gcorId: string; brand: string }>, r
   return { list: [...front, ...back], recent, blocked }
 }
 
+/** EVERY BRAND IN MESSAGES, FROM THE CHATS TOO (SCOUT 1.70.0; Seb, 2026-12-11): Amazon's brand list behind
+ *  Messages came back with 40 brands the morning after Reconnect sent to 330, so the brands of the chats SCOUT
+ *  read are added, by the brand id in each chat's channel. Those ids are trusted only when they agree with
+ *  Amazon's own list: three or more listed brands found in the chats under the same id, and no more than one in
+ *  ten under another. Otherwise the list stays as Amazon gave it. Pure. */
+export function mergeChatBrands(listed: Array<{ gcorId: string; brand: string }>, chats: Array<{ brand: string; gcorId?: string }>): { brands: Array<{ gcorId: string; brand: string }>; added: number; idsAgree: boolean } {
+  const listedId = new Map<string, string>()
+  for (const b of listed) { const k = brandKey(b.brand); if (k && !listedId.has(k)) listedId.set(k, String(b.gcorId)) }
+  let same = 0, other = 0
+  const checked = new Set<string>()
+  for (const c of chats) {
+    const k = brandKey(c.brand), id = String(c.gcorId || '')
+    if (!k || !id || !listedId.has(k) || checked.has(`${k}|${id}`)) continue
+    checked.add(`${k}|${id}`)
+    if (listedId.get(k) === id) same++
+    else other++
+  }
+  const idsAgree = same >= 3 && other * 10 <= same
+  if (!idsAgree) return { brands: listed, added: 0, idsAgree }
+  const out = [...listed]
+  const ids = new Set(listed.map((b) => String(b.gcorId))), keys = new Set(listed.map((b) => brandKey(b.brand)))
+  for (const c of chats) {
+    const k = brandKey(c.brand), id = String(c.gcorId || '')
+    if (!k || !/^[0-9]{1,12}$/.test(id) || ids.has(id) || keys.has(k)) continue
+    ids.add(id); keys.add(k)
+    out.push({ gcorId: id, brand: c.brand.trim().slice(0, 200) })
+  }
+  return { brands: out, added: out.length - listed.length, idsAgree }
+}
+
 // ── THE NIGHT RUN ──
 /** Minutes from midnight in the member's time zone. */
 export function localMinutes(now: Date, timeZone: string): number {
