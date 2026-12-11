@@ -252,7 +252,7 @@ const DEVICE_SAYS: Record<MomentDevice, string> = {
   bubble: 'a question the speaker asks or quotes, on a question card (no name, no avatar), paired with its answer: the answer is a title with the same pair id on the word where it is answered',
   stamp: 'a verdict stamp (APPROVED, NICE LIST, REJECTED) on the word where the verdict is said, an optional second line in sub; only what the video shows or the speaker can honestly say, never a result the brand\'s rules forbid',
   punch: 'a quick push in on the picture on a turning word or a punchline (text is that word); a few per video at most, at least 4 seconds apart, never on a timer',
-  grade_split: 'the before half plays in black and white and the colour comes back on its word_i, the turning word (also give structure.params.until_word_i); only with structure grade_split',
+  grade_split: 'the before half plays in black and white and the colour comes back on its word_i, the turning word (also give structure.params.until_word_i); only with structure grade_split, and only when the before half does not show the product being sold (greyed out, it would look like the thing the video turns away from); when ON SCREEN shows it there, use strike pairs or labels instead',
   check: 'a checklist item ticked off on the word where it is named (K54: Shell, Wheels, Handle, Zippers): the item in text, the list\'s heading in sub of the first item; two to six items; with structure checklist',
   lower: 'a lower third for the product\'s full name, as said, with a short line about it in sub; once per video at most',
   pass: 'a boarding pass for a place the speaker names (BRITISH COLUMBIA), its fields in sub ("FROM:HOME \u00b7 TO:THE SLOPES")',
@@ -728,6 +728,8 @@ export interface KitCue { variant: string; text: string; from: number; to: numbe
 /** What moves the picture itself, drawn by the video server under the titles
  *  (ingest-service/edit-filters.js cleanMoves): black and white from `from`
  *  until the turning word, and punch zooms. */
+/** Said on the card when the black and white is left out because the product itself is on screen in it. */
+export const GREY_PRODUCT_NOTE = 'The black and white was left out: the product you sell is on screen in the part that would be grey, so it would look like the thing the video turns away from.'
 export interface KitMoves { mono: { from: number; until: number } | null; punches: Array<{ at: number; amount: number }>; /** Where the punches push toward: the face, when the take has a face map. */ focus?: { x: number; y: number } }
 
 /** Where each kind of title sits, from the renders (the stills of
@@ -1031,8 +1033,14 @@ export function intentToKit(plan: IntentPlan, words: IntentWord[], o: { seconds:
     if (turnI != null) {
       const until = r3(Math.max(0, words[turnI].start - COLOUR_LEAD))
       const from = fromI != null && fromI > 0 && words[fromI].start < until - 1 ? r3(Math.max(0, words[fromI].start - COLOUR_LEAD)) : 0
-      if (until >= 1 && (o.ctaFrom == null || until < o.ctaFrom)) mono = { from, until }
-      else notes.push(`The black and white was left out: its colour would come back at ${until.toFixed(1)} s.`)
+      // Never the product greyed out (Seb, 2026-12-11, Vera's Copper: "most of this product usually is not real copper"
+      // played over the real bracelet in black and white, and it turned to colour on "this one is different": the same
+      // bracelet the whole time, so it made no sense). The grey is the before, so it shows only what the video turns away from.
+      const grey = (o.faces ?? []).filter((s) => s.t >= from - 0.25 && s.t <= until)
+      const productShown = grey.filter((s) => s.product).length
+      if (!(until >= 1 && (o.ctaFrom == null || until < o.ctaFrom))) notes.push(`The black and white was left out: its colour would come back at ${until.toFixed(1)} s.`)
+      else if (productShown && productShown >= Math.min(2, grey.length)) notes.push(GREY_PRODUCT_NOTE)
+      else mono = { from, until }
     } else notes.push('The black and white was left out: the director gave it no turning word.')
   }
   const punches = plan.moments.filter((m) => m.device === 'punch' && words[m.word_i]).map((m) => ({ at: r3(Math.max(0, words[m.word_i].start - PUNCH_LEAD)), amount: PUNCH_AMOUNT })).sort((a, b) => a.at - b.at)

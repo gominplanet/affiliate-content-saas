@@ -102,11 +102,28 @@ const insertEnable = (inserts) => inserts.map((x) => `between(t,${x.at},${r3(x.a
  *  ZOOM_IN over the first 1.5 seconds, holds, and eases back over the last
  *  0.35 (Seb, 2026-10-30: the 7% ones were too slight to see). */
 const ZOOM_IN = 0.12
+/** The time of a frame for smoothZoom: perspective numbers frames from 1. */
+const FRAME_T = `((in-1)/${FPS})`
 function zoomExpr(zooms) {
-  const T = `on/${FPS}`
+  const T = FRAME_T
   const terms = zooms.map(([a, b]) => `between(${T},${a},${b})*min(1,(${T}-${a})/1.5)*min(1,(${b}-${T})/0.35)`)
   return `1+${ZOOM_IN}*(${terms.join('+')})`
 }
+/** SMOOTH ZOOM (Seb, 2026-12-11: "some shots for some reason are jittery ... can we make sure that the image
+ *  stays smooth?"). zoompan cut its window on whole pixels, so a push-in or a punch drifted up to 3 px off its
+ *  path from one frame to the next, which reads as jitter on a face. perspective draws the same zoom at
+ *  sub-pixel positions (cubic; worst 0.04 px off its path, measured). Its frame number `in` counts every
+ *  frame, also those `enable` passes through untouched, so it draws only inside the windows (and a frame
+ *  either side, where the zoom is 1 and drawing changes nothing) and its clock stays the video's.
+ *  zExpr is in FRAME_T; fx, fy is the point the zoom pushes toward (0.5, 0.5 the centre). Pure. */
+function smoothZoom(zExpr, fx, fy, windows) {
+  const z = `(${zExpr})`
+  const x0 = `(W-W/${z})*${fx}`, y0 = `(H-H/${z})*${fy}`
+  const x1 = `W*${fx}+W/${z}*${r3(1 - fx)}`, y2 = `H*${fy}+H/${z}*${r3(1 - fy)}`
+  const on = windows.map(([a, b]) => `between(n,${Math.max(0, Math.floor(a * FPS) - 1)},${Math.ceil(b * FPS) + 1})`).join('+')
+  return `perspective=x0='${x0}':y0='${y0}':x1='${x1}':y1='${y0}':x2='${x0}':y2='${y2}':x3='${x1}':y3='${y2}':interpolation=cubic:eval=frame:enable='${on}'`
+}
+
 function cleanZooms(raw, totalSec) {
   const out = []
   for (const z of Array.isArray(raw) ? raw.slice(0, 40) : []) {
@@ -489,7 +506,7 @@ function buildEditGraph(opts) {
     if (chain) { g.push(chain); v = 'msm'; smoothed = ks.length }
   }
   if (zooms.length) {
-    g.push(`[${v}]zoompan=z='${zoomExpr(zooms)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${m.w}x${m.h}:fps=${FPS}[mz]`)
+    g.push(`[${v}]${smoothZoom(zoomExpr(zooms), 0.5, 0.5, zooms)}[mz]`)
     v = 'mz'
   }
   if (inserts.length) {
@@ -959,7 +976,7 @@ function monoFilter(mono) {
 }
 /** The zoom at each frame: 1, and each punch's bump up over PUNCH_UP, held, and back over PUNCH_DOWN. Pure. */
 function punchExpr(punches) {
-  const T = `on/${FPS}`
+  const T = FRAME_T
   const terms = punches.map((p) => `${p.amount}*between(${T},${p.at},${r3(p.at + PUNCH_LEN)})*min(1,(${T}-${p.at})/${PUNCH_UP})*min(1,(${r3(p.at + PUNCH_LEN)}-${T})/${PUNCH_DOWN})`)
   return `1+${terms.join('+')}`
 }
@@ -976,8 +993,7 @@ function lookPassGraph(o) {
   const mv = o.moves || null
   if (mv && mv.mono) { g.push(`[${cur}]${monoFilter(mv.mono)}[lm]`); cur = 'lm' }
   if (mv && mv.punches && mv.punches.length) {
-    const w = even(Number(o.w) || 1080), h = even(Number(o.h) || 1920)
-    g.push(`[${cur}]zoompan=z='${punchExpr(mv.punches)}':x='(iw-iw/zoom)*${mv.focus.x}':y='(ih-ih/zoom)*${mv.focus.y}':d=1:s=${w}x${h}:fps=${FPS}[lz]`)
+    g.push(`[${cur}]${smoothZoom(punchExpr(mv.punches), mv.focus.x, mv.focus.y, mv.punches.map((p) => [p.at, p.at + PUNCH_LEN]))}[lz]`)
     cur = 'lz'
   }
   if (o.kit) { g.push(`[1:v]setpts=PTS-STARTPTS,format=rgba[kt]`); g.push(`[${cur}][kt]overlay=0:0:eof_action=pass[lk]`); cur = 'lk' }
@@ -1031,4 +1047,4 @@ const GRADES = {
 
 module.exports = {
   SFX_LIB_LUFS, SFX_VOICE_GUESS, SFX_MAX_CUES, sfxDb, sfxGraph, LEVEL_LUFS, LEVEL_MAX, LEVEL_CEILING, levelGain,
-  GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, smoothZoom, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }

@@ -34,7 +34,7 @@ try { E.buildEditGraph({ segments: [[0, 5]], srcW: 1080, srcH: 1920, formats: ['
 check('asking an upright take for the wide version says why it cannot', /vertical version only/.test(refused), refused)
 const both = E.buildEditGraph({ segments: [[0, 5], [6, 8]], srcW: 1920, srcH: 1080, hasAudio: true, formats: ['wide', 'vertical'], zooms: [[0, 3]], color: true })
 check('both formats come out of one graph, each with its own sound', both.outputs.wide && both.outputs.vertical && both.outputs.wide.a !== both.outputs.vertical.a && /split=2/.test(both.graph) && /asplit=2/.test(both.graph))
-check('colour and zoom go in once, before the formats split', both.graph.indexOf('eq=') < both.graph.indexOf('split=2') && both.graph.indexOf('zoompan') < both.graph.indexOf('split=2'))
+check('colour and zoom go in once, before the formats split', both.graph.indexOf('eq=') < both.graph.indexOf('split=2') && both.graph.indexOf('perspective=') > 0 && both.graph.indexOf('perspective=') < both.graph.indexOf('split=2'))
 check('a take with no sound still gets a sound track', /anullsrc/.test(E.buildEditGraph({ segments: [[0, 5]], srcW: 1920, srcH: 1080, hasAudio: false, formats: ['wide'] }).graph))
 
 // ── The creator's pictures (Seb, 2026-10-30: "add things to the screen by uploads, like PNGs") ──

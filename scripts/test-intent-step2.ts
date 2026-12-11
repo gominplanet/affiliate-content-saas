@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { checkIntent, keepPassing, intentToKit, atIntensity, withEdits, soundOffRead, numbersSaid, DRAWN_TODAY, MOMENT_DEVICES, SLOTS, PUNCH_AMOUNT, type IntentWord, type IntentPlan, type IntentMoment } from '../lib/intent-director'
+import { checkIntent, keepPassing, intentToKit, atIntensity, withEdits, soundOffRead, numbersSaid, DRAWN_TODAY, MOMENT_DEVICES, SLOTS, PUNCH_AMOUNT, GREY_PRODUCT_NOTE, intentSystem, type IntentWord, type IntentPlan, type IntentMoment } from '../lib/intent-director'
 import { shapeKept, runIntent, intentKey, intensityOf, movesSaid, withIntent, type IntentKept } from '../lib/intent-run'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 
@@ -66,6 +66,16 @@ const P204 = plan([
 ], { device: 'grade_split', beat: 'b1', params: { grade: 'mono', until_word_i: since } })
 const k204 = intentToKit(P204, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'highlight' })
 check('204: black and white from the start until "Since", the colour back within 0.02 s of the shipped frame 386 (12.867 s)', !!k204.moves?.mono && k204.moves.mono.from === 0 && Math.abs(k204.moves.mono.until - 12.867) < 0.02 && k204.moves.punches.length === 0, k204.moves)
+// Never the product greyed out (Seb, 2026-12-11, Vera's Copper: the real bracelet in black and white over "most of it is not real copper", then colour on "this one is different").
+const stills = (product: (t: number) => boolean) => Array.from({ length: 85 }, (_, i) => ({ t: i / 2, face: [0.3, 0.1, 0.4, 0.25] as [number, number, number, number], product: product(i / 2) ? [0.2, 0.4, 0.5, 0.3] as [number, number, number, number] : null }))
+const greyed = intentToKit(P204, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'highlight', faces: stills((t) => t > 3 && t < 9) })
+check('the product on screen in the part that would be grey: no black and white, and said why', !greyed.moves?.mono && greyed.notes.includes(GREY_PRODUCT_NOTE) && greyed.titles.length === 2, { moves: greyed.moves, notes: greyed.notes })
+const after = intentToKit(P204, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'highlight', faces: stills((t) => t > 14) })
+check('the product only after the turn: the black and white stays', !!after.moves?.mono && Math.abs(after.moves.mono.until - 12.867) < 0.02 && !after.notes.includes(GREY_PRODUCT_NOTE), after.notes)
+const glimpse = intentToKit(P204, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'highlight', faces: stills((t) => t === 5) })
+check('one still with the product in it is not enough to take the black and white away', !!glimpse.moves?.mono)
+check('without a face map the black and white is drawn as before', !!intentToKit(P204, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'highlight', faces: null }).moves?.mono)
+check('the director is told the grey part never shows the product', /only when the before half does not show the product being sold/.test(intentSystem()))
 check('204: BEFORE and AFTER in one spot above the head, AFTER on "Since"', k204.titles.length === 2 && k204.titles[1].from === 12.95 && k204.titles.every((t) => t.y === SLOTS.label.y))
 check('204 at Clean keeps all of it: the labels and the grade split are its structure', atIntensity(P204, R204, 'clean').moments.length === 2)
 check('204: the grade split also comes from the AFTER label alone when the director gave no turning word', (() => { const k = intentToKit({ ...P204, structure: { device: 'grade_split', beat: 'b1' } }, R204, { seconds: 42.7, ctaFrom: 38.831, style: 'slam' }); return !!k.moves?.mono && Math.abs(k.moves.mono.until - 12.874) < 0.002 })())
@@ -136,7 +146,7 @@ const m204 = EF.cleanMoves(k204.moves, 42.7)
 const g = EF.lookPassGraph({ grade: 'teal', kit: true, moves: m204 })
 check('the grade split goes after the look’s colour and before the titles are laid on, so the titles never lose their colour', /\[lg\]hue=s='clip\(\(t-12\.87\d*\)\/0\.1,0,1\)'\[lm\];\[1:v\]/.test(g.graph) && g.graph.indexOf('hue=') < g.graph.indexOf('overlay'), g.graph)
 const gp = EF.lookPassGraph({ kit: true, moves: EF.cleanMoves({ punches: [{ at: 3 }], focus: { x: 0.5, y: 0.35 } }, 10) })
-check('a punch pushes in under the titles, toward the face', /zoompan=z='1\+0\.08\*between\(on\/30,3,3\.9\)/.test(gp.graph) && /y='\(ih-ih\/zoom\)\*0\.35'/.test(gp.graph) && gp.graph.indexOf('zoompan') < gp.graph.indexOf('overlay'), gp.graph)
+check('a punch pushes in under the titles, toward the face', /perspective=x0='\(W-W\/\(1\+0\.08\*between\(\(\(in-1\)\/30\),3,3\.9\)/.test(gp.graph) && /y0='\(H-H\/\([^']*\)\)\*0\.35'/.test(gp.graph) && /enable='between\(n,89,118\)'/.test(gp.graph) && gp.graph.indexOf('perspective') < gp.graph.indexOf('overlay'), gp.graph)
 check('the server’s punch curve: up over 0.1 s, held, back by 0.9 s', Math.abs(EF.punchAt([{ at: 3, amount: 0.08 }], 3.05) - 1.04) < 1e-9 && EF.punchAt([{ at: 3, amount: 0.08 }], 3.4) === 1.08 && EF.punchAt([{ at: 3, amount: 0.08 }], 4) === 1)
 check('black and white that starts later fades out and back', EF.monoFilter({ from: 3, until: 9 }) === "hue=s='1-clip((t-3)/0.1,0,1)+clip((t-9)/0.1,0,1)'")
 check('the server drops what cannot be drawn: a split in the last half second, punches on top of each other, a punch past the end', (() => { const x = EF.cleanMoves({ mono: { until: 9.8 }, punches: [{ at: 1 }, { at: 1.2 }, { at: 9.9 }] }, 10); return x.mono === null && x.punches.length === 1 })())
