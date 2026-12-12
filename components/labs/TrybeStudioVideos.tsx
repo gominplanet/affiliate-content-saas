@@ -131,8 +131,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
     } catch { setErr('Your videos for this brand could not be read. Check your connection.') }
   }, [brand.id, project?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEdits(null); void load() }, [load])
-  // A video still being made, or made with its captions still being checked against its sound (lib/caption-check).
-  const busy = (edits ?? []).some((e) => (e.status !== 'done' && e.status !== 'failed') || e.studio?.captions?.tone === 'wait')
+  // A video still being made, or made with its captions or pictures still being checked (lib/caption-check, lib/picture-rules).
+  const busy = (edits ?? []).some((e) => (e.status !== 'done' && e.status !== 'failed') || e.studio?.captions?.tone === 'wait' || e.studio?.pictures?.tone === 'wait')
   // CLIP FIRST (lib/studio-clips): the clips each video is put together from, and the videos.
   const clipRows = byLabel((edits ?? []).filter((e) => e.studio?.role === 'clip'))
   const videos = (edits ?? []).filter((e) => e.studio?.role !== 'clip')
@@ -407,6 +407,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
                 {/* ITS CAPTIONS AGAINST ITS OWN FINISHED SOUND (lib/caption-check): a match, what to look at (amber), could not be checked (amber, said), or being checked. */}
                 {e.status === 'done' && e.studio?.captions && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: e.studio.captions.tone === 'ok' ? GREEN : e.studio.captions.tone === 'wait' ? 'var(--text-3)' : AMBER }}>{e.studio.captions.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : e.studio.captions.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : <AlertTriangle size={12} className="mt-[3px] shrink-0" />}<span>{e.studio.captions.text}</span></p>}
+                {/* THE BRIEF'S PICTURE RULES ON THE FINISHED VIDEO (lib/picture-rules, Labs): each rule kept, not kept, or not told. */}
+                {e.status === 'done' && e.studio?.pictures && <PictureRules p={e.studio.pictures} />}
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
                 {/* WHEN MVP DELETES IT (lib/edited-videos; Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
                 {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[12.5px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}
@@ -484,6 +486,26 @@ function RejectWhy({ editId, name, projectId, onDone }: { editId: string; name: 
         </div>
       )}
       {said && <p style={{ color: 'var(--text-3)' }}>{said}</p>}
+    </div>
+  )
+}
+
+/** The brief's picture rules as checked on the finished video (lib/picture-rules): the line, green only when every
+ *  rule was kept; each rule under it, what was not kept or not told first; all kept folds the list away. */
+function PictureRules({ p }: { p: NonNullable<NonNullable<StudioEdit['studio']>['pictures']> }) {
+  const color = p.tone === 'ok' ? GREEN : p.tone === 'wait' || p.tone === 'none' ? 'var(--text-3)' : AMBER
+  const icon = p.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : p.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : p.tone === 'none' ? null : <AlertTriangle size={12} className="mt-[3px] shrink-0" />
+  const list = (
+    <ul className="space-y-0.5 pl-4">
+      {p.items.map((it, k) => <li key={k} className="text-[12.5px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{it.tone === 'ok' ? <Check size={11} className="mt-[3px] shrink-0" style={{ color: GREEN }} /> : <AlertTriangle size={11} className="mt-[3px] shrink-0" />}<span>{it.text}</span></li>)}
+    </ul>
+  )
+  return (
+    <div className="space-y-1">
+      <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color }}>{icon}<span>{p.text}</span></p>
+      {p.items.length > 0 && (p.tone === 'ok'
+        ? <details><summary className="text-[12px] font-semibold cursor-pointer pl-4" style={{ color: ACCENT }}>See each rule</summary>{list}</details>
+        : list)}
     </div>
   )
 }

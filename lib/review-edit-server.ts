@@ -19,6 +19,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { transcribeToCues, transcribeToCuesStrict, transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { keepCaptionWords, readCaptionWords, cutsOf, segmentCuts, compareCaptions, captionCheckDue, type CaptionCheck, type CaptionWordsKept } from '@/lib/caption-check'
+import { pictureRulesOf, pictureAsk, judgePictureRules, pictureCheckDue, PICTURE_SYSTEM, type PictureCheck } from '@/lib/picture-rules'
 import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
@@ -197,7 +198,9 @@ export interface EditRow {
     /** The caption words it was sent to be made with, on the finished clock, and where its pieces meet (lib/caption-check). */
     captionWords?: CaptionWordsKept
     /** Those captions against the finished file's own sound, once made (lib/caption-check). */
-    captionCheck?: CaptionCheck } | null
+    captionCheck?: CaptionCheck
+    /** The brief's picture rules against the finished file's pictures, once made (lib/picture-rules, Labs). */
+    pictureCheck?: PictureCheck } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -1667,8 +1670,8 @@ export async function checkCaptions(db: Db, id: string, userId: string): Promise
   const was = row.info?.captionCheck ?? null
   if (!captionCheckDue(was, url, Date.now())) return null
   const tries = (was && was.url === url && (was.state === 'missed' || was.state === 'checking') ? (was.tries ?? 1) : 0) + 1
-  if (!await keepCaptionCheck(db, id, userId, url, { state: 'checking', url, at: now(), tries })) return null
-  const missed = async (why: string) => { await keepCaptionCheck(db, id, userId, url, { state: 'missed', missed: why, url, at: now(), tries }); return 'missed' as const }
+  if (!await keepCheck(db, id, userId, url, { captionCheck: { state: 'checking', url, at: now(), tries } })) return null
+  const missed = async (why: string) => { await keepCheck(db, id, userId, url, { captionCheck: { state: 'missed', missed: why, url, at: now(), tries } }); return 'missed' as const }
   if (!transcriptionConfigured()) return missed('MVP has no speech service set up')
   // Its sound alone, small, for the listen; deleted straight after.
   const audio = await videoServer<{ url: string }>('/stream-audio', { url, userId }, 240_000)
@@ -1692,17 +1695,80 @@ export async function checkCaptions(db: Db, id: string, userId: string): Promise
   // What it cost (Whisper, lib/ai-usage), once per listen.
   recordUsage({ userId, tier: await tierOf(db, userId), feature: 'caption_check', model: 'fal-whisper', images: 1 })
   const r = compareCaptions(kept.words, cues.map((c) => ({ text: c.text, start: c.start, end: c.end })), { cuts: kept.cuts })
-  return await keepCaptionCheck(db, id, userId, url, { ...r, url, at: now(), tries }) ? r.state : null
+  return await keepCheck(db, id, userId, url, { captionCheck: { ...r, url, at: now(), tries } }) ? r.state : null
 }
 
-/** A caption check kept on its video, only while the file it was made on is
- *  still that video's (a video made again in the meantime gets its own). */
-async function keepCaptionCheck(db: Db, id: string, userId: string, url: string, check: CaptionCheck): Promise<boolean> {
+/** A check on a finished video (its captions, its pictures) kept on it, only
+ *  while the file it was made on is still that video's (a video made again in
+ *  the meantime gets its own), read fresh so the other check is kept too. */
+async function keepCheck(db: Db, id: string, userId: string, url: string, check: { captionCheck: CaptionCheck } | { pictureCheck: PictureCheck }): Promise<boolean> {
   const { data } = await db.from('review_edits').select('status,outputs,info').eq('id', id).eq('user_id', userId).maybeSingle()
   const freshUrl = String((data?.outputs as Record<string, { url?: string }> | null)?.vertical?.url || '')
   if (!data || data.status !== 'done' || freshUrl !== url) return false
-  await set(db, id, { info: { ...((data.info as Record<string, unknown> | null) || {}), captionCheck: check } })
+  await set(db, id, { info: { ...((data.info as Record<string, unknown> | null) || {}), ...check } })
   return true
+}
+
+/** THE BRIEF'S PICTURE RULES AGAINST THE FINISHED FILE (lib/picture-rules;
+ *  Labs, lib/labs-preview picture_rules). A Video Builder video, once made, is
+ *  looked at one picture a second (MVP's eyes, lib/set-eyes-ai), captions and
+ *  titles on it as the brand sees it, for what its brand's brief says must be
+ *  shown (and by when), must never be shown, and how long the product waits.
+ *  What it found is kept on the video for its card. Nothing is blocked. A
+ *  check that could not run is kept as that and tried again (three times at
+ *  most), never as a pass; a brief with no rule about the picture is said as
+ *  that. Its state, or null when there was nothing to do. */
+export async function checkPictures(db: Db, id: string, userId: string): Promise<PictureCheck['state'] | null> {
+  const { data } = await db.from('review_edits').select('*').eq('id', id).eq('user_id', userId).maybeSingle()
+  const row = data as EditRow | null
+  if (!row || row.status !== 'done' || row.studio_role === 'clip' || !row.studio_brand_id) return null
+  const out = row.outputs?.vertical
+  const url = String(out?.url || '')
+  if (!url || !ownPath(url, userId)) return null
+  const tier = await tierOf(db, userId)
+  if (!canUsePreview('picture_rules', tier)) return null
+  const was = row.info?.pictureCheck ?? null
+  if (!pictureCheckDue(was, url, Date.now())) return null
+  const tries = (was && was.url === url && (was.state === 'missed' || was.state === 'checking') ? (was.tries ?? 1) : 0) + 1
+  const { data: brief } = await db.from('trybe_brand_rules').select('brand_name, sheet').eq('user_id', userId).eq('brand_id', row.studio_brand_id).maybeSingle()
+  const sheet = brief?.sheet ? readSheet(brief.sheet) : null
+  const rules = pictureRulesOf(sheet)
+  if (!rules.length) {
+    const none = sheet ? 'the brief has nothing about what must or must not be on screen' : 'MVP has no brief for this brand yet'
+    return await keepCheck(db, id, userId, url, { pictureCheck: { state: 'none', none, url, at: now(), tries } }) ? 'none' : null
+  }
+  if (!await keepCheck(db, id, userId, url, { pictureCheck: { state: 'checking', url, at: now(), tries } })) return null
+  const missed = async (why: string) => { await keepCheck(db, id, userId, url, { pictureCheck: { state: 'missed', missed: why, url, at: now(), tries } }); return 'missed' as const }
+  const seconds = Number(out?.seconds) || 0
+  if (!(seconds > 0)) return missed('MVP does not know how long it is')
+  // One picture a second of the finished file (40 spread through a longer one), as the eyes look at a clip.
+  const fp = await videoServer<{ frames: { at: number; jpg: string }[] }>('/probe', { url, at: eyesTimes(seconds), width: EYES_WIDTH }, 240_000)
+  if (!fp.ok || !Array.isArray(fp.data.frames) || !fp.data.frames.length) return missed(fp.ok ? 'MVP\u2019s video server took no pictures of it' : fp.status === 404 || fp.status === 0 ? 'MVP\u2019s video server is being updated' : `MVP\u2019s video server could not take pictures of it (${oneStop(fp.error)})`)
+  const frames = fp.data.frames
+  const raw = await lookWithEyes({ system: PICTURE_SYSTEM, ask: pictureAsk({ seconds, stills: frames.map((f) => f.at), product: row.product || sheet?.product || null, brand: brief?.brand_name ? String(brief.brand_name) : null, rules }), stills: frames, who: { userId, tier }, feature: 'studio_picture_rules' })
+  if (!raw) return missed('MVP could not look at its pictures')
+  const judged = judgePictureRules(rules, raw, { seconds, frames: frames.length })
+  return await keepCheck(db, id, userId, url, { pictureCheck: { ...judged, url, at: now(), tries } }) ? judged.state : null
+}
+
+/** Video Builder videos made in the last six hours whose pictures are still
+ *  to be checked, for members it is open to: the next `max` of them, newest
+ *  first. How many were looked at. */
+export async function pictureChecksDue(db: Db, max = 1): Promise<number> {
+  const since = new Date(Date.now() - 6 * 3600_000).toISOString()
+  const { data, error } = await db.from('review_edits').select('id,user_id,outputs,check:info->pictureCheck')
+    .eq('status', 'done').gt('made_at', since).not('studio_brand_id', 'is', null).or('studio_role.is.null,studio_role.neq.clip').order('made_at', { ascending: false }).limit(40)
+  if (error || !data) return 0
+  const open = new Map<string, boolean>()
+  let n = 0
+  for (const r of data as unknown as Array<{ id: string; user_id: string; outputs: Record<string, { url?: string }> | null; check: PictureCheck | null }>) {
+    if (n >= max) break
+    if (!pictureCheckDue(r.check, String(r.outputs?.vertical?.url || ''), Date.now())) continue
+    if (!open.has(r.user_id)) open.set(r.user_id, canUsePreview('picture_rules', await tierOf(db, r.user_id)))
+    if (!open.get(r.user_id)) continue
+    if (await checkPictures(db, r.id, r.user_id).catch(() => null)) n++
+  }
+  return n
 }
 
 /** Videos made in the last six hours whose captions are still to be checked

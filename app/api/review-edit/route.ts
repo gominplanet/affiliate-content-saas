@@ -40,6 +40,7 @@ import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
 import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
 import { captionCheckWords } from '@/lib/caption-check'
+import { pictureCheckWords } from '@/lib/picture-rules'
 import { recordUsage } from '@/lib/ai-usage'
 import { PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { readScripts } from '@/lib/studio-scripts'
@@ -113,7 +114,7 @@ async function gate() {
 
 /** What the page shows for one video: never the whole transcript. server:
  *  what the video server says about it while it is being made. */
-function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, turn?: number | null) {
+function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, turn?: number | null, o: { pictures?: boolean } = {}) {
   const onServer = r.status === 'making' && server
     ? (server.progress[`edit-${r.id}`] ? { ...server.progress[`edit-${r.id}`], others: server.others } : { missing: true as const })
     : null
@@ -187,6 +188,8 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       ...(r.studio_role === 'combo' && r.info?.qa?.sheet ? { qaSheet: r.info.qa.sheet } : {}),
       // Its captions against the finished file's own sound (lib/caption-check): matched, what to look at, could not run, or being checked.
       captions: r.status === 'done' ? captionCheckWords(r.info?.captionCheck, { captioned: !!r.info?.captionWords, madeAt: r.made_at }) : null,
+      // Its pictures against the brief's picture rules (lib/picture-rules, Labs): kept, not kept, could not tell, or being looked at.
+      pictures: r.status === 'done' && r.studio_role !== 'clip' ? pictureCheckWords(r.info?.pictureCheck, { expected: !!o.pictures, madeAt: r.made_at }) : null,
       // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
       ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null, stills: (r.info.joined.stills ?? []).map((x) => ({ round: x.round, sheet: x.sheet ?? null, pass: x.made ? x.pass ?? null : null, made: x.made, fixed: x.fixed ?? [] })) } : {}),
     } : null,
@@ -317,7 +320,7 @@ export async function GET(request: Request) {
     if (waitingRead.length) Object.assign(turns, placesInLine(await lineOrder(db, 'read'), waitingRead, await busy('reading')))
   }
   return NextResponse.json({
-    edits: rows.map((r: EditRow) => view(r, server, asinOf(r), turns[r.id] ?? null)),
+    edits: rows.map((r: EditRow) => view(r, server, asinOf(r), turns[r.id] ?? null, { pictures: canUsePreview('picture_rules', g.tier) })),
     /** The month's edited videos (100 a month on Pro, 25 in the first week). */
     allowance: await editAllowance(db, g.userId, g.tier),
     /** TRYBE ads, on their own (250 a month on Pro, 62 in the first week). */
