@@ -39,6 +39,7 @@ import { brollFilesLine, videoServer, moveQueue, deleteRaw, removeEdit, ownPath,
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
 import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
+import { captionCheckWords } from '@/lib/caption-check'
 import { recordUsage } from '@/lib/ai-usage'
 import { PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { readScripts } from '@/lib/studio-scripts'
@@ -184,6 +185,8 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
       } } : {}),
       // Its stills sheet, one frame 0.7 s into each title the editor placed (the video server's, after the render).
       ...(r.studio_role === 'combo' && r.info?.qa?.sheet ? { qaSheet: r.info.qa.sheet } : {}),
+      // Its captions against the finished file's own sound (lib/caption-check): matched, what to look at, could not run, or being checked.
+      captions: r.status === 'done' ? captionCheckWords(r.info?.captionCheck, { captioned: !!r.info?.captionWords, madeAt: r.made_at }) : null,
       // A shoot sheet variation (lib/variation): its QA sheet and the viewer check.
       ...(r.info?.joined ? { variation: true, qaSheet: r.info?.qa?.sheet ?? null, viewer: r.info?.qa?.viewer ?? null, stills: (r.info.joined.stills ?? []).map((x) => ({ round: x.round, sheet: x.sheet ?? null, pass: x.made ? x.pass ?? null : null, made: x.made, fixed: x.fixed ?? [] })) } : {}),
     } : null,

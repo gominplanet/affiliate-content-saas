@@ -131,7 +131,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
     } catch { setErr('Your videos for this brand could not be read. Check your connection.') }
   }, [brand.id, project?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEdits(null); void load() }, [load])
-  const busy = (edits ?? []).some((e) => e.status !== 'done' && e.status !== 'failed')
+  // A video still being made, or made with its captions still being checked against its sound (lib/caption-check).
+  const busy = (edits ?? []).some((e) => (e.status !== 'done' && e.status !== 'failed') || e.studio?.captions?.tone === 'wait')
   // CLIP FIRST (lib/studio-clips): the clips each video is put together from, and the videos.
   const clipRows = byLabel((edits ?? []).filter((e) => e.studio?.role === 'clip'))
   const videos = (edits ?? []).filter((e) => e.studio?.role !== 'clip')
@@ -404,6 +405,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {e.status === 'failed' && e.studio?.role === 'combo' && !needsNewTake(e.note) && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[12.5px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
                 {/* WHAT WAS MADE, said from what the video server reported: music left out reads amber, never as in (lib/studio-render). */}
                 {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
+                {/* ITS CAPTIONS AGAINST ITS OWN FINISHED SOUND (lib/caption-check): a match, what to look at (amber), could not be checked (amber, said), or being checked. */}
+                {e.status === 'done' && e.studio?.captions && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: e.studio.captions.tone === 'ok' ? GREEN : e.studio.captions.tone === 'wait' ? 'var(--text-3)' : AMBER }}>{e.studio.captions.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : e.studio.captions.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : <AlertTriangle size={12} className="mt-[3px] shrink-0" />}<span>{e.studio.captions.text}</span></p>}
                 {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
                 {/* WHEN MVP DELETES IT (lib/edited-videos; Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
                 {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[12.5px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}

@@ -1,12 +1,13 @@
 /**
  * GET /api/cron/review-edits — moves the review editor's queue (lib/review-
  * edit-server moveQueue): stuck work back in line, the next video sent to the
- * video server, the next one read, old raw uploads deleted. Every two
+ * video server, the next one read, old raw uploads deleted, and a finished
+ * video's captions checked when the check after its make fell over. Every two
  * minutes, so a batch added at night is worked through by morning.
  * Auth: Vercel cron carries `Authorization: Bearer ${CRON_SECRET}`.
  */
 import { NextResponse } from 'next/server'
-import { moveQueue, editDb } from '@/lib/review-edit-server'
+import { moveQueue, captionChecksDue, editDb } from '@/lib/review-edit-server'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -18,7 +19,9 @@ export async function GET(request: Request) {
   try {
     // Up to three read side by side (READ_AT_ONCE), so a Video Builder set's clips are read in a few minutes.
     const done = await moveQueue(editDb(), { readBudget: 3 })
-    return NextResponse.json({ ok: true, ...done })
+    // A video whose caption check after its make fell over is checked here (lib/caption-check), one a tick.
+    const captionsChecked = await captionChecksDue(editDb(), 1).catch(() => 0)
+    return NextResponse.json({ ok: true, ...done, captionsChecked })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     // Before the table exists, say so rather than failing every two minutes.

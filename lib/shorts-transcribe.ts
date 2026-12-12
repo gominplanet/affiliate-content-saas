@@ -45,10 +45,10 @@ export async function transcribeToCues(mediaUrl: string, opts: { prompt?: string
  *  (2026-11-30): a Top 100 video whose listen fell over was saved as "MVP
  *  heard no words in it" and never heard again. [] here means Whisper really
  *  heard nothing. */
-export async function transcribeToCuesStrict(mediaUrl: string): Promise<TranscriptCue[]> {
+export async function transcribeToCuesStrict(mediaUrl: string, opts: { prompt?: string } = {}): Promise<TranscriptCue[]> {
   if (!mediaUrl) return []
   if (!process.env.FAL_KEY) throw new Error('transcription is not set up (no fal key)')
-  return transcribeOnce(mediaUrl, '', true)
+  return transcribeOnce(mediaUrl, String(opts.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 400), true)
 }
 
 async function transcribeOnce(mediaUrl: string, prompt: string, strict = false): Promise<TranscriptCue[]> {

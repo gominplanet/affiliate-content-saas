@@ -10,7 +10,7 @@
 import { NextResponse } from 'next/server'
 import { after } from 'next/server'
 import { readRenderJob } from '@/lib/render-job'
-import { finishMaking, moveQueue, editDb } from '@/lib/review-edit-server'
+import { finishMaking, moveQueue, checkCaptions, editDb } from '@/lib/review-edit-server'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -22,8 +22,11 @@ export async function POST(request: Request) {
   const job = readRenderJob(String(body.job || ''))
   if (!job || !job.shortId.startsWith('edit-')) return NextResponse.json({ error: 'bad job' }, { status: 400 })
   const db = editDb()
-  const found = await finishMaking(db, job.shortId.slice('edit-'.length), job.userId, body)
+  const id = job.shortId.slice('edit-'.length)
+  const found = await finishMaking(db, id, job.userId, body)
   // The server is free: the next video in line starts now, not at the next tick.
   after(async () => { try { await moveQueue(db, { readBudget: 0 }) } catch { /* the cron picks it up */ } })
+  // A captioned video made: its captions against its own finished sound (lib/caption-check). Nothing to check returns at once.
+  if (found && body.ok === true) after(async () => { try { await checkCaptions(db, id, job.userId) } catch { /* the cron picks it up */ } })
   return NextResponse.json({ ok: found })
 }

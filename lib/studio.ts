@@ -36,6 +36,8 @@ export interface StudioEdit {
       plan?: IntentPlan | null; words?: PackedWords | null; edits?: IntentEdit[] | null }
     /** The stills checked before the render, one per look (lib/studio-learned StillRound). */
     stills?: Array<{ round: number; sheet: string | null; pass: boolean | null; made: boolean; fixed: string[] }>
+    /** Its captions against the finished file's own sound, as the card says it (lib/caption-check). */
+    captions?: { tone: 'ok' | 'warn' | 'missed' | 'wait'; text: string } | null
   } | null
   /** What went on it, as the video server reported (lib/studio-render). */
   placed?: { music?: MusicPlaced | null } | null

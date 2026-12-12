@@ -17,7 +17,8 @@
 // creator is finished with the video, or two days after it was made.
 
 import { createAdminClient } from '@/lib/supabase/admin'
-import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
+import { transcribeToCues, transcribeToCuesStrict, transcriptionConfigured } from '@/lib/shorts-transcribe'
+import { keepCaptionWords, readCaptionWords, cutsOf, segmentCuts, compareCaptions, captionCheckDue, type CaptionCheck, type CaptionWordsKept } from '@/lib/caption-check'
 import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
@@ -192,7 +193,11 @@ export interface EditRow {
     /** What MVP saw, one picture a second (lib/set-eyes, Labs): the B-roll's product sounds, and this clip's own. */
     eyes?: EyesKept
     /** When MVP removed its finished copy, 30 days after it was made (lib/review-edit-retention). */
-    outputsRemovedAt?: string } | null
+    outputsRemovedAt?: string
+    /** The caption words it was sent to be made with, on the finished clock, and where its pieces meet (lib/caption-check). */
+    captionWords?: CaptionWordsKept
+    /** Those captions against the finished file's own sound, once made (lib/caption-check). */
+    captionCheck?: CaptionCheck } | null
   words: Word[] | null; shots: Shot[] | null; plan: Plan | null; outputs: Record<string, { url: string; seconds: number }> | null
   attempts: number; made_at: string | null; raw_deleted_at: string | null; created_at: string; updated_at: string
   /** A TRYBE ad from a batch (migration 468): its batch, its script once
@@ -1180,6 +1185,9 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     ...(kitMix && kit ? { kit: { mix: kitMix } } : {}),
     ...(clipBare ? { bare: true } : {}),
   }
+  // THE CAPTIONS IT IS SENT WITH (a Video Builder video, never a clip: a clip
+  // is checked inside each video it is put into), for checkCaptions once made.
+  info = { ...info, captionWords: !clip && !clipBare && row.studio_brand_id ? keepCaptionWords(spec.words, { cuts: segmentCuts(spec.segments), seconds: spec.seconds }) : undefined, captionCheck: undefined } as NonNullable<EditRow['info']>
   await set(db, row.id, { info: { ...info, placed } })
   const broll = brollNow
   // A voiceover goes to its own address, so a server from before them
@@ -1507,7 +1515,8 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const placed: Placed = { title: null, pictures: [], callouts: [], music: music ? ('missed' in music ? { label: music.label, missed: music.missed } : { label: music.label, asked: true }) : null, ...(plan && mix ? { kit: { mix, ...(pack ? { pack: keepPack(pack), season: !!pack.season } : {}) } } : {}), ...(sfxLevel !== 'none' ? { sfx: { level: sfxLevel, cues: sfx.map((x) => ({ name: x.name, at: x.at })) } } : {}), ...(levelOn ? { level: { labels: (mine as PartRow[]).map((p, j) => p.studio_part || `Clip ${j + 1}`) } } : {}), ...(cutPlaced ? { cutout: cutPlaced } : {}), ...(talkingJoins && mine.length > 1 ? { joins: { choice: joinChoice, blend: smooth, count: mine.length - 1 } } : {}) }
     // With the editor off (or None), an earlier make's editor plan goes, so the video's card never shows titles it does not have.
     const editorOff = !!cs.kit && !pieceOn(cs.kit, 'editor')
-    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(editorOff ? { intent: undefined } : intent ? { intent } : {}) } })
+    // THE CAPTIONS IT IS SENT WITH, so the finished file's sound can be checked against them (checkCaptions).
+    await set(db, c.id, { info: { ...(c.info || {}), placed, clipFailed: false, ...(choice ? { kitK } : {}), ...(editorOff ? { intent: undefined } : intent ? { intent } : {}), captionWords: keepCaptionWords(lookWords, { cuts: cutsOf(each.map((x) => x.seconds)), seconds: all.seconds }), captionCheck: undefined } })
     const idx = (mine as PartRow[]).map((p) => {
       if (!clipIndex.has(p.id)) { clipIndex.set(p.id, clipUrls.length); clipUrls.push(String(p.outputs!.vertical.url)) }
       return clipIndex.get(p.id)!
@@ -1638,6 +1647,80 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
   if (row.studio_role === 'clip') await releaseCombos(db, userId, id, madeAt).catch(() => { /* the queue's sweep picks them up */ })
   return true
+}
+
+/** THE CAPTIONS AGAINST THE FINISHED FILE'S OWN SOUND (lib/caption-check;
+ *  Seb's method, spec 3.3 and 5.5 step 7). A Video Builder video made with
+ *  captions is listened to once, its own finished file, and what is heard is
+ *  compared with the captions it was drawn with: a word cut off where two
+ *  pieces meet, a restart kept, speech with no caption, captions early or
+ *  late. What it found is kept on the video for its card. A check that could
+ *  not run is kept as that, said, and tried again (three times at most),
+ *  never kept as a pass. Its state, or null when there was nothing to check. */
+export async function checkCaptions(db: Db, id: string, userId: string): Promise<CaptionCheck['state'] | null> {
+  const { data } = await db.from('review_edits').select('*').eq('id', id).eq('user_id', userId).maybeSingle()
+  const row = data as EditRow | null
+  if (!row || row.status !== 'done' || row.studio_role === 'clip') return null
+  const kept = readCaptionWords(row.info?.captionWords)
+  const url = String(row.outputs?.vertical?.url || '')
+  if (!kept || !url || !ownPath(url, userId)) return null
+  const was = row.info?.captionCheck ?? null
+  if (!captionCheckDue(was, url, Date.now())) return null
+  const tries = (was && was.url === url && (was.state === 'missed' || was.state === 'checking') ? (was.tries ?? 1) : 0) + 1
+  if (!await keepCaptionCheck(db, id, userId, url, { state: 'checking', url, at: now(), tries })) return null
+  const missed = async (why: string) => { await keepCaptionCheck(db, id, userId, url, { state: 'missed', missed: why, url, at: now(), tries }); return 'missed' as const }
+  if (!transcriptionConfigured()) return missed('MVP has no speech service set up')
+  // Its sound alone, small, for the listen; deleted straight after.
+  const audio = await videoServer<{ url: string }>('/stream-audio', { url, userId }, 240_000)
+  if (!audio.ok) return missed(audio.status === 404 || audio.status === 0 ? 'MVP\u2019s video server is being updated' : `MVP\u2019s video server could not take its sound (${oneStop(audio.error)})`)
+  const heardPath = ownPath(audio.data.url, userId)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let cues: Awaited<ReturnType<typeof transcribeToCuesStrict>>
+  try {
+    // The brand and the product as the hint, as the captions were written with (nameHint).
+    const hint = await nameHint(db, row).catch(() => '')
+    cues = await Promise.race([
+      transcribeToCuesStrict(audio.data.url, { prompt: hint }),
+      new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('slow')), 150_000) }),
+    ])
+  } catch (e) {
+    return missed(e instanceof Error && e.message === 'slow' ? 'the listen took longer than two and a half minutes' : 'the listen did not finish')
+  } finally {
+    if (timer) clearTimeout(timer)
+    if (heardPath) await db.storage.from(EDIT_BUCKET).remove([heardPath]).catch(() => null)
+  }
+  // What it cost (Whisper, lib/ai-usage), once per listen.
+  recordUsage({ userId, tier: await tierOf(db, userId), feature: 'caption_check', model: 'fal-whisper', images: 1 })
+  const r = compareCaptions(kept.words, cues.map((c) => ({ text: c.text, start: c.start, end: c.end })), { cuts: kept.cuts })
+  return await keepCaptionCheck(db, id, userId, url, { ...r, url, at: now(), tries }) ? r.state : null
+}
+
+/** A caption check kept on its video, only while the file it was made on is
+ *  still that video's (a video made again in the meantime gets its own). */
+async function keepCaptionCheck(db: Db, id: string, userId: string, url: string, check: CaptionCheck): Promise<boolean> {
+  const { data } = await db.from('review_edits').select('status,outputs,info').eq('id', id).eq('user_id', userId).maybeSingle()
+  const freshUrl = String((data?.outputs as Record<string, { url?: string }> | null)?.vertical?.url || '')
+  if (!data || data.status !== 'done' || freshUrl !== url) return false
+  await set(db, id, { info: { ...((data.info as Record<string, unknown> | null) || {}), captionCheck: check } })
+  return true
+}
+
+/** Videos made in the last six hours whose captions are still to be checked
+ *  (the check after the make fell over, or the make was picked up from the
+ *  video server later): the next `max` of them, newest first. How many were checked. */
+export async function captionChecksDue(db: Db, max = 1): Promise<number> {
+  const since = new Date(Date.now() - 6 * 3600_000).toISOString()
+  const { data, error } = await db.from('review_edits').select('id,user_id,outputs,check:info->captionCheck')
+    .eq('status', 'done').gt('made_at', since).not('info->captionWords', 'is', null).order('made_at', { ascending: false }).limit(40)
+  if (error || !data) return 0
+  let n = 0
+  for (const r of data as unknown as Array<{ id: string; user_id: string; outputs: Record<string, { url?: string }> | null; check: CaptionCheck | null }>) {
+    if (n >= max) break
+    if (!captionCheckDue(r.check, String(r.outputs?.vertical?.url || ''), Date.now())) continue
+    await checkCaptions(db, r.id, r.user_id).catch(() => null)
+    n++
+  }
+  return n
 }
 
 /** Delete a video's raw uploads now. */
