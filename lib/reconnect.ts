@@ -12,13 +12,14 @@
 // people know not to browse amazon pages and let MVP do its thing ...
 // preferably at night ... message 500 brands with a specific message through
 // a 6 hour period"). Each day's brands go out spread evenly across a window,
-// 11 PM for 6 hours by default, at most 500 a day, never two closer than 30
+// 11 PM for 6 hours by default, at most 1,000 a day, never two closer than 30
 // seconds, a little uneven so it is not machine regular. Brands messaged in
 // the last 90 days and brands the member marks "don't contact" are skipped.
 //
 // Pure, so it is tested (scripts/test-reconnect.ts).
 
-export const RECONNECT_MAX_PER_DAY = 500
+// 1,000 since 2026-12-12 (Seb; migration 492 lets the database hold it). 500 stays the starting choice.
+export const RECONNECT_MAX_PER_DAY = 1000
 export const RECONNECT_DEFAULT_PER_DAY = 500
 // 10 and 12 hours (2026-12-11): a member at work all day can send through the working day with Chrome left on.
 export const WINDOW_HOURS = [4, 6, 8, 10, 12] as const
@@ -295,8 +296,14 @@ export function nextSendAt(o: { now: Date; sentAt: string[]; perDay: number; tim
   return at
 }
 
-/** About how many nights a list takes at a day's amount. Pure. */
-export const nightsFor = (queued: number, perDay: number) => (queued <= 0 ? 0 : Math.ceil(queued / Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, perDay))))
+/** At most how many brands one window holds, never two closer than MIN_GAP_S: 120 an hour. Pure. */
+export const windowFits = (hours: number) => Math.floor((hours * 3600) / MIN_GAP_S)
+/** The shortest window that holds a day's amount, or null when none does. Pure. */
+export const hoursFor = (perDay: number) => WINDOW_HOURS.find((h) => windowFits(h) >= perDay) ?? null
+/** How many go out a day: the day's amount, or what the window holds when that is fewer. Pure. */
+export const perDayIn = (perDay: number, hours?: number) => Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, perDay, hours ? windowFits(hours) : Infinity))
+/** About how many nights a list takes at a day's amount (and in a window that size, when given). Pure. */
+export const nightsFor = (queued: number, perDay: number, hours?: number) => (queued <= 0 ? 0 : Math.ceil(queued / perDayIn(perDay, hours)))
 
 // ── THE MESSAGE ──
 /** One brand's message: its version (the versions take turns), its name and product filled in. Pure. */

@@ -206,7 +206,7 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // RECONNECT WITH BRANDS (lib/reconnect; Seb, 2026-12-10: "send a mass message to all of the brands they've ever
   // communicated with, or even better, all of the brands that are on their active accepted campaigns"): one
   // message per Creator Connections brand, sent by SCOUT across a window the member picks (11 PM for 6 hours by
-  // default), at most 500 a day. Admin first; OPEN to Pro since 2026-12-11, the day SCOUT 1.69.0 went live in the
+  // default), at most 1,000 a day. Admin first; OPEN to Pro since 2026-12-11, the day SCOUT 1.69.0 went live in the
   // Chrome Web Store (Seb: "we can unlock it for all pro subscribers").
   cc_reconnect: 'labs',
   // SOUND EFFECTS (lib/sfx; Seb, 2026-12-10: "add sound effects that make sense to the clip ... if the user wants

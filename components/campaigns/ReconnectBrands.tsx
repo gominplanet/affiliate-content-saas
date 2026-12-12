@@ -7,7 +7,7 @@
 // never messaged), write the message (MVP writes three versions that take
 // turns), choose the pace and the window (tonight at 11 PM for 6 hours by
 // default, or now, or any hour), and this page sends through SCOUT while it is
-// open: one brand at a time, spread across the window, at most 500 a day.
+// open: one brand at a time, spread across the window, at most 1,000 a day.
 //
 // WHAT FAILURE LOOKS LIKE: each brand says sent, failed (with SCOUT's reason)
 // or skipped; five failures in a row pause the run and say why, so a signed
@@ -18,7 +18,7 @@ import { Loader2, Send, Pause, Play, Square, RotateCcw, Sparkles, Moon, Ban, Ale
 import { requestSendByAsin, requestSendByBrand, requestBrandChats, requestAllBrandChats, requestCcBrands, requestReconnectAuto, requestReconnectState, requestMyCcCampaigns, requestCcBrandRead, getScoutStatus, type CcBrand, type MessagesChat } from '@/lib/extension-frame'
 import { scoutAtLeast, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION, SCOUT_CC_CHATS_ALL_MIN_VERSION } from '@/lib/scout-version'
 import {
-  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY, hourWords, windowWords,
+  AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, MIN_GAP_S, hourWords, windowWords, windowFits, hoursFor, nightsFor,
   messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, cleanSaved, SAVED_MAX, type SavedMessage, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
 
@@ -77,7 +77,7 @@ export default function ReconnectBrands() {
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
       <div>
         <h1 className="text-xl font-bold">Reconnect with brands</h1>
-        <p className="text-sm mt-1" style={soft}>One message to each brand you choose, sent by SCOUT in your own Amazon account, spread out across a window you pick. At most {RECONNECT_MAX_PER_DAY} brands a day.</p>
+        <p className="text-sm mt-1" style={soft}>One message to each brand you choose, sent by SCOUT in your own Amazon account, spread out across a window you pick. At most {RECONNECT_MAX_PER_DAY.toLocaleString()} brands a day.</p>
       </div>
       {live ? <RunPanel st={st} reload={load} /> : <Setup st={st} reload={load} />}
     </div>
@@ -96,6 +96,14 @@ function Guidance({ scout = false }: { scout?: boolean }) {
       </div>
     </div>
   )
+}
+
+/** Said when the day's amount is more than the window holds (never two closer than 30 seconds): what goes, and the hours that fit it all. */
+function TooMany({ perDay, hours }: { perDay: number; hours: number }) {
+  const fits = windowFits(hours)
+  if (perDay <= fits) return null
+  const need = hoursFor(perDay)
+  return <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: '#b45309' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {hours} hours hold about {fits.toLocaleString()} brands, since they go at least {MIN_GAP_S} seconds apart. So about {fits.toLocaleString()} a day go out, not {perDay.toLocaleString()}.{need ? ` For ${perDay.toLocaleString()} a day, pick ${need} hours or more.` : ''}</p>
 }
 
 function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
@@ -218,7 +226,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [writing, setWriting] = useState(false)
   const [writeSecs, setWriteSecs] = useState(0)
   const [writeSaid, setWriteSaid] = useState('')
-  const [perDay, setPerDay] = useState(RECONNECT_MAX_PER_DAY)
+  const [perDay, setPerDay] = useState(RECONNECT_DEFAULT_PER_DAY)
   const [hours, setHours] = useState<number>(DEFAULT_WINDOW_HOURS)
   const [when, setWhen] = useState<'night' | 'now' | 'pick'>('night')
   const [startHour, setStartHour] = useState(DEFAULT_START_HOUR)
@@ -262,7 +270,8 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const count = c[audience]
   const segs = versions.map(splitMessage).filter((v) => v.length)
   const problems = segs.flatMap((v, i) => messageProblems(v).map((p) => `Version ${i + 1}: ${p}`))
-  const every = Math.round((hours * 3600) / Math.max(1, Math.min(perDay, Math.max(1, count))))
+  const every = Math.max(MIN_GAP_S, Math.round((hours * 3600) / Math.max(1, Math.min(perDay, Math.max(1, count)))))
+  const days = nightsFor(count, perDay, hours)
   // Seb, 2026-12-11: "taking too long to write message". The seconds show while MVP writes, and the page stops
   // waiting after a minute and says so, instead of a spinner that never ends.
   const write = async () => {
@@ -389,7 +398,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <span className="w-28 font-semibold">Brands a day</span>
           <input type="range" min={25} max={RECONNECT_MAX_PER_DAY} step={25} value={perDay} onChange={(e) => setPerDay(Number(e.target.value))} />
-          <span className="tabular-nums font-semibold">{perDay}</span>
+          <span className="tabular-nums font-semibold">{perDay.toLocaleString()}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <span className="w-28 font-semibold">When</span>
@@ -407,7 +416,8 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           {WINDOW_HOURS.map((h) => <label key={h} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} />{h} hours</label>)}
         </div>
         <p className="text-[13px] font-semibold">Sends from {windowWords(firstHour, hours)} every day, your time. You can change the hours while it runs.</p>
-        <p className="text-[12.5px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${Math.ceil(count / perDay)} ${Math.ceil(count / perDay) === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
+        <p className="text-[12.5px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${days} ${days === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
+        <TooMany perDay={perDay} hours={hours} />
       </section>
 
       <Guidance />
@@ -556,9 +566,10 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="w-28 font-semibold">Brands a day</span>
               <input type="range" min={25} max={RECONNECT_MAX_PER_DAY} step={25} value={ePer} onChange={(e) => setEPer(Number(e.target.value))} />
-              <span className="tabular-nums font-semibold">{ePer}</span>
+              <span className="tabular-nums font-semibold">{ePer.toLocaleString()}</span>
             </div>
             <p className="font-semibold">Sends from {windowWords(eStart, eHours)} every day, your time.</p>
+            <TooMany perDay={ePer} hours={eHours} />
             {editSaid && <p style={{ color: '#e11d48' }}>{editSaid}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={saveHours} disabled={saving} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-50" style={{ background: PINK }}>{saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Save the new hours</button>

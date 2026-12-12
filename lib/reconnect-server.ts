@@ -30,7 +30,7 @@ export const newRunnerKey = () => randomBytes(32).toString('base64url')
 
 export async function sentTimes(db: Db, userId: string): Promise<string[]> {
   const since = new Date(Date.now() - 864e5).toISOString()
-  const { data } = await db.from('reconnect_targets').select('sent_at').eq('user_id', userId).gt('sent_at', since).limit(1000)
+  const { data } = await db.from('reconnect_targets').select('sent_at').eq('user_id', userId).gt('sent_at', since).order('sent_at', { ascending: false }).limit(1000)
   return ((data ?? []) as Array<{ sent_at: string }>).map((r) => r.sent_at)
 }
 

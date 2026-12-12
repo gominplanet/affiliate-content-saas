@@ -3,7 +3,7 @@
 // RECONNECT WITH BRANDS (lib/reconnect; Seb, 2026-12-10). One message to each
 // Creator Connections brand the member picks, sent by SCOUT from the Reconnect
 // page in the member's own Amazon session, spread across a window (11 PM for
-// 6 hours by default, or any time they choose), at most 500 a day.
+// 6 hours by default, or any time they choose), at most 1,000 a day.
 //
 //   GET                       the three lists' counts, the run and its progress
 //   POST { action: 'draft' }  MVP writes three versions of the message
@@ -29,7 +29,7 @@ import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow 
 import {
   buildAudiences, chatAudience, brandKey, allowance, inWindow, gapSeconds, nightsFor, nextSendAt, roomAt, messageFor, messageProblems,
   campaignBrands, brandRowsAsCampaigns, amazonTotalOf, cleanSaved, savedName, SAVED_MAX,
-  AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
+  AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
   type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead, type SavedMessage,
 } from '@/lib/reconnect'
 
@@ -145,6 +145,9 @@ async function savedOf(db: Db, userId: string): Promise<SavedMessage[] | null> {
   return (data ?? []) as SavedMessage[]
 }
 const SAVED_SQL = 'Saving messages needs one more database step first (migration 491).'
+/** A day's amount over 500 before migration 492: the database's own check refuses it. */
+const overDaySql = (e: { message?: string } | null) => !!e && /per_day_check/.test(String(e.message || ''))
+const OVER_500_SQL = 'More than 500 a day needs one more database step first (migration 492).'
 
 export async function GET() {
   const w = await who()
@@ -163,7 +166,7 @@ export async function GET() {
     brandRead: await readOf(db, ownerId, all.read.length),
     saved: await savedOf(db, ownerId),
     run, progress: prog ? {
-      ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day),
+      ...prog, sentToday: sent.length, leftToday: left, nights: nightsFor(prog.counts.queued, run!.per_day, run!.window_hours),
       // When the next brand can go, and whether earlier sends (any reconnect) fill the day's amount until then.
       nextAt: nextSendAt({ now, sentAt: sent, perDay: run!.per_day, timeZone: run!.time_zone, startHour: run!.start_hour, hours: run!.window_hours }).toISOString(),
       roomAt: roomAt(sent, run!.per_day, now)?.toISOString() ?? null,
@@ -273,7 +276,7 @@ export async function POST(request: Request) {
     if (!versions.length) return NextResponse.json({ error: 'Write the message first.' }, { status: 400 })
     const bad = versions.flatMap((v, i) => messageProblems(v).map((p) => `Version ${i + 1}: ${p}`))
     if (bad.length) return NextResponse.json({ error: bad.join(' ') }, { status: 400 })
-    const perDay = Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, Math.round(Number(body.perDay) || RECONNECT_MAX_PER_DAY)))
+    const perDay = Math.max(1, Math.min(RECONNECT_MAX_PER_DAY, Math.round(Number(body.perDay) || RECONNECT_DEFAULT_PER_DAY)))
     const hours = (WINDOW_HOURS as readonly number[]).includes(Number(body.hours)) ? Number(body.hours) : 6
     const startHour = Math.max(0, Math.min(23, Math.round(Number(body.startHour))))
     const timeZone = typeof body.timeZone === 'string' && body.timeZone.length < 60 ? body.timeZone : 'America/New_York'
@@ -290,6 +293,7 @@ export async function POST(request: Request) {
     const list = audience === 'chats' ? chatAudience(brands, rows, { now, skipDays, talked, blocked }).list : buildAudiences(rows, { now, skipDays, talked, blocked })[audience]
     if (!list.length) return NextResponse.json({ error: 'No brands to message in that list right now.' }, { status: 400 })
     const { data: run, error: re } = await anyDb(db).from('reconnect_runs').insert({ user_id: ownerId, audience, versions, per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, skip_days: skipDays, status: 'running', total: list.length }).select('*').single()
+    if (re && overDaySql(re)) return NextResponse.json({ needsSql: true, error: OVER_500_SQL }, { status: 409 })
     if (re || !run) return NextResponse.json({ error: re?.message || 'Could not start.' }, { status: 500 })
     for (let i = 0; i < list.length; i += 500) {
       const chunk = list.slice(i, i + 500).map((t, k) => ({ run_id: run.id, user_id: ownerId, brand_key: t.key, brand_name: t.brand.slice(0, 200), asin: t.asin, cc_campaign_id: t.campaignId, product: t.product, rank: i + k, ...(t.gcorId ? { gcor_id: t.gcorId } : {}) }))
@@ -362,6 +366,7 @@ export async function POST(request: Request) {
     let timeZone = run.time_zone
     if (typeof body.timeZone === 'string' && body.timeZone.length < 60) { try { new Intl.DateTimeFormat('en-US', { timeZone: body.timeZone }); timeZone = body.timeZone } catch { /* keep the run's own */ } }
     const { error: se } = await anyDb(db).from('reconnect_runs').update({ per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, updated_at: now.toISOString() }).eq('id', run.id).eq('user_id', ownerId)
+    if (se && overDaySql(se)) return NextResponse.json({ needsSql: true, error: OVER_500_SQL }, { status: 409 })
     if (se) return NextResponse.json({ error: se.message }, { status: 500 })
     return NextResponse.json({ ok: true, perDay, hours, startHour, timeZone })
   }

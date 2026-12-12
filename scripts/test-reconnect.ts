@@ -3,7 +3,7 @@
 // RECONNECT WITH BRANDS (lib/reconnect; Seb, 2026-12-10). One message per
 // brand, never per campaign; the three lists; brands talked with lately and
 // "don't contact" left out; the window (11 PM for 6 hours by default, or any
-// time), at most 500 a day, never two closer than 30 seconds, spread across
+// time), at most 1,000 a day, never two closer than 30 seconds, spread across
 // what is left of the window; the message versions taking turns; the page,
 // the route and the Labs gate.
 
@@ -12,7 +12,7 @@ import {
   buildAudiences, chatAudience, brandKey, inWindow, allowance, gapSeconds, nightsFor, messageFor, messageProblems, splitMessage, localMinutes,
   RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, MIN_GAP_S, type CampaignLite,
   campaignBrands, brandRowsAsCampaigns, readSaid, amazonTotalOf, ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, READ_ON_VERSION,
-  cleanSaved, savedName, SAVED_MAX, WINDOW_HOURS, hourWords, windowWords, roomAt, nextSendAt,
+  cleanSaved, savedName, SAVED_MAX, WINDOW_HOURS, hourWords, windowWords, roomAt, nextSendAt, windowFits, hoursFor, perDayIn,
 } from '../lib/reconnect'
 import { canUsePreview } from '../lib/labs-preview'
 import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_CC_BRANDS_MIN_VERSION, SCOUT_RECONNECT_BACKGROUND_MIN_VERSION, SCOUT_CC_BRAND_READ_MIN_VERSION } from '../lib/scout-version'
@@ -56,14 +56,14 @@ check('a brand talked with through MVP lately is skipped from the messages list 
 check('with no product, [[PRODUCT]] reads your products', messageFor([['About [[PRODUCT]]']], 0, { brand: 'X', product: '', asin: null })[0] === 'About your products')
 
 // ── THE WINDOW AND THE PACE ──
-check('the night run is the default: 11 PM for 6 hours, 500 a day at most', DEFAULT_START_HOUR === 23 && DEFAULT_WINDOW_HOURS === 6 && RECONNECT_MAX_PER_DAY === 500 && RECONNECT_DEFAULT_PER_DAY === 500)
+check('the night run is the default: 11 PM for 6 hours, 500 a day to start, 1,000 at most (Seb, 2026-12-12)', DEFAULT_START_HOUR === 23 && DEFAULT_WINDOW_HOURS === 6 && RECONNECT_MAX_PER_DAY === 1000 && RECONNECT_DEFAULT_PER_DAY === 500)
 const ny = 'America/New_York'
 check('in the member’s own time', localMinutes(new Date('2026-12-11T04:30:00Z'), ny) === 23 * 60 + 30)
 check('open from 11 PM for 6 hours, across midnight', inWindow(new Date('2026-12-11T04:30:00Z'), { timeZone: ny, startHour: 23, hours: 6 }).open && inWindow(new Date('2026-12-11T09:30:00Z'), { timeZone: ny, startHour: 23, hours: 6 }).open && !inWindow(new Date('2026-12-11T10:30:00Z'), { timeZone: ny, startHour: 23, hours: 6 }).open)
 check('closed: how long until it opens', inWindow(new Date('2026-12-10T22:00:00Z'), { timeZone: ny, startHour: 23, hours: 6 }).opensIn === 360)
 check('any time of day works too', inWindow(new Date('2026-12-10T15:00:00Z'), { timeZone: ny, startHour: 9, hours: 4 }).open && inWindow(new Date('2026-12-10T15:00:00Z'), { timeZone: ny, startHour: 9, hours: 4 }).minutesLeft === 180)
 const times = Array.from({ length: 499 }, (_, i) => new Date(now.getTime() - i * 60_000).toISOString())
-check('at most the day’s amount in any 24 hours', allowance(times, 500, now).left === 1 && allowance(times, 250, now).left === 0 && allowance([...times, new Date(now.getTime() - 25 * 3600_000).toISOString()], 500, now).sentToday === 499 && allowance([], 900, now).left === 500)
+check('at most the day’s amount in any 24 hours', allowance(times, 500, now).left === 1 && allowance(times, 250, now).left === 0 && allowance([...times, new Date(now.getTime() - 25 * 3600_000).toISOString()], 500, now).sentToday === 499 && allowance([], 900, now).left === 900 && allowance([], 5000, now).left === 1000)
 check('500 across 6 hours: about one every 43 seconds, a little uneven', gapSeconds({ left: 500, minutesLeft: 360, r: 0.5 }) === 43 && gapSeconds({ left: 500, minutesLeft: 360, r: 0 }) >= 34 && gapSeconds({ left: 500, minutesLeft: 360, r: 1 }) <= 52)
 check('never two closer than 30 seconds, and it stretches to fill what is left of the window', gapSeconds({ left: 500, minutesLeft: 60, r: 0 }) === MIN_GAP_S && gapSeconds({ left: 100, minutesLeft: 360, r: 0.5 }) === 216)
 // ── YOUR OWN HOURS (Seb, 2026-12-11: "goes to work all day and leaves their computer on") ──
@@ -80,6 +80,9 @@ check('the hours read as a range', windowWords(23, 6) === '11:00 PM to 5:00 AM' 
   check('with room but the window shut, at the top of the hour it opens', nextSendAt({ now: new Date('2026-12-11T21:20:30Z'), sentAt: [], perDay: 100, timeZone: lp, startHour: 12, hours: 4 }).toISOString() === '2026-12-12T16:00:00.000Z')
 }
 check('how many days a list takes', nightsFor(1200, 500) === 3 && nightsFor(0, 500) === 0 && nightsFor(10, 5000) === 1)
+check('a window holds 120 brands an hour at most (30 seconds apart), so 1,000 a day needs 10 hours', windowFits(4) === 480 && windowFits(8) === 960 && windowFits(10) === 1200 && hoursFor(1000) === 10 && hoursFor(500) === 6 && hoursFor(100) === 4)
+check('the days to finish count what the window holds, not only the amount picked', nightsFor(2000, 1000, 4) === 5 && nightsFor(2000, 1000, 12) === 2 && perDayIn(1000, 6) === 720 && perDayIn(300, 12) === 300)
+check('the day’s amount in the last 24 hours reads the newest sends first', /\.gt\('sent_at', since\)\.order\('sent_at', \{ ascending: false \}\)\.limit\(1000\)/.test(read('lib/reconnect-server.ts')))
 
 // ── THE MESSAGE ──
 const versions = [['Hi [[BRAND]], loved working on [[PRODUCT]].', 'I am taking new samples.'], ['Hello [[BRAND]] team!']]
@@ -120,6 +123,8 @@ const P = read('components/campaigns/ReconnectBrands.tsx')
 check('the page says to leave Amazon alone and keep the computer awake, night by default', /don&rsquo;t open Amazon pages in this browser until the window ends/.test(P) && /Tonight at 11 PM \(recommended\)/.test(P) && /'Start now'/.test(P) && /'Pick my hours'/.test(P) && /wakeLock/.test(P))
 check('the hours, the day’s amount and the time zone change on a running reconnect, checked, for the member’s own run', /action === 'schedule'/.test(R) && /run\.status !== 'running' && run\.status !== 'paused'/.test(R) && /\(WINDOW_HOURS as readonly number\[\]\)\.includes\(Number\(body\.hours\)\) \? Number\(body\.hours\) : run\.window_hours/.test(R) && /new Intl\.DateTimeFormat\('en-US', \{ timeZone: body\.timeZone \}\)/.test(R) && /update\(\{ per_day: perDay, window_hours: hours, start_hour: startHour, time_zone: timeZone, updated_at: now\.toISOString\(\) \}\)\.eq\('id', run\.id\)\.eq\('user_id', ownerId\)/.test(R))
 check('the page shows when the next brand goes, and says when earlier sends fill the day', /nextAt: nextSendAt\(/.test(R) && /roomAt: roomAt\(sent, run!\.per_day, now\)/.test(R) && /every reconnect counts, earlier ones too/.test(P) && /The next brand goes \{nextWords\}/.test(P))
+check('more a day than the window holds is said, with the hours that fit it, when starting and when changing hours', (P.match(/<TooMany perDay=\{/g) || []).length === 2 && /pick \$\{need\} hours or more/.test(P) && /useState\(RECONNECT_DEFAULT_PER_DAY\)/.test(P) && /max=\{RECONNECT_MAX_PER_DAY\}/.test(P))
+check('up to 1,000 a day is a migration, safe to run twice, and a database without it says so', /drop constraint if exists reconnect_runs_per_day_check/.test(read('supabase/migrations/492_reconnect_1000_a_day.sql')) && /check \(per_day between 1 and 1000\)/.test(read('supabase/migrations/492_reconnect_1000_a_day.sql')) && (R.match(/overDaySql\((re|se)\)/g) || []).length === 2 && /migration 492/.test(R))
 check('Change hours saves, and SCOUT asks again at once', /Change hours/.test(P) && /action: 'schedule', perDay: ePer, hours: eHours, startHour: eStart/.test(P) && /if \(run\.status === 'running' && scoutRuns\) await handToScout\(\)/.test(P))
 check('it sends through SCOUT’s own path (by campaign, else by brand id) and reports every brand', /requestSendByAsin\(n\.target\.asin/.test(P) && /requestSendByBrand\(String\(n\.target\.gcorId/.test(P) && /action: 'result', targetId: n\.target\.id, ok: r\.ok/.test(P))
 check('five failures in a row pause the run and say why', /fails >= 5/.test(P) && /five brands in a row did not go/.test(P))
@@ -207,4 +212,4 @@ if (failures.length) { console.error(`reconnect: ${failures.length} failed\n  ${
   check('the page counts the seconds, stops after a minute and says so beside the button, and never spins forever', /Writing three versions, \$\{writeSecs\} s/.test(PW) && /const WRITE_WAIT_MS = 60_000/.test(PW) && /api\(\{ action: 'draft', asks, note \}, WRITE_WAIT_MS\)/.test(PW) && /did not answer within a minute, so it was stopped/.test(PW) && /\} finally \{\n\s+clearInterval\(tick\)\n\s+setWriting\(false\)/.test(PW) && /\{writeSaid && <p/.test(PW))
   check('fewer than three back is said, not hidden', /MVP wrote \$\{j\.versions\.length\} of the three versions this time/.test(PW))
 }
-console.log('reconnect: one message per brand, three lists, the talked-with and don’t contact left out, a night window by default or any time, 500 a day at most, spread across the window, versions taking turns, every brand reported')
+console.log('reconnect: one message per brand, three lists, the talked-with and don’t contact left out, a night window by default or any time, 1,000 a day at most, spread across the window, versions taking turns, every brand reported')
