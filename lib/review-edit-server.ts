@@ -23,7 +23,7 @@ import { pictureRulesOf, pictureAsk, judgePictureRules, pictureCheckDue, PICTURE
 import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
-import { cleanSettings, joinsOf, joinsBlend, joinsWords, type JoinCuts, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, MAX_CALLOUTS, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
+import { cleanSettings, joinsOf, joinsBlend, joinsWords, CUT_RULES, type JoinCuts, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, MAX_CALLOUTS, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
 import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
@@ -36,7 +36,7 @@ import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/t
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
-import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, type BrollRange } from '@/lib/studio-clips'
+import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, brollLeftWords, partBrollOf, type BrollRange } from '@/lib/studio-clips'
 import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
@@ -167,6 +167,8 @@ export interface EditRow {
   settings: unknown; info: { review?: { duration: number; width: number; height: number; hasAudio: boolean; silences?: [number, number][] }; broll?: { duration: number; unseen?: number[]; starts?: number[] }; placed?: Placed; brollCheck?: { fits: boolean; talk: string; shows: string }
     /** Counted as one of the member's edited videos (the first time it was read). */
     counted?: boolean
+    /** The cutting rules it was last sent to be made with (lib/review-edit CUT_RULES); 1 when not said. */
+    cutRules?: number
     /** A Video Builder voiceover (set when it was added): the takes are the
      *  voice, the B-roll is the whole picture (lib/studio-render). */
     voiceover?: boolean
@@ -401,7 +403,9 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     const brollUnseen = seen.unseen
     // A B-roll of another product (a batch paired wrong) is caught here, not
     // put over the talk: its moments are planned but left off, and said.
-    const check = shots.length ? await brollFits({ words, shots, product: row.product, who }) : null
+    // Not in a Video Builder set (Seb, 2026-12-12): its B-roll is what the creator put in this set for this
+    // brand, and the check had switched off a body's B-roll of the very product it talks about.
+    const check = shots.length && !row.studio_brand_id ? await brollFits({ words, shots, product: row.product, who }) : null
     await set(db, row.id, { note: 'Watching how your take starts and ends' })
     const frames = await edgeFrames
     // A TRYBE AD FROM A BATCH (migration 468, lib/trybe-edit): its script,
@@ -1022,7 +1026,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   const voiceover = row.info?.voiceover === true
   if (voiceover && !src.broll) return set(db, row.id, { status: 'failed', note: 'A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.' })
   // A voiceover's B-roll is its picture, made by the video server; nothing is laid over it.
-  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined, ...(row.info?.joined?.talking ? { inserts: row.info.joined.inserts ?? [] } : {}) })
+  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined, ...(row.info?.joined?.talking ? { inserts: row.info.joined.inserts ?? [] } : {}), rules: CUT_RULES })
   // A clip can be a one second CTA; a whole video under 3 seconds was cut too far.
   if (spec.seconds < (row.studio_role === 'clip' ? 0.6 : 3)) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
   // THE FINISHED VIDEO AGAINST THE BRIEF (lib/trybe-edit checkCut): from the
@@ -1190,7 +1194,7 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   }
   // THE CAPTIONS IT IS SENT WITH (a Video Builder video, never a clip: a clip
   // is checked inside each video it is put into), for checkCaptions once made.
-  info = { ...info, captionWords: !clip && !clipBare && row.studio_brand_id ? keepCaptionWords(spec.words, { cuts: segmentCuts(spec.segments), seconds: spec.seconds }) : undefined, captionCheck: undefined } as NonNullable<EditRow['info']>
+  info = { ...info, captionWords: !clip && !clipBare && row.studio_brand_id ? keepCaptionWords(spec.words, { cuts: segmentCuts(spec.segments), seconds: spec.seconds }) : undefined, captionCheck: undefined, cutRules: CUT_RULES } as NonNullable<EditRow['info']>
   await set(db, row.id, { info: { ...info, placed } })
   const broll = brollNow
   // A voiceover goes to its own address, so a server from before them
@@ -1357,7 +1361,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     const each = mine.map((p) => {
       const settings = cleanSettings(p.settings)
       const vo = p.info?.voiceover === true
-      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [] })
+      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [], rules: p.info?.cutRules })
       const seconds = Number(p.outputs?.vertical?.seconds) || spec.seconds
       // WHAT MVP SAW (lib/set-eyes, Labs): the product sounds where their frames land in this clip, and what is on screen.
       const e = p.info?.eyes
@@ -1618,6 +1622,8 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const madeAt = now()
   // A video put together from clips says which (lib/studio-clips).
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''
+  // WHERE THE B-ROLL WENT (lib/studio-clips brollLeftWords): a part given B-roll that shows none says why.
+  const brollLeft = await brollLeftOf(db, row as EditRow, userId).catch(() => '')
   // WATCHED AS A VIEWER (lib/studio-learned): the QA sheet and the words.
   let viewer = ''
   const qa = (body.qa && typeof body.qa === 'object' ? body.qa : null) as { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number } | null
@@ -1644,12 +1650,24 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   if (sheetMissed) viewer += ` The stills sheet could not be made (${sheetMissed}).`
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${info.placed?.joins ? joinsWords(info.placed.joins, body.smoothed) : smoothWords(body.smoothed)}${lookNote}${cutoutWords(info.placed?.cutout, kitBack)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${brollLeft}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${info.placed?.joins ? joinsWords(info.placed.joins, body.smoothed) : smoothWords(body.smoothed)}${lookNote}${cutoutWords(info.placed?.cutout, kitBack)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
   if (row.studio_role === 'clip') await releaseCombos(db, userId, id, madeAt).catch(() => { /* the queue's sweep picks them up */ })
   return true
+}
+
+/** Why B-roll it was given is not on a finished video: its own read, or each
+ *  of its clips' for a video put together from them. '' when all was used. */
+async function brollLeftOf(db: Db, row: EditRow, userId: string): Promise<string> {
+  if (row.studio_role !== 'combo') return brollLeftWords([partBrollOf(row)])
+  const ids = (row.studio_parts || []).filter(Boolean) as string[]
+  if (!ids.length) return ''
+  const { data } = await db.from('review_edits').select('id,studio_part,broll_src,shots,placements:plan->placements,brollCheck:info->brollCheck,voiceover:info->voiceover').eq('user_id', userId).in('id', ids)
+  const rows = (data ?? []) as Array<{ id: string; studio_part: string | null; broll_src: unknown; shots: unknown; placements: unknown; brollCheck: unknown; voiceover: unknown }>
+  const parts = ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is NonNullable<typeof r> => !!r)
+  return brollLeftWords(parts.map((r) => partBrollOf({ studio_part: r.studio_part, broll_src: r.broll_src, shots: r.shots, plan: { placements: r.placements }, info: { brollCheck: r.brollCheck, voiceover: r.voiceover } })))
 }
 
 /** THE CAPTIONS AGAINST THE FINISHED FILE'S OWN SOUND (lib/caption-check;

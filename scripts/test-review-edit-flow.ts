@@ -83,7 +83,7 @@ check('a typed change can restyle the title and move pictures, never add one or 
 check('calls to action stay in Drop, so Amazon gets a clean copy', /Calls to action are added in Drop/.test(U))
 
 check('the logo is timed for the first or last seconds, and on the whole video otherwise', /spec\.logo\.when === 'start' \? \{ startSec: 0, endSec: Math\.min\(spec\.seconds, spec\.logo\.seconds\) \}/.test(W) && /put\(o\.logo, logoIn\[f\], 'lg', true\)/.test(read('ingest-service/edit-filters.js')) && /Untick Show my logo for none/.test(U))
-check('a B-roll of a different product is caught while reading, left out, and said on the card', /const check = shots\.length \? await brollFits/.test(W) && /plan\.placements = plan\.placements\.map\(\(p\) => \(\{ \.\.\.p, off: true \}\)\)/.test(W) && /The B-roll looks like a different product/.test(U) && /brollCheck: r\.info\?\.brollCheck/.test(R))
+check('a B-roll of a different product is caught while reading (not in a Video Builder set, whose B-roll the creator put there), left out, and said on the card', /const check = shots\.length && !row\.studio_brand_id \? await brollFits/.test(W) && /plan\.placements = plan\.placements\.map\(\(p\) => \(\{ \.\.\.p, off: true \}\)\)/.test(W) && /The B-roll looks like a different product/.test(U) && /brollCheck: r\.info\?\.brollCheck/.test(R))
 check('the B-roll check only says no when it is clearly another product', /Generic shots \(hands, a box, packaging, a table\) or not being sure is "same": true/.test(P) && /fits: raw\.same !== false/.test(P))
 check('the video server reads when each clip was filmed from the file, a few at a time, its header only', /app\.post\('\/filmed'/.test(S) && /'-show_entries', 'format_tags'/.test(S) && /Math\.min\(6, items\.length\)/.test(S))
 

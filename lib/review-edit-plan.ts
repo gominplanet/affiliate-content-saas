@@ -14,7 +14,7 @@
 
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { cleanSettings, clock, findWords, POSITIONS, TITLE_COLORS, TITLE_LOOKS, type Cut, type CutKind, type EditSettings, type Line, type Plan, type Shot, type VideoKind, type Word } from '@/lib/review-edit'
+import { cleanSettings, clock, findWords, sharesProductWord, POSITIONS, TITLE_COLORS, TITLE_LOOKS, type Cut, type CutKind, type EditSettings, type Line, type Plan, type Shot, type VideoKind, type Word } from '@/lib/review-edit'
 
 // WATCHING AS WELL AS READING (Seb, 2026-11-04: "MVP needs to understand the
 // context of what is being said"). The plan is made by the strongest model,
@@ -192,7 +192,11 @@ export async function brollFits(o: { words: Word[]; shots: Shot[]; product?: str
     })
     recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'review_edit_broll_check', model: QUICK_MODEL })
     const raw = jsonIn(textOf(msg as never)) || {}
-    return { fits: raw.same !== false, talk: noDash(raw.talk, 80), shows: noDash(raw.shows, 80) }
+    const talk = noDash(raw.talk, 80), shows = noDash(raw.shows, 80)
+    // The same kind of thing named on both sides is the same product (Seb, 2026-12-12: "glove wipes for
+    // cleaning coats" against "cleaning gloves for washing dogs" was called different, and the B-roll left out).
+    const named = sharesProductWord(talk, shows) || (!!o.product && sharesProductWord(o.product, shows))
+    return { fits: raw.same !== false || named, talk, shows }
   } catch { return { fits: true, talk: '', shows: '' } }
 }
 

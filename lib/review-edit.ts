@@ -28,6 +28,21 @@ export const PAD_OUT = 0.18
 export const MAX_PAUSE = 0.5
 /** The last line keeps a little more, so the video does not stop on the word. */
 export const END_TAIL = 0.5
+/** NO STUTTERS (Seb, 2026-12-12: "too many jump cuts", on a long take where
+ *  a 0.2 second "my" sat between two cuts): no kept piece shorter than this
+ *  between two cuts, where giving a short pause back joins it to the next.
+ *  The method's flash cut (lib/variation flashes) is a shot under it. */
+export const MIN_PIECE = 0.5
+/** The longest pause given back to join a too short piece to its neighbour. */
+export const MAX_BRIDGE = 0.8
+/** How far a B-roll moment slides to lay over a jump cut near it, so the cut
+ *  is hidden under the B-roll instead of shown on the face. */
+export const COVER_REACH = 1.2
+/** THE CUTTING RULES a video is made with. 2: no piece under MIN_PIECE, and
+ *  B-roll slid over the jump cuts. A clip made before keeps being worked out
+ *  by the rules it was made with (info.cutRules), so the captions and sounds
+ *  of the videos it is put into stay on its picture. */
+export const CUT_RULES = 2
 
 /** TWO KINDS OF VIDEO, DIFFERENT FROM THE START (Seb, 2026-10-30: "Tribe is a
  *  different way of making a video. It's an ad. It's not really a video
@@ -262,9 +277,12 @@ export function snapSegments(segs: Segment[]): Segment[] {
 /** The parts of the review take to keep, in seconds of the take: every word
  *  not cut, with a little room either side that never reaches into a cut
  *  word, and pauses over MAX_PAUSE shortened. Pure. */
-export function keepSegments(words: Word[], lines: Line[], cuts: Cut[], duration: number, pace: Pace = PACE.review, silences: Segment[] = []): Segment[] {
+export function keepSegments(words: Word[], lines: Line[], cuts: Cut[], duration: number, pace: Pace = PACE.review, silences: Segment[] = [], o: { tidy?: boolean } = {}): Segment[] {
   const gone = cutWords(lines, cuts)
   const segs: Segment[] = []
+  // Whether each kept part starts after a pause (its word follows the last
+  // one kept) rather than after a cut: only a pause is ever given back.
+  const afterPause: boolean[] = []
   let prevKept = -2
   let lastEnd = 0
   words.forEach((w, k) => {
@@ -275,28 +293,58 @@ export function keepSegments(words: Word[], lines: Line[], cuts: Cut[], duration
     const seg = segs[segs.length - 1]
     if (seg && k === prevKept + 1 && w.start - words[k - 1].end <= pace.maxPause) seg[1] = Math.max(seg[1], b)
     else if (seg && a <= seg[1]) seg[1] = Math.max(seg[1], b)
-    else segs.push([a, b])
+    else { afterPause.push(!!seg && k === prevKept + 1); segs.push([a, b]) }
     prevKept = k
     lastEnd = w.end
   })
   if (segs.length && prevKept === words.length - 1) segs[segs.length - 1][1] = Math.min(duration, Math.max(segs[segs.length - 1][1], lastEnd + END_TAIL))
-  return snapSegments(withoutSilences(segs, silences, pace))
+  const kept = o.tidy ? bridgeShort(segs, afterPause) : segs
+  return snapSegments(withoutSilences(kept, silences, pace, !!o.tidy))
+}
+
+/** Each kept part shorter than MIN_PIECE joined to its neighbour across the
+ *  shorter pause beside it, when that pause is at most MAX_BRIDGE: a breath
+ *  kept instead of a stutter. A part next to a cut (a mistake, a restart) is
+ *  never joined across the cut. Pure. */
+export function bridgeShort(segs: Segment[], afterPause: boolean[]): Segment[] {
+  const out = segs.map(([a, b]) => [a, b] as Segment)
+  const pause = afterPause.slice(0, out.length)
+  let i = 0
+  while (i < out.length) {
+    if (out[i][1] - out[i][0] >= MIN_PIECE) { i++; continue }
+    const before = i > 0 && pause[i] ? out[i][0] - out[i - 1][1] : Infinity
+    const after = i + 1 < out.length && pause[i + 1] ? out[i + 1][0] - out[i][1] : Infinity
+    if (Math.min(before, after) > MAX_BRIDGE) { i++; continue }
+    if (before <= after) {
+      out[i - 1][1] = out[i][1]
+      out.splice(i, 1); pause.splice(i, 1)
+      i = Math.max(0, i - 1)
+    } else {
+      out[i][1] = out[i + 1][1]
+      out.splice(i + 1, 1); pause.splice(i + 1, 1)
+    }
+  }
+  return out
 }
 
 /** The kept parts with every long quiet stretch taken out, but for a little
  *  at each side: what jump cuts the dead air. Pure. */
-export function withoutSilences(segs: Segment[], silences: Segment[], pace: Pace): Segment[] {
+export function withoutSilences(segs: Segment[], silences: Segment[], pace: Pace, tidy = false): Segment[] {
   const gaps = (Array.isArray(silences) ? silences : [])
     .filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[1] - x[0] > pace.minSilence)
     .map(([a, b]) => [a + pace.tailKeep, b - pace.headKeep] as Segment)
     .filter(([a, b]) => b - a > 0.05)
+    .sort((x, y) => x[0] - y[0])
   if (!gaps.length) return segs
+  // NO STUTTERS (tidy): a pause up to MAX_BRIDGE that would leave less than
+  // MIN_PIECE on either side of it is kept, not cut.
+  const stutter = (a: number, b: number, ga: number, gb: number) => tidy && gb - ga <= MAX_BRIDGE && (ga - a < MIN_PIECE || b - gb < MIN_PIECE)
   const out: Segment[] = []
   for (const [a0, b0] of segs) {
     let pieces: Segment[] = [[a0, b0]]
     for (const [ga, gb] of gaps) {
       if (gb <= a0 || ga >= b0) continue
-      pieces = pieces.flatMap(([a, b]) => (gb <= a || ga >= b ? [[a, b] as Segment] : [[a, Math.min(b, ga)] as Segment, [Math.max(a, gb), b] as Segment].filter(([x, y]) => y - x > 0.04)))
+      pieces = pieces.flatMap(([a, b]) => (gb <= a || ga >= b || (ga > a && gb < b && stutter(a, b, ga, gb)) ? [[a, b] as Segment] : [[a, Math.min(b, ga)] as Segment, [Math.max(a, gb), b] as Segment].filter(([x, y]) => y - x > 0.04)))
     }
     out.push(...pieces)
   }
@@ -351,9 +399,16 @@ export const BROLL_MAX = PACE.review.brollMax
 /** The B-roll moments on the finished video: each shot under its line, a
  *  little after the line starts, for up to four seconds, never overlapping
  *  and never in the opening. Pure. */
-export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[], segs: Segment[], pace: Pace = PACE.review): Insert[] {
+export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[], segs: Segment[], pace: Pace = PACE.review, cover = false): Insert[] {
   const total = editLength(segs)
   const want: Insert[] = []
+  // THE JUMP CUTS, in the finished video's seconds: where one kept part meets the next.
+  const jumps: number[] = []
+  let acc = 0
+  for (let k = 0; k < segs.length - 1; k++) {
+    acc += segs[k][1] - segs[k][0]
+    if (segs[k + 1][0] - segs[k][1] > 0.02) jumps.push(r3(acc))
+  }
   for (const p of placements) {
     if (p.off) continue
     const shot = shots.find((s) => s.n === p.shot)
@@ -369,7 +424,7 @@ export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[]
     if (len < 1.5) continue
     // Start a little into the shot, past the moment the camera settles.
     const from = shotLen - len > 0.6 ? shot.start + 0.3 : shot.start
-    want.push({ at: r3(at), len: r3(Math.floor(len * FPS + 0.01) / FPS), from: r3(from) })
+    want.push({ at: r3(cover ? overCut(at, len, jumps, total, pace) : at), len: r3(Math.floor(len * FPS + 0.01) / FPS), from: r3(from) })
   }
   want.sort((a, b) => a.at - b.at)
   const out: Insert[] = []
@@ -380,6 +435,46 @@ export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[]
     out.push(x)
   }
   return out
+}
+
+// ── THE SAME PRODUCT, BY ITS NAME ────────────────────────────────────────────
+/** Words that never say which product a thing is on their own: what is done
+ *  with it, who or what it is used on, and how a shot is framed. */
+const NOT_A_PRODUCT = new Set(['the', 'and', 'for', 'with', 'from', 'your', 'their', 'its', 'this', 'that', 'into', 'onto', 'over', 'very', 'some', 'more',
+  'product', 'item', 'thing', 'new', 'set', 'pack', 'kit', 'brand', 'review', 'shot', 'close', 'closeup', 'hand', 'box', 'package', 'packaging', 'table', 'person', 'woman', 'man',
+  'dog', 'cat', 'pet', 'puppy', 'kid', 'child', 'baby', 'people', 'owner', 'home', 'house', 'kitchen', 'bathroom', 'outdoor', 'indoor', 'scenery', 'ocean', 'view', 'background'])
+/** The words of a short description, each in its one form (gloves, glove). Pure. */
+function productWords(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const raw of String(text || '').toLowerCase().split(/[^a-z]+/)) {
+    if (raw.length < 3 || /ing$/.test(raw)) continue
+    const w = raw.length > 4 && /(ches|shes|sses|xes)$/.test(raw) ? raw.slice(0, -2) : raw.length > 3 && /[^s]s$/.test(raw) ? raw.slice(0, -1) : raw
+    if (!NOT_A_PRODUCT.has(w)) out.add(w)
+  }
+  return out
+}
+/** Whether two short descriptions name the same kind of thing: a word they
+ *  share that says what it is ("glove wipes for cleaning coats", "cleaning
+ *  gloves for washing dogs"), never only what it does or who it is for. Pure. */
+export function sharesProductWord(a: string, b: string): boolean {
+  const x = productWords(a)
+  for (const w of productWords(b)) if (x.has(w)) return true
+  return false
+}
+
+/** OVER THE JUMP CUT (Seb, 2026-12-12: "too many jump cuts"): a B-roll
+ *  moment with no jump cut under it slides the least it can, at most
+ *  COVER_REACH either way, so the nearest one lands under it, a third of a
+ *  second or more from either edge (never into the opening, never past the
+ *  end). Its start when no jump cut is in reach. Pure. */
+export function overCut(at: number, len: number, jumps: number[], total: number, pace: Pace): number {
+  const under = (x: number, c: number) => c > x + 0.25 && c < x + len - 0.25
+  if (jumps.some((c) => under(at, c))) return at
+  const near = jumps.filter((c) => c >= at - COVER_REACH && c <= at + len + COVER_REACH)
+    .map((c) => ({ c, x: onGrid(Math.min(total - len, Math.max(pace.brollNotBefore, Math.min(c - 0.34, Math.max(at, c - len + 0.34))))) }))
+    .filter((o) => under(o.x, o.c) && Math.abs(o.x - at) <= COVER_REACH + 0.01)
+    .sort((a, b) => Math.abs(a.x - at) - Math.abs(b.x - at))
+  return near.length ? near[0].x : at
 }
 
 /** Slow push-in on each strong line, from the line to the next cut (where
@@ -714,7 +809,7 @@ export function joinsWords(o: { choice: JoinCuts; blend: boolean; count: number 
 
 /** Everything the video server needs for one edit, worked out from the plan
  *  and the settings. Pure. */
-export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean; /** B-roll laid by role (lib/variation talkingInserts), instead of from the placements. */ inserts?: Insert[] }) {
+export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean; /** B-roll laid by role (lib/variation talkingInserts), instead of from the placements. */ inserts?: Insert[]; /** The cutting rules it is made with (CUT_RULES), or was: 1 when not said. */ rules?: number }) {
   const pace = PACE[o.settings.kind]
   // THE WALK-OFF IN SILENCE: after the last line, the creator stops talking
   // to the viewer (seen in the pictures) and the video stops there. Only
@@ -725,8 +820,9 @@ export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots:
   for (let k = o.words.length - 1; k >= 0; k--) if (!gone.has(k)) { lastKept = k; break }
   const stopAt = Number(o.plan.endAt)
   const until = lastKept >= 0 && Number.isFinite(stopAt) && stopAt > o.words[lastKept].end + 0.05 ? Math.min(o.duration, stopAt) : o.duration
-  const segments = o.keepAll ? snapSegments([[0, o.duration]]) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [])
-  const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace) : []
+  const tidy = (Number(o.rules) || 1) >= 2
+  const segments = o.keepAll ? snapSegments([[0, o.duration]]) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [], { tidy })
+  const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace, tidy) : []
   const zooms = o.settings.zooms ? zoomsFor(o.plan.keys, o.lines, segments) : []
   const words = o.settings.captions && (o.settings.kind === 'trybe' || o.settings.kind === 'deadspace') ? outputWords(o.words, segments) : []
   // A TRYBE ad runs as the brand's ad: never the creator's logo on it.

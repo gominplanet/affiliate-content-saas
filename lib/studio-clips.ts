@@ -322,3 +322,62 @@ export function quickPlan(): Plan {
 
 /** Said on a clip made the quick way, so it never reads as one MVP planned. */
 export const QUICK_NOTE = ' Quick edit (Labs): kept as you said it with the dead air out. MVP did not plan its cuts.'
+
+// ── WHERE THE B-ROLL WENT ────────────────────────────────────────────────────
+// Seb, 2026-12-12: "it also did not use the broll footage i had given it". The
+// body's four B-roll moments had all been switched off by the check that the
+// B-roll shows the same product, and nothing on the finished video said so: its
+// card read like one made with B-roll. Now each part that was given B-roll and
+// shows none says why, on the clip and on every video it is put into.
+
+/** One part's B-roll, as it was read. */
+export interface PartBroll {
+  /** H1, B1, C1; '' for a video made on its own. */
+  label: string
+  /** It was given B-roll to lay over the talk (not a voiceover, whose B-roll is its picture). */
+  given: boolean
+  /** The shots MVP found in its stretch of the B-roll. */
+  shots: number
+  /** The moments its plan put B-roll on, and how many of them were switched off. */
+  planned: number
+  off: number
+  /** The check that the B-roll is the same product, when it ran. */
+  check?: { fits: boolean; talk?: string; shows?: string } | null
+}
+
+/** Why one part shows none of its B-roll, or only some, in plain words; '' when it used it. Pure. */
+export function partBrollWhy(p: PartBroll): string {
+  if (!p.given) return ''
+  if (p.check && p.check.fits === false) {
+    const saw = p.check.shows ? ` (it saw ${p.check.shows}${p.check.talk ? `, you talk about ${p.check.talk}` : ''})` : ''
+    return `MVP judged the B-roll to be a different product${saw}`
+  }
+  if (!p.shots) return 'MVP found no shots it could use in its B-roll'
+  if (!p.planned) return 'MVP found no line in it to lay B-roll under'
+  if (p.off >= p.planned) return `all ${p.planned} of its B-roll ${p.planned === 1 ? 'moment was' : 'moments were'} left off where you hold the product up to the camera`
+  if (p.off > 0) return `${p.off} of its ${p.planned} B-roll moments left off where you hold the product up to the camera`
+  return ''
+}
+
+/** Said on a finished video (or a clip) after its other words: each part with
+ *  B-roll it does not show, and why. '' when every part used its B-roll. Pure. */
+export function brollLeftWords(parts: PartBroll[]): string {
+  const said = parts.map((p) => ({ label: p.label, why: partBrollWhy(p) })).filter((x) => x.why)
+  if (!said.length) return ''
+  return ` B-roll not used: ${said.map((x) => (x.label ? `${x.label}, ${x.why}` : x.why)).join('; ')}.`
+}
+
+/** A part's B-roll from its stored read (review_edits row). Pure. */
+export function partBrollOf(p: { studio_part?: string | null; broll_src?: unknown; shots?: unknown; plan?: unknown; info?: unknown }): PartBroll {
+  const info = (p.info && typeof p.info === 'object' ? p.info : {}) as { voiceover?: boolean; brollCheck?: { fits: boolean; talk?: string; shows?: string } }
+  const placements = Array.isArray((p.plan as { placements?: unknown } | null)?.placements) ? (p.plan as { placements: Array<{ off?: boolean }> }).placements : []
+  return {
+    // A video made on its own has no part to name.
+    label: p.studio_part || '',
+    given: !!p.broll_src && info.voiceover !== true,
+    shots: Array.isArray(p.shots) ? p.shots.length : 0,
+    planned: placements.length,
+    off: placements.filter((x) => x && x.off === true).length,
+    check: info.brollCheck ?? null,
+  }
+}
