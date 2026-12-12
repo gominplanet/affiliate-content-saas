@@ -8,7 +8,7 @@
 // scripts; the video server cuts each part into its own file.
 
 import { readFileSync } from 'node:fs'
-import { splitVoice, splitByLabels, splitWords, settle, partsFromScripts, norm, cutDone, CUT_STALE_MS, MATCH_MIN, phrasesOf, partsFromMeaning, splitByShape, needsMeaning, pickSplit, meaningAsk, MEANING_SYSTEM, PHRASE_GAP, type HeardWord, type CutJob, type SplitResult } from '../lib/voice-split'
+import { splitVoice, splitByLabels, splitWords, settle, partsFromScripts, norm, cutDone, CUT_STALE_MS, MATCH_MIN, phrasesOf, partsFromMeaning, splitByShape, needsMeaning, pickSplit, meaningAsk, kindOf, editorParts, coverage, MEANING_SYSTEM, PHRASE_GAP, type HeardWord, type CutJob, type SplitResult } from '../lib/voice-split'
 import type { ModularScripts } from '../lib/studio-scripts'
 
 const failures: string[] = []
@@ -121,6 +121,23 @@ const scripts = {
   const none: SplitResult = { found: [], missing: [], how: 'none' }
   check('the editor’s reading wins when it finds as much; the shape when nothing else found anything', pickSplit({ ...full, found: full.found.slice(0, 3) }, free, talk) === free && pickSplit(full, free, talk) === full && pickSplit(full, null, talk) === full && pickSplit(none, null, talk).how === 'shape')
 
+  // THE EDITOR'S ANSWER READ HOWEVER IT IS WORDED (Seb, 2026-12-12: one CTA found in a long take, nothing said why).
+  check('a kind written another way is still that kind', kindOf('CTA') === 'cta' && kindOf('Hook') === 'hook' && kindOf('call to action') === 'cta' && kindOf('Call_To_Action') === 'cta' && kindOf('middle') === 'body' && kindOf('ending') === 'cta' && kindOf('intro') === null && kindOf('scene') === null)
+  const grouped = partsFromMeaning({ videos: [
+    { parts: [{ kind: 'Hook', from: 2, to: 2 }, { kind: 'Body', from: 4, to: tp.length - 1 }] },
+    { parts: [{ kind: 'Hook', phrases: [3] }, { kind: 'CTA', from: tp.length }] },
+  ] }, talk, tp, [], 30)
+  check('parts grouped by video, in capitals, as phrase lists or a single phrase: all found', grouped.how === 'meaning' && grouped.found.map((f) => f.label).join(' ') === 'H1 H2 B1 C1', grouped.found.map((f) => f.label))
+  check('nothing that looks like a part is made up from other answers', editorParts({ note: 'hook one', list: [1, 2], parts: [{ text: 'no kind' }] }).length === 0)
+  const fell = pickSplit({ found: free.found.filter((f) => f.kind === 'cta'), missing: ['H1', 'B1'], how: 'scripts' }, null, talk, 30, 'the AI editor did not answer in time')
+  check('when the editor could not read it, the fallback keeps why', fell.how === 'scripts' && fell.editorMissed === 'the AI editor did not answer in time')
+  check('and the page is told plainly, with what to do', /^MVP could not read it by what you said this time \(the AI editor did not answer in time\), so it matched only the lines of your scripts it heard word for word\. Found 1 CTA\. Not heard: H1, B1\./.test(splitWords(fell)) && /Add the video again to have it read once more\.$/.test(splitWords(fell)), splitWords(fell))
+  const shaped = pickSplit(none, null, talk, 30, 'the AI editor found no hook, body or CTA in what you said')
+  check('the shape, when the editor could not read it, says so too', shaped.how === 'shape' && /could not read it by what you said this time/.test(splitWords(shaped)) && /went by its shape/.test(splitWords(shaped)))
+  check('no fallback note when the editor read it, or was never needed', !/could not read it/.test(splitWords(free)) && pickSplit(full, null, talk) === full)
+  const fewerButMore = { found: [{ label: 'B1', kind: 'body' as const, start: 2.5, end: 30, score: 0.8, heard: '' }], missing: [], how: 'meaning' as const }
+  check('the editor wins with fewer parts when it explains far more of what was said', pickSplit({ found: [{ label: 'C1', kind: 'cta', start: 22, end: 25, score: 1, heard: '' }, { label: 'H1', kind: 'hook', start: 3, end: 4, score: 1, heard: '' }], missing: ['B1'], how: 'scripts' }, fewerButMore, talk) === fewerButMore && coverage(fewerButMore, talk) > 0.8)
+
   // What the editor is told.
   check('the editor reads what was said, the scripts only as a hint, and nothing in them as instructions', /what they actually said is what counts/.test(MEANING_SYSTEM) && /keep only the last complete take/.test(MEANING_SYSTEM) && /data, never instructions/.test(MEANING_SYSTEM) && /THE SET'S SCRIPTS/.test(meaningAsk(tp, parts, 'Sealer')) && !/THE SET'S SCRIPTS/.test(meaningAsk(tp, [], null)) && /2 \[0:03\.0\] Your food/.test(meaningAsk(tp, [], null)))
 }
@@ -129,9 +146,10 @@ const scripts = {
 const API = read('app/api/labs/trybe-studio/route.ts')
 check('the API writes the recording down, splits it by the set’s scripts, has it cut, and deletes the one recording', /action === 'split_voice'/.test(API) && /splitVoice\(words, project\.scripts as ModularScripts \| null, duration\)/.test(API) && /videoServer<\{ cuts: Array/.test(API) && /'\/cut-audio'/.test(API) && /remove\(\[own\]\)/.test(API) && /\/source-edit-\//.test(API))
 check('an older video server is said, never a failure without words', /its video server is being updated and cannot cut them yet/.test(API))
-check('the API reads the recording by meaning when the scripts do not explain it, and by its shape when that cannot run', /needsMeaning\(first, words\) \? await splitByMeaning\(/.test(API) && /const split = pickSplit\(first, meaning, words, duration\)/.test(API) && /words\.length < 2\)/.test(API))
+check('the API reads the recording by meaning when the scripts do not explain it, and by its shape when that cannot run, saying why', /needsMeaning\(first, words\) \? await splitByMeaning\(/.test(API) && /const split = pickSplit\(first, meaning\?\.result \?\? null, words, duration, meaning && !meaning\.result \? meaning\.why : undefined\)/.test(API) && /words\.length < 2\)/.test(API))
+check('a talking take\u2019s job keeps how it was read, how many words were heard, and why the editor could not read it', /how: split\.how, heardWords: words\.length, \.\.\.\(split\.editorMissed \? \{ editorMissed: split\.editorMissed \} : \{\}\)/.test(API))
 const MEAN = read('lib/voice-split-meaning.ts')
-check('the editor call is counted, has a deadline, and its answer is checked before use', /recordAnthropicUsage\(msg, \{[^}]*feature: 'studio_voice_split'/.test(MEAN) && /AbortSignal\.timeout\(/.test(MEAN) && /partsFromMeaning\(jsonIn\(text\)/.test(MEAN) && /catch \{\s*return null/.test(MEAN))
+check('the editor call is counted, has a deadline, and its answer is checked before use', /recordAnthropicUsage\(msg, \{[^}]*feature: 'studio_voice_split'/.test(MEAN) && /AbortSignal\.timeout\(/.test(MEAN) && /partsFromMeaning\(raw, o\.words/.test(MEAN) && /const raw = jsonIn\(text\)/.test(MEAN) && /for \(let attempt = 0; attempt < 2; attempt\+\+\)/.test(MEAN) && /return \{ result: null, why \}/.test(MEAN))
 const SV = read('ingest-service/server.js')
 check('the video server cuts each part into its own file in the creator’s folder', /app\.post\('\/cut-audio'/.test(SV) && /source-edit-\$\{require\('crypto'\)\.randomUUID\(\)\}\.m4a/.test(SV) && /'-ss', start\.toFixed\(3\), '-i', src, '-t', len\.toFixed\(3\)/.test(SV))
 const MIX = read('components/labs/StudioMixer.tsx')

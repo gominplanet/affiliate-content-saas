@@ -151,7 +151,8 @@ async function splitWork(action: string, body: Record<string, unknown>, g: { use
   // rely solely on the script"), and by its shape when that cannot run.
   const first = splitVoice(words, project.scripts as ModularScripts | null, duration)
   const meaning = needsMeaning(first, words) ? await splitByMeaning({ words, scripts: project.scripts as ModularScripts | null, product: project.product, duration, who: { userId: g.userId, tier: g.tier } }) : null
-  const split = pickSplit(first, meaning, words, duration)
+  // When the AI editor could not read it, the fallback says so and why (lib/voice-split splitWords).
+  const split = pickSplit(first, meaning?.result ?? null, words, duration, meaning && !meaning.result ? meaning.why : undefined)
   if (!split.found.length) return { status: 422, body: { error: splitWords(split), split } }
   const cuts = split.found.map((f) => ({ id: f.label, start: f.start, end: f.end }))
 
@@ -165,7 +166,7 @@ async function splitWork(action: string, body: Record<string, unknown>, g: { use
     if (!job) return { status: 503, body: { error: 'MVP\u2019s video server is not set up for background work.' } }
     // Each part's own words ride with it, so its clip is never written down again (lib/heard-words).
     const parts = split.found.map((f) => ({ label: f.label, kind: f.kind, heard: f.heard, start: f.start, end: f.end, words: wordsWithin(words, f.start, f.end) }))
-    const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split), ...(fromPhone ? { phone: true, ...(takeName ? { name: takeName } : {}) } : {}) }
+    const state: CutJob = { userId: g.userId, projectId: project.id, state: 'cutting', at: now, own, parts, missing: split.missing, words: splitWords(split), how: split.how, heardWords: words.length, ...(split.editorMissed ? { editorMissed: split.editorMissed } : {}), ...(fromPhone ? { phone: true, ...(takeName ? { name: takeName } : {}) } : {}) }
     const kept = await db.from('trybe_directory_meta').upsert({ key: `studiocut:${cutId}`, value: state, updated_at: now })
     if (kept.error) return { status: 500, body: { error: `MVP found the parts but could not keep track of the cut: ${kept.error.message}` } }
     const sent = await videoServer<{ accepted?: boolean }>('/cut-video', { url, userId: g.userId, job, callbackUrl: `${appUrl()}/api/labs/trybe-studio/cut-callback`, cuts }, 60_000)

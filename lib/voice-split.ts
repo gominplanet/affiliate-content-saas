@@ -32,7 +32,9 @@ export interface FoundPart { label: string; kind: SplitKind; start: number; end:
 /** How the parts were found: the scripts' words, the part names said aloud,
  *  what was said (read like an editor), the recording's own shape, or not at all. */
 export type SplitHow = 'scripts' | 'labels' | 'meaning' | 'shape' | 'none'
-export interface SplitResult { found: FoundPart[]; missing: string[]; how: SplitHow; /** Found by meaning: how many are lines of the set's scripts. */ scripted?: number }
+export interface SplitResult { found: FoundPart[]; missing: string[]; how: SplitHow; /** Found by meaning: how many are lines of the set's scripts. */ scripted?: number
+  /** The AI editor was asked to read it by what was said and could not (why), so this is the fallback. */
+  editorMissed?: string }
 
 /** A word as compared: lower case, letters and digits only. Pure. */
 export const norm = (t: string) => String(t || '').toLowerCase().replace(/[‘’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -227,12 +229,41 @@ const LETTER: Record<SplitKind, string> = { hook: 'H', body: 'B', cta: 'C' }
  *  order, never overlapping. A script line said twice keeps its later take;
  *  a part that is not a script line is numbered after the script's own when
  *  the creator read from the scripts, from one when they did not. Pure. */
+/** A part's kind however the editor wrote it ("CTA", "Hook", "call to action", "ending"). Pure. */
+export function kindOf(v: unknown): SplitKind | null {
+  const k = String(v ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()
+  if (/^(hook|hooks|opening|opener)$/.test(k)) return 'hook'
+  if (/^(body|bodies|middle|main)$/.test(k)) return 'body'
+  if (/^(cta|ctas|call to action|calls to action|ending|close|closing|outro)$/.test(k)) return 'cta'
+  return null
+}
+
+/** Every part in the editor's answer, wherever it put them: {"parts":[...]}
+ *  as asked, or grouped by video ({"videos":[{"parts":[...]}]}), each with
+ *  "from" and "to" phrase numbers (or a list of "phrases"). Pure. */
+export function editorParts(raw: unknown): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = []
+  const walk = (v: unknown, depth: number) => {
+    if (depth > 4 || !v || typeof v !== 'object') return
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return }
+    const o = v as Record<string, unknown>
+    if (o.kind != null && (o.from != null || Array.isArray(o.phrases))) {
+      const ph = Array.isArray(o.phrases) ? (o.phrases as unknown[]).map(Number).filter((n) => Number.isInteger(n)) : []
+      out.push(ph.length && o.from == null ? { ...o, from: Math.min(...ph), to: Math.max(...ph) } : o.to == null ? { ...o, to: o.from } : o)
+      return
+    }
+    for (const x of Object.values(o)) walk(x, depth + 1)
+  }
+  walk(raw, 0)
+  return out
+}
+
 export function partsFromMeaning(raw: Record<string, unknown> | null, words: HeardWord[], phrases: Phrase[], parts: SplitPart[], duration = Infinity): SplitResult {
-  const list = Array.isArray(raw?.parts) ? raw!.parts as Record<string, unknown>[] : []
+  const list = editorParts(raw)
   const byLabel = new Map(parts.map((p) => [p.label.toUpperCase(), p]))
   const picked: Array<{ kind: SplitKind; from: number; to: number; script: string | null }> = []
   for (const x of list) {
-    const kind = x?.kind === 'hook' || x?.kind === 'body' || x?.kind === 'cta' ? x.kind as SplitKind : null
+    const kind = kindOf(x?.kind)
     const from = Number(x?.from), to = Number(x?.to)
     if (!kind || !Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > phrases.length) continue
     const hint = typeof x?.script === 'string' ? byLabel.get(x.script.trim().toUpperCase()) : undefined
@@ -286,14 +317,30 @@ export function needsMeaning(r: SplitResult, words: HeardWord[]): boolean {
 
 /** The split used: the editor's reading when it found at least as much,
  *  else the scripts or names, else the recording's shape. Pure. */
-export function pickSplit(first: SplitResult, meaning: SplitResult | null, words: HeardWord[], duration = Infinity): SplitResult {
-  if (meaning && meaning.found.length && meaning.found.length >= first.found.length) return meaning
-  if (first.found.length) return first
-  return splitByShape(words, duration)
+export function pickSplit(first: SplitResult, meaning: SplitResult | null, words: HeardWord[], duration = Infinity, editorMissed?: string): SplitResult {
+  // The editor's reading also wins when it finds fewer parts but explains far more of what was said.
+  if (meaning && meaning.found.length && (meaning.found.length >= first.found.length || coverage(meaning, words) >= coverage(first, words) + 0.25)) return meaning
+  if (first.found.length) return editorMissed ? { ...first, editorMissed } : first
+  const shape = splitByShape(words, duration)
+  return editorMissed ? { ...shape, editorMissed } : shape
+}
+
+/** How much of what was said is inside the parts found, 0 to 1. Pure. */
+export function coverage(r: SplitResult, words: HeardWord[]): number {
+  if (!words.length) return 0
+  return words.filter((w) => r.found.some((f) => w.start >= f.start - 0.01 && w.end <= f.end + 0.01)).length / words.length
 }
 
 /** What was found and what was not, in words for the page. Pure. */
 export function splitWords(r: SplitResult): string {
+  const said = foundWords(r)
+  // The fallback is said as one: reading by what was said was tried and did not work, and why.
+  return r.editorMissed && r.how !== 'meaning' && r.how !== 'labels'
+    ? `MVP could not read it by what you said this time (${r.editorMissed}), so it ${r.how === 'shape' ? 'went by its shape' : 'matched only the lines of your scripts it heard word for word'}. ${said}${r.missing.length ? ' Add the video again to have it read once more.' : ''}`
+    : said
+}
+
+function foundWords(r: SplitResult): string {
   if (!r.found.length) return r.how === 'scripts'
     ? 'MVP did not hear any of the scripts’ lines in this recording. Check that it is the recording of this set.'
     : 'MVP could not find a hook, a body or a CTA in this recording. Check that it is the one with your voice.'
@@ -319,6 +366,9 @@ export interface CutJob {
   /** Parts recorded one by one with the teleprompter (Seb, 2026-12-02): each already its part, never cut. */
   recorded?: boolean
   missing: string[]; words: string; error?: string
+  /** What was heard and how it was read, kept so a wrong split can be looked into: how many words were heard, and
+   *  why the AI editor could not read it when it could not (lib/voice-split-meaning). */
+  heardWords?: number; editorMissed?: string
   /** Sent from a phone (Seb, 2026-12-01: TRYBE on a phone is a companion):
    *  its parts wait for the computer's mixer until used. */
   phone?: boolean

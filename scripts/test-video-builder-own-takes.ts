@@ -20,7 +20,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 const none = splitVoice([], null)
 check('with no script, nothing is matched to lines, so the meaning reader runs', none.how !== 'scripts' && needsMeaning(none, []))
 const API = read('app/api/labs/trybe-studio/route.ts')
-check('the splitter falls back to meaning, then shape, with or without scripts', /const meaning = needsMeaning\(first, words\) \? await splitByMeaning\(\{ words, scripts: project\.scripts as ModularScripts \| null/.test(API) && /const split = pickSplit\(first, meaning, words, duration\)/.test(API))
+check('the splitter falls back to meaning, then shape, with or without scripts', /const meaning = needsMeaning\(first, words\) \? await splitByMeaning\(\{ words, scripts: project\.scripts as ModularScripts \| null/.test(API) && /const split = pickSplit\(first, meaning\?\.result \?\? null, words, duration, meaning && !meaning\.result \? meaning\.why : undefined\)/.test(API))
 
 // ── the steps ──
 const S = read('components/labs/TrybeStudio.tsx')
