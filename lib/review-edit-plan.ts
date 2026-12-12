@@ -273,6 +273,15 @@ const TRYBE_SYSTEM = [
   'Reply with JSON only: {"start":0,"end":30,"setup":"...","walkoff":"...","endAt":0,"cuts":[{"from":3,"to":4,"kind":"restart","text":"","why":"..."},{"from":7,"to":7,"text":"um so","kind":"mistake","why":"..."}],"keys":[0,9],"placements":[{"shot":2,"line":5,"why":"..."}],"title":"...","product":"..."}. Line numbers are the numbers shown; "text" is only for part of one line, quoted word for word, and "" for whole lines. Lines before "start" and after "end" need no cut of their own.',
 ].join('\n')
 
+/** ONE LONG TAKE AS ONE VIDEO (Seb, 2026-12-12; lib/review-edit LINE_PACE):
+ *  added after the TRYBE rules, and over them where they differ. */
+export const LONG_TAKE_RULES = [
+  'THIS IS ONE LONG TAKE, edited as one video. These rules come before the ones above where they differ.',
+  'The creator said every line of the video in one recording, the hook, then the middle, then the call to action, often saying a line more than once to get it right. Keep only the last complete, clean try of each line, and keep it whole. Cut whole lines: every earlier or broken try, chatter, and anything not meant for the viewer.',
+  'Cut words only at the very start of a line (a false start, an "um" or "okay so" before it begins), never in the middle of a line you keep: the video is cut only between lines.',
+  'B-ROLL IS HALF OF THIS VIDEO: place a shot under about half of the lines you keep, each under a line that talks about what the shot shows, each shot once, spread through the video. A shot covers its whole line. The very first line may open on the strongest shot of the product. Never put B-roll on a line where they hold the product up to the camera, and keep the call to action on their face.',
+].join('\n')
+
 /** The shape of the planner's answer, held by the API itself. */
 const PLAN_SCHEMA = {
   type: 'object',
@@ -322,7 +331,9 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   /** The batch script this take was filmed from (lib/trybe-edit scriptText). */
   script?: string | null
   /** What MVP saw through the whole take, one picture a second (lib/set-eyes cameraText, Labs). */
-  seen?: string | null }): Promise<Plan> {
+  seen?: string | null
+  /** One long take edited as one video (LONG_TAKE_RULES, Labs). */
+  longTake?: boolean }): Promise<Plan> {
   const said = o.lines.map((l) => `${l.i} [${clock(l.start)}] ${l.text}`).join('\n')
   // SEVERAL B-ROLL FILES (Seb, 2026-11-04: "use snippets of each in
   // context"): each shot says its file, and the good shots of every file are
@@ -339,7 +350,7 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   // WHAT MVP SAW THROUGH THE TAKE (lib/set-eyes, Labs): one picture a second, on the lines' clock.
   const seenPart = o.seen?.trim() ? `\n\n${SEEN_HEAD}\n${o.seen.trim().slice(0, 2500)}\n${SEEN_RULES}` : ''
   const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}WHAT THEY SAID:\n${said}${shots}${seenPart}`
-  const system = o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM
+  const system = (o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM) + (o.longTake ? `\n${LONG_TAKE_RULES}` : '')
   const model = scripted ? SCRIPT_MODEL : PLAN_MODEL
   const frames = (o.frames ?? []).filter((f) => f && typeof f.jpg === 'string' && f.jpg && Number.isFinite(f.at))
   try {

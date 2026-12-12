@@ -38,7 +38,7 @@ import { promptChange } from '@/lib/review-edit-plan'
 import { brollFilesLine, videoServer, moveQueue, deleteRaw, removeEdit, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
-import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart } from '@/lib/studio-clips'
+import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart, longTakeCombos, longTakeLabel, longTakeOf, brollUnion } from '@/lib/studio-clips'
 import { captionCheckWords } from '@/lib/caption-check'
 import { pictureCheckWords } from '@/lib/picture-rules'
 import { recordUsage } from '@/lib/ai-usage'
@@ -610,7 +610,7 @@ export async function POST(request: Request) {
       if (!studio) return NextResponse.json({ error: 'Which TRYBE brand is this set for?' }, { status: 400 })
       const probe = await db.from('review_edits').select('studio_role, studio_part, studio_parts').limit(1)
       if (probe.error) return NextResponse.json({ error: /studio_role|studio_part/.test(probe.error.message) ? CLIP_SQL : probe.error.message, needsSql: /studio_role|studio_part/.test(probe.error.message) }, { status: 503 })
-      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown; heard?: unknown; voice?: unknown }>
+      const rawClips = (Array.isArray(body.clips) ? body.clips : []).slice(0, 30) as Array<{ label?: unknown; review?: unknown; broll?: unknown; brollRanges?: unknown; heard?: unknown; voice?: unknown; take?: unknown }>
       const rawCombos = (Array.isArray(body.combos) ? body.combos : []).slice(0, 300) as Array<{ label?: unknown; parts?: unknown }>
       const labels = rawClips.map((c) => String(c.label || ''))
       if (!rawClips.length || labels.some((l) => !/^[HBC]\d{1,2}$/.test(l)) || new Set(labels).size !== labels.length) return NextResponse.json({ error: 'The clips of this set are not named H1, B1, C1 and so on.' }, { status: 400 })
@@ -622,9 +622,20 @@ export async function POST(request: Request) {
       if (settings.logo && !own(settings.logo.url)) settings.logo = null
       settings.pictures = settings.pictures.filter((p) => own(p.url))
       const partOf = (l: string): ClipPart => (l[0] === 'H' ? 'hook' : l[0] === 'B' ? 'body' : 'cta')
+      // ONE LONG TAKE AS ONE VIDEO (lib/studio-clips longTakeCombos, Labs): a video whose hook, body and CTA were
+      // all cut from the same long take, on camera, is its parts joined back in order and edited as one clip.
+      const voiceOf = (c: { voice?: unknown }) => (typeof c.voice === 'boolean' ? c.voice : !!studio.voiceover)
+      const takeOf = (c: { take?: unknown }) => (typeof c.take === 'string' && c.take.trim() ? c.take.trim().slice(0, 400) : null)
+      const isLong = canUsePreview('long_take', g.tier)
+        ? longTakeCombos(rawClips.map((c) => ({ label: String(c.label), take: takeOf(c), voice: voiceOf(c) })), combos)
+        : combos.map(() => false)
+      // A clip only a long take uses is not made on its own.
+      const plain = new Set(combos.filter((_, i) => !isLong[i]).flatMap((c) => c.parts))
+      const rawOf = new Map(rawClips.map((c) => [String(c.label), c]))
       const clipRows: Record<string, unknown>[] = []
       for (const c of rawClips) {
         const label = String(c.label)
+        if (!plain.has(label)) continue
         const review = await src(c.review)
         if (!review) return NextResponse.json({ error: `${label}: its file is not one of your uploads in MVP. Press Process again.` }, { status: 400 })
         if ('error' in review) return NextResponse.json({ error: `${label}: ${review.error}` }, { status: 400 })
@@ -648,15 +659,47 @@ export async function POST(request: Request) {
           studio_role: 'clip', studio_part: label,
         })
       }
+      // Each long take's video: its parts' files joined in order, every B-roll file its parts were given, and
+      // each part's words from the long take's one transcript, so nothing is written down again.
+      type RawFile = { url: string; name?: unknown; bytes?: unknown }
+      const filesOf = (v: unknown): RawFile[] => {
+        const o = v as (RawFile & { more?: unknown }) | null
+        if (!o || typeof o.url !== 'string') return []
+        return [{ url: o.url, name: o.name, bytes: o.bytes }, ...(Array.isArray(o.more) ? (o.more as RawFile[]).filter((x) => x && typeof x.url === 'string') : [])]
+      }
+      const asTake = (fs: RawFile[]) => (fs.length ? { ...fs[0], ...(fs.length > 1 ? { more: fs.slice(1) } : {}) } : null)
+      const longLabel = new Map<number, string>()
+      for (let i = 0; i < combos.length; i++) {
+        if (!isLong[i]) continue
+        const cb = combos[i]
+        const label = longTakeLabel(cb.parts)
+        longLabel.set(i, label)
+        if (clipRows.some((r) => r.studio_part === label)) continue
+        const raws = cb.parts.map((l) => rawOf.get(l)!)
+        const review = await src(asTake(raws.flatMap((r) => filesOf(r.review).slice(0, 1))))
+        if (!review) return NextResponse.json({ error: `${label}: its files are not your uploads in MVP. Press Process again.` }, { status: 400 })
+        if ('error' in review) return NextResponse.json({ error: `${label}: ${review.error}` }, { status: 400 })
+        const brollRaw = asTake(brollUnion(raws.map((r) => filesOf(r.broll)), MAX_TAKE_FILES))
+        const broll = brollRaw ? await src(brollRaw) : null
+        if (broll && 'error' in broll) return NextResponse.json({ error: `${label}, its B-roll: ${broll.error}` }, { status: 400 })
+        const longTake = longTakeOf(cb.parts, raws.map((r) => readHeard(r.heard)))
+        clipRows.push({
+          user_id: g.userId, name: `${prefix} ${label}`.slice(0, 120), status: 'queued', note: 'In line to be read as one long take',
+          review_src: review, broll_src: broll, product, settings: clipSettings(settings, 'hook'),
+          info: { counted: true, longTake },
+          studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}),
+          studio_role: 'clip', studio_part: label,
+        })
+      }
       const { data: made, error: clipErr } = await db.from('review_edits').insert(clipRows).select('id, studio_part')
       if (clipErr || !made) return NextResponse.json({ error: /studio_role|studio_part/.test(clipErr?.message || '') ? CLIP_SQL : clipErr?.message || 'The clips were not saved.' }, { status: 500 })
       const idOf = new Map(((made ?? []) as { id: string; studio_part: string }[]).map((r) => [r.studio_part, r.id]))
-      const { data: vids, error: comboErr } = await db.from('review_edits').insert(combos.map((c) => ({
+      const { data: vids, error: comboErr } = await db.from('review_edits').insert(combos.map((c, i) => ({
         user_id: g.userId, name: `${prefix} ${c.label}`.slice(0, 120), status: 'waiting', note: 'Waiting for its clips to be edited',
         review_src: { kind: 'combo', name: c.parts.join(', ').replace(/, ([^,]*)$/, ' and $1') }, broll_src: null, product, settings,
         info: { counted: true },
         studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}),
-        studio_role: 'combo', studio_parts: c.parts.map((l) => idOf.get(l)),
+        studio_role: 'combo', studio_parts: longLabel.has(i) ? [idOf.get(longLabel.get(i)!)] : c.parts.map((l) => idOf.get(l)),
       }))).select('id')
       if (comboErr || !vids) {
         // Not half a set: the clips go again.
@@ -665,7 +708,7 @@ export async function POST(request: Request) {
       }
       for (let k = 0; k < vids.length; k++) recordUsage({ userId: g.userId, tier: g.tier, feature: PRIMARY_FEATURE.trybeEdit[0], model: 'counter', images: 0 })
       after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
-      return NextResponse.json({ ok: true, clips: made.length, videos: vids.length })
+      return NextResponse.json({ ok: true, clips: made.length, videos: vids.length, longTakes: longLabel.size })
     }
     const review = await src(body.review)
     if (!review) return NextResponse.json({ error: 'Add your talking take first.' }, { status: 400 })

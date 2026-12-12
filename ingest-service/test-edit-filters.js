@@ -27,6 +27,12 @@ check('cleaning a cleaned list changes nothing', JSON.stringify(E.cleanInserts(i
 check('a moment past the end of the B-roll is cut to what is there', E.cleanInserts([{ at: 0, len: 6, from: 17 }], 10, 20)[0].len === 3)
 check('the track moves each piece to its moment', E.trackSetpts([{ at: 1, len: 2, from: 0 }, { at: 5, len: 1, from: 9 }]) === 'T+if(lt(T,2),1,3)')
 check('slow zooms need a second and a half, and never overlap', JSON.stringify(E.cleanZooms([[1, 2], [2, 6], [5, 8], [9, 30]], 12)) === JSON.stringify([[2, 6], [9, 12]]))
+// THE PUNCH-INS (a long take as one video): hard steps, kept to the video, never overlapping.
+check('punch-ins: a tenth of a second or more, never overlapping, kept to the video', JSON.stringify(E.cleanHolds([[0, 0.05], [1, 2.5], [2, 3], [3, 3.4], [9, 30]], 12)) === JSON.stringify([[1, 2.5], [3, 3.4], [9, 12]]))
+check('punch-ins: held at 1.1 inside a window and 1 outside, a hard step', /^1\+0\.1\*\(between\(\(\(in-1\)\/30\),1,2\.483\)\)$/.test(E.holdExpr([[1, 2.5]])), E.holdExpr([[1, 2.5]]))
+check('punch-ins and slow zooms multiply, and the zoom is drawn only in their windows', /^perspective=.*\(1\+0\.12\*.*\)\*\(1\+0\.1\*.*enable='between\(n,59,91\)\+between\(n,149,181\)'$/.test(E.pictureZoom([[2, 3]], [[5, 6]])), E.pictureZoom([[2, 3]], [[5, 6]]))
+check('no slow zoom and no punch-in: nothing drawn', E.pictureZoom([], []) === null)
+check('a render with punch-ins draws them, and says how many', (() => { const b = E.buildEditGraph({ segments: [[0, 10]], formats: ['vertical'], srcW: 1080, srcH: 1920, hasAudio: true, holds: [[2, 4], [6, 8]] }); return b.holds.length === 2 && /\[m0\]perspective=/.test(b.graph) })())
 check('a sideways take is put together at 1080, or 1440 when a vertical version is cut from it', JSON.stringify(E.masterSize(3840, 2160, false)) === JSON.stringify({ w: 1920, h: 1080, upright: false }) && E.masterSize(3840, 2160, true).h === 1440 && E.masterSize(1920, 1080, true).h === 1080)
 check('an upright take is vertical only', E.masterSize(1080, 1920, false).upright === true)
 let refused = ''

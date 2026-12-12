@@ -1796,7 +1796,7 @@ async function renderEditJob(body, report = () => {}) {
     }
     const graphArgs = {
       segments: body.segments, srcW: info.w, srcH: info.h, hasAudio: info.hasAudio, transfer: hdrFallback ? '' : info.transfer, formats, cropX: body.cropX,
-      inserts, brollSec, track, zooms: body.zooms, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, kit, music, picture, channels: info.channels,
+      inserts, brollSec, track, zooms: body.zooms, holds: body.holds, color: body.color === true, grade: typeof body.grade === 'string' ? body.grade : undefined, logo, title, pictures, ass, kit, music, picture, channels: info.channels,
       // Smooth cuts, when asked: the take's cuts and its joined lines, or a voiceover's jumps inside one clip.
       smooth: body.smoothCuts === true, jumps: Array.isArray(body.jumps) ? body.jumps.map(Number).filter(Number.isFinite).slice(0, 400) : [], pictureJumps,
       // A Video Builder clip (clip first): ready to be joined to others.
@@ -1892,7 +1892,7 @@ async function renderEditJob(body, report = () => {}) {
     return {
       ...(qa ? { qa } : {}),
       ...(clipPicture != null ? { picture: clipPicture } : {}),
-      outputs, seconds: built.seconds, formats: built.formats, inserts: built.inserts.length, zooms: built.zooms.length, master: `${built.master.w}x${built.master.h}`, hdr: built.hdr ? 'converted' : /arib|2084/.test(info.transfer) ? 'not converted' : 'no',
+      outputs, seconds: built.seconds, formats: built.formats, inserts: built.inserts.length, zooms: built.zooms.length, holds: built.holds.length, master: `${built.master.w}x${built.master.h}`, hdr: built.hdr ? 'converted' : /arib|2084/.test(info.transfer) ? 'not converted' : 'no',
       // How many cuts were really blended (0 when smooth cuts were off or nothing jumped).
       ...(body.smoothCuts === true ? { smoothed: built.smoothed } : {}),
       // What was really done, so MVP never says music or B-roll that is not there.

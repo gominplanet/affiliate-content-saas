@@ -44,6 +44,26 @@ export const COVER_REACH = 1.2
  *  of the videos it is put into stay on its picture. */
 export const CUT_RULES = 2
 
+// ── ONE LONG TAKE, EDITED AS ONE VIDEO (Seb, 2026-12-12, after a video Claude
+// cut by hand from his long take: "it is much better than what MVP is
+// creating") ─────────────────────────────────────────────────────────────────
+/** How a long take is cut: the best try of each line kept WHOLE, with room
+ *  before and after it (his edit: 0.12 s before a line, 0.2 s after), and cut
+ *  only between lines. A pause inside a line up to inLine stays; between two
+ *  kept lines up to `between` stays, and a longer one is a cut. Inside what is
+ *  kept, only a quiet stretch over minSilence is taken out. */
+export const LINE_PACE = { padIn: 0.12, padOut: 0.2, inLine: 0.8, between: 0.45, minSilence: 0.8, tailKeep: 0.2, headKeep: 0.12 }
+/** Every other face shot is pushed in this much, a hard step at the cut, so a
+ *  cut between two lines reads as a new angle instead of a jump. */
+export const PUNCH_IN = 1.1
+/** A B-roll moment in a long take: at least this long, and at most this long
+ *  (it runs under its whole line, as far as the shot has footage). */
+export const LINE_BROLL_MIN = 1.2
+export const LINE_BROLL_MAX = 6
+/** A face shot between two B-roll moments shorter than this is closed up:
+ *  a flash of face reads as a mistake. */
+export const FACE_MIN = 1
+
 /** TWO KINDS OF VIDEO, DIFFERENT FROM THE START (Seb, 2026-10-30: "Tribe is a
  *  different way of making a video. It's an ad. It's not really a video
  *  review"). A review for Amazon and YouTube is filmed sideways and edited at
@@ -402,13 +422,7 @@ export const BROLL_MAX = PACE.review.brollMax
 export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[], segs: Segment[], pace: Pace = PACE.review, cover = false): Insert[] {
   const total = editLength(segs)
   const want: Insert[] = []
-  // THE JUMP CUTS, in the finished video's seconds: where one kept part meets the next.
-  const jumps: number[] = []
-  let acc = 0
-  for (let k = 0; k < segs.length - 1; k++) {
-    acc += segs[k][1] - segs[k][0]
-    if (segs[k + 1][0] - segs[k][1] > 0.02) jumps.push(r3(acc))
-  }
+  const jumps = jumpsOf(segs)
   for (const p of placements) {
     if (p.off) continue
     const shot = shots.find((s) => s.n === p.shot)
@@ -435,6 +449,196 @@ export function insertsFor(placements: Placement[], shots: Shot[], lines: Line[]
     out.push(x)
   }
   return out
+}
+
+/** THE JUMP CUTS, in the finished video's seconds: where one kept part meets
+ *  the next (parts that touch in the take are one shot). Pure. */
+export function jumpsOf(segs: Segment[]): number[] {
+  const jumps: number[] = []
+  let acc = 0
+  for (let k = 0; k < segs.length - 1; k++) {
+    acc += segs[k][1] - segs[k][0]
+    if (segs[k + 1][0] - segs[k][1] > 0.02) jumps.push(r3(acc))
+  }
+  return jumps
+}
+
+/** Where a second of the take lands in the finished video, or where the next
+ *  kept part starts when that second was cut; null past the last part. Pure. */
+export function outputAtOrAfter(segs: Segment[], s: number): number | null {
+  let acc = 0
+  for (const [a, b] of segs) {
+    if (s < a) return r3(acc)
+    if (s < b) return r3(acc + (s - a))
+    acc += b - a
+  }
+  return null
+}
+
+/** A LONG TAKE'S CUTS: whole lines, and words at the very start or end of a
+ *  line (a false start, an "um" before it begins); words cut from the middle
+ *  of a kept line are put back, so a line is never cut inside. Pure. */
+export function wholeLineCuts(cuts: Cut[], lines: Line[]): Cut[] {
+  return cuts.filter((c) => {
+    if (!c.words) return true
+    const line = lines[c.from]
+    return !line || c.words[0] <= line.w0 || c.words[1] >= line.w1
+  })
+}
+
+/** A word that ends a sentence, as the transcript writes it ("dog.", "now!"). */
+const ENDS_SENTENCE = /[.!?]["')\]]?$/
+/** THE PARTS OF A LONG TAKE TO KEEP (LINE_PACE): every word not cut, each
+ *  line whole with room either side that never reaches into a cut word. A
+ *  pause inside a sentence stays up to inLine (a line on the page is a
+ *  sentence said, even where the transcript's lines split it at a pause); two
+ *  sentences stay one shot when the pause between them is short, and a cut
+ *  comes only between them. Pure. */
+export function lineSegments(words: Word[], lines: Line[], cuts: Cut[], duration: number, silences: Segment[] = []): Segment[] {
+  const gone = cutWords(lines, cuts)
+  const segs: Segment[] = []
+  let prevKept = -2
+  let lastEnd = 0
+  words.forEach((w, k) => {
+    if (gone.has(k)) return
+    const before = words[k - 1], after = words[k + 1]
+    const a = Math.max(0, w.start - LINE_PACE.padIn, before && gone.has(k - 1) ? before.end : 0)
+    const b = Math.min(duration, w.end + LINE_PACE.padOut, after && gone.has(k + 1) ? after.start : Infinity)
+    const seg = segs[segs.length - 1]
+    const next = k === prevKept + 1
+    const gap = next ? w.start - words[k - 1].end : Infinity
+    const room = next && !ENDS_SENTENCE.test(words[k - 1].text.trim()) ? LINE_PACE.inLine : LINE_PACE.between
+    if (seg && (gap <= room || a <= seg[1])) seg[1] = Math.max(seg[1], b)
+    else segs.push([a, b])
+    prevKept = k
+    lastEnd = w.end
+  })
+  if (segs.length && prevKept === words.length - 1) segs[segs.length - 1][1] = Math.min(duration, Math.max(segs[segs.length - 1][1], lastEnd + END_TAIL))
+  const pace: Pace = { ...PACE.trybe, minSilence: LINE_PACE.minSilence, tailKeep: LINE_PACE.tailKeep, headKeep: LINE_PACE.headKeep }
+  return snapSegments(withoutSilences(segs, silences, pace, true))
+}
+
+/** A LONG TAKE'S B-ROLL: each shot under the whole line that talks about it,
+ *  starting exactly on the cut before that line when the line follows a cut
+ *  (the picture changes where the cut is), else as the line starts, and the
+ *  very start of the video when the line opens it. It runs to the end of its
+ *  line, as far as the shot has footage, LINE_BROLL_MIN to LINE_BROLL_MAX.
+ *  Never two at once; a face shot under FACE_MIN beside a moment is closed up
+ *  when a shot has the footage. Pure. */
+export function lineInserts(placements: Placement[], shots: Shot[], lines: Line[], segs: Segment[]): Insert[] {
+  const total = editLength(segs)
+  const jumps = jumpsOf(segs)
+  const want: Array<Insert & { room: number }> = []
+  for (const p of placements) {
+    if (p.off) continue
+    const shot = shots.find((s) => s.n === p.shot)
+    const line = lines[p.line]
+    if (!shot || !line) continue
+    const a0 = toOutput(segs, line.start)
+    if (a0 == null) continue // the line was cut
+    const cut = jumps.filter((c) => c >= a0 - 0.4 && c <= a0 + 0.05).pop()
+    const at = cut != null ? cut : a0 <= 0.4 ? 0 : onGrid(a0)
+    // To the end of its sentence: the lines that follow it without a cut, until one ends the sentence.
+    let j = p.line
+    while (j + 1 < lines.length && !ENDS_SENTENCE.test(lines[j].text.trim()) && lines[j + 1].start - lines[j].end <= LINE_PACE.inLine && toOutput(segs, lines[j + 1].start) != null) j++
+    const b0 = toOutput(segs, Math.max(lines[j].start, lines[j].end - 0.02))
+    const lineEnd = b0 == null ? at + LINE_BROLL_MIN : b0 + 0.15
+    const shotLen = shot.end - shot.start
+    const len = Math.min(LINE_BROLL_MAX, shotLen, total - at, Math.max(LINE_BROLL_MIN, lineEnd - at))
+    if (len < LINE_BROLL_MIN) continue
+    // A little into the shot, past the moment the camera settles, when it has the footage.
+    const from = shotLen - len > 0.6 ? shot.start + 0.3 : shot.start
+    want.push({ at, len, from, room: shot.end })
+  }
+  want.sort((a, b) => a.at - b.at)
+  const out: Array<Insert & { room: number }> = []
+  for (const x of want) {
+    const prev = out[out.length - 1]
+    if (prev && x.at < prev.at + prev.len) {
+      // Starts where the one before ends, while it is still long enough to read.
+      const end = x.at + x.len
+      const at = onGrid(prev.at + prev.len)
+      if (end - at < LINE_BROLL_MIN) continue
+      x.len = end - at
+      x.at = at
+    }
+    out.push(x)
+  }
+  // NO FLASH OF FACE: a face shot under FACE_MIN after a moment (up to the next moment, the next cut or the
+  // end) is covered by running the moment on, or by starting the next moment sooner, when a shot has the
+  // footage; one before a moment (from the cut or the start before it) by starting the moment sooner.
+  const fits = (x: { from: number; len: number; room: number }, more: number) => x.from + x.len + more <= x.room + 0.001
+  for (let i = 0; i < out.length; i++) {
+    const x = out[i], y = out[i + 1]
+    const end = x.at + x.len
+    const stop = Math.min(y ? y.at : Infinity, ...jumps.filter((c) => c > end + 0.001), total)
+    const gap = stop - end
+    if (!(gap > 0.001 && gap < FACE_MIN)) continue
+    if (fits(x, gap)) x.len += gap
+    else if (y && stop === y.at && fits(y, gap)) { y.at -= gap; y.len += gap }
+  }
+  for (let i = 0; i < out.length; i++) {
+    const x = out[i], w = out[i - 1]
+    const start = Math.max(w ? w.at + w.len : 0, ...jumps.filter((c) => c < x.at - 0.001))
+    const gap = x.at - start
+    if (gap > 0.001 && gap < FACE_MIN && fits(x, gap)) { x.at = start; x.len += gap }
+  }
+  return out.map((x) => ({ at: r3(onGrid(x.at)), len: r3(Math.floor(Math.min(x.len, total - onGrid(x.at)) * FPS + 0.01) / FPS), from: r3(x.from) })).filter((x) => x.len >= LINE_BROLL_MIN - 0.001)
+}
+
+/** THE PUNCH-INS: the face shots of the finished video (the stretches
+ *  between jump cuts and B-roll moments, never under B-roll), every other one
+ *  pushed in PUNCH_IN, the first one not. Windows in finished seconds. Pure. */
+export function punchHolds(segs: Segment[], inserts: Insert[]): Segment[] {
+  const total = editLength(segs)
+  const marks = new Set<number>(jumpsOf(segs))
+  for (const x of inserts) { marks.add(r3(x.at)); marks.add(r3(x.at + x.len)) }
+  const edges = [0, ...[...marks].filter((t) => t > 0.001 && t < total - 0.001).sort((a, b) => a - b), r3(total)]
+  const under = (t: number) => inserts.some((x) => t > x.at && t < x.at + x.len)
+  const out: Segment[] = []
+  let punched = false
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const a = edges[i], b = edges[i + 1]
+    if (b - a < 0.05 || under((a + b) / 2)) continue
+    if (punched) out.push([r3(a), r3(b)])
+    punched = !punched
+  }
+  return out
+}
+
+/** Where the body and the CTA start in a long take's finished video, from
+ *  where each part of the take starts (its spans): what the hook and the call
+ *  to action are timed to when the video is put together. Pure. */
+export function longTakeMarks(spans: Array<{ kind: string; start: number }>, segs: Segment[]): { hookEnd: number | null; ctaFrom: number | null } {
+  const body = spans.find((x) => x.kind === 'body')
+  const cta = spans.find((x) => x.kind === 'cta')
+  return { hookEnd: body ? outputAtOrAfter(segs, body.start) : null, ctaFrom: cta ? outputAtOrAfter(segs, cta.start) : null }
+}
+
+/** How many lines of a long take keep at least one word. Pure. */
+export function keptLineCount(lines: Line[], cuts: Cut[]): number {
+  return lines.length - cutLines(lines, wholeLineCuts(cuts, lines)).size
+}
+
+/** The punch-ins as the video server reported them: said only when fewer
+ *  were drawn than sent, so a missing step never looks like one made. Pure. */
+export function holdsWords(sent: number, drawn: unknown): string {
+  if (!(sent > 0)) return ''
+  if (typeof drawn !== 'number') return ' The video server did not say it drew the punch-ins, so they may be missing: it may have been being updated. Make it again to have them.'
+  if (drawn < sent) return ` The video server drew ${drawn} of the ${sent} punch-ins.`
+  return ''
+}
+
+/** What a long take's edit did, said on its card from the edit itself. Pure. */
+export function longTakeWords(o: { lines: number; segs: Segment[]; inserts: Insert[]; holds: Segment[]; hadBroll: boolean }): string {
+  const seconds = editLength(o.segs)
+  const cuts = jumpsOf(o.segs).length
+  const broll = o.inserts.reduce((n, x) => n + x.len, 0)
+  const share = seconds > 0 ? Math.round((broll / seconds) * 100) : 0
+  const lines = `${o.lines} ${o.lines === 1 ? 'line' : 'lines'} kept whole, cut only between lines (${cuts} ${cuts === 1 ? 'cut' : 'cuts'})`
+  const punch = o.holds.length ? `, ${o.holds.length} face ${o.holds.length === 1 ? 'shot' : 'shots'} pushed in` : ''
+  const b = !o.hadBroll ? ', no B-roll in this set' : o.inserts.length ? `, B-roll over ${broll.toFixed(1)} of ${seconds.toFixed(1)} seconds (${share}%)` : ', no B-roll placed: MVP found no line it fits'
+  return ` One long take, edited as one video: ${lines}${punch}${b}.`
 }
 
 // ── THE SAME PRODUCT, BY ITS NAME ────────────────────────────────────────────
@@ -809,7 +1013,8 @@ export function joinsWords(o: { choice: JoinCuts; blend: boolean; count: number 
 
 /** Everything the video server needs for one edit, worked out from the plan
  *  and the settings. Pure. */
-export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean; /** B-roll laid by role (lib/variation talkingInserts), instead of from the placements. */ inserts?: Insert[]; /** The cutting rules it is made with (CUT_RULES), or was: 1 when not said. */ rules?: number }) {
+export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots: Shot[]; duration: number; settings: EditSettings; hasBroll: boolean; silences?: Segment[]; /** A voice joined line by line with its own silences (lib/voice-lines): kept whole, nothing trimmed. */ keepAll?: boolean; /** B-roll laid by role (lib/variation talkingInserts), instead of from the placements. */ inserts?: Insert[]; /** The cutting rules it is made with (CUT_RULES), or was: 1 when not said. */ rules?: number
+  /** One long take edited as one video: lines kept whole, punch-ins, B-roll under whole lines (LINE_PACE). */ whole?: boolean }) {
   const pace = PACE[o.settings.kind]
   // THE WALK-OFF IN SILENCE: after the last line, the creator stops talking
   // to the viewer (seen in the pictures) and the video stops there. Only
@@ -821,9 +1026,11 @@ export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots:
   const stopAt = Number(o.plan.endAt)
   const until = lastKept >= 0 && Number.isFinite(stopAt) && stopAt > o.words[lastKept].end + 0.05 ? Math.min(o.duration, stopAt) : o.duration
   const tidy = (Number(o.rules) || 1) >= 2
-  const segments = o.keepAll ? snapSegments([[0, o.duration]]) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [], { tidy })
-  const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? insertsFor(o.plan.placements, o.shots, o.lines, segments, pace, tidy) : []
-  const zooms = o.settings.zooms ? zoomsFor(o.plan.keys, o.lines, segments) : []
+  const segments = o.keepAll ? snapSegments([[0, o.duration]]) : o.whole ? lineSegments(o.words, o.lines, wholeLineCuts(o.plan.cuts, o.lines), until, o.silences ?? []) : keepSegments(o.words, o.lines, o.plan.cuts, until, pace, o.silences ?? [], { tidy })
+  const inserts = o.inserts ? o.inserts : o.settings.broll && o.hasBroll ? (o.whole ? lineInserts(o.plan.placements, o.shots, o.lines, segments) : insertsFor(o.plan.placements, o.shots, o.lines, segments, pace, tidy)) : []
+  // A long take's face shots are punched in at the cuts instead of slowly zoomed.
+  const zooms = o.settings.zooms && !o.whole ? zoomsFor(o.plan.keys, o.lines, segments) : []
+  const holds = o.whole ? punchHolds(segments, inserts) : []
   const words = o.settings.captions && (o.settings.kind === 'trybe' || o.settings.kind === 'deadspace') ? outputWords(o.words, segments) : []
   // A TRYBE ad runs as the brand's ad: never the creator's logo on it.
   const logo = o.settings.kind === 'review' && o.settings.logo?.on ? o.settings.logo : null
@@ -834,7 +1041,7 @@ export function renderSpec(o: { words: Word[]; lines: Line[]; plan: Plan; shots:
   // sends the product titles to the other edge of the frame instead.
   const busy = t.on && t.text && t.seconds > 0 ? [{ from: 0, to: 0.3 + t.seconds }] : []
   const callouts = calloutTimes(o.settings.callouts ?? [], o.words, segments, seconds, busy, o.settings.calloutLook?.seconds ?? CALLOUT_SECONDS)
-  return { segments, inserts, zooms, words, logo, seconds, pictures, callouts, calloutSpot: calloutSpot(o.settings) }
+  return { segments, inserts, zooms, holds, words, logo, seconds, pictures, callouts, calloutSpot: calloutSpot(o.settings) }
 }
 
 /** The words of a phrase, wherever they are said, ignoring case and

@@ -381,3 +381,101 @@ export function partBrollOf(p: { studio_part?: string | null; broll_src?: unknow
     check: info.brollCheck ?? null,
   }
 }
+
+// ── ONE LONG TAKE AS ONE VIDEO (Seb, 2026-12-12: "yes go ahead and build it";
+// lib/labs-preview long_take) ──────────────────────────────────────────────
+// A hook, body and CTA cut from one long take are put back together, in that
+// order, and edited as ONE clip: the best try of each line kept whole, cut
+// only between lines (lib/review-edit LINE_PACE). The video is that one clip,
+// finished like any other (its look, titles, sounds). Pure helpers.
+
+type HeardList = Array<{ start: number; end: number; text: string }>
+/** A clip as Process sends it: its line, the long take it was cut from (the
+ *  recording's path) and whether it is on camera. */
+export interface TakeClip { label: string; take?: string | null; voice?: boolean | null }
+/** One long take, kept on its clip's row (info.longTake). */
+export interface LongTake {
+  /** Its parts, in the order they are joined. */
+  parts: Array<{ label: string; kind: ClipPart }>
+  /** Each part's words on its own clock, from the long take's one transcript (lib/heard-words). */
+  heard?: Array<HeardList | null>
+  /** Where each part starts and ends in the joined take, once read. */
+  spans?: Array<{ label: string; kind: ClipPart; start: number; end: number }>
+  /** Where the body and the call to action start in the finished clip, once made. */
+  marks?: { hookEnd: number | null; ctaFrom: number | null }
+  /** The face shots pushed in, as sent to the video server, once made. */
+  holds?: number
+  /** What its edit did, for the cards (lib/review-edit longTakeWords), once made. */
+  said?: string
+}
+
+const kindOfLabel = (l: string): ClipPart => (l[0] === 'H' ? 'hook' : l[0] === 'B' ? 'body' : 'cta')
+
+/** The long take's clip label, from its parts: "H1 · B1 · C1". Pure. */
+export function longTakeLabel(parts: string[]): string {
+  return parts.join(' · ')
+}
+
+/** The videos to edit as one long take: every part cut from the SAME long
+ *  take, all on camera, a hook first and a body. Each such video becomes one
+ *  clip of its own; the rest are made from their clips as before. Pure. */
+export function longTakeCombos(clips: TakeClip[], combos: Array<{ label: string; parts: string[] }>): boolean[] {
+  const by = new Map(clips.map((c) => [c.label, c]))
+  return combos.map((cb) => {
+    const ps = cb.parts.map((l) => by.get(l))
+    if (ps.length < 2 || ps.some((p) => !p || !p.take || p.voice !== false)) return false
+    if (new Set(ps.map((p) => p!.take)).size !== 1) return false
+    return kindOfLabel(cb.parts[0]) === 'hook' && kindOfLabel(cb.parts[1]) === 'body' && (cb.parts.length < 3 || kindOfLabel(cb.parts[2]) === 'cta')
+  })
+}
+
+/** A long take's parts, in order, as kept on its clip. Pure. */
+export function longTakeOf(parts: string[], heard: Array<HeardList | null>): LongTake {
+  return { parts: parts.map((label) => ({ label, kind: kindOfLabel(label) })), ...(heard.some((h) => h && h.length) ? { heard } : {}) }
+}
+
+/** The long take's words on the joined take's clock: each part's words moved
+ *  by the length of the parts before it (the video server's own lengths, from
+ *  its probe). Null when a part has none, or its words do not fit its length,
+ *  so the joined take is written down afresh. Pure. */
+export function joinHeard(heard: Array<HeardList | null> | undefined, lengths: number[]): HeardList | null {
+  if (!Array.isArray(heard) || heard.length !== lengths.length || !lengths.every((x) => x > 0)) return null
+  const out: HeardList = []
+  let at = 0
+  for (let i = 0; i < heard.length; i++) {
+    const ws = heard[i]
+    if (!Array.isArray(ws) || !ws.length) return null
+    for (const w of ws) {
+      const s = Number(w?.start), e = Number(w?.end)
+      if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e < s || e > lengths[i] + 1 || !String(w?.text ?? '').trim()) return null
+      out.push({ start: Math.round((at + s) * 1000) / 1000, end: Math.round((at + Math.min(e, lengths[i])) * 1000) / 1000, text: String(w.text).slice(0, 80) })
+    }
+    at += lengths[i]
+  }
+  return out
+}
+
+/** Where each part of a long take starts and ends once joined. Pure. */
+export function takeSpans(parts: LongTake['parts'], lengths: number[]): NonNullable<LongTake['spans']> {
+  let at = 0
+  return parts.map((p, i) => {
+    const len = Number(lengths[i]) || 0
+    const span = { label: p.label, kind: p.kind, start: Math.round(at * 1000) / 1000, end: Math.round((at + len) * 1000) / 1000 }
+    at += len
+    return span
+  })
+}
+
+/** The B-roll of a long take's video: every file its parts were given, each
+ *  once, in order, up to `max` files (a shot is then placed once in the
+ *  video, under the line it fits). Pure. */
+export function brollUnion<T extends { url: string }>(lists: Array<T[]>, max: number): T[] {
+  const out: T[] = []
+  const seen = new Set<string>()
+  for (const list of lists) for (const f of list) {
+    if (!f || !f.url || seen.has(f.url) || out.length >= max) continue
+    seen.add(f.url)
+    out.push(f)
+  }
+  return out
+}

@@ -135,6 +135,36 @@ function cleanZooms(raw, totalSec) {
   return out
 }
 
+/** THE PUNCH-INS (Seb, 2026-12-12: a long take edited as one video): every
+ *  other face shot held pushed in by HOLD_IN, a hard step at its cut, never
+ *  eased. Windows in finished seconds, at least a tenth of a second, never
+ *  overlapping, at most 80. Pure. */
+const HOLD_IN = 0.1
+function cleanHolds(raw, totalSec) {
+  const out = []
+  for (const z of Array.isArray(raw) ? raw.slice(0, 80) : []) {
+    const a = r3(Number(z && z[0])), b = r3(Math.min(Number(z && z[1]), totalSec))
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b - a < 0.1) continue
+    if (out.length && a < out[out.length - 1][1]) continue
+    out.push([a, b])
+  }
+  return out
+}
+/** The zoom of the punch-ins at each frame: 1, or 1 + HOLD_IN inside a window
+ *  (its last frame before the window's end). Pure. */
+function holdExpr(holds) {
+  const T = FRAME_T
+  const half = r3(0.5 / FPS)
+  return `1+${HOLD_IN}*(${holds.map(([a, b]) => `between(${T},${a},${r3(b - half)})`).join('+')})`
+}
+/** The slow zooms and the punch-ins as one zoom: both at once multiply. Null with neither. Pure. */
+function pictureZoom(zooms, holds) {
+  if (!zooms.length && !holds.length) return null
+  const expr = zooms.length && holds.length ? `(${zoomExpr(zooms)})*(${holdExpr(holds)})` : zooms.length ? zoomExpr(zooms) : holdExpr(holds)
+  // A punch-in leans a little above the middle, where a face is in an upright selfie.
+  return smoothZoom(expr, 0.5, holds.length ? 0.42 : 0.5, [...zooms, ...holds])
+}
+
 const even = (n) => Math.max(2, Math.round(n / 2) * 2)
 
 /** IPHONE HDR (Seb, 2026-10-30, an iPhone 18 Pro take): phones film HDR by
@@ -480,6 +510,7 @@ function buildEditGraph(opts) {
   // A voiceover video's B-roll is its whole picture, so nothing is laid over it.
   const inserts = Number.isInteger(o.track) && !Number.isInteger(o.picture) ? cleanInserts(o.inserts, seconds, o.brollSec) : []
   const zooms = cleanZooms(o.zooms, seconds)
+  const holds = cleanHolds(o.holds, seconds)
 
   const g = []
   // The take: constant 30 frames a second, the kept frames only, at the master size.
@@ -505,8 +536,9 @@ function buildEditGraph(opts) {
     const chain = smoothChain(v, ks, 'msm')
     if (chain) { g.push(chain); v = 'msm'; smoothed = ks.length }
   }
-  if (zooms.length) {
-    g.push(`[${v}]${smoothZoom(zoomExpr(zooms), 0.5, 0.5, zooms)}[mz]`)
+  const zoomed = pictureZoom(zooms, holds)
+  if (zoomed) {
+    g.push(`[${v}]${zoomed}[mz]`)
     v = 'mz'
   }
   if (inserts.length) {
@@ -601,7 +633,7 @@ function buildEditGraph(opts) {
     }
     outputs[f] = { v: cur, a: alab[f] }
   }
-  return { graph: g.join(';\n'), outputs, seconds, inserts, zooms, master: m, formats, hdr: !!hdr && !voiceover, music: !!music, voiceover, smoothed }
+  return { graph: g.join(';\n'), outputs, seconds, inserts, zooms, holds, master: m, formats, hdr: !!hdr && !voiceover, music: !!music, voiceover, smoothed }
 }
 
 /** A creator's Google Drive token, only when the address is Google's Drive
@@ -1047,4 +1079,4 @@ const GRADES = {
 
 module.exports = {
   SFX_LIB_LUFS, SFX_VOICE_GUESS, SFX_MAX_CUES, sfxDb, sfxGraph, LEVEL_LUFS, LEVEL_MAX, LEVEL_CEILING, levelGain,
-  GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, smoothZoom, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, masterSize, placeAt, buildEditGraph }
+  GRADES, lookPassGraph, cleanMoves, monoFilter, punchExpr, punchAt, smoothZoom, MONO_RAMP, PUNCH, PUNCH_LEN, SMOOTH_FRAMES, smoothJoins, smoothChain, sameTakeJumps, splitShotArgs, splitGraph, pictureBox, shownAt, zoomAt, stillSources, stillGraph, stillsSheetArgs, takeShape, partFrame, ZOOM_IN, musicTempo, qaSheetArgs, centreAt, LABEL_STYLES, flashScan, voiceoverPlanned, clipsAudioGraph, clipList, stereoChain, edgeFadeChain, MUSIC_VOLUME, MUSIC_FADE_IN, MUSIC_FADE_OUT, MUSIC_LUFS, musicVolume, musicChain, musicMix, SHOT_FRAMES, SHOT_MIN, SHOT_MAX, CLIP_MIN, outputJoins, voiceoverShots, MAX_PICTURES, JOIN_FADE, joinFade, MAX_PARTS, takeParts, partStarts, partAt, concatList, joinedAudioGraph, joinAsIs, joinedOk, remakeSize, filmedAtFrom, silenceNoiseDb, parseSilences, parseMeanDb, hdrChain, driveAuth, authArgs, FPS, snapSegments, editSeconds, outputWindows, cleanInserts, trackSetpts, insertEnable, zoomExpr, cleanZooms, cleanHolds, holdExpr, pictureZoom, HOLD_IN, masterSize, placeAt, buildEditGraph }

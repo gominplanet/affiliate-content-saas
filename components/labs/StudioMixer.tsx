@@ -64,7 +64,9 @@ type Part = 'hook' | 'body' | 'cta' | 'broll'
  *  one recording (up), lib/voice-split. */
 interface Clip { key: string; file: File | null; name: string; seconds: number | null; up?: { url: string; bytes: number; name: string }; /** Voice over B-roll (true) or on camera (false); unset follows the set. */ voice?: boolean; /** A sound file or a cut sound: it has no picture to show. */ soundOnly?: boolean; /** The video is upright (9:16), so it can be shown on camera. */ upright?: boolean; /** Its line on the scripts (H2, B1), when cut from one recording. */ label?: string
   /** Its words from the one recording, on its own clock, so MVP does not write it down again (lib/heard-words). */
-  heard?: Array<{ start: number; end: number; text: string }> }
+  heard?: Array<{ start: number; end: number; text: string }>
+  /** The one long take it was cut from, so a video whose parts all come from it can be edited as one (lib/studio-clips longTakeCombos). */
+  take?: string }
 const PARTS: Array<{ id: Part; title: string; short: string; says: string; voice: string }> = [
   { id: 'hook', title: 'Hooks', short: 'H', says: 'The openings. Each one is tested against the others.', voice: 'Your voice for each opening: a voice memo, or a video whose sound is used.' },
   { id: 'body', title: 'Bodies', short: 'B', says: 'The middle: the product shown and talked about.', voice: 'Your voice for the middle, about the product.' },
@@ -119,7 +121,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
   // A plan made after this opened is the one used.
   useEffect(() => { if (plan.length) setMode('plan') }, [plan.length])
   const [running, setRunning] = useState<string | null>(null)
-  const [result, setResult] = useState<{ added: number; clips: number; failed: string[]; skipped: number; apart?: string } | null>(null)
+  const [result, setResult] = useState<{ added: number; clips: number; failed: string[]; skipped: number; apart?: string; longTakes?: number } | null>(null)
   const stop = useRef(false)
   // ONE RECORDING, EVERY PART (lib/voice-split): uploading, then MVP listening.
   const [splitting, setSplitting] = useState<string | null>(null)
@@ -185,7 +187,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       const name = `${p.label} from ${from}`.slice(0, 120)
       // Cut as sound (split_voice) it is voice only; cut from a talking video it is on camera.
       const how = p.kind === 'broll' || voice === undefined ? {} : voice ? { voice: true, soundOnly: true } : { voice: false, upright: true }
-      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, ...how, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
+      add[p.kind].push({ key: `${p.kind}:split:${p.label}:${path}`, file: null, name, seconds: p.seconds ?? null, up: { url: p.url, bytes: p.bytes ?? 0, name }, label: p.label, take: path, ...how, ...(Array.isArray(p.words) && p.words.length ? { heard: p.words } : {}) })
     }
     // In the scripts' order (H1, H2, H3), so each column reads like the sheet.
     const byLine = (xs: Clip[]) => (xs.every((x) => x.label) ? [...xs].sort((a, b) => Number(a.label!.slice(1)) - Number(b.label!.slice(1))) : xs)
@@ -434,7 +436,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
     // 2. One call: the clips, each edited once, and the videos put together from them.
     setRunning(`Sending ${need.length} clips and ${list.length} ${list.length === 1 ? 'video' : 'videos'} to MVP`)
     const take = (fs: Array<{ url: string; bytes: number; name: string }>) => ({ url: fs[0].url, name: fs[0].name, bytes: fs[0].bytes, ...(fs.length > 1 ? { more: fs.slice(1).map((f) => ({ url: f.url, name: f.name, bytes: f.bytes })) } : {}) })
-    let added = 0, made = 0
+    let added = 0, made = 0, longTakes = 0
     const failed: string[] = []
     try {
       const r = await fetch('/api/review-edit', {
@@ -442,13 +444,13 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         body: JSON.stringify({
           action: 'studio_set', namePrefix: namePrefix || brand.name, settings,
           studio: { brandId: brand.id, ...(projectId ? { projectId } : {}), ...(voiceover ? { voiceover: true } : {}) },
-          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), voice: voiceFlags[k], review: take([up.get(clips[c.part][c.i].key)!]), ...(clips[c.part][c.i].heard ? { heard: clips[c.part][c.i].heard } : {}), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
+          clips: need.map((c, k) => ({ label: lineOf(c.part, c.i), voice: voiceFlags[k], review: take([up.get(clips[c.part][c.i].key)!]), ...(clips[c.part][c.i].heard ? { heard: clips[c.part][c.i].heard } : {}), ...(clips[c.part][c.i].take ? { take: clips[c.part][c.i].take } : {}), ...(brollOf[k].length ? { broll: take(brollOf[k].map((x) => up.get(clips.broll[x].key)!)) } : {}), ...(shared.clips[k].ranges ? { brollRanges: shared.clips[k].ranges } : {}) })),
           combos: list.map((cb) => ({ label: cb.label, parts: [lineOf('hook', cb.h), lineOf('body', cb.b), ...(cb.c != null ? [lineOf('cta', cb.c)] : [])] })),
         }),
       })
-      const d = await r.json().catch(() => ({})) as { error?: string; clips?: number; videos?: number }
+      const d = await r.json().catch(() => ({})) as { error?: string; clips?: number; videos?: number; longTakes?: number }
       if (r.ok) {
-        added = d.videos ?? list.length; made = d.clips ?? need.length
+        added = d.videos ?? list.length; made = d.clips ?? need.length; longTakes = d.longTakes ?? 0
         // The phone's recordings are in clips now: only now are they marked used.
         const ids = Array.from(placedTakes.current)
         const marked = await Promise.all(ids.map((id) => markUsed(id)))
@@ -458,7 +460,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       else failed.push(d.error || `MVP answered ${r.status}. Nothing was made: press Process again.`)
     } catch (e) { failed.push(`${e instanceof Error ? e.message : 'No answer from MVP'}. Nothing may have been made: reload this page before pressing Process again.`) }
     setRunning(null)
-    setResult({ added, clips: made, failed, skipped, apart: added ? apartWords(shared.apart) : '' })
+    setResult({ added, clips: made, failed, skipped, apart: added ? apartWords(shared.apart) : '', longTakes })
     await onAdded()
   }
 
@@ -607,6 +609,8 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
       {result && (
         <div className="text-[13px] space-y-1">
           <p style={{ color: result.added ? 'var(--text)' : RED }}>{result.added ? `${result.clips} ${result.clips === 1 ? 'clip is' : 'clips are'} in line to be edited, then ${result.added} ${result.added === 1 ? 'video is' : 'videos are'} put together from them. Each shows below as it goes` : 'Nothing was made'}{result.skipped ? `; ${result.skipped} not made, no TRYBE ad edits left` : ''}.</p>
+          {/* ONE LONG TAKE AS ONE VIDEO (Labs): said only when it really happened. */}
+          {!!result.longTakes && <p className="text-[12.5px]" style={{ color: 'var(--text)' }}>{result.longTakes === result.added ? (result.added === 1 ? 'It is' : `All ${result.added} are`) : `${result.longTakes} of them ${result.longTakes === 1 ? 'is' : 'are'}`} edited from your long take as one video: the last good try of each line kept whole, cut only between lines, with B-roll under the lines it shows (Labs).</p>}
           {result.apart && <p className="text-[12.5px]" style={{ color: /too little/.test(result.apart) ? AMBER : 'var(--text-3)' }}>{result.apart}</p>}
           {result.failed.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: RED }}>{result.failed.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>

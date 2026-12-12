@@ -23,7 +23,7 @@ import { pictureRulesOf, pictureAsk, judgePictureRules, pictureCheckDue, PICTURE
 import { readHeard, type HeardWord } from '@/lib/heard-words'
 import { makeRenderJob } from '@/lib/render-job'
 import { drawTitle } from '@/lib/title-looks'
-import { cleanSettings, joinsOf, joinsBlend, joinsWords, CUT_RULES, type JoinCuts, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, MAX_CALLOUTS, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords } from '@/lib/review-edit'
+import { cleanSettings, joinsOf, joinsBlend, joinsWords, CUT_RULES, type JoinCuts, cleanWords, clock, edgeMoments, linesOf, outputWords, renderSpec, tidyWordTimes, LOGO_WIDTH, PICTURE_WIDTH, MAX_CALLOUTS, type CalloutLook, type CalloutTime, type EditSettings, type PictureTime, type Plan, type Segment, type Shot, type Spot, type VideoKind, type Word, deadSpaceFormat, smoothWords, longTakeMarks, longTakeWords, keptLineCount, holdsWords } from '@/lib/review-edit'
 import { brollFits, framesPerFile, planEdit, planVoiceShots, readShots } from '@/lib/review-edit-plan'
 import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
@@ -36,7 +36,7 @@ import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/t
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
-import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, brollLeftWords, partBrollOf, type BrollRange } from '@/lib/studio-clips'
+import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, brollLeftWords, partBrollOf, joinHeard, takeSpans, type BrollRange, type LongTake } from '@/lib/studio-clips'
 import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
 import { bedName } from '@/lib/music-bed'
@@ -169,6 +169,8 @@ export interface EditRow {
     counted?: boolean
     /** The cutting rules it was last sent to be made with (lib/review-edit CUT_RULES); 1 when not said. */
     cutRules?: number
+    /** One long take edited as one video (lib/studio-clips LongTake, Labs). */
+    longTake?: LongTake
     /** A Video Builder voiceover (set when it was added): the takes are the
      *  voice, the B-roll is the whole picture (lib/studio-render). */
     voiceover?: boolean
@@ -365,7 +367,10 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     if (!audio.ok) return await fail(many && audio.status === 400 ? updating : `MVP could not take the sound from your review take: ${oneStop(audio.error)}.`)
     // A clip cut from one recording brings its words from that recording's
     // one transcript (lib/heard-words): not written down, or paid for, again.
-    const known = row.studio_role === 'clip' ? readHeard(row.info?.heard, probe.data.duration) : null
+    // ONE LONG TAKE (lib/studio-clips LongTake, Labs): its parts' words, each moved by the parts before it.
+    const lt = row.studio_role === 'clip' ? row.info?.longTake ?? null : null
+    const lengths = many && Array.isArray(probe.data.parts) ? probe.data.parts.map((p) => p.duration) : [probe.data.duration]
+    const known = lt ? joinHeard(lt.heard, lengths) : row.studio_role === 'clip' ? readHeard(row.info?.heard, probe.data.duration) : null
     const cues = known ?? await transcribeToCues(audio.data.url, { prompt: await nameHint(db, row) })
     // What it cost, every time it is written down (Whisper, lib/ai-usage); never when it was not.
     if (!known) recordUsage({ userId: row.user_id, tier: who.tier, feature: 'review_edit_transcribe', model: 'fal-whisper', images: 1 })
@@ -429,9 +434,9 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     }
     await set(db, row.id, { note: 'Deciding the cuts' })
     // QUICK HOOKS AND CTAS (lib/studio-clips quickPlanFor, Labs): from the words alone.
-    const quick = row.studio_role === 'clip' && quickPlanFor({ part: row.studio_part, settings: cleanSettings(row.settings), allowed: canUsePreview('quick_clips', who.tier), shots: shots.length })
+    const quick = row.studio_role === 'clip' && !lt && quickPlanFor({ part: row.studio_part, settings: cleanSettings(row.settings), allowed: canUsePreview('quick_clips', who.tier), shots: shots.length })
     const camera = await cameraLook
-    const plan = quick ? quickPlan() : await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null, seen: camera ? cameraText(camera) : null })
+    const plan = quick ? quickPlan() : await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null, seen: camera ? cameraText(camera) : null, longTake: !!lt })
     if (check && !check.fits) plan.placements = plan.placements.map((p) => ({ ...p, off: true }))
     // B-roll never covers the creator showing the product to the camera.
     let cleared = 0
@@ -448,10 +453,11 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
       // WHICH B-ROLL FILES WENT IN, and why any did not.
       + brollFilesLine(takeFiles(row.broll_src).map((f) => f.name || ''), shots, plan, brollUnseen)
       + (known ? HEARD_NOTE : '') + eyesNote
+      + (lt ? ` One long take: its ${lt.parts.map((x) => x.label).join(', ')} joined back in order and read as one video, the last good try of each line kept whole.` : '')
     await set(db, row.id, {
       status: 'ready_to_make', attempts: 0,
       note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}${shots.length ? `, ${plan.placements.length} B-roll ${plan.placements.length === 1 ? 'moment' : 'moments'}` : ''}. Waiting for its turn on the video server.${brollNote}`,
-      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera, cut) } : {}), counted: true }, words, shots, plan, settings,
+      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera, cut) } : {}), ...(lt ? { longTake: { parts: lt.parts, ...(lt.heard ? { heard: lt.heard } : {}), spans: takeSpans(lt.parts, lengths) } } : {}), counted: true }, words, shots, plan, settings,
     })
     // ONE OF THE MONTH'S EDITED VIDEOS, counted once: the first time it is
     // read. Try again and Make it again never count it twice; removing it
@@ -1025,10 +1031,17 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
   }
   const voiceover = row.info?.voiceover === true
   if (voiceover && !src.broll) return set(db, row.id, { status: 'failed', note: 'A voiceover video needs B-roll: it is the whole picture. Add B-roll clips to this set, then process it again.' })
+  // ONE LONG TAKE AS ONE VIDEO (Labs): lines whole, cut only between them, punch-ins, B-roll under whole lines.
+  const makingLong = row.studio_role === 'clip' && !!row.info?.longTake && !voiceover
   // A voiceover's B-roll is its picture, made by the video server; nothing is laid over it.
-  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined, ...(row.info?.joined?.talking ? { inserts: row.info.joined.inserts ?? [] } : {}), rules: CUT_RULES })
+  const spec = renderSpec({ words, lines: linesOf(words), plan: row.plan, shots: voiceover ? [] : row.shots || [], duration: row.info.review.duration, settings, hasBroll: !voiceover && !!row.broll_src, silences: silences ?? [], keepAll: !!row.info?.joined, ...(row.info?.joined?.talking ? { inserts: row.info.joined.inserts ?? [] } : {}), rules: CUT_RULES, whole: makingLong })
   // A clip can be a one second CTA; a whole video under 3 seconds was cut too far.
   if (spec.seconds < (row.studio_role === 'clip' ? 0.6 : 3)) return set(db, row.id, { status: 'failed', note: 'Almost everything was cut. Put some cuts back and make it again.' })
+  if (makingLong && info?.longTake) {
+    const lt = info.longTake
+    const lines = linesOf(words)
+    info = { ...info, longTake: { ...lt, marks: longTakeMarks(lt.spans ?? [], spec.segments), holds: spec.holds.length, said: longTakeWords({ lines: keptLineCount(lines, row.plan.cuts), segs: spec.segments, inserts: spec.inserts, holds: spec.holds, hadBroll: !!row.broll_src }) } }
+  }
   // THE FINISHED VIDEO AGAINST THE BRIEF (lib/trybe-edit checkCut): from the
   // words that are in this cut and when they are heard, every time it is made.
   if (row.trybe_campaign_id) {
@@ -1214,12 +1227,13 @@ export async function startMaking(db: Db, row: EditRow): Promise<void> {
     // THE LOOK KIT: the plan the video server draws, and the look's grade.
     ...(kit && kitMix ? { kit, ...(kitMix.grade !== 'none' ? { grade: kitMix.grade } : {}) } : {}),
     userId: row.user_id, job, callbackUrl: `${appUrl()}/api/review-edit/callback`,
-    segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, color: settings.color,
+    segments: spec.segments, inserts: spec.inserts, zooms: spec.zooms, ...(spec.holds.length ? { holds: spec.holds } : {}), color: settings.color,
     // Dead Space is made in the shape it was filmed (lib/review-edit deadSpaceFormat).
     // A bare clip has no captions: its videos are captioned when put together.
     formats: settings.kind === 'deadspace' ? [deadSpaceFormat(row.info.review)] : settings.formats, cropX: settings.cropX, words: clipBare ? [] : spec.words,
     // SMOOTH CUTS (lib/review-edit EditSettings.smoothCuts): the take's own cuts, and where a talking take's lines were joined.
-    smoothCuts: settings.smoothCuts !== false, ...(jn?.jumps?.length ? { jumps: jn.jumps } : {}),
+    // A long take's cuts between lines stay hard: the punch-in is what changes there.
+    smoothCuts: settings.smoothCuts !== false && !makingLong, ...(jn?.jumps?.length ? { jumps: jn.jumps } : {}),
     logo: logoSpec,
     title: titleSpec,
     pictures: [...ownPictures, ...calloutPics],
@@ -1356,12 +1370,17 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   const clipIndex = new Map<string, number>()
   const items: { job: string; parts: number[]; music?: { url: string; volume: number }; smooth?: boolean; kit?: Record<string, unknown>; grade?: string; words?: Array<{ text: string; start: number; end: number }>; moves?: Record<string, unknown>; qaStills?: number[]; sfx?: { under: number; cues: Array<{ name: string; take: number; at: number; gain: number }> }; level?: boolean }[] = []
   const sentIds: string[] = []
+  // ONE LONG TAKE (Labs): a video of one long-take clip has its hook's end and its call to action where its
+  // parts start in that clip (info.longTake.marks), not where clips meet.
+  const marksOf = (mine: Array<PartRow | undefined>) => (mine.length === 1 ? mine[0]?.info?.longTake?.marks ?? null : null)
+  const hookEndOf = (mine: Array<PartRow | undefined>, each: Array<{ seconds: number }>) => { const m = marksOf(mine); return m ? m.hookEnd : each[0]?.seconds ?? null }
+  const ctaFromOf = (mine: Array<PartRow | undefined>, each: Array<{ seconds: number }>) => { const m = marksOf(mine); return m ? m.ctaFrom : mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null }
   // Every clip's words on the video's own timeline (lib/studio-clips joinWords).
   const timeline = (mine: PartRow[]) => {
     const each = mine.map((p) => {
       const settings = cleanSettings(p.settings)
       const vo = p.info?.voiceover === true
-      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [], rules: p.info?.cutRules })
+      const spec = renderSpec({ words: p.words || [], lines: linesOf(p.words || []), plan: p.plan as Plan, shots: vo ? [] : p.shots || [], duration: p.info?.review?.duration || 0, settings, hasBroll: !vo && !!p.broll_src, silences: p.info?.review?.silences ?? [], rules: p.info?.cutRules, whole: !!p.info?.longTake && !vo })
       const seconds = Number(p.outputs?.vertical?.seconds) || spec.seconds
       // WHAT MVP SAW (lib/set-eyes, Labs): the product sounds where their frames land in this clip, and what is on screen.
       const e = p.info?.eyes
@@ -1434,7 +1453,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
         words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
         cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
         rules: ruleOf, product: c.product || brandName || '', recent, seconds: all.seconds,
-        style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
+        style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: ctaFromOf(mine, each),
         who: { userId: first.user_id, tier }, kept: c.info?.intent ?? null,
         // How much shows: the member's choice on the video's card, else the set's look (Story by default).
         intensity: intensityOf(c.info?.intent, cs.kit?.intensity), learned,
@@ -1454,7 +1473,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const mix = mixFor(cs.kit!, kitKs.get(c.id) ?? 0)
       const shaped = k.plan && faces.length ? shapeKept(k, {
         words: all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })), cuts: each.slice(0, -1).reduce<number[]>((acc, x) => [...acc, (acc[acc.length - 1] ?? 0) + x.seconds], []),
-        rules: ruleOf, recent, seconds: all.seconds, style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null,
+        rules: ruleOf, recent, seconds: all.seconds, style: mix && mix.title !== 'none' ? mix.title : 'highlight', ctaFrom: ctaFromOf(mine, each),
         intensity: k.intensity ?? intensityOf(c.info?.intent, cs.kit?.intensity), faces, focus: faceFocus(faces), product: c.product || brandName || '',
       }) : k
       intents.set(c.id, { ...shaped, ...(placedBy ? { placedBy } : {}) })
@@ -1479,11 +1498,11 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     if (choice && !Number.isInteger(kitK)) kitK = first.studio_project_id ? nextK++ : kitKOf(c.id)
     const mix = choice ? mixFor(choice, kitK) : null
     const lookWords = bare && cs.captions ? all.words.map((w) => ({ text: w.text, start: w.start, end: w.end })) : []
-    const ctaFrom = mine.length >= 3 ? each.slice(0, -1).reduce((t, x) => t + x.seconds, 0) : null
+    const ctaFrom = ctaFromOf(mine as PartRow[], each)
     const heroText = (cleanSettings((mine[0] as PartRow).settings).title.text || cs.title.text || '').trim() || null
     // The editor's moves the member turned off are taken out before anything reads them.
     const intent = movesKept(intents.get(c.id) ?? null, { punches: pieceOn(choice, 'punches'), mono: pieceOn(choice, 'mono') })
-    const looked = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: each[0]?.seconds ?? null, ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
+    const looked = withIntent(mix && choice ? kitPlan({ mix, seconds: all.seconds, words: lookWords, title: heroText, hookEnd: hookEndOf(mine as PartRow[], each), ctaFrom, cueText: cueTextFor(choice, brandName), finePrint: choice.finePrint }) : null, intent)
     // ITS EVENT PACK: the one the set chose, or (Auto) the event the video talks about in its weeks, or its sale.
     let pack: PackResult | null = null
     if (looked && choice && extrasOn(choice) && packsOpen && (choice.pack ?? 'auto') !== 'off') {
@@ -1491,7 +1510,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       const facts = saleFacts({ words: said, offer, rules: rules ? { noPrices: rules.rules.noPrices, noPercentOff: rules.rules.noPercentOff, neverSay: rules.product.neverSay } : {}, today })
       const pick = packFor({ choice: choice.pack ?? 'auto', text: said.map((w) => w.text).join(' '), offerText: offer?.text ?? '', today, sale: facts })
       const faces = videoFaces((mine as PartRow[]).map((p, j) => ({ seconds: each[j]?.seconds ?? 0, faces: p.info?.faces?.samples })))
-      if (pick) pack = packPlan(pick, facts, { seconds: all.seconds, hookEnd: each[0]?.seconds ?? null, ctaFrom, level: intensityOf(intent, choice.intensity), faces })
+      if (pick) pack = packPlan(pick, facts, { seconds: all.seconds, hookEnd: hookEndOf(mine as PartRow[], each), ctaFrom, level: intensityOf(intent, choice.intensity), faces })
     }
     const packed = withPack(looked, pack, mix?.color)
     // ITS PRODUCT POP-OUTS (lib/product-cutout, Labs): the set's cut-out when the product is named or pointed at, and by
@@ -1506,7 +1525,7 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
       else {
         const titles = (Array.isArray(packed.titles) ? packed.titles as Array<Record<string, unknown>> : []).map((t) => ({ from: Number(t.from), to: Number(t.to), ...(typeof t.x === 'number' ? { x: t.x } : {}), ...(typeof t.y === 'number' ? { y: t.y } : {}) })).filter((t) => t.to > t.from)
         const capY = packed.captions && typeof packed.captions === 'object' && typeof (packed.captions as { y?: unknown }).y === 'number' ? (packed.captions as { y: number }).y : null
-        const r = cutoutPlan({ seconds: all.seconds, cutout: { w: kept.w, h: kept.h }, words: all.words, product: c.product || null, hookEnd: each[0]?.seconds ?? null, ctaFrom, busy: cutSpans.busy, onCamera: cutSpans.onCamera, faces: cutSpans.faces, titles, captionsY: capY })
+        const r = cutoutPlan({ seconds: all.seconds, cutout: { w: kept.w, h: kept.h }, words: all.words, product: c.product || null, hookEnd: hookEndOf(mine as PartRow[], each), ctaFrom, busy: cutSpans.busy, onCamera: cutSpans.onCamera, faces: cutSpans.faces, titles, captionsY: capY })
         if (r.spots.length) plan = { ...packed, products: r.spots.map((x) => ({ url: kept.url, x: x.x, y: x.y, w: x.w, from: x.from, to: x.to, rotate: x.rotate })) }
         cutPlaced = { spots: r.spots.map((x) => ({ from: x.from, to: x.to })), missed: r.missed }
       }
@@ -1549,6 +1568,20 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
     return
   }
   for (const id of sentIds) await set(db, id, { note: `Being put together on MVP\u2019s video server, with ${items.length - 1} more of this set` })
+}
+
+/** ONE LONG TAKE (lib/studio-clips LongTake, Labs): what its edit did, on the
+ *  clip's card and on the card of the video made of it; on the clip, also the
+ *  punch-ins the video server did not draw. '' for any other video. */
+async function longTakeNote(db: Db, row: EditRow, userId: string, drawn: unknown): Promise<string> {
+  if (row.studio_role === 'clip') {
+    const lt = row.info?.longTake
+    return lt?.said ? `${lt.said}${holdsWords(lt.holds ?? 0, drawn)}` : ''
+  }
+  if (row.studio_role !== 'combo' || (row.studio_parts || []).length !== 1) return ''
+  const { data } = await db.from('review_edits').select('said:info->longTake->said').eq('user_id', userId).eq('id', row.studio_parts![0]).maybeSingle()
+  const said = (data as { said?: unknown } | null)?.said
+  return typeof said === 'string' ? said : ''
 }
 
 /** A video the video server could not put together because one of its clips
@@ -1624,6 +1657,8 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   const from = row.studio_role === 'combo' && Number(body.assembled) > 0 ? ` Put together from ${String((row.review_src as { name?: string } | null)?.name || `${body.assembled} clips`)}.` : ''
   // WHERE THE B-ROLL WENT (lib/studio-clips brollLeftWords): a part given B-roll that shows none says why.
   const brollLeft = await brollLeftOf(db, row as EditRow, userId).catch(() => '')
+  // ONE LONG TAKE (Labs): what its edit did, and the punch-ins the video server reports it drew.
+  const longNote = await longTakeNote(db, { ...(row as EditRow), info }, userId, body.holds).catch(() => '')
   // WATCHED AS A VIEWER (lib/studio-learned): the QA sheet and the words.
   let viewer = ''
   const qa = (body.qa && typeof body.qa === 'object' ? body.qa : null) as { sheet?: string; lufs?: number; truePeak?: number; musicTempo?: number } | null
@@ -1650,7 +1685,7 @@ export async function finishMaking(db: Db, id: string, userId: string, body: Rec
   if (sheetMissed) viewer += ` The stills sheet could not be made (${sheetMissed}).`
   await set(db, id, {
     status: 'done', outputs, made_at: madeAt,
-    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${brollLeft}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${info.placed?.joins ? joinsWords(info.placed.joins, body.smoothed) : smoothWords(body.smoothed)}${lookNote}${cutoutWords(info.placed?.cutout, kitBack)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
+    note: `Made: ${clock(secs)} long${extra ? `, ${extra}` : ''}.${from}${longNote}${brollLeft}${voiceoverWords(body.voiceover)}${musicWords(music)}${sfxWords(info.placed?.sfx?.cues?.length ?? 0, body.sfx, !!info.placed?.sfx)}${levelWords(info.placed?.level?.labels, body.level)}${info.joined?.k != null ? qaWords(body.qa as RenderQa | undefined, { seconds: secs, flashCuts: Array.isArray((qa as { flashScan?: { flashes?: unknown[] } } | null)?.flashScan?.flashes) ? (qa as { flashScan: { flashes: unknown[] } }).flashScan.flashes.length : flashes(info.joined.windows ?? []), wantClean: !!info.joined.clean, gotClean: !!outputs['vertical-clean'] }).words : ''}${info.placed?.joins ? joinsWords(info.placed.joins, body.smoothed) : smoothWords(body.smoothed)}${lookNote}${cutoutWords(info.placed?.cutout, kitBack)}${stillsWords(info.joined?.stills)}${viewer}${qa?.musicTempo ? ` The music was fitted to it by tempo (x${qa.musicTempo}).` : ''}`,
     ...(placedNow || info.qa ? { info: { ...info, ...(placedNow ? { placed: placedNow } : {}) } } : {}),
   })
   // A clip made: the videos waiting for it, or put together from its last cut, go on.
