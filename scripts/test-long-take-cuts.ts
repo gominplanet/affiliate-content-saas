@@ -151,9 +151,9 @@ console.log('Wired in')
   const P = readFileSync('lib/review-edit-plan.ts', 'utf8')
   check('the product check is not run in a Video Builder set', /shots\.length && !row\.studio_brand_id \? await brollFits\(/.test(S))
   check('the check keeps B-roll that names the same kind of thing', /sharesProductWord\(talk, shows\)/.test(P) && /fits: raw\.same !== false \|\| named/.test(P))
-  check('a video is made by the current rules and says so', /rules: CUT_RULES \}\)/.test(S) && /captionCheck: undefined, cutRules: CUT_RULES \}/.test(S))
-  check('a video put together from clips works each out by the rules it was made with', /silences: p\.info\?\.review\?\.silences \?\? \[\], rules: p\.info\?\.cutRules \}\)/.test(S))
-  check('the finished note says where B-roll went missing', /const brollLeft = await brollLeftOf\(db, row as EditRow, userId\)/.test(S) && /\$\{from\}\$\{brollLeft\}/.test(S))
+  check('a video is made by the current rules and says so', /rules: CUT_RULES(, whole: makingLong)? \}\)/.test(S) && /captionCheck: undefined, cutRules: CUT_RULES \}/.test(S))
+  check('a video put together from clips works each out by the rules it was made with', /silences: p\.info\?\.review\?\.silences \?\? \[\], rules: p\.info\?\.cutRules(, whole: !!p\.info\?\.longTake && !vo)? \}\)/.test(S))
+  check('the finished note says where B-roll went missing', /const brollLeft = await brollLeftOf\(db, row as EditRow, userId\)/.test(S) && /\$\{from\}(\$\{longNote\})?\$\{brollLeft\}/.test(S))
 }
 
 console.log(fails ? `\n${fails} failed` : '\nall passed')

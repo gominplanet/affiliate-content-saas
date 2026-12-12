@@ -51,7 +51,7 @@ check('a Dead Space take is planned with its own rules', /o\.kind === 'deadspace
 
 // ── Wired through ─────────────────────────────────────────────────────────────
 const SRV = read('lib/review-edit-server.ts'), RT = read('app/api/review-edit/route.ts')
-check('made in the shape filmed, with smooth cuts, and the joined lines’ cut points', /formats: settings\.kind === 'deadspace' \? \[deadSpaceFormat\(row\.info\.review\)\] : settings\.formats/.test(SRV) && /smoothCuts: settings\.smoothCuts !== false, \.\.\.\(jn\?\.jumps\?\.length \? \{ jumps: jn\.jumps \} : \{\}\)/.test(SRV))
+check('made in the shape filmed, with smooth cuts, and the joined lines’ cut points', /formats: settings\.kind === 'deadspace' \? \[deadSpaceFormat\(row\.info\.review\)\] : settings\.formats/.test(SRV) && /smoothCuts: settings\.smoothCuts !== false( && !makingLong)?, \.\.\.\(jn\?\.jumps\?\.length \? \{ jumps: jn\.jumps \} : \{\}\)/.test(SRV))
 check('the video’s report says how many cuts were blended (a Video Builder video: where its clips meet, test-join-cuts)', /: smoothWords\(body\.smoothed\)\}/.test(SRV))
 check('talking clips joined into a video blend or jump as the set chose; B-roll clips under a voice meet clean', /const talkingJoins = !\(mine as PartRow\[\]\)\.some\(\(p\) => p\.info\?\.voiceover === true\)/.test(SRV) && /const smooth = talkingJoins && joinsBlend\(joinChoice, c\.id\)/.test(SRV))
 check('a talking set keeps where each of its lines starts', /talking: true, \.\.\.\(Array\.isArray\(j\.jumps\) \? \{ jumps: j\.jumps \} : \{\}\)/.test(RT))
