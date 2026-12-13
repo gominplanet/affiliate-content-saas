@@ -14,6 +14,7 @@ import { AlertTriangle, ArrowUp } from 'lucide-react'
 import { moveFile, moveUp, unusedBroll, talkSeconds, type BatchVideo, type DriveTake, type Pair } from '@/lib/review-edit-batch'
 import { clock, KIND_WORDS, type VideoKind } from '@/lib/review-edit'
 import CalloutPicker from '@/components/review-editor/CalloutPicker'
+import { IDEA_MAX } from '@/lib/video-idea'
 
 const PURPLE = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
@@ -100,6 +101,11 @@ export default function BatchCheck({ videos, setVideos, pool, locked = false, st
               </label>
               <div className="mt-2"><CalloutPicker product={v.product} value={v.callouts ?? []} onChange={(callouts) => change(i, { callouts })} disabled={locked} /></div>
               </>}
+              {/* YOUR IDEA FOR THIS VIDEO (lib/video-idea): given to MVP when it reads the takes. */}
+              <label className="block text-[12px] mt-2" style={soft}>Your idea for this video (optional): what you want it to be, in your own words
+                <textarea value={v.idea ?? ''} onChange={(e) => change(i, { idea: e.target.value.slice(0, IDEA_MAX) })} disabled={locked} rows={2} placeholder="Open on the close-up. Keep it under a minute. Title: Worth it?"
+                  className="mt-0.5 w-full rounded-lg border px-2 py-1 text-[12.5px] bg-transparent resize-y" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }} />
+              </label>
             </li>
           )
         })}

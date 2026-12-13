@@ -14,6 +14,7 @@
 
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
+import { IDEA_RULES, ideaPart } from '@/lib/video-idea'
 import { cleanSettings, clock, findWords, sharesProductWord, POSITIONS, TITLE_COLORS, TITLE_LOOKS, type Cut, type CutKind, type EditSettings, type Line, type Plan, type Shot, type VideoKind, type Word } from '@/lib/review-edit'
 
 // WATCHING AS WELL AS READING (Seb, 2026-11-04: "MVP needs to understand the
@@ -321,6 +322,14 @@ const PLAN_SCHEMA = {
   additionalProperties: false,
 } as const
 
+/** The plan's shape when the creator wrote an idea for the video
+ *  (lib/video-idea): the same, and what MVP did with the idea. */
+const IDEA_PLAN_SCHEMA = {
+  ...PLAN_SCHEMA,
+  properties: { ...PLAN_SCHEMA.properties, followed: { type: 'string' } },
+  required: [...PLAN_SCHEMA.required, 'followed'],
+} as const
+
 /** A picture from the talking take, seconds in, as small JPEG data. */
 export type Frame = { at: number; jpg: string }
 
@@ -333,7 +342,9 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   /** What MVP saw through the whole take, one picture a second (lib/set-eyes cameraText, Labs). */
   seen?: string | null
   /** One long take edited as one video (LONG_TAKE_RULES, Labs). */
-  longTake?: boolean }): Promise<Plan> {
+  longTake?: boolean
+  /** The creator's idea for this video, in their own words (lib/video-idea). */
+  idea?: string | null }): Promise<Plan> {
   const said = o.lines.map((l) => `${l.i} [${clock(l.start)}] ${l.text}`).join('\n')
   // SEVERAL B-ROLL FILES (Seb, 2026-11-04: "use snippets of each in
   // context"): each shot says its file, and the good shots of every file are
@@ -349,8 +360,11 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
   const scriptPart = scripted ? `THE SCRIPT THEY WERE FILMING:\n${o.script}\n\n${SCRIPT_RULES}\n\n` : ''
   // WHAT MVP SAW THROUGH THE TAKE (lib/set-eyes, Labs): one picture a second, on the lines' clock.
   const seenPart = o.seen?.trim() ? `\n\n${SEEN_HEAD}\n${o.seen.trim().slice(0, 2500)}\n${SEEN_RULES}` : ''
-  const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}WHAT THEY SAID:\n${said}${shots}${seenPart}`
-  const system = (o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM) + (o.longTake ? `\n${LONG_TAKE_RULES}` : '')
+  // THE CREATOR'S IDEA (lib/video-idea): followed where this editor can, and said back in "followed".
+  const idea = ideaPart(o.idea)
+  const text = `${scriptPart}${o.product ? `PRODUCT: ${o.product}\n\n` : ''}${idea}WHAT THEY SAID:\n${said}${shots}${seenPart}`
+  const system = (o.kind === 'trybe' ? TRYBE_SYSTEM : o.kind === 'deadspace' ? DEADSPACE_SYSTEM : PLAN_SYSTEM) + (o.longTake ? `\n${LONG_TAKE_RULES}` : '') + (idea ? `\n${IDEA_RULES}` : '')
+  const followedOf = (raw: Record<string, unknown> | null) => (idea && raw ? noDash(raw.followed, 400) : '')
   const model = scripted ? SCRIPT_MODEL : PLAN_MODEL
   const frames = (o.frames ?? []).filter((f) => f && typeof f.jpg === 'string' && f.jpg && Number.isFinite(f.at))
   try {
@@ -364,14 +378,14 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
     }
     const msg = await createAnthropicClient().messages.create({
       model, max_tokens: 16000, system,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: PLAN_SCHEMA } },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: idea ? IDEA_PLAN_SCHEMA : PLAN_SCHEMA } },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       messages: [{ role: 'user', content: content as any }],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any, { timeout: 110_000, maxRetries: 0 })
     recordAnthropicUsage(msg as never, { userId: o.who.userId, tier: o.who.tier, feature: 'review_edit_plan', model })
     const raw = msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens' ? null : jsonIn(textOf(msg as never))
-    if (raw) return { ...cleanPlan(raw, o.lines, o.shots, o.words), read: frames.length ? 'pictures' : 'words' }
+    if (raw) { const followed = followedOf(raw); return { ...cleanPlan(raw, o.lines, o.shots, o.words), read: frames.length ? 'pictures' : 'words', ...(followed ? { followed } : {}) } }
   } catch { /* the words-only planner below (a slow answer included: the reading has five minutes in all) */ }
   // THE PLANNER IT REPLACED, from the words alone, so a reading never fails
   // because the new one did. Said on the card ('words').
@@ -380,7 +394,9 @@ export async function planEdit(o: { words: Word[]; lines: Line[]; shots: Shot[];
     messages: [{ role: 'user', content: text }],
   })
   recordAnthropicUsage(msg, { userId: o.who.userId, tier: o.who.tier, feature: 'review_edit_plan', model: WORDS_ONLY_MODEL })
-  return { ...cleanPlan(jsonIn(textOf(msg as never)), o.lines, o.shots, o.words), read: 'words' }
+  const raw = jsonIn(textOf(msg as never))
+  const followed = followedOf(raw)
+  return { ...cleanPlan(raw, o.lines, o.shots, o.words), read: 'words', ...(followed ? { followed } : {}) }
 }
 
 /** What the plan is told about the take MVP watched one picture a second (lib/set-eyes). */

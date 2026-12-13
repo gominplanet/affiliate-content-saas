@@ -36,6 +36,7 @@ import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/t
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
 import { readSheet, sheetToCampaign } from '@/lib/studio-rules'
 import { musicAfterAccept, musicAfterFinish, musicWords, voiceoverWords, voiceShotWindows, rangeWindows, type MusicPlaced } from '@/lib/studio-render'
+import { ideaOf } from '@/lib/video-idea'
 import { shotsInRanges, quickPlanFor, quickPlan, QUICK_NOTE, brollLeftWords, partBrollOf, joinHeard, takeSpans, type BrollRange, type LongTake } from '@/lib/studio-clips'
 import { canUsePreview } from '@/lib/labs-preview'
 import { catalogShots, type CatalogClip } from '@/lib/shot-catalog'
@@ -97,6 +98,23 @@ export const MAX_TAKE_FILES = 6
 
 /** Every file of a take, in order. Pure. */
 export const takeFiles = (s: Src | null | undefined): TakeFile[] => (s ? [s, ...(Array.isArray(s.more) ? s.more : [])] : [])
+
+/** MORE B-ROLL FOR A VIDEO ALREADY ADDED (/api/review-edit add_broll; Seb,
+ *  2026-12-13: "easier to add shots"): the new files after the ones it has,
+ *  in order, as one take. Never past `max` files, never a file it already
+ *  has, said in words when it cannot be done. Pure. */
+export function moreBrollSrc(had: Src | null | undefined, adding: Src, max = MAX_TAKE_FILES): { ok: true; src: Src; added: number; files: number } | { ok: false; error: string } {
+  const plain = (f: TakeFile): TakeFile => { const { more: _more, ...one } = f as Src; return one as TakeFile }
+  const old = takeFiles(had).map(plain)
+  const fresh = takeFiles(adding).map(plain)
+  if (!fresh.length) return { ok: false, error: 'Add a B-roll file first.' }
+  const all = [...old, ...fresh]
+  if (all.length > max) return { ok: false, error: `One video takes up to ${max} B-roll files, and this one has ${old.length}. Add up to ${Math.max(0, max - old.length)} more.` }
+  const keyOf = (f: TakeFile) => (f.kind === 'drive' ? `d:${f.fileId}` : `u:${f.path}`)
+  const twice = fresh.find((f, i) => old.some((h) => keyOf(h) === keyOf(f)) || fresh.findIndex((g) => keyOf(g) === keyOf(f)) !== i)
+  if (twice) return { ok: false, error: `${twice.name || 'That file'} is already this video\u2019s B-roll.` }
+  return { ok: true, src: all.length > 1 ? { ...all[0], more: all.slice(1) } : all[0], added: fresh.length, files: all.length }
+}
 
 /** Any take uploaded to MVP: only those are ever deleted. Pure. */
 export const hasUpload = (row: { review_src: Src; broll_src: Src | null }) => [...takeFiles(row.review_src), ...takeFiles(row.broll_src)].some((s) => s?.kind === 'upload')
@@ -174,6 +192,8 @@ export interface EditRow {
     /** A Video Builder voiceover (set when it was added): the takes are the
      *  voice, the B-roll is the whole picture (lib/studio-render). */
     voiceover?: boolean
+    /** The creator's idea for this video, in their own words (lib/video-idea). */
+    idea?: string
     /** A Video Builder clip's own stretch of each of its B-roll files, when
      *  the set's parts share files (lib/studio-clips brollPlan): no other
      *  part of its videos uses that footage. */
@@ -436,7 +456,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     // QUICK HOOKS AND CTAS (lib/studio-clips quickPlanFor, Labs): from the words alone.
     const quick = row.studio_role === 'clip' && !lt && quickPlanFor({ part: row.studio_part, settings: cleanSettings(row.settings), allowed: canUsePreview('quick_clips', who.tier), shots: shots.length })
     const camera = await cameraLook
-    const plan = quick ? quickPlan() : await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null, seen: camera ? cameraText(camera) : null, longTake: !!lt })
+    const plan = quick ? quickPlan() : await planEdit({ words, lines, shots, product: row.product || (tb ? tb.campaign.product.name : null), kind: kindNow, frames, who, script: script && tb ? scriptText(script, tb.campaign.rules.productDelaySec) : null, seen: camera ? cameraText(camera) : null, longTake: !!lt, idea: ideaOf(row.info) })
     if (check && !check.fits) plan.placements = plan.placements.map((p) => ({ ...p, off: true }))
     // B-roll never covers the creator showing the product to the camera.
     let cleared = 0
@@ -457,7 +477,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
     await set(db, row.id, {
       status: 'ready_to_make', attempts: 0,
       note: `Read: ${plan.cuts.length} ${plan.cuts.length === 1 ? 'cut' : 'cuts'}${shots.length ? `, ${plan.placements.length} B-roll ${plan.placements.length === 1 ? 'moment' : 'moments'}` : ''}. Waiting for its turn on the video server.${brollNote}`,
-      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera, cut) } : {}), ...(lt ? { longTake: { parts: lt.parts, ...(lt.heard ? { heard: lt.heard } : {}), spans: takeSpans(lt.parts, lengths) } } : {}), counted: true }, words, shots, plan, settings,
+      info: { review: { ...probe.data, silences: Array.isArray(audio.data.silences) ? audio.data.silences : undefined }, ...(brollInfo ? { broll: { ...brollInfo, ...(brollUnseen.length ? { unseen: brollUnseen } : {}) } } : {}), ...(check ? { brollCheck: check } : {}), ...(row.info?.brollRanges ? { brollRanges: row.info.brollRanges } : {}), ...(row.info?.heard ? { heard: row.info.heard } : {}), ...(ideaOf(row.info) ? { idea: ideaOf(row.info)! } : {}), ...(eyesOn ? { eyes: eyesKept(eyes, camera, cut) } : {}), ...(lt ? { longTake: { parts: lt.parts, ...(lt.heard ? { heard: lt.heard } : {}), spans: takeSpans(lt.parts, lengths) } } : {}), counted: true }, words, shots, plan, settings,
     })
     // ONE OF THE MONTH'S EDITED VIDEOS, counted once: the first time it is
     // read. Try again and Make it again never count it twice; removing it

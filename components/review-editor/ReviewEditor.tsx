@@ -43,6 +43,9 @@ import {
   type CalloutLook, type CalloutTime, type EditSettings, type Format, type LogoSize, type LogoWhen, type Picture, type PictureTime, type PictureWhen, type Position, type Spot, type TitleColor, type VideoKind,
 } from '@/lib/review-edit'
 import { TealArt } from '@/components/layout/teal-ui'
+import { lookParts, shownPart, type LookPart } from '@/lib/look-parts'
+import { IDEA_MAX, ideaWords } from '@/lib/video-idea'
+import MoreBroll from '@/components/review-editor/MoreBroll'
 import { bannerFor } from '@/lib/banner-art'
 
 // The brand colour: violet in the old look, teal in the new one (globals.css).
@@ -57,7 +60,7 @@ const cardStyle = { borderColor: 'var(--border-2)', background: 'var(--surface)'
 const mb = (n: number) => `${Math.round(n / 1048576)} MB`
 
 /** A take: uploading to MVP (url once up), or picked in Google Drive (driveId). */
-interface Upl { name: string; bytes: number; sent: number; url: string | null; driveId?: string; error: string | null }
+interface Upl { name: string; bytes: number; sent: number; url: string | null; driveId?: string; error: string | null; /** A file from this computer: a link to it, to show its first frame. */ preview?: string }
 interface EditView {
   id: string; name: string | null; status: string; note: string | null; product: string | null
   createdAt: string; madeAt: string | null; rawDeleted: boolean; hasBroll: boolean
@@ -86,7 +89,14 @@ interface EditView {
   /** What went on the video when it was last sent to be made, and what was left out. */
   placed: { title: { from: number; to: number } | { missed: string } | null; pictures: PictureTime[]; callouts?: CalloutTime[] } | null
   brollCheck: { fits: boolean; talk: string; shows: string } | null
+  /** The creator's idea for it, and what MVP said it did with it (lib/video-idea). */
+  idea?: string | null; followed?: string | null
+  /** MVP has read it and decided its cuts. */
+  planned?: boolean
 }
+
+/** What the idea box shows before anything is typed. */
+const IDEA_EXAMPLE = 'For example: Open on the close-up of the lid. Keep it under a minute. Show it folding when I talk about storage. Title: Worth it for $30?'
 
 /** The new look's status tag colours: teal while it moves, green when ready,
  *  red when it stopped, grey while it waits its turn. */
@@ -266,7 +276,7 @@ function PictureRow({ p, set, remove }: { p: Picture; set: (p: Picture) => void;
 }
 
 /** The logo, title and pictures in a few words each, for the look's summary. */
-function lookLines(s: EditSettings): { label: string; value: string }[] {
+function lookLines(s: EditSettings): { label: string; value: string; part: LookPart }[] {
   const op = (o: number) => (o === 1 ? 'solid' : `see-through ${Math.round(o * 100)}%`)
   const logo = !s.logo ? 'None added' : !s.logo.on ? 'Off'
     : `${POSITION_WORDS[s.logo.position]}, ${op(s.logo.opacity)}, ${s.logo.when === 'whole' ? 'the whole video' : s.logo.when === 'start' ? `the first ${s.logo.seconds} seconds` : `the last ${s.logo.seconds} seconds`}`
@@ -278,18 +288,24 @@ function lookLines(s: EditSettings): { label: string; value: string }[] {
   const cl = s.calloutLook ?? cleanSettings(s).calloutLook
   const edit = [s.broll ? 'B-roll on' : 'B-roll off', s.color ? 'colour boost on' : 'colour boost off', s.zooms ? 'slow zooms on' : 'slow zooms off', s.captions ? 'captions on TRYBE ads' : 'no captions'].join(', ')
   return [
-    { label: 'Logo', value: logo },
-    { label: 'Title', value: title },
-    { label: 'Product titles', value: `${TITLE_LOOK_WORDS[cl.look]}, ${cl.color}, ${sizeWords(cl.size).toLowerCase()}, ${cl.spot === 'auto' ? 'placed automatically' : POSITION_WORDS[cl.spot].toLowerCase()}, ${cl.seconds} seconds each` },
-    { label: 'Pictures', value: pics ? `${pics} on every video` : 'None' },
-    { label: 'Editing', value: edit.charAt(0).toUpperCase() + edit.slice(1) },
+    { label: 'Logo', value: logo, part: 'logo' },
+    { label: 'Title', value: title, part: 'title' },
+    { label: 'Product titles', part: 'callouts', value: `${TITLE_LOOK_WORDS[cl.look]}, ${cl.color}, ${sizeWords(cl.size).toLowerCase()}, ${cl.spot === 'auto' ? 'placed automatically' : POSITION_WORDS[cl.spot].toLowerCase()}, ${cl.seconds} seconds each` },
+    { label: 'Pictures', value: pics ? `${pics} on every video` : 'None', part: 'pictures' },
+    { label: 'Editing', value: edit.charAt(0).toUpperCase() + edit.slice(1), part: 'editing' },
   ]
 }
 
 /** The choices for a video, or for the look every new video starts from
- *  (kind null: both a review and a TRYBE ad). The preview sits beside them. */
-function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set: (s: EditSettings) => void; onLogo: (f: File) => void; logoBusy: boolean; lib: Library; kind: VideoKind | null }) {
+ *  (kind null: both a review and a TRYBE ad). The preview sits beside them.
+ *  ONE PART AT A TIME (lib/look-parts; Seb, 2026-12-13: "make it easier to
+ *  understand"): the parts as tiles, each saying how it is set now, and only
+ *  the one picked below them. */
+function Choices({ s, set, onLogo, logoBusy, lib, kind, start }: { s: EditSettings; set: (s: EditSettings) => void; onLogo: (f: File) => void; logoBusy: boolean; lib: Library; kind: VideoKind | null; start?: LookPart }) {
   const ad = kind === 'trybe'
+  const parts = lookParts(s, kind)
+  const [want, setWant] = useState<LookPart>(start ?? 'editing')
+  const part = shownPart(parts, want)
   const titleUrl = useTitleUrl(s.title)
   const [titleBad, setTitleBad] = useState(false)
   useEffect(() => setTitleBad(false), [titleUrl])
@@ -315,7 +331,17 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
   return (
     <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
       <div>
-        <Group title="Editing">
+        <div role="tablist" aria-label="The parts of the look" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-1">
+          {parts.map((p) => (
+            <button key={p.key} type="button" role="tab" aria-selected={part === p.key} onClick={() => setWant(p.key)}
+              className="text-left rounded-xl border px-3 py-2 min-w-0" style={part === p.key ? { borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.07)' } : { borderColor: 'var(--border-2)' }}>
+              <span className="block text-[13px] font-bold" style={part === p.key ? { color: PURPLE } : undefined}>{p.name}</span>
+              <span className="block text-[11.5px] truncate" style={soft} title={p.state}>{p.state}</span>
+            </button>
+          ))}
+        </div>
+        {part === 'editing' && (
+        <Group title="Editing" note="How MVP cuts your take and moves the picture. Nothing is drawn on top of the video here.">
           <div className="grid sm:grid-cols-2 gap-2.5">
             <Toggle on={s.broll} set={(v) => set({ ...s, broll: v })} label="B-roll over the talk" hint="Your B-roll shots where you talk about what they show." />
             <Toggle on={s.color} set={(v) => set({ ...s, color: v })} label="Colour boost" hint="A little more colour and contrast." />
@@ -324,9 +350,10 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
             {kind !== 'review' && <Toggle on={s.captions} set={(v) => set({ ...s, captions: v })} label={kind === null ? 'Captions on TRYBE ads' : 'Captions'} hint="Word by word, the way ads are watched with the sound off." />}
           </div>
         </Group>
+        )}
 
-        {!ad && (
-          <Group title="Logo" note={kind === null ? 'On reviews. A TRYBE ad never carries it: the brand runs it as its own ad.' : undefined}>
+        {!ad && part === 'logo' && (
+          <Group title="Logo" note={kind === null ? 'Your logo in a corner of the video, on reviews. A TRYBE ad never carries it: the brand runs it as its own ad.' : 'Your logo in a corner of the video.'}>
             {s.logo && (
               <div className="flex items-center gap-3">
                 <img src={s.logo.url} alt="Your logo" className="h-9 w-auto rounded" style={checker} />
@@ -356,7 +383,8 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
           </Group>
         )}
 
-        <Group title={ad ? 'Hook on screen' : 'Title'} note={ad ? undefined : 'A title, or a line such as your disclosure.'}>
+        {part === 'title' && (
+        <Group title={ad ? 'Hook on screen' : 'Title'} note={ad ? 'Your hook as words on screen in the first seconds.' : 'Words on screen at the start: the product’s name, or a line such as your disclosure.'}>
           <Toggle on={t.on} set={(v) => setT({ on: v })} label={ad ? 'Show the hook as text' : 'Show it'} />
           {t.on && (
             <>
@@ -379,8 +407,10 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
             </>
           )}
         </Group>
+        )}
 
-        <Group title="Product titles" note="The titles you pick for each video from its ASIN or link. Each shows when you talk about that feature, or spread through the video if you never do.">
+        {part === 'callouts' && (
+        <Group title="Product titles" note="Short feature names, like “Folds flat”, that you pick for each video from its ASIN or link. Each shows when you talk about that feature, or spread through the video if you never do. Here you set how they look.">
           <Row label="Style">{TITLE_LOOKS.map((l) => <Chip key={l} on={cl.look === l} onClick={() => setC({ look: l })}>{TITLE_LOOK_WORDS[l]}</Chip>)}</Row>
           <Row label="Colour">
             {(Object.keys(TITLE_COLORS) as TitleColor[]).map((c) => (
@@ -398,7 +428,9 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
           {cl.spot === 'auto' && <p className="text-[12px] mt-1" style={soft}>Automatic: bottom middle on a review, top middle on a TRYBE ad (clear of its captions), and away from a title kept on for the whole video.</p>}
           <Row label="How long">{CALLOUT_SECONDS_CHOICES.map((n) => <Chip key={n} on={cl.seconds === n} onClick={() => setC({ seconds: n })}>{n} seconds</Chip>)}</Row>
         </Group>
+        )}
 
+        {part === 'pictures' && (
         <Group title="Pictures on screen" note="Your own PNGs: a badge, an arrow, a second logo. A see-through background sits best. Calls to action are added in Drop, so Amazon gets a clean copy.">
           <div className="flex flex-col gap-1.5">
             {s.pictures.map((p, i) => (
@@ -425,6 +457,7 @@ function Choices({ s, set, onLogo, logoBusy, lib, kind }: { s: EditSettings; set
             <input type="file" accept="image/png,image/webp" className="hidden" disabled={full || lib.busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void addPicture(f); e.target.value = '' }} />
           </label>
         </Group>
+        )}
       </div>
 
       {/* THE PREVIEW, BESIDE THE CHOICES: where everything sits, and the
@@ -498,6 +531,12 @@ export default function ReviewEditor() {
   }, [])
   const [product, setProduct] = useState('')
   const [callouts, setCallouts] = useState<string[]>([])
+  /** YOUR IDEA FOR THIS VIDEO (lib/video-idea): given to MVP when it reads the takes. */
+  const [idea, setIdea] = useState('')
+  /** Which take box a file is being dragged over. */
+  const [dragOn, setDragOn] = useState<'review' | 'broll' | null>(null)
+  /** The part of the look the editor opens on (lib/look-parts). */
+  const [lookPart, setLookPart] = useState<LookPart>('editing')
   const [adding, setAdding] = useState(false)
   const [logoBusy, setLogoBusy] = useState(false)
   const [library, setLibrary] = useState<string[]>([])
@@ -607,9 +646,12 @@ export default function ReviewEditor() {
     const items = files.map((file) => ({
       key: `u:${file.name}:${file.size}:${file.lastModified}`, name: file.name, bytes: file.size, sent: 0, url: null as string | null,
       error: !file.type.startsWith('video/') ? 'That is not a video file.' : file.size > BULK_VIDEO_MAX_BYTES ? tooBigWords(file.size) : null,
+      // Its first frame on the list, so each shot is known by sight.
+      preview: file.type.startsWith('video/') ? URL.createObjectURL(file) : undefined,
       file,
     }))
     const added = addBrolls(items.map(({ file: _f, ...u }) => u))
+    for (const it of items) if (it.preview && !added.some((a) => a.key === it.key)) URL.revokeObjectURL(it.preview)
     for (const it of items) {
       // Taken out while the ones before it went up: not uploaded.
       if (it.error || !added.some((a) => a.key === it.key) || !brollsNow.current.some((b) => b.key === it.key)) continue
@@ -685,13 +727,35 @@ export default function ReviewEditor() {
       // Every B-roll file, joined in the order shown: the first, then `more`.
       const rolls = brolls.filter(ready)
       const brollTake = rolls.length ? { ...asTake(rolls[0]), ...(rolls.length > 1 ? { more: rolls.slice(1).map(asTake) } : {}) } : undefined
-      await api({ action: 'add', name: review.name.replace(/\.[^.]+$/, ''), review: asTake(review), broll: brollTake, product, settings: look })
+      await api({ action: 'add', name: review.name.replace(/\.[^.]+$/, ''), review: asTake(review), broll: brollTake, product, settings: look, ...(idea.trim() ? { idea } : {}) })
       toast.success('Added. MVP works on it in the background; you can add the next one now.')
-      setReview(null); setBrolls([]); setProduct(''); setCallouts([])
+      dropPreviews(brolls)
+      setReview(null); setBrolls([]); setProduct(''); setCallouts([]); setIdea('')
       await load()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Not added.') } finally { setAdding(false) }
   }
 
+  /** The links to computer files' first frames, let go once the files leave the list. */
+  const dropPreviews = (list: Upl[]) => { for (const u of list) if (u.preview) URL.revokeObjectURL(u.preview) }
+  /** Files dragged onto a take box: only videos, and what was not one is said. */
+  const dropped = (ev: React.DragEvent, which: 'review' | 'broll') => {
+    ev.preventDefault(); setDragOn(null)
+    const all = Array.from(ev.dataTransfer.files ?? [])
+    const videos = all.filter((f) => f.type.startsWith('video/'))
+    if (videos.length < all.length) toast.error(`${all.length - videos.length === 1 ? 'One file is' : `${all.length - videos.length} files are`} not a video and ${all.length - videos.length === 1 ? 'was' : 'were'} left out.`)
+    if (!videos.length) return
+    if (which === 'review') {
+      if (videos.length > 1) toast.error('One talking take here. For a take in several files, use A batch from this computer.')
+      void upload(videos[0], 'review')
+    } else void uploadBrolls(videos)
+  }
+  /** What a take box does while a file is dragged over it. */
+  const dropZone = (which: 'review' | 'broll') => ({
+    onDragOver: (ev: React.DragEvent) => { ev.preventDefault(); if (dragOn !== which) setDragOn(which) },
+    onDragLeave: (ev: React.DragEvent) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setDragOn(null) },
+    onDrop: (ev: React.DragEvent) => dropped(ev, which),
+  })
+  const zoneStyle = (which: 'review' | 'broll') => (dragOn === which ? { borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.06)' } : { borderColor: 'var(--border-2)' })
   const uploading = (review && !ready(review) && !review.error) || brolls.some((b) => !ready(b) && !b.error)
   // A B-roll file that did not come is never quietly left out of the video.
   const brollBad = brolls.some((b) => !!b.error)
@@ -700,8 +764,9 @@ export default function ReviewEditor() {
     const u = review
     const clear = () => setReview(null)
     return (
-      <div className="rounded-xl border border-dashed p-3 flex flex-col gap-2" style={{ borderColor: 'var(--border-2)' }}>
+      <div className="rounded-xl border border-dashed p-3 flex flex-col gap-2" {...dropZone(which)} style={zoneStyle(which)}>
         <p className="text-[13px] font-semibold">{label} <span className="font-normal" style={soft}>{hint}</span></p>
+        {!u && <p className="text-[12px]" style={soft}>Drop the video here, or pick it below.</p>}
         {u ? (
           u.error ? <p className="text-[12.5px]" style={{ color: RED }}>{u.name}: {u.error}</p>
           : u.driveId ? <p className="text-[12.5px] inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={13} /> {u.name}, from Google Drive{u.bytes ? ` (${mb(u.bytes)})` : ''}. It stays in your Drive.</p>
@@ -729,19 +794,22 @@ export default function ReviewEditor() {
   const brollBox = () => {
     const full = brolls.length >= MAX_FILES
     return (
-      <div className="rounded-xl border border-dashed p-3 flex flex-col gap-2" style={{ borderColor: 'var(--border-2)' }}>
-        <p className="text-[13px] font-semibold">Your B-roll <span className="font-normal" style={soft}>(optional: up to {MAX_FILES} files, {kind === 'trybe' ? 'filmed upright' : 'filmed sideways'})</span></p>
+      <div className="rounded-xl border border-dashed p-3 flex flex-col gap-2" {...dropZone('broll')} style={zoneStyle('broll')}>
+        <p className="text-[13px] font-semibold">Your B-roll shots <span className="font-normal" style={soft}>(optional: the product on its own, up to {MAX_FILES} files, {kind === 'trybe' ? 'filmed upright' : 'filmed sideways'})</span></p>
+        {!brolls.length && <p className="text-[12px]" style={soft}>Drop your shot files here, several at once, or pick them below. Hold each shot 3 to 5 seconds: the front, the details, it in use.</p>}
         {brolls.length > 0 && (
           <ul className="flex flex-col gap-1">
             {brolls.map((u) => (
-              <li key={u.key} className="flex items-start gap-2 text-[12.5px]">
+              <li key={u.key} className="flex items-center gap-2 text-[12.5px]">
+                {u.preview ? <video src={`${u.preview}#t=0.5`} muted playsInline preload="metadata" aria-hidden className="h-9 w-14 rounded object-cover bg-black shrink-0" />
+                  : <span className="h-9 w-14 rounded shrink-0 flex items-center justify-center" style={{ background: 'var(--surface-2)' }}><HardDrive size={14} style={soft} /></span>}
                 <span className="flex-1 min-w-0">
                   {u.error ? <span style={{ color: RED }}>{u.name}: {u.error}</span>
                     : u.driveId ? <span className="inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={13} /> {u.name}, from Google Drive{u.bytes ? ` (${mb(u.bytes)})` : ''}</span>
                     : u.url ? <span className="inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={13} /> {u.name} is up ({mb(u.bytes)})</span>
                     : <span className="inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {u.sent > 0 ? `Uploading ${u.name}: ${Math.round((u.sent / Math.max(1, u.bytes)) * 100)}%` : `${u.name}: waiting its turn to upload`}</span>}
                 </span>
-                <button type="button" onClick={() => setBrolls((list) => list.filter((x) => x.key !== u.key))} className="text-[12px] underline shrink-0" style={soft} aria-label={`Take ${u.name} out`}>Take out</button>
+                <button type="button" onClick={() => { dropPreviews([u]); setBrolls((list) => list.filter((x) => x.key !== u.key)) }} className="text-[12px] underline shrink-0" style={soft} aria-label={`Take ${u.name} out`}>Take out</button>
               </li>
             ))}
           </ul>
@@ -758,7 +826,7 @@ export default function ReviewEditor() {
             <Film size={13} /> {brolls.length ? 'Upload more' : 'Upload from this computer'}
             <input type="file" accept="video/*" multiple className="hidden" disabled={full} onChange={(e) => { const fs = Array.from(e.target.files ?? []); if (fs.length) void uploadBrolls(fs); e.target.value = '' }} />
           </label>
-          {brolls.length > 0 && <button type="button" onClick={() => setBrolls([])} className="text-[12px] underline" style={soft}>Clear all</button>}
+          {brolls.length > 0 && <button type="button" onClick={() => { dropPreviews(brolls); setBrolls([]) }} className="text-[12px] underline" style={soft}>Clear all</button>}
         </div>
       </div>
     )
@@ -861,7 +929,7 @@ export default function ReviewEditor() {
             <p className="text-[12.5px] mt-0.5" style={soft}>Every new video starts with this. You can still change any one video after it is made.</p>
           </div>
           {!lookOpen && (
-            <button type="button" onClick={() => setLookOpen(true)} className={cn('inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold', teal && PILL_LINE)} style={{ borderColor: 'var(--border-2)' }}>
+            <button type="button" onClick={() => { setLookPart('editing'); setLookOpen(true) }} className={cn('inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold', teal && PILL_LINE)} style={{ borderColor: 'var(--border-2)' }}>
               <Pencil size={13} /> Edit your look
             </button>
           )}
@@ -869,11 +937,12 @@ export default function ReviewEditor() {
         {!lookOpen ? (
           <div className="mt-4 grid sm:grid-cols-[220px_minmax(0,1fr)] gap-4 items-start">
             <LookThumb s={settings} />
-            <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
+            <dl className="grid grid-cols-[96px_minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[13px]">
               {lookLines(settings).map((l) => (
                 <div key={l.label} className="contents">
                   <dt className="font-semibold" style={soft}>{l.label}</dt>
                   <dd style={{ color: 'var(--text-2)' }}>{l.value}</dd>
+                  <dd><button type="button" onClick={() => { setLookPart(l.part); setLookOpen(true) }} aria-label={`Change the ${l.label.toLowerCase()}`} className="text-[12px] font-semibold underline" style={{ color: PURPLE }}>Change</button></dd>
                 </div>
               ))}
             </dl>
@@ -885,7 +954,7 @@ export default function ReviewEditor() {
           </div>
         ) : (
           <div className="mt-4">
-            <Choices s={settings} set={setSettings} lib={lib} kind={null} logoBusy={logoBusy} onLogo={(f) => void uploadLogo(f, (url) => setSettings((s) => withLogo(s, url)))} />
+            <Choices s={settings} set={setSettings} lib={lib} kind={null} start={lookPart} logoBusy={logoBusy} onLogo={(f) => void uploadLogo(f, (url) => setSettings((s) => withLogo(s, url)))} />
             <div className="mt-4 pt-4 border-t flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border-2)' }}>
               <button type="button" onClick={() => void saveLook()} disabled={savingLook}
                 className={cn('inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50', teal && PILL)} style={{ background: PURPLE }}>
@@ -971,6 +1040,11 @@ export default function ReviewEditor() {
               {takeBox('review', 'Your talking take', kind === 'trybe' ? '(filmed upright)' : '(filmed sideways)')}
               {brollBox()}
             </div>
+            <label className="text-[13px] font-semibold">Your idea for this video <span className="font-normal" style={soft}>(optional: what you want it to be, in your own words)</span>
+              <textarea value={idea} onChange={(ev) => setIdea(ev.target.value.slice(0, IDEA_MAX))} rows={3} placeholder={IDEA_EXAMPLE} aria-describedby="idea-help"
+                className={`mt-1 font-normal resize-y ${inputCls}`} style={inputStyle} />
+            </label>
+            <p id="idea-help" className="text-[12px] -mt-2" style={soft}>MVP follows it when it picks what to keep, where each B-roll shot goes, the zooms and the title. It works with what you filmed: it cannot add footage, music or a voiceover. The card says what it did with your idea.{idea.length > IDEA_MAX - 100 ? ` ${IDEA_MAX - idea.length} characters left.` : ''}</p>
             <p className="text-[12px] -mt-1" style={soft}>Your talking take is in two or more files? Use <button type="button" onClick={() => setTab('computer')} className="underline font-semibold" style={{ color: PURPLE }}>A batch from this computer</button> or one from Google Drive: you say which video each file is for, and MVP joins them.</p>
             <label className="text-[13px] font-semibold">The product <span className="font-normal" style={soft}>(optional: its Amazon ASIN, a link to it, or {kind === 'trybe' ? 'the brand and product' : 'its name'})</span>
               <input value={product} onChange={(e) => setProduct(e.target.value)} placeholder="B0FR4RHHXF" className={`mt-1 max-w-md font-normal ${inputCls}`} style={inputStyle} />
@@ -981,7 +1055,7 @@ export default function ReviewEditor() {
                 className={cn('inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50', teal && PILL)} style={{ background: PURPLE }}>
                 {adding ? <Loader2 size={14} className="animate-spin" /> : <Scissors size={14} />} Add to the queue
               </button>
-              <span className="text-[12.5px]" style={review && !uploading && brollBad ? { color: RED } : soft}>{!review ? 'Add your talking take first.' : uploading ? 'Waiting for the uploads to finish.' : brollBad ? 'A B-roll file did not come in. Take it out, or add it again.' : 'It uses your look above.'}</span>
+              <span className="text-[12.5px]" style={review && !uploading && brollBad ? { color: RED } : soft}>{!review ? 'Add your talking take first.' : uploading ? 'Waiting for the uploads to finish.' : brollBad ? 'A B-roll file did not come in. Take it out, or add it again.' : idea.trim() ? 'It uses your look above and your idea.' : 'It uses your look above.'}</span>
             </div>
           </div>
         )}
@@ -1013,7 +1087,7 @@ export default function ReviewEditor() {
         {loadError && !needsSql && <p className="text-[13px]" style={{ color: RED }}>{loadError}</p>}
         {edits === null && !loadError && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading your videos</p>}
         {edits?.length === 0 && <p className="text-[13px] rounded-2xl border border-dashed p-6 text-center" style={{ ...soft, borderColor: 'var(--border-2)' }}>None yet. Add your first one above.</p>}
-        {(teal ? shown : list).map((e) => <EditCard key={e.id} e={e} reload={load} uploadLogo={uploadLogo} withLogo={withLogo} logoBusy={logoBusy} lib={lib} teal={teal} />)}
+        {(teal ? shown : list).map((e) => <EditCard key={e.id} e={e} reload={load} uploadLogo={uploadLogo} withLogo={withLogo} logoBusy={logoBusy} lib={lib} teal={teal} drive={drive} loadDrive={loadDrive} />)}
       </section>
     </div>
   )
@@ -1025,9 +1099,10 @@ function LookThumb({ s }: { s: EditSettings }) {
   return <FramePreview s={s} titleUrl={titleUrl} vertical={false} />
 }
 
-function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false }: {
+function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false, drive, loadDrive }: {
   e: EditView; reload: () => Promise<void>; uploadLogo: (f: File, then: (url: string) => void) => Promise<void>
   withLogo: (x: EditSettings, url: string) => EditSettings; logoBusy: boolean; lib: Library; teal?: boolean
+  drive: DriveState | null; loadDrive: () => Promise<DriveState | null>
 }) {
   const st = STATUS[e.status] || { words: e.status, color: 'var(--text-3)' }
   const [s, setS] = useState<EditSettings>(e.settings)
@@ -1036,6 +1111,14 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
   const [work, setWork] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  /** Adding more B-roll to it (MoreBroll). */
+  const [moreBroll, setMoreBroll] = useState(false)
+  /** Its idea as being changed under Edit this video (lib/video-idea). */
+  const [ideaIn, setIdeaIn] = useState(e.idea ?? '')
+  useEffect(() => { setIdeaIn(e.idea ?? '') }, [e.idea])
+  const ideaChanged = ideaIn.trim() !== (e.idea ?? '').trim()
+  // WHAT MVP DID WITH THE IDEA, in its own words; still to be read, or not said, is said as that.
+  const iw = ideaWords({ idea: e.idea ?? null, followed: e.followed, read: !!e.planned, reading: e.status === 'queued' || e.status === 'reading' })
   const [asinIn, setAsinIn] = useState('')
   useEffect(() => { if (!changed) setS(e.settings) }, [e.settings, changed])
   /** The ASIN, typed or pasted as an Amazon link, kept with the product: the
@@ -1154,6 +1237,14 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
         </p>
       )}
 
+      {/* YOUR IDEA, AND WHAT MVP DID WITH IT (lib/video-idea): an idea it could not follow never looks like one it did. */}
+      {iw && (
+        <div className="mt-2 rounded-lg p-2.5 text-[12.5px]" style={{ background: 'var(--surface-2)' }}>
+          <p className="whitespace-pre-line"><span className="font-semibold">Your idea:</span> <span style={{ color: 'var(--text-2)' }}>{iw.idea}</span></p>
+          <p className="mt-1" style={{ color: iw.said ? 'var(--text-2)' : 'var(--text-3)' }}>{iw.said ? <><span className="font-semibold" style={{ color: 'var(--text)' }}>What MVP did with it:</span> {iw.result}</> : iw.result}</p>
+        </div>
+      )}
+
       {/* A B-ROLL OF ANOTHER PRODUCT (a batch paired wrong) is said, and left out until the creator says it is right. */}
       {e.brollCheck && !e.brollCheck.fits && (
         <p className="mt-2 text-[12.5px] flex items-start gap-1.5 rounded-lg p-2.5" style={{ color: AMBER, background: 'rgba(180,83,9,0.07)' }}>
@@ -1238,8 +1329,17 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
             <Pencil size={13} /> Edit this video <ChevronDown size={13} style={{ transform: open ? 'rotate(180deg)' : undefined }} />
           </button>
         )}
+        {/* MORE SHOTS (Seb, 2026-12-13: "easier to add shots"): new B-roll on a video already made. */}
+        {editable && !moreBroll && (
+          <button type="button" onClick={() => setMoreBroll(true)} className={cn('inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold', teal && PILL_LINE)} style={{ borderColor: 'var(--border-2)' }}>
+            <Film size={13} /> {e.hasBroll ? 'Add more B-roll' : 'Add B-roll'}
+          </button>
+        )}
         <span className="ml-auto">{remove}</span>
       </div>}
+      {moreBroll && editable && (
+        <MoreBroll id={e.id} has={e.files?.broll.length ?? (e.hasBroll ? 1 : 0)} upright={e.settings.kind === 'trybe'} drive={drive} loadDrive={loadDrive} onDone={reload} onClose={() => setMoreBroll(false)} />
+      )}
 
       {/* EVERYTHING TO CHANGE, FOLDED AWAY until asked for. */}
       {open && editable && (
@@ -1291,12 +1391,18 @@ function EditCard({ e, reload, uploadLogo, withLogo, logoBusy, lib, teal = false
             <span className="text-[12px]" style={soft}>Changes here show once you press Make it again.</span>
           </div>
           {!e.rawDeleted && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" disabled={!!work} onClick={() => void act('reread', { action: 'reread', id: e.id }, 'In line to be read and cut again.').then((d) => { if (d) setOpen(false) })}
-                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border-2)' }}>
-                {work === 'reread' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Cut it again from the start
-              </button>
-              <span className="text-[12px]" style={soft}>MVP listens to and watches your takes again and decides every cut afresh. Your look stays. Cuts you put back are decided again too.</span>
+            <div className="flex flex-col gap-2">
+              <label className="text-[13.5px] font-bold">Your idea for this video <span className="font-normal text-[12px]" style={soft}>(optional: MVP follows it when it cuts the video again)</span>
+                <textarea value={ideaIn} onChange={(ev) => setIdeaIn(ev.target.value.slice(0, IDEA_MAX))} rows={2} placeholder={IDEA_EXAMPLE}
+                  className={`mt-1 font-normal text-[13px] resize-y ${inputCls}`} style={inputStyle} />
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" disabled={!!work} onClick={() => void act('reread', { action: 'reread', id: e.id, idea: ideaIn }, ideaChanged ? 'In line to be read and cut again with your idea.' : 'In line to be read and cut again.').then((d) => { if (d) setOpen(false) })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={ideaChanged ? { borderColor: PURPLE, color: PURPLE } : { borderColor: 'var(--border-2)' }}>
+                  {work === 'reread' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} {ideaChanged ? (ideaIn.trim() ? 'Cut it again with your idea' : 'Cut it again without an idea') : 'Cut it again from the start'}
+                </button>
+                <span className="text-[12px]" style={soft}>MVP listens to and watches your takes again and decides every cut afresh. Your look stays. Cuts you put back are decided again too.</span>
+              </div>
             </div>
           )}
         </div>

@@ -141,7 +141,7 @@ export default function DriveBatch({ drive, loadDrive, settings, onAdded, left =
         const look = cleanSettings({ ...settings, kind: kindOf(v), callouts: v.callouts ?? [] }, settings)
         const r = await fetch('/api/review-edit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), ...addBody(v), product: v.product, settings: look, ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId, ...(studio.projectId ? { projectId: studio.projectId } : {}) } } : {}) }),
+          body: JSON.stringify({ action: 'add', name: v.product || v.a[0].name.replace(/\.[^.]+$/, ''), ...addBody(v), product: v.product, settings: look, ...(v.idea?.trim() ? { idea: v.idea } : {}), ...(trybe ? { trybe: { campaignId: trybe.campaignId } } : {}), ...(studio ? { studio: { brandId: studio.brandId, ...(studio.projectId ? { projectId: studio.projectId } : {}) } } : {}) }),
         })
         const d = await r.json().catch(() => ({}))
         if (r.ok) ok++

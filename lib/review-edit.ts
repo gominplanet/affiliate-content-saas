@@ -152,6 +152,9 @@ export interface Plan {
   /** What the cuts were decided from: 'pictures' when MVP also watched the
    *  start and the end of the take, 'words' when it had the words alone. */
   read?: 'pictures' | 'words'
+  /** What MVP did with the creator's idea for the video, in its own words
+   *  (lib/video-idea), when there was one and it said. */
+  followed?: string
 }
 
 export type Segment = [number, number]

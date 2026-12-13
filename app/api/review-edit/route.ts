@@ -35,7 +35,7 @@ import { DEFAULT_INTENSITY } from '@/lib/intent-director'
 import { uploadKey } from '@/lib/review-edit-batch'
 import { suggestCallouts } from '@/lib/review-edit-callouts'
 import { promptChange } from '@/lib/review-edit-plan'
-import { brollFilesLine, videoServer, moveQueue, deleteRaw, removeEdit, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
+import { moreBrollSrc, brollFilesLine, videoServer, moveQueue, deleteRaw, removeEdit, ownPath, hasUpload, serverJobs, finishMaking, takeFiles, editAllowance, allowanceFullWords, lineOrder, sweepCombos, MAX_TAKE_FILES, EDIT_BUCKET, type EditRow, type Src, type TakeFile, type ServerView, editDb } from '@/lib/review-edit-server'
 import { driveAccessToken, driveFile, isDriveId } from '@/lib/google-drive'
 import { placesInLine } from '@/lib/review-edit-queue'
 import { clipSettings, cleanRanges, CLIP_SQL, type ClipPart, longTakeCombos, longTakeLabel, longTakeOf, brollUnion } from '@/lib/studio-clips'
@@ -55,6 +55,7 @@ import { packsOpen } from '@/lib/event-packs'
 import { spendGate } from '@/lib/ai-spend'
 import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
 import { outputsRemovedAt } from '@/lib/review-edit-retention'
+import { cleanIdea, ideaOf } from '@/lib/video-idea'
 
 /** How big a file in storage is, from its public address: its size, 0 when
  *  it is not there, or null when that could not be found out. Asked twice
@@ -140,6 +141,8 @@ function view(r: EditRow, server?: ServerView | null, dropAsin?: string | null, 
     /** What its file is called when downloaded: the product, and the ASIN when known. */
     keep: keepName({ product: r.product, heard: r.plan?.product ?? (r.info?.brollCheck?.talk || (cleanSettings(r.settings).kind === 'review' ? r.plan?.title : null) || null), name: r.name, files: takeFiles(r.review_src).map((f) => f.name || ''), dropAsin }),
     settings: cleanSettings(r.settings),
+    /** The creator's idea for it, and what MVP said it did with it (lib/video-idea). */
+    idea: ideaOf(r.info), followed: r.plan?.followed ?? null, planned: !!r.plan,
     review: r.info?.review ?? null,
     // MVP's copy removed 30 days after it was made (lib/review-edit-retention): said, never a player that cannot play.
     outputs: removedAt ? null : r.outputs ?? null,
@@ -410,6 +413,55 @@ export async function POST(request: Request) {
     return NextResponse.json({ used: asked.map((f) => uploadKey(f.name, f.bytes)).filter((k) => seen.has(k)) })
   }
 
+  // A take picked in Google Drive is checked with Google first: MVP can
+  // open it, and it is a video. An upload must be in this creator's folder.
+  let token: string | null = null
+  const file = async (v: unknown): Promise<TakeFile | { error: string } | null> => {
+    const o = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null
+    if (!o) return null
+    if (isDriveId(o.driveId)) {
+      if (!token) {
+        const t = await driveAccessToken(db, g.userId)
+        if (!t.ok) return { error: t.error }
+        token = t.token
+      }
+      const f = await driveFile(token, o.driveId)
+      if (!f.ok) return { error: f.error }
+      return { kind: 'drive', fileId: f.file.id, name: f.file.name.slice(0, 200), bytes: f.file.bytes ?? undefined }
+    }
+    if (!own(o.url)) return null
+    // ALL OF IT ARRIVED (Seb, 2026-11-04: a DJI take was added, then could
+    // not be read). Storage is asked for the file before it is queued: one
+    // that is not there, or is smaller than the file that was sent, is said
+    // now, by name. A check that cannot run holds nothing up.
+    const name = String(o.name || '').slice(0, 200)
+    const sent = Number(o.bytes) || 0
+    const got = await storedBytes(String(o.url))
+    if (got === 0) return { error: `${name || 'That file'} did not finish uploading: MVP cannot find it. Upload it again.` }
+    if (got !== null && sent > 0 && Math.abs(got - sent) > 1024) return { error: `${name || 'That file'} did not finish uploading: MVP has ${mbOf(got)} of ${mbOf(sent)}. Upload it again.` }
+    return { kind: 'upload', url: String(o.url), path: ownPath(String(o.url), g.userId)!, name, bytes: sent || undefined }
+  }
+  // A take of several files (Seb, 2026-11-02: "these files are for video
+  // #1"): each checked the same way, joined in the order given, never the
+  // same file twice. A file that fails is named.
+  const src = async (v: unknown): Promise<Src | { error: string } | null> => {
+    const first = await file(v)
+    if (!first || 'error' in first) return first
+    const rest = Array.isArray((v as { more?: unknown }).more) ? (v as { more: unknown[] }).more : []
+    if (1 + rest.length > MAX_TAKE_FILES) return { error: `One video can be joined from up to ${MAX_TAKE_FILES} files.` }
+    const more: TakeFile[] = []
+    for (const r of rest) {
+      const f = await file(r)
+      const name = String((r as { name?: unknown })?.name || 'A file').slice(0, 120)
+      if (!f) return { error: `${name} is not one of your uploads in MVP. Add it again.` }
+      if ('error' in f) return { error: `${name}: ${f.error}` }
+      more.push(f)
+    }
+    const key = (f: TakeFile) => (f.kind === 'drive' ? `d:${f.fileId}` : `u:${f.path}`)
+    if (new Set([first, ...more].map(key)).size !== 1 + more.length) return { error: 'The same file is in this video twice.' }
+    return more.length ? { ...first, more } : first
+  }
+
   if (action === 'add' || action === 'studio_set' || action === 'studio_mixes') {
     // THE MONTH'S EDITED VIDEOS (lib/review-edit-server editAllowance): none
     // added past what is left, said in words with when more come.
@@ -452,54 +504,6 @@ export async function POST(request: Request) {
     // on Pro) stops new videos too, not only scripts and replies.
     const spend = await spendGate(g.userId, g.tier)
     if (spend) return spend
-    // A take picked in Google Drive is checked with Google first: MVP can
-    // open it, and it is a video. An upload must be in this creator's folder.
-    let token: string | null = null
-    const file = async (v: unknown): Promise<TakeFile | { error: string } | null> => {
-      const o = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null
-      if (!o) return null
-      if (isDriveId(o.driveId)) {
-        if (!token) {
-          const t = await driveAccessToken(db, g.userId)
-          if (!t.ok) return { error: t.error }
-          token = t.token
-        }
-        const f = await driveFile(token, o.driveId)
-        if (!f.ok) return { error: f.error }
-        return { kind: 'drive', fileId: f.file.id, name: f.file.name.slice(0, 200), bytes: f.file.bytes ?? undefined }
-      }
-      if (!own(o.url)) return null
-      // ALL OF IT ARRIVED (Seb, 2026-11-04: a DJI take was added, then could
-      // not be read). Storage is asked for the file before it is queued: one
-      // that is not there, or is smaller than the file that was sent, is said
-      // now, by name. A check that cannot run holds nothing up.
-      const name = String(o.name || '').slice(0, 200)
-      const sent = Number(o.bytes) || 0
-      const got = await storedBytes(String(o.url))
-      if (got === 0) return { error: `${name || 'That file'} did not finish uploading: MVP cannot find it. Upload it again.` }
-      if (got !== null && sent > 0 && Math.abs(got - sent) > 1024) return { error: `${name || 'That file'} did not finish uploading: MVP has ${mbOf(got)} of ${mbOf(sent)}. Upload it again.` }
-      return { kind: 'upload', url: String(o.url), path: ownPath(String(o.url), g.userId)!, name, bytes: sent || undefined }
-    }
-    // A take of several files (Seb, 2026-11-02: "these files are for video
-    // #1"): each checked the same way, joined in the order given, never the
-    // same file twice. A file that fails is named.
-    const src = async (v: unknown): Promise<Src | { error: string } | null> => {
-      const first = await file(v)
-      if (!first || 'error' in first) return first
-      const rest = Array.isArray((v as { more?: unknown }).more) ? (v as { more: unknown[] }).more : []
-      if (1 + rest.length > MAX_TAKE_FILES) return { error: `One video can be joined from up to ${MAX_TAKE_FILES} files.` }
-      const more: TakeFile[] = []
-      for (const r of rest) {
-        const f = await file(r)
-        const name = String((r as { name?: unknown })?.name || 'A file').slice(0, 120)
-        if (!f) return { error: `${name} is not one of your uploads in MVP. Add it again.` }
-        if ('error' in f) return { error: `${name}: ${f.error}` }
-        more.push(f)
-      }
-      const key = (f: TakeFile) => (f.kind === 'drive' ? `d:${f.fileId}` : `u:${f.path}`)
-      if (new Set([first, ...more].map(key)).size !== 1 + more.length) return { error: 'The same file is in this video twice.' }
-      return more.length ? { ...first, more } : first
-    }
 
     // THE PLANNED VIDEOS FROM ONE RECORDING (lib/voice-lines; Seb, 2026-11-28:
     // "i want MVP to work like my claude local editor works"). Each video of
@@ -719,11 +723,15 @@ export async function POST(request: Request) {
     if (studio?.voiceover && !broll) return NextResponse.json({ error: 'A voiceover video needs B-roll: it is the whole picture. Add at least one B-roll clip.' }, { status: 400 })
     if (settings.logo && !own(settings.logo.url)) settings.logo = null
     settings.pictures = settings.pictures.filter((p) => own(p.url))
+    // YOUR IDEA FOR THIS VIDEO (lib/video-idea): kept on it, given to the planner when it is read.
+    const idea = cleanIdea(body.idea)
+    const info = { ...(studio?.voiceover ? { voiceover: true } : {}), ...(idea ? { idea } : {}) }
     const { data, error } = await db.from('review_edits').insert({
       user_id: g.userId, name: String(body.name || review.name || 'Review').slice(0, 120), status: 'queued', note: 'In line to be read',
       review_src: review, broll_src: broll, product: typeof body.product === 'string' ? body.product.trim().slice(0, 300) || null : null, settings,
       ...(trybe ? { trybe_campaign_id: trybe.campaignId, trybe_script_idx: trybe.idx } : {}),
-      ...(studio ? { studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}), ...(studio.voiceover ? { info: { voiceover: true } } : {}) } : {}),
+      ...(studio ? { studio_brand_id: studio.brandId, ...(studio.projectId ? { studio_project_id: studio.projectId } : {}) } : {}),
+      ...(Object.keys(info).length ? { info } : {}),
     }).select('*').single()
     if (error && trybe && trybeMissing(error.message)) return NextResponse.json({ error: TRYBE_SQL, needsSql: true }, { status: 503 })
     if (error && studio && studioMissing(error.message)) return NextResponse.json({ error: /studio_project_id/.test(error.message) ? PROJECT_SQL : STUDIO_SQL, needsSql: true }, { status: 503 })
@@ -860,9 +868,36 @@ export async function POST(request: Request) {
     const stuck = Date.now() - Date.parse(row.updated_at) > STUCK_AFTER_MS
     if (['reading', 'making'].includes(row.status) && !stuck) return NextResponse.json({ error: 'MVP is working on this one right now.' }, { status: 409 })
     if (await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
-    await db.from('review_edits').update({ status: 'queued', attempts: 0, note: 'In line to be read and cut again', updated_at: now }).eq('id', row.id)
+    // A new idea for the video (lib/video-idea), when one is sent: an empty one takes it off.
+    const ideaNow = 'idea' in body ? cleanIdea(body.idea) : ideaOf(row.info)
+    const { idea: _was, ...rest } = (row.info || {}) as Record<string, unknown>
+    const info = { ...rest, ...(ideaNow ? { idea: ideaNow } : {}) }
+    await db.from('review_edits').update({ status: 'queued', attempts: 0, note: ideaNow ? 'In line to be read and cut again with your idea' : 'In line to be read and cut again', info, updated_at: now }).eq('id', row.id)
     after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
     return NextResponse.json({ ok: true })
+  }
+
+  // MORE B-ROLL FOR A VIDEO ALREADY ADDED (Seb, 2026-12-13: "easier to add
+  // shots"): the new files go after the ones it has, each checked the way an
+  // added take is, and it is read and cut again with all of them. Its look
+  // and its idea stay. Not for a Video Builder video: its B-roll is the set's.
+  if (action === 'add_broll') {
+    if (row.studio_brand_id || row.info?.joined || row.info?.voiceover) return NextResponse.json({ error: 'Add B-roll to a Video Builder video in the Video Builder.' }, { status: 400 })
+    if (row.raw_deleted_at && hasUpload(row)) return NextResponse.json({ error: 'The raw takes for this video were deleted, so it cannot be cut again. Add them again.' }, { status: 409 })
+    const stuck = Date.now() - Date.parse(row.updated_at) > STUCK_AFTER_MS
+    if (['reading', 'making'].includes(row.status) && !stuck) return NextResponse.json({ error: 'MVP is working on this one right now. Add the B-roll once it is done.' }, { status: 409 })
+    if (await stillOnServer(row)) return NextResponse.json({ error: ON_SERVER_WORDS, onServer: true }, { status: 409 })
+    const spend = await spendGate(g.userId, g.tier)
+    if (spend) return spend
+    const got = await src(body.broll)
+    if (!got) return NextResponse.json({ error: 'That B-roll file is not one of your uploads in MVP. Add it again.' }, { status: 400 })
+    if ('error' in got) return NextResponse.json({ error: `The B-roll: ${got.error}` }, { status: 400 })
+    const merged = moreBrollSrc(row.broll_src, got)
+    if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
+    const { error } = await db.from('review_edits').update({ broll_src: merged.src, status: 'queued', attempts: 0, note: `In line to be read and cut again with ${merged.added === 1 ? 'your new B-roll file' : `your ${merged.added} new B-roll files`}`, updated_at: now }).eq('id', row.id)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
+    return NextResponse.json({ ok: true, added: merged.added, files: merged.files })
   }
 
   // SENT TO THE BRAND FROM THE EDIT STUDIO (migration 476): what TRYBE said,

@@ -118,14 +118,14 @@ check('pictures from an older video server, spread evenly, are not used', /fp\.d
 check('the plan is given the pictures', /planEdit\(\{ words, lines, shots, product: row\.product \|\| \(tb \? tb\.campaign\.product\.name : null\), kind: kindNow, frames, who, script:/.test(S))
 check('the card says whether MVP watched the start and end', /MVP watched how it starts and ends\./.test(S) && /MVP could not watch how it starts and ends this time, so it cut from your words alone\./.test(S))
 const P = read('lib/review-edit-plan.ts')
-check('the plan is made by the strongest model, with a held answer shape', /const PLAN_MODEL = 'claude-opus-5-5'/.test(P) && /format: \{ type: 'json_schema', schema: PLAN_SCHEMA \}/.test(P) && /effort: 'medium'/.test(P))
-check('a failed or slow plan falls back to the words-only planner, and says so', /timeout: 110_000, maxRetries: 0/.test(P) && /model: WORDS_ONLY_MODEL/.test(P) && /read: 'words' \}/.test(P))
+check('the plan is made by the strongest model, with a held answer shape', /const PLAN_MODEL = 'claude-opus-5-5'/.test(P) && /format: \{ type: 'json_schema', schema: (idea \? IDEA_PLAN_SCHEMA : )?PLAN_SCHEMA \}/.test(P) && /effort: 'medium'/.test(P))
+check('a failed or slow plan falls back to the words-only planner, and says so', /timeout: 110_000, maxRetries: 0/.test(P) && /model: WORDS_ONLY_MODEL/.test(P) && /read: 'words'(, \.\.\.\(followed \? \{ followed \} : \{\}\))? \}/.test(P))
 check('every kind of video is told where a video starts and ends (a review, a TRYBE ad, Dead Space)', (P.match(/\n  EDGE_RULES,/g) || []).length === 3)
 check('the old "when unsure, keep it" is for inside the review only', /Inside the review, when unsure, keep it\./.test(P))
 const V = read('ingest-service/server.js')
 check('the video server takes pictures at chosen moments', /Array\.isArray\(req\.body\?\.at\)/.test(V) && /const times = chosen && chosen\.length \? chosen :/.test(V))
 const R = read('app/api/review-edit/route.ts')
-check('a video can be cut again from the start, not counted twice', /if \(action === 'reread'\)/.test(R) && /status: 'queued', attempts: 0, note: 'In line to be read and cut again'/.test(R))
+check('a video can be cut again from the start, not counted twice', /if \(action === 'reread'\)/.test(R) && /status: 'queued', attempts: 0, note: (ideaNow \? '[^']*' : )?'In line to be read and cut again'/.test(R))
 check('the button is there while the takes are', /Cut it again from the start/.test(read('components/review-editor/ReviewEditor.tsx')))
 
 if (fails.length) {
