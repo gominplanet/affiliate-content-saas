@@ -16,7 +16,7 @@
 import { rankScoutCopies, type ScoutCopy } from '@/lib/scout-copies'
 import { isMvpApp, sendToNative } from '@/lib/mvp-app'
 import { trybeTabError, TRYBE_NOT_OPEN, trybeDropped, trybeDroppedWords, TRYBE_DROP_WAITS_MS, type TrybeTabState } from '@/lib/trybe-tab'
-import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION } from '@/lib/scout-version'
+import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION, SCOUT_AD_WATCH_MIN_VERSION } from '@/lib/scout-version'
 
 export const SCOUT_EXTENSION_ID = process.env.NEXT_PUBLIC_SCOUT_EXTENSION_ID || ''
 
@@ -766,6 +766,59 @@ export async function loadEpcViaApi(
     }
   }
   return { ok: false, loaded: Number(last.loaded) || 0, total: last.total ?? null, addedTotal: Number(last.addedTotal) || 0, ...epcSaveCounts(last), error: 'poll-timeout', sample: last.sample ?? null, diag: last.diag ?? null }
+}
+
+// ── AD WATCH (SCOUT 1.73.0; lib/ad-watch) ─────────────────────────────────
+export interface AdWatchProgress { phase: string; read: number; byPage: number; bySearch: number; expected: number | null }
+export interface AdWatchBrandResult {
+  ok: boolean
+  error?: string
+  /** The cards SCOUT read, page and search merged (raw: lib/ad-watch cleanCard checks them). */
+  cards: unknown[]
+  ended: { page: boolean; search: boolean }
+  expected: number | null
+  pageIds: string[]
+  pageName: string | null
+  pageWhy: string | null
+}
+interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?: string | null; phase?: string; read?: number; byPage?: number; bySearch?: number; expected?: number | null; ended?: { page?: boolean; search?: boolean }; pageIds?: string[]; pageName?: string | null; pageWhy?: string | null; cards?: unknown[] }
+
+/**
+ * Read one brand's Meta ads through SCOUT: its advertiser Page(s), then a
+ * search for its name. Long (minutes for a big brand), so it is started, then
+ * asked how it is going every 2.5 seconds. Stopping this page's asking stops
+ * SCOUT within a minute and a half. Resolves, never throws.
+ */
+export async function adWatchScanBrand(
+  brand: { name: string; pageIds: string[]; findPage: boolean },
+  onProgress?: (p: AdWatchProgress) => void,
+  shouldCancel?: () => boolean,
+): Promise<AdWatchBrandResult> {
+  const empty = (error: string): AdWatchBrandResult => ({ ok: false, error, cards: [], ended: { page: false, search: false }, expected: null, pageIds: [], pageName: null, pageWhy: null })
+  const status = await getScoutStatus()
+  if (!status.installed) return empty('SCOUT isn\u2019t installed in this browser.')
+  if (!status.version || !scoutAtLeast(status.version, SCOUT_AD_WATCH_MIN_VERSION)) return empty(`Ad Watch needs SCOUT ${SCOUT_AD_WATCH_MIN_VERSION} or newer; this browser has ${status.version || 'an older one'}.`)
+  const start = await sendToExtension<AdWatchSnap>({ type: 'MVP_AD_WATCH_START', brand }, 20000)
+  if (!start || !start.ok) return empty((start && start.error) || 'SCOUT did not start the scan.')
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  let last: AdWatchSnap = start
+  // About 35 minutes at most: two Pages and the search, each with its own limit in SCOUT.
+  for (let i = 0; i < 850; i++) {
+    if (shouldCancel && shouldCancel()) await sendToExtension<AdWatchSnap>({ type: 'MVP_AD_WATCH_CANCEL' }, 8000)
+    await sleep(2500)
+    const snap = await sendToExtension<AdWatchSnap>({ type: 'MVP_AD_WATCH_POLL', take: true }, 30000)
+    if (!snap) continue
+    last = snap
+    if (onProgress) onProgress({ phase: String(snap.phase || ''), read: Number(snap.read) || 0, byPage: Number(snap.byPage) || 0, bySearch: Number(snap.bySearch) || 0, expected: snap.expected ?? null })
+    if (snap.done) {
+      return {
+        ok: !snap.error, error: snap.error || undefined, cards: Array.isArray(snap.cards) ? snap.cards : [],
+        ended: { page: !!snap.ended?.page, search: !!snap.ended?.search }, expected: snap.expected ?? null,
+        pageIds: Array.isArray(snap.pageIds) ? snap.pageIds : [], pageName: snap.pageName ?? null, pageWhy: snap.pageWhy ?? null,
+      }
+    }
+  }
+  return { ...empty('The scan took too long and was stopped.'), cards: Array.isArray(last.cards) ? last.cards : [] }
 }
 
 export async function requestMessageBrand(detailsUrl: string, message: string): Promise<MessageBrandResult> {

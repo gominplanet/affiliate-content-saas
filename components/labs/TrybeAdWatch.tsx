@@ -1,0 +1,372 @@
+'use client'
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// AD WATCH, in TRYBE's Track (lib/ad-watch; Seb, 2026-12-14). Scan my ads:
+//   1. your Trybe video IDs, read from your TRYBE through SCOUT;
+//   2. the brands you sent videos to, and their Meta pages;
+//   3. each brand due (at most once a day), read by SCOUT from Meta's public
+//      Ad Library in this browser: its page, then a search for its name;
+//   4. what was read, saved per brand, with a line that says what happened.
+// Then: what needs you, by brand, every ad (grouped by Trybe video), the ads
+// brands run from their own page, settings, and the .xlsx export.
+//
+// Nothing runs while this page is closed: SCOUT stops when the page stops
+// asking. A scan that did not finish says so, and is never read as "no ads".
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settings2, Square, Info } from 'lucide-react'
+import { toast } from 'sonner'
+import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/extension-frame'
+import { readBrandStats } from '@/lib/trybe-mybrands'
+import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+
+const PURPLE = 'var(--accent)'
+const GREEN = '#16A34A'
+const AMBER = '#B45309'
+const RED = '#DC2626'
+const soft = { color: 'var(--text-2)' }
+
+type BrandInfo = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; lastScannedAt: string | null; paysOnSpend: boolean; notConnected: boolean; read: number; expected: number | null; complete: boolean }
+type State = { metaNames: string[]; lastScannedAt: string | null; view: AdWatchView; brands: BrandInfo[]; videos: number }
+type Target = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; findPage: boolean; lastScannedAt: string | null; due: boolean; nextAt: string | null }
+type Pane = 'alerts' | 'brands' | 'ads' | 'brandpage' | 'settings'
+
+const PHASE: Record<string, string> = { starting: 'starting', 'finding-page': 'finding its Meta page', page: 'reading its page', search: 'searching its name', done: 'saving' }
+const n = (x: number) => x.toLocaleString('en-US')
+const dateWords = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never')
+
+async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
+  try {
+    const r = await fetch('/api/ad-watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) })
+    const d = await r.json().catch(() => ({})) as T & { error?: string }
+    return { ok: r.ok, data: r.ok ? d : null, error: r.ok ? null : (d?.error || `MVP answered ${r.status}`) }
+  } catch (e) {
+    return { ok: false, data: null, error: e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer in time' : 'MVP could not be reached' }
+  }
+}
+
+export default function TrybeAdWatch() {
+  const [state, setState] = useState<State | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [pane, setPane] = useState<Pane>('alerts')
+  const [scanning, setScanning] = useState(false)
+  const [lines, setLines] = useState<Array<{ text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }>>([])
+  const [now, setNow] = useState<{ brand: string; i: number; of: number; p: AdWatchProgress | null } | null>(null)
+  const stopRef = useRef(false)
+  const [brandFilter, setBrandFilter] = useState<string>('all')
+
+  const load = useCallback(async () => {
+    const r = await fetch('/api/ad-watch', { signal: AbortSignal.timeout(30_000) }).catch(() => null)
+    const d = r ? await r.json().catch(() => null) : null
+    if (!r || !r.ok) { setLoadError(d?.error || 'Could not read Ad Watch just now.'); return }
+    setLoadError(null)
+    setState(d as State)
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const say = (text: string, tone: 'ok' | 'warn' | 'bad' | 'info' = 'info') => setLines((l) => [...l, { text, tone }])
+
+  /** Your Trybe video IDs and the brands you sent videos to, read from TRYBE through SCOUT. */
+  const readTrybe = async (): Promise<Array<{ brandId: string; name: string }> | null> => {
+    say('Reading your brands and video IDs from TRYBE…')
+    const stats = await requestTrybeApi('GET', '/backend/api/creator/v2/brands/stats?period=all')
+    if (!stats.ok) { say(`Could not read your brands from TRYBE: ${stats.error || `TRYBE answered ${stats.status}`}. Open TRYBE in this browser, sign in, then press Scan again.`, 'bad'); return null }
+    const brands = readBrandStats(stats.json).filter((b) => (b.submitted ?? 0) > 0 || (b.approved ?? 0) > 0)
+    if (!brands.length) { say('TRYBE lists no brands you sent videos to, so there is nothing to watch yet.', 'warn'); return [] }
+    const videos: MyVideo[] = []
+    let notRead = 0
+    for (let i = 0; i < brands.length; i += 4) {
+      if (stopRef.current) break
+      await Promise.all(brands.slice(i, i + 4).map(async (b) => {
+        const r = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(b.id)}/submissions?page=1&limit=100&period=all`)
+        if (r.ok) videos.push(...myVideosOf(r.json, { id: b.id, name: b.name }))
+        else notRead++
+      }))
+    }
+    const ids = new Set(videos.map((v) => v.trybeId))
+    if (videos.length) {
+      const saved = await api<{ saved: number }>({ action: 'videos', videos })
+      if (!saved.ok) say(`Your video IDs were read but not saved: ${saved.error}`, 'bad')
+    }
+    const how = videos.some((v) => v.from === 'link') ? 'from their Trybe links' : videos.some((v) => v.from === 'short-id') ? 'from TRYBE’s short video IDs' : 'from the start of each TRYBE video id'
+    say(ids.size
+      ? `Read ${n(ids.size)} of your Trybe video IDs at ${n(brands.length)} brands (${how})${notRead ? `; ${n(notRead)} brands could not be read` : ''}.`
+      : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so only ads with your name on them can be found.`, ids.size ? 'ok' : 'warn')
+    return brands.map((b) => ({ brandId: b.id, name: b.name }))
+  }
+
+  const scanTargets = async (targets: Target[]) => {
+    const due = targets.filter((t) => t.due)
+    const later = targets.filter((t) => !t.due)
+    if (later.length) say(`${n(later.length)} brands were read in the last day and are left until tomorrow${later.length <= 4 ? ` (${later.map((t) => t.name).join(', ')})` : ''}.`, 'info')
+    if (!due.length) { say('No brand is due a scan right now.', 'info'); return }
+    for (let i = 0; i < due.length; i++) {
+      if (stopRef.current) { say(`Stopped before ${due[i].name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
+      const t = due[i]
+      setNow({ brand: t.name, i: i + 1, of: due.length, p: null })
+      const res = await adWatchScanBrand({ name: t.name, pageIds: t.pageIds, findPage: t.findPage }, (p) => setNow({ brand: t.name, i: i + 1, of: due.length, p }), () => stopRef.current)
+      if (!res.ok && !res.cards.length) {
+        say(`${t.name}: not read (${res.error || 'SCOUT did not say why'}). Nothing was saved, so it can be scanned again.`, 'bad')
+        if (/needs SCOUT|isn.t installed|no-access/i.test(res.error || '')) { say(res.error === 'no-access' ? 'SCOUT needs your OK to read Meta’s Ad Library. Press Scan again and allow it.' : 'Scan stopped.', 'bad'); break }
+        continue
+      }
+      const saved = await api<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards: res.cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, error: res.error ?? null }, 60_000)
+      if (!saved.ok) say(`${t.name}: ${n(res.cards.length)} ads read, but MVP did not save them: ${saved.error}`, 'bad')
+      else say(saved.data!.line + (t.findPage && !res.pageIds.length ? ` Its Meta page was not found (${res.pageWhy || 'no advertiser with that exact name'}), so only the name search was read; add its page in Settings.` : ''), saved.data!.complete ? 'ok' : 'warn')
+      await load()
+    }
+  }
+
+  const scan = async (only?: BrandInfo) => {
+    if (scanning) return
+    stopRef.current = false
+    setScanning(true)
+    setLines([])
+    try {
+      if (!state?.metaNames.length) say('No Meta name is set, so ads are found by your Trybe video IDs only. Add the name Meta shows on your partnership ads in Settings ("Gomin Planet with Kings Loot" shows "Gomin Planet").', 'warn')
+      const brands = only ? [{ brandId: only.brandId ?? '', name: only.name }] : await readTrybe()
+      if (!brands || !brands.length || stopRef.current) return
+      const t = await api<{ targets: Target[] }>({ action: 'targets', brands })
+      if (!t.ok) { say(`Could not get the brands to read: ${t.error}`, 'bad'); return }
+      await scanTargets(t.data!.targets)
+      if (!stopRef.current) say('Done.', 'ok')
+    } finally {
+      setNow(null)
+      setScanning(false)
+      void load()
+    }
+  }
+
+  const saveNames = async (text: string) => {
+    const names = text.split(',').map((x) => x.trim()).filter(Boolean)
+    const r = await api<{ metaNames: string[] }>({ action: 'settings', metaNames: names })
+    if (!r.ok) { toast.error(r.error || 'Could not save.'); return }
+    toast.success(r.data!.metaNames.length ? `Saved: ${r.data!.metaNames.join(', ')}` : 'Saved: no names.')
+    void load()
+  }
+  const saveBrand = async (b: BrandInfo, patch: Record<string, unknown>) => {
+    const r = await api<{ pageIds: string[] }>({ action: 'brand', brandKey: b.brandKey, name: b.name, ...patch })
+    if (!r.ok) { toast.error(r.error || 'Could not save.'); return false }
+    void load()
+    return true
+  }
+
+  const v = state?.view
+  const shownAds = useMemo(() => (v?.ads || []).filter((a) => a.rule && !a.stoppedOn && (brandFilter === 'all' || a.brandKey === brandFilter)), [v, brandFilter])
+  const groups = useMemo(() => {
+    const m = new Map<string, ShownAd[]>()
+    for (const a of shownAds) { const k = `${a.brandName}|${a.trybeVideoId || 'none'}`; m.set(k, [...(m.get(k) ?? []), a]) }
+    return Array.from(m.entries()).map(([k, ads]) => ({ k, ads })).sort((x, y) => y.ads.length - x.ads.length)
+  }, [shownAds])
+
+  return (
+    <section className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Ad Watch">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><Radar size={16} /></span>
+        <p className="min-w-[12rem] flex-1 text-[12px]" style={soft}>
+          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded mr-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}>Labs</span>
+          SCOUT reads Meta&rsquo;s public Ad Library in this browser, brand by brand, each brand at most once a day. Nothing is read while this page is closed.
+        </p>
+        {!scanning
+          ? <button onClick={() => void scan()} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Radar size={13} /> Scan my ads</button>
+          : <button onClick={() => { stopRef.current = true }} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)' }}><Square size={12} /> Stop</button>}
+        <a href="/api/ad-watch?export=xlsx" className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}><Download size={13} /> Export .xlsx</a>
+      </div>
+
+      {loadError && <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{loadError}</p>}
+
+      {(scanning || lines.length > 0) && (
+        <div className="rounded-lg border p-2.5 mb-3 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }} aria-live="polite">
+          {now && (
+            <p className="font-semibold inline-flex items-center gap-1.5 mb-1"><Loader2 size={12} className="animate-spin" />
+              Brand {now.i} of {now.of}: {now.brand}, {PHASE[now.p?.phase || 'starting'] || now.p?.phase}{now.p ? `, ${n(now.p.read)} ads read${now.p.expected ? ` of about ${n(now.p.expected)} on its page` : ''}` : ''}
+            </p>
+          )}
+          {lines.map((l, i) => (
+            <p key={i} className="leading-snug py-0.5" style={{ color: l.tone === 'bad' ? RED : l.tone === 'warn' ? AMBER : l.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>{l.text}</p>
+          ))}
+          {scanning && <p className="text-[11.5px] mt-1" style={soft}>Keep this page open: SCOUT stops when it is closed. A big brand takes several minutes.</p>}
+        </div>
+      )}
+
+      {v && (
+        <div className="flex flex-wrap gap-2 mb-3 text-[12px]">
+          <Stat label="Active ads running your videos" value={n(v.totals.active)} />
+          <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
+          <Stat label="Brands" value={n(v.totals.brands)} />
+          <Stat label="From a brand's own page" value={n(v.totals.brandPage)} />
+          <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds ? undefined : AMBER} />
+          <Stat label="Last scan" value={dateWords(state?.lastScannedAt ?? null)} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Ad Watch views">
+        {([['alerts', `What needs you${v?.alerts.length ? ` (${v.alerts.length})` : ''}`], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)} className="text-[12.5px] font-semibold px-2.5 py-1 rounded-lg"
+            style={pane === id ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)', background: 'var(--surface-2)' }}>{label}</button>
+        ))}
+      </div>
+
+      {!state && !loadError && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Loading…</p>}
+
+      {v && pane === 'alerts' && (
+        v.alerts.length === 0
+          ? <p className="text-[12.5px]" style={soft}>{state?.lastScannedAt ? 'Nothing needs you from the last scan.' : 'Press Scan my ads to find the Meta ads that run your videos.'}</p>
+          : <ul className="space-y-2">{v.alerts.map((a, i) => (
+            <li key={i} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
+              <p className="text-[13px] font-semibold inline-flex items-start gap-1.5">
+                {a.kind === 'brand-page' || a.kind === 'new' || a.kind === 'stopped' ? <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: a.kind === 'not-connected' || a.kind === 'no-id' ? RED : AMBER }} />}
+                <span>{a.text}</span>
+              </p>
+              <p className="text-[12.5px] mt-0.5 ml-5" style={soft}>{a.next}</p>
+              {a.ids.length > 0 && <p className="text-[11.5px] mt-1 ml-5" style={soft}>Library IDs: {a.ids.slice(0, 6).map((id, k) => <a key={id} href={adLibraryAdUrl(id)} target="_blank" rel="noopener noreferrer" className="underline">{id}{k < Math.min(6, a.ids.length) - 1 ? ', ' : ''}</a>)}{a.ids.length > 6 ? ` and ${n(a.ids.length - 6)} more` : ''}</p>}
+            </li>
+          ))}</ul>
+      )}
+
+      {v && pane === 'brands' && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12.5px]">
+            <thead><tr className="text-left" style={soft}>{['Brand', 'Active ads', 'Carry your ID', 'First start', 'Last start', 'Landing pages', 'Store', "Creators' ads with a Trybe ID", 'Last scan', ''].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
+            <tbody>{v.brands.map((b) => {
+              const info = state!.brands.find((x) => x.brandKey === b.brandKey)
+              return (
+                <tr key={b.brandKey} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
+                  <td className="py-1.5 pr-3 font-semibold">{b.name}<p className="font-normal text-[11.5px] max-w-[28ch]" style={soft}>{b.note}</p></td>
+                  <td className="py-1.5 pr-3 tabular-nums">{n(b.active)}{b.brandPage ? <span style={soft}> ({n(b.brandPage)} from its page)</span> : null}</td>
+                  <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.active && b.withMyId < b.active ? AMBER : undefined }}>{b.active ? `${n(b.withMyId)} of ${n(b.active)}` : ''}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{b.firstStart ?? ''}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{b.lastStart ?? ''}</td>
+                  <td className="py-1.5 pr-3 text-[11.5px]">{b.landings.slice(0, 4).map((l) => `${l.page} (${l.ads})`).join(', ')}{b.landings.length > 4 ? ` and ${b.landings.length - 4} more` : ''}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap" style={{ color: b.store === 'not connected' ? RED : undefined }}>{b.store === 'not checked' ? 'Not checked yet' : b.store === 'not connected' ? 'Not connected' : 'Pays on ad spend'}</td>
+                  <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.tracking.low ? AMBER : undefined }}>{b.tracking.creatorAds ? `${n(b.tracking.withId)} of ${n(b.tracking.creatorAds)}` : ''}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{dateWords(b.lastScannedAt)}{b.lastScannedAt && !b.complete ? <span style={{ color: AMBER }}> (not complete)</span> : null}</td>
+                  <td className="py-1.5">{info && <button disabled={scanning || (!!info.lastScannedAt && Date.now() - Date.parse(info.lastScannedAt) < 24 * 3600_000)} onClick={() => void scan(info)} className="text-[12px] font-semibold underline disabled:opacity-40 disabled:no-underline" style={{ color: PURPLE }} title={info.lastScannedAt && Date.now() - Date.parse(info.lastScannedAt) < 24 * 3600_000 ? 'Read in the last day' : 'Scan this brand now'}>Scan</button>}</td>
+                </tr>
+              )
+            })}</tbody>
+          </table>
+          {v.brands.length === 0 && <p className="text-[12.5px] mt-2" style={soft}>No brands yet. Press Scan my ads.</p>}
+        </div>
+      )}
+
+      {v && (pane === 'ads' || pane === 'brandpage') && (
+        <div>
+          {pane === 'ads' && (
+            <label className="text-[12.5px] inline-flex items-center gap-1.5 mb-2">Brand
+              <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} className="rounded border px-1.5 py-0.5 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
+                <option value="all">All brands</option>
+                {v.brands.filter((b) => b.active).map((b) => <option key={b.brandKey} value={b.brandKey}>{b.name} ({b.active})</option>)}
+              </select>
+            </label>
+          )}
+          {pane === 'brandpage' && <p className="text-[12.5px] mb-2" style={soft}>Ads a brand runs from its own page, under its own name, whose link carries one of your Trybe video IDs. This is normal: commission still comes through the Trybe ID in the link.</p>}
+          {(pane === 'ads' ? groups : groups.map((g) => ({ ...g, ads: g.ads.filter((a) => a.kind === 'brand-only') })).filter((g) => g.ads.length)).map((g) => (
+            <div key={g.k} className="rounded-lg border mb-2" style={{ borderColor: 'var(--border-2)' }}>
+              <div className="flex items-center gap-2 px-2.5 py-1.5 border-b" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
+                {g.ads[0].video?.thumbnail && <img src={g.ads[0].video.thumbnail} alt="" className="w-7 h-10 object-cover rounded" />}
+                <p className="text-[12.5px] font-semibold">{g.ads[0].brandName}: {g.ads[0].trybeVideoId ? <>Trybe video ID <span className="font-mono">{g.ads[0].trybeVideoId}</span></> : 'no Trybe ID in the link'}{g.ads[0].video?.product ? <span style={soft}> ({g.ads[0].video.product})</span> : null}</p>
+                <span className="text-[12px] ml-auto" style={soft}>{n(g.ads.length)} {g.ads.length === 1 ? 'ad' : 'ads'}</span>
+              </div>
+              <div className="overflow-x-auto"><table className="w-full text-[12px]"><tbody>{g.ads.map((a) => <AdLine key={a.libraryId} a={a} />)}</tbody></table></div>
+            </div>
+          ))}
+          {pane === 'ads' && groups.length === 0 && <p className="text-[12.5px]" style={soft}>No active ads with your videos{brandFilter === 'all' ? '' : ' at this brand'} yet.</p>}
+          {pane === 'brandpage' && v.unmatched.length > 0 && (
+            <div className="rounded-lg border p-2.5 mt-2 text-[12.5px]" style={{ borderColor: 'var(--border-2)' }}>
+              <p className="font-semibold">Brand-page ads with a Trybe ID MVP cannot tie to you yet</p>
+              <p className="mb-1" style={soft}>These links carry a Trybe video ID that is not among the {n(v.totals.myVideoIds)} MVP read from your TRYBE. If one of them is yours, it will show above after the next scan reads your video IDs. Their pictures are not kept.</p>
+              {v.unmatched.map((u) => <p key={u.brand}><span className="font-semibold">{u.brand}</span>: {n(u.ads)} ads, IDs <span className="font-mono">{u.trybeIds.slice(0, 12).join(', ')}</span>{u.trybeIds.length > 12 ? ` and ${n(u.trybeIds.length - 12)} more` : ''}</p>)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {state && pane === 'settings' && <AdWatchSettings state={state} saveNames={saveNames} saveBrand={saveBrand} />}
+
+      <details className="mt-3 text-[12px]" style={soft}>
+        <summary className="cursor-pointer font-semibold">What Ad Watch can and cannot see</summary>
+        <ul className="list-disc ml-5 mt-1 space-y-0.5">
+          <li>Meta shows no spend, views or sales for US ads. Ad Watch shows where your videos run, not what they earn; TRYBE&rsquo;s Earnings show that.</li>
+          <li>Only active ads can be seen, so history starts with your first scan. An ad is called stopped only when a complete scan no longer finds it.</li>
+          <li>Meta groups some ads under one card (&ldquo;N ads use this creative&rdquo;), so a few can be missed even reading both the page and the search.</li>
+          <li>Not covered: TikTok and other networks, ads that stopped before your first scan, and brand-page ads whose link carries no Trybe ID.</li>
+          <li>An ad is called yours only when its link carries one of your Trybe video IDs, or it shows your Meta name as &ldquo;your name with the brand&rdquo;.</li>
+        </ul>
+      </details>
+    </section>
+  )
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: 'var(--border-2)' }}>
+      <p className="text-[11px]" style={soft}>{label}</p>
+      <p className="text-[14px] font-bold tabular-nums" style={{ color: tone }}>{value}</p>
+    </div>
+  )
+}
+
+function AdLine({ a }: { a: ShownAd }) {
+  const carries = a.idState === 'mine'
+    ? <span className="inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={12} /> The link carries your Trybe ID</span>
+    : a.idState === 'none' ? <span className="inline-flex items-center gap-1" style={{ color: RED }}><X size={12} /> No Trybe ID in the link</span>
+      : a.idState === 'other' ? <span style={{ color: RED }}>Another Trybe ID: {a.trybeVideoId}</span>
+        : <span style={{ color: AMBER }}>Trybe ID {a.trybeVideoId}, not yet tied to you</span>
+  return (
+    <tr className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
+      <td className="p-2 w-12">{a.mediaUrl ? <img src={a.mediaUrl} alt="" className="w-10 h-14 object-cover rounded" loading="lazy" referrerPolicy="no-referrer" /> : null}</td>
+      <td className="p-2 whitespace-nowrap">
+        <a href={adLibraryAdUrl(a.libraryId)} target="_blank" rel="noopener noreferrer" className="font-mono underline inline-flex items-center gap-1">{a.libraryId} <ExternalLink size={11} /></a>
+        <p className="text-[11px]" style={soft}>Open in Meta&rsquo;s Ad Library</p>
+      </td>
+      <td className="p-2 whitespace-nowrap">{a.startedOn ? `Started ${a.startedOn}` : 'Start not shown'}{a.daysRunning != null ? <p className="text-[11px]" style={soft}>{n(a.daysRunning)} days running</p> : null}{a.isNew ? <p className="text-[11px] font-semibold" style={{ color: PURPLE }}>New</p> : null}</td>
+      <td className="p-2">{a.landingUrl && withoutTrybeId(a.landingUrl) ? <a href={withoutTrybeId(a.landingUrl)!} target="_blank" rel="noopener noreferrer" className="underline" title="Opens the store page without your Trybe ID, so it does not count as a click on your video">{landingPage(a.landingUrl, a.landingDomain)}</a> : 'No link'}<p className="text-[11px]">{carries}</p></td>
+      <td className="p-2 max-w-[32ch]" style={soft}>{a.adText ? `${a.adText.slice(0, 110)}${a.adText.length > 110 ? '…' : ''}` : ''}</td>
+      <td className="p-2 text-[11px] whitespace-nowrap" style={soft}>
+        {a.kind === 'brand-only' ? 'Runs from the brand’s own page' : 'Partnership with your name'}
+        <br />{a.rule === 'trybe-id' ? 'Matched by your Trybe ID' : 'Matched by your name'}
+        <br />{a.foundBy === 'both' ? 'Found on the page and in the search' : a.foundBy === 'search' ? 'Found only in the name search' : 'Found on the brand’s page'}
+        {a.grouped ? <><br />Meta shows {n(a.grouped)} ads as this card</> : null}
+      </td>
+    </tr>
+  )
+}
+
+function AdWatchSettings({ state, saveNames, saveBrand }: { state: State; saveNames: (t: string) => Promise<void>; saveBrand: (b: BrandInfo, patch: Record<string, unknown>) => Promise<boolean> }) {
+  const [names, setNames] = useState(state.metaNames.join(', '))
+  const [pageText, setPageText] = useState<Record<string, string>>({})
+  return (
+    <div className="space-y-3 text-[12.5px]">
+      <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
+        <p className="font-semibold inline-flex items-center gap-1.5"><Settings2 size={13} /> Your names on Meta</p>
+        <p className="mb-1.5" style={soft}>The name Meta shows on your partnership ads: &ldquo;Gomin Planet with Kings Loot&rdquo; shows &ldquo;Gomin Planet&rdquo;. Your Facebook page and Instagram names, separated by commas.</p>
+        <div className="flex gap-2">
+          <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="Gomin Planet" className="flex-1 rounded border px-2 py-1" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} />
+          <button onClick={() => void saveNames(names)} className="font-semibold px-3 py-1 rounded text-white" style={{ background: PURPLE }}>Save</button>
+        </div>
+      </div>
+      <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
+        <p className="font-semibold">Brands</p>
+        <p className="mb-1.5" style={soft}>A brand can advertise from several Meta pages (Kings Loot also runs Kings Loot Voyage). Paste a page&rsquo;s Ad Library address to read it too. Mark a store not connected when the brand or you know its sales are not reported to Trybe, and a brand that pays on ad spend so it is not flagged for missing Trybe links.</p>
+        {state.brands.length === 0 && <p style={soft}>No brands yet. Press Scan my ads first.</p>}
+        <ul className="space-y-2">{state.brands.map((b) => (
+          <li key={b.brandKey} className="border-t pt-2" style={{ borderColor: 'var(--border-2)' }}>
+            <p className="font-semibold">{b.name}</p>
+            <p style={soft}>Meta pages read: {b.pageIds.length ? b.pageIds.map((p) => (
+              <span key={p} className="inline-flex items-center gap-1 mr-2"><a className="underline font-mono" target="_blank" rel="noopener noreferrer" href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=page&view_all_page_id=${p}`}>{p}</a>
+                <button aria-label={`Stop reading page ${p}`} onClick={() => void saveBrand(b, { removePage: p })}><X size={11} /></button></span>
+            )) : 'none yet (found by name at the next scan)'}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <input value={pageText[b.brandKey] || ''} onChange={(e) => setPageText((t) => ({ ...t, [b.brandKey]: e.target.value }))} placeholder="Ad Library page address or number" className="min-w-[16rem] flex-1 rounded border px-2 py-0.5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} />
+              <button onClick={async () => { if (await saveBrand(b, { addPage: pageText[b.brandKey] || '' })) setPageText((t) => ({ ...t, [b.brandKey]: '' })) }} className="font-semibold underline" style={{ color: PURPLE }}>Add page</button>
+              <label className="inline-flex items-center gap-1"><input type="checkbox" checked={b.notConnected} onChange={(e) => void saveBrand(b, { notConnected: e.target.checked })} /> Store not connected to Trybe</label>
+              <label className="inline-flex items-center gap-1"><input type="checkbox" checked={b.paysOnSpend} onChange={(e) => void saveBrand(b, { paysOnSpend: e.target.checked })} /> Pays on ad spend</label>
+            </div>
+          </li>
+        ))}</ul>
+      </div>
+    </div>
+  )
+}
+

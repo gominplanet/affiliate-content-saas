@@ -55,6 +55,14 @@ export type ScoutRelease = { version: string; date: string; notes: ScoutNote[] }
  *  manual: at most 110 characters), plain words, no dashes. */
 export const SCOUT_RELEASES: ScoutRelease[] = [
   {
+    version: '1.73.0',
+    date: '2026-12-14',
+    notes: [
+      // Labs only while it is tested (labs-preview ad_watch).
+      { text: 'Ad Watch finds the Meta ads that run your TRYBE videos, one brand at a time, when you press Scan.', href: '/trybe?tab=adwatch', gate: 'ad_watch' },
+    ],
+  },
+  {
     version: '1.72.0',
     date: '2026-12-14',
     notes: [
