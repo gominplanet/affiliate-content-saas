@@ -164,7 +164,12 @@ async function pushEpcToMvp(products) {
   if (!rows.length) return { reached: true, ok: true, added: 0, saved: 0 }
   const origins = ['https://mvpaffiliate.io', 'https://www.mvpaffiliate.io']
   let lastErr = 'network error'
+  let lastStatus = 0
   for (const origin of origins) {
+    // A deadline per try: a save that never answers would otherwise hold the
+    // whole load open with nothing on screen to say why.
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), 90000)
     try {
       const res = await fetch(`${origin}/api/epc/ingest`, {
         method: 'POST',
@@ -172,14 +177,19 @@ async function pushEpcToMvp(products) {
         credentials: 'include',
         redirect: 'follow',
         body: JSON.stringify({ products: rows }),
+        signal: ctl.signal,
       })
       let body = null
       try { body = await res.json() } catch (e) {}
       if (res.ok) return { reached: true, ok: true, added: body && body.added, saved: body && body.saved }
+      // Signed out on one address can still be signed in on the other.
+      if (res.status === 401 && origin !== origins[origins.length - 1]) { lastErr = 'signed out of MVP'; lastStatus = 401; continue }
       return { reached: true, ok: false, status: res.status, error: (body && body.error) || `HTTP ${res.status}` }
-    } catch (e) { lastErr = (e && e.message) || 'network error' }
+    } catch (e) {
+      lastErr = (e && e.name === 'AbortError') ? 'MVP took too long to answer' : ((e && e.message) || 'network error')
+    } finally { clearTimeout(timer) }
   }
-  return { reached: false, ok: false, error: lastErr }
+  return { reached: lastStatus > 0, ok: false, status: lastStatus || undefined, error: lastErr }
 }
 
 // Draft an outreach message via MVP, from the WORKER (not the content script):
@@ -3113,7 +3123,7 @@ function mapEpcApiItem(raw) {
 
 // In-memory job state for the EPC API load. Single job at a time; the MVP tab
 // polls MVP_EPC_LOAD_POLL for the running count while the background paginates.
-let _epcJob = null // { id, loaded, total, done, error, canceled, startedAt, finishedAt, pages, sample, addedTotal }
+let _epcJob = null // { id, loaded, total, done, error, canceled, startedAt, finishedAt, pages, sample, addedTotal, savedTotal, saveFailed, saveError }
 
 function _epcSnapshot() {
   if (!_epcJob) return { running: false }
@@ -3121,6 +3131,9 @@ function _epcSnapshot() {
     running: !_epcJob.done, id: _epcJob.id, loaded: _epcJob.loaded, total: _epcJob.total,
     done: _epcJob.done, error: _epcJob.error || null, pages: _epcJob.pages,
     addedTotal: _epcJob.addedTotal, sample: _epcJob.sample || null,
+    // What MVP said it SAVED, apart from what was read from Amazon. A load whose
+    // saves all failed used to look exactly like one that worked.
+    savedTotal: _epcJob.savedTotal, saveFailed: _epcJob.saveFailed, saveError: _epcJob.saveError || null,
     diag: _epcJob.diag || null,
   }
 }
@@ -3130,7 +3143,7 @@ function _epcSnapshot() {
 // under Amazon's throttle (ViralVue runs ~one page / 3s; we go a touch faster
 // with backoff on any non-OK). Best-effort; never throws (updates job.error).
 async function loadEpcViaApi() {
-  const job = { id: 'epc_' + Date.now(), loaded: 0, total: null, done: false, error: null, canceled: false, startedAt: Date.now(), finishedAt: null, pages: 0, sample: null, addedTotal: 0 }
+  const job = { id: 'epc_' + Date.now(), loaded: 0, total: null, done: false, error: null, canceled: false, startedAt: Date.now(), finishedAt: null, pages: 0, sample: null, addedTotal: 0, savedTotal: 0, saveFailed: 0, saveError: null }
   _epcJob = job
   const keepAlive = startKeepAlive()
   let tabId = null
@@ -3139,7 +3152,16 @@ async function loadEpcViaApi() {
   const flush = async () => {
     if (!pending.length) return
     const batch = pending; pending = []
-    try { const r = await pushEpcToMvp(batch); if (r && r.ok && typeof r.added === 'number') job.addedTotal += r.added } catch (e) {}
+    let r = null
+    try { r = await pushEpcToMvp(batch) } catch (e) { r = { ok: false, error: (e && e.message) || 'exception' } }
+    if (r && r.ok) {
+      job.savedTotal += typeof r.saved === 'number' ? r.saved : batch.length
+      if (typeof r.added === 'number') job.addedTotal += r.added
+    } else {
+      // Kept, counted and shown: the page says how many did not save and why.
+      job.saveFailed += batch.length
+      job.saveError = String((r && r.error) || 'save failed').slice(0, 200)
+    }
   }
   try {
     const openedAt = Date.now()
@@ -3241,13 +3263,23 @@ async function loadEpcViaApi() {
     // returns rows. Same URL, same credentials, one changed filter. Ordered
     // accepted-first, with the unfiltered ask last, so a creator's library fills
     // with their live campaigns before it fills with everything Amazon knows.
-    if (!liveCaps.length && !job.error && !job.canceled) {
+    //
+    // The same ask is needed when the only feeds with rows are New
+    // Opportunities. A creator who has accepted almost everything still gets a
+    // few hundred new offers, so that feed is never empty for long, and while
+    // it had rows this step never ran: the load read the few hundred offers and
+    // never asked for the accepted campaigns that make up the library. That is
+    // what a load of 872 against a library of 119,532 was.
+    const ACCEPTED_LABEL = /OPTED_IN|ACCEPTED|ACTIVE|ENROLLED|JOINED/i
+    const offersOnly = liveCaps.length > 0 && !liveCaps.some((e) => ACCEPTED_LABEL.test(e.label) || e.label === 'no-status')
+    if ((!liveCaps.length || offersOnly) && !job.error && !job.canceled) {
       const STATUS_TRIES = [
         ['OPTED_IN'], ['ACCEPTED'], ['OFFER_ACCEPTED'], ['ACTIVE'], ['ENROLLED'],
         null, // no status filter at all: whatever the account has
       ]
+      let foundOther = false
       for (const c of caps) {
-        if (job.canceled || job.error || liveCaps.length) break
+        if (job.canceled || job.error || foundOther) break
 
         // ── CONTROL: is the statuses filter honoured AT ALL? ────────────────
         // Every status below is accepted the moment it returns rows, which
@@ -3270,6 +3302,9 @@ async function loadEpcViaApi() {
           await _sleep(250)
         }
         if (!statusFilterHonoured) job.diag.statusFilterIgnored = true
+        // Amazon ignoring the filter means the New Opportunities feed already
+        // was the whole feed, so a second copy would only read it twice.
+        if (!statusFilterHonoured && offersOnly) { job.diag.acceptedAsk = 'status-ignored'; foundOther = true; break }
 
         for (const st of STATUS_TRIES) {
           if (job.canceled || job.error) break
@@ -3279,7 +3314,12 @@ async function loadEpcViaApi() {
           const optedInCount = items.reduce((n, x) => n + (x && x.optedIn === true ? 1 : 0), 0)
           const stLabel = st ? st.join('+') : 'all'
           probe.push({ try: `cap:${c.label}→statuses:${stLabel}`, http: r ? r.status : 0, total: r ? r.total : null, items: items.length, optedIn: optedInCount })
-          if (r && (r.status === 401 || r.status === 403)) { job.error = 'unauthorized'; break }
+          if (r && (r.status === 401 || r.status === 403)) {
+            // With New Opportunities already loading, a refused extra ask must
+            // not stop the feed that works.
+            if (offersOnly) { job.diag.acceptedAsk = `refused:${r.status}`; foundOther = true; break }
+            job.error = 'unauthorized'; break
+          }
           if (items.length) {
             // Name it honestly. When the control proved the filter is ignored,
             // this feed is "whatever the account has", not the status we asked
@@ -3287,6 +3327,8 @@ async function loadEpcViaApi() {
             const honest = statusFilterHonoured ? `${c.label}→${stLabel}` : `${c.label}→unfiltered(status-ignored)`
             liveCaps.push({ cap: c, patch, label: honest })
             if (!job.sample) { try { job.sample = JSON.stringify(items[0]).slice(0, 1800) } catch (e) {} }
+            job.diag.acceptedAsk = `found:${stLabel}`
+            foundOther = true
             break
           }
           await _sleep(250)
@@ -3294,6 +3336,7 @@ async function loadEpcViaApi() {
       }
     }
 
+    if (offersOnly && !job.diag.acceptedAsk) job.diag.acceptedAsk = 'none-had-rows'
     job.diag.probe = probe
     if (!liveCaps.length) {
       // Still nothing, and now that means something specific: the queries were

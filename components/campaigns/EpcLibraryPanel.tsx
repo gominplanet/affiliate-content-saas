@@ -11,7 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Radar, Loader2, Search, ExternalLink, Star, Trash2, RefreshCw, Send, FileText, ArrowRight, Check, Image as ImageIcon, Link2 as LinkIcon, Copy, ChevronDown, ShoppingCart, Download } from 'lucide-react'
-import { scoutCreatorConnections, loadEpcViaApi, type ScoutError } from '@/lib/extension-frame'
+import { scoutCreatorConnections, loadEpcViaApi, type ScoutError, type EpcApiLoadProgress } from '@/lib/extension-frame'
+import { epcLoadingLabel, epcLoadToast, epcSaveCheck } from '@/lib/epc-load-words'
 import { tierAllowsSocial, tierAllowsCampaigns, type Tier } from '@/lib/tier'
 import QuickPostModal, { type QuickPostDeal } from '@/components/deal/QuickPostModal'
 
@@ -135,7 +136,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
   // ViralVue-style API load: paginate Amazon's own spcc list endpoint with a live
   // running count, instead of scraping the grid.
   const [apiLoading, setApiLoading] = useState(false)
-  const [apiCount, setApiCount] = useState<{ loaded: number; total: number | null } | null>(null)
+  const [apiCount, setApiCount] = useState<EpcApiLoadProgress | null>(null)
   const apiCancel = useRef(false)
   const [cleanupOpen, setCleanupOpen] = useState(false)
   const [cleanupData, setCleanupData] = useState<EpcCleanupPreview | null>(null)
@@ -267,12 +268,12 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
     if (apiLoading) return
     apiCancel.current = false
     setApiLoading(true)
-    setApiCount({ loaded: 0, total: null })
+    setApiCount({ loaded: 0, total: null, pages: 0, addedTotal: 0, savedTotal: null, saveFailed: 0, saveError: null })
     let lastRefresh = 0
     try {
       const res = await loadEpcViaApi(
         (p) => {
-          setApiCount({ loaded: p.loaded, total: p.total })
+          setApiCount(p)
           // Refresh the grid + total periodically so the user sees rows landing,
           // without hammering the list endpoint every poll.
           const now = Date.now()
@@ -290,7 +291,9 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
           if (Array.isArray(res.diag?.seenPosts)) parts.push(`seenPosts: ${res.diag.seenPosts.join(' | ') || '(none fired)'}`)
           if (Array.isArray(res.diag?.probe)) parts.push(`probe: ${res.diag.probe.map((p: { try: string; http: number; total: number | null; items: number; optedIn?: number; accepted?: boolean }) => `${p.try}=${p.total ?? '?'}/${p.items}i/${p.optedIn ?? 0}oi${p.accepted ? '✓' : ''}(${p.http})`).join(', ')}`)
           if (Array.isArray(res.diag?.parts)) parts.push(`parts: ${res.diag.parts.map((p: { q: string; added: number; stop: string }) => `${p.q}=${p.added}(${p.stop})`).join(', ')}`)
+          if (res.diag?.acceptedAsk) parts.push(`accepted ask: ${res.diag.acceptedAsk}`)
           if (res.diag?.stopLoaded != null) parts.push(`loaded: ${res.diag.stopLoaded}`)
+          parts.push(epcSaveCheck(res))
           if (res.error) parts.push(`error: ${res.error}`)
           if (res.diag?.firstStatus != null) parts.push(`status: ${res.diag.firstStatus}`)
           if (res.diag?.itemsKey) parts.push(`itemsKey: ${res.diag.itemsKey}`)
@@ -301,25 +304,10 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
           setDebug(parts.length ? `EPC API load: ${parts.join(' · ')}` : null)
         } catch { /* ignore */ }
       }
-      if (res.canceled) {
-        toast.info(`Stopped. Loaded ${res.loaded.toLocaleString()} so far: they're saved.`)
-      } else if (!res.ok) {
-        const why = res.error === 'not-installed' ? 'SCOUT isn’t installed.'
-          // Two different empties, and they need two different answers. Amazon
-          // answering with zero rows in every status is a real "you have no
-          // campaigns"; not being able to ask at all is a "open the tab once".
-          // One message covered both and sent creators to re-open a tab that
-          // was never the problem.
-          : res.error === 'no-rows-any-status' ? 'Amazon answered, and reported no Sponsored Products campaigns in any status: not new, not accepted, not active. If you know you have accepted campaigns, open your Sponsored Products tab on Amazon, check they are listed there, then try again.'
-          : (res.error === 'no-rows' || res.error === 'no-accepted-set') ? 'Couldn’t read any EPC rows (see the details line below). Open your Sponsored Products tab on Amazon once, then try again.'
-          : res.error === 'no-capture' ? 'Couldn’t read Amazon’s list request. Open your Sponsored Products tab on Amazon once, then try again.'
-          : res.error === 'unauthorized' ? 'Amazon rejected the request. Sign in to Creator Connections on Amazon, then retry.'
-          : res.error === 'throttled' ? `Amazon throttled the load at ${res.loaded.toLocaleString()}. What loaded is saved. Run it again to continue.`
-          : `Load stopped (${res.error || 'unknown'}). ${res.loaded ? `${res.loaded.toLocaleString()} saved.` : ''}`
-        toast.error(why)
-      } else {
-        toast.success(`Loaded ${res.loaded.toLocaleString()} opportunities from Amazon.${res.total ? ` Amazon reported ${res.total.toLocaleString()}.` : ''}`)
-      }
+      // Read, saved and new, kept apart: a load whose saves failed must not
+      // read like one that worked (lib/epc-load-words).
+      const said = epcLoadToast(res)
+      toast[said.tone](said.text, { duration: said.tone === 'success' ? 6000 : 14000 })
     } catch {
       toast.error('The Amazon load failed unexpectedly. Try again.')
     } finally {
@@ -450,7 +438,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
                   className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold text-white disabled:opacity-70" style={{ background: 'var(--accent)' }}>
                   {apiLoading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                   {apiLoading
-                    ? `Loading… ${(apiCount?.loaded ?? 0).toLocaleString()}${apiCount?.total ? ` / ${apiCount.total.toLocaleString()}` : ''}`
+                    ? epcLoadingLabel(apiCount)
                     : 'Load all from Amazon'}
                 </button>
                 {apiLoading && (

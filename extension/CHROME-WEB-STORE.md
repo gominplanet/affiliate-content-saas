@@ -23,7 +23,9 @@ and commit them. Then upload the store build:
    fields carry over. The extension **id does not change** on an update, so no
    env changes are needed. Chrome auto-updates store users once approved.
 
-Latest release: **1.71.0**: the chat read for Reconnect with brands sends each request as the Messages page itself does (the creator's store id, creator id and display name, all already known to SCOUT), so Amazon moves on to the next 100 chats, and a next page that brings nothing new is reported as that. No new permissions and no new host.
+Latest release: **1.72.0**: Load all from Amazon on the EPC library also asks for the creator's accepted Sponsored Products campaigns when the New Opportunities list has rows (before, it asked only when that list was empty, so a creator with a few new offers loaded only those), using the same list request with the status the Accepted view uses, read only, in their session, paced. SCOUT also reports how many rows MVP saved and any that did not save, apart from how many it read, and gives each save to MVP a time limit. No new permissions and no new host.
+
+Previous: **1.71.0**: the chat read for Reconnect with brands sends each request as the Messages page itself does (the creator's store id, creator id and display name, all already known to SCOUT), so Amazon moves on to the next 100 chats, and a next page that brings nothing new is reported as that. No new permissions and no new host.
 
 Previous: **1.70.0**: Reconnect with brands reads every chat in the creator's own Creator Connections Messages. The Messages page reads its chats 100 at a time with a next page token; SCOUT makes the same read only requests (chat/get, in their session, paced) until Amazon gives no next token, so MVP knows every brand the creator has talked with and can skip them. No new permissions and no new host.
 

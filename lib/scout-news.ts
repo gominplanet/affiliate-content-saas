@@ -55,6 +55,14 @@ export type ScoutRelease = { version: string; date: string; notes: ScoutNote[] }
  *  manual: at most 110 characters), plain words, no dashes. */
 export const SCOUT_RELEASES: ScoutRelease[] = [
   {
+    version: '1.72.0',
+    date: '2026-12-14',
+    notes: [
+      // Team only: Load all from Amazon is on the team's EPC library page.
+      { text: 'Load all from Amazon also reads your accepted EPC campaigns, and says how many saved.', href: '/epc-library', gate: 'team' },
+    ],
+  },
+  {
     version: '1.71.0',
     date: '2026-12-11',
     notes: [

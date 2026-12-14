@@ -701,13 +701,24 @@ export async function requestCcNewCampaigns(opts?: { maxPages?: number }): Promi
   return { ok: !!resp.ok, campaigns: Array.isArray(resp.campaigns) ? resp.campaigns : [], total: resp.total, hasMore: resp.hasMore, filterIgnored: !!resp.filterIgnored, error: resp.error, diag: resp.diag }
 }
 
-export interface EpcApiLoadProgress { loaded: number; total: number | null; pages: number; addedTotal: number }
+/** What MVP said it saved, apart from what SCOUT read from Amazon. `savedTotal`
+ *  is null when SCOUT is too old to report it, so "not known" never reads as 0. */
+export interface EpcSaveCounts { savedTotal: number | null; saveFailed: number; saveError: string | null }
+export interface EpcApiLoadProgress extends EpcSaveCounts { loaded: number; total: number | null; pages: number; addedTotal: number }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface EpcApiLoadResult { ok: boolean; loaded: number; total: number | null; addedTotal: number; error?: string; sample?: string | null; canceled?: boolean; diag?: any }
+export interface EpcApiLoadResult extends EpcSaveCounts { ok: boolean; loaded: number; total: number | null; addedTotal: number; error?: string; sample?: string | null; canceled?: boolean; diag?: any }
 
 // A running EPC API load, as reported by the background job.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-interface EpcJobSnapshot { ok?: boolean; running?: boolean; started?: boolean; already?: boolean; loaded?: number; total?: number | null; done?: boolean; error?: string | null; pages?: number; addedTotal?: number; sample?: string | null; diag?: any }
+interface EpcJobSnapshot { ok?: boolean; running?: boolean; started?: boolean; already?: boolean; loaded?: number; total?: number | null; done?: boolean; error?: string | null; pages?: number; addedTotal?: number; savedTotal?: number; saveFailed?: number; saveError?: string | null; sample?: string | null; diag?: any }
+
+/** The save counts of a SCOUT job snapshot. */
+export function epcSaveCounts(snap: { savedTotal?: unknown; saveFailed?: unknown; saveError?: unknown } | null | undefined): EpcSaveCounts {
+  const saved = snap && typeof snap.savedTotal === 'number' && Number.isFinite(snap.savedTotal) ? snap.savedTotal : null
+  const failed = snap && typeof snap.saveFailed === 'number' && Number.isFinite(snap.saveFailed) ? snap.saveFailed : 0
+  const err = snap && typeof snap.saveError === 'string' && snap.saveError.trim() ? snap.saveError.trim().slice(0, 200) : null
+  return { savedTotal: saved, saveFailed: failed, saveError: err }
+}
 
 /**
  * Load the creator's ENTIRE EPC / Sponsored-Products opportunity list straight
@@ -723,9 +734,10 @@ export async function loadEpcViaApi(
   onProgress?: (p: EpcApiLoadProgress) => void,
   shouldCancel?: () => boolean,
 ): Promise<EpcApiLoadResult> {
-  if (!(await isExtensionAvailable())) return { ok: false, loaded: 0, total: null, addedTotal: 0, error: 'not-installed' }
+  const none = { savedTotal: null, saveFailed: 0, saveError: null }
+  if (!(await isExtensionAvailable())) return { ok: false, loaded: 0, total: null, addedTotal: 0, ...none, error: 'not-installed' }
   const start = await sendToExtension<EpcJobSnapshot>({ type: 'MVP_EPC_LOAD_START' }, 20000)
-  if (!start || !start.ok) return { ok: false, loaded: 0, total: null, addedTotal: 0, error: (start && start.error) || 'start-failed' }
+  if (!start || !start.ok) return { ok: false, loaded: 0, total: null, addedTotal: 0, ...none, error: (start && start.error) || 'start-failed' }
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   let last: EpcJobSnapshot = start
@@ -734,18 +746,26 @@ export async function loadEpcViaApi(
   for (let i = 0; i < 3000; i++) {
     if (shouldCancel && shouldCancel()) {
       await sendToExtension<EpcJobSnapshot>({ type: 'MVP_EPC_LOAD_CANCEL' }, 8000)
-      return { ok: true, canceled: true, loaded: Number(last.loaded) || 0, total: last.total ?? null, addedTotal: Number(last.addedTotal) || 0, sample: last.sample ?? null }
+      // SCOUT saves what it already read before it stops, so wait (briefly)
+      // for it to finish: the counts then include that last save.
+      for (let w = 0; w < 8; w++) {
+        const after = await sendToExtension<EpcJobSnapshot>({ type: 'MVP_EPC_LOAD_POLL' }, 8000)
+        if (after) last = after
+        if (!after || after.done) break
+        await sleep(1500)
+      }
+      return { ok: true, canceled: true, loaded: Number(last.loaded) || 0, total: last.total ?? null, addedTotal: Number(last.addedTotal) || 0, ...epcSaveCounts(last), sample: last.sample ?? null }
     }
     await sleep(2500)
     const snap = await sendToExtension<EpcJobSnapshot>({ type: 'MVP_EPC_LOAD_POLL' }, 8000)
     if (!snap) continue // transient — keep polling
     last = snap
-    if (onProgress) onProgress({ loaded: Number(snap.loaded) || 0, total: snap.total ?? null, pages: Number(snap.pages) || 0, addedTotal: Number(snap.addedTotal) || 0 })
+    if (onProgress) onProgress({ loaded: Number(snap.loaded) || 0, total: snap.total ?? null, pages: Number(snap.pages) || 0, addedTotal: Number(snap.addedTotal) || 0, ...epcSaveCounts(snap) })
     if (snap.done) {
-      return { ok: !snap.error, loaded: Number(snap.loaded) || 0, total: snap.total ?? null, addedTotal: Number(snap.addedTotal) || 0, error: snap.error || undefined, sample: snap.sample ?? null, diag: snap.diag ?? null }
+      return { ok: !snap.error, loaded: Number(snap.loaded) || 0, total: snap.total ?? null, addedTotal: Number(snap.addedTotal) || 0, ...epcSaveCounts(snap), error: snap.error || undefined, sample: snap.sample ?? null, diag: snap.diag ?? null }
     }
   }
-  return { ok: false, loaded: Number(last.loaded) || 0, total: last.total ?? null, addedTotal: Number(last.addedTotal) || 0, error: 'poll-timeout', sample: last.sample ?? null, diag: last.diag ?? null }
+  return { ok: false, loaded: Number(last.loaded) || 0, total: last.total ?? null, addedTotal: Number(last.addedTotal) || 0, ...epcSaveCounts(last), error: 'poll-timeout', sample: last.sample ?? null, diag: last.diag ?? null }
 }
 
 export async function requestMessageBrand(detailsUrl: string, message: string): Promise<MessageBrandResult> {

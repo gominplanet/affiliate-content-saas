@@ -58,6 +58,20 @@ const cleanDate = (v: unknown): string | null => {
   return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10)
 }
 
+/** The ASINs of `asins` the member already has, looked up 200 at a time so no
+ *  read meets the 1,000 row cap and no query string grows too long. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function existingAsins(supabase: any, userId: string, asins: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  for (let i = 0; i < asins.length; i += 200) {
+    const part = asins.slice(i, i + 200)
+    const { data, error } = await supabase.from('epc_products').select('asin').eq('user_id', userId).in('asin', part)
+    if (error) throw new Error(error.message || 'lookup failed')
+    for (const e of (data ?? []) as { asin: string }[]) out.add((e.asin || '').toUpperCase())
+  }
+  return out
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createServerClient()
@@ -114,13 +128,12 @@ export async function POST(request: Request) {
     // How many of these are NEW to the library vs already saved. Each scan re-reads
     // the same top products, so almost all are usually dupes — reporting "saved N"
     // (all scanned) made the growing total look stuck. Compute the real new count
-    // against the user's existing ASINs (one bounded column read).
+    // against the user's existing ASINs. Only THIS batch's ASINs are looked up:
+    // a whole-library read stops at the server's 1,000 row cap, so a library of
+    // 100,000 counted nearly every row as new.
     let addedCount = rows.length
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: existingRows } = await (supabase as any)
-        .from('epc_products').select('asin').eq('user_id', user.id)
-      const existingSet = new Set(((existingRows ?? []) as { asin: string }[]).map((e) => (e.asin || '').toUpperCase()))
+      const existingSet = await existingAsins(supabase, user.id, rows.map((r) => r.asin))
       addedCount = rows.filter((r) => !existingSet.has(r.asin)).length
     } catch { /* fall back to rows.length */ }
 
