@@ -872,7 +872,8 @@ export async function POST(request: Request) {
     const ideaNow = 'idea' in body ? cleanIdea(body.idea) : ideaOf(row.info)
     const { idea: _was, ...rest } = (row.info || {}) as Record<string, unknown>
     const info = { ...rest, ...(ideaNow ? { idea: ideaNow } : {}) }
-    await db.from('review_edits').update({ status: 'queued', attempts: 0, note: ideaNow ? 'In line to be read and cut again with your idea' : 'In line to be read and cut again', info, updated_at: now }).eq('id', row.id)
+    const { error } = await db.from('review_edits').update({ status: 'queued', attempts: 0, note: ideaNow ? 'In line to be read and cut again with your idea' : 'In line to be read and cut again', info, updated_at: now }).eq('id', row.id)
+    if (error) return NextResponse.json({ error: `It was not put in line to be cut again: ${error.message}` }, { status: 500 })
     after(async () => { try { await moveQueue(db, { userId: g.userId, readBudget: 1 }) } catch { /* the cron picks it up */ } })
     return NextResponse.json({ ok: true })
   }
