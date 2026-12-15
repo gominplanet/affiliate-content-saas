@@ -778,6 +778,19 @@ export function emptyScanLine(name: string, r: BrandScanResult, readBefore = 0):
   return `${lead} Nothing was saved, so it can be scanned again.`
 }
 
+/** What the page says while no ad is tied to the member: whether nothing
+ *  was found because nothing could be read, or because nothing read was
+ *  theirs. A page of zeros looks the same either way (Seb, 2026-12-15: "this
+ *  doesn't work at all right?"). Pure. */
+export function nothingFoundLine(o: { watched: number; read: number; brandsRead: number; names: string[] }): string {
+  if (!o.watched) return 'No brand scanned yet. Press Scan my ads to read your brands’ ads in Meta’s Ad Library.'
+  if (!o.read) return `No ad found yet, because no scan has read any ads yet (${n(o.watched)} ${o.watched === 1 ? 'brand' : 'brands'} watched). Until one does, Ad Watch cannot say whether your videos run as ads.`
+  const lead = `None of the ${n(o.read)} ads read at ${n(o.brandsRead)} ${o.brandsRead === 1 ? 'brand' : 'brands'} is tied to you yet.`
+  return o.names.length
+    ? `${lead} An ad is tied to you when it says "${o.names[0]} with" the brand, or when its link carries one of your Trybe IDs.`
+    : `${lead} No Meta name is set in Settings, so only a Trybe ID in an ad’s link can tie it to you.`
+}
+
 /** Whether MVP's video IDs are the ones in the ads' links, in words. Null
  *  until an ad with the member's name has shown an ID. Pure. */
 export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: boolean } | null {

@@ -23,7 +23,7 @@ import JSZip from 'jszip'
 import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
   resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl,
-  slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, pageFromAds, pageFoundLine, pageIdOfHref, pageNameIsBrand, siteHost,
+  slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, pageFromAds, pageFoundLine, pageIdOfHref, pageNameIsBrand, siteHost,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
 import { buildXlsx, colName, sheetName } from '../lib/xlsx-lite'
@@ -399,6 +399,14 @@ async function main() {
   check('two brands in a row held back by Meta end the scan', /if \(heldInRow >= 2\) \{ say\(/.test(UI) && /emptyScanLine\(t\.name, res, readBefore\)/.test(UI))
   check('a Meta block stops the whole scan, and keeps what was read before it', /if \(!res\.cards\.length && blocked\) \{[^\n]*break \}/.test(UI) && /if \(blocked\) \{ say\(blockedLine, 'bad'\); break \}/.test(UI))
   check('whether the IDs read from TRYBE are right is said on the page', /idCheckLine\(v\.idCheck\)/.test(UI) && /a guess: TRYBE sent no Trybe link/.test(UI))
+  check('no ad tied to you says why: nothing read, or nothing read was yours, never just zeros',
+    /^No ad found yet, because no scan has read any ads yet \(50 brands watched\)\./.test(nothingFoundLine({ watched: 50, read: 0, brandsRead: 0, names: ['Gomin Planet'] }))
+    && nothingFoundLine({ watched: 50, read: 6994, brandsRead: 12, names: ['Gomin Planet'] }) === 'None of the 6,994 ads read at 12 brands is tied to you yet. An ad is tied to you when it says "Gomin Planet with" the brand, or when its link carries one of your Trybe IDs.'
+    && /No Meta name is set in Settings/.test(nothingFoundLine({ watched: 3, read: 10, brandsRead: 1, names: [] }))
+    && /^No brand scanned yet\./.test(nothingFoundLine({ watched: 0, read: 0, brandsRead: 0, names: [] }))
+    && /nothingFoundLine\(\{ watched: state\?\.brands\.length \?\? 0, read: readAll, brandsRead/.test(UI) && /label="Ads read"/.test(UI) && /label="Brands running your videos"/.test(UI))
+  check('the likeliest brands are read first: a known Meta page, then the most videos approved', /\.filter\(\(t\) => t\.due\)\.sort\(\(a, b\) => Number\(b\.pageIds\.length > 0\) - Number\(a\.pageIds\.length > 0\)\)/.test(UI)
+    && /sort\(\(a, b\) => \(b\.approved \?\? 0\) - \(a\.approved \?\? 0\)/.test(UI))
   check('the page never sends a message for the member', !/requestTrybeApi\('POST'/.test(UI) && !/MVP_MESSAGE_BRAND|requestMessageBrand/.test(UI))
   const O = read('components/labs/TrybeOutreach.tsx')
   const N = read('components/labs/TrybeNav.tsx')

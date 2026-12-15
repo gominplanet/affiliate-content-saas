@@ -18,7 +18,7 @@ import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settin
 import { toast } from 'sonner'
 import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/extension-frame'
 import { readBrandStats } from '@/lib/trybe-mybrands'
-import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -123,11 +123,15 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     say(ids.size
       ? `Read ${n(ids.size)} of your Trybe video IDs at ${n(brands.length)} brands (${how})${notRead ? `; ${n(notRead)} brands could not be read` : ''}.`
       : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so ads are found by your name, and their Trybe IDs teach MVP yours.`, ids.size && !guessed ? 'ok' : 'warn')
-    return brands.map((b) => ({ brandId: b.id, name: b.name }))
+    // The brands that approved the most of your videos first: the likeliest
+    // to run them, read before Meta tires of this browser.
+    return brands.slice().sort((a, b) => (b.approved ?? 0) - (a.approved ?? 0) || (b.submitted ?? 0) - (a.submitted ?? 0)).map((b) => ({ brandId: b.id, name: b.name }))
   }
 
   const scanTargets = async (targets: Target[]) => {
-    const due = targets.filter((t) => t.due)
+    // A brand whose Meta page is known goes first: read directly, it gives the
+    // surest answer before a stop for held back results.
+    const due = targets.filter((t) => t.due).sort((a, b) => Number(b.pageIds.length > 0) - Number(a.pageIds.length > 0))
     const later = targets.filter((t) => !t.due)
     if (later.length) say(`${n(later.length)} brands were read in the last day and are left until tomorrow${later.length <= 4 ? ` (${later.map((t) => t.name).join(', ')})` : ''}.`, 'info')
     if (!due.length) { say('No brand is due a scan right now.', 'info'); return }
@@ -207,6 +211,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
   }
 
   const v = state?.view
+  const readAll = (state?.brands ?? []).reduce((s, b) => s + (b.read || 0), 0)
+  const brandsRead = (state?.brands ?? []).filter((b) => (b.read || 0) > 0).length
   const shownAds = useMemo(() => (v?.ads || []).filter((a) => a.rule && !a.stoppedOn && (brandFilter === 'all' || a.brandKey === brandFilter)), [v, brandFilter])
   const groups = useMemo(() => {
     const m = new Map<string, ShownAd[]>()
@@ -248,11 +254,16 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         <div className="flex flex-wrap gap-2 mb-3 text-[12px]">
           <Stat label="Active ads running your videos" value={n(v.totals.active)} />
           <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
-          <Stat label="Brands" value={n(v.totals.brands)} />
+          <Stat label="Brands running your videos" value={n(v.totals.brands)} />
+          <Stat label="Ads read" value={`${n(readAll)} at ${n(brandsRead)} ${brandsRead === 1 ? 'brand' : 'brands'}`} tone={readAll ? undefined : AMBER} />
           <Stat label="From a brand's own page" value={n(v.totals.brandPage)} />
           <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds && (idCheckLine(v.idCheck)?.ok ?? v.idCheck.trybeHow !== 'id-start') ? undefined : AMBER} />
           <Stat label="Last scan" value={dateWords(state?.lastScannedAt ?? null)} />
         </div>
+      )}
+      {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
+      {v && !v.totals.active && !scanning && (
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
       )}
       {/* Whether the IDs read from TRYBE are the IDs in your links, said once an ad with your name shows one. */}
       {v && idCheckLine(v.idCheck) && (
