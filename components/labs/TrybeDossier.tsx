@@ -54,7 +54,12 @@ interface DossierRead {
   /** Its days in TRYBE's Top 100, from the days MVP saved (lib/trybe-topboard). Null when they could not be read. */
   onBoard?: { days: string[]; latest: string | null; notSaved: number; clipDays?: number; clipsSince?: string | null; brand: BoardBrand | null } | null
   similar?: Array<{ brand_id: string; name: string; website: string | null; pay: string | null; metaAds: number | null; rating: number | null; category: string | null }>
-  you: { status: string | null; sentAt: string | null; repliedAt: string | null; draftedAt: string | null; fit: number | null; fitReason: string | null; samples: Array<{ product: string; requestedAt: string | null; receivedAt: string | null; filmedAt: string | null; submittedAt: string | null }> }
+  you: { status: string | null; sentAt: string | null; repliedAt: string | null; draftedAt: string | null; fit: number | null; fitReason: string | null
+    /** The "not a fit" was judged against the niche saved now (absent before 2026-12-15). */
+    fitNow?: boolean
+    /** The niche the fit check was judged against, and whether one is saved now. */
+    fitFor?: { categories: string[]; keywords: string[] } | null; nicheSet?: boolean | null
+    samples: Array<{ product: string; requestedAt: string | null; receivedAt: string | null; filmedAt: string | null; submittedAt: string | null }> }
 }
 
 async function post(body: Record<string, unknown>) {
@@ -69,6 +74,16 @@ const siteName = (url: string) => { try { return new URL(/^https?:\/\//i.test(ur
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '')
 const daysSince = (iso: string | null | undefined) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000)) : null)
 
+/** A "not a fit" judged against a niche that is not the one saved now:
+ *  said as what it was, and that it no longer counts (Seb, 2026-12-15). */
+function oldFit(d: DossierRead['you']): string {
+  const f = d.fitFor
+  const niche = f ? [...f.categories, ...f.keywords.map((k) => `"${k}"`)] : []
+  const forWhat = niche.length ? ` for ${niche.slice(0, 4).join(', ')}${niche.length > 4 ? ` and ${niche.length - 4} more` : ''}` : ''
+  const now = d.nicheSet === false ? 'Your outreach setup has no niche now' : 'Your outreach setup has a different niche now'
+  return `An earlier fit check said it was not a fit${forWhat}. ${now}, so that check no longer counts here.`
+}
+
 /** Where the brand stands with you, in one line. */
 function standing(d: DossierRead['you'] | undefined, listing: Listing | null): string {
   const s = d?.status ?? listing?.status ?? null
@@ -80,7 +95,7 @@ function standing(d: DossierRead['you'] | undefined, listing: Listing | null): s
   if (s === 'failed') return 'Your message to it did not go. Open Ready to send to try again.'
   if (s === 'skipped') return 'You passed on it.'
   if (s === 'removed') return 'You removed it from your list.'
-  if (s === 'not_fit') return 'MVP judged it not a fit for your channel.'
+  if (s === 'not_fit') return !d ? 'Reading where it stands with you.' : d.fitNow ? 'MVP judged it not a fit for your channel.' : oldFit(d)
   return 'Not on your list yet.'
 }
 
@@ -214,7 +229,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   const mine = actions?.mineOf(brandId) ?? null
   const status = mine?.status ?? d?.you.status ?? listing?.status ?? null
   // Not a fit for this member's channel: never "Strong bet" under it.
-  const verdict = verdictOf(dims, { notFit: status === 'not_fit' })
+  const verdict = verdictOf(dims, { notFit: status === 'not_fit' && d?.you.fitNow === true })
   const move = d ? seriesMove(d.meta, 'ads') : null
   const onTrybe = daysSince(listing?.stats?.joinedAt ?? live?.read?.createdAt ?? null)
   // TRYBE'S OWN NUMBERS, AS TRYBE SHOWS THEM (Seb, 2026-11-20: "I see creator
@@ -271,8 +286,8 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               <p className="text-[12.5px] mt-1.5" style={ui.mid}>{standing(d?.you, listing)}</p>
               {/* WHY NOT A FIT (Seb, 2026-11-20: "I'd like to understand why MVP
                   judges this not to be a fit"): the reason the fit check gave. */}
-              {status === 'not_fit' && (
-                <p className="text-[12.5px] mt-1" style={ui.soft}>{d?.you.fitReason ? <>Why: {d.you.fitReason.replace(/\s+$/, '').replace(/([^.!?])$/, '$1.')} </> : 'The fit check gave no reason. '}It was checked against the niche and keywords in your outreach setup. Writing it a message puts it back on your list.</p>
+              {status === 'not_fit' && d && (
+                <p className="text-[12.5px] mt-1" style={ui.soft}>{d.you.fitReason ? <>{d.you.fitNow ? 'Why' : 'What it said then'}: {d.you.fitReason.replace(/\s+$/, '').replace(/([^.!?])$/, '$1.')} </> : 'The fit check gave no reason. '}{d.you.fitNow ? 'It was checked against the niche and keywords in your outreach setup. ' : ''}Writing it a message puts it back on your list.</p>
               )}
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 rounded-full p-2 hover:brightness-95" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}><X size={18} /></button>

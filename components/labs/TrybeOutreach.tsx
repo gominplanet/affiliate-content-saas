@@ -39,7 +39,7 @@ import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, 
 import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
-import { nextGapMs, prefsKey, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
+import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
@@ -1286,6 +1286,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const found = useMemo(() => brands.filter(b => b.status === 'new' && b.fit_prefs === savedKey).sort((a, b) => priority(b) - priority(a)), [brands, savedKey])
   const notFit = useMemo(() => brands.filter(b => b.status === 'not_fit' && b.fit_prefs === savedKey).sort((a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0)), [brands, savedKey])
   const unjudged = useMemo(() => brands.filter(b => (b.status === 'new' || b.status === 'not_fit') && b.fit_prefs !== savedKey), [brands, savedKey])
+  // Judged not a fit for the niche saved now: the only "not a fit" a chip or a brand's page says (lib/trybe-outreach notFitNow).
+  const notFitIds = useMemo(() => new Set(brands.filter(b => notFitNow(b.status, b.fit_prefs, savedKey)).map(b => b.brand_id)), [brands, savedKey])
   const history = useMemo(() => brands.filter(b => ['sent', 'sending', 'failed', 'already'].includes(b.status))
     .sort((a, b) => Date.parse(b.send_started_at || b.sent_at || '0') - Date.parse(a.send_started_at || a.sent_at || '0')), [brands])
   // THE AMAZON MATCH on Ready to send, Sent and the found list (Seb,
@@ -2721,7 +2723,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // steps as Find brands and Ready to send, handed to the brand details there.
   // Not on the Amazon plan's preview, which only shows the details.
   const peekActions: PeekActions | undefined = preview ? undefined : {
-    mineOf: (id) => { const b = brands.find(x => x.brand_id === id); return b ? { status: b.status, draft: b.draft } : null },
+    mineOf: (id) => { const b = brands.find(x => x.brand_id === id); return b ? { status: b.status, draft: b.draft, notFit: notFitIds.has(id) } : null },
     message: async (id) => { await draftPicked([id]) },
     messageMany: async (ids) => { await draftPicked(ids) },
     send: async (id) => {
@@ -3820,7 +3822,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       )}
                       <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         <NewChip on={b.is_new} />
-                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={b.status === 'not_fit'} />}
+                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} />}
                         <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} windowDays={live?.crowdDays} />
                         <PayChip est={b.pay_est} payText={b.pay_text} />
                         <SpendChip spend={b.spend} />
@@ -3845,7 +3847,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       <BrandProof evidence={b.evidence} retainer={b.retainer} />
                       {sortBy === 'picks' && (
                         <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={b.status === 'not_fit'} />
+                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} />
                           {(b.pick_reasons || []).slice(0, 6).map(r => (
                             <span key={r.text} className="text-[11px] rounded-md px-2 py-0.5" style={r.tone === 'good' ? { background: 'rgba(22,163,74,0.10)', color: GREEN } : r.tone === 'bad' ? { background: 'rgba(220,38,38,0.08)', color: RED } : { background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-soft)' }}>{r.text}</span>
                           ))}

@@ -89,7 +89,7 @@ import { filmedLine, withFilmedLine } from '@/lib/tiktok-match-words'
 import {
   countsTowardCap, sanitizeScanned, sendUrl, tidyDraft,
   DRAFT_SYSTEM, draftUserPrompt, type ScannedBrand,
-  cleanTerms, prefsKey, FIT_SYSTEM, fitUserPrompt, parseFit,
+  cleanTerms, prefsKey, nicheOfKey, notFitNow, FIT_SYSTEM, fitUserPrompt, parseFit,
   readPay, payPasses, payRank, BROWSE_SORTS, PAY_TYPES, type BrowseSort, type PayType,
   REPLY_SYSTEM, replyUserPrompt, replyBlanks, talksTerms, termsHit, termsHits, quoteHits, MIN_SEND_GAP_MS,
   nextFreeAt, MAX_DAILY_CAP, readReplySteps, claimsUnticked, REPLY_STEPS, parsePayTypes, payPassesAny } from '@/lib/trybe-outreach'
@@ -3562,7 +3562,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // stands with this creator. Each part that could not be read says so.
     if (!/^[A-Za-z0-9-]{6,80}$/.test(brandId)) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
     const fail = (e: { message?: string } | null | undefined) => (e ? String(e.message || 'could not be read').slice(0, 160) : null)
-    const [dirQ, chQ, memQ, samQ, outQ, topQ, mineQ, mySamQ] = await Promise.all([
+    const [dirQ, chQ, memQ, samQ, outQ, topQ, mineQ, nicheNow, mySamQ] = await Promise.all([
       admin.from('trybe_directory').select('brand_id, name, website, categories, about, first_seen_at, last_seen_at, left_at, meta_ads, meta_ads_checked_at').eq('brand_id', brandId).maybeSingle(),
       admin.from('trybe_directory_changes').select('kind, before, after, at').eq('brand_id', brandId).order('at', { ascending: false }).limit(200),
       memberRows(admin, [brandId]),
@@ -3570,7 +3570,9 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       admin.from('trybe_samples').select('user_id, requested_at, received_at').eq('brand_id', brandId).neq('user_id', ownerId).limit(1000),
       admin.from('trybe_brands').select('user_id, status, sent_at, replied_at').eq('brand_id', brandId).neq('user_id', ownerId).in('status', ['sent', 'already']).not('sent_at', 'is', null).limit(1000),
       admin.from('trybe_top_scripts').select('submission_id, creator, best_rank, seconds, hook, thumbnail, video_url, category').eq('brand_id', brandId).order('best_rank', { ascending: true, nullsFirst: false }).limit(12),
-      admin.from('trybe_brands').select('status, sent_at, replied_at, drafted_at, fit_score, fit_reason').eq('user_id', ownerId).eq('brand_id', brandId).maybeSingle(),
+      admin.from('trybe_brands').select('status, sent_at, replied_at, drafted_at, fit_score, fit_reason, fit_prefs').eq('user_id', ownerId).eq('brand_id', brandId).maybeSingle(),
+      // The niche saved now: a "not a fit" judged against another one is not counted.
+      readSettings(admin, ownerId).catch(() => null),
       admin.from('trybe_samples').select('product, requested_at, received_at, filmed_at, submitted_at').eq('user_id', ownerId).eq('brand_id', brandId).order('requested_at', { ascending: false }).limit(20),
     ])
     const dir = dirQ.data as Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -3626,6 +3628,9 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       similar,
       top: topQ.error ? [] : ((topQ.data || []) as Array<Record<string, any>>).map(t => ({ id: String(t.submission_id), creator: t.creator ?? null, rank: t.best_rank ?? null, seconds: t.seconds ?? null, hook: t.hook ?? null, thumbnail: typeof t.thumbnail === 'string' && /^https:\/\//.test(t.thumbnail) ? t.thumbnail : null, video: typeof t.video_url === 'string' && /^https:\/\//.test(t.video_url) ? t.video_url : null })), // eslint-disable-line @typescript-eslint/no-explicit-any
       you: { status: mine?.status ?? null, sentAt: mine?.sent_at ?? null, repliedAt: mine?.replied_at ?? null, draftedAt: mine?.drafted_at ?? null, fit: typeof mine?.fit_score === 'number' ? mine.fit_score : null, fitReason: mine?.fit_reason ?? null,
+        // Judged against the niche saved now (lib/trybe-outreach notFitNow), and the one it was judged against.
+        fitNow: !!nicheNow && notFitNow(mine?.status, mine?.fit_prefs, prefsKey(nicheNow.categories, nicheNow.keywords)),
+        fitFor: nicheOfKey(mine?.fit_prefs), nicheSet: nicheNow ? nicheNow.categories.length + nicheNow.keywords.length > 0 : null,
         samples: ((mySamQ.data || []) as Array<Record<string, any>>).map(x => ({ product: String(x.product || ''), requestedAt: x.requested_at ?? null, receivedAt: x.received_at ?? null, filmedAt: x.filmed_at ?? null, submittedAt: x.submitted_at ?? null })) }, // eslint-disable-line @typescript-eslint/no-explicit-any
     })
   }

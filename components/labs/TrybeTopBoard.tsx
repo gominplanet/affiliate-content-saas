@@ -97,8 +97,10 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   const statusOf = useCallback((id: string) => board?.status[id] ?? (blockedOf(id) ? 'already' : null), [board, blockedOf])
   // Where it stands now: a message written from a row shows at once, before the board is read again.
   const liveStatusOf = (id: string) => actions?.mineOf(id)?.status ?? board?.status[id] ?? null
+  // Judged not a fit for the niche saved now (lib/trybe-outreach notFitNow); one from an earlier niche is not counted.
+  const notFitOf = (id: string) => !!actions?.mineOf(id)?.notFit
   // A brand MVP judged not a fit for your channel is never "Strong pick" here (Seb, 2026-12-15).
-  const fitOf = useCallback((id: string): FitWord | null => (liveStatusOf(id) === 'not_fit' ? 'skip' : fits[id]?.word ?? null), [fits, liveStatusOf])
+  const fitOf = useCallback((id: string): FitWord | null => (notFitOf(id) ? 'skip' : fits[id]?.word ?? null), [fits, notFitOf])
   const movers = useMemo(() => (board ? moversOf(board) : null), [board])
   const rows = useMemo(() => (board ? board.brands.filter((b) => b.daysIn > 0)
     .filter((b) => pay === 'any' || payPasses(readPay(board.info[b.id]?.pay_text), pay))
@@ -165,10 +167,10 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   const idx = day ?? saved - 1
   const race = raceOn(board, idx, 10)
   const raceMax = Math.max(1, ...race.map((r) => r.points))
-  const fitLabel = (id: string) => { if (liveStatusOf(id) === 'not_fit') return NOT_FIT_WORDS; const f = fits[id]; return f ? VERDICT_WORDS[f.word] : reading && asked.current.has(id) ? 'Reading...' : 'Not read yet' }
+  const fitLabel = (id: string) => { if (notFitOf(id)) return NOT_FIT_WORDS; const f = fits[id]; return f ? VERDICT_WORDS[f.word] : reading && asked.current.has(id) ? 'Reading...' : 'Not read yet' }
   const fitPill = (id: string) => {
     const f = fits[id]
-    const look = FIT_LOOK[liveStatusOf(id) === 'not_fit' ? 'skip' : f?.word ?? 'unknown']
+    const look = FIT_LOOK[notFitOf(id) ? 'skip' : f?.word ?? 'unknown']
     return (
       <span className="inline-flex items-center gap-1 text-[11.5px] font-bold rounded-full px-2 py-0.5 whitespace-nowrap" style={{ background: look.bg, color: look.fg }}>
         {fitLabel(id)}
@@ -177,7 +179,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   }
   // What it says is where the brand stands on TRYBE too: Already requested, Invited you, Already working with.
   const standingWord = (id: string) => { if (!standing) return null; const st = standingOf({ brand_id: id, name: name(id) }, standing); const lead = st.find((x) => x !== 'messaged'); return lead ? STANDING_WORDS[lead] : null }
-  const youWords = (id: string) => { const s = liveStatusOf(id); return s && STATUS_WORDS[s] ? STATUS_WORDS[s] : standingWord(id)?.label ?? 'Not asked yet' }
+  const youWords = (id: string) => { const s = liveStatusOf(id); if (s === 'not_fit' && !notFitOf(id)) return 'Not a fit for an earlier niche'; return s && STATUS_WORDS[s] ? STATUS_WORDS[s] : standingWord(id)?.label ?? 'Not asked yet' }
   const youColor = (id: string) => { const s = liveStatusOf(id); const w = !s ? standingWord(id) : null; return w ? w.color : askedOf(s) ? ACCENT : s === 'failed' ? RED : 'var(--text-2)' }
 
   // A's tiles.

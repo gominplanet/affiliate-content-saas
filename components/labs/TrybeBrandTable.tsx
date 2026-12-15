@@ -257,8 +257,8 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                         {typeof b.pick === 'number' ? (() => {
                           // THE VERDICT IN WORDS (Huntr's five), coloured by it.
                           const v = verdictOf(b.pick, b.pick_read ?? 0)
-                          // Not a fit for your channel: said, never "Strong pick" beside it.
-                          const notFit = b.status === 'not_fit'
+                          // Not a fit for the niche saved now: said, never "Strong pick" beside it.
+                          const notFit = !!actions?.mineOf(String(b.brand_id))?.notFit
                           const color = notFit ? 'var(--text-3)' : v === 'strong' || v === 'good' ? GRADE.strong.color : v === 'look' ? GRADE.fair.color : GRADE.weak.color
                           return (
                             <>

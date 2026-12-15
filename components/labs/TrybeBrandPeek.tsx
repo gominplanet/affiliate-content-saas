@@ -34,7 +34,7 @@ export type PeekStatus = 'new' | 'not_fit' | 'drafted' | 'sending' | 'sent' | 'f
 /** What the page around it lets you do. Absent: details only (the Amazon plan's preview). */
 export interface PeekActions {
   /** Your list as the page holds it now: status and the written message. */
-  mineOf: (brandId: string) => { status: PeekStatus; draft: string | null } | null
+  mineOf: (brandId: string) => { status: PeekStatus; draft: string | null; notFit?: boolean } | null
   /** Write this brand a message into Ready to send. */
   message: (brandId: string) => Promise<void>
   /** Write several brands their messages into Ready to send, in one go. */
@@ -134,7 +134,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
     <div className={box} style={{ ...boxStyle, ...payBasisCard(payBasisOf(brand.pay_basis)) }} title={payBasisTitle(payBasisOf(brand.pay_basis))}>
       <div className="flex flex-wrap items-center gap-1.5">
         <NewChip on={brand.is_new} />
-        <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} notFit={(actions?.mineOf(brand.brand_id)?.status ?? brand.status) === 'not_fit'} />
+        <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} notFit={!!actions?.mineOf(brand.brand_id)?.notFit} />
         <RoomPayChip roomPay={brand.room_pay} crowd={brand.crowd} />
         <PayChip est={brand.pay_est} payText={brand.pay_text} />
         <ReviewChip review={brand.review} />

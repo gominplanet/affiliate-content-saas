@@ -77,6 +77,25 @@ export function prefsKey(categories: string[], keywords: string[]): string {
   return `${k(categories)}#${k(keywords)}`
 }
 
+/** The niche a fit check was judged against, read back from its key
+ *  (lowercase, as prefsKey keeps it). Null when there is no key. */
+export function nicheOfKey(key: string | null | undefined): { categories: string[]; keywords: string[] } | null {
+  if (!key) return null
+  const i = key.indexOf('#')
+  if (i < 0) return null
+  const split = (s: string) => s.split('|').map(x => x.trim()).filter(Boolean)
+  return { categories: split(key.slice(0, i)), keywords: split(key.slice(i + 1)) }
+}
+
+/** THE SIX DECIDE, UNLESS YOUR NICHE SAYS NO NOW (Seb, 2026-12-15, Olphoria:
+ *  "not a fit" shown with no niche saved at all). A "not a fit" counts only
+ *  when it was judged against the niche saved in the outreach setup now. One
+ *  judged against a niche set before, or with no niche saved now, is not
+ *  counted: the brand's own six decide. */
+export function notFitNow(status: string | null | undefined, fitPrefs: string | null | undefined, savedKey: string): boolean {
+  return status === 'not_fit' && !!fitPrefs && fitPrefs === savedKey && savedKey !== prefsKey([], [])
+}
+
 export interface FitInput {
   id: string
   name: string
