@@ -10,7 +10,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { NO_TOTALS, rowShape, readAdVideos, readVideoNumbers, type AdVideo } from '../lib/trybe-ads'
-import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, nothingParts, TRYBE_PAY_RULE, CHECK_CLICKS, PAY_WINDOW_DAYS, type OwnNumbers } from '../lib/paid-link'
+import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, nothingParts, TRYBE_PAY_RULE, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, CHECK_CLICKS, PAY_WINDOW_DAYS, type OwnNumbers } from '../lib/paid-link'
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -143,7 +143,9 @@ function main() {
   const P = read('components/labs/TrybePaidLink.tsx')
   check('Ad Watch has the tab, and scans just one brand from it', /\['paid', 'Paid link check'\]/.test(W) && /<TrybePaidLink metaOf=\{metaOf\} onScan=\{\(b\) => void scan\(b\)\} scanning=\{scanning\} \/>/.test(W) && /const scan = async \(only\?: \{ brandId: string \| null; name: string \}\)/.test(W))
   check('Ad Watch says what an ad without your ID costs', /Sales from \{[^}]+\} pay you nothing, even when Meta counts them\./.test(W) && /so sales from \$\{[^}]+\} pay you nothing\./.test(read('lib/ad-watch.ts')))
-  check('the note is read only, copied, and sent by you: MVP never sends it', /<textarea readOnly value=\{note\}/.test(P) && /MVP never sends it/.test(P) && !/fetch\(/.test(P))
+  check('the note is read only, copied, and sent by you: MVP never does', /<textarea readOnly value=\{note\}/.test(P) && /You send it; MVP never does\./.test(P) && !/fetch\(/.test(P))
+  // WHERE TO SEND IT (Seb's screenshot of TRYBE's Settings, Contact support).
+  check('beside the note: a link that names TRYBE Settings, and the steps to Contact support', TRYBE_SUPPORT_URL === 'https://jointrybe.com/creator/settings' && /href=\{TRYBE_SUPPORT_URL\} target="_blank" rel="noopener noreferrer"/.test(P) && /Open TRYBE Settings to contact support<\/a>/.test(P) && /\{TRYBE_SUPPORT_STEPS\}/.test(P) && /^On TRYBE, open Settings, then Contact support under Account\. Paste the note in Message and press Send message\.$/.test(TRYBE_SUPPORT_STEPS) && !DASH.test(TRYBE_SUPPORT_STEPS))
   check('the earnings list and the hook list both: the videos that earned nothing are reached', /readHookVideos\('30d', fresh\)/.test(P) && /readHookVideos\('7d', fresh\)/.test(P) && /complete: r\.limit != null && rows < r\.limit/.test(read('components/labs/useTrybeAds.ts')))
   check('what one video entry carries: field names one level down, never a value', rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' }, ads: [{ adId: 9 }] }] }) === 'earnings, submission{id, title}, ads[adId]' && !/Secret|31\.5|abc/.test(rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' } }] }) || '') && rowShape({ data: [] }) === null)
   check('no clicks from TRYBE: said, with the field names it sent, and no green all clear', /No link clicks came from TRYBE, so no brand could be checked by its clicks\./.test(P) && /What TRYBE sends for each video \(field names only\): \{base\.shape\}/.test(P) && /\{!noClicks && toCheck\.length === 0 && !reading && \(/.test(P) && /TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay\./.test(P) && /shape: v\.ok \? rowShape\(v\.json\) : null/.test(read('components/labs/useTrybeAds.ts')))

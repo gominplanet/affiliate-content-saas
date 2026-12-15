@@ -13,11 +13,11 @@
 // for you to send. A read that failed is said, never shown as zeros.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, AlertTriangle, Check, Copy, Radar, Info } from 'lucide-react'
+import { Loader2, AlertTriangle, Check, Copy, Radar, Info, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { readAds, readHookVideos, readVideoOwn } from './useTrybeAds'
 import type { AdVideo } from '@/lib/trybe-ads'
-import { paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
+import { paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -162,7 +162,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   const anyCtr = !!check?.videos.some((v) => v.ctr != null)
   const anyOrders = !!check?.videos.some((v) => v.orders != null)
   const copy = async () => {
-    try { await navigator.clipboard.writeText(note); toast.success('Copied. Send it to TRYBE support yourself.') } catch { toast.error('Could not copy: select the text and copy it.') }
+    try { await navigator.clipboard.writeText(note); toast.success('Copied. On TRYBE, open Settings, then Contact support, and paste it in Message.') } catch { toast.error('Could not copy: select the text and copy it.') }
   }
 
   const brandCard = (b: PaidBrand, flagged: boolean) => {
@@ -269,9 +269,13 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
           {note && (
             <div className="rounded-lg border p-2.5 mb-3" style={{ borderColor: 'var(--border-2)' }}>
               <p className="font-semibold mb-1">The note TRYBE support asked for</p>
-              <p className="mb-1.5" style={soft}>TRYBE wrote that it checks a brand&rsquo;s ad tracking when you send the brand name and approximate dates. The dates are the days whose clicks have had their whole 7 days ({settledWindow(new Date())}). Send it yourself, the way you reach TRYBE support; MVP never sends it.</p>
+              <p className="mb-1.5" style={soft}>TRYBE wrote that it checks a brand&rsquo;s ad tracking when you send the brand name and approximate dates. The dates are the days whose clicks have had their whole 7 days ({settledWindow(new Date())}). You send it; MVP never does.</p>
               <textarea readOnly value={note} rows={Math.min(14, note.split('\n').length + 1)} className="w-full rounded-lg border p-2 text-[12.5px] font-mono" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)', color: 'var(--text)' }} aria-label="Note to TRYBE support" />
-              <button onClick={() => void copy()} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5 mt-1.5" style={{ background: PURPLE }}><Copy size={13} /> Copy the note</button>
+              <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                <button onClick={() => void copy()} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={13} /> Copy the note</button>
+                <a href={TRYBE_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: PURPLE }}><ExternalLink size={13} /> Open TRYBE Settings to contact support</a>
+              </div>
+              <p className="mt-1.5" style={soft}>{TRYBE_SUPPORT_STEPS}</p>
             </div>
           )}
 

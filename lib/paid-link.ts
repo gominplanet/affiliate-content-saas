@@ -36,6 +36,13 @@ export const CHECK_CLICKS = 100
 export const TRYBE_PAY_RULE = 'TRYBE pays on an order when someone clicks your Trybe link and completes the order within 7 days. Meta counts more than that: people who saw the ad without clicking, or bought on another device. Those sales do not pay you, even when the brand sees them in its Meta numbers.'
 export const TRYBE_PAY_RULE_FROM = 'From TRYBE support.'
 
+/** WHERE THE NOTE GOES (Seb, 2026-12-15, a screenshot of TRYBE's Settings:
+ *  "add this next to the note so users know where to contact trybe
+ *  support"). TRYBE's Contact support form is under Settings; the page has
+ *  no address of its own, so the steps are said beside the link. */
+export const TRYBE_SUPPORT_URL = 'https://jointrybe.com/creator/settings'
+export const TRYBE_SUPPORT_STEPS = 'On TRYBE, open Settings, then Contact support under Account. Paste the note in Message and press Send message.'
+
 export type PaidState = 'untracked' | 'check' | 'clicked' | 'few' | 'zero' | 'idle' | 'ordered' | 'waiting' | 'no-clicks' | 'earning' | 'unknown'
 
 /** One video's own page on TRYBE (lib/trybe-ads readVideoNumbers), as the
