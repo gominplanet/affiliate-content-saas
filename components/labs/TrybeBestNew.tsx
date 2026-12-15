@@ -121,7 +121,7 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
               <li key={b.brand_id} className={`py-2 flex flex-wrap items-center gap-x-2 gap-y-1${onOpen ? ' cursor-pointer transition-colors hover:bg-[rgb(var(--brand-rgb)/0.05)]' : ''}`} title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: 'var(--border)', ...(payBasisOf(b.pay_basis) ? { ...payBasisCard(payBasisOf(b.pay_basis)), borderRadius: 10, paddingLeft: 8, paddingRight: 8 } : {}) }} onClick={onOpen?.(b.brand_id, b.name)}>
                 <span className="text-[12px] font-bold tabular-nums w-4" style={soft}>{i + 1}</span>
                 <BrandName id={b.brand_id} name={b.name} className="text-[13.5px] font-semibold" />
-                <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} />
+                <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={actions?.mineOf(b.brand_id)?.status === 'not_fit'} />
                 <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} />
                 <PayChip est={b.pay_est} payText={b.pay_text} />
                 <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />

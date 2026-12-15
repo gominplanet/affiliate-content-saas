@@ -559,7 +559,11 @@ export function verdictOf(score: number, read: number): Verdict {
 }
 
 /** The verdict as the creator reads it: a strong pick they have not
- *  requested or joined yet says to apply now. Pure. */
-export function verdictLine(v: Verdict, untouched: boolean): string {
+ *  requested or joined yet says to apply now. A brand MVP judged not a fit
+ *  for their channel says that, never "Strong pick" beside "not a fit"
+ *  (Seb, 2026-12-15). Pure. */
+export const NOT_FIT_WORDS = 'Not a fit for you'
+export function verdictLine(v: Verdict, untouched: boolean, notFit = false): string {
+  if (notFit) return NOT_FIT_WORDS
   return v === 'strong' && untouched ? 'Strong pick, apply now' : VERDICT_WORDS[v]
 }

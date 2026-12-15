@@ -174,7 +174,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
             <StandingBadges st={cardSt} onInvites={onInvites} />
-            <VerdictChip score={card.pick} read={card.pick_read} untouched={card.standing === 'untouched'} />
+            <VerdictChip score={card.pick} read={card.pick_read} untouched={card.standing === 'untouched'} notFit={card.status === 'not_fit'} />
             <PayChip est={card.pay_est} payText={card.pay_text} />
             <RoomPayChip roomPay={card.room_pay} crowd={card.crowd} />
             <MomentumChip m={card.momentum} />

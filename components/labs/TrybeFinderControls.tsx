@@ -800,9 +800,17 @@ const VERDICT_STYLE = {
 /** A PLAIN VERDICT ON EVERY BRAND (Huntr's five): Strong pick (apply now,
  *  when you have not asked it yet), Good fit, Worth a look, Skip it, or
  *  Limited data so far: the Best bet score in words. */
-export function VerdictChip({ score, read, untouched = false }: { score: number | undefined; read: number | undefined; untouched?: boolean }) {
+export function VerdictChip({ score, read, untouched = false, notFit = false }: { score: number | undefined; read: number | undefined; untouched?: boolean; /** MVP judged it not a fit for your channel: said instead of a pick. */ notFit?: boolean }) {
   if (score == null) return null
   const v = verdictOf(score, read ?? 0)
+  if (notFit) {
+    return (
+      <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE.skip}
+        title={`MVP judged it not a fit for your channel. Its Best bet score is ${score}, which rates the brand for any creator; writing it a message puts it back on your list.`}>
+        {verdictLine(v, untouched, true)}
+      </span>
+    )
+  }
   return (
     <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE[v]}
       title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `Best bet ${score}, weighed by Your priorities and your niches. ${VERDICT_FROM.strong} and up is a strong pick, ${VERDICT_FROM.good} a good fit, ${VERDICT_FROM.look} worth a look, under ${VERDICT_FROM.look} a skip.`}>

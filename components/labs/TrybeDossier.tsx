@@ -211,9 +211,10 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
     crowd: listing?.crowd ? { level: listing.crowd.level ?? null, why: listing.crowd.why ?? null } : null,
     replies: d?.replies ?? null,
   })
-  const verdict = verdictOf(dims)
   const mine = actions?.mineOf(brandId) ?? null
   const status = mine?.status ?? d?.you.status ?? listing?.status ?? null
+  // Not a fit for this member's channel: never "Strong bet" under it.
+  const verdict = verdictOf(dims, { notFit: status === 'not_fit' })
   const move = d ? seriesMove(d.meta, 'ads') : null
   const onTrybe = daysSince(listing?.stats?.joinedAt ?? live?.read?.createdAt ?? null)
   // TRYBE'S OWN NUMBERS, AS TRYBE SHOWS THEM (Seb, 2026-11-20: "I see creator
@@ -355,7 +356,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
           {/* ── VERDICT ──────────────────────────────────────────────────── */}
           {(listing || d) && (
             <div className="rounded-[20px] p-5 sm:p-6 flex flex-col sm:flex-row gap-5 sm:items-center" style={ui.card}>
-              <ScoreRing score={verdict.score} label="of 100" />
+              <ScoreRing score={verdict.score} label="of 100" muted={!!verdict.notFit} />
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>MVP&rsquo;s read</p>
                 <p className="text-[26px] font-bold leading-tight" style={{ ...ui.num, ...ui.text }}>{verdict.word}</p>

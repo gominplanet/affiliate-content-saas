@@ -257,12 +257,14 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                         {typeof b.pick === 'number' ? (() => {
                           // THE VERDICT IN WORDS (Huntr's five), coloured by it.
                           const v = verdictOf(b.pick, b.pick_read ?? 0)
-                          const color = v === 'strong' || v === 'good' ? GRADE.strong.color : v === 'look' ? GRADE.fair.color : GRADE.weak.color
+                          // Not a fit for your channel: said, never "Strong pick" beside it.
+                          const notFit = b.status === 'not_fit'
+                          const color = notFit ? 'var(--text-3)' : v === 'strong' || v === 'good' ? GRADE.strong.color : v === 'look' ? GRADE.fair.color : GRADE.weak.color
                           return (
                             <>
                               <span className="w-10 h-1.5 rounded-full overflow-hidden inline-block" style={{ background: 'var(--surface-2)' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(6, Math.min(100, b.pick))}%`, background: color }} /></span>
                               <span className="text-[11.5px] font-bold" style={{ color: 'var(--text)', ...hl('pick') }}>{Math.round(b.pick)}</span>
-                              <span className="text-[10.5px] font-semibold" style={{ color: v === 'unknown' ? 'var(--text-3)' : color }} title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `${VERDICT_FROM.strong}+ strong pick, ${VERDICT_FROM.good}+ good fit, ${VERDICT_FROM.look}+ worth a look, under ${VERDICT_FROM.look} skip it.`}>{verdictLine(v, b.standing === 'untouched')}</span>
+                              <span className="text-[10.5px] font-semibold" style={{ color: v === 'unknown' ? 'var(--text-3)' : color }} title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `${VERDICT_FROM.strong}+ strong pick, ${VERDICT_FROM.good}+ good fit, ${VERDICT_FROM.look}+ worth a look, under ${VERDICT_FROM.look} skip it.`}>{verdictLine(v, b.standing === 'untouched', notFit)}</span>
                             </>
                           )
                         })() : <Unknown>MVP pick not read</Unknown>}

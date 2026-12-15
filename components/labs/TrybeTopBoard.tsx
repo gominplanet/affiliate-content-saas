@@ -24,7 +24,7 @@ import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { RowAction } from '@/components/labs/TrybeRowAction'
 import { standingOf, noNewRequest, STANDING_WORDS, type StandingSources } from '@/lib/trybe-standing'
 import { moversOf, raceOn, placesWords, moveWords, whyLine, worthContacting, risingOf, sparkOf, inTop, askedOf, type BoardBrand, type Board, type FitWord } from '@/lib/trybe-topboard'
-import { verdictOf, VERDICT_WORDS, type PickReason } from '@/lib/trybe-pick'
+import { verdictOf, VERDICT_WORDS, NOT_FIT_WORDS, type PickReason } from '@/lib/trybe-pick'
 import { readPay, payPasses } from '@/lib/trybe-outreach'
 
 const ACCENT = 'var(--accent)'
@@ -97,7 +97,8 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   const statusOf = useCallback((id: string) => board?.status[id] ?? (blockedOf(id) ? 'already' : null), [board, blockedOf])
   // Where it stands now: a message written from a row shows at once, before the board is read again.
   const liveStatusOf = (id: string) => actions?.mineOf(id)?.status ?? board?.status[id] ?? null
-  const fitOf = useCallback((id: string): FitWord | null => fits[id]?.word ?? null, [fits])
+  // A brand MVP judged not a fit for your channel is never "Strong pick" here (Seb, 2026-12-15).
+  const fitOf = useCallback((id: string): FitWord | null => (liveStatusOf(id) === 'not_fit' ? 'skip' : fits[id]?.word ?? null), [fits, liveStatusOf])
   const movers = useMemo(() => (board ? moversOf(board) : null), [board])
   const rows = useMemo(() => (board ? board.brands.filter((b) => b.daysIn > 0)
     .filter((b) => pay === 'any' || payPasses(readPay(board.info[b.id]?.pay_text), pay))
@@ -164,10 +165,10 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
   const idx = day ?? saved - 1
   const race = raceOn(board, idx, 10)
   const raceMax = Math.max(1, ...race.map((r) => r.points))
-  const fitLabel = (id: string) => { const f = fits[id]; return f ? VERDICT_WORDS[f.word] : reading && asked.current.has(id) ? 'Reading...' : 'Not read yet' }
+  const fitLabel = (id: string) => { if (liveStatusOf(id) === 'not_fit') return NOT_FIT_WORDS; const f = fits[id]; return f ? VERDICT_WORDS[f.word] : reading && asked.current.has(id) ? 'Reading...' : 'Not read yet' }
   const fitPill = (id: string) => {
     const f = fits[id]
-    const look = FIT_LOOK[f?.word ?? 'unknown']
+    const look = FIT_LOOK[liveStatusOf(id) === 'not_fit' ? 'skip' : f?.word ?? 'unknown']
     return (
       <span className="inline-flex items-center gap-1 text-[11.5px] font-bold rounded-full px-2 py-0.5 whitespace-nowrap" style={{ background: look.bg, color: look.fg }}>
         {fitLabel(id)}
@@ -266,7 +267,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
           </div>
           <ol className="space-y-1.5">
             {race.map((r, i) => {
-              const look = FIT_LOOK[fits[r.b.id]?.word ?? 'unknown']
+              const look = FIT_LOOK[fitOf(r.b.id) ?? 'unknown']
               return (
                 <li key={r.b.id} className="grid items-center gap-2" style={{ gridTemplateColumns: '1.5rem minmax(0, 8.5rem) minmax(0, 1fr) 3.5rem' }}>
                   <span className="text-[12.5px] font-bold tabular-nums" style={soft}>{i + 1}</span>
@@ -302,7 +303,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
                 <ul>
                   {col.list.map((b) => (
                     <li key={b.id} className="flex items-center gap-2 py-1.5 border-t" style={{ borderColor: 'var(--border)' }}>
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: FIT_LOOK[fits[b.id]?.word ?? 'unknown'].bar }} title={fitLabel(b.id)} />
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: FIT_LOOK[fitOf(b.id) ?? 'unknown'].bar }} title={fitLabel(b.id)} />
                       <BrandName id={b.id} name={name(b.id)} className="block flex-1 min-w-0 truncate text-[13.5px] font-semibold" />
                       <span className="text-[12px] tabular-nums" style={soft}>{placesWords(b)}</span>
                       <span className="min-w-[2.75rem] text-right text-[13px] font-bold tabular-nums" style={{ color: col.color }}>{moveWords(b)}</span>

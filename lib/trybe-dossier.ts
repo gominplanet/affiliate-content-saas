@@ -383,11 +383,27 @@ export function scorecard(s: ScoreInput): Dimension[] {
   return dims
 }
 
-export interface Verdict { score: number | null; word: string; read: number; of: number; line: string }
+export interface Verdict { score: number | null; word: string; read: number; of: number; line: string; /** MVP judged the brand not a fit for this member's channel. */ notFit?: boolean }
 
 /** One verdict from the six, with how many were read. A brand with fewer than
- *  three read says so instead of a score. No samples at all is never a strong bet. Pure. */
-export function verdictOf(dims: Dimension[]): Verdict {
+ *  three read says so instead of a score. No samples at all is never a strong bet.
+ *  A brand MVP judged not a fit for the member's channel is never called a
+ *  strong bet on the same page (Seb, 2026-12-15, Olphoria: "we can't have
+ *  both statement at the same time"): the six rate the brand for any
+ *  creator, the fit is about this member, so the headline says the fit and
+ *  the line keeps the score as what it is. Pure. */
+export function verdictOf(dims: Dimension[], o: { notFit?: boolean } = {}): Verdict {
+  const v = brandVerdict(dims)
+  if (!o.notFit) return v
+  return {
+    ...v, notFit: true, word: 'Not a fit for your channel',
+    line: v.score == null
+      ? 'MVP judged it not a fit for your channel, and has read too little to score the brand itself.'
+      : `As a brand it scores ${v.score} of 100 for creators in its niche, but MVP judged it not a fit for yours. ${v.line}`,
+  }
+}
+
+function brandVerdict(dims: Dimension[]): Verdict {
   const known = dims.filter((d) => d.score != null)
   const of = dims.length
   if (known.length < 3) return { score: null, word: 'Not enough read', read: known.length, of, line: `MVP has read ${known.length} of the ${of} things that make a brand worth it. The rest fill in as MVP creators work with it.` }

@@ -158,11 +158,11 @@ export function Meter({ score, grade, height = 6 }: { score: number | null; grad
 }
 
 /** The verdict as a ring: the score inside, the grade colour around. */
-export function ScoreRing({ score, size = 112, label }: { score: number | null; size?: number; label?: string }) {
+export function ScoreRing({ score, size = 112, label, muted = false }: { score: number | null; size?: number; label?: string; /** Grey, not graded: a score that is not the verdict (a brand not a fit for you). */ muted?: boolean }) {
   const stroke = Math.max(8, Math.round(size / 11))
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const grade: Grade = score == null ? 'unknown' : score >= 70 ? 'strong' : score >= 45 ? 'fair' : 'weak'
+  const grade: Grade = score == null || muted ? 'unknown' : score >= 70 ? 'strong' : score >= 45 ? 'fair' : 'weak'
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={score == null ? 'Not enough read for a score' : `Score ${score} of 100`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
