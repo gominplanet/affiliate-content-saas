@@ -16629,6 +16629,7 @@ function _adWatchSnapshot(take) {
     running: !j.done, id: j.id, name: j.name, phase: j.phase, done: j.done, error: j.error || null,
     read: j.cards.size, byPage: j.byPage, bySearch: j.bySearch, expected: j.expected,
     ended: j.ended, pageIds: j.pageIds, pageName: j.pageName, pageWhy: j.pageWhy || null,
+    pageFrom: j.pageFrom || null, searched: j.searched || null, searchNote: j.searchNote || null,
   }
   if (take && j.done) out.cards = Array.from(j.cards.values())
   return out
@@ -16667,7 +16668,33 @@ async function adWatchReadInPage(o) {
       // Wait for a card still drawing (no header yet): it is read next round.
       if (!/Sponsored/.test(text)) continue
       st.seen[id] = true
-      const header = (text.match(/See (?:ad|summary) details (.*?) Sponsored/) || [])[1] || null
+      // 1.73.1: who runs it. "See ad details <header> Sponsored" first; else
+      // the line just above "Sponsored"; and "Paid partnership with <Brand>"
+      // under it makes "<Creator> with <Brand>", the way the header reads.
+      let header = (text.match(/See (?:ad|summary) details (.*?) Sponsored/) || [])[1] || null
+      const lines = String(card.innerText || '').split('\n').map(flat).filter(Boolean)
+      if (!header) {
+        const sp = lines.findIndex((l) => /^Sponsored$/i.test(l))
+        for (let k = sp - 1; k >= 0 && sp > 0; k--) {
+          if (/^(See (ad|summary) details|Platforms|Active|Inactive|This ad has multiple versions|Open drop-?down|Library ID:.*|Started running on.*|\d+ ads? uses? this creative|Paid partnership with .*)$/i.test(lines[k])) continue
+          header = lines[k].slice(0, 200); break
+        }
+      }
+      // "Gomin Planet Paid partnership with Kings Loot" read in one run is
+      // "Gomin Planet with Kings Loot"; on its own line it is added after.
+      if (header) { const pp = header.match(/^(.+?)\s*\u00b7?\s*Paid partnership with\s+(.+)$/i); if (pp) header = pp[1] + ' with ' + pp[2] }
+      const partner = (lines.map((l) => (l.match(/^(?:Sponsored\s*\u00b7?\s*)?Paid partnership with (.+)$/i) || [])[1]).find(Boolean)) || null
+      if (header && partner && !/\swith\s/i.test(header)) header = header + ' with ' + partner
+      // The Facebook pages the card links to, with their words: the brand's
+      // page id is found from these (the advertiser link carries its number).
+      const pageLinks = []
+      for (const a of Array.from(card.querySelectorAll('a[href*="facebook.com"]'))) {
+        const href = String(a.href || '')
+        if (/l\.facebook\.com|\/ads\/library/i.test(href)) continue
+        const m = href.match(/facebook\.com\/(?:profile\.php\?id=)?(\d{5,})(?:[/?#]|$)/)
+        pageLinks.push({ text: flat(a.innerText || a.textContent).slice(0, 80), id: m ? m[1] : null })
+        if (pageLinks.length >= 4) break
+      }
       const started = (text.match(/Started running on ([A-Za-z]+\.? \d{1,2}, \d{4})/) || [])[1] || null
       const links = []
       for (const a of Array.from(card.querySelectorAll('a[href]'))) {
@@ -16686,7 +16713,7 @@ async function adWatchReadInPage(o) {
       if (!media) { const im = Array.from(card.querySelectorAll('img')).find((x) => (x.naturalWidth || x.width || 0) >= 120 && /^https:/.test(x.src || '')); media = im ? im.src : null }
       const grouped = Number(((text.match(/(\d+) ads use this creative/) || [])[1]) || 0) || null
       const pageA = Array.from(card.querySelectorAll('a[href*="facebook.com/"]')).find((a) => !/l\.facebook\.com|\/ads\/library/i.test(a.href || ''))
-      out.push({ id, header, started, links, text: body, cta, media: media ? String(media).slice(0, 1500) : null, grouped, pageHref: pageA ? String(pageA.href).slice(0, 300) : null })
+      out.push({ id, header, started, links, text: body, cta, media: media ? String(media).slice(0, 1500) : null, grouped, pageHref: pageA ? String(pageA.href).slice(0, 300) : null, pageLinks })
     }
     return { out, last }
   }
@@ -16698,12 +16725,27 @@ async function adWatchReadInPage(o) {
     if (btn) { try { btn.click(); return true } catch (e) {} }
     return false
   }
+  // 1.73.1: what the page says when it shows no cards. Meta's own "No ads
+  // match", or Meta stopping this browser (a block or a sign in wall), which
+  // ends the scan: it is never worked around, and never read as "no ads".
+  const pageState = () => {
+    const t = String(document.body ? document.body.innerText : '').slice(0, 20000)
+    const path = String((window.location && window.location.pathname) || '')
+    if (/\/(login|checkpoint)\b/i.test(path) || /temporarily blocked|you must log in to continue|log in to continue|you\u2019re temporarily|you're temporarily/i.test(t)) return 'blocked'
+    if (/No ads match/i.test(t)) return 'no-ads'
+    return null
+  }
   const cards = []
   const until = Date.now() + maxMs
   while (Date.now() < until && st.idle < idleStop) {
     const got = readNew()
     for (const c of got.out) cards.push(c)
     st.idle = got.out.length ? 0 : st.idle + 1
+    if (!got.out.length) {
+      const state = pageState()
+      if (state === 'blocked') return { cards, ended: false, blocked: true, seen: Object.keys(st.seen).length }
+      if (state === 'no-ads' && !Object.keys(st.seen).length) { st.idle = idleStop; return { cards, ended: true, noAds: true, countText: null, seen: 0 } }
+    }
     if (st.idle >= idleStop) break
     try { window.scrollTo(0, document.body.scrollHeight) } catch (e) {}
     pressSeeMore(got.last)
@@ -16712,11 +16754,41 @@ async function adWatchReadInPage(o) {
   return { cards, ended: st.idle >= idleStop, countText: countText(), seen: Object.keys(st.seen).length }
 }
 
+// 1.73.1: the words searched for a brand. TRYBE's names carry "Co.", "USA",
+// "LLC" and the like, which the ads themselves rarely spell out, so an exact
+// search for "Svaha USA" or "Taste Flavor Co." finds nothing. Those endings
+// are left off; a name that would be shorter than 3 letters stays whole.
+function adWatchSearchWords(name) {
+  let s = String(name || '').replace(/\s+/g, ' ').trim()
+  const whole = s
+  for (let i = 0; i < 2; i++) s = s.replace(/[\s,]+(co\.?|company|inc\.?|llc|l\.l\.c\.|ltd\.?|usa|us|official)$/i, '').trim()
+  return s.replace(/[^a-z0-9]/gi, '').length >= 3 ? s : whole
+}
+// A name as compared for a page: case, "the", "Co.", "Inc", "USA" and the like aside.
+function adWatchNorm(v) {
+  return String(v || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(the|co|company|inc|llc|ltd|limited|corp|corporation|official|usa|us)\b/g, ' ').replace(/[^a-z0-9]+/g, '')
+}
+// The brand's page ids from the cards read: the page each card links to
+// under the brand's own name ("Kings Loot", or the brand half of "<Creator>
+// with Kings Loot"), most cards first. The spec's own way: "the brand-page
+// link on any of its ads".
+function adWatchPagesFromCards(cards, name) {
+  const want = adWatchNorm(name)
+  if (!want) return []
+  const count = new Map()
+  for (const c of cards) {
+    for (const l of (c && Array.isArray(c.pageLinks) ? c.pageLinks : [])) {
+      if (l && l.id && adWatchNorm(l.text) === want) count.set(l.id, (count.get(l.id) || 0) + 1)
+    }
+  }
+  return Array.from(count.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 2)
+}
+
 async function adWatchRun(brand) {
   const job = {
     id: 'aw_' + Date.now(), name: String((brand && brand.name) || '').slice(0, 120), phase: 'starting', done: false, error: null, canceled: false,
     cards: new Map(), byPage: 0, bySearch: 0, expected: null, ended: { page: false, search: false },
-    pageIds: [], pageName: null, pageWhy: null, lastPollAt: Date.now(),
+    pageIds: [], pageName: null, pageWhy: null, pageFrom: null, searched: null, searchNote: null, lastPollAt: Date.now(),
   }
   _adWatchJob = job
   const wantPages = (Array.isArray(brand && brand.pageIds) ? brand.pageIds : []).map(String).filter((p) => /^\d{5,30}$/.test(p)).slice(0, 4)
@@ -16727,7 +16799,7 @@ async function adWatchRun(brand) {
   const ka = startKeepAlive()
   let tab = null
   const away = () => Date.now() - job.lastPollAt > AD_WATCH_ABANDONED_MS
-  const stop = () => job.canceled || away()
+  const stop = () => job.canceled || away() || job.error === 'meta-blocked'
   const go = async (url) => {
     if (tab) { try { await chrome.tabs.get(tab.id) } catch (e) { tab = null } }
     if (!tab) tab = await openWorkTab(url)
@@ -16738,12 +16810,14 @@ async function adWatchRun(brand) {
   // Read one listing to its end (or its time), merging by Library ID.
   const readAll = async (via, pageId, maxMs) => {
     const until = Date.now() + maxMs
-    let ended = false
+    let ended = false, noAds = false
     while (!stop() && Date.now() < until && job.cards.size < AD_WATCH_MAX_CARDS) {
       let r = null
       try { const res = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: adWatchReadInPage, args: [{ maxMs: 30000, idleStop: AD_WATCH_IDLE_STOP }] }); r = res && res[0] ? res[0].result : null } catch (e) { r = null }
       if (!r) { job.error = job.error || 'page-not-read'; break }
       if (r.lang) { job.error = 'not-english (' + r.lang + ')'; break }
+      // Meta stopped this browser: the whole scan ends, and MVP says so.
+      if (r.blocked) { job.error = 'meta-blocked'; break }
       if (via === 'page' && r.countText && job.expected == null) {
         const m = String(r.countText).match(/([\d.,]+)\s*([KkMm]?)/)
         if (m) job.expected = Math.round(Number(m[1].replace(/,/g, '')) * (/k/i.test(m[2]) ? 1000 : /m/i.test(m[2]) ? 1000000 : 1)) || null
@@ -16755,42 +16829,62 @@ async function adWatchRun(brand) {
         if (via === 'page') job.byPage++; else job.bySearch++
       }
       scoutWorkTouch()
+      if (r.noAds) noAds = true
       if (r.ended) { ended = true; break }
     }
-    return ended
+    return { ended, noAds }
   }
-  try {
-    // 1. The brand's advertiser Page(s): those MVP knows, or the one the
-    //    Ad Library's own advertiser search names exactly as the brand.
-    let pages = wantPages.slice()
-    if (!pages.length && brand && brand.findPage) {
-      job.phase = 'finding-page'
-      await go(metaAdsUrl(job.name))
-      let f = null
-      try { const fr = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: metaFindPageInPage, args: [job.name] }); f = fr && fr[0] ? fr[0].result : null } catch (e) { f = { why: 'could-not-look' } }
-      let found = f && f.pageId ? String(f.pageId) : null
-      if (!found && f && f.pressed) { for (let k = 0; k < 16 && !found; k++) { await _sleep(500); try { const t = await chrome.tabs.get(tab.id); found = metaPageIdIn(t.url) } catch (e) {} } }
-      if (found) { pages = [found]; job.pageName = f && f.pageName ? String(f.pageName).slice(0, 120) : null } else job.pageWhy = (f && f.why) || 'not-found'
-    }
-    job.pageIds = pages
+  const readPages = async (pages) => {
     let allEnded = pages.length > 0
     for (const pid of pages) {
-      if (stop()) break
+      if (stop()) { allEnded = false; break }
       job.phase = 'page'
       await go(metaAdsPageUrl(pid))
-      const ended = await readAll('page', pid, AD_WATCH_PAGE_MS)
-      if (!ended) allEnded = false
-      if (stop()) break
+      const r = await readAll('page', pid, AD_WATCH_PAGE_MS)
+      if (!r.ended) allEnded = false
+      if (stop()) { allEnded = false; break }
       await _sleep(1500 + Math.floor(Math.random() * 1500))
     }
     job.ended.page = allEnded
-    // 2. A search for the brand's name, merged in by Library ID.
-    if (!stop() && job.name) {
-      job.phase = 'search'
-      await go(metaAdsUrl(job.name))
-      job.ended.search = await readAll('search', null, AD_WATCH_SEARCH_MS)
+  }
+  const readSearch = async () => {
+    if (stop() || !job.name) return
+    job.phase = 'search'
+    job.searched = adWatchSearchWords(job.name)
+    await go(metaAdsUrl(job.searched))
+    const r = await readAll('search', null, AD_WATCH_SEARCH_MS)
+    job.ended.search = r.ended
+    if (r.noAds) job.searchNote = 'no-ads'
+  }
+  try {
+    if (wantPages.length) {
+      // 1. The brand's advertiser Page(s) MVP knows, then 2. the name search.
+      job.pageIds = wantPages
+      job.pageFrom = 'known'
+      await readPages(wantPages)
+      await readSearch()
+    } else {
+      // 1. The name search first, then the brand's page from the cards it
+      //    read (the advertiser link under the brand's name carries the
+      //    page's number), else from Meta's advertiser suggestions; then
+      //    2. that page, merged in by Library ID.
+      await readSearch()
+      let pages = adWatchPagesFromCards(Array.from(job.cards.values()), job.name)
+      if (pages.length) job.pageFrom = 'cards'
+      if (!pages.length && !stop() && brand && brand.findPage) {
+        job.phase = 'finding-page'
+        await go(metaAdsUrl(job.searched || job.name))
+        let f = null
+        try { const fr = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: metaFindPageInPage, args: [job.name] }); f = fr && fr[0] ? fr[0].result : null } catch (e) { f = { why: 'could-not-look' } }
+        let found = f && f.pageId ? String(f.pageId) : null
+        if (!found && f && f.pressed) { for (let k = 0; k < 16 && !found; k++) { await _sleep(500); try { const t = await chrome.tabs.get(tab.id); found = metaPageIdIn(t.url) } catch (e) {} } }
+        if (found) { pages = [found]; job.pageFrom = 'suggestion'; job.pageName = f && f.pageName ? String(f.pageName).slice(0, 120) : null } else job.pageWhy = (f && f.why) || 'not-found'
+      }
+      job.pageIds = pages
+      if (pages.length) await readPages(pages)
     }
-    if (away() && !job.canceled) job.error = 'mvp-page-closed'
+    if (job.error === 'meta-blocked') { /* said as it is */ }
+    else if (away() && !job.canceled) job.error = 'mvp-page-closed'
     else if (job.canceled) job.error = 'stopped'
   } catch (e) {
     job.error = job.error || ('could-not-open: ' + (e && e.message ? e.message : 'error'))

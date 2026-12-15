@@ -8,10 +8,12 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.73.0'
+export const SCOUT_LATEST_VERSION = '1.73.1'
 
 /** AD WATCH (lib/ad-watch): SCOUT reads every card on a brand's Meta Ad Library Page, then a search for its name. */
-export const SCOUT_AD_WATCH_MIN_VERSION = '1.73.0'
+// 1.73.1 (Seb's first scan, 2026-12-15): 1.73.0 found no brand's page, so it
+// read only the name search and missed the ads with the member's name.
+export const SCOUT_AD_WATCH_MIN_VERSION = '1.73.1'
 
 /** THE PERMISSIONS SCOUT IS APPROVED TO HOLD (extension/manifest.json "permissions"). Every check that
  *  guards "no new permission" reads this one list, so adding one is a single, deliberate change here.

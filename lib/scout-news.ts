@@ -55,6 +55,13 @@ export type ScoutRelease = { version: string; date: string; notes: ScoutNote[] }
  *  manual: at most 110 characters), plain words, no dashes. */
 export const SCOUT_RELEASES: ScoutRelease[] = [
   {
+    version: '1.73.1',
+    date: '2026-12-15',
+    notes: [
+      { text: 'Ad Watch finds each brand\u2019s own Meta page from its ads, so the ads with your name are read.', href: '/trybe?tab=adwatch', gate: 'ad_watch' },
+    ],
+  },
+  {
     version: '1.73.0',
     date: '2026-12-14',
     notes: [

@@ -18,7 +18,7 @@ import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settin
 import { toast } from 'sonner'
 import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/extension-frame'
 import { readBrandStats } from '@/lib/trybe-mybrands'
-import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, scoutWhyWords, idCheckLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -43,6 +43,34 @@ async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok:
   } catch (e) {
     return { ok: false, data: null, error: e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer in time' : 'MVP could not be reached' }
   }
+}
+
+/** One brand's scan to MVP: only what MVP uses (lib/ad-watch slimCards),
+ *  gzipped, and tried again twice when the connection drops (Kings Loot's
+ *  2,398 cards once never arrived). A refusal from MVP is not tried again. */
+async function sendScan<T>(body: Record<string, unknown>): Promise<{ ok: boolean; data: T | null; error: string | null }> {
+  const json = JSON.stringify(body)
+  let payload: BodyInit = json
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  try {
+    if (typeof CompressionStream !== 'undefined') {
+      payload = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+      headers['X-Body-Encoding'] = 'gzip'
+    }
+  } catch { payload = json; delete headers['X-Body-Encoding'] }
+  let last = 'MVP could not be reached'
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, attempt * 5000))
+    try {
+      const r = await fetch('/api/ad-watch', { method: 'POST', headers, body: payload, signal: AbortSignal.timeout(90_000) })
+      const d = await r.json().catch(() => ({})) as T & { error?: string }
+      if (r.ok) return { ok: true, data: d, error: null }
+      return { ok: false, data: null, error: d?.error || `MVP answered ${r.status}` }
+    } catch (e) {
+      last = e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer in time' : 'MVP could not be reached'
+    }
+  }
+  return { ok: false, data: null, error: `${last}, three times` }
 }
 
 export default function TrybeAdWatch() {
@@ -88,10 +116,11 @@ export default function TrybeAdWatch() {
       const saved = await api<{ saved: number }>({ action: 'videos', videos })
       if (!saved.ok) say(`Your video IDs were read but not saved: ${saved.error}`, 'bad')
     }
-    const how = videos.some((v) => v.from === 'link') ? 'from their Trybe links' : videos.some((v) => v.from === 'short-id') ? 'from TRYBE’s short video IDs' : 'from the start of each TRYBE video id'
+    const guessed = !videos.some((v) => v.from === 'link' || v.from === 'short-id')
+    const how = videos.some((v) => v.from === 'link') ? 'from their Trybe links' : videos.some((v) => v.from === 'short-id') ? 'from TRYBE’s short video IDs' : 'from the start of each TRYBE video id, a guess: TRYBE sent no Trybe link. The ads with your name will show whether they are right, and teach MVP the real ones'
     say(ids.size
       ? `Read ${n(ids.size)} of your Trybe video IDs at ${n(brands.length)} brands (${how})${notRead ? `; ${n(notRead)} brands could not be read` : ''}.`
-      : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so only ads with your name on them can be found.`, ids.size ? 'ok' : 'warn')
+      : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so ads are found by your name, and their Trybe IDs teach MVP yours.`, ids.size && !guessed ? 'ok' : 'warn')
     return brands.map((b) => ({ brandId: b.id, name: b.name }))
   }
 
@@ -105,15 +134,23 @@ export default function TrybeAdWatch() {
       const t = due[i]
       setNow({ brand: t.name, i: i + 1, of: due.length, p: null })
       const res = await adWatchScanBrand({ name: t.name, pageIds: t.pageIds, findPage: t.findPage }, (p) => setNow({ brand: t.name, i: i + 1, of: due.length, p }), () => stopRef.current)
-      if (!res.ok && !res.cards.length) {
-        say(`${t.name}: not read (${res.error || 'SCOUT did not say why'}). Nothing was saved, so it can be scanned again.`, 'bad')
+      // Meta stopped this browser: the whole scan ends, nothing is worked around.
+      // Meta stopped this browser: the whole scan ends, nothing is worked
+      // around. The ads read before it are kept, as an incomplete scan.
+      const blocked = res.error === 'meta-blocked'
+      const blockedLine = `${scoutWhyWords('meta-blocked')}, so Ad Watch stopped at ${t.name}. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`
+      if (!res.cards.length && blocked) { say(`${t.name}: not read. ${blockedLine}`, 'bad'); break }
+      if (!res.cards.length) {
+        say(`${emptyScanLine(t.name, res)} ${scanNote(t.name, res)}`.trim(), res.error ? 'bad' : 'warn')
         if (/needs SCOUT|isn.t installed|no-access/i.test(res.error || '')) { say(res.error === 'no-access' ? 'SCOUT needs your OK to read Meta’s Ad Library. Press Scan again and allow it.' : 'Scan stopped.', 'bad'); break }
         continue
       }
-      const saved = await api<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards: res.cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, error: res.error ?? null }, 60_000)
-      if (!saved.ok) say(`${t.name}: ${n(res.cards.length)} ads read, but MVP did not save them: ${saved.error}`, 'bad')
-      else say(saved.data!.line + (t.findPage && !res.pageIds.length ? ` Its Meta page was not found (${res.pageWhy || 'no advertiser with that exact name'}), so only the name search was read; add its page in Settings.` : ''), saved.data!.complete ? 'ok' : 'warn')
+      const cards = slimCards(res.cards, state?.metaNames ?? [])
+      const saved = await sendScan<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, error: res.error ?? null })
+      if (!saved.ok) say(`${t.name}: ${n(res.cards.length)} ads read, but MVP did not save them: ${saved.error}. It was not counted as scanned, so it can be scanned again.`, 'bad')
+      else say(`${saved.data!.line} ${scanNote(t.name, res)}`.trim(), saved.data!.complete ? 'ok' : 'warn')
       await load()
+      if (blocked) { say(blockedLine, 'bad'); break }
     }
   }
 
@@ -195,9 +232,13 @@ export default function TrybeAdWatch() {
           <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
           <Stat label="Brands" value={n(v.totals.brands)} />
           <Stat label="From a brand's own page" value={n(v.totals.brandPage)} />
-          <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds ? undefined : AMBER} />
+          <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds && (idCheckLine(v.idCheck)?.ok ?? v.idCheck.trybeHow !== 'id-start') ? undefined : AMBER} />
           <Stat label="Last scan" value={dateWords(state?.lastScannedAt ?? null)} />
         </div>
+      )}
+      {/* Whether the IDs read from TRYBE are the IDs in your links, said once an ad with your name shows one. */}
+      {v && idCheckLine(v.idCheck) && (
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={idCheckLine(v.idCheck)!.ok ? { background: 'rgb(22 163 74 / 0.08)', color: 'var(--text)' } : { background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{idCheckLine(v.idCheck)!.text}</p>
       )}
 
       <div className="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Ad Watch views">

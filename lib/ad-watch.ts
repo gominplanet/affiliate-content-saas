@@ -91,17 +91,25 @@ export function trybeIdIn(url: string | null | undefined): string | null {
 
 const SOCIAL = /(^|\.)(facebook|fb|instagram|messenger|whatsapp|meta)\.(com|me)$/i
 
+/** A link as the page it leads to: Meta's wrapper (l.facebook.com) opened,
+ *  and null for Facebook's, Instagram's and Meta's own pages. */
+function outsideLink(l: string): { real: string; host: string } | null {
+  let real = l
+  const inner = /l\.facebook\.com\/l\.php\?[^#]*?\bu=([^&]+)/i.exec(l)
+  if (inner) { try { real = decodeURIComponent(inner[1]) } catch { /* as it is */ } }
+  let host = ''
+  try { host = new URL(real).hostname.toLowerCase() } catch { return null }
+  if (!host || SOCIAL.test(host)) return null
+  return { real, host }
+}
+
 /** The page an ad sends people to: its address, the store's domain, and the
  *  Trybe video ID in it. A link that carries a Trybe ID is preferred. */
 export function landingOf(links: string[]): { url: string | null; domain: string | null; trybeId: string | null } {
   const outside = links.map((l) => {
-    let real = l
-    const inner = /l\.facebook\.com\/l\.php\?[^#]*?\bu=([^&]+)/i.exec(l)
-    if (inner) { try { real = decodeURIComponent(inner[1]) } catch { /* as it is */ } }
-    let host = ''
-    try { host = new URL(real).hostname.toLowerCase() } catch { return null }
-    if (!host || SOCIAL.test(host)) return null
-    return { url: real.slice(0, 1500), domain: host.replace(/^www\./, ''), trybeId: trybeIdIn(real) }
+    const o = outsideLink(l)
+    if (!o) return null
+    return { url: o.real.slice(0, 1500), domain: o.host.replace(/^www\./, ''), trybeId: trybeIdIn(o.real) }
   }).filter((x): x is { url: string; domain: string; trybeId: string | null } => !!x)
   const best = outside.find((x) => x.trybeId) ?? outside[0]
   return best ?? { url: null, domain: null, trybeId: null }
@@ -187,6 +195,10 @@ export interface ScanCounts {
 export interface Classified {
   kept: KeptAd[]
   counts: ScanCounts
+  /** Trybe IDs carried by ads with the member's own name: theirs by rule 2,
+   *  so brand-page ads with the same ID are theirs by rule 1 (Seb, 2026-12-15:
+   *  the IDs read from TRYBE could only be guessed). */
+  learnedIds: string[]
   /** Advertisers in the name search that send people to the same store, but
    *  are not the page read: the brand's other pages, to add and read too. */
   otherAdvertisers: Array<{ name: string; href: string | null; ads: number }>
@@ -200,6 +212,16 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
   const storeDomains = new Set<string>()
   const pageAdvertisers = new Map<string, { name: string; href: string | null; ads: number; domains: Set<string>; viaSearchOnly: boolean }>()
   const mainName = normName(o.pageName)
+  // First: the IDs on the member's own name ads, so a brand-page ad read
+  // before them in the list is still tied to the member.
+  const myIds = new Set(o.myIds)
+  const learned = new Set<string>()
+  for (const c of cards) {
+    if (kindOf(c.header, o.memberNames).kind !== 'partnership-mine') continue
+    const t = landingOf(c.links).trybeId
+    if (t && !o.myIds.has(t)) learned.add(t)
+    if (t) myIds.add(t)
+  }
   for (const c of cards) {
     if (seen.has(c.id)) continue
     seen.add(c.id)
@@ -209,7 +231,7 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
     if (c.grouped) counts.grouped++
     const k = kindOf(c.header, o.memberNames)
     const land = landingOf(c.links)
-    const rule = matchOf(k.kind, land.trybeId, o.myIds)
+    const rule = matchOf(k.kind, land.trybeId, myIds)
     if (k.kind !== 'brand-only') {
       counts.creatorAds++
       if (land.trybeId) counts.creatorAdsWithId++
@@ -243,7 +265,7 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
     .map(([, a]) => ({ name: a.name, href: a.href, ads: a.ads }))
     .sort((x, y) => y.ads - x.ads)
     .slice(0, 8)
-  return { kept, counts, otherAdvertisers }
+  return { kept, counts, otherAdvertisers, learnedIds: Array.from(learned).sort() }
 }
 
 /** "~2,300 results", "1 result", "~1.2K results" as a number. */
@@ -257,8 +279,10 @@ export function resultCount(text: string | null | undefined): number | null {
 }
 
 /** Did the page read reach the end? Only then can a missing ad be called stopped. */
-export function scanComplete(o: { ended: boolean; read: number; expected: number | null; error?: string | null }): { complete: boolean; why: string | null } {
+export function scanComplete(o: { ended: boolean; read: number; expected: number | null; error?: string | null; pageRead?: boolean }): { complete: boolean; why: string | null } {
   if (o.error) return { complete: false, why: `the scan stopped (${o.error})` }
+  // No page read is not "a page that did not finish": said as what it is.
+  if (o.pageRead === false) return { complete: false, why: "the brand's Meta page was not read, only the name search" }
   if (!o.ended) return { complete: false, why: 'the page did not finish loading' }
   if (o.expected && o.expected > 0 && o.read < o.expected * COMPLETE_SHARE) return { complete: false, why: `it read ${o.read.toLocaleString('en-US')} of about ${o.expected.toLocaleString('en-US')} ads` }
   return { complete: true, why: null }
@@ -271,7 +295,7 @@ export function stoppedOf(active: Array<{ libraryId: string }>, seenNow: Readonl
 
 // ── THE MEMBER'S TRYBE VIDEO IDS ─────────────────────────────────────────────
 
-export type IdFrom = 'link' | 'short-id' | 'id-start'
+export type IdFrom = 'link' | 'short-id' | 'id-start' | 'ad'
 export interface MyVideo { trybeId: string; from: IdFrom; submissionId: string; brandId: string | null; brandName: string | null; product: string | null; thumbnail: string | null }
 
 /** The 8-character Trybe video IDs a TRYBE submission carries, strongest
@@ -407,6 +431,9 @@ export interface AdWatchView {
   unmatched: Array<{ brand: string; trybeIds: string[]; ads: number }>
   alerts: Alert[]
   totals: { active: number; withMyId: number; brands: number; brandPage: number; stopped: number; myVideoIds: number }
+  /** Whether the IDs read from TRYBE are the IDs in the ads' links: the IDs on
+   *  ads with the member's name, and how many of them TRYBE's read also had. */
+  idCheck: { onNameAds: number; fromTrybe: number; both: number; fromAds: number; trybeHow: IdFrom | null }
 }
 
 const dayMs = 86_400_000
@@ -503,8 +530,17 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
   const rank: Record<AlertKind, number> = { 'not-connected': 0, 'no-id': 1, 'other-id': 2, 'low-tracking': 3, 'other-pages': 4, incomplete: 5, new: 6, stopped: 7, 'brand-page': 8 }
   alerts.sort((x, y) => rank[x.kind] - rank[y.kind] || x.brand.localeCompare(y.brand))
 
+  const onNameAds = new Set(ads.filter((a) => a.kind === 'partnership-mine' && a.trybeVideoId).map((a) => a.trybeVideoId as string))
+  const fromTrybe = new Set(videos.filter((x) => x.from !== 'ad').map((x) => x.trybeId))
+  const hows = (['link', 'short-id', 'id-start'] as IdFrom[]).filter((h) => videos.some((x) => x.from === h))
+  const idCheck = {
+    onNameAds: onNameAds.size, fromTrybe: fromTrybe.size,
+    both: Array.from(onNameAds).filter((id) => fromTrybe.has(id)).length,
+    fromAds: videos.filter((x) => x.from === 'ad').length,
+    trybeHow: hows[0] ?? null,
+  }
   return {
-    ads, brands: summaries,
+    ads, brands: summaries, idCheck,
     unmatched: Array.from(unmatchedBy.values()).map((u) => ({ brand: u.brand, trybeIds: Array.from(u.ids).sort(), ads: u.ads })),
     alerts,
     totals: { active: active.length, withMyId: active.filter((a) => a.idState === 'mine').length, brands: summaries.filter((x) => x.active > 0).length, brandPage: active.filter((a) => a.kind === 'brand-only').length, stopped: mine.filter((a) => a.stoppedOn).length, myVideoIds: myIds.size },
@@ -513,10 +549,15 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
 
 /** The line said after one brand's scan: what was read, what is the member's,
  *  and whether the scan was complete. Failure never reads like success. */
-export function scanLine(name: string, c: ScanCounts, o: { complete: boolean; why: string | null; stopped: number; newAds: number; error?: string | null }): string {
+export function scanLine(name: string, c: ScanCounts, o: { complete: boolean; why: string | null; stopped: number; newAds: number; error?: string | null; memberNames?: string[]; learned?: number }): string {
   if (o.error && !c.read) return `${name}: not read (${o.error}).`
   const parts = [`${name}: ${n(c.read)} ads read`]
-  parts.push(c.mine ? `${n(c.mine)} with your name (${n(c.mineWithId)} carry a Trybe ID)` : 'none with your name')
+  // Creators' ads seen at all: none of 1,000 ads read as "<Creator> with
+  // <Brand>" says the cards were not read right, not that there are none.
+  parts.push(`${n(c.creatorAds)} by creators (${n(c.creatorAdsWithId)} carry a Trybe ID)`)
+  const names = (o.memberNames ?? []).filter(Boolean)
+  parts.push(c.mine ? `${n(c.mine)} with your name (${n(c.mineWithId)} carry a Trybe ID)` : names.length ? `none with your name (${names.join(', ')})` : 'none with your name (no Meta name set)')
+  if (o.learned) parts.push(`${n(o.learned)} new Trybe ${o.learned === 1 ? 'ID' : 'IDs'} of yours learned from them`)
   if (c.brandPageMine) parts.push(`${n(c.brandPageMine)} from the brand's own page with your Trybe ID`)
   if (o.newAds) parts.push(`${n(o.newAds)} new`)
   if (o.stopped) parts.push(`${n(o.stopped)} stopped`)
@@ -552,6 +593,98 @@ export function pageIdOf(v: string): string | null {
 /** A brand's key: its TRYBE id when known, else its name. */
 export function brandKeyOf(b: { brandId?: string | null; name: string }): string {
   return b.brandId ? `t:${String(b.brandId).slice(0, 80)}` : `n:${normName(b.name).slice(0, 80)}`
+}
+
+// ── WHAT A SCAN SAYS, AND WHAT IT SENDS (Seb's first scan, 2026-12-15) ──────
+
+/** The cards sent to MVP, only what MVP uses. Kings Loot's 2,398 cards, sent
+ *  whole, never reached MVP: words and pictures go only for cards that can be
+ *  the member's (their name on it, or a Trybe ID in its link), at most two
+ *  links each, and the page link only on brand-page cards (their other
+ *  pages). Every card still goes, for the counts. Pure. */
+export function slimCards(raw: unknown[], memberNames: string[]): AdCardIn[] {
+  const out: AdCardIn[] = []
+  for (const r of raw) {
+    const c = cleanCard(r)
+    if (!c) continue
+    const kind = kindOf(c.header, memberNames).kind
+    // Sent as the page each link leads to (Meta's wrapper opened, which
+    // also makes it shorter), Facebook's own pages left out.
+    const links = c.links
+      .map((l) => outsideLink(l)?.real ?? null)
+      .filter((l): l is string => !!l)
+      .map((l) => ({ l, t: trybeIdIn(l) }))
+      .sort((a, b) => (b.t ? 1 : 0) - (a.t ? 1 : 0))
+      .slice(0, 2).map((x) => x.l.slice(0, 800))
+    const maybeMine = kind === 'partnership-mine' || links.some((l) => trybeIdIn(l))
+    out.push({
+      id: c.id, header: c.header, started: c.started, links, via: c.via, grouped: c.grouped, cta: c.cta,
+      text: maybeMine ? c.text : null, media: maybeMine ? c.media : null, pageHref: kind === 'brand-only' ? c.pageHref : null,
+    })
+  }
+  return out
+}
+
+const PAGE_WHY: Record<string, string> = {
+  'not-found': 'Meta suggested no advertiser with that name',
+  'no-advertiser-named-so': 'Meta suggested no advertiser with that name',
+  'several-advertisers-named-so': 'more than one advertiser has that name',
+  'no-suggestions': 'Meta showed no suggestions',
+  'no-search-box': "SCOUT did not find Meta's search box",
+  'could-not-look': 'SCOUT could not look',
+  'no-name': 'the brand has no name to look for',
+}
+const SCOUT_WHY: Record<string, string> = {
+  'no-access': 'SCOUT was not allowed to open Facebook',
+  'mvp-page-closed': 'this page stopped asking, so SCOUT stopped',
+  stopped: 'you pressed Stop',
+  'page-not-read': "SCOUT could not read Meta's page",
+  'meta-blocked': 'Meta stopped showing ads to this browser for now',
+}
+/** SCOUT's reason in words. Pure. */
+export function scoutWhyWords(code: string | null | undefined): string {
+  const c = String(code || '')
+  if (!c) return 'SCOUT did not say why'
+  if (SCOUT_WHY[c]) return SCOUT_WHY[c]
+  const lang = /^not-english \((.+)\)$/.exec(c)
+  if (lang) return `Facebook is showing in another language (${lang[1]}); switch it to English and scan again`
+  return c
+}
+
+export interface BrandScanResult { cards: unknown[]; error?: string | null; pageIds: string[]; pageFrom?: string | null; pageWhy?: string | null; searched?: string | null; searchNote?: string | null }
+
+/** What is said about the brand's page and the search, after the line MVP
+ *  writes about the ads. Pure. */
+export function scanNote(name: string, r: BrandScanResult): string {
+  const said: string[] = []
+  const ids = r.pageIds.join(', ')
+  if (r.pageIds.length && r.pageFrom === 'cards') said.push(`Its Meta page (${ids}) was found from its ads and read.`)
+  else if (r.pageIds.length && r.pageFrom === 'suggestion') said.push(`Its Meta page (${ids}) was found in Meta's suggestions and read.`)
+  else if (!r.pageIds.length && r.searched) said.push(`Its Meta page was not found (${PAGE_WHY[String(r.pageWhy || '')] || r.pageWhy || 'no advertiser link with its name on its ads'}), so only the search for "${r.searched}" was read. Add its page in Settings.`)
+  if (r.searchNote === 'no-ads') said.push(`Meta shows no active ads with the words "${r.searched || name}".`)
+  return said.join(' ')
+}
+
+/** The line for a brand where SCOUT read no cards: never "no ads" unless Meta
+ *  said so. Nothing is saved, so it can be scanned again. Pure. */
+export function emptyScanLine(name: string, r: BrandScanResult): string {
+  const lead = r.error ? `${name}: not read (${scoutWhyWords(r.error)}).`
+    : r.searchNote === 'no-ads' && !r.pageIds.length ? `${name}: Meta shows no active ads for it.`
+      : `${name}: SCOUT saw no ad cards on Meta's page, and Meta did not say why.`
+  return `${lead} Nothing was saved, so it can be scanned again.`
+}
+
+/** Whether MVP's video IDs are the ones in the ads' links, in words. Null
+ *  until an ad with the member's name has shown an ID. Pure. */
+export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: boolean } | null {
+  if (!c.onNameAds) {
+    return c.trybeHow === 'id-start' && c.fromTrybe
+      ? { text: `MVP read ${n(c.fromTrybe)} video IDs from TRYBE, but only as the start of each TRYBE video id, which may not be the ID in your ad links. The first ad with your name will show whether they are.`, ok: false }
+      : null
+  }
+  if (c.both) return { text: `${n(c.both)} of the ${n(c.onNameAds)} Trybe IDs on ads with your name are among the video IDs read from TRYBE, so those IDs are right.`, ok: true }
+  if (!c.fromTrybe) return { text: `MVP read no video IDs from TRYBE, so it uses the ${n(c.fromAds)} Trybe ${c.fromAds === 1 ? 'ID' : 'IDs'} found on ads with your name.`, ok: true }
+  return { text: `None of the ${n(c.onNameAds)} Trybe IDs on ads with your name is among the ${n(c.fromTrybe)} video IDs read from TRYBE, so those are not the IDs in your links. MVP uses the ${n(c.fromAds)} IDs from your own ads instead.`, ok: false }
 }
 
 // ── THE .XLSX EXPORT (the audit spreadsheet's tabs) ──────────────────────────

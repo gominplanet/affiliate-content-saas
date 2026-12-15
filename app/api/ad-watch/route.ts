@@ -16,6 +16,7 @@
 // A brand is read at most once a day. Other creators' ads are only counted.
 
 import { NextResponse } from 'next/server'
+import { gunzipSync } from 'zlib'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
@@ -68,7 +69,7 @@ async function settingsOf(db: Db, userId: string): Promise<{ metaNames: string[]
 }
 
 type VideoDb = { trybe_id: string; id_from: string; submission_id: string | null; brand_id: string | null; brand_name: string | null; product: string | null; thumbnail: string | null }
-const toVideo = (v: VideoDb): MyVideo => ({ trybeId: v.trybe_id, from: (v.id_from === 'link' || v.id_from === 'short-id' ? v.id_from : 'id-start'), submissionId: v.submission_id || '', brandId: v.brand_id, brandName: v.brand_name, product: v.product, thumbnail: v.thumbnail })
+const toVideo = (v: VideoDb): MyVideo => ({ trybeId: v.trybe_id, from: (v.id_from === 'link' || v.id_from === 'short-id' || v.id_from === 'ad' ? v.id_from : 'id-start'), submissionId: v.submission_id || '', brandId: v.brand_id, brandName: v.brand_name, product: v.product, thumbnail: v.thumbnail })
 
 type BrandDb = { brand_key: string; brand_id: string | null; name: string; page_ids: string[] | null; last_scanned_at: string | null; prev_scanned_at: string | null; ads_read: number | null; ads_expected: number | null; complete: boolean | null; incomplete_why: string | null; creator_ads: number | null; creator_ads_with_id: number | null; pays_on_spend: boolean | null; not_connected: boolean | null; other_advertisers: unknown }
 const toBrand = (b: BrandDb): BrandRow => ({
@@ -132,11 +133,23 @@ export async function GET(request: Request) {
 
 const cleanName = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
 
+/** The body, gzipped by the page when it is a big scan (Kings Loot's 2,398
+ *  cards did not reach MVP whole). Never more than 40 MB once opened. */
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const text = request.headers.get('x-body-encoding') === 'gzip'
+      ? gunzipSync(Buffer.from(await request.arrayBuffer()), { maxOutputLength: 40 * 1024 * 1024 }).toString('utf8')
+      : await request.text()
+    const v = JSON.parse(text)
+    return v && typeof v === 'object' ? v as Record<string, unknown> : {}
+  } catch { return {} }
+}
+
 export async function POST(request: Request) {
   const w = await who()
   if ('error' in w) return w.error
   const { db, ownerId } = w
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = await readBody(request)
   const action = String(body.action || '')
   const now = new Date().toISOString()
 
@@ -250,7 +263,14 @@ export async function POST(request: Request) {
     ])
     const myIds = new Set(v.rows.map((x) => x.trybe_id))
     const cls = classifyScan(cards, { memberNames: s.metaNames, myIds, pageId: pageIds[0] ?? null, pageName })
-    const comp = scanComplete({ ended: !!ended.page, read: cls.counts.byPage, expected, error: scanError })
+    for (const id of cls.learnedIds) myIds.add(id)
+    const comp = scanComplete({ ended: !!ended.page, read: cls.counts.byPage, expected, error: scanError, pageRead: pageIds.length > 0 })
+    // The Trybe IDs on ads with the member's name are theirs: kept with the
+    // others, said as learned from an ad, so every brand's page ads with them match.
+    if (cls.learnedIds.length) {
+      const { error: lErr } = await anyDb(db).from('ad_watch_videos').upsert(cls.learnedIds.map((id) => ({ user_id: ownerId, trybe_id: id, id_from: 'ad', brand_id: brandId, brand_name: name, seen_at: now })), { onConflict: 'user_id,trybe_id', ignoreDuplicates: true })
+      if (lErr) return NextResponse.json({ error: `Could not keep the Trybe IDs learned from your ads: ${lErr.message}` }, { status: 500 })
+    }
 
     const before = await allRows<{ library_id: string; stopped_on: string | null; last_seen_at: string; rule: string | null; kind: string; trybe_video_id: string | null }>(db, 'ad_watch_ads', 'library_id, stopped_on, last_seen_at, rule, kind, trybe_video_id', ownerId, (q) => (q as { eq: (c: string, v: string) => unknown }).eq('brand_key', brandKey))
     if (before.error) return NextResponse.json({ error: missingTable(before.error) ? NOT_SET_UP : before.error.message }, { status: missingTable(before.error) ? 503 : 500 })
@@ -291,7 +311,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true, saved: true, counts: cls.counts, complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, kept: rows.length,
-      line: scanLine(name, cls.counts, { complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, error: scanError }),
+      learned: cls.learnedIds.length,
+      line: scanLine(name, cls.counts, { complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, error: scanError, memberNames: s.metaNames, learned: cls.learnedIds.length }),
     })
   }
 

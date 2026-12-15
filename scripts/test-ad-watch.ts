@@ -23,6 +23,7 @@ import JSZip from 'jszip'
 import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
   resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl,
+  slimCards, scanNote, emptyScanLine, scoutWhyWords, idCheckLine,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
 import { buildXlsx, colName, sheetName } from '../lib/xlsx-lite'
@@ -93,7 +94,8 @@ function view(n: Fake | null): Record<string, unknown> | null {
 
 const ME_ID = '4bcfda18'
 const wrap = (u: string) => `https://l.facebook.com/l.php?u=${encodeURIComponent(u)}&h=AT0x`
-function adCard(i: number, o: { header?: string; trybe?: string | null; grouped?: number; drawing?: boolean; innerSeeMore?: () => void } = {}): Fake {
+type CardOpts = { header?: string; trybe?: string | null; grouped?: number; drawing?: boolean; innerSeeMore?: () => void; noDetails?: boolean; partner?: string; pageLink?: { text: string; href: string } }
+function adCard(i: number, o: CardOpts = {}): Fake {
   const id = String(2453068615500000 + i)
   const land = `https://kingsloot.com/products/chest-${i}${o.trybe === null ? '' : `?trybe=${o.trybe ?? ME_ID}&utm_source=meta`}`
   return el('div', { role: 'article' }, [
@@ -101,9 +103,11 @@ function adCard(i: number, o: { header?: string; trybe?: string | null; grouped?
     el('span', {}, [`Library ID: ${id}`]),
     el('span', {}, ['Started running on Dec 9, 2026']),
     ...(o.grouped ? [el('span', {}, [`${o.grouped} ads use this creative`])] : []),
-    el('div', { role: 'button' }, ['See ad details']),
+    ...(o.noDetails ? [] : [el('div', { role: 'button' }, ['See ad details'])]),
     el('a', { href: 'https://www.facebook.com/kingsloot' }, [o.header ?? 'Gomin Planet with Kings Loot']),
     ...(o.drawing ? [] : [el('span', {}, ['Sponsored'])]),
+    ...(o.partner ? [el('span', {}, [`Paid partnership with ${o.partner}`])] : []),
+    ...(o.pageLink ? [el('a', { href: o.pageLink.href }, [o.pageLink.text])] : []),
     el('div', {}, [`The chest that keeps your gold safe, number ${i}.`]),
     ...(o.innerSeeMore ? [(() => { const b = el('div', { role: 'button' }, ['See more']); b.onClick = o.innerSeeMore; return b })()] : []),
     el('a', { href: wrap(land) }, ['KINGSLOOT.COM']),
@@ -111,9 +115,9 @@ function adCard(i: number, o: { header?: string; trybe?: string | null; grouped?
     el('video', { poster: `https://scontent.example.net/v/poster-${i}.jpg` }),
   ])
 }
-function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: () => void } = {}) {
+function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: () => void; cardOf?: (i: number) => Fake; bodyText?: string; path?: string } = {}) {
   const list = el('div', {}, [])
-  const body = el('body', {}, [el('div', {}, [`~${total} results`]), list])
+  const body = el('body', {}, [el('div', {}, [extras.bodyText ?? `~${total} results`]), list])
   let shown = 0
   let presses = 0
   const more = el('div', { role: 'button' }, ['See more'])
@@ -121,7 +125,7 @@ function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: ()
   const addPage = () => {
     const upto = Math.min(total, shown + perPage)
     for (; shown < upto; shown++) {
-      const c = adCard(shown, shown === 1 ? { innerSeeMore: extras.innerSeeMore } : shown === 3 ? { grouped: 4 } : shown === 5 ? { header: 'Kings Loot', trybe: 'a1b2c3d4' } : {})
+      const c = extras.cardOf ? extras.cardOf(shown) : adCard(shown, shown === 1 ? { innerSeeMore: extras.innerSeeMore } : shown === 3 ? { grouped: 4 } : shown === 5 ? { header: 'Kings Loot', trybe: 'a1b2c3d4' } : {})
       c.parentElement = list; list.children.push(c)
     }
     // "See more" sits under the last card while there is more to load.
@@ -131,7 +135,7 @@ function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: ()
   }
   more.onClick = () => { presses++; addPage() }
   addPage()
-  const window: Record<string, unknown> = { scrollTo: () => {} }
+  const window: Record<string, unknown> = { scrollTo: () => {}, location: { pathname: extras.path ?? '/ads/library/' } }
   const document = {
     documentElement: { lang: 'en-US' },
     get body() { return Object.assign(view(body)!, { scrollHeight: 99999 }) },
@@ -148,7 +152,13 @@ function fnSource(header: string): string {
 async function runReader(page: { window: Record<string, unknown>; document: unknown }, args: Record<string, unknown>) {
   const ctx = vm.createContext({ window: page.window, document: page.document, URL, Promise, setTimeout: (f: () => void) => setImmediate(f), Date, Number, String, Array, Object, Math })
   vm.runInContext(`${fnSource('async function adWatchReadInPage(o) {')}\nglobalThis.__read = adWatchReadInPage`, ctx)
-  return await (ctx.__read as (a: unknown) => Promise<{ cards: Array<Record<string, unknown>>; ended: boolean; countText: string | null; lang?: string }>)(args)
+  return await (ctx.__read as (a: unknown) => Promise<{ cards: Array<Record<string, unknown>>; ended: boolean; countText: string | null; lang?: string; noAds?: boolean; blocked?: boolean }>)(args)
+}
+// A plain function of background.js, run on its own (no browser in it).
+function bgFn<T>(header: string, name: string): T {
+  const ctx = vm.createContext({ String, Number, Array, Map, Math, Object })
+  vm.runInContext(`${header.includes('adWatchPagesFromCards') ? fnSource('function adWatchNorm(v) {') + '\n' : ''}${fnSource(header)}\nglobalThis.__fn = ${name}`, ctx)
+  return ctx.__fn as T
 }
 
 async function main() {
@@ -206,9 +216,50 @@ async function main() {
   check('the brand\'s other page found: another advertiser sending people to the same store', cls.otherAdvertisers.map((x) => x.name).join() === 'Kings Loot Voyage', cls.otherAdvertisers)
   check('the creator kept on a card is only ever the member\'s own name', cls.kept.every((k) => k.creator === null || k.creator === 'Gomin Planet'))
   const line = scanLine('Kings Loot', c, { complete: true, why: null, stopped: 0, newAds: 3 })
-  check('the line after the scan says what was read and what is the member\'s', /^Kings Loot: 105 ads read, 82 with your name \(80 carry a Trybe ID\), 1 from the brand's own page with your Trybe ID, 3 new\.$/.test(line), line)
+  check('the line after the scan says what was read, by creators at all, and what is the member\'s', /^Kings Loot: 105 ads read, 102 by creators \(86 carry a Trybe ID\), 82 with your name \(80 carry a Trybe ID\), 1 from the brand's own page with your Trybe ID, 3 new\.$/.test(line), line)
+  const none = scanLine('NOBL', { ...c, mine: 0, mineWithId: 0 }, { complete: true, why: null, stopped: 0, newAds: 0, memberNames: ['Gomin Planet'] })
+  check('"none with your name" says which name was looked for, or that none is set', /none with your name \(Gomin Planet\)/.test(none) && /none with your name \(no Meta name set\)/.test(scanLine('NOBL', { ...c, mine: 0 }, { complete: true, why: null, stopped: 0, newAds: 0 })), none)
+  check('IDs learned from the member\'s own ads are said', /2 new Trybe IDs of yours learned from them/.test(scanLine('NOBL', c, { complete: true, why: null, stopped: 0, newAds: 0, learned: 2 })))
   check('an incomplete scan says so, and that nothing was called stopped', /Not complete: it read 40 of about 200 ads, so no ad was called stopped\./.test(scanLine('NOBL', c, { complete: false, why: 'it read 40 of about 200 ads', stopped: 0, newAds: 0 })))
   check('a scan that read nothing never reads like a scan that found nothing', scanLine('NOBL', { ...c, read: 0 }, { complete: false, why: null, stopped: 0, newAds: 0, error: 'no-access' }) === 'NOBL: not read (no-access).')
+
+  console.log('\nSeb\'s first scan: what was wrong')
+  // TRYBE's IDs were guesses: a brand-page ad with the ID on the member's name ad is theirs (rule 1), even read first.
+  const learnCards: AdCardIn[] = [
+    card('6000000000000001', 'TAO Clean', 'https://taoclean.com/a?trybe=4b6fd9fb', 'page'),
+    card('6000000000000002', 'Gomin Planet with TAO Clean', 'https://taoclean.com/b?trybe=4b6fd9fb', 'page'),
+    card('6000000000000003', 'TAO Clean', 'https://taoclean.com/c?trybe=deadbeef', 'page'),
+    card('6000000000000004', 'Jane Doe with TAO Clean', 'https://taoclean.com/d?trybe=feedface', 'page'),
+  ]
+  const lc = classifyScan(learnCards, { memberNames: ['Gomin Planet'], myIds: new Set(['9f8e7d6c']), pageId: '1', pageName: 'TAO Clean' })
+  check('the Trybe ID on an ad with the member\'s name is learned as theirs', lc.learnedIds.join() === '4b6fd9fb', lc.learnedIds)
+  check('so the brand\'s own page running it is theirs by rule 1, even read before it', lc.kept.some((k) => k.libraryId === '6000000000000001' && k.rule === 'trybe-id') && lc.counts.brandPageMine === 1, lc.counts)
+  check('another creator\'s ID and a stranger\'s are never learned', !lc.learnedIds.includes('feedface') && !lc.learnedIds.includes('deadbeef') && !lc.kept.some((k) => k.libraryId === '6000000000000003' && k.rule))
+  check('an ID already known is not "learned" again', classifyScan(learnCards, { memberNames: ['Gomin Planet'], myIds: new Set(['4b6fd9fb']), pageId: '1', pageName: 'TAO Clean' }).learnedIds.length === 0)
+  check('no page read is said as that, not as a page that did not finish', scanComplete({ ended: false, read: 0, expected: null, pageRead: false }).why === "the brand's Meta page was not read, only the name search")
+
+  // Kings Loot's 2,398 cards never reached MVP: only what MVP uses is sent.
+  const fat = { id: '7000000000000001', header: 'Jane Doe with Kings Loot', started: 'Dec 1, 2026', links: ['https://www.facebook.com/kingsloot', wrap('https://kingsloot.com/a'), wrap('https://kingsloot.com/b'), wrap('https://kingsloot.com/c?trybe=feedface')], text: 'x'.repeat(2000), cta: 'Shop now', media: 'https://scontent.example.net/big.jpg', grouped: null, via: 'search', pageHref: 'https://www.facebook.com/jane', pageLinks: [{ text: 'Jane', id: '123456' }] }
+  const slim = slimCards([fat, { ...fat, id: '7000000000000002', links: [wrap('https://kingsloot.com/a')] }, { ...fat, id: '7000000000000003', header: 'Gomin Planet with Kings Loot' }, { ...fat, id: '7000000000000004', header: 'Kings Loot' }, { id: 7 }], ['Gomin Planet'])
+  check('every card still goes, for the counts; a bad one does not', slim.length === 4)
+  check('at most two links, the Trybe link first, never Facebook\'s own', slim[0].links.length === 2 && trybeIdIn(slim[0].links[0]) === 'feedface' && !slim[0].links.some((l) => /^https:\/\/www\.facebook\.com/.test(l)), slim[0].links)
+  check('words and pictures only on cards that can be the member\'s', slim[1].text === null && slim[1].media === null && slim[2].text !== null && slim[2].media !== null && slim[0].text !== null)
+  check('the page link only on brand-page cards, and SCOUT\'s page links never sent', slim[3].pageHref === 'https://www.facebook.com/jane' && slim[0].pageHref === null && !('pageLinks' in slim[0]))
+  const slimJson = JSON.stringify(slimCards(Array.from({ length: 2400 }, (_, i) => ({ ...fat, id: String(7100000000000000 + i), links: [wrap(`https://kingsloot.com/p${i}`)] })), ['Gomin Planet']))
+  check('2,400 other creators\' cards fit well under what Vercel takes in one request', slimJson.length < 1_500_000, slimJson.length)
+
+  // What is said for a brand, and for one where nothing was read.
+  check('a page found from the brand\'s ads is said', scanNote('Kings Loot', { cards: [], pageIds: ['1270039906485326'], pageFrom: 'cards' }) === 'Its Meta page (1270039906485326) was found from its ads and read.')
+  check('a page not found says why, what was searched, and what to do', /^Its Meta page was not found \(more than one advertiser has that name\), so only the search for "NOBL" was read\. Add its page in Settings\.$/.test(scanNote('NOBL', { cards: [], pageIds: [], pageWhy: 'several-advertisers-named-so', searched: 'NOBL' })))
+  check('Meta\'s "no ads" is said with the words searched', /Meta shows no active ads with the words "Svaha"\./.test(scanNote('Svaha USA', { cards: [], pageIds: [], searched: 'Svaha', searchNote: 'no-ads' })))
+  check('nothing read: Meta\'s "no ads", SCOUT\'s reason, or "Meta did not say why", never silence', emptyScanLine('Svaha USA', { cards: [], pageIds: [], searchNote: 'no-ads' }) === 'Svaha USA: Meta shows no active ads for it. Nothing was saved, so it can be scanned again.'
+    && emptyScanLine('Vincero', { cards: [], pageIds: [] }) === "Vincero: SCOUT saw no ad cards on Meta's page, and Meta did not say why. Nothing was saved, so it can be scanned again."
+    && /^Movira: not read \(you pressed Stop\)\./.test(emptyScanLine('Movira', { cards: [], pageIds: [], error: 'stopped' })))
+  check('SCOUT\'s reasons in words', scoutWhyWords('meta-blocked') === 'Meta stopped showing ads to this browser for now' && /another language \(fr-fr\)/.test(scoutWhyWords('not-english (fr-fr)')) && scoutWhyWords(null) === 'SCOUT did not say why')
+  check('whether the IDs from TRYBE are right: unknown until an ad with the name shows one', idCheckLine({ onNameAds: 0, fromTrybe: 469, both: 0, fromAds: 0, trybeHow: 'id-start' })?.ok === false && idCheckLine({ onNameAds: 0, fromTrybe: 3, both: 0, fromAds: 0, trybeHow: 'link' }) === null)
+  check('right, wrong, or none read: each said differently', idCheckLine({ onNameAds: 5, fromTrybe: 469, both: 5, fromAds: 0, trybeHow: 'id-start' })!.ok === true
+    && /^None of the 5 Trybe IDs .* MVP uses the 5 IDs from your own ads instead\.$/.test(idCheckLine({ onNameAds: 5, fromTrybe: 469, both: 0, fromAds: 5, trybeHow: 'id-start' })!.text)
+    && /^MVP read no video IDs from TRYBE, so it uses the 1 Trybe ID found/.test(idCheckLine({ onNameAds: 1, fromTrybe: 0, both: 0, fromAds: 1, trybeHow: null })!.text))
 
   console.log('\nThe Ads view')
   const now = Date.parse('2026-12-14T18:00:00Z')
@@ -275,6 +326,27 @@ async function main() {
   const fr = fakeLibrary(5, 30); (fr.document.documentElement as { lang: string }).lang = 'fr-FR'
   const french = await runReader(fr, { maxMs: 30000, idleStop: 3 })
   check('a page not in English is said, not misread', french.lang === 'fr-fr' && french.cards.length === 0)
+  // The brand's page id from the cards: the link under the brand's own name carries its number.
+  const brandLink = { text: 'Kings Loot', href: 'https://www.facebook.com/1270039906485326/' }
+  const pl = fakeLibrary(4, 30, { cardOf: (i) => adCard(i, i === 0 ? { pageLink: brandLink } : i === 1 ? { pageLink: { text: 'Gomin Planet', href: 'https://www.facebook.com/profile.php?id=61550000000001' } } : i === 2 ? { noDetails: true, header: 'Gomin Planet', partner: 'Kings Loot', pageLink: brandLink } : { noDetails: true, header: 'Kings Loot', pageLink: brandLink }) })
+  const plr = await runReader(pl, { maxMs: 30000, idleStop: 3 })
+  const links0 = plr.cards[0]?.pageLinks as Array<{ text: string; id: string | null }>
+  check('each card\'s Facebook page links read, with their number and words', Array.isArray(links0) && links0.some((l) => l.id === '1270039906485326' && l.text === 'Kings Loot') && links0.some((l) => l.id === null), links0)
+  check('a profile.php?id= link gives its number too', (plr.cards[1]?.pageLinks as Array<{ id: string | null }>).some((l) => l.id === '61550000000001'))
+  check('"Paid partnership with Kings Loot" under the name reads as "Gomin Planet with Kings Loot"', plr.cards[2]?.header === 'Gomin Planet with Kings Loot' && kindOf(String(plr.cards[2]?.header), ['Gomin Planet']).kind === 'partnership-mine', plr.cards[2]?.header)
+  check('with no "See ad details", the name above "Sponsored" is the header', plr.cards[3]?.header === 'Kings Loot', plr.cards[3]?.header)
+  const pagesFromCards = bgFn<(cards: unknown[], name: string) => string[]>('function adWatchPagesFromCards(cards, name) {', 'adWatchPagesFromCards')
+  check('the brand\'s page id from its cards, most cards first, never a creator\'s', JSON.stringify(pagesFromCards(plr.cards, 'Kings Loot')) === '["1270039906485326"]' && pagesFromCards(plr.cards, 'Gomin Planet').join() === '61550000000001' && pagesFromCards(plr.cards, 'NOBL').length === 0)
+  check('"Taste Flavor Co." finds the page named "Taste Flavor"', pagesFromCards([{ pageLinks: [{ text: 'Taste Flavor', id: '111111' }] }], 'Taste Flavor Co.').join() === '111111')
+  const words = bgFn<(n: string) => string>('function adWatchSearchWords(name) {', 'adWatchSearchWords')
+  check('the words searched leave off "USA", "Co." and the like, but never empty a short name', words('Svaha USA') === 'Svaha' && words('Taste Flavor Co.') === 'Taste Flavor' && words('Acme, Inc.') === 'Acme' && words("Gamblin' Golf") === "Gamblin' Golf" && words('US') === 'US' && words('GO Co') === 'GO Co')
+  const empty = await runReader(fakeLibrary(0, 30, { bodyText: 'No ads match your search criteria' }), { maxMs: 30000, idleStop: 3 })
+  check('Meta\'s own "No ads match" is read as no ads, and ended', empty.noAds === true && empty.ended === true && empty.cards.length === 0)
+  const wall = await runReader(fakeLibrary(0, 30, { path: '/login/' }), { maxMs: 30000, idleStop: 3 })
+  const tb = await runReader(fakeLibrary(0, 30, { bodyText: "You're Temporarily Blocked" }), { maxMs: 30000, idleStop: 3 })
+  check('a sign-in wall or a block is said as blocked, never as no ads', wall.blocked === true && wall.ended === false && !wall.noAds && tb.blocked === true)
+  const quiet = await runReader(fakeLibrary(0, 30, { bodyText: 'Ad Library' }), { maxMs: 30000, idleStop: 3 })
+  check('a page that shows nothing and says nothing is neither', !quiet.noAds && !quiet.blocked && quiet.cards.length === 0)
 
   console.log('\nThe wiring')
   const R = read('app/api/ad-watch/route.ts')
@@ -288,25 +360,34 @@ async function main() {
   const M = read('supabase/migrations/493_ad_watch.sql')
   check('migration 493: safe to run twice, Library ID as text, rows only through MVP', (M.match(/create table if not exists/g) || []).length === 4 && /library_id text not null/.test(M) && (M.match(/enable row level security/g) || []).length === 4 && !/create policy/.test(M))
   const F = read('lib/extension-frame.ts')
-  check('MVP asks SCOUT for one brand, polls, and needs SCOUT 1.73.0', /MVP_AD_WATCH_START/.test(F) && /MVP_AD_WATCH_POLL', take: true/.test(F) && /scoutAtLeast\(status\.version, SCOUT_AD_WATCH_MIN_VERSION\)/.test(F))
+  check('MVP asks SCOUT for one brand, polls, and needs SCOUT 1.73.1', /MVP_AD_WATCH_START/.test(F) && /MVP_AD_WATCH_POLL', take: true/.test(F) && /scoutAtLeast\(status\.version, SCOUT_AD_WATCH_MIN_VERSION\)/.test(F))
   const RUN = fnSource('async function adWatchRun(brand) {')
   check('SCOUT stops when the MVP page stops asking', /Date\.now\(\) - job\.lastPollAt > AD_WATCH_ABANDONED_MS/.test(RUN) && /job\.error = 'mvp-page-closed'/.test(RUN))
-  check('SCOUT asks for Facebook access, and never signs in or reads cookies', /askFacebookAccess\(\)/.test(RUN) && !/login|cookies|password/i.test(RUN) && !/login|chrome\.cookies/i.test(fnSource('async function adWatchReadInPage(o) {')))
-  check('SCOUT reads the page first, then the name search, merged by Library ID', RUN.indexOf("readAll('page'") < RUN.indexOf("readAll('search'") && /had\.via = 'both'/.test(RUN))
+  const READER = fnSource('async function adWatchReadInPage(o) {')
+  check('SCOUT asks for Facebook access, and never signs in, types or reads cookies', /askFacebookAccess\(\)/.test(RUN) && !/login|cookies|password/i.test(RUN) && !/chrome\.cookies|password|\.submit\(|\.value\s*=[^=]|location\.(href|assign|replace)\s*[=(]/i.test(READER))
+  check('a sign-in wall only ends the scan, said as meta-blocked', /if \(state === 'blocked'\) return \{ cards, ended: false, blocked: true/.test(READER) && /if \(r\.blocked\) \{ job\.error = 'meta-blocked'; break \}/.test(RUN) && /job\.error === 'meta-blocked'/.test(RUN))
+  check('a known page first, then the search; else the search first, then the page found from its cards', /job\.pageFrom = 'known'\s*await readPages\(wantPages\)\s*await readSearch\(\)/.test(RUN) && RUN.indexOf('await readSearch()\n      let pages = adWatchPagesFromCards') > 0 && /had\.via = 'both'/.test(RUN))
+  check('Meta\'s suggestions only when the cards gave no page', /if \(!pages\.length && !stop\(\) && brand && brand\.findPage\)/.test(RUN))
   check('one scan at a time: another brand is told to wait, never handed this one\'s ads', /SCOUT is still reading ' \+ _adWatchJob\.name/.test(BG))
   check('SCOUT closes its tab when done', /if \(tab\) \{ try \{ await chrome\.tabs\.remove\(tab\.id\) \}/.test(RUN))
   const UI = read('components/labs/TrybeAdWatch.tsx')
   check('the page opens landing pages without the Trybe ID', /href=\{withoutTrybeId\(a\.landingUrl\)!\}/.test(UI) && !/href=\{a\.landingUrl\}/.test(UI))
   check('the page says how many of the member\'s Trybe video IDs MVP knows, and how', /Your Trybe video IDs known/.test(UI) && /from the start of each TRYBE video id/.test(UI))
-  check('a failed read and a failed save say so on screen', /not read \(\$\{res\.error/.test(UI) && /but MVP did not save them/.test(UI))
+  check('a failed read and a failed save say so on screen', /emptyScanLine\(t\.name, res\)/.test(UI) && /but MVP did not save them: \$\{saved\.error\}\. It was not counted as scanned/.test(UI))
+  check('a scan goes slim and gzipped, and is tried again only when the connection drops', /slimCards\(res\.cards/.test(UI) && /new CompressionStream\('gzip'\)/.test(UI) && /'X-Body-Encoding'\] = 'gzip'/.test(UI) && /if \(r\.ok\) return \{ ok: true[^\n]*\n\s*return \{ ok: false/.test(UI) && /AbortSignal\.timeout\(90_000\)/.test(UI))
+  check('the server opens a gzipped scan, with a ceiling', /x-body-encoding'\) === 'gzip'/.test(R) && /maxOutputLength: 40 \* 1024 \* 1024/.test(R) && /const body = await readBody\(request\)/.test(R))
+  check('IDs learned from the member\'s own ads are kept as from an ad, never over one already known', /id_from: 'ad'/.test(R) && /onConflict: 'user_id,trybe_id', ignoreDuplicates: true/.test(R) && /for \(const id of cls\.learnedIds\) myIds\.add\(id\)/.test(R))
+  check('a Meta block stops the whole scan, and keeps what was read before it', /if \(!res\.cards\.length && blocked\) \{[^\n]*break \}/.test(UI) && /if \(blocked\) \{ say\(blockedLine, 'bad'\); break \}/.test(UI))
+  check('whether the IDs read from TRYBE are right is said on the page', /idCheckLine\(v\.idCheck\)/.test(UI) && /a guess: TRYBE sent no Trybe link/.test(UI))
   check('the page never sends a message for the member', !/requestTrybeApi\('POST'/.test(UI) && !/MVP_MESSAGE_BRAND|requestMessageBrand/.test(UI))
   const O = read('components/labs/TrybeOutreach.tsx')
   const N = read('components/labs/TrybeNav.tsx')
   check('a Track page only where Labs opens it', /\{ id: 'adwatch', label: 'Ad Watch'[^\n]*group: 'track'/.test(O) && /if \(t === 'adwatch' && !adWatch\) return/.test(O) && /\{tab === 'adwatch' && adWatch && <TrybeAdWatch \/>\}/.test(O)
     && /\(adWatch \|\| !it\.tabs\.includes\('adwatch'\)\)/.test(N) && /adWatch=\{canUsePreview\('ad_watch', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
   const MF = JSON.parse(read('extension/manifest.json'))
-  check('SCOUT 1.73.0: manifest, the app and the news agree', MF.version === SCOUT_LATEST_VERSION && SCOUT_AD_WATCH_MIN_VERSION === '1.73.0' && SCOUT_RELEASES.some((r) => r.version === '1.73.0' && r.notes.some((n) => n.gate === 'ad_watch')), MF.version)
-  check('the store notes say what 1.73.0 reads, and that it never signs in', /\*\*1\.73\.0\*\*: Ad Watch/.test(read('extension/CHROME-WEB-STORE.md')) && /never signs in to Facebook/.test(read('extension/CHROME-WEB-STORE.md')))
+  check('SCOUT 1.73.1: manifest, the app and the news agree, and Ad Watch needs it', MF.version === SCOUT_LATEST_VERSION && SCOUT_LATEST_VERSION === '1.73.1' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.1' && SCOUT_RELEASES[0].version === '1.73.1' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)
+  const STORE = read('extension/CHROME-WEB-STORE.md')
+  check('the store notes say what 1.73.1 and 1.73.0 read, and that it never signs in', /Latest release: \*\*1\.73\.1\*\*/.test(STORE) && /\*\*1\.73\.0\*\*: Ad Watch/.test(STORE) && /never signs in to Facebook/.test(STORE))
 
   if (failed) { console.log(`\n❌ ad-watch: ${failed} failed`); process.exit(1) }
   console.log('\n✅ ad-watch: SCOUT reads the Ad Library brand by brand, only the member\'s ads are kept, a scan that did not finish says so, and Library IDs stay exact')

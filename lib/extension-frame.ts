@@ -780,8 +780,12 @@ export interface AdWatchBrandResult {
   pageIds: string[]
   pageName: string | null
   pageWhy: string | null
+  /** 1.73.1: where the page came from ('known', 'cards', 'suggestion'), the words searched, and "no-ads" when Meta said so. */
+  pageFrom?: string | null
+  searched?: string | null
+  searchNote?: string | null
 }
-interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?: string | null; phase?: string; read?: number; byPage?: number; bySearch?: number; expected?: number | null; ended?: { page?: boolean; search?: boolean }; pageIds?: string[]; pageName?: string | null; pageWhy?: string | null; cards?: unknown[] }
+interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?: string | null; phase?: string; read?: number; byPage?: number; bySearch?: number; expected?: number | null; ended?: { page?: boolean; search?: boolean }; pageIds?: string[]; pageName?: string | null; pageWhy?: string | null; pageFrom?: string | null; searched?: string | null; searchNote?: string | null; cards?: unknown[] }
 
 /**
  * Read one brand's Meta ads through SCOUT: its advertiser Page(s), then a
@@ -815,6 +819,7 @@ export async function adWatchScanBrand(
         ok: !snap.error, error: snap.error || undefined, cards: Array.isArray(snap.cards) ? snap.cards : [],
         ended: { page: !!snap.ended?.page, search: !!snap.ended?.search }, expected: snap.expected ?? null,
         pageIds: Array.isArray(snap.pageIds) ? snap.pageIds : [], pageName: snap.pageName ?? null, pageWhy: snap.pageWhy ?? null,
+        pageFrom: snap.pageFrom ?? null, searched: snap.searched ?? null, searchNote: snap.searchNote ?? null,
       }
     }
   }
