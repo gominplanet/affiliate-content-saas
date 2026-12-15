@@ -54,6 +54,9 @@ export const NO_ANSWER_DAYS = 7
 export const RECONFIRM_DAYS = 90
 /** The member's own ads at a brand from which "many ads" asks the gap question. */
 export const GAP_ADS = 20
+/** Ads Meta shows that TRYBE does not track, from which the gap question is
+ *  asked whatever the total (lib/ad-gap GAP_MIN). */
+export const GAP_UNTRACKED = 5
 
 const n = (v: number) => v.toLocaleString('en-US')
 const clean = (v: unknown, max = 400) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
@@ -190,6 +193,8 @@ export interface DraftFacts {
   contact?: string | null
   /** The member's own active ads Ad Watch found at the brand. */
   adCount?: number | null
+  /** TRYBE's count of the live ads it tracks there: null for none, absent when not read. */
+  trybeLive?: { count: number; unit: 'ads' | 'videos' } | null
   /** The earliest start date of those ads (YYYY-MM-DD). */
   firstStart?: string | null
   /** Sales Trybe credits, as the member reads them in Trybe, and over how many weeks. */
@@ -249,7 +254,13 @@ export function draftText(kind: ReqKind, f: DraftFacts): string {
     case 'gap': {
       const said: string[] = []
       const since = dayWords(f.firstStart)
-      if (f.adCount) said.push(`We’re really happy to see our videos running: we count ${n(f.adCount)} active ${f.adCount === 1 ? 'ad' : 'ads'} in Meta’s Ad Library${since ? ` since ${since}` : ''}.`)
+      // TRYBE's own count beside Meta's, only when it shows a gap: two facts, never a guess.
+      const t = f.trybeLive
+      const trybeSaid = !f.adCount || t === undefined ? ''
+        : t === null ? ', while Trybe’s analytics show no live ads for us there'
+          : t.unit === 'ads' && t.count < f.adCount ? `, while Trybe’s analytics show ${n(t.count)} live ${t.count === 1 ? 'ad' : 'ads'} for us there`
+            : ''
+      if (f.adCount) said.push(`We’re really happy to see our videos running: we count ${n(f.adCount)} active ${f.adCount === 1 ? 'ad' : 'ads'} in Meta’s Ad Library${since ? ` since ${since}` : ''}${trybeSaid}.`)
       else said.push('We’re really happy to see our videos running.')
       if (f.creditedSales != null && f.weeks) said.push(`On our side Trybe shows ${dollars(f.creditedSales)} in sales over the last ${n(f.weeks)} ${f.weeks === 1 ? 'week' : 'weeks'}, which feels low for that many ads.`)
       said.push(`Could you check whether ${progIs} uses Trybe or platform attribution, and how Meta’s purchase numbers for these ads compare?`)
@@ -336,6 +347,18 @@ export interface AdFacts {
   /** The member marked the brand's store as not connected in Ad Watch. */
   notConnected: boolean
   paysOnSpend: boolean
+  /** TRYBE's own count of the live ads it tracks at the brand (lib/ad-gap,
+   *  its Analytics, last 30 days): null when it tracks none, absent when
+   *  TRYBE was not read. */
+  trybe?: { count: number; unit: 'ads' | 'videos' } | null
+}
+
+/** Meta's ads at the brand beyond the ones TRYBE tracks, when both count ads;
+ *  null when that cannot be said. Pure. */
+export function untrackedOf(ads: AdFacts | null | undefined): number | null {
+  if (!ads || ads.trybe === undefined) return null
+  if (ads.trybe === null) return ads.active
+  return ads.trybe.unit === 'ads' ? Math.max(0, ads.active - ads.trybe.count) : null
 }
 
 export interface ProgramIn {
@@ -400,6 +423,8 @@ export function planAsk(p: ProgramIn, now: number, openAtBrand: boolean): Ask | 
   }
   if (basis === 'ad_spend') return { kind: 'ad_spend', trigger: 'ad-spend', why: `${brand} pays on ad spend, so ask how you will see the spend.` }
   if (basis === 'per_submission' || basis === 'flat_fee') return null
+  const untracked = untrackedOf(ads)
+  if (ads && untracked != null && untracked >= GAP_UNTRACKED) return { kind: 'gap', trigger: 'gap', why: `Meta shows ${n(ads.active)} of your ads running at ${brand}, and TRYBE tracks ${ads.trybe ? n(ads.trybe.count) : 'none'} of them. How it counts sales is not known.` }
   if (ads && ads.active >= GAP_ADS) return { kind: 'gap', trigger: 'gap', why: `Ad Watch sees ${n(ads.active)} of your ads running at ${brand}, and how it counts sales is not known.` }
   const store = ads?.notConnected ? unconfirmedStores(p)[0] ?? null : null
   if (store) return { kind: 'store', trigger: 'store', why: `You marked a store of ${brand}’s as not connected to Trybe.` }
@@ -416,7 +441,7 @@ export function draftFactsOf(p: ProgramIn, extra: Partial<DraftFacts> = {}): Dra
   const k = knownModel(p)
   return {
     brand: p.brandName, program: p.programName,
-    adCount: p.ads?.active || null, firstStart: p.ads?.firstStart ?? null, otherPages: p.ads?.otherPages ?? [],
+    adCount: p.ads?.active || null, trybeLive: p.ads?.trybe, firstStart: p.ads?.firstStart ?? null, otherPages: p.ads?.otherPages ?? [],
     domain: unconfirmedStores(p)[0] ?? p.ads?.domains[0] ?? null,
     understood: k.model === 'trybe' || k.model === 'platform' ? { model: k.model, window: k.window } : null,
     hintWhy: p.listing.hintWhy,

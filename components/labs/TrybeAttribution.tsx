@@ -15,6 +15,8 @@ import { Loader2, MessageSquareText, Copy, ExternalLink, AlertTriangle, Info, Ch
 import { toast } from 'sonner'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats } from '@/lib/trybe-mybrands'
+import { trybeFactFor, trybeReadOf, type TrybeRead } from '@/lib/ad-gap'
+import { readAds } from './useTrybeAds'
 import {
   BASIS_WORDS, MODEL_WORDS, adviceFor, basisOf, dayWords, draftFactsOf, draftText, factLine, flagsOf, followUpText, latestAnswer,
   parseListing, planAsk, waitingOf, windowWords,
@@ -51,9 +53,13 @@ async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok:
   }
 }
 
-const programIn = (v: ProgramView): ProgramIn => ({
+/** One program, with TRYBE's own count of the live ads it tracks at the brand
+ *  beside Ad Watch's (lib/ad-gap), when TRYBE was read. */
+const programIn = (v: ProgramView, trybe: TrybeRead | null = null): ProgramIn => ({
   brandKey: v.brandKey, brandName: v.brandName, programKey: v.programKey, programName: v.programName, listing: parseListing(v.listingText),
-  joinedAt: v.joinedAt, submitted: v.submitted, words: v.words, price: null, ads: v.ads, mine: v.mine, requests: v.requests, pooled: v.pooled,
+  joinedAt: v.joinedAt, submitted: v.submitted, words: v.words, price: null,
+  ads: v.ads && trybe ? { ...v.ads, trybe: trybeFactFor(trybe, { brandId: v.brandId, name: v.brandName }) } : v.ads,
+  mine: v.mine, requests: v.requests, pooled: v.pooled,
 })
 const trybeBrandUrl = (id: string | null) => (id ? `https://jointrybe.com/creator/brands/${encodeURIComponent(id)}` : 'https://jointrybe.com/creator')
 const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copied. Paste it to the brand and send it yourself.') } catch { toast.error('Could not copy: select the text and copy it.') } }
@@ -66,12 +72,18 @@ export default function TrybeAttribution() {
   const [showAll, setShowAll] = useState(false)
   const [focus, setFocus] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // TRYBE's live ads per brand (its Analytics, through SCOUT), for the gap question.
+  const [trybe, setTrybe] = useState<TrybeRead | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     // The brands the member works with, from Trybe through SCOUT; else the ones MVP already knows.
     let brands: unknown = null
-    const stats = await requestTrybeApi('GET', '/backend/api/creator/v2/brands/stats?period=all').catch(() => null)
+    const [stats, live] = await Promise.all([
+      requestTrybeApi('GET', '/backend/api/creator/v2/brands/stats?period=all').catch(() => null),
+      readAds('30d').catch(() => ({ read: null, problem: null })),
+    ])
+    setTrybe(trybeReadOf(live.read, live.problem?.text ?? null).read)
     if (stats?.ok) brands = readBrandStats(stats.json).map((b) => ({ id: b.id, name: b.name, programs: b.programs, enrolledAt: b.enrolledAt, submitted: b.submitted }))
     setNote(stats?.ok ? null : `SCOUT could not read your brands from Trybe (${stats?.error || 'no answer'}), so only the brands Ad Watch and your questions know are shown. Open Trybe in this browser and reload to see them all.`)
     const r = await api<ViewData>({ action: 'view', brands }, 90_000)
@@ -91,7 +103,7 @@ export default function TrybeAttribution() {
     const open = new Set(data.programs.flatMap((p) => p.requests.filter((r) => r.status === 'drafted' || r.status === 'sent').map((r) => r.brandKey)))
     const asked = new Set<string>()
     return data.programs.map((v) => {
-      const p = programIn(v)
+      const p = programIn(v, trybe)
       const last = [...v.requests].sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0] ?? null
       const waiting = last ? waitingOf(last, now) : null
       // One message per brand at a time: only the first program at a brand gets its question.
@@ -99,7 +111,7 @@ export default function TrybeAttribution() {
       if (ask) asked.add(v.brandKey)
       return { v, p, last, waiting, ask, flags: flagsOf(p, now), answer: latestAnswer(v.mine) }
     }).sort((a, b) => (b.flags.some((f) => f.red) ? 1 : 0) - (a.flags.some((f) => f.red) ? 1 : 0) || (b.v.ads?.active ?? 0) - (a.v.ads?.active ?? 0) || a.v.brandName.localeCompare(b.v.brandName))
-  }, [data, now, focus])
+  }, [data, now, focus, trybe])
 
   const followUps = rows.filter((r) => r.waiting?.state === 'follow_up_due')
   const asks = rows.filter((r) => r.ask).sort((a, b) => TRIGGER_RANK[a.ask!.trigger] - TRIGGER_RANK[b.ask!.trigger] || (b.v.ads?.active ?? 0) - (a.v.ads?.active ?? 0) || a.v.brandName.localeCompare(b.v.brandName))
