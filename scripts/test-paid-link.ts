@@ -9,7 +9,7 @@
  */
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { NO_TOTALS, type AdVideo } from '../lib/trybe-ads'
+import { NO_TOTALS, rowShape, type AdVideo } from '../lib/trybe-ads'
 import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, TRYBE_PAY_RULE, CHECK_CLICKS, PAY_WINDOW_DAYS } from '../lib/paid-link'
 
 let failed = 0
@@ -25,7 +25,7 @@ function main() {
   console.log('\nOne video, from TRYBE\'s own numbers')
   check('TRYBE\'s window is 7 days; 100 clicks past it with no order is the flag', PAY_WINDOW_DAYS === 7 && CHECK_CLICKS === 100)
   const earning = paidVideo(vid('a', 'Kings Loot', { clicks: 400, earned: 31.5 }), 50)
-  check('earned anything: paying, said as orders through your link', earning.state === 'earning' && /\$31\.5/.test(earning.text) && /through your Trybe link/.test(earning.text), earning)
+  check('earned anything: paying, said as orders through your link, never "Paying. Paying:"', earning.state === 'earning' && /^TRYBE recorded \$31\.50 earned on it in 30 days, so orders come through your Trybe link\.$/.test(earning.text), earning)
   const flag = paidVideo(vid('b', 'Kings Loot', { clicks: 640, earned: 0 }), 40)
   check('600 clicks past their 7 days and $0: check the link, with the newer ones said', flag.state === 'check' && flag.settled === 600 && /^600 link clicks more than 7 days old and not one paid order\. Check that this brand's ads send people through your Trybe link\. 40 newer clicks can still turn into an order\.$/.test(flag.text), flag)
   const few = paidVideo(vid('c', 'BRYN', { clicks: 60, earned: 0 }), 20)
@@ -38,7 +38,9 @@ function main() {
   check('the 7 day clicks not known: never flagged, and said so', noRecent.state === 'few' && noRecent.settled === null && /could not read how many are under 7 days old/.test(noRecent.text), noRecent)
   const noEarn = paidVideo(vid('g', 'NOBL', { clicks: 900, earned: null }), 10)
   const noClicks = paidVideo(vid('h', 'NOBL', { clicks: null, earned: 0 }), null)
-  check('TRYBE sent no earnings, or no clicks: not known, never "paying" or zero', noEarn.state === 'unknown' && /no earnings/.test(noEarn.text) && noClicks.state === 'unknown' && /no link clicks/.test(noClicks.text))
+  check('TRYBE sent no earnings: not known, never "paying"', noEarn.state === 'unknown' && /no earnings/.test(noEarn.text))
+  // Seb's first read: TRYBE's list sent earnings but no clicks for any video.
+  check('earned nothing, no clicks sent: said as earned nothing, never called a link problem', noClicks.state === 'zero' && /^Earned nothing in 30 days\. TRYBE sent no link clicks for it, so MVP cannot tell a link that is not yours from no one clicking\.$/.test(noClicks.text), noClicks)
 
   console.log('\nEvery video, by brand')
   const month = [
@@ -48,12 +50,14 @@ function main() {
   ]
   const week = [vid('1', 'Kings Loot', { clicks: 40 }), vid('4', 'BRYN', { clicks: 300 })]
   const whole = paidCheck(month, week, true)
-  check('a video that never ran is left out, and a video listed twice counts once', whole.videos.length === 5 && !whole.videos.some((v) => v.brand === 'Idle') && whole.videos.filter((v) => v.id === '1').length === 1)
+  check('every video TRYBE listed is kept, earning or not, and a video listed twice counts once', whole.videos.length === 6 && whole.videos.find((v) => v.brand === 'Idle')!.state === 'no-clicks' && whole.videos.filter((v) => v.id === '1').length === 1 && paidCheck([{ ...vid('z', 'Empty'), live: null, liveAds: null }], [], true).videos.length === 0)
   check('missing from a whole 7 day list: no clicks in those 7 days, so all past the window', whole.videos.find((v) => v.id === '2')!.state === 'check' && whole.videos.find((v) => v.id === '2')!.settled === 200 && whole.videos.find((v) => v.id === '5')!.recent === 0)
   check('what needs you first: check, then too few, then too early, then paying', whole.videos[0].state === 'check' && whole.videos.at(-1)!.state === 'earning', whole.videos.map((v) => v.state))
   const kl = whole.brands.find((b) => b.brand === 'Kings Loot')!
   check('a brand rolls up its videos to check and their clicks past 7 days', whole.brands[0].brand === 'Kings Loot' && kl.check === 2 && kl.settled === 800 && kl.earning === 1 && kl.state === 'check', kl)
-  check('counts per state', whole.counts.check === 2 && whole.counts.waiting === 1 && whole.counts.few === 1 && whole.counts.earning === 1, whole.counts)
+  check('counts per state, and how many videos came with clicks', whole.counts.check === 2 && whole.counts.waiting === 1 && whole.counts.few === 1 && whole.counts.earning === 1 && whole.counts['no-clicks'] === 1 && whole.clicksKnown === 6, whole.counts)
+  const blind = paidCheck([vid('p', 'NOBL', { earned: 2011.01 }), vid('q', 'Chef Preserve', { earned: 0 }), vid('r', 'Chef Preserve', { earned: 0 }), vid('s', 'Chef Preserve', { earned: 29.25 })], [], true)
+  check('no clicks for any video: none flagged to check, the ones that earned nothing counted by brand', blind.clicksKnown === 0 && blind.counts.check === 0 && blind.counts.zero === 2 && blind.brands[0].brand === 'Chef Preserve' && blind.brands[0].zero === 2 && blind.brands[0].earning === 1 && trybeNote(blind.brands, new Date()) === '', blind.brands)
   const cut = paidCheck(month, week, false)
   check('a 7 day list that was cut: a video missing from it is not known, never flagged', cut.videos.find((v) => v.id === '2')!.state === 'few' && cut.videos.find((v) => v.id === '2')!.recent === null)
   const noWeek = paidCheck(month, null, false)
@@ -83,6 +87,8 @@ function main() {
   check('Ad Watch says what an ad without your ID costs', /Sales from \{[^}]+\} pay you nothing, even when Meta counts them\./.test(W) && /so sales from \$\{[^}]+\} pay you nothing\./.test(read('lib/ad-watch.ts')))
   check('the note is read only, copied, and sent by you: MVP never sends it', /<textarea readOnly value=\{note\}/.test(P) && /MVP never sends it/.test(P) && !/fetch\(/.test(P))
   check('the earnings list and the hook list both: the videos that earned nothing are reached', /readHookVideos\('30d', fresh\)/.test(P) && /readHookVideos\('7d', fresh\)/.test(P) && /complete: r\.limit != null && rows < r\.limit/.test(read('components/labs/useTrybeAds.ts')))
+  check('what one video entry carries: field names one level down, never a value', rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' }, ads: [{ adId: 9 }] }] }) === 'earnings, submission{id, title}, ads[adId]' && !/Secret|31\.5|abc/.test(rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' } }] }) || '') && rowShape({ data: [] }) === null)
+  check('no clicks from TRYBE: said, with the field names it sent, and no green all clear', /No link clicks came from TRYBE, so no brand could be checked by its clicks\./.test(P) && /What TRYBE sends for each video \(field names only\): \{r\.shape\}/.test(P) && /\{!noClicks && \(toCheck\.length === 0/.test(P) && /TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay\./.test(P) && /shape: v\.ok \? rowShape\(v\.json\) : null/.test(read('components/labs/useTrybeAds.ts')))
   check('a failed read is said, never zeros', /Nothing was checked: \{r\.why\}/.test(P) && /TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window/.test(P))
   // THE ANSWER FIRST (Seb, same day, mid scan: "I don't know what I'm supposed to be seeing").
   check('Ad Watch opens on Paid link check, first of the tabs, and says to start there', /useState<Pane>\('paid'\)/.test(W) && /\(\[\['paid', 'Paid link check'\], \['alerts', `Meta alerts/.test(W) && /Start with Paid link check\./.test(W))

@@ -187,6 +187,21 @@ export function readAdVideos(json: unknown): AdVideo[] {
   return out
 }
 
+/** WHAT ONE VIDEO ENTRY CARRIES, as field names only, one level down
+ *  ("earnings, submission{id, title}"), never a value (Paid link check, Seb,
+ *  2026-12-15: every video read "Not sent" for link clicks). Said when a
+ *  number MVP needs is missing, so the right field can be read next. Pure. */
+export function rowShape(json: unknown): string | null {
+  const row = adVideoRows(json).find(isObj)
+  if (!row) return null
+  return Object.keys(row).slice(0, 30).map((k) => {
+    const v = row[k]
+    if (isObj(v)) return `${k}{${Object.keys(v).slice(0, 12).join(', ')}}`
+    if (Array.isArray(v)) return `${k}[${isObj(v[0]) ? Object.keys(v[0]).slice(0, 8).join(', ') : ''}]`
+    return k
+  }).join(', ')
+}
+
 /** Totals from the videos, for whatever TRYBE's totals left out: sums for
  *  counts and money, rates weighted by impressions (a plain average when no
  *  video has impressions). A total TRYBE sent always wins. Pure. */

@@ -21,7 +21,7 @@ const AMBER = '#B45309'
 const RED = '#DC2626'
 const soft = { color: 'var(--text-2)' }
 const n = (x: number) => x.toLocaleString('en-US')
-const TONE: Record<PaidState, string | undefined> = { check: RED, few: AMBER, waiting: undefined, 'no-clicks': undefined, unknown: AMBER, earning: GREEN }
+const TONE: Record<PaidState, string | undefined> = { check: RED, few: AMBER, zero: AMBER, waiting: undefined, 'no-clicks': undefined, unknown: AMBER, earning: GREEN }
 
 /** Both lists by id, the first one's entry kept. */
 function union(a: AdVideo[], b: AdVideo[] | undefined): AdVideo[] {
@@ -29,7 +29,7 @@ function union(a: AdVideo[], b: AdVideo[] | undefined): AdVideo[] {
   return [...a, ...(b ?? []).filter((v) => !seen.has(v.id))]
 }
 
-type Read = { check: PaidRead | null; why: string | null; cut: boolean; loading: boolean }
+type Read = { check: PaidRead | null; why: string | null; cut: boolean; loading: boolean; shape?: string | null }
 
 export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   /** What Ad Watch read in Meta for this brand, or null when it has no row. */
@@ -53,12 +53,15 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
     const weekRead = w.read && w.read.source === 'full' && w.read.videosRead !== false ? w.read : null
     const week = weekRead ? union(weekRead.videos, wh?.videos) : null
     const weekWhole = !!weekRead && (whole(weekRead) || !!wh?.complete)
-    setR({ check: paidCheck(month, week, weekWhole), why: null, cut: !(whole(m.read) || !!mh?.complete), loading: false })
+    setR({ check: paidCheck(month, week, weekWhole), why: null, cut: !(whole(m.read) || !!mh?.complete), loading: false, shape: m.read.shape ?? null })
   }, [])
   useEffect(() => { void read() }, [read])
 
   const note = useMemo(() => (r.check ? trybeNote(r.check.brands, new Date()) : ''), [r.check])
   const toCheck = r.check?.brands.filter((b) => b.check > 0) ?? []
+  // No clicks sent for any video: nothing could be checked by clicks, said so, and the videos that earned nothing are listed by brand instead.
+  const noClicks = !!r.check && r.check.videos.length > 0 && r.check.clicksKnown === 0
+  const zeroBrands = r.check?.brands.filter((b) => b.zero > 0) ?? []
   const copy = async () => {
     try { await navigator.clipboard.writeText(note); toast.success('Copied. Send it to TRYBE support yourself.') } catch { toast.error('Could not copy: select the text and copy it.') }
   }
@@ -90,8 +93,34 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
           {!r.check.recentKnown && <p className="mb-2" style={{ color: AMBER }}>TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window and nothing is flagged to check.</p>}
           {r.cut && <p className="mb-2" style={{ color: AMBER }}>TRYBE listed its top 100 videos by earnings and by hook rate; a video outside both is not checked here.</p>}
 
-          <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Brands to check</h4>
-          {toCheck.length === 0
+          {noClicks && (
+            <div className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
+              <p className="font-semibold">No link clicks came from TRYBE, so no brand could be checked by its clicks.</p>
+              <p className="mt-0.5">TRYBE&rsquo;s list of your videos sends what each earned, but no link clicks MVP can read. Until it does, the videos that earned nothing in {PAID_READ_DAYS} days are listed by brand below: that can mean a link that is not yours, or no one clicking.</p>
+              {r.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for each video (field names only): {r.shape}</p>}
+            </div>
+          )}
+
+          <h4 className="text-[13px] font-semibold mt-3 mb-1.5">{noClicks ? 'Brands whose videos earned nothing' : 'Brands to check'}</h4>
+          {noClicks && (zeroBrands.length === 0
+            ? <p className="mb-2" style={soft}>Every video in TRYBE&rsquo;s list earned something in {PAID_READ_DAYS} days. TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay.</p>
+            : (
+              <ul className="space-y-2 mb-2">{zeroBrands.map((b) => {
+                const m = metaLine(metaOf(b.brandId, b.brand), b.brand)
+                return (
+                  <li key={b.brandKey} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
+                    <p className="text-[13px] font-semibold">{b.brand}: {b.zero === 1 ? 'one video' : `${n(b.zero)} videos`} earned nothing in {PAID_READ_DAYS} days{b.earning ? `, while ${b.earning === 1 ? 'one other' : `${n(b.earning)} others`} did` : ''}.</p>
+                    <p className="mt-0.5" style={{ color: m.tone === 'bad' ? RED : m.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>Meta: {m.text}</p>
+                    {onScan && (
+                      <button onClick={() => onScan({ brandId: b.brandId, name: b.brand })} disabled={scanning} className="text-[12px] font-semibold mt-1.5 inline-flex items-center gap-1 underline disabled:opacity-40" style={{ color: PURPLE }}>
+                        <Radar size={12} /> Scan {b.brand} in Meta&rsquo;s Ad Library
+                      </button>
+                    )}
+                  </li>
+                )
+              })}</ul>
+            ))}
+          {!noClicks && (toCheck.length === 0
             ? <p className="mb-2 inline-flex items-center gap-1.5" style={soft}><Check size={13} style={{ color: GREEN }} /> No brand has {n(CHECK_CLICKS)} or more link clicks past their 7 days with no paid order.</p>
             : (
               <ul className="space-y-2 mb-2">{toCheck.map((b) => {
@@ -110,7 +139,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
                   </li>
                 )
               })}</ul>
-            )}
+            ))}
 
           {note && (
             <div className="rounded-lg border p-2.5 mb-3" style={{ borderColor: 'var(--border-2)' }}>
@@ -126,13 +155,13 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
               <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Every video</h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-[12.5px]">
-                  <thead><tr className="text-left" style={soft}>{['Video', 'Brand', `Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old', `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
+                  <thead><tr className="text-left" style={soft}>{['Video', 'Brand', ...(noClicks ? [] : [`Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old']), `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
                   <tbody>{r.check.videos.map((v) => (
                     <tr key={v.id} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
                       <td className="py-1.5 pr-3 max-w-[22ch]">{v.title || <span style={soft}>No title</span>}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{v.brand}</td>
-                      <td className="py-1.5 pr-3 tabular-nums">{v.clicks == null ? <span style={soft}>Not sent</span> : n(v.clicks)}</td>
-                      <td className="py-1.5 pr-3 tabular-nums">{v.recent == null ? <span style={soft}>Not known</span> : n(v.recent)}</td>
+                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.clicks == null ? <span style={soft}>Not sent</span> : n(v.clicks)}</td>}
+                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.recent == null ? <span style={soft}>Not known</span> : n(v.recent)}</td>}
                       <td className="py-1.5 pr-3 tabular-nums">{v.earned == null ? <span style={soft}>Not sent</span> : `$${v.earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</td>
                       <td className="py-1.5 pr-3 max-w-[56ch]"><span className="font-semibold" style={{ color: TONE[v.state] }}>{PAID_WORDS[v.state]}.</span> {v.text}</td>
                     </tr>
