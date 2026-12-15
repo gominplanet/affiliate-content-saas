@@ -9,6 +9,7 @@ import {
   type PictureCheck,
 } from '../lib/picture-rules'
 import { canUsePreview } from '../lib/labs-preview'
+import { builderFeatureOpen } from '../lib/trybe-plan'
 
 let fails = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -114,14 +115,15 @@ function reply(rs: Array<Record<string, unknown>>): Record<string, unknown> { re
   const cron = readFileSync('app/api/cron/review-edits/route.ts', 'utf8')
   const api = readFileSync('app/api/review-edit/route.ts', 'utf8')
   const card = readFileSync('components/labs/TrybeStudioVideos.tsx', 'utf8')
-  check('Labs: admin first', canUsePreview('picture_rules', 'admin') && !canUsePreview('picture_rules', 'pro'))
-  check('looked at only for members it is open to, a Video Builder video, never a clip', /if \(!row \|\| row\.status !== 'done' \|\| row\.studio_role === 'clip' \|\| !row\.studio_brand_id\) return null/.test(S) && /if \(!canUsePreview\('picture_rules', tier\)\) return null/.test(S))
+  // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
+  check('open to Pro and TRYBE MVP Plus, not TRYBE MVP Free', canUsePreview('picture_rules', 'admin') && builderFeatureOpen('picture_rules', 'pro', null) && builderFeatureOpen('picture_rules', 'trial', 'month') && !builderFeatureOpen('picture_rules', 'trial', null))
+  check('looked at only for members it is open to, a Video Builder video, never a clip', /if \(!row \|\| row\.status !== 'done' \|\| row\.studio_role === 'clip' \|\| !row\.studio_brand_id\) return null/.test(S) && /if \(!await builderOpenFor\(db, userId, 'picture_rules'\)\.catch\(\(\) => false\)\) return null/.test(S) && /open\.set\(r\.user_id, await builderOpenFor\(db, r\.user_id, 'picture_rules'\)/.test(S))
   check('its brief’s rules, or said as none', /const rules = pictureRulesOf\(sheet\)/.test(S) && /state: 'none', none,/.test(S))
   check('the finished file one picture a second, through MVP’s eyes, booked under its own name', /'\/probe', \{ url, at: eyesTimes\(seconds\), width: EYES_WIDTH \}/.test(S) && /system: PICTURE_SYSTEM/.test(S) && /feature: 'studio_picture_rules'/.test(S))
   check('kept with the caption check, each read fresh so neither is lost', /async function keepCheck\(/.test(S) && /\.\.\.check \} \}\)/.test(S) && /freshUrl !== url/.test(S))
   check('after the make, captions then pictures, one after the other', /try \{ await checkCaptions\(db, id, job\.userId\) \}[^\n]*\n\s*try \{ await checkPictures\(db, id, job\.userId\) \}/.test(cb))
   check('and by the cron for any that fell over', /pictureChecksDue\(editDb\(\), 1\)/.test(cron) && /studio_role\.is\.null,studio_role\.neq\.clip/.test(S))
-  check('the page gets what the card says, only for members it is open to', /pictures: r\.status === 'done' && r\.studio_role !== 'clip' \? pictureCheckWords\(r\.info\?\.pictureCheck, \{ expected: !!o\.pictures, madeAt: r\.made_at \}\) : null/.test(api) && /\{ pictures: canUsePreview\('picture_rules', g\.tier\) \}/.test(api))
+  check('the page gets what the card says, only for members it is open to', /pictures: r\.status === 'done' && r\.studio_role !== 'clip' \? pictureCheckWords\(r\.info\?\.pictureCheck, \{ expected: !!o\.pictures, madeAt: r\.made_at \}\) : null/.test(api) && /\{ pictures: builderFeatureOpen\('picture_rules', g\.tier, g\.trybePlan\) \}/.test(api))
   check('the card shows it, and keeps looking while it runs', /<PictureRules p=\{e\.studio\.pictures\} \/>/.test(card) && /e\.studio\?\.pictures\?\.tone === 'wait'/.test(card))
 }
 

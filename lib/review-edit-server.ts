@@ -29,7 +29,7 @@ import { driveAccessToken, driveMediaUrl } from '@/lib/google-drive'
 import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
 import { checkUsageCap, PRIMARY_FEATURE, reviewEditCapFor, trybeEditCapFor } from '@/lib/usage-cap'
-import { trybePlanOf, trybePlanTrialing, plusAllowances, lookKitOpen, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, lookKitOpen, builderFeatureOpen, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { introCap, introNote } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
@@ -318,6 +318,11 @@ async function tierOf(db: Db, userId: string): Promise<string> {
   const { data } = await db.from('integrations').select('tier').eq('user_id', userId).maybeSingle()
   return String(data?.tier || 'pro')
 }
+/** Whether a Video Builder feature that left Labs is open to a member: Pro, the team, or TRYBE MVP Plus (lib/trybe-plan builderFeatureOpen). */
+async function builderOpenFor(db: Db, userId: string, feature: 'sound_effects' | 'set_eyes' | 'picture_rules' | 'long_take'): Promise<boolean> {
+  const { data } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
+  return builderFeatureOpen(feature, String(data?.tier || 'pro'), trybePlanOf(data))
+}
 /** Whether a member has the look kit and its overlays: Pro, the team, or TRYBE MVP Plus (lib/trybe-plan lookKitOpen). */
 async function kitOpenFor(db: Db, userId: string): Promise<boolean> {
   const { data } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
@@ -415,7 +420,7 @@ export async function readTakes(db: Db, row: EditRow): Promise<void> {
       : Promise.resolve([])
     // MVP'S EYES (lib/set-eyes, Labs): this clip one picture a second, beside the set's B-roll, each file looked at
     // once for the set. A look that fails falls back to the old one, said on the card.
-    const eyesOn = row.studio_role === 'clip' && canUsePreview('set_eyes', who.tier)
+    const eyesOn = row.studio_role === 'clip' && await builderOpenFor(db, who.userId, 'set_eyes').catch(() => false)
     const cameraLook: Promise<OnCamera | null> = eyesOn ? eyesOnCamera(row, src.review, probe.data.duration, lines, who).catch(() => null) : Promise.resolve(null)
     const eyes = eyesOn && src.broll ? await eyesOnBroll(db, row, src.broll, who).catch(() => null) : null
     // THE PRODUCT CUT OUT of what MVP saw (lib/product-cutout), once for the set, beside the rest of the read.
@@ -708,7 +713,7 @@ async function readVoiceover(db: Db, row: EditRow, src: { review: Readable; brol
   // lays them, and fills any line without one with the clips taking turns.
   const lines = linesOf(words)
   // MVP'S EYES (lib/set-eyes, Labs): the set's B-roll one picture a second, each file looked at once for the set.
-  const eyesOn = clip && canUsePreview('set_eyes', who.tier)
+  const eyesOn = clip && await builderOpenFor(db, who.userId, 'set_eyes').catch(() => false)
   const eyes = eyesOn ? await eyesOnBroll(db, row, src.broll, who).catch(() => null) : null
   // THE PRODUCT CUT OUT of what MVP saw (lib/product-cutout), once for the set, beside the rest of the read.
   const cutLook = eyes ? cutoutForSet(db, row, eyes, who).catch(() => null) : Promise.resolve(null)
@@ -1369,10 +1374,10 @@ async function startAssembling(db: Db, first: EditRow): Promise<void> {
   // EVENT PACKS (lib/event-packs; Seb, 2026-12-09): the holiday, a sale, Valentine's and the year's big events,
   // put on a video that talks about them. Wherever the look kit is: Pro and TRYBE MVP Plus since 2026-12-10.
   const packsOpen = packsOpenFor(kitAllowed, tier)
-  // SOUND EFFECTS (lib/sfx; Seb, 2026-12-10): Labs first, and only when the set's look asks for them.
-  const sfxOpen = kitAllowed && canUsePreview('sound_effects', tier)
-  // THE VOICE LEVELLED (lib/set-eyes step 1, Labs): every clip to the same loudness as the video is put together.
-  const levelOn = canUsePreview('set_eyes', tier)
+  // SOUND EFFECTS (lib/sfx; Seb, 2026-12-10): only when the set's look asks for them. Pro and TRYBE MVP Plus since 2026-12-15.
+  const sfxOpen = kitAllowed && await builderOpenFor(db, first.user_id, 'sound_effects').catch(() => false)
+  // THE VOICE LEVELLED (lib/set-eyes step 1): every clip to the same loudness as the video is put together. Pro and Plus since 2026-12-15.
+  const levelOn = await builderOpenFor(db, first.user_id, 'set_eyes').catch(() => false)
   const offer = packsOpen ? await offerOf(db, first).catch(() => null) : null
   const today = todayUS()
   let nextK = 0
@@ -1799,7 +1804,7 @@ export async function checkPictures(db: Db, id: string, userId: string): Promise
   const url = String(out?.url || '')
   if (!url || !ownPath(url, userId)) return null
   const tier = await tierOf(db, userId)
-  if (!canUsePreview('picture_rules', tier)) return null
+  if (!await builderOpenFor(db, userId, 'picture_rules').catch(() => false)) return null
   const was = row.info?.pictureCheck ?? null
   if (!pictureCheckDue(was, url, Date.now())) return null
   const tries = (was && was.url === url && (was.state === 'missed' || was.state === 'checking') ? (was.tries ?? 1) : 0) + 1
@@ -1837,7 +1842,7 @@ export async function pictureChecksDue(db: Db, max = 1): Promise<number> {
   for (const r of data as unknown as Array<{ id: string; user_id: string; outputs: Record<string, { url?: string }> | null; check: PictureCheck | null }>) {
     if (n >= max) break
     if (!pictureCheckDue(r.check, String(r.outputs?.vertical?.url || ''), Date.now())) continue
-    if (!open.has(r.user_id)) open.set(r.user_id, canUsePreview('picture_rules', await tierOf(db, r.user_id)))
+    if (!open.has(r.user_id)) open.set(r.user_id, await builderOpenFor(db, r.user_id, 'picture_rules').catch(() => false))
     if (!open.get(r.user_id)) continue
     if (await checkPictures(db, r.id, r.user_id).catch(() => null)) n++
   }

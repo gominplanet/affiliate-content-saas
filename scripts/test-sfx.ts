@@ -12,6 +12,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { sfxPlan, sfxTake, sfxWords, SFX_LIBRARY, SFX_NAMES, SFX_LEVELS, SFX_WORDS, SFX_GAP, SFX_MAX, SFX_UNDER_VOICE, TITLE_SOUND } from '../lib/sfx'
 import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 import { canUsePreview } from '../lib/labs-preview'
+import { builderFeatureOpen } from '../lib/trybe-plan'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -103,20 +104,21 @@ const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
   check('a look keeps normal', cleanKit({ ...DEFAULT_KIT, sfx: 'normal' }).sfx === 'normal')
   check('a look drops anything else', cleanKit({ ...DEFAULT_KIT, sfx: 'loud' }).sfx === undefined)
   check('admin sees sound effects', canUsePreview('sound_effects', 'admin'))
-  check('Pro does not yet', !canUsePreview('sound_effects', 'pro'))
-  check('a free account does not', !canUsePreview('sound_effects', 'free'))
+  // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
+  check('Pro and TRYBE MVP Plus have them', builderFeatureOpen('sound_effects', 'pro', null) && builderFeatureOpen('sound_effects', 'trial', 'year'))
+  check('TRYBE MVP Free does not (no Video Builder)', !builderFeatureOpen('sound_effects', 'free', null) && !builderFeatureOpen('sound_effects', 'trial', null))
 }
 
 // WIRED THROUGH.
 {
   const server = readFileSync('lib/review-edit-server.ts', 'utf8')
-  check('server: gated by the look and the Labs switch', /const sfxOpen = kitAllowed && canUsePreview\('sound_effects', tier\)/.test(server))
+  check('server: gated by the look and who it is open to', /const sfxOpen = kitAllowed && await builderOpenFor\(db, first\.user_id, 'sound_effects'\)/.test(server))
   check('server: only a look that asks for them', /const sfxLevel: SfxLevel = sfxOpen && choice\?\.sfx && extrasOn\(choice\) \? choice\.sfx : 'none'/.test(server))
   check('server: sends the cues and how far under the voice', /sfx: \{ under: SFX_UNDER_VOICE\[sfxLevel\], cues: sfx \}/.test(server))
   check('server: keeps what the video server said', /said: body\.sfx \?\? null/.test(server))
   check('server: the note says it', /sfxWords\(info\.placed\?\.sfx\?\.cues\?\.length \?\? 0, body\.sfx, !!info\.placed\?\.sfx\)/.test(server))
   const route = readFileSync('app/api/review-edit/route.ts', 'utf8')
-  check('route: says when the picker shows', /soundEffects: lookKitOpen\(g\.tier, g\.trybePlan\) && canUsePreview\('sound_effects', g\.tier\)/.test(route))
+  check('route: says when the picker shows', /soundEffects: lookKitOpen\(g\.tier, g\.trybePlan\) && builderFeatureOpen\('sound_effects', g\.tier, g\.trybePlan\)/.test(route))
   const page = readFileSync('components/labs/TrybeStudioVideos.tsx', 'utf8')
   check('page: reads the flag', /setCanSfx\(d\.soundEffects === true\)/.test(page))
   check('page: hands it to the look', /sfx=\{canSfx\}/.test(page))

@@ -37,6 +37,7 @@
 
 import { FREE_ACTIONS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { normalizeTier, billingWindow } from '@/lib/tier'
+import { canUsePreview, previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
 export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
@@ -270,6 +271,15 @@ export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiv
 export function videoBuilderOpen(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
   const t = normalizeTier(tier)
   return t === 'pro' || t === 'admin' || !!trybePlan
+}
+
+/** A VIDEO BUILDER FEATURE THAT LEFT LABS (Seb, 2026-12-15: "yes open to pro
+ *  and free user", of sound effects, MVP's eyes on every clip, the brief's
+ *  picture rules check and one long take as one video): everyone the Video
+ *  Builder is open to, Pro and TRYBE MVP Plus. TRYBE MVP Free has no Video
+ *  Builder, so none of it. One still in Labs stays admin only. */
+export function builderFeatureOpen(feature: PreviewFeature, tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
+  return canUsePreview(feature, tier) || (previewOpenToPro(feature) && videoBuilderOpen(tier, trybePlan))
 }
 
 /** THE LOOK KIT AND ITS OVERLAYS (Seb, 2026-12-08: "Open the overlays to Pro

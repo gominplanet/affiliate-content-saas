@@ -28,6 +28,7 @@ import { NextResponse, after } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { builderFeatureOpen } from '@/lib/trybe-plan'
 import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS, type Plan, type Word } from '@/lib/review-edit'
 import { cleanKit } from '@/lib/look-kit'
 import { cleanEdits, isIntensity, logEntries, previewRead, unpackWords, editLogKey, LOG_MAX, type EditLogEntry } from '@/lib/intent-review'
@@ -323,7 +324,7 @@ export async function GET(request: Request) {
     if (waitingRead.length) Object.assign(turns, placesInLine(await lineOrder(db, 'read'), waitingRead, await busy('reading')))
   }
   return NextResponse.json({
-    edits: rows.map((r: EditRow) => view(r, server, asinOf(r), turns[r.id] ?? null, { pictures: canUsePreview('picture_rules', g.tier) })),
+    edits: rows.map((r: EditRow) => view(r, server, asinOf(r), turns[r.id] ?? null, { pictures: builderFeatureOpen('picture_rules', g.tier, g.trybePlan) })),
     /** The month's edited videos (100 a month on Pro, 25 in the first week). */
     allowance: await editAllowance(db, g.userId, g.tier),
     /** TRYBE ads, on their own (250 a month on Pro, 62 in the first week). */
@@ -340,9 +341,9 @@ export async function GET(request: Request) {
     /** Event packs (lib/event-packs): the holiday, a sale, Valentine's and the year's big events. Pro and TRYBE MVP Plus. */
     eventPacks: packsOpen(lookKitOpen(g.tier, g.trybePlan), g.tier),
     /** Sound effects (lib/sfx): Labs, admin first, and only inside a look (lib/labs-preview sound_effects). */
-    soundEffects: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('sound_effects', g.tier),
+    soundEffects: lookKitOpen(g.tier, g.trybePlan) && builderFeatureOpen('sound_effects', g.tier, g.trybePlan),
     /** Product pop-outs (lib/product-cutout): the product cut out of the set's B-roll by MVP's eyes, inside a look. Labs, admin first. */
-    productCutouts: lookKitOpen(g.tier, g.trybePlan) && canUsePreview('set_eyes', g.tier),
+    productCutouts: lookKitOpen(g.tier, g.trybePlan) && builderFeatureOpen('set_eyes', g.tier, g.trybePlan),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
   })
@@ -630,7 +631,7 @@ export async function POST(request: Request) {
       // all cut from the same long take, on camera, is its parts joined back in order and edited as one clip.
       const voiceOf = (c: { voice?: unknown }) => (typeof c.voice === 'boolean' ? c.voice : !!studio.voiceover)
       const takeOf = (c: { take?: unknown }) => (typeof c.take === 'string' && c.take.trim() ? c.take.trim().slice(0, 400) : null)
-      const isLong = canUsePreview('long_take', g.tier)
+      const isLong = builderFeatureOpen('long_take', g.tier, g.trybePlan)
         ? longTakeCombos(rawClips.map((c) => ({ label: String(c.label), take: takeOf(c), voice: voiceOf(c) })), combos)
         : combos.map(() => false)
       // A clip only a long take uses is not made on its own.

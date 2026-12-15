@@ -212,18 +212,26 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // SOUND EFFECTS (lib/sfx; Seb, 2026-12-10: "add sound effects that make sense to the clip ... if the user wants
   // it"): a library of 24 sounds made once, placed on a Video Builder video's cuts, titles, zooms and call to
   // action, mixed under the voice. None unless the set's look asks. Admin first.
-  sound_effects: 'admin',
+  // OPEN since 2026-12-15 (Seb: "yes open to pro and free user"): everyone the Video Builder is open to, Pro and
+  // TRYBE MVP Plus (lib/trybe-plan builderFeatureOpen); TRYBE MVP Free has no Video Builder.
+  sound_effects: 'labs',
   // MVP'S EYES (lib/set-eyes; Seb, 2026-12-10, "Go ahead and build step 1"): every clip of a Video Builder set
   // looked at one picture a second, the B-roll once for the set, the voice levelled. Admin first.
-  set_eyes: 'admin',
+  // OPEN since 2026-12-15 (Seb: "yes open to pro and free user"): everyone the Video Builder is open to, Pro and
+  // TRYBE MVP Plus (lib/trybe-plan builderFeatureOpen); TRYBE MVP Free has no Video Builder.
+  set_eyes: 'labs',
   // THE BRIEF'S PICTURE RULES (lib/picture-rules; Seb, 2026-12-12: "go ahead and build"): a finished Video Builder
   // video looked at one picture a second for what its brief says must be shown (and by when), must never be shown,
   // and how long the product waits, said on its card. Nothing is blocked. Admin first.
-  picture_rules: 'admin',
+  // OPEN since 2026-12-15 (Seb: "yes open to pro and free user"): everyone the Video Builder is open to, Pro and
+  // TRYBE MVP Plus (lib/trybe-plan builderFeatureOpen); TRYBE MVP Free has no Video Builder.
+  picture_rules: 'labs',
   // ONE LONG TAKE AS ONE VIDEO (lib/review-edit LINE_PACE; Seb, 2026-12-12: "yes go ahead and build it"): the hook,
   // body and CTA cut from one long take are edited as one video, the best try of each line kept whole, cuts only
   // between lines with a punch-in, and B-roll under whole lines over about half the video. Admin first.
-  long_take: 'admin',
+  // OPEN since 2026-12-15 (Seb: "yes open to pro and free user"): everyone the Video Builder is open to, Pro and
+  // TRYBE MVP Plus (lib/trybe-plan builderFeatureOpen); TRYBE MVP Free has no Video Builder.
+  long_take: 'labs',
   // AD WATCH (lib/ad-watch; Seb, 2026-12-14, from the audit of Gomin Planet's Meta ads: "scout can do it on behalf
   // of every user one by one slowly"): every Meta ad that runs one of the member's TRYBE videos, read by SCOUT from
   // Meta's public Ad Library in their own browser when they press Scan, each brand at most once a day. With the

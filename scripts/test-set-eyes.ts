@@ -22,6 +22,7 @@ import { sfxPlan, SFX_NAMES } from '../lib/sfx'
 import { intentInput } from '../lib/intent-director'
 import { intentKey } from '../lib/intent-run'
 import { canUsePreview } from '../lib/labs-preview'
+import { builderFeatureOpen } from '../lib/trybe-plan'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -186,25 +187,26 @@ const cam: OnCamera = readCameraReply({ away: [[0, 1.2], [5, 5.1]], shows: [{ fr
 // ── LABS: ADMIN FIRST ────────────────────────────────────────────────────────
 {
   check('admin sees it', canUsePreview('set_eyes', 'admin'))
-  check('Pro does not yet', !canUsePreview('set_eyes', 'pro'))
-  check('a free account does not', !canUsePreview('set_eyes', 'free'))
+  // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
+  check('Pro and TRYBE MVP Plus have it', builderFeatureOpen('set_eyes', 'pro', null) && builderFeatureOpen('set_eyes', 'trial', 'month'))
+  check('TRYBE MVP Free does not (no Video Builder)', !builderFeatureOpen('set_eyes', 'free', null))
 }
 
 // ── WIRED ────────────────────────────────────────────────────────────────────
 {
   const S = read('lib/review-edit-server.ts')
-  check('a talking clip: looked at only in Labs, beside its B-roll', /const eyesOn = row\.studio_role === 'clip' && canUsePreview\('set_eyes', who\.tier\)/.test(S) && /eyesOn \? eyesOnCamera\(row, src\.review/.test(S))
+  check('a talking clip: looked at where it is open, beside its B-roll', /const eyesOn = row\.studio_role === 'clip' && await builderOpenFor\(db, who\.userId, 'set_eyes'\)/.test(S) && /eyesOn \? eyesOnCamera\(row, src\.review/.test(S))
   check('a failed look falls back to the old B-roll read', /const seen = eyes \? \{ shots: eyes\.shots, info: eyes\.info, unseen: eyes\.unseen \} : src\.broll \? await lookAtBroll\(/.test(S))
   check('the plan is told what was seen', /seen: camera \? cameraText\(camera\) : null/.test(S))
   check('B-roll kept off the product being shown', /clearOfShows\(plan\.placements, lines, camera\.shows\)/.test(S))
   check('each B-roll file looked at once and kept', /keptLook\(db, k\)/.test(S) && /if \(keys\[k\]\) await keepLook\(db, keys\[k\]!, l\)/.test(S) && /await onceForSet\(db, keys\[k\]!, \(\) => keptLook\(db, keys\[k\]!\), look\)/.test(S))
   check('pictures one a second, small', /at: eyesTimes\(lengths\[k\]\), width: EYES_WIDTH/.test(S) && /at: eyesTimes\(seconds\), width: EYES_WIDTH/.test(S))
-  check('a voiceover clip looks at its B-roll the same way', /const eyesOn = clip && canUsePreview\('set_eyes', who\.tier\)/.test(S) && /eyesWords\(\{ camera: null, eyes, hadBroll: true, cleared: 0, voice: true \}\)/.test(S))
+  check('a voiceover clip looks at its B-roll the same way', /const eyesOn = clip && await builderOpenFor\(db, who\.userId, 'set_eyes'\)/.test(S) && /eyesWords\(\{ camera: null, eyes, hadBroll: true, cleared: 0, voice: true \}\)/.test(S))
   check('what was seen is kept on the clip for its videos', (S.match(/\.\.\.\(eyesOn \? \{ eyes: eyesKept\(/g) || []).length === 2)
   check('each video: its clips’ sounds and screen, end to end', /const seen = videoEyes\(each\)/.test(S) && /clipSounds\(\{ seconds, broll: e\.broll\?\.actions \?\? \[\]/.test(S))
   check('the director is told what is on screen', /broll: seen\.screen\.map\(\(s\) => \(\{ clip: 'On screen'/.test(S))
   check('the product sounds placed with the others', /actions: \[\.\.\.seen\.sounds\.map\(\(h\) => \(\{ at: h\.at, name: h\.action \}\)\)/.test(S))
-  check('the voice levelled in Labs, and what happened said', /const levelOn = canUsePreview\('set_eyes', tier\)/.test(S) && /\.\.\.\(levelOn \? \{ level: true \} : \{\}\)/.test(S) && /levelWords\(info\.placed\?\.level\?\.labels, body\.level\)/.test(S) && /level: \{ \.\.\.info\.placed\.level, said: body\.level \?\? null \}/.test(S))
+  check('the voice levelled where it is open, and what happened said', /const levelOn = await builderOpenFor\(db, first\.user_id, 'set_eyes'\)/.test(S) && /\.\.\.\(levelOn \? \{ level: true \} : \{\}\)/.test(S) && /levelWords\(info\.placed\?\.level\?\.labels, body\.level\)/.test(S) && /level: \{ \.\.\.info\.placed\.level, said: body\.level \?\? null \}/.test(S))
   const R = read('lib/intent-run.ts')
   check('runIntent passes what is on screen to the director', /broll: o\.broll \}\) \}\],/.test(R))
   const P = read('lib/review-edit-plan.ts')

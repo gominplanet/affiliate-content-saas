@@ -215,7 +215,7 @@ const base = { seconds: 16, cutout: { w: 600, h: 800 }, words: [w('toner', 3), w
   check('the Product row: Off or Pop out, only where it is open', /cutouts \?/.test(L) || /cutouts &&/.test(L))
   check('the row says what it does, plainly', /pops it on screen with a white edge when you name it or point at it/.test(L) && /Never over your face/.test(L))
   const A = read('app/api/review-edit/route.ts')
-  check('open with the look and MVP’s eyes (Labs)', /productCutouts: lookKitOpen\(g\.tier, g\.trybePlan\) && canUsePreview\('set_eyes', g\.tier\)/.test(A))
+  check('open with the look and MVP’s eyes (Pro and TRYBE MVP Plus)', /productCutouts: lookKitOpen\(g\.tier, g\.trybePlan\) && builderFeatureOpen\('set_eyes', g\.tier, g\.trybePlan\)/.test(A))
   const R = read('lib/review-edit-server.ts')
   check('made once for the set, the others wait for it', /onceForSet\(db, key, \(\) => keptCutout\(db, key\), make, \{ waitMs: 60_000 \}\)/.test(R))
   check('beside the rest of the read, on talking and voice clips', (R.match(/const cutLook = eyes \? cutoutForSet\(db, row, eyes, who\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/g) || []).length === 2)
