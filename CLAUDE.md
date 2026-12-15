@@ -62,7 +62,10 @@ members who paid on day one between 2026-10-18 and the free week keep the
 monthly allowance.
 Since 2026-11-19 there is **TRYBE MVP Free**: an account with no plan and no card,
 and a member still on the legacy Creator or Studio plan, gets TRYBE (find brands, requests from their own message, 20 a day, the inbox
-by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month). It
+by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month, and
+since 2026-12-15 Ad Watch with the Paid link check and Sales tracking, whose
+AI read of a brand's reply stays Pro and Plus; lib/labs-preview
+TRYBE_FREE_ALSO). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
 said as TRYBE MVP Free, never as a plan beside Pro. **TRYBE MVP Plus** (named so on
 2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is on sale since

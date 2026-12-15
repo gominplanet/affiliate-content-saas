@@ -163,7 +163,9 @@ function main() {
   console.log('\nThe wiring')
   const R = read('app/api/attribution/route.ts')
   check('the route exports only its handler and Next\'s settings', (R.match(/^export /gm) || []).length === 4 && /export async function POST/.test(R))
-  check('Labs only, checked on the server', /canUsePreview\('attribution_check', tier\)/.test(R) && /attribution_check: 'admin'/.test(read('lib/labs-preview.ts')))
+  // OPEN (Seb, 2026-12-15): Pro, TRYBE MVP Free and Plus; the AI read of a reply on Pro and Plus.
+  check('open to Pro, TRYBE MVP Free and Plus, checked on the server', /canUseTrybePreview\('attribution_check', tier\)/.test(R) && /attribution_check: 'labs'/.test(read('lib/labs-preview.ts')))
+  check('the AI read of a reply: Pro and Plus; Free gets the rules, and is told so', /const aiOpen = canUsePreview\('attribution_check', tier\) \|\| !!\(await trybePlanStateFor\(/.test(R) && /if \(!aiOpen\) why = 'The AI read of a reply is on Pro and TRYBE MVP Plus, so MVP read it by its own rules'\s*else try \{/.test(R))
   check('MVP never sends: the route only records what the member sent', !/requestTrybeApi|sendMessage|\/messages['"]\s*,\s*\{\s*method: 'POST'|gmail|smtp/i.test(R) && /action === 'sent'/.test(R))
   check('one message per brand at a time on the server too', /\.eq\('brand_key', program\.brand_key\)\.in\('status', \['drafted', 'sent'\]\)/.test(R) && /status: 409/.test(R))
   check('an answer never overwrites: the older ones are marked superseded', /update\(\{ superseded_by: added\?\.id \}\)/.test(R) && !/attribution_answers'\)\.update\(\{ attribution_model/.test(R))
@@ -177,8 +179,8 @@ function main() {
   check('an AI read that failed looks different from one that worked', /Read by AI\. Check each field before you save\./.test(UI) && /so MVP read it by simple rules/.test(UI))
   check('every link names where it goes', /Open \{row\.brandName\} on Trybe/.test(UI) && !/>\s*(Click here|Open|Go)\s*</.test(UI))
   const O = read('components/labs/TrybeOutreach.tsx')
-  check('a Track page only where Labs opens it', /\{ id: 'attribution', label: 'Sales tracking'[^\n]*group: 'track'/.test(O) && /if \(t === 'attribution' && !attribution\) return/.test(O) && /\{tab === 'attribution' && attribution && <TrybeAttribution \/>\}/.test(O)
-    && /\(attribution \|\| !it\.tabs\.includes\('attribution'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /attribution=\{canUsePreview\('attribution_check', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+  check('a Track page where it is open: Pro, TRYBE MVP Free and Plus', /\{ id: 'attribution', label: 'Sales tracking'[^\n]*group: 'track'/.test(O) && /if \(t === 'attribution' && !attribution\) return/.test(O) && /\{tab === 'attribution' && attribution && <TrybeAttribution \/>\}/.test(O)
+    && /\(attribution \|\| !it\.tabs\.includes\('attribution'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /attribution=\{canUseTrybePreview\('attribution_check', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /attribution=\{previewOpenToPro\('attribution_check'\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /'adwatch', 'attribution'\]/.test(read('lib/trybe-free.ts')))
   check('Ad Watch\'s alerts open the brand\'s question', /Draft the question for \{a\.brand\} in Sales tracking/.test(read('components/labs/TrybeAdWatch.tsx')) && /tab=attribution&brand=/.test(read('components/labs/TrybeAdWatch.tsx')) && /<TrybeAdWatch attribution=\{attribution\} \/>/.test(O))
 
   if (failed) { console.log(`\n❌ attribution-check: ${failed} failed`); process.exit(1) }

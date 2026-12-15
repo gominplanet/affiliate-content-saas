@@ -132,7 +132,6 @@ export default function TrybeAttribution() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><MessageSquareText size={16} /></span>
         <p className="min-w-[12rem] flex-1 text-[12px]" style={soft}>
-          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded mr-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}>Labs</span>
           Each brand chooses how Trybe credits your sales, and Trybe no longer shows which: every program reads &ldquo;% of GMV&rdquo;. MVP drafts a short question for each brand. You send it; MVP never sends anything for you.
         </p>
         {data && (

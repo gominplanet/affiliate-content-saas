@@ -226,12 +226,15 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   long_take: 'admin',
   // AD WATCH (lib/ad-watch; Seb, 2026-12-14, from the audit of Gomin Planet's Meta ads: "scout can do it on behalf
   // of every user one by one slowly"): every Meta ad that runs one of the member's TRYBE videos, read by SCOUT from
-  // Meta's public Ad Library in their own browser when they press Scan, each brand at most once a day. Admin first.
-  ad_watch: 'admin',
+  // Meta's public Ad Library in their own browser when they press Scan, each brand at most once a day. With the
+  // Paid link check. Open to Pro, TRYBE MVP Free and TRYBE MVP Plus on 2026-12-15 (Seb: "open all latest features
+  // to free mvp trybe users and pro"; TRYBE_FREE_ALSO).
+  ad_watch: 'labs',
   // ATTRIBUTION CHECK (lib/attribution-check; Seb, 2026-12-15: "ask every brand how it counts a member's sales"): MVP
   // drafts the question for each brand (Trybe attribution or platform attribution, which window), the member sends it,
-  // MVP keeps the answer, follows up, flags what is wrong and pools the facts across members. Admin first.
-  attribution_check: 'admin',
+  // MVP keeps the answer, follows up, flags what is wrong and pools the facts across members. Open to Pro, TRYBE MVP
+  // Free and TRYBE MVP Plus on 2026-12-15, as Sales tracking (the AI read of a brand's reply: Pro and Plus).
+  attribution_check: 'labs',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }
@@ -254,6 +257,20 @@ export function canUsePreview(feature: PreviewFeature, rawTier: unknown): boolea
   const tier = normalizeTier(rawTier)
   if (OPEN_TO[feature] === 'admin') return tier === 'admin'
   return canSeeNav('labs', tier) || (tier === 'amazon' && ALSO_AMAZON.has(feature))
+}
+
+/** TRYBE features open to TRYBE MVP Free and TRYBE MVP Plus as well as Pro
+ *  (Seb, 2026-12-15: "open all latest features to free mvp trybe users and
+ *  pro"): Ad Watch with the Paid link check, and Sales tracking. Only a
+ *  feature open to Pro; one still 'admin' stays admin. */
+const TRYBE_FREE_ALSO: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>(['ad_watch', 'attribution_check'])
+
+/** Pro, or a TRYBE MVP Free or Plus account where the feature is open to it.
+ *  Used on the page and on the server alike. */
+export function canUseTrybePreview(feature: PreviewFeature, rawTier: unknown): boolean {
+  if (canUsePreview(feature, rawTier)) return true
+  if (OPEN_TO[feature] !== 'labs' || !TRYBE_FREE_ALSO.has(feature)) return false
+  return trybeAccess(rawTier) === 'free'
 }
 
 /** Is this feature open to the Amazon plan as well as Pro. */

@@ -20,7 +20,8 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUsePreview, canUseTrybePreview } from '@/lib/labs-preview'
+import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { brandKeyOf } from '@/lib/ad-watch'
@@ -54,7 +55,7 @@ async function who() {
   const db = createAdminClient()
   const { data } = await anyDb(db).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
   const tier = String(data?.tier || 'free')
-  if (!canUsePreview('attribution_check', tier)) return { error: NextResponse.json({ error: 'Attribution Check is not open on your plan yet.' }, { status: 403 }) }
+  if (!canUseTrybePreview('attribution_check', tier)) return { error: NextResponse.json({ error: 'Attribution Check is not open on your plan yet.' }, { status: 403 }) }
   return { ownerId: auth.ownerId as string, db, tier }
 }
 
@@ -276,7 +277,11 @@ export async function POST(request: Request) {
     let ai: unknown = null
     let how: 'ai' | 'rules' = 'rules'
     let why: string | null = null
-    try {
+    // The AI read is on Pro and TRYBE MVP Plus; TRYBE MVP Free gets MVP's own
+    // rules (Seb opened Sales tracking to Free on 2026-12-15), and is told so.
+    const aiOpen = canUsePreview('attribution_check', tier) || !!(await trybePlanStateFor(db as Parameters<typeof trybePlanStateFor>[0], ownerId)).plan
+    if (!aiOpen) why = 'The AI read of a reply is on Pro and TRYBE MVP Plus, so MVP read it by its own rules'
+    else try {
       const msg = await createAnthropicClient().messages.create({
         model: READ_MODEL, max_tokens: 900, system: REPLY_SYSTEM,
         messages: [{ role: 'user', content: `Brand: ${program.brand_name}\nProgram: ${program.name || program.brand_name}\nThe brand's reply, between the markers:\n<<<\n${text}\n>>>` }],

@@ -20,7 +20,7 @@ import { gunzipSync } from 'zlib'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUseTrybePreview } from '@/lib/labs-preview'
 import { buildXlsx } from '@/lib/xlsx-lite'
 import {
   AD_WATCH_GAP_MS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
@@ -45,7 +45,7 @@ async function who() {
   const db = createAdminClient()
   const { data } = await anyDb(db).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
   const tier = String(data?.tier || 'free')
-  if (!canUsePreview('ad_watch', tier)) return { error: NextResponse.json({ error: 'Ad Watch is not open on your plan yet.' }, { status: 403 }) }
+  if (!canUseTrybePreview('ad_watch', tier)) return { error: NextResponse.json({ error: 'Ad Watch is not open on your plan yet.' }, { status: 403 }) }
   return { ownerId: auth.ownerId as string, db }
 }
 

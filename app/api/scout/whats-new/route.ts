@@ -19,7 +19,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { ytFetch } from '@/lib/youtube-quota'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
 import { probeShort } from '@/lib/shorts-detect'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUseTrybePreview } from '@/lib/labs-preview'
 import { hasVideoTools } from '@/lib/amazon-plan'
 import { SCOUT_LATEST_VERSION } from '@/lib/scout-version'
 import { MVP_CHANNEL_ID, latestVideos, parseChannelFeed, releasesFor, uploadsPlaylist, watchableVideos, withPinned, type ChannelVideo, type NoteGate } from '@/lib/scout-news'
@@ -82,7 +82,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { data } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   const tier = (data as { tier?: string | null } | null)?.tier ?? null
-  const can = (gate: NoteGate) => gate === 'team' ? tier === 'admin' : gate === 'video_tools' ? hasVideoTools(tier) : canUsePreview(gate, tier)
+  const can = (gate: NoteGate) => gate === 'team' ? tier === 'admin' : gate === 'video_tools' ? hasVideoTools(tier) : canUseTrybePreview(gate, tier)
 
   let videos: ChannelVideo[] = []
   let videoSource: 'api' | 'feed' | null = null
