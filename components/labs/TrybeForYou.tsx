@@ -41,7 +41,7 @@ export interface DeckBrand {
   pay_est?: LivePayEst | null; pay_text: string | null; room_pay?: RoomPayRead | null; crowd?: CrowdRead | null; momentum?: AdMomentum | null
 }
 
-export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, locked = null, onWrite, writeWait = null, niche, standingOf, onInvites }: {
+export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, onStar, onPass, onUnpass, locked = null, onWrite, writeWait = null, niche, standingOf, onInvites, writesAsPicked = false }: {
   /** Where the creator already stands with each brand (lib/trybe-standing). */
   standingOf?: (b: { brand_id: string; name: string }) => Standing[]
   /** Open Invites, where an invite is accepted. */
@@ -50,6 +50,8 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
   /** The brands ticked for Write messages. */
   picked: Set<string>
   onRequest: (id: string) => void
+  /** Each pick is written at once (Write each message as I tick its box). */
+  writesAsPicked?: boolean
   onUnrequest: (id: string) => void
   /** Star or unstar; resolves false when the save failed. */
   onStar: (b: DeckBrand) => Promise<boolean>
@@ -92,7 +94,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       if (move === 'request') {
         if (noNewRequest(cardSt)) { setNote({ text: `${card.name}: ${cardBlocked}`, tone: 'bad' }); return }
         onRequest(card.brand_id)
-        setNote({ text: `${card.name} picked for your requests. Press Write messages below when you are done.`, tone: 'ok' })
+        setNote({ text: writesAsPicked ? `${card.name} picked: its message is being written into Ready to send. Nothing is sent until you send it.` : `${card.name} picked for your requests. Press Write messages below when you are done.`, tone: 'ok' })
       } else if (move === 'star') {
         const ok = card.starred ? true : await onStar(card)
         if (!ok) { setNote({ text: `${card.name} was not starred: the save failed. It is still here.`, tone: 'bad' }); return }
@@ -105,7 +107,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       setDone((d) => [...d, { id: card.brand_id, move }])
       setAt((i) => i + 1)
     } finally { working.current = false }
-  }, [card, locked, onRequest, onStar, onPass, cardSt, cardBlocked])
+  }, [card, locked, onRequest, onStar, onPass, cardSt, cardBlocked, writesAsPicked])
 
   const undo = useCallback(async () => {
     const last = done[done.length - 1]

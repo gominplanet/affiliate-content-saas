@@ -649,6 +649,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Find brands as a table or as cards (the new TRYBE), kept for the next visit.
   const [listView, setListView] = useState<'table' | 'cards' | 'deck'>('table')
   useEffect(() => { try { const v = localStorage.getItem('mvp.trybe.listView'); if (v === 'cards' || v === 'deck') setListView(v) } catch { /* the table */ } }, [])
+  // Write as I tick: on unless this browser turned it off.
+  useEffect(() => { try { if (localStorage.getItem('mvp.trybe.autoWrite') === 'off') setAutoWrite(false) } catch { /* on */ } }, [])
   // The new look (lib/look, behind Labs): the shared header card.
   const teal = useLook() === 'teal'
   const [brands, setBrands] = useState<Brand[]>([])
@@ -826,6 +828,16 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [liveLoading, setLiveLoading] = useState(false)
   const [liveError, setLiveError] = useState<string | null>(null)
   const [livePick, setLivePick] = useState<Set<string>>(new Set())
+  // WRITTEN AS YOU TICK (Seb, 2026-12-15, from Alejandro: he ticked brands
+  // down the list, changed the filters, and his ticks were gone before he
+  // pressed Write). On by default: a box ticked by hand writes that brand's
+  // message into Ready to send a moment later, a few at a time, and nothing is
+  // sent until the member sends it. Off: ticks wait for Write N messages.
+  const [autoWrite, setAutoWrite] = useState(true)
+  const autoQueue = useRef<Set<string>>(new Set())
+  const [autoBump, setAutoBump] = useState(0)
+  const [autoBusy, setAutoBusy] = useState(false)
+  const [autoNote, setAutoNote] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null)
   // COMPARE (Seb, 2026-10-17: "do ... eight"): the brands kept for the side by
   // side view, as they were shown, so a new search does not drop them.
   const [compare, setCompare] = useState<LiveBrand[]>([])
@@ -1417,10 +1429,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** Draft these brands into Ready to send, four at a time. Each failure
    *  keeps the server's reason, so "could not be written" always says why
    *  (Seb, 2026-10-24: a bare "draft could not be written"). */
-  async function draftIds(ids: string[]): Promise<{ ok: number; failed: number; reasons: string[]; okIds: string[] }> {
+  async function draftIds(ids: string[], quiet = false): Promise<{ ok: number; failed: number; reasons: string[]; okIds: string[] }> {
     let ok = 0, failed = 0
     const reasons: string[] = [], okIds: string[] = []
-    setFinding({ stage: free ? 'Putting your message in for each brand' : 'Writing messages', done: 0, total: ids.length })
+    // Quiet: written as the member ticks, without holding up the rest of the page.
+    if (!quiet) setFinding({ stage: free ? 'Putting your message in for each brand' : 'Writing messages', done: 0, total: ids.length })
     for (let i = 0; i < ids.length; i += 4) {
       const chunk = ids.slice(i, i + 4)
       try {
@@ -1431,7 +1444,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         for (const r of (d.results || []) as Array<{ brandId: string; ok: boolean; error?: string }>) { if (r.ok) { ok++; okIds.push(r.brandId) } else { failed++; if (r.error) reasons.push(r.error) } }
       // The rest are counted too: a stop must not make them vanish from the total.
       } catch (e) { failed += ids.length - i; reasons.push(e instanceof Error ? e.message : 'Writing stopped.'); break }
-      setFinding({ stage: 'Writing messages', done: Math.min(ids.length, i + 4), total: ids.length })
+      if (!quiet) setFinding({ stage: 'Writing messages', done: Math.min(ids.length, i + 4), total: ids.length })
     }
     return { ok, failed, reasons, okIds }
   }
@@ -1649,8 +1662,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // The saved priorities, until the creator changes them on this visit.
         if (!prioritiesEdited && d.priorities) setPriorities(d.priorities)
         setLiveError(null)
-        // Ticks stay only on brands still listed and still free to draft.
-        setLivePick(p => new Set(Array.from(p).filter(x => (d.brands || []).some((b: LiveBrand) => b.brand_id === x && !TAKEN.includes(b.status as Brand['status'])))))
+        // TICKS ARE KEPT WHEN THE FILTERS CHANGE (Seb, 2026-12-15): a brand
+        // ticked under other filters stays ticked; only one this list shows as
+        // already written or sent is let go.
+        setLivePick(p => new Set(Array.from(p).filter(x => !(d.brands || []).some((b: LiveBrand) => b.brand_id === x && TAKEN.includes(b.status as Brand['status'])))))
       } catch (e) {
         if (id === liveReq.current) setLiveError(e instanceof Error ? e.message : 'The live search failed.')
       } finally {
@@ -1932,6 +1947,63 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setLiveNonce(n => n + 1)
     }
     return written
+  }
+
+  /** A box ticked or unticked by hand in the live list (table, cards or For
+   *  you). Ticked with Write as I tick on, the brand waits a moment for any
+   *  more ticks, then its message is written. */
+  function pickLive(id: string, yes: boolean) {
+    setLivePick(p => { const n = new Set(p); if (yes) n.add(id); else n.delete(id); return n })
+    if (yes && autoWrite && !preview) { autoQueue.current.add(id); setAutoBump(x => x + 1) }
+    else autoQueue.current.delete(id)
+  }
+
+  useEffect(() => {
+    if (!autoBump || autoBusy || !autoQueue.current.size) return
+    const t = setTimeout(() => void writeTicked(), 1200)
+    return () => clearTimeout(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoBump, autoBusy])
+
+  /** The brands ticked since the last write, written into Ready to send. The
+   *  row then shows its message is written (and Send now where it has one);
+   *  a brand that could not be written stays ticked, with the reason. */
+  async function writeTicked() {
+    const asked = Array.from(autoQueue.current).slice(0, 8)
+    if (!asked.length) return
+    asked.forEach(id => autoQueue.current.delete(id))
+    setAutoBusy(true)
+    try {
+      const ids = asked.filter((id) => !noNewRequest(standingOf({ brand_id: id, name: '' }, myStanding)))
+      if (ids.length < asked.length) setLivePick(p => { const n = new Set(p); asked.filter(id => !ids.includes(id)).forEach(id => n.delete(id)); return n })
+      if (!ids.length) { setAutoNote({ tone: 'warn', text: 'Not written: you already work with that brand, it invited you, or you already asked it on TRYBE.' }); return }
+      if (!core.trim()) { setAutoNote({ tone: 'warn', text: 'Your ticks are kept, but nothing is written until your core message is saved (step 1). Then press Write messages.' }); return }
+      if (!(await saveSettings(true))) return
+      unsavedCoreSaid()
+      const names = (id: string) => live?.brands.find(b => b.brand_id === id)?.name || 'A brand'
+      setAutoNote({ tone: 'ok', text: `Writing ${ids.length === 1 ? `${names(ids[0])}'s message` : `${ids.length} messages`}...` })
+      const a = await api({ action: 'adopt', brandIds: ids })
+      const ready: string[] = a.ready || []
+      const r = ready.length ? await draftIds(ready, true) : { ok: 0, failed: 0, reasons: [], okIds: [] as string[] }
+      const done = new Set(r.okIds)
+      if (done.size) {
+        setLivePick(p => { const n = new Set(p); done.forEach(id => n.delete(id)); return n })
+        setLive(l => l ? { ...l, brands: l.brands.map(b => done.has(b.brand_id) ? { ...b, status: 'drafted' } : b) } : l)
+      }
+      const notReady = ids.filter(id => !ready.includes(id))
+      const parts: string[] = []
+      if (done.size) parts.push(`${done.size === 1 ? `${names(r.okIds[0])}'s message is` : `${done.size} messages are`} written and in Ready to send. Nothing is sent until you send it.`)
+      if (r.failed) parts.push(notWritten(r.failed, r.reasons))
+      if (notReady.length) parts.push(`${notReady.length === 1 ? `${names(notReady[0])} is` : `${notReady.length} brands are`} already in Ready to send or sent.`)
+      setAutoNote({ tone: r.failed ? 'bad' : notReady.length && !done.size ? 'warn' : 'ok', text: parts.join(' ') })
+      void load()
+    } catch (e) {
+      // Nothing is lost: the brands stay ticked for Write messages.
+      setAutoNote({ tone: 'bad', text: `Not written: ${e instanceof Error ? e.message : 'the write failed'}. The brands stay ticked; press Write messages to try again.` })
+    } finally {
+      setAutoBusy(false)
+      if (autoQueue.current.size) setAutoBump(x => x + 1)
+    }
   }
 
   /** Collect TRYBE's list now, whatever its age, then show the live list. */
@@ -3420,13 +3492,23 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     </button>
                   )
                 })()}
-                <button onClick={() => void draftPicked()} disabled={busy || !livePick.size} className={btn} style={{ background: PURPLE, color: '#fff' }}
+                <button onClick={() => void draftPicked()} disabled={busy || autoBusy || !livePick.size} className={btn} style={{ background: PURPLE, color: '#fff' }}
                   title={running ? 'Send all is running. This unlocks when it finishes.' : finding ? `Busy: ${finding.stage}. This unlocks when it finishes.` : !livePick.size ? 'Tick the brands to write to first.' : undefined}>
                   <Sparkles size={13} /> Write {livePick.size} message{livePick.size === 1 ? '' : 's'}
                 </button>
               </div>}
             </div>
-            <p className="text-[12px] mb-3" style={soft}>{SORTS.find(s => s.id === sortBy)?.says} {preview ? 'Star the ones you like and pass on the rest.' : 'Tick the brands you want and MVP writes each one a message from your core message.'}</p>
+            <p className="text-[12px] mb-1" style={soft}>{SORTS.find(s => s.id === sortBy)?.says} {preview ? 'Star the ones you like and pass on the rest.' : autoWrite ? 'Tick a brand and MVP writes its message from your core message a moment later, into Ready to send. Nothing is sent until you send it. Ticks are kept when you change the filters.' : 'Tick the brands you want, then press Write messages. Ticks are kept when you change the filters.'}</p>
+            {!preview && (
+              <div className="text-[12px] mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" className="accent-[#7C3AED]" checked={autoWrite} onChange={e => { const on = e.target.checked; setAutoWrite(on); if (!on) autoQueue.current.clear(); try { localStorage.setItem('mvp.trybe.autoWrite', on ? 'on' : 'off') } catch { /* this visit only */ } }} />
+                  Write each message as I tick its box
+                </label>
+                {autoBusy && <span className="inline-flex items-center gap-1" style={soft}><Loader2 size={11} className="animate-spin" /> Writing</span>}
+                {autoNote && <span style={{ color: autoNote.tone === 'ok' ? GREEN : autoNote.tone === 'warn' ? AMBER : RED }}>{autoNote.text}{autoNote.tone === 'ok' && /Ready to send/.test(autoNote.text) && <> <button onClick={() => setTab('queue')} className="font-semibold underline" style={{ color: PURPLE }}>Open Ready to send</button></>}</span>}
+              </div>
+            )}
             {top100Busy && (
               <p className="text-[12.5px] mb-3 flex flex-wrap items-center gap-1.5" style={{ color: GREEN }}>
                 <Loader2 size={12} className="animate-spin" /> My top 100: {top100Busy}&hellip;
@@ -3678,16 +3760,16 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             )}
             {v2 && listView === 'table' ? (
               <TrybeBrandTable brands={live?.brands || []} picked={livePick} taken={TAKEN} preview={preview} standingOf={standingOfBrand} onInvites={() => go('invites')} actions={peekActions}
-                onPick={(id, yes) => setLivePick(p => { const n = new Set(p); if (yes) n.add(id); else n.delete(id); return n })}
+                onPick={(id, yes) => pickLive(id, yes)}
                 whereOf={(b) => liveWhere(b as LiveBrand)} />
             ) : v2 && listView === 'deck' ? (
               // FOR YOU (Huntr's, Seb 2026-11-30): this search, one brand at a time.
               <TrybeForYou brands={live?.brands || []} picked={livePick} niche={[...cats, ...kws].slice(0, 4).join(', ')} standingOf={standingOfBrand} onInvites={() => go('invites')}
                 locked={preview ? 'This is a preview: picking, starring and passing open with your own TRYBE on MVP.' : null}
-                onWrite={() => void draftPicked()}
-                writeWait={!busy ? null : running ? 'Send all is running. Writing unlocks when it finishes.' : `Busy: ${finding?.stage || 'working'}${finding?.total ? ` (${finding.done ?? 0} of ${finding.total})` : ''}. Writing unlocks when this finishes; your picks are kept.`}
-                onRequest={(id) => setLivePick(p => new Set(p).add(id))}
-                onUnrequest={(id) => setLivePick(p => { const n = new Set(p); n.delete(id); return n })}
+                onWrite={() => void draftPicked()} writesAsPicked={autoWrite}
+                writeWait={autoBusy ? 'Writing the brands you just picked. This unlocks when it finishes.' : !busy ? null : running ? 'Send all is running. Writing unlocks when it finishes.' : `Busy: ${finding?.stage || 'working'}${finding?.total ? ` (${finding.done ?? 0} of ${finding.total})` : ''}. Writing unlocks when this finishes; your picks are kept.`}
+                onRequest={(id) => pickLive(id, true)}
+                onUnrequest={(id) => pickLive(id, false)}
                 onStar={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? star({ ...x, starred: !!b.starred }) : false }}
                 onPass={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? pass({ ...x, status: null }) : false }}
                 onUnpass={async (b) => { const x = (live?.brands || []).find(y => y.brand_id === b.brand_id); return x ? pass({ ...x, status: 'skipped' }) : false }} />
@@ -3706,7 +3788,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   // The whole card's hue: green for a % of sales, red for a % of ad spend only (Seb, 2026-11-25).
                   <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? (toSend ? '' : 'opacity-60') : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
                     {!preview && <input type="checkbox" className="mt-3 accent-[#7C3AED]" checked={on} disabled={taken} aria-label={`Pick ${b.name}`}
-                      onChange={e => setLivePick(p => { const n = new Set(p); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />}
+                      onChange={e => pickLive(b.brand_id, e.target.checked)} />}
                     <BrandMark name={b.name} website={b.website} />
                     <span className="flex-1 min-w-0">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
