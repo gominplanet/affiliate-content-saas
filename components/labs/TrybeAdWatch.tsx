@@ -88,7 +88,11 @@ async function sendScan<T>(body: Record<string, unknown>): Promise<{ ok: boolean
 export default function TrybeAdWatch({ attribution = false }: { /** Sales tracking is open (labs-preview attribution_check): alerts open the brand's question there. */ attribution?: boolean } = {}) {
   const [state, setState] = useState<State | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [pane, setPane] = useState<Pane>('alerts')
+  // THE ANSWER FIRST (Seb, 2026-12-15: "I don't know what I'm supposed to be seeing"):
+  // Paid link check needs no scan and answers "are my ads paying me".
+  const [pane, setPane] = useState<Pane>('paid')
+  // The scan's step by step lines, folded: the step running now and the last line show.
+  const [showLog, setShowLog] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [lines, setLines] = useState<Array<{ text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }>>([])
   const [now, setNow] = useState<{ brand: string; i: number; of: number; p: AdWatchProgress | null; waitS?: number } | null>(null)
@@ -280,14 +284,15 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
               Brand {now.i} of {now.of}: {now.brand}, {now.waitS ? `next after a ${now.waitS} second pause, so Meta is not asked too fast` : PHASE[now.p?.phase || 'starting'] || now.p?.phase}{now.p ? `, ${n(now.p.read)} ads read${now.p.expected ? ` of about ${n(now.p.expected)} on its page` : ''}` : ''}
             </p>
           )}
-          {lines.map((l, i) => (
+          {(showLog ? lines : lines.slice(-1)).map((l, i) => (
             <p key={i} className="leading-snug py-0.5" style={{ color: l.tone === 'bad' ? RED : l.tone === 'warn' ? AMBER : l.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>{l.text}</p>
           ))}
+          {lines.length > 1 && <button onClick={() => setShowLog((x) => !x)} className="text-[11.5px] font-semibold underline" style={{ color: PURPLE }}>{showLog ? 'Show only the last step' : `Show every step (${n(lines.length)})`}</button>}
           {scanning && <p className="text-[11.5px] mt-1" style={soft}>Keep this page open: SCOUT stops when it is closed. A big brand takes several minutes.</p>}
         </div>
       )}
 
-      {v && (
+      {v && pane !== 'paid' && v.totals.active > 0 && (
         <div className="flex flex-wrap gap-2 mb-3 text-[12px]">
           <Stat label="Active ads running your videos" value={n(v.totals.active)} />
           <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
@@ -299,20 +304,21 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         </div>
       )}
       {/* WHAT AN AD WITHOUT YOUR ID COSTS (TRYBE support, 2026-12-15): pay follows the link, never Meta's count. */}
-      {v && v.totals.active > v.totals.withMyId && (
+      {v && pane !== 'paid' && v.totals.active > v.totals.withMyId && (
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(v.totals.active - v.totals.withMyId)} of the {n(v.totals.active)} ads running your videos {v.totals.active - v.totals.withMyId === 1 ? 'does' : 'do'} not carry your Trybe ID in {v.totals.active - v.totals.withMyId === 1 ? 'its' : 'their'} link. Sales from {v.totals.active - v.totals.withMyId === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
       )}
       {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
-      {v && !v.totals.active && !scanning && (
+      {v && pane !== 'paid' && !v.totals.active && !scanning && (
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
       )}
       {/* Whether the IDs read from TRYBE are the IDs in your links, said once an ad with your name shows one. */}
-      {v && idCheckLine(v.idCheck) && (
+      {v && pane !== 'paid' && v.totals.active > 0 && idCheckLine(v.idCheck) && (
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={idCheckLine(v.idCheck)!.ok ? { background: 'rgb(22 163 74 / 0.08)', color: 'var(--text)' } : { background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{idCheckLine(v.idCheck)!.text}</p>
       )}
 
+      <p className="text-[12.5px] mb-2" style={soft}><strong style={{ color: 'var(--text)' }}>Start with Paid link check.</strong> It reads TRYBE&rsquo;s own clicks and earnings for each of your videos and needs no scan. The other tabs show what SCOUT reads in Meta&rsquo;s Ad Library when you press Scan my ads.</p>
       <div className="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Ad Watch views">
-        {([['alerts', `What needs you${(v?.alerts.length ?? 0) + gapNeeds.length ? ` (${(v?.alerts.length ?? 0) + gapNeeds.length})` : ''}`], ['paid', 'Paid link check'], ['gap', 'TRYBE vs Meta'], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
+        {([['paid', 'Paid link check'], ['alerts', `Meta alerts${(v?.alerts.length ?? 0) + gapNeeds.length ? ` (${(v?.alerts.length ?? 0) + gapNeeds.length})` : ''}`], ['gap', 'TRYBE vs Meta'], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)} className="text-[12.5px] font-semibold px-2.5 py-1 rounded-lg"
             style={pane === id ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)', background: 'var(--surface-2)' }}>{label}</button>
         ))}
@@ -459,6 +465,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           <li>Meta groups some ads under one card (&ldquo;N ads use this creative&rdquo;), so a few can be missed even reading both the page and the search.</li>
           <li>Not covered: TikTok and other networks, ads that stopped before your first scan, and brand-page ads whose link carries no Trybe ID.</li>
           <li>An ad is called yours only when its link carries one of your Trybe video IDs, or it shows your Meta name as &ldquo;your name with the brand&rdquo;.</li>
+          {v && !v.totals.active && idCheckLine(v.idCheck) && <li>{idCheckLine(v.idCheck)!.text}</li>}
         </ul>
       </details>
     </section>

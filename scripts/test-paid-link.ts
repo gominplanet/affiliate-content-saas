@@ -84,6 +84,10 @@ function main() {
   check('the note is read only, copied, and sent by you: MVP never sends it', /<textarea readOnly value=\{note\}/.test(P) && /MVP never sends it/.test(P) && !/fetch\(/.test(P))
   check('the earnings list and the hook list both: the videos that earned nothing are reached', /readHookVideos\('30d', fresh\)/.test(P) && /readHookVideos\('7d', fresh\)/.test(P) && /complete: r\.limit != null && rows < r\.limit/.test(read('components/labs/useTrybeAds.ts')))
   check('a failed read is said, never zeros', /Nothing was checked: \{r\.why\}/.test(P) && /TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window/.test(P))
+  // THE ANSWER FIRST (Seb, same day, mid scan: "I don't know what I'm supposed to be seeing").
+  check('Ad Watch opens on Paid link check, first of the tabs, and says to start there', /useState<Pane>\('paid'\)/.test(W) && /\(\[\['paid', 'Paid link check'\], \['alerts', `Meta alerts/.test(W) && /Start with Paid link check\./.test(W))
+  check('the scan shows the step running now and its last line, the rest folded', /\(showLog \? lines : lines\.slice\(-1\)\)/.test(W) && /Show every step \(\$\{n\(lines\.length\)\}\)/.test(W))
+  check('no row of zeros: Meta numbers show once an ad of yours was found, and never on Paid link check', /\{v && pane !== 'paid' && v\.totals\.active > 0 && \(/.test(W) && /\{v && pane !== 'paid' && !v\.totals\.active && !scanning && \(/.test(W))
   check('Sales tracking shows what TRYBE says pays', /\{TRYBE_PAY_RULE\} <span style=\{soft\}>\{TRYBE_PAY_RULE_FROM\}/.test(read('components/labs/TrybeAttribution.tsx')))
 
   if (failed) { console.log(`\n❌ paid-link: ${failed} failed`); process.exit(1) }

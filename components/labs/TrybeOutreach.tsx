@@ -474,7 +474,7 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'brands', label: 'My brands', icon: Star, group: 'track', says: 'What each brand paid you and approved, which to focus on, and what MVP members see together.' },
   { id: 'changes', label: 'What changed', icon: Bell, group: 'track', says: 'What changed on TRYBE this week: new brands, pay changes, more Meta ads, the Top 100, with yours marked.' },
   // AD WATCH (Seb, 2026-12-14; labs-preview ad_watch): every Meta ad that runs one of your videos.
-  { id: 'adwatch', label: 'Ad Watch', icon: Radar, group: 'track', says: 'Every Meta ad that runs one of your TRYBE videos, whether its link carries your Trybe ID, and what to ask the brand when it does not.' },
+  { id: 'adwatch', label: 'Ad Watch', icon: Radar, group: 'track', says: 'Whether the ads running your TRYBE videos pay you: TRYBE’s own clicks and earnings per video first, then the Meta ads whose link carries your Trybe ID.' },
   // ATTRIBUTION CHECK (Seb, 2026-12-15; labs-preview attribution_check): how each brand counts your sales.
   { id: 'attribution', label: 'Sales tracking', icon: MessageSquareText, group: 'track', says: 'How each brand counts your sales (Trybe or Meta numbers), the question to ask when you do not know, and what it means for your videos.' },
 ]
