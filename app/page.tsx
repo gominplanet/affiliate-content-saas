@@ -46,6 +46,8 @@ import NextImage from 'next/image'
 import { SiYoutube, SiTiktok, SiInstagram, SiFacebook, SiPinterest, SiX, SiWordpress } from 'react-icons/si'
 import { FaAmazon } from 'react-icons/fa6'
 import { FAQSection, HeroVideo, SalesVideosSection, StickyBottomBar } from '@/components/landing/islands'
+// Video editing switched off (lib/video-editing): no card, spotlight or plan line sells it.
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 // Local CSS-var override for a DARK emphasis band inside the otherwise-light
 // page. Any section wrapped in <DarkBand> flips its text/surface tokens so
@@ -279,9 +281,9 @@ function HowItWorks() {
 /** Condensed features grid — absorbs ~10 of the old feature sections into one
  *  scannable grid, and leads with the new work (voice, Shorts, Passport). */
 const CONDENSED_FEATURES: { icon: React.ReactNode; title: string; desc: string; isNew?: boolean; banner?: string }[] = [
-  { icon: <Wand2 size={19} />, banner: 'review-editor', title: 'Review Editor: film it, MVP edits it', desc: 'Hand MVP your talking take and your B-roll and it cuts a finished video: colour boost, titles, captions, your logo and the disclaimers added for you. Save a look once and every video matches it. Pull clips from your computer or Google Drive, one at a time or in batches, then publish to Amazon, YouTube, TRYBE and TikTok.', isNew: true },
+  ...(VIDEO_EDITING_OFF ? [] : [{ icon: <Wand2 size={19} />, banner: 'review-editor', title: 'Review Editor: film it, MVP edits it', desc: 'Hand MVP your talking take and your B-roll and it cuts a finished video: colour boost, titles, captions, your logo and the disclaimers added for you. Save a look once and every video matches it. Pull clips from your computer or Google Drive, one at a time or in batches, then publish to Amazon, YouTube, TRYBE and TikTok.', isNew: true }]),
   { icon: <Sparkles size={19} />, banner: 'brand-voice', title: 'Writes in your real voice', desc: 'MVP studies your own videos and the edits you make and builds a voice fingerprint, one per channel if you run more than one. Every article, caption and post then reads like you wrote it, not like generic AI, and it sharpens each time you publish.', isNew: true },
-  { icon: <Scissors size={19} />, banner: 'clip-factory', title: 'Post Shorts to TikTok & Instagram', desc: 'Clip Factory finds the moments that land in your long videos and cuts them into vertical shorts, reframed from horizontal for you with a center crop or a split screen. Add captions and post them straight to TikTok, Instagram, Facebook Reels and YouTube Shorts, each with your link.', isNew: true },
+  ...(VIDEO_EDITING_OFF ? [] : [{ icon: <Scissors size={19} />, banner: 'clip-factory', title: 'Post Shorts to TikTok & Instagram', desc: 'Clip Factory finds the moments that land in your long videos and cuts them into vertical shorts, reframed from horizontal for you with a center crop or a split screen. Add captions and post them straight to TikTok, Instagram, Facebook Reels and YouTube Shorts, each with your link.', isNew: true }]),
   { icon: <Instagram size={19} />, banner: 'instagram-auto-dm', title: 'Instagram Auto-DM', desc: 'When someone comments your keyword on an Instagram Reel or post, MVP replies under their comment and sends the product link straight to their DMs, usually within a minute. Every Reel and post MVP makes already carries it, each with its own link, and the caption tells viewers what to comment. No ManyChat, no link in bio, no replying by hand.', isNew: true },
   { icon: <Globe size={19} />, banner: 'passport', title: 'Passport geo-links, no click fees', desc: 'A shopper in another country who lands on the US store rarely buys. Passport sends each one to their own local Amazon with your tag for that country, so the sale counts and the commission is yours. Unlimited links and clicks, no per-click fees and no overage, included for every member.', isNew: true },
   { icon: <Zap size={19} />, banner: 'deal-radar', title: 'Amazon Deal Radar', desc: 'Deal Radar tracks real price drops against price history, so a deal you post is a drop that actually happened, never a fake was-price. Filter the genuine ones and MVP turns them into social posts and a shoppable bio, ready to go while the deal is still live.' },
@@ -387,7 +389,7 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
       'Niche Groups like Kitchen or Automotive, each holding its own product links',
       'SCOUT fills in every Group post for you, and you press Post',
       'Every review becomes a Group post plus a Page post that points to it',
-      'Reels cut from your videos with Clip Factory, right inside the hub',
+      ...(VIDEO_EDITING_OFF ? [] : ['Reels cut from your videos with Clip Factory, right inside the hub']),
       'One queue for everything waiting to go to your Groups: reviews, clips, deals and Amazon videos',
     ],
     note: 'Group posts use the SCOUT Chrome extension.',
@@ -552,25 +554,25 @@ function RolesSection() {
  *  flagship new work. Alternating sides. Add an entry as each image lands in
  *  public/png. */
 const SPOTLIGHTS: { img: string; eyebrow: string; title: string; desc: string; bare?: boolean }[] = [
-  {
+  ...(VIDEO_EDITING_OFF ? [] : [{
     img: '/banners/review-editor.webp',
     eyebrow: 'New',
     title: 'Review Editor: film it, MVP edits it',
     desc: 'Give MVP your talking take and your B-roll and it cuts them into a finished video: colour boost, titles, captions, your logo and the disclaimers added for you. Save a look once and every video matches it. Bring clips from your computer or Google Drive, one at a time or in batches, then publish to Amazon, YouTube, TRYBE and TikTok.',
     bare: true,
-  },
+  }]),
   {
     img: '/png/mvp-voice.webp',
     eyebrow: 'New',
     title: 'It writes in your real voice',
     desc: 'MVP learns how you actually sound from your own videos and the edits you make, and gets sharper every time you publish. Your posts read like you wrote them, not like generic AI. Train it once, or just let it learn as you go.',
   },
-  {
+  ...(VIDEO_EDITING_OFF ? [] : [{
     img: '/png/mvp-horiz-to-vertical.webp',
     eyebrow: 'New',
     title: 'Post your Shorts to TikTok and Instagram',
     desc: 'Clip Factory turns your long videos into ready-to-post shorts. Upload a horizontal video and MVP reframes it to vertical for you, center crop or split screen, so it is ready to post everywhere in a couple of clicks.',
-  },
+  }]),
   {
     img: '/banners/trybe.webp',
     eyebrow: 'New',
@@ -790,7 +792,7 @@ const PRICING_TIERS: PricingTier[] = [
       'Video-to-Blog + Blog-to-Social, Comparison posts + Buying Guides',
       `Bulk Amazon upload: up to ${BULK_UPLOAD_MAX_VIDEOS} review videos at once to YouTube and your Amazon storefront`,
       `YouTube Co-Pilot: ${TIERS.pro.metadataGensPerMonth} runs / month, plus pinned and On sale comments on your videos`,
-      `🎬 Clip Factory: ${SHORTS_MONTHLY_CAP} clips / month to TikTok, Instagram, Facebook Reels and YouTube Shorts`,
+      ...(VIDEO_EDITING_OFF ? [] : [`🎬 Clip Factory: ${SHORTS_MONTHLY_CAP} clips / month to TikTok, Instagram, Facebook Reels and YouTube Shorts`]),
       `${TIERS.pro.thumbnailsPerMonth} Art Director thumbnails / month, rendered at high quality`,
       `${TIERS.pro.pinsPerMonth} Pinterest & ${TIERS.pro.igPostsPerMonth} Instagram designs / month, posted to Facebook too`,
       'Auto-post to Pinterest, Instagram, Facebook, X, TikTok, LinkedIn, Threads, Bluesky & Telegram, with your link and #ad added for you',
@@ -1621,7 +1623,8 @@ function Hero() {
             className="mt-6 text-[18px] sm:text-[20px] font-semibold tracking-tight leading-snug max-w-2xl [text-wrap:pretty]"
             style={{ color: 'var(--text-muted)' }}
           >
-            Drop in your footage and the <span style={{ color: '#008080' }}>automatic video editor</span> cuts your raw footage into a finished review, then MVP turns it into your YouTube upload, your Amazon storefront video, a blog post built to rank, Shorts and Reels, and posts on nine social networks, all in your voice.
+            {/* Video editing switched off (lib/video-editing): the hero sells only what MVP does. */}
+            {VIDEO_EDITING_OFF ? 'Drop in your finished video and MVP turns it into' : <>Drop in your footage and the <span style={{ color: '#008080' }}>automatic video editor</span> cuts your raw footage into a finished review, then MVP turns it into</>} your YouTube upload, your Amazon storefront video, a blog post built to rank, Shorts and Reels, and posts on nine social networks, all in your voice.
           </p>
 
           {/* Sub */}
@@ -1629,7 +1632,7 @@ function Hero() {
             className="mt-6 text-[16px] leading-relaxed max-w-xl"
             style={{ color: 'var(--text-soft)' }}
           >
-            One login and one plan in place of a stack of tools: the uploads, the thumbnails, the clips, the posts, the brand deals and the research. Your blog sits on <span style={{ color: 'var(--text)' }}>your own domain</span> and stays yours forever. <span style={{ color: 'var(--text)' }}>No video yet? Paste any product link</span> and MVP writes the review itself.
+            One login and one plan in place of a stack of tools: the uploads, the thumbnails, {VIDEO_EDITING_OFF ? '' : 'the clips, '}the posts, the brand deals and the research. Your blog sits on <span style={{ color: 'var(--text)' }}>your own domain</span> and stays yours forever. <span style={{ color: 'var(--text)' }}>No video yet? Paste any product link</span> and MVP writes the review itself.
           </p>
 
           {/* CTAs — primary button + its supporting reassurance live as

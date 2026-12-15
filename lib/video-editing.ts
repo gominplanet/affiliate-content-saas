@@ -1,0 +1,61 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// VIDEO EDITING IS SWITCHED OFF (Seb, 2026-12-15: "Let's turn off anything
+// that has to do with video editing. I think we're going to be sharing the
+// Claude MVP kit instead. So let's turn off everything, even for Pro, anything
+// that has to do with video editing. Anything else, uploads and all of that
+// other stuff, still goes.").
+//
+// ONE SWITCH. While VIDEO_EDITING_OFF is true no member on any plan (Pro,
+// TRYBE MVP Plus, TRYBE MVP Free, the legacy plans) can start an edit:
+//
+//   the Video Builder (TRYBE), with its looks, overlays, event packs, sound
+//     effects, MVP's eyes, picture rules, long takes and music tracks
+//   the Review Editor and Dead Space
+//   editing from a TRYBE batch and the Edit Studio
+//   Clip Factory's making of clips (Find moments, cutting, reframing, the
+//     burned in call to action) and Live follow-up's clips
+//   CTA Studio's burned in call to action
+//
+// The MVP team (admin) keeps them, as with any Labs tool, so nothing is lost
+// and putting them back is this one word. lib/labs-preview reads the switch
+// for the editing features it lists (EDITING_FEATURES there), lib/trybe-plan
+// for the Video Builder, and the routes that make clips ask videoEditingOpen.
+//
+// What stays for everyone: uploads (Drop, Bulk Amazon upload, TRYBE Upload,
+// YouTube), the videos MVP already made (watch, download, send to TRYBE,
+// remove), posting clips already made, scripts, Brand scripts, thumbnails,
+// Photobooth, Amazon Live prep, Co-Pilot and the rest of MVP. Videos already in
+// line when the switch went off are finished, so no one is left with half a
+// set. Pure.
+
+import { normalizeTier } from '@/lib/tier'
+
+export const VIDEO_EDITING_OFF: boolean = true
+
+/** May this account start a video edit. Only the team while the switch is off. */
+export function videoEditingOpen(tier: unknown): boolean {
+  return !VIDEO_EDITING_OFF || normalizeTier(tier) === 'admin'
+}
+
+/** The heading every closed editing page and refusal uses. */
+export const VIDEO_EDITING_OFF_TITLE = 'Video editing is switched off'
+
+/** What a member reads, on the page and from the server alike. It names no
+ *  kit or date: say only what MVP does (CLAUDE.md). */
+export const VIDEO_EDITING_OFF_WORDS = 'Video editing is switched off in MVP for now, on every plan. Uploads, scripts, thumbnails and everything else still work.'
+
+/** Said where the videos already made are still listed. */
+export const VIDEO_EDITING_OFF_KEPT = 'Videos MVP already made for you are kept here: you can still watch, download and send them.'
+
+/** The code a refusal carries, so a page can tell it from an upgrade prompt. */
+export const VIDEO_EDITING_OFF_CODE = 'video_editing_off'
+
+/** The body of a refusal from any route that would start an edit. */
+export function videoEditingOffBody(): { error: string; code: string; editingOff: true } {
+  return { error: `${VIDEO_EDITING_OFF_TITLE}. ${VIDEO_EDITING_OFF_WORDS}`, code: VIDEO_EDITING_OFF_CODE, editingOff: true }
+}
+
+/** What the team reads on a page members see closed, so a team account can
+ *  tell "open because you are the team" from "open to everyone". */
+export const VIDEO_EDITING_TEAM_NOTE = 'Switched off for members on every plan (lib/video-editing). You see it because you are on the MVP team.'

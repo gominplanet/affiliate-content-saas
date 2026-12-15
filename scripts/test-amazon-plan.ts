@@ -17,7 +17,8 @@ const check = (name: string, ok: boolean, detail?: string) => { if (!ok) failure
 const r = (p: string) => readFileSync(p, 'utf8')
 
 async function main() {
-  const { canUsePreview } = await import('../lib/labs-preview')
+  const { canUsePreview, hadPreview } = await import('../lib/labs-preview')
+  const { VIDEO_EDITING_OFF } = await import('../lib/video-editing')
   const { TIERS } = await import('../lib/tier')
   const P = await import('../lib/amazon-plan')
   const { shortsCapFor, SHORTS_MONTHLY_CAP } = await import('../lib/usage-cap')
@@ -25,7 +26,8 @@ async function main() {
 
   // ── the switches ──────────────────────────────────────────────────────────
   for (const f of ['first_comment', 'on_sale', 'amazon_live', 'live_followup', 'studio_upload', 'facebook_reels'] as const) {
-    check(`the Amazon plan has ${f}`, canUsePreview(f, 'amazon') && canUsePreview(f, 'pro'))
+    // Live follow-up's clips are video editing: the team's only while that switch is off (lib/video-editing).
+    check(`the Amazon plan has ${f}`, (f === 'live_followup' && VIDEO_EDITING_OFF) ? hadPreview(f, 'amazon') && hadPreview(f, 'pro') && !canUsePreview(f, 'pro') : canUsePreview(f, 'amazon') && canUsePreview(f, 'pro'))
   }
   for (const f of ['brand_recap', 'deal_aftercare', 'facebook_setup', 'post_refresh'] as const) {
     check(`${f} stays Pro`, !canUsePreview(f, 'amazon') && canUsePreview(f, 'pro'))

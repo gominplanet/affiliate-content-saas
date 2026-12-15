@@ -20,6 +20,7 @@
  * Look: the warm-cream / single-teal Creator-Lens system shared with /features
  * and the homepage. Server Component. Public (whitelisted in middleware.ts).
  */
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
 import { TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
@@ -38,9 +39,11 @@ import {
 export const revalidate = 600 // the ?preview=mvp view renders per request
 
 export const metadata: Metadata = {
-  title: 'TRYBE on MVP Affiliate: start free, let MVP make the videos',
-  description:
-    "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP Plus adds the Video Builder, with 3 days free on the monthly plan.",
+  // Video editing switched off (lib/video-editing): no promise that MVP makes the videos.
+  title: VIDEO_EDITING_OFF ? 'TRYBE on MVP Affiliate: start free' : 'TRYBE on MVP Affiliate: start free, let MVP make the videos',
+  description: VIDEO_EDITING_OFF
+    ? "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card."
+    : "MVP Affiliate's TRYBE feature is free for every creator: find the brands that pay, message them in your own words, and track every dollar, with no credit card. TRYBE MVP Plus adds the Video Builder, with 3 days free on the monthly plan.",
 }
 
 // ── Warm cream palette with a single teal accent. Shared with /features. ──
@@ -129,7 +132,7 @@ const PRO_ADDS = [
   'A different message written for each brand, in your voice',
   '20 best-fit brands found and written for you every day',
   'Batches, the planner, Star brands and Match my TikTok',
-  'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
+  VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
 const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]

@@ -51,6 +51,7 @@ import { lookAtClip, checkCatalog } from '@/lib/shot-catalog-ai'
 import { readRules, addRule, rulesText, rulesKey } from '@/lib/studio-learned'
 import { BANNED_RULE } from '@/lib/scrub'
 import { videoBuilderOpen } from '@/lib/trybe-plan'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 
 export const maxDuration = 300
 
@@ -78,6 +79,8 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  // Video editing switched off (lib/video-editing): the Video Builder is the team's only, said as that, never as a plan to buy.
+  if (!videoEditingOpen(intg?.tier)) return { error: NextResponse.json(videoEditingOffBody(), { status: 403 }) }
   // TRYBE MVP Plus includes the Video Builder (lib/trybe-plan).
   if (!videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }

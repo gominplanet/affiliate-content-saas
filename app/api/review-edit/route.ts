@@ -26,7 +26,8 @@
  */
 import { NextResponse, after } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUsePreview, hadPreview } from '@/lib/labs-preview'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { builderFeatureOpen } from '@/lib/trybe-plan'
 import { cleanSettings, clock, keepName, linesOf, DEFAULT_SETTINGS, MAX_CALLOUTS, type Plan, type Word } from '@/lib/review-edit'
@@ -51,7 +52,7 @@ import { readTable, mixPieces, mixWords, captionGate } from '@/lib/voice-lines'
 import { readCatalog, applyClaims, type CatalogClip } from '@/lib/shot-catalog'
 import { brollFor } from '@/lib/studio-mix'
 import { readHeard } from '@/lib/heard-words'
-import { videoBuilderOpen, lookKitOpen } from '@/lib/trybe-plan'
+import { videoBuilderOpen, videoBuilderHad, lookKitOpen } from '@/lib/trybe-plan'
 import { packsOpen } from '@/lib/event-packs'
 import { spendGate } from '@/lib/ai-spend'
 import { takesWindow, videoDeleteAt, type TakeSource, type SendLike } from '@/lib/edited-videos'
@@ -109,10 +110,18 @@ async function gate() {
   const { data: intg } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
   // TRYBE MVP Plus (lib/trybe-plan) comes in for the Video Builder only: the
   // review editor and Dead Space stay Pro (checked where a video is added).
-  const trybePlan = canUsePreview('review_edit', intg?.tier) ? null : await trybePlanFor(supabase, user.id)
-  if (!canUsePreview('review_edit', intg?.tier) && !trybePlan) return { error: NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 }) }
+  // VIDEO EDITING SWITCHED OFF (lib/video-editing): whoever had the review
+  // editor or the Video Builder still comes in, to watch, download, send and
+  // remove the videos already made; starting an edit is refused in POST.
+  const trybePlan = hadPreview('review_edit', intg?.tier) ? null : await trybePlanFor(supabase, user.id)
+  if (!hadPreview('review_edit', intg?.tier) && !videoBuilderHad(intg?.tier, trybePlan)) return { error: NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 }) }
   return { userId: user.id, tier: String(intg?.tier || ''), trybePlan }
 }
+
+/** What may still be done while video editing is switched off: nothing that
+ *  makes or changes a video. Sending, finishing with and removing a video
+ *  already made, and tidying the picture library, stay. */
+const WHILE_EDITING_OFF: ReadonlySet<string> = new Set(['studio_sent', 'finish', 'remove', 'forget_picture', 'uploaded_before'])
 
 /** What the page shows for one video: never the whole transcript. server:
  *  what the video server says about it while it is being made. */
@@ -346,6 +355,8 @@ export async function GET(request: Request) {
     productCutouts: lookKitOpen(g.tier, g.trybePlan) && builderFeatureOpen('set_eyes', g.tier, g.trybePlan),
     /** The Review Editor itself (Pro): TRYBE MVP Plus is never sent to it. */
     reviewEditor: canUsePreview('review_edit', g.tier),
+    /** Video editing switched off for this account (lib/video-editing): the page says so and offers no new edit. */
+    editingOff: !videoEditingOpen(g.tier),
   })
 }
 
@@ -355,6 +366,7 @@ export async function POST(request: Request) {
   const db = editDb()
   const body = await request.json().catch(() => ({})) as Record<string, unknown>
   const action = String(body.action || '')
+  if (!videoEditingOpen(g.tier) && !WHILE_EDITING_OFF.has(action)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
   const now = new Date().toISOString()
   const own = (u: unknown) => typeof u === 'string' && ownPath(u, g.userId) !== null
 

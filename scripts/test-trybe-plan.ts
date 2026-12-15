@@ -9,8 +9,9 @@
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen } from '../lib/trybe-plan'
+import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, TRYBE_PLAN_PRICE, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen, videoBuilderHad } from '../lib/trybe-plan'
 import { trybeAccess } from '../lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
 
@@ -40,7 +41,9 @@ async function main() {
 
   // ── Checkout ──
   const base = { tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }
-  check('on sale (Seb, 2026-11-30: "make it all public"): any free account can start it, a legacy Creator or Studio account too', TRYBE_PLAN_LIVE === true && trybeCheckoutRefusal(base) === null && trybeCheckoutRefusal({ ...base, tier: 'creator' }) === null && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null)
+  check('on sale (Seb, 2026-11-30: "make it all public") while video editing is on: any free account can start it, a legacy Creator or Studio account too', VIDEO_EDITING_OFF || (TRYBE_PLAN_LIVE === true && trybeCheckoutRefusal(base) === null && trybeCheckoutRefusal({ ...base, tier: 'creator' }) === null && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null))
+  // NOT ON SALE WHILE VIDEO EDITING IS OFF (lib/video-editing; Seb, 2026-12-15): the Video Builder is most of it.
+  check('not on sale while video editing is switched off: a member is told why and pointed to TRYBE MVP Free; the team can still start it', !VIDEO_EDITING_OFF || (TRYBE_PLAN_LIVE === false && /not on sale while video editing is switched off in MVP\. TRYBE MVP Free is open now\./.test(trybeCheckoutRefusal(base) || '') && trybeCheckoutRefusal({ ...base, tier: 'admin', isAdmin: true }) === null))
   check('never a second plan: already on it, on Pro, or any live subscription', /already on TRYBE MVP Plus/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, onTrybePlan: true }) || '') && /Pro already includes/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, tier: 'pro' }) || '') && /second one is not started/.test(trybeCheckoutRefusal({ ...base, isAdmin: true, hasLiveSubscription: true }) || ''))
   const CO = read('app/api/stripe/trybe-checkout/route.ts')
   // THREE DAYS FREE ON THE MONTHLY PLAN since 2026-12-03 (test-trybe-trial); the checkout keeps the rest.
@@ -84,13 +87,18 @@ async function main() {
   check('no dashes in what the creator reads', ![...TRYBE_PLAN_INCLUDES, (paidAllows('kickoff') as { error: string }).error, trybeCheckoutRefusal(base) || ''].join(' ').match(/[–—]| - /))
 
   // ── The Video Builder: Pro, the team and TRYBE MVP Plus (Seb, 2026-11-30: "Yes, open it to Pro") ──
-  check('Pro and the team use the Video Builder, as does a free account on TRYBE MVP Plus; nobody else', videoBuilderOpen('pro', null) && videoBuilderOpen('admin', null) && videoBuilderOpen('trial', 'month') && videoBuilderOpen(null, 'year') && !videoBuilderOpen('trial', null) && !videoBuilderOpen('creator', null) && !videoBuilderOpen('studio', null) && !videoBuilderOpen('amazon', null) && !videoBuilderOpen(undefined, undefined))
+  check('Pro and the team had the Video Builder, as does a free account on TRYBE MVP Plus; nobody else', videoBuilderHad('pro', null) && videoBuilderHad('admin', null) && videoBuilderHad('trial', 'month') && videoBuilderHad(null, 'year') && !videoBuilderHad('trial', null) && !videoBuilderHad('creator', null) && !videoBuilderHad('studio', null) && !videoBuilderHad('amazon', null) && !videoBuilderHad(undefined, undefined))
+  // VIDEO EDITING SWITCHED OFF (lib/video-editing, 2026-12-15): only the team may build while it is off; with it on, whoever had it.
+  check('the Video Builder is open to whoever had it while video editing is on, and to the team only while it is off', VIDEO_EDITING_OFF
+    ? videoBuilderOpen('admin', null) && !videoBuilderOpen('pro', null) && !videoBuilderOpen('trial', 'month') && !videoBuilderOpen(null, 'year')
+    : videoBuilderOpen('pro', null) && videoBuilderOpen('trial', 'month') && !videoBuilderOpen('trial', null))
   {
     const gates: [string, RegExp][] = [
       ['app/api/labs/trybe-studio/route.ts', /if \(!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)\)/],
       ['app/api/review-edit/route.ts', /if \(!videoBuilderOpen\(g\.tier, g\.trybePlan\)\)/],
       ['app/api/music-bed/route.ts', /!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/],
-      ['app/(dashboard)/trybe/page.tsx', /studio=\{videoBuilderOpen\(tier, null\)\}/],
+      // The page shows the Video Builder's tabs to whoever had it; editingOff then closes the builder and keeps Edited videos.
+      ['app/(dashboard)/trybe/page.tsx', /studio=\{videoBuilderHad\(tier, null\)\} editingOff=\{!videoEditingOpen\(tier\)\}/],
     ]
     for (const [f, re] of gates) check(`${f} lets in whoever videoBuilderOpen does`, re.test(read(f)) && !/canUsePreview\('trybe_studio'/.test(read(f)))
     check('a refusal names both plans, never a test only the team is in', /The Video Builder comes with MVP Pro and TRYBE MVP Plus\./.test(read('app/api/review-edit/route.ts')) && !/Video Builder is still being tested/.test(read('app/api/labs/trybe-studio/route.ts') + read('app/api/review-edit/route.ts')))

@@ -27,6 +27,7 @@ import { storagePathFromPublicUrl } from '@/lib/storage-url'
 import { shortsCapFor } from '@/lib/usage-cap'
 import { SUBTITLE_STYLES, type SubtitleStyle, type CaptionChunk } from '@/lib/shorts-types'
 import { hasVideoTools } from '@/lib/amazon-plan'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { silenceCuts } from '@/lib/shorts-snap'
 import { cleanHook } from '@/lib/shorts-hooks'
 import { makeRenderJob, BACKGROUND_RENDER_SEC } from '@/lib/render-job'
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
       .select('tier,subscription_period_start,subscription_period_end')
       .eq('user_id', user.id).single()
     const tier = normalizeTier(intRow?.tier) as Tier
+    // Making clips is video editing, switched off for members (lib/video-editing).
+    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (!hasVideoTools(tier)) {
       return NextResponse.json({
         error: 'Rendering clips is part of the Pro plan.',

@@ -20,6 +20,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier } from '@/lib/tier'
 import { ingestConfigured, renderShort, getLastIngestError } from '@/lib/youtube-ingest'
 import { hasVideoTools } from '@/lib/amazon-plan'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
     const { data: intRow } = await supabase
       .from('integrations').select('tier').eq('user_id', user.id).single()
     const tier = normalizeTier(intRow?.tier)
+    // Making clips is video editing, switched off for members (lib/video-editing).
+    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (!hasVideoTools(tier)) {
       return NextResponse.json({
         error: 'Reframing uploads is part of the Pro plan.',

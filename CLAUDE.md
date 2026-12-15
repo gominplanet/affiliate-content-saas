@@ -82,7 +82,16 @@ sets of brand scripts (said on pages and in the tour as "250 brand scripts a
 month for ideas", lib/trybe-plan PAID_BRAND_SCRIPTS), 250 brief reads, 250 suggested replies, 20 new music tracks
 and 200 requests a day from the
 creator's own message (AI-written requests stay Pro). It stays $45 when Pro's
-price changes. Pro includes all of TRYBE MVP Plus (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
+price changes.
+
+Since 2026-12-15 **video editing is switched off** for every member on every
+plan, Pro included (Seb: "we're going to be sharing the Claude MVP kit
+instead"): the Video Builder and its extras, the Review Editor, Dead Space,
+making clips in Clip Factory, Live follow-up's clips and CTA Studio's burned
+in call to action. One switch, lib/video-editing (VIDEO_EDITING_OFF); the team
+keeps them. Uploads, videos already made, scripts and the rest still work.
+While it is off, **TRYBE MVP Plus is not on sale** (TRYBE_PLAN_LIVE follows the
+switch) and no page, plan list or answer may sell editing. Pro includes all of TRYBE MVP Plus (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,
 and no Amazon, Creator or Studio plan to quote. Those
 tier names still exist in `lib/tier.ts` for legacy accounts; never present

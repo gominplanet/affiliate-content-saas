@@ -23,6 +23,7 @@ import { intentInput } from '../lib/intent-director'
 import { intentKey } from '../lib/intent-run'
 import { canUsePreview } from '../lib/labs-preview'
 import { builderFeatureOpen } from '../lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -188,7 +189,8 @@ const cam: OnCamera = readCameraReply({ away: [[0, 1.2], [5, 5.1]], shows: [{ fr
 {
   check('admin sees it', canUsePreview('set_eyes', 'admin'))
   // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
-  check('Pro and TRYBE MVP Plus have it', builderFeatureOpen('set_eyes', 'pro', null) && builderFeatureOpen('set_eyes', 'trial', 'month'))
+  // The team only while video editing is switched off (lib/video-editing).
+  check('Pro and TRYBE MVP Plus have it', builderFeatureOpen('set_eyes', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'trial', 'month') !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'admin', null))
   check('TRYBE MVP Free does not (no Video Builder)', !builderFeatureOpen('set_eyes', 'free', null))
 }
 

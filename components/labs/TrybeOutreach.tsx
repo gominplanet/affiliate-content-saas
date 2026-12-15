@@ -111,6 +111,8 @@ import { standingOf, noNewRequest, standingGaps, type StandingSources } from '@/
 import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
 import { tealMain } from '@/components/layout/teal-ui'
 import TrybeMvpLogo from '@/components/brand/TrybeMvpLogo'
+import VideoEditingOff from '@/components/ui/VideoEditingOff'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 /** A website link names where it goes: its address, not "Website". */
 const siteName = (url: string) => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '') } catch { return 'Their website' } }
@@ -629,7 +631,7 @@ function sentShows(r: { b: { name: string; status: string }; reply: string; rq?:
 }
 
 /** `free`: TRYBE MVP Free (lib/trybe-free): the tabs in FREE_TABS open, the rest shown as Pro. */
-export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, adWatch = false, attribution = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; adWatch?: boolean; attribution?: boolean } = {}) {
+export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, editingOff = false, adWatch = false, attribution = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; /** Video editing switched off for this account (lib/video-editing): the Video Builder and Current edits say so, Edited videos stays. */ editingOff?: boolean; adWatch?: boolean; attribution?: boolean } = {}) {
   // What TRYBE MVP Free has left this month, from the server (null on Pro).
   const [freeInfo, setFreeInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; sendsPerDay: number } | null>(null)
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
@@ -762,7 +764,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [editsWaiting, setEditsWaiting] = useState(0)
   const onVideos = tab === 'studio' || tab === 'edits'
   useEffect(() => {
-    if (!(studio || paid) || preview) return
+    if (!(studio || paid) || preview || editingOff) return
     let gone = false
     const read = () => fetch('/api/labs/trybe-studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'current_edits' }), signal: AbortSignal.timeout(30_000) })
       .then((r) => (r.ok ? r.json() : null)).then((j) => { if (!gone && j && Array.isArray(j.edits)) setEditsWaiting(j.edits.length) }).catch(() => null)
@@ -770,7 +772,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     const iv = window.setInterval(read, 180_000)
     return () => { gone = true; window.clearInterval(iv) }
     // Read again on reaching the Video Builder or Videos pages: a set made there leaves the list.
-  }, [studio, paid, preview, onVideos])
+  }, [studio, paid, preview, onVideos, editingOff])
   const [editingCore, setEditingCore] = useState(false)
   const [sentFilter, setSentFilter] = useState<'all' | 'replied' | 'waiting' | 'accepted' | 'pending' | 'declined'>('all')
   // SEARCH A BRAND IN SENT (Seb, 2026-10-29: "filter and do searches to
@@ -3105,7 +3107,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} studio={studio || paid} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -3215,7 +3217,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial, resetsOn: paidInfo.resetsOn ?? null } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
 
-      {tab === 'studio' && (studio || paid) && !lockedTab && <TrybeStudio canRead={canMyBrands} start={studioStart} />}
+      {tab === 'studio' && (studio || paid) && !lockedTab && (editingOff
+        ? <VideoEditingOff feature="The Video Builder" kept="Videos it already made are in Edited videos: watch, download and send them from there." />
+        : <>{VIDEO_EDITING_OFF && <VideoEditingOff feature="The Video Builder" team />}<TrybeStudio canRead={canMyBrands} start={studioStart} /></>)}
       {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}
 
       {tab === 'filmed' && !lockedTab && (
@@ -4100,12 +4104,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {/* CURRENT EDITS (Seb, 2026-12-02: "a continuation of what the phone was doing"). */}
-      {tab === 'edits' && (studio || paid) && !lockedTab && (
+      {tab === 'edits' && (studio || paid) && !lockedTab && editingOff && <VideoEditingOff feature="Current edits" kept="Videos the Video Builder already made are in Edited videos." />}
+      {tab === 'edits' && (studio || paid) && !lockedTab && !editingOff && (
         <TrybeCurrentEdits onCount={setEditsWaiting} onBuilder={() => go('studio')}
           onOpen={(e) => { setStudioStart((p) => ({ brandId: e.brandId, brand: e.brandName, product: e.product, n: (p?.n ?? 0) + 1, step: 'make', takePhone: true })); go('studio') }} />
       )}
 
       {/* EDITED VIDEOS (Seb, 2026-12-02: "so we can go back onto it if we need to change anything or download or submit"). */}
+      {tab === 'edited' && (studio || paid) && !lockedTab && editingOff && <VideoEditingOff feature="Changing a video" kept />}
       {tab === 'edited' && (studio || paid) && !lockedTab && (
         <TrybeEditedVideos onBuilder={() => go('studio')}
           onOpen={(x) => { setStudioStart((p) => ({ brandId: x.brandId, brand: x.brandName, product: x.product, n: (p?.n ?? 0) + 1, step: 'make' })); go('studio') }} />
@@ -4114,7 +4120,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {/* DEADLINES (Seb, 2026-12-02: "super important and needs to be prominent"). */}
       {tab === 'deadlines' && (
         <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')} onScripts={() => setTab('create')}
-          onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
+          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
           onUpload={() => setTab('upload')}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }} />
       )}
@@ -4123,7 +4129,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Accepted brands first, for the brand box (Seb, 2026-10-13); a brand
         // that declined is no brand to send a sample from.
         <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free} onDue={setLiveDue}
-          onMake={studio || paid ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
+          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
           onUpload={() => setTab('upload')}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }}
           knownBrands={[...sentRows.filter(r => r.rq?.state === 'accepted'), ...sentRows.filter(r => r.rq?.state !== 'accepted' && r.rq?.state !== 'declined')].map(r => ({ id: r.b.brand_id, name: r.b.name }))} />

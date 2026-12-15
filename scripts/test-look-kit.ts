@@ -16,6 +16,7 @@ import {
 import { cleanSettings, DEFAULT_SETTINGS } from '../lib/review-edit'
 import { canUsePreview } from '../lib/labs-preview'
 import { lookKitOpen } from '../lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 const require = createRequire(import.meta.url)
 const KIT = require('../ingest-service/kit/kit.js')
@@ -100,7 +101,8 @@ check('a refused end cue is not kept; no dash in the fine print', own.cueText ==
 check('only the reel’s pieces are offered', TITLE_STYLES.length === 7 && CAPTION_STYLES.length === 4 && CUE_VARIANTS.length === 4 && KIT_GRADES.length === 9)
 check('the look is kept with a set and in the saved look', cleanSettings({ kit: { mode: 'story' } }).kit?.mode === 'story' && cleanSettings({}, { ...DEFAULT_SETTINGS, kit: cleanKit({ mode: 'bold' }) }).kit?.mode === 'bold' && cleanSettings({}).kit === undefined)
 // Labs first (Seb alone), then OPEN on 2026-12-08 (Seb: "Open the overlays to Pro and Plus"): Pro, and TRYBE MVP Plus through lib/trybe-plan lookKitOpen.
-check('open to Pro and TRYBE MVP Plus, as the Video Builder is; never TRYBE MVP Free', canUsePreview('look_kit', 'admin') && canUsePreview('look_kit', 'pro') && lookKitOpen('pro', null) && lookKitOpen('free', 'month') && lookKitOpen('free', 'year') && !lookKitOpen('free', null))
+// While video editing is switched off (lib/video-editing) the team only, Pro and Plus again when it is on.
+check('open to Pro and TRYBE MVP Plus, as the Video Builder is; never TRYBE MVP Free', canUsePreview('look_kit', 'admin') && lookKitOpen('admin', null) && (VIDEO_EDITING_OFF ? !canUsePreview('look_kit', 'pro') && !lookKitOpen('pro', null) && !lookKitOpen('free', 'month') : canUsePreview('look_kit', 'pro') && lookKitOpen('pro', null) && lookKitOpen('free', 'month') && lookKitOpen('free', 'year')) && !lookKitOpen('free', null))
 
 // ── ONE VIDEO'S PLAN ──
 const vw = Array.from({ length: 30 }, (_, i) => ({ text: `w${i}`, start: i * 0.5, end: i * 0.5 + 0.4 }))

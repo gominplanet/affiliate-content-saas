@@ -140,11 +140,11 @@ export function groupOf(tab: Tab, layout = false): string {
 }
 
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
-export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, adWatch = false, attribution = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
+export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, editingOff = false, adWatch = false, attribution = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Video editing switched off (lib/video-editing): no Video Builder or Current edits; Edited videos stays, to watch, download and send. */ editingOff?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
-  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (adWatch || !it.tabs.includes('adwatch')) && (attribution || !it.tabs.includes('attribution')) && (studio ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && !it.tabs.includes('edited'))) }))
+  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (adWatch || !it.tabs.includes('adwatch')) && (attribution || !it.tabs.includes('attribution')) && (studio && !editingOff ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && (studio || !it.tabs.includes('edited')))) }))
   const open = groupOf(tab, layout)
-  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'edits' && studio ? edits : 0)
+  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'edits' && studio && !editingOff ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
   const active = groups.find((g) => g.id === open)!
   return (
@@ -179,7 +179,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invit
                   {/* Brands that invited you, in the same red (Seb, 2026-12-03). */}
                   {g.items.some((it) => it.count === 'invites') && invites > 0 && <UnreadDot n={invites} what="invites" />}
                   {/* Sets from the phone waiting to be made, on Videos too. */}
-                  {studio && g.items.some((it) => it.count === 'edits') && edits > 0 && <UnreadDot n={edits} what="edits" />}
+                  {studio && !editingOff && g.items.some((it) => it.count === 'edits') && edits > 0 && <UnreadDot n={edits} what="edits" />}
                 </span>
                 {/* What waits shows at every width; the plain hint only where it fits. */}
                 <span className={`${waiting > 0 ? 'block' : 'hidden sm:block'} text-[11.5px] leading-tight mt-0.5 truncate`} style={{ color: on ? 'rgba(255,255,255,0.85)' : waiting > 0 ? 'var(--accent-text, var(--accent))' : 'var(--text-3)', fontWeight: waiting > 0 ? 600 : 400 }}>

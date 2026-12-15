@@ -30,6 +30,7 @@ import {
 } from '@/lib/amazon-plan'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 const n = (v: number | null | undefined, fallback = 'unlimited') => (v == null ? fallback : String(v))
 
@@ -121,11 +122,11 @@ export function planCompareRows(): CompareRow[] {
       // lib/amazon-live-limit counts only the Amazon plan.
       ladder: 'No monthly limit',
     },
-    {
+    ...(VIDEO_EDITING_OFF ? [] : [{
       label: 'Clip Factory',
       amazon: `${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments and ${AMAZON_CLIPS_PER_MONTH} clips a month, posted to Instagram and Facebook Reels`,
       ladder: `${SHORTS_MONTHLY_CAP} clips a month, also to TikTok and YouTube Shorts`,
-    },
+    }]),
     {
       label: 'Deal posts from Deal Radar',
       amazon: `Up to ${n(A.dealsPerMonth)} a month to Pinterest, Facebook, an Instagram card and Story`,

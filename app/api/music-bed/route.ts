@@ -22,6 +22,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { trybePlanOf, trybePlanTrialing, plusAllowances, videoBuilderOpen, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { recordUsage } from '@/lib/ai-usage'
 import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voiceVerdict, musicCapFor, musicAllowanceWords, type VoiceCheck, type MusicAllowance } from '@/lib/music-bed'
 import { checkUsageCap } from '@/lib/usage-cap'
@@ -89,6 +90,8 @@ async function gate() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in first.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  // Music is made for edited videos: closed with video editing (lib/video-editing).
+  if (!videoEditingOpen(intg?.tier)) return { error: NextResponse.json(videoEditingOffBody(), { status: 403 }) }
   // TRYBE MVP Plus has music for its Video Builder videos (lib/trybe-plan).
   if (!canUsePreview('music_beds', intg?.tier) && !videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'Music beds are not open on your plan yet.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }

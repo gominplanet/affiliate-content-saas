@@ -8,7 +8,8 @@
 // posts anywhere by itself (the clips open in Clip Factory as drafts).
 import { readFileSync } from 'node:fs'
 import { pickStream, clampMoment, wordsInWindow, parseMoments, composeRoundup, CLIP_MAX_SEC, CLIP_MIN_SEC, cropXForFace, windowShare } from '../lib/live-followup'
-import { canUsePreview } from '../lib/labs-preview'
+import { canUsePreview, hadPreview } from '../lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { parseLiveReplayHtml, broadcastIdOf, vttToWordCues } from '../lib/amazon-live-page'
 
 const failures: string[] = []
@@ -40,7 +41,8 @@ const roundup = composeRoundup({ title: 'Kitchen finds', items: [{ title: 'Air F
 check('the roundup lists linked products and ends with the disclosure', /Air Fryer, 6 Quart, Black: https:\/\/mvpl\.ink\/a/.test(roundup) && !/Vacuum/.test(roundup) && roundup.endsWith('qualifying purchases.'))
 check('no dashes as sentence breaks in the roundup', !/ [–—-] /.test(roundup) && !/[–—]/.test(roundup))
 
-check('open to Pro, not to lower plans', canUsePreview('live_followup', 'pro') && canUsePreview('live_followup', 'admin') && !canUsePreview('live_followup', 'trial'))
+// Its clips are video editing: the team's only while that switch is off (lib/video-editing), Pro's again when it is on.
+check('open to Pro, not to lower plans', (VIDEO_EDITING_OFF ? hadPreview('live_followup', 'pro') && !canUsePreview('live_followup', 'pro') : canUsePreview('live_followup', 'pro')) && canUsePreview('live_followup', 'admin') && !canUsePreview('live_followup', 'trial') && !hadPreview('live_followup', 'trial'))
 const nav = r('components/layout/DashboardShellV2.tsx')
 // The same switch the routes read (canUsePreview), so the menu never shows a
 // page whose routes refuse. Amazon has it too since 2026-10-05 (Seb).

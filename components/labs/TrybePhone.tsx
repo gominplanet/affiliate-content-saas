@@ -37,6 +37,7 @@ import { readDirectionFrom, directionWords, rulesStale, type DirectionFrom } fro
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
+import { VIDEO_EDITING_OFF_CODE } from '@/lib/video-editing'
 import { dueWords } from '@/lib/trybe-sample-deadlines'
 import TrybeUpload from '@/components/labs/TrybeUpload'
 import { isMvpApp } from '@/lib/mvp-app'
@@ -221,8 +222,11 @@ function Film({ onOpen, onNew }: { onOpen: (s: PhoneSet) => void; onNew: () => v
   const [sets, setSets] = useState<PhoneSet[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [locked, setLocked] = useState(false)
+  // Video editing switched off (lib/video-editing): said as that, never as a plan to buy.
+  const [off, setOff] = useState<string | null>(null)
   useEffect(() => {
     post('/api/labs/trybe-studio', { action: 'projects' }).then(({ ok, status, d }) => {
+      if (status === 403 && d.code === VIDEO_EDITING_OFF_CODE) { setOff(String(d.error || '')); return }
       if (status === 403) { setLocked(true); return }
       if (!ok) { setErr(String(d.error || `MVP answered ${status}`)); return }
       setSets(Array.isArray(d.projects) ? d.projects as PhoneSet[] : [])
@@ -237,10 +241,11 @@ function Film({ onOpen, onNew }: { onOpen: (s: PhoneSet) => void; onNew: () => v
           {TRYBE_PLAN_LIVE && <TrybePlanButton accent="#008080" />}
         </div>
       )}
+      {off && <p className="text-[15px] mt-2">{off}</p>}
       {err && <p className="text-[14px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read your video sets: {err}</p>}
-      {!sets && !err && !locked && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your video sets...</p>}
+      {!sets && !err && !locked && !off && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your video sets...</p>}
       {/* START HERE (Seb, 2026-12-02): brand, product, script, teleprompter, all on the phone. */}
-      {!locked && !err && (
+      {!locked && !err && !off && (
         <button onClick={onNew} className={`${bigBtn} mt-3`} style={{ background: ACCENT, color: '#fff' }}><Plus size={19} /> New video</button>
       )}
       {sets && sets.length === 0 && <p className="text-[14px] mt-2" style={soft}>Pick the brand and the product, get a script if you want one, and record with the teleprompter.</p>}

@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { canUsePreview } from '@/lib/labs-preview'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { cleanSettings } from '@/lib/review-edit'
 import { drawTitle } from '@/lib/title-looks'
 
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
   const { data: intg } = await supabase.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  if (!videoEditingOpen(intg?.tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
   if (!canUsePreview('review_edit', intg?.tier)) return NextResponse.json({ error: 'The review editor comes with MVP Pro.' }, { status: 403 })
   const q = new URL(request.url).searchParams
   // Cleaned the same way the saved settings are.

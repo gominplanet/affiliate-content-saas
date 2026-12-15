@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { keepPassing, intentToKit, SLOTS, CAPTIONS_UNDER_LOW, type IntentWord, type IntentPlan } from '../lib/intent-director'
 import { withIntent, intentKey, eachLimited, type IntentKept } from '../lib/intent-run'
 import { canUsePreview } from '../lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 500)}` : ''}`) }
@@ -75,7 +76,8 @@ check('a video made again from the same words and rules keeps its plan (its look
 // ── WIRED ──
 const SRV = read('lib/review-edit-server.ts')
 // Labs first (admin only), then OPEN with the look kit on 2026-12-08 to Pro and TRYBE MVP Plus (Seb: "Open the overlays to Pro and Plus").
-check('open with the look kit: Pro and TRYBE MVP Plus', canUsePreview('intent_edit', 'admin') && canUsePreview('intent_edit', 'pro'))
+// The team only while video editing is switched off (lib/video-editing).
+check('open with the look kit: Pro and TRYBE MVP Plus', canUsePreview('intent_edit', 'admin') && canUsePreview('intent_edit', 'pro') !== VIDEO_EDITING_OFF)
 check('once per video where it is put together, 8 at a time within two minutes (none started later), kept on the video, laid into its own look', /const intentAllowed = kitAllowed/.test(SRV) && /const kitAllowed = await kitOpenFor\(db, first\.user_id\)/.test(SRV) && /\}\), 8, 120_000\)/.test(SRV) && /const mix = mixFor\(cs\.kit!, kitKs\.get\(c\.id\) \?\? 0\)/.test(SRV) && /kept: c\.info\?\.intent \?\? null/.test(SRV) && /const looked = withIntent\(mix && choice \? kitPlan\(/.test(SRV) && /const packed = withPack\(looked, pack, mix\?\.color\)/.test(SRV) && /\.\.\.\(editorOff \? \{ intent: undefined \} : intent \? \{ intent \} : \{\}\)/.test(SRV))
 const KR = read('ingest-service/kit-render.js')
 check('the video server keeps up to 16 titles and the progress bar', /\.slice\(0, 16\)\.map\(/.test(KR) && /if \(pg && marks\.length >= 2\)/.test(KR))

@@ -8,13 +8,18 @@
 import { Loader2 } from 'lucide-react'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import ProUpgradePanel from '@/components/upgrade/ProUpgradePanel'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUsePreview, hadPreview } from '@/lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
+import VideoEditingOff from '@/components/ui/VideoEditingOff'
 import ReviewEditor from '@/components/review-editor/ReviewEditor'
 
 export default function ReviewEditorPage() {
   const tier = useEffectiveTier()
 
-  if (tier !== null && canUsePreview('review_edit', tier)) return <ReviewEditor />
+  // The team, or everyone once video editing is back on (lib/video-editing).
+  if (tier !== null && canUsePreview('review_edit', tier)) return <>{VIDEO_EDITING_OFF && <div className="max-w-5xl mx-auto px-1 sm:px-4 pt-4"><VideoEditingOff feature="The Review Editor" team /></div>}<ReviewEditor /></>
+  // VIDEO EDITING SWITCHED OFF: why it is closed, and the videos already made, never an upgrade offer.
+  if (tier !== null && hadPreview('review_edit', tier)) return <ReviewEditor editingOff />
   // Not on this plan: say so, never a silent bounce.
   if (tier !== null) return <ProUpgradePanel feature="Review editor" body="The review editor turns your talking take and your B-roll into a finished, edited video for Amazon, YouTube, TRYBE and TikTok." />
 

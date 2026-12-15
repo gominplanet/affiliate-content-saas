@@ -16,6 +16,7 @@
 // Then $199/month, rising to $299/month for new members on March 15, 2027.
 // There is no free-forever tier and no Amazon plan here. Prices and the change
 // date are read from TIERS / price-schedule at render time, never typed.
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_DAYS, FREE_WEEK_SENTENCE } from '@/lib/guarantee'
 import { newPricesLive, PRICE_CHANGE_AT } from '@/lib/price-schedule'
@@ -218,7 +219,7 @@ function Steps() {
 /* ─────────────────────────── Feature grid ─────────────────────────── */
 const FEATURES: { icon: React.ReactNode; title: string; desc: string }[] = [
   { icon: <Sparkles size={20} />, title: 'Writes in your real voice', desc: 'MVP learns how you actually sound from your own videos and edits, and sharpens over time.' },
-  { icon: <Scissors size={20} />, title: 'Clips for TikTok, Reels and Shorts', desc: 'Clip Factory turns long videos into vertical shorts and reframes them for you before you post.' },
+  ...(VIDEO_EDITING_OFF ? [] : [{ icon: <Scissors size={20} />, title: 'Clips for TikTok, Reels and Shorts', desc: 'Clip Factory turns long videos into vertical shorts and reframes them for you before you post.' }]),
   { icon: <Globe size={20} />, title: 'Passport geo-links, no click fees', desc: 'Send every shopper to their own country Amazon and keep the commission. No per-click fees, ever.' },
   { icon: <Zap size={20} />, title: 'Amazon Deal Radar', desc: 'Live, price-history-verified deals, not fake was-prices, turned into posts and a shoppable bio.' },
   { icon: <Search size={20} />, title: 'All-of-Amazon product research', desc: 'Filter by sales, rating, price and video competition. Scout Creator Connections and more.' },

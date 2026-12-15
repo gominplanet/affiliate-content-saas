@@ -46,6 +46,7 @@ import { TealArt } from '@/components/layout/teal-ui'
 import { lookParts, shownPart, type LookPart } from '@/lib/look-parts'
 import { IDEA_MAX, ideaWords } from '@/lib/video-idea'
 import MoreBroll from '@/components/review-editor/MoreBroll'
+import VideoEditingOff from '@/components/ui/VideoEditingOff'
 import { bannerFor } from '@/lib/banner-art'
 
 // The brand colour: violet in the old look, teal in the new one (globals.css).
@@ -496,7 +497,9 @@ function keptUntil(madeAt: string | null): string | null {
   return Number.isFinite(t) ? new Date(t + BURN_KEEP_DAYS * 86400_000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null
 }
 
-export default function ReviewEditor() {
+/** editingOff: video editing is switched off for this member (lib/video-editing). The page says why, offers no
+ *  new edit and no look to set, and keeps the videos already made to watch, download and send. */
+export default function ReviewEditor({ editingOff = false }: { editingOff?: boolean } = {}) {
   const supabase = createBrowserClient()
   const [edits, setEdits] = useState<EditView[] | null>(null)
   const [needsSql, setNeedsSql] = useState(false)
@@ -856,6 +859,7 @@ export default function ReviewEditor() {
 
   return (
     <div className="max-w-5xl mx-auto px-1 sm:px-4 py-4 flex flex-col gap-5">
+      {editingOff && <VideoEditingOff feature="The Review Editor" kept />}
       {teal ? (
         <>
           {/* THE HEADER CARD: what it does, and the two ways in, as buttons. */}
@@ -867,9 +871,11 @@ export default function ReviewEditor() {
                 Your talking take and your B-roll in, an edited review out. MVP cuts the mistakes and dead air, puts your B-roll where you talk about it, and adds your look. Add a batch tonight; it is ready in the morning.
               </p>
               <div className="mt-1 flex flex-wrap gap-2.5">
+                {!editingOff && (
                 <button type="button" onClick={goAdd} className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))]">
                   <Plus size={16} strokeWidth={2.6} /> Add videos
                 </button>
+                )}
                 <button type="button" onClick={() => setShowTips((v) => !v)} aria-expanded={showTips} className="inline-flex items-center rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
                   How to shoot it
                 </button>
@@ -894,6 +900,7 @@ export default function ReviewEditor() {
           </header>
           {tips}
           {/* THE THREE STEPS, in the order they happen. */}
+          {!editingOff && (
           <section data-tour="re-steps" aria-label="How it works" className="grid sm:grid-cols-3 gap-3">
             {[
               ['Film two takes', 'You talking about the product, then the product on its own.'],
@@ -906,6 +913,7 @@ export default function ReviewEditor() {
               </div>
             ))}
           </section>
+          )}
         </>
       ) : (
       <header>
@@ -921,6 +929,8 @@ export default function ReviewEditor() {
 
       {needsSql && <p className="text-[13px] rounded-xl border p-3" style={{ borderColor: AMBER, color: AMBER }}>{loadError}</p>}
 
+      {/* VIDEO EDITING SWITCHED OFF (lib/video-editing): no look to set and nothing to add; the videos already made stay below. */}
+      {!editingOff && (<>
       {/* 1. YOUR LOOK: set once, saved, shown as a summary until edited. */}
       <section data-tour="re-look" className={card} style={cardStyle} aria-label="Your look">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1060,6 +1070,7 @@ export default function ReviewEditor() {
           </div>
         )}
       </section>
+      </>)}
 
       {/* 3. YOUR VIDEOS */}
       <section data-tour="re-videos" aria-label="Your videos" className="flex flex-col gap-3">

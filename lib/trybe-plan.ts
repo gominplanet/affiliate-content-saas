@@ -38,14 +38,21 @@
 import { FREE_ACTIONS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { normalizeTier, billingWindow } from '@/lib/tier'
 import { canUsePreview, previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
+import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
 export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
 
 /** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
  *  admin could start its checkout, so the path was tested on the live site
- *  first; the sales page shows the plan and the whole tour while it is on. */
-export const TRYBE_PLAN_LIVE = true
+ *  first; the sales page shows the plan and the whole tour while it is on.
+ *  NOT SOLD WHILE VIDEO EDITING IS OFF (lib/video-editing; Seb, 2026-12-15:
+ *  "turn off everything, even for Pro, anything that has to do with video
+ *  editing"): the Video Builder is most of what it sells, and a page may claim
+ *  only what MVP does. The pages already show TRYBE MVP Free alone while this
+ *  is off, and the plan comes back on sale with the switch. Members already on
+ *  it keep their plan; what happens to it is Seb's call. */
+export const TRYBE_PLAN_LIVE = !VIDEO_EDITING_OFF
 
 /** The Stripe prices, on the products MVP AFFILIATE TRYBE and MVP AFFILIATE
  *  TRYBE ANNUAL in the Gominplanet account: $45 a month and $450 a year
@@ -255,7 +262,9 @@ export const TRYBE_PLAN_INCLUDES: readonly string[] = [
 
 /** Why a checkout for TRYBE MVP Plus cannot start, or null when it can. Pure. */
 export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiveSubscription: boolean; onTrybePlan: boolean }): string | null {
-  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return `${TRYBE_PLAN_NAME} opens soon. TRYBE MVP Free is open now.`
+  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return VIDEO_EDITING_OFF
+    ? `${TRYBE_PLAN_NAME} is not on sale while video editing is switched off in MVP. TRYBE MVP Free is open now.`
+    : `${TRYBE_PLAN_NAME} opens soon. TRYBE MVP Free is open now.`
   if (o.onTrybePlan) return `You are already on ${TRYBE_PLAN_NAME}. Manage it on the Billing page.`
   if (o.tier === 'pro') return `Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.`
   if (o.hasLiveSubscription) return 'Your account already has a plan, so a second one is not started. Manage it on the Billing page.'
@@ -269,6 +278,14 @@ export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiv
  *  editAllowance). Every gate reads this: the TRYBE page, the Video Builder's
  *  API, its edits and its music. Pure. */
 export function videoBuilderOpen(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
+  // Video editing switched off (lib/video-editing): the team only.
+  if (!videoEditingOpen(tier)) return false
+  return videoBuilderHad(tier, trybePlan)
+}
+
+/** Whether the plan has the Video Builder, video editing switch or not: who
+ *  may still watch, download, send and remove the videos it already made. */
+export function videoBuilderHad(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
   const t = normalizeTier(tier)
   return t === 'pro' || t === 'admin' || !!trybePlan
 }

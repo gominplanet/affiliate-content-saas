@@ -57,7 +57,7 @@ check('nothing from the phone gives an empty list', currentEdits([], projects, N
 const videos = GROUPS_V3.find((g) => g.id === 'videos')!
 check('Current edits is first under Videos, with its number', videos.items[0].label === 'Current edits' && videos.items[0].tabs.join() === 'edits' && videos.items[0].count === 'edits')
 const NAV = read('components/labs/TrybeNav.tsx')
-check('the number shows on the page button and on Videos, only where the Video Builder is open', /it\.count === 'edits' && studio \? edits : 0/.test(NAV) && /studio && g\.items\.some\(\(it\) => it\.count === 'edits'\) && edits > 0 && <UnreadDot n=\{edits\} what="edits" \/>/.test(NAV) && /!it\.tabs\.includes\('studio'\) && !it\.tabs\.includes\('edits'\)/.test(NAV))
+check('the number shows on the page button and on Videos, only where the Video Builder is open', /it\.count === 'edits' && studio( && !editingOff)? \? edits : 0/.test(NAV) && /studio( && !editingOff)? && g\.items\.some\(\(it\) => it\.count === 'edits'\) && edits > 0 && <UnreadDot n=\{edits\} what="edits" \/>/.test(NAV) && /!it\.tabs\.includes\('studio'\) && !it\.tabs\.includes\('edits'\)/.test(NAV))
 const API = read('app/api/labs/trybe-studio/route.ts')
 check('the server lists only this creator’s phone takes, and their own sets', /if \(action === 'current_edits'\)/.test(API) && /\.eq\('value->>userId', g\.userId\)\.eq\('value->>phone', 'true'\)/.test(API) && /from\('studio_projects'\)\.select\('id, brand_id, brand_name, product, video_type, scripts, updated_at'\)\.eq\('user_id', g\.userId\)\.in\('id', ids\)/.test(API))
 const OUT = read('components/labs/TrybeOutreach.tsx')

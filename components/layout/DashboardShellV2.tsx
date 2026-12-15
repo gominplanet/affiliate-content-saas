@@ -25,6 +25,7 @@
 import SoldCampaignsDaily from '@/components/earnings/SoldCampaignsDaily'
 import { previewOpenToPro, canUsePreview, trybeAccess } from '@/lib/labs-preview'
 import { hasVideoTools } from '@/lib/amazon-plan'
+import { videoEditingOpen } from '@/lib/video-editing'
 import { canUseIgDm } from '@/lib/ig-dm-access'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import { useState, useEffect, useCallback, Fragment } from 'react'
@@ -695,7 +696,8 @@ export default function DashboardShellV2({
         { href: '/amazon/thumbnails', icon: <Sparkles size={15} />, label: 'Thumbnails', gate: canAmazonHub, onAmazon: 'included' },
         { href: '/script', icon: <PenLine size={15} />, label: 'Scriptwriter' },
         // Pro, and the Amazon plan with its own allowance (lib/amazon-plan).
-        { href: '/clip-factory', icon: <Scissors size={15} />, label: 'Clip Factory', gate: hasVideoTools(effectiveTier), onAmazon: 'included' },
+        // Off the menu while video editing is switched off (lib/video-editing); the page still opens from a link, to post clips already made.
+        { href: '/clip-factory', icon: <Scissors size={15} />, label: 'Clip Factory', gate: hasVideoTools(effectiveTier) && videoEditingOpen(effectiveTier), onAmazon: 'included' },
         // Was Liftoff: up to ten videos to YouTube and every chosen Amazon
         // country from one press. Pro and the Amazon plan.
         { href: '/liftoff', icon: <Rocket size={15} />, label: 'Bulk Amazon upload', gate: hasVideoTools(effectiveTier), badge: 'New', onAmazon: 'included' },

@@ -9,6 +9,7 @@
 import { normalizeTier } from '@/lib/tier'
 import { canSeeNav } from '@/lib/feature-access'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_TIERS } from '@/lib/trybe-free'
+import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
 export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'trybe_app_send' | 'event_packs' | 'cc_reconnect' | 'sound_effects' | 'set_eyes' | 'picture_rules' | 'long_take' | 'ad_watch' | 'attribution_check'
 
@@ -261,10 +262,33 @@ const ALSO_AMAZON: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>([
   'facebook_reels', 'whole_video', 'liftoff_split', 'comparison', 'shorts_mode',
 ])
 
-export function canUsePreview(feature: PreviewFeature, rawTier: unknown): boolean {
+/** THE VIDEO EDITING FEATURES (lib/video-editing; Seb, 2026-12-15: "turn off
+ *  everything, even for Pro, anything that has to do with video editing").
+ *  While that switch is off each is the team's only, whatever OPEN_TO says;
+ *  OPEN_TO keeps who had it, so the switch going back on restores them as
+ *  they were. Posting a clip already made (facebook_reels) and the Short
+ *  mode of Co-Pilot's metadata (shorts_mode) are not editing, so not here. */
+export const EDITING_FEATURES: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>([
+  'review_edit', 'dead_space', 'trybe_edit', 'trybe_studio', 'music_beds', 'quick_clips', 'look_kit', 'intent_edit',
+  'event_packs', 'sound_effects', 'set_eyes', 'picture_rules', 'long_take', 'whole_video', 'live_followup', 'video_qr',
+])
+
+/** Who the plan gives the feature to, before the video editing switch. */
+function openByPlan(feature: PreviewFeature, rawTier: unknown): boolean {
   const tier = normalizeTier(rawTier)
   if (OPEN_TO[feature] === 'admin') return tier === 'admin'
   return canSeeNav('labs', tier) || (tier === 'amazon' && ALSO_AMAZON.has(feature))
+}
+
+export function canUsePreview(feature: PreviewFeature, rawTier: unknown): boolean {
+  if (EDITING_FEATURES.has(feature) && !videoEditingOpen(rawTier)) return false
+  return openByPlan(feature, rawTier)
+}
+
+/** Whether the plan had this feature, video editing switch or not: who may
+ *  still watch, download and send the videos it already made. */
+export function hadPreview(feature: PreviewFeature, rawTier: unknown): boolean {
+  return openByPlan(feature, rawTier)
 }
 
 /** TRYBE features open to TRYBE MVP Free and TRYBE MVP Plus as well as Pro
@@ -283,10 +307,11 @@ export function canUseTrybePreview(feature: PreviewFeature, rawTier: unknown): b
 
 /** Is this feature open to the Amazon plan as well as Pro. */
 export function previewOpenToAmazon(feature: PreviewFeature): boolean {
-  return OPEN_TO[feature] === 'labs' && ALSO_AMAZON.has(feature)
+  return previewOpenToPro(feature) && ALSO_AMAZON.has(feature)
 }
 
 export function previewOpenToPro(feature: PreviewFeature): boolean {
+  if (VIDEO_EDITING_OFF && EDITING_FEATURES.has(feature)) return false
   return OPEN_TO[feature] === 'labs'
 }
 

@@ -19,6 +19,7 @@ import { cleanKit, DEFAULT_KIT } from '../lib/look-kit'
 import { packsOpen } from '../lib/event-packs'
 import { lookKitOpen } from '../lib/trybe-plan'
 import { canUsePreview } from '../lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import type { FaceSample } from '../lib/face-map'
 
 const require = createRequire(import.meta.url)
@@ -177,7 +178,8 @@ check('no pack, the plan as it was', withPack(plan, null, '#ffd400') === plan)
 
 // ── THE CHOICE, THE GATE, THE REPORT ──
 check('a set keeps its pack choice; Auto is the default and not written', cleanKit({ ...DEFAULT_KIT, pack: 'valentines' }).pack === 'valentines' && cleanKit({ ...DEFAULT_KIT, pack: 'auto' }).pack === undefined && cleanKit({ ...DEFAULT_KIT, pack: 'nope' }).pack === undefined && PACK_CHOICES.includes('off'))
-check('open to Pro and TRYBE MVP Plus, wherever the look kit is; never without it', canUsePreview('event_packs', 'pro') && packsOpen(lookKitOpen('pro', null), 'pro') && packsOpen(lookKitOpen('free', 'month'), 'free') && packsOpen(lookKitOpen('admin', null), 'admin') && !packsOpen(lookKitOpen('free', null), 'free') && !packsOpen(false, 'pro'))
+// The team only while video editing is switched off (lib/video-editing).
+check('open to Pro and TRYBE MVP Plus, wherever the look kit is; never without it', canUsePreview('event_packs', 'pro') !== VIDEO_EDITING_OFF && packsOpen(lookKitOpen('pro', null), 'pro') !== VIDEO_EDITING_OFF && packsOpen(lookKitOpen('free', 'month'), 'free') !== VIDEO_EDITING_OFF && packsOpen(lookKitOpen('admin', null), 'admin') && !packsOpen(lookKitOpen('free', null), 'free') && !packsOpen(false, 'pro'))
 const kept = keepPack(story)
 check('the finished video says what went on, as the server drew it', packSaid(kept, { drawn: true, season: ['fall', 'garland'] }, { season: true }).includes('Holiday look') && /not drawn: MVP’s video server is being updated/.test(packSaid(kept, { drawn: true }, { season: true })) && packSaid(kept, { drawn: false }, { season: true }) === '' && packSaid(null, { drawn: true, season: ['fall'] }, { season: true }) === '')
 const RS = read('lib/review-edit-server.ts')

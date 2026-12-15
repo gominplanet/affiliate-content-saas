@@ -8,8 +8,9 @@
 // Run: npx tsx scripts/test-trybe-habits.ts
 import { readFileSync } from 'node:fs'
 import { FREE_TABS, FREE_ACTIONS } from '../lib/trybe-free'
-import { videoBuilderOpen } from '../lib/trybe-plan'
+import { videoBuilderOpen, videoBuilderHad } from '../lib/trybe-plan'
 import { previewOpenToPro } from '../lib/labs-preview'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 const fails: string[] = []
@@ -36,7 +37,7 @@ check('requests in your own words, sent by SCOUT, and the inbox are free', planO
 check('My brands is free', planOf('Know your core brands') === 'free' && FREE_TABS.includes('brands') && FREE_ACTIONS.has('my_stats'))
 check('Deadlines is free', planOf('Keep up with samples') === 'free' && FREE_TABS.includes('deadlines'))
 // Plus cards: the Video Builder opens on TRYBE MVP Plus, not on Free.
-check('the Video Builder cards say Plus, and Plus has it while Free does not', planOf('Post every day, never from scratch') === 'plus' && planOf('Follow each brand’s rules') === 'plus' && videoBuilderOpen('free', 'month') && !videoBuilderOpen('free', null))
+check('the Video Builder cards say Plus, and Plus has it while Free does not', planOf('Post every day, never from scratch') === 'plus' && planOf('Follow each brand’s rules') === 'plus' && videoBuilderHad('free', 'month') && !videoBuilderHad('free', null) && videoBuilderOpen('free', 'month') !== VIDEO_EDITING_OFF)
 check('Plus cards hide when Plus is not on sale', /HABITS\.filter\(h => showPlus \|\| h\.plan !== 'plus'\)/.test(COMP))
 // Pro card: Drop is open to Pro.
 check('Drop is said as Pro, and is open to Pro', planOf('Post one video in more places') === 'pro' && previewOpenToPro('drop'))

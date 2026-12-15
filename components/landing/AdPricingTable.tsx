@@ -24,6 +24,7 @@
 
 'use client'
 
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { useState } from 'react'
 import { Check, ArrowRight } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
@@ -52,7 +53,7 @@ function capsFor(tier: PaidTier): string[] {
         // Seb, 2026-10-05: the video additions, from lib/amazon-plan.
         ['deal posts a month', t.dealsPerMonth],
         ['YouTube Co-Pilot runs a month', AMAZON_COPILOT_RUNS_PER_MONTH],
-        ['Clip Factory clips a month, to Instagram and Facebook Reels', AMAZON_CLIPS_PER_MONTH],
+        ...(VIDEO_EDITING_OFF ? [] : [['Clip Factory clips a month, to Instagram and Facebook Reels', AMAZON_CLIPS_PER_MONTH] as [string, number]]),
         ['Amazon Live shows a month, prep and follow-up', AMAZON_LIVE_SHOWS_PER_MONTH],
       ]
     : [
@@ -61,7 +62,7 @@ function capsFor(tier: PaidTier): string[] {
         ['Pinterest pins a month', t.pinsPerMonth],
         ['Instagram posts a month', t.igPostsPerMonth],
         ['YouTube Co-Pilot runs a month', t.metadataGensPerMonth],
-        ['Clip Factory clips a month, TikTok and YouTube Shorts too', SHORTS_MONTHLY_CAP],
+        ...(VIDEO_EDITING_OFF ? [] : [['Clip Factory clips a month, TikTok and YouTube Shorts too', SHORTS_MONTHLY_CAP] as [string, number]]),
         ['video scripts a month', t.scriptsPerMonth],
         ['WordPress sites', t.sites],
         ['team seats', t.vaSeats],

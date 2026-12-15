@@ -12,6 +12,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier, type Tier } from '@/lib/tier'
+import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { cloudinaryConfigured, overlayCaptionOnVideo, getLastOverlayError, type OverlayPosition, type CaptionStyle } from '@/services/cloudinary'
 import { recordUsage } from '@/lib/ai-usage'
 import { burnErrorMessage } from '@/lib/burn-error'
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
       .select('tier,instagram_user_id,instagram_access_token,instagram_username')
       .eq('user_id', user.id).single()
     const tier = normalizeTier(intRow?.tier) as Tier
+    // Making clips is video editing, switched off for members (lib/video-editing).
+    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (tier !== 'pro' && tier !== 'admin') {
       return NextResponse.json({
         error: 'Instagram Burner is a Pro feature. Upgrade to Pro to caption and publish your videos.',

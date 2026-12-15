@@ -51,6 +51,8 @@ import type { Tier } from '@/lib/tier'
 import { youtubeUploadEnabled } from '@/lib/feature-flags'
 import { canUsePreview } from '@/lib/labs-preview'
 import { hasVideoTools } from '@/lib/amazon-plan'
+import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
+import VideoEditingOff from '@/components/ui/VideoEditingOff'
 import { useLook } from '@/components/layout/shell-nav-context'
 import PageHero from '@/components/layout/PageHero'
 
@@ -1028,6 +1030,9 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
         TikTok and YouTube. Shorts Studio and Shop Burner, one flow.
       </p>
       </>)}
+
+      {/* VIDEO EDITING SWITCHED OFF (lib/video-editing): making a clip is refused on the server; posting one already made is not. */}
+      {VIDEO_EDITING_OFF && <div className="mb-5"><VideoEditingOff feature="Making clips in Clip Factory" team={videoEditingOpen(tier)} kept="Clips MVP already made stay in My clips, ready to post." /></div>}
 
       {/* Stepper */}
       <div data-tour="cf-steps" className="flex items-center gap-2 mb-6">

@@ -10,6 +10,7 @@ import {
 } from '../lib/picture-rules'
 import { canUsePreview } from '../lib/labs-preview'
 import { builderFeatureOpen } from '../lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 let fails = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -116,7 +117,8 @@ function reply(rs: Array<Record<string, unknown>>): Record<string, unknown> { re
   const api = readFileSync('app/api/review-edit/route.ts', 'utf8')
   const card = readFileSync('components/labs/TrybeStudioVideos.tsx', 'utf8')
   // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
-  check('open to Pro and TRYBE MVP Plus, not TRYBE MVP Free', canUsePreview('picture_rules', 'admin') && builderFeatureOpen('picture_rules', 'pro', null) && builderFeatureOpen('picture_rules', 'trial', 'month') && !builderFeatureOpen('picture_rules', 'trial', null))
+  // The team only while video editing is switched off (lib/video-editing).
+  check('open to Pro and TRYBE MVP Plus, not TRYBE MVP Free', canUsePreview('picture_rules', 'admin') && builderFeatureOpen('picture_rules', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('picture_rules', 'trial', 'month') !== VIDEO_EDITING_OFF && !builderFeatureOpen('picture_rules', 'trial', null))
   check('looked at only for members it is open to, a Video Builder video, never a clip', /if \(!row \|\| row\.status !== 'done' \|\| row\.studio_role === 'clip' \|\| !row\.studio_brand_id\) return null/.test(S) && /if \(!await builderOpenFor\(db, userId, 'picture_rules'\)\.catch\(\(\) => false\)\) return null/.test(S) && /open\.set\(r\.user_id, await builderOpenFor\(db, r\.user_id, 'picture_rules'\)/.test(S))
   check('its brief’s rules, or said as none', /const rules = pictureRulesOf\(sheet\)/.test(S) && /state: 'none', none,/.test(S))
   check('the finished file one picture a second, through MVP’s eyes, booked under its own name', /'\/probe', \{ url, at: eyesTimes\(seconds\), width: EYES_WIDTH \}/.test(S) && /system: PICTURE_SYSTEM/.test(S) && /feature: 'studio_picture_rules'/.test(S))
