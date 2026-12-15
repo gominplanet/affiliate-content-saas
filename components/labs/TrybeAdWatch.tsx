@@ -73,7 +73,7 @@ async function sendScan<T>(body: Record<string, unknown>): Promise<{ ok: boolean
   return { ok: false, data: null, error: `${last}, three times` }
 }
 
-export default function TrybeAdWatch() {
+export default function TrybeAdWatch({ attribution = false }: { /** Sales tracking is open (labs-preview attribution_check): alerts open the brand's question there. */ attribution?: boolean } = {}) {
   const [state, setState] = useState<State | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [pane, setPane] = useState<Pane>('alerts')
@@ -268,6 +268,10 @@ export default function TrybeAdWatch() {
                 <span>{a.text}</span>
               </p>
               <p className="text-[12.5px] mt-0.5 ml-5" style={soft}>{a.next}</p>
+              {/* The matching question to the brand, drafted in Sales tracking (MVP never sends it). */}
+              {attribution && a.brandKey && (a.kind === 'not-connected' || a.kind === 'no-id' || a.kind === 'low-tracking' || a.kind === 'new') && (
+                <a href={`/trybe?tab=attribution&brand=${encodeURIComponent(a.brandKey)}`} className="text-[12px] font-semibold mt-1 ml-5 inline-block underline" style={{ color: PURPLE }}>Draft the question for {a.brand} in Sales tracking</a>
+              )}
               {a.ids.length > 0 && <p className="text-[11.5px] mt-1 ml-5" style={soft}>Library IDs: {a.ids.slice(0, 6).map((id, k) => <a key={id} href={adLibraryAdUrl(id)} target="_blank" rel="noopener noreferrer" className="underline">{id}{k < Math.min(6, a.ids.length) - 1 ? ', ' : ''}</a>)}{a.ids.length > 6 ? ` and ${n(a.ids.length - 6)} more` : ''}</p>}
             </li>
           ))}</ul>

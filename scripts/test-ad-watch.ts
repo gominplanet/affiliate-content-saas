@@ -395,7 +395,7 @@ async function main() {
   check('the page never sends a message for the member', !/requestTrybeApi\('POST'/.test(UI) && !/MVP_MESSAGE_BRAND|requestMessageBrand/.test(UI))
   const O = read('components/labs/TrybeOutreach.tsx')
   const N = read('components/labs/TrybeNav.tsx')
-  check('a Track page only where Labs opens it', /\{ id: 'adwatch', label: 'Ad Watch'[^\n]*group: 'track'/.test(O) && /if \(t === 'adwatch' && !adWatch\) return/.test(O) && /\{tab === 'adwatch' && adWatch && <TrybeAdWatch \/>\}/.test(O)
+  check('a Track page only where Labs opens it', /\{ id: 'adwatch', label: 'Ad Watch'[^\n]*group: 'track'/.test(O) && /if \(t === 'adwatch' && !adWatch\) return/.test(O) && /\{tab === 'adwatch' && adWatch && <TrybeAdWatch( attribution=\{attribution\})? \/>\}/.test(O)
     && /\(adWatch \|\| !it\.tabs\.includes\('adwatch'\)\)/.test(N) && /adWatch=\{canUsePreview\('ad_watch', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
   const MF = JSON.parse(read('extension/manifest.json'))
   check('SCOUT 1.73.2: manifest, the app and the news agree, and Ad Watch needs it', MF.version === SCOUT_LATEST_VERSION && SCOUT_LATEST_VERSION === '1.73.2' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.2' && SCOUT_RELEASES[0].version === '1.73.2' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)

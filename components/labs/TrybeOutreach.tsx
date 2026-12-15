@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -90,6 +90,7 @@ import TrybeStage from '@/components/labs/TrybeStage'
 import TrybeChallenges from '@/components/labs/TrybeChallenges'
 import TrybeAds from '@/components/labs/TrybeAds'
 import TrybeAdWatch from '@/components/labs/TrybeAdWatch'
+import TrybeAttribution from '@/components/labs/TrybeAttribution'
 import TrybeSubmissions from '@/components/labs/TrybeSubmissions'
 import TrybeRetainers from '@/components/labs/TrybeRetainers'
 import TrybeIntroVideo from '@/components/labs/TrybeIntroVideo'
@@ -165,7 +166,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -474,6 +475,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'changes', label: 'What changed', icon: Bell, group: 'track', says: 'What changed on TRYBE this week: new brands, pay changes, more Meta ads, the Top 100, with yours marked.' },
   // AD WATCH (Seb, 2026-12-14; labs-preview ad_watch): every Meta ad that runs one of your videos.
   { id: 'adwatch', label: 'Ad Watch', icon: Radar, group: 'track', says: 'Every Meta ad that runs one of your TRYBE videos, whether its link carries your Trybe ID, and what to ask the brand when it does not.' },
+  // ATTRIBUTION CHECK (Seb, 2026-12-15; labs-preview attribution_check): how each brand counts your sales.
+  { id: 'attribution', label: 'Sales tracking', icon: MessageSquareText, group: 'track', says: 'How each brand counts your sales (Trybe or Meta numbers), the question to ask when you do not know, and what it means for your videos.' },
 ]
 
 /** THE MENU AS TILES (Seb, 2026-10-20: "a lot more modern looking, a lot
@@ -626,7 +629,7 @@ function sentShows(r: { b: { name: string; status: string }; reply: string; rq?:
 }
 
 /** `free`: TRYBE MVP Free (lib/trybe-free): the tabs in FREE_TABS open, the rest shown as Pro. */
-export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, adWatch = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; adWatch?: boolean } = {}) {
+export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, adWatch = false, attribution = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; adWatch?: boolean; attribution?: boolean } = {}) {
   // What TRYBE MVP Free has left this month, from the server (null on Pro).
   const [freeInfo, setFreeInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; sendsPerDay: number } | null>(null)
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
@@ -682,11 +685,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     if (t === 'top100' && !topBoard) return
     // Ad Watch only where Labs opens it.
     if (t === 'adwatch' && !adWatch) return
+    // Sales tracking only where Labs opens it.
+    if (t === 'attribution' && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
     if (proOnly(t as Tab)) { setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
-  }, [proOnly, v2, topBoard, studio, adWatch])
+  }, [proOnly, v2, topBoard, studio, adWatch, attribution])
   // Switched off while on the home (View as a member): back to the page's usual first tab, never a blank page.
   useEffect(() => { if (!v2 && tab === 'home') setTab(preview ? 'find' : 'create') }, [v2, tab, preview])
   const [core, setCore] = useState('')
@@ -3026,7 +3031,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} studio={studio || paid} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} studio={studio || paid} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -3985,7 +3990,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         directory={inboxDirectory} free={free} canSuggest={paid} />}
 
       {tab === 'analytics' && canMyBrands && <TrybeAds canRead={canMyBrands} isAdmin={isAdmin} onPlan={() => go('week')} />}
-      {tab === 'adwatch' && adWatch && <TrybeAdWatch />}
+      {tab === 'adwatch' && adWatch && <TrybeAdWatch attribution={attribution} />}
+      {tab === 'attribution' && attribution && <TrybeAttribution />}
       {tab === 'submissions' && canMyBrands && <TrybeSubmissions canRead={canMyBrands} isAdmin={isAdmin} />}
       {tab === 'submissions' && !canMyBrands && (
         <p className="text-[13px] rounded-xl border p-4" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>

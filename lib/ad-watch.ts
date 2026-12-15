@@ -425,7 +425,7 @@ export interface BrandSummary {
 }
 
 export type AlertKind = 'no-id' | 'other-id' | 'not-connected' | 'brand-page' | 'new' | 'stopped' | 'low-tracking' | 'other-pages' | 'incomplete'
-export interface Alert { kind: AlertKind; brand: string; text: string; next: string; ids: string[] }
+export interface Alert { kind: AlertKind; brand: string; text: string; next: string; ids: string[]; /** The brand, to open its question in Sales tracking (lib/attribution-check). */ brandKey?: string }
 
 export interface AdWatchView {
   ads: ShownAd[]
@@ -515,20 +515,20 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     const here = active.filter((a) => a.brandKey === b.brandKey)
     const name = b.name
     const noId = here.filter((a) => a.kind === 'partnership-mine' && a.idState === 'none')
-    if (noId.length) alerts.push({ kind: 'no-id', brand: name, ids: noId.map((a) => a.libraryId), text: `${name} runs ${plural(noId.length, 'ad')} with your name whose link does not carry your Trybe ID, so Trybe cannot credit their sales to you.`, next: `Ask ${name} to relaunch ${noId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
+    if (noId.length) alerts.push({ brandKey: b.brandKey, kind: 'no-id', brand: name, ids: noId.map((a) => a.libraryId), text: `${name} runs ${plural(noId.length, 'ad')} with your name whose link does not carry your Trybe ID, so Trybe cannot credit their sales to you.`, next: `Ask ${name} to relaunch ${noId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
     const otherId = here.filter((a) => a.kind === 'partnership-mine' && a.idState === 'other')
-    if (otherId.length) alerts.push({ kind: 'other-id', brand: name, ids: otherId.map((a) => a.libraryId), text: `${name} runs ${plural(otherId.length, 'ad')} with your name whose link carries a Trybe ID that is not one of your videos.`, next: `Check the IDs in Trybe, then ask ${name} to relaunch ${otherId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
-    if (b.notConnected && here.length) alerts.push({ kind: 'not-connected', brand: name, ids: here.map((a) => a.libraryId), text: `${plural(here.length, 'ad')} at ${name} send buyers to a store you marked as not connected to Trybe.`, next: `Ask ${name} to connect that store to Trybe, or to credit the orders by hand.` })
+    if (otherId.length) alerts.push({ brandKey: b.brandKey, kind: 'other-id', brand: name, ids: otherId.map((a) => a.libraryId), text: `${name} runs ${plural(otherId.length, 'ad')} with your name whose link carries a Trybe ID that is not one of your videos.`, next: `Check the IDs in Trybe, then ask ${name} to relaunch ${otherId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
+    if (b.notConnected && here.length) alerts.push({ brandKey: b.brandKey, kind: 'not-connected', brand: name, ids: here.map((a) => a.libraryId), text: `${plural(here.length, 'ad')} at ${name} send buyers to a store you marked as not connected to Trybe.`, next: `Ask ${name} to connect that store to Trybe, or to credit the orders by hand.` })
     const fromPage = here.filter((a) => a.kind === 'brand-only')
-    if (fromPage.length) alerts.push({ kind: 'brand-page', brand: name, ids: fromPage.map((a) => a.libraryId), text: `${name} runs ${plural(fromPage.length, 'of your videos', 'of your videos')} from its own page, under its own name.`, next: 'This is normal. Commission still comes through the Trybe ID in the link, and these links carry yours.' })
+    if (fromPage.length) alerts.push({ brandKey: b.brandKey, kind: 'brand-page', brand: name, ids: fromPage.map((a) => a.libraryId), text: `${name} runs ${plural(fromPage.length, 'of your videos', 'of your videos')} from its own page, under its own name.`, next: 'This is normal. Commission still comes through the Trybe ID in the link, and these links carry yours.' })
     const fresh = here.filter((a) => a.isNew)
-    if (fresh.length) alerts.push({ kind: 'new', brand: name, ids: fresh.map((a) => a.libraryId), text: `${name} started ${plural(fresh.length, 'new ad')} with your videos since the last scan.`, next: 'Nothing to do. Watch the earnings on Trybe for this brand.' })
+    if (fresh.length) alerts.push({ brandKey: b.brandKey, kind: 'new', brand: name, ids: fresh.map((a) => a.libraryId), text: `${name} started ${plural(fresh.length, 'new ad')} with your videos since the last scan.`, next: 'Nothing to do. Watch the earnings on Trybe for this brand.' })
     const ended = mine.filter((a) => a.brandKey === b.brandKey && a.stoppedOn && b.lastScannedAt && a.stoppedOn >= (b.prevScannedAt ?? '').slice(0, 10))
-    if (ended.length && b.prevScannedAt) alerts.push({ kind: 'stopped', brand: name, ids: ended.map((a) => a.libraryId), text: `${plural(ended.length, 'ad')} at ${name} stopped running since the last scan.`, next: 'Nothing to do, unless the brand told you it would keep running them.' })
+    if (ended.length && b.prevScannedAt) alerts.push({ brandKey: b.brandKey, kind: 'stopped', brand: name, ids: ended.map((a) => a.libraryId), text: `${plural(ended.length, 'ad')} at ${name} stopped running since the last scan.`, next: 'Nothing to do, unless the brand told you it would keep running them.' })
     const sum = summaries.find((x) => x.brandKey === b.brandKey)
-    if (sum?.tracking.low) alerts.push({ kind: 'low-tracking', brand: name, ids: [], text: `Only ${n(b.creatorAdsWithId)} of ${n(b.creatorAds)} creators' ads at ${name} carry a Trybe ID.`, next: 'Before you make more for this brand, ask how it credits sales from ads that do not carry a Trybe link.' })
-    if (b.otherAdvertisers.length) alerts.push({ kind: 'other-pages', brand: name, ids: [], text: `${b.otherAdvertisers.map((x) => x.name).join(', ')} also advertise${b.otherAdvertisers.length === 1 ? 's' : ''} for ${name}'s store and ${b.otherAdvertisers.length === 1 ? 'was' : 'were'} not read page by page.`, next: 'Add those pages to this brand in Settings so the next scan reads them too.' })
-    if (b.lastScannedAt && !b.complete) alerts.push({ kind: 'incomplete', brand: name, ids: [], text: `The last scan of ${name} was not complete: ${b.incompleteWhy || 'it stopped early'}. No ad was called stopped from it.`, next: 'Scan again tomorrow.' })
+    if (sum?.tracking.low) alerts.push({ brandKey: b.brandKey, kind: 'low-tracking', brand: name, ids: [], text: `Only ${n(b.creatorAdsWithId)} of ${n(b.creatorAds)} creators' ads at ${name} carry a Trybe ID.`, next: 'Before you make more for this brand, ask how it credits sales from ads that do not carry a Trybe link.' })
+    if (b.otherAdvertisers.length) alerts.push({ brandKey: b.brandKey, kind: 'other-pages', brand: name, ids: [], text: `${b.otherAdvertisers.map((x) => x.name).join(', ')} also advertise${b.otherAdvertisers.length === 1 ? 's' : ''} for ${name}'s store and ${b.otherAdvertisers.length === 1 ? 'was' : 'were'} not read page by page.`, next: 'Add those pages to this brand in Settings so the next scan reads them too.' })
+    if (b.lastScannedAt && !b.complete) alerts.push({ brandKey: b.brandKey, kind: 'incomplete', brand: name, ids: [], text: `The last scan of ${name} was not complete: ${b.incompleteWhy || 'it stopped early'}. No ad was called stopped from it.`, next: 'Scan again tomorrow.' })
   }
   const rank: Record<AlertKind, number> = { 'not-connected': 0, 'no-id': 1, 'other-id': 2, 'low-tracking': 3, 'other-pages': 4, incomplete: 5, new: 6, stopped: 7, 'brand-page': 8 }
   alerts.sort((x, y) => rank[x.kind] - rank[y.kind] || x.brand.localeCompare(y.brand))

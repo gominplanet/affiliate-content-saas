@@ -1,0 +1,400 @@
+'use client'
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// ATTRIBUTION CHECK, in TRYBE's Track (lib/attribution-check; Seb,
+// 2026-12-15). For every brand the member works with: how it counts their
+// sales (Trybe attribution or platform attribution, which window, which
+// stores), what to ask when that is not known, the follow-ups when nobody
+// answers, what is wrong, and what it means for their videos.
+//
+// MVP drafts; the member sends. Nothing on this page sends a message: "I sent
+// it" only records that they did, so MVP can follow up.
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Loader2, MessageSquareText, Copy, ExternalLink, AlertTriangle, Info, Check, ClipboardPaste, ChevronDown, ChevronUp } from 'lucide-react'
+import { toast } from 'sonner'
+import { requestTrybeApi } from '@/lib/extension-frame'
+import { readBrandStats } from '@/lib/trybe-mybrands'
+import {
+  BASIS_WORDS, MODEL_WORDS, adviceFor, basisOf, dayWords, draftFactsOf, draftText, factLine, flagsOf, followUpText, latestAnswer,
+  parseListing, planAsk, waitingOf, windowWords,
+  type AdFacts, type Answer, type Ask, type Model, type PayBasis, type Pooled, type ProgramIn, type ReplyRead, type ReqKind, type Request, type Store,
+} from '@/lib/attribution-check'
+
+const PURPLE = 'var(--accent)'
+const AMBER = '#B45309'
+const RED = '#DC2626'
+const GREEN = '#16A34A'
+const soft = { color: 'var(--text-2)' }
+const box = { borderColor: 'var(--border-2)' }
+const input = { borderColor: 'var(--border-2)', background: 'var(--surface)' }
+const n = (x: number) => x.toLocaleString('en-US')
+
+type SentRequest = Request & { id: string; programId: string; text: string; channel: string | null; trigger: string | null }
+type ProgramView = {
+  programId: string; brandKey: string; brandId: string | null; brandName: string; programKey: string; programName: string | null
+  listingText: string | null; joinedAt: string | null; submitted: number | null; words: string
+  ads: AdFacts | null; mine: Answer[]; requests: SentRequest[]; pooled: Pooled | null
+}
+type ViewData = { share: boolean; programs: ProgramView[] }
+
+const CHANNEL_WORDS: Record<string, string> = { trybe: 'Trybe messages', email: 'Email', group: 'Group chat', other: 'Somewhere else' }
+const TRIGGER_RANK: Record<Ask['trigger'], number> = { gap: 0, store: 1, window: 2, 'ad-spend': 3, 'ads-running': 4, pooled: 5, hint: 6, 'before-first-video': 7, joined: 8, reconfirm: 9 }
+
+async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
+  try {
+    const r = await fetch('/api/attribution', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) })
+    const d = await r.json().catch(() => ({})) as T & { error?: string }
+    return { ok: r.ok, data: r.ok ? d : null, error: r.ok ? null : (d?.error || `MVP answered ${r.status}`) }
+  } catch (e) {
+    return { ok: false, data: null, error: e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer in time' : 'MVP could not be reached' }
+  }
+}
+
+const programIn = (v: ProgramView): ProgramIn => ({
+  brandKey: v.brandKey, brandName: v.brandName, programKey: v.programKey, programName: v.programName, listing: parseListing(v.listingText),
+  joinedAt: v.joinedAt, submitted: v.submitted, words: v.words, price: null, ads: v.ads, mine: v.mine, requests: v.requests, pooled: v.pooled,
+})
+const trybeBrandUrl = (id: string | null) => (id ? `https://jointrybe.com/creator/brands/${encodeURIComponent(id)}` : 'https://jointrybe.com/creator')
+const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copied. Paste it to the brand and send it yourself.') } catch { toast.error('Could not copy: select the text and copy it.') } }
+
+export default function TrybeAttribution() {
+  const [data, setData] = useState<ViewData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [showAll, setShowAll] = useState(false)
+  const [focus, setFocus] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    // The brands the member works with, from Trybe through SCOUT; else the ones MVP already knows.
+    let brands: unknown = null
+    const stats = await requestTrybeApi('GET', '/backend/api/creator/v2/brands/stats?period=all').catch(() => null)
+    if (stats?.ok) brands = readBrandStats(stats.json).map((b) => ({ id: b.id, name: b.name, programs: b.programs, enrolledAt: b.enrolledAt, submitted: b.submitted }))
+    setNote(stats?.ok ? null : `SCOUT could not read your brands from Trybe (${stats?.error || 'no answer'}), so only the brands Ad Watch and your questions know are shown. Open Trybe in this browser and reload to see them all.`)
+    const r = await api<ViewData>({ action: 'view', brands }, 90_000)
+    setLoading(false)
+    setNow(Date.now())
+    if (!r.ok) { setError(r.error); return }
+    setError(null)
+    setData(r.data)
+  }, [])
+  useEffect(() => {
+    try { const q = new URLSearchParams(window.location.search); setFocus(q.get('brand')) } catch { /* none */ }
+    void load()
+  }, [load])
+
+  const rows = useMemo(() => {
+    if (!data) return []
+    const open = new Set(data.programs.flatMap((p) => p.requests.filter((r) => r.status === 'drafted' || r.status === 'sent').map((r) => r.brandKey)))
+    const asked = new Set<string>()
+    return data.programs.map((v) => {
+      const p = programIn(v)
+      const last = [...v.requests].sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0] ?? null
+      const waiting = last ? waitingOf(last, now) : null
+      // One message per brand at a time: only the first program at a brand gets its question.
+      const ask = planAsk(p, now, open.has(v.brandKey) || asked.has(v.brandKey))
+      if (ask) asked.add(v.brandKey)
+      return { v, p, last, waiting, ask, flags: flagsOf(p, now), answer: latestAnswer(v.mine) }
+    }).sort((a, b) => (b.flags.some((f) => f.red) ? 1 : 0) - (a.flags.some((f) => f.red) ? 1 : 0) || (b.v.ads?.active ?? 0) - (a.v.ads?.active ?? 0) || a.v.brandName.localeCompare(b.v.brandName))
+  }, [data, now, focus])
+
+  const followUps = rows.filter((r) => r.waiting?.state === 'follow_up_due')
+  const asks = rows.filter((r) => r.ask).sort((a, b) => TRIGGER_RANK[a.ask!.trigger] - TRIGGER_RANK[b.ask!.trigger] || (b.v.ads?.active ?? 0) - (a.v.ads?.active ?? 0) || a.v.brandName.localeCompare(b.v.brandName))
+  const focused = focus ? asks.filter((r) => r.v.brandKey === focus) : []
+  const taskAsks = [...focused, ...asks.filter((r) => !focused.includes(r))]
+  const shownAsks = showAll ? taskAsks : taskAsks.slice(0, 6)
+
+  const setShare = async (share: boolean) => {
+    const r = await api<{ share: boolean }>({ action: 'settings', share })
+    if (!r.ok) { toast.error(r.error || 'Not saved.'); return }
+    toast.success(share ? 'Your answers are shared with other MVP members, as facts about each brand only.' : 'Your answers are kept to you.')
+    setData((d) => (d ? { ...d, share } : d))
+  }
+
+  return (
+    <section className="rounded-xl border p-3.5 mb-4" style={{ ...box, background: 'var(--surface)' }} aria-label="How brands count your sales">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><MessageSquareText size={16} /></span>
+        <p className="min-w-[12rem] flex-1 text-[12px]" style={soft}>
+          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded mr-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}>Labs</span>
+          Each brand chooses how Trybe credits your sales, and Trybe no longer shows which: every program reads &ldquo;% of GMV&rdquo;. MVP drafts a short question for each brand. You send it; MVP never sends anything for you.
+        </p>
+        {data && (
+          <label className="text-[12px] inline-flex items-center gap-1.5 cursor-pointer" title="Only the facts about the brand are shared: how it counts sales, the window, its stores and the date. Never who asked, what you earn, your ads or the brand contact's name.">
+            <input type="checkbox" checked={data.share} onChange={(e) => void setShare(e.target.checked)} /> Share my answers with other members (facts about the brand only)
+          </label>
+        )}
+      </div>
+
+      {error && <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
+      {note && <p className="text-[12px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{note}</p>}
+      {loading && !data && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}
+
+      {data && (
+        <>
+          <h3 className="text-[13px] font-semibold mb-1.5">To do</h3>
+          {followUps.length === 0 && asks.length === 0 && <p className="text-[12.5px] mb-3" style={soft}>Nothing to ask right now. Every brand you work with has answered, or has a question waiting for a reply.</p>}
+          <ul className="space-y-2 mb-4">
+            {followUps.map((r) => <li key={`f-${r.v.programId}`}><FollowUpTask row={r.v} req={r.last!} p={r.p} which={r.waiting?.state === 'follow_up_due' ? r.waiting.which : 1} days={r.waiting && 'days' in r.waiting ? r.waiting.days : 0} onDone={load} /></li>)}
+            {shownAsks.map((r) => <li key={`a-${r.v.programId}`}><AskTask row={r.v} p={r.p} ask={r.ask!} onDone={load} open={focus === r.v.brandKey} /></li>)}
+          </ul>
+          {taskAsks.length > 6 && <button onClick={() => setShowAll((x) => !x)} className="text-[12px] font-semibold mb-4 underline" style={{ color: PURPLE }}>{showAll ? 'Show fewer' : `Show all ${n(taskAsks.length)} brands to ask`}</button>}
+
+          <h3 className="text-[13px] font-semibold mb-1.5">Your brands</h3>
+          {rows.length === 0 && <p className="text-[12.5px]" style={soft}>No brands yet. Join a brand on Trybe, or scan your ads in Ad Watch.</p>}
+          <ul className="space-y-2">
+            {rows.map((r) => <li key={r.v.programId} id={`attr-${r.v.brandKey}`}><ProgramCard r={r} now={now} onDone={load} open={focus === r.v.brandKey} /></li>)}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Chip({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }) {
+  const c = tone === 'ok' ? GREEN : tone === 'warn' ? AMBER : tone === 'bad' ? RED : 'var(--text-2)'
+  return <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded" style={{ color: c, background: 'var(--surface-2)' }}>{text}</span>
+}
+
+function statusChip(r: { waiting: ReturnType<typeof waitingOf> | null; answer: Answer | null; ask: Ask | null }): { text: string; tone: 'ok' | 'warn' | 'bad' | 'info' } {
+  const w = r.waiting
+  if (w?.state === 'follow_up_due') return { text: `Follow-up ${w.which} due (asked ${w.days} days ago)`, tone: 'warn' }
+  if (w?.state === 'waiting') return { text: `Waiting for a reply (asked ${w.days === 0 ? 'today' : `${w.days} ${w.days === 1 ? 'day' : 'days'} ago`})`, tone: 'info' }
+  if (w?.state === 'no_answer' && !r.answer) return { text: 'No answer after two follow-ups', tone: 'bad' }
+  if (r.answer) return { text: `Answered ${dayWords(r.answer.answeredAt) ?? ''}`, tone: 'ok' }
+  return { text: 'Not asked yet', tone: r.ask ? 'warn' : 'info' }
+}
+
+function ProgramCard({ r, now, onDone, open }: { r: { v: ProgramView; p: ProgramIn; last: SentRequest | null; waiting: ReturnType<typeof waitingOf> | null; ask: Ask | null; flags: ReturnType<typeof flagsOf>; answer: Answer | null }; now: number; onDone: () => void; open: boolean }) {
+  const { v, p, answer, flags } = r
+  const [more, setMore] = useState(open)
+  const [pasting, setPasting] = useState(false)
+  useEffect(() => { if (open) { try { document.getElementById(`attr-${v.brandKey}`)?.scrollIntoView({ block: 'center' }) } catch { /* fine */ } } }, [open, v.brandKey])
+  const basis = basisOf(p)
+  const model: Model = answer && answer.model !== 'unknown' ? answer.model : v.pooled?.model ?? 'unknown'
+  const advice = adviceFor(model, basis, v.ads ? { active: v.ads.active, brand: v.brandName } : null)
+  const pooled = v.pooled ? factLine(v.pooled) : null
+  const chip = statusChip(r)
+  const program = v.programName && v.programName.toLowerCase() !== v.brandName.toLowerCase() ? v.programName : null
+  return (
+    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, outline: open ? `2px solid ${PURPLE}` : undefined }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-semibold text-[13px] flex-1 min-w-[10rem]">{v.brandName}{program ? <span className="font-normal" style={soft}> · {program}</span> : null}</p>
+        <Chip {...chip} />
+        <button onClick={() => setMore((x) => !x)} className="inline-flex items-center gap-1 text-[12px]" style={soft} aria-expanded={more}>{more ? <ChevronUp size={13} /> : <ChevronDown size={13} />} {more ? 'Less' : 'More'}</button>
+      </div>
+      <p className="mt-1"><span className="font-semibold">Attribution:</span>{' '}
+        {answer && answer.model !== 'unknown'
+          ? <>{MODEL_WORDS[answer.model]}{answer.model === 'platform' && windowWords(answer.window) ? `, ${windowWords(answer.window)}` : ''}. <span style={soft}>{v.brandName} told you on {dayWords(answer.answeredAt)}{now - Date.parse(answer.answeredAt) > 90 * 86_400_000 ? ' (may be out of date)' : ''}.</span></>
+          : pooled ? <>{pooled.model}. <span style={soft}>{pooled.reported}</span></>
+            : <span style={soft}>Not known yet.</span>}
+      </p>
+      {pooled?.conflict && <p className="mt-0.5" style={{ color: AMBER }}>Members&rsquo; answers differ: {pooled.conflict}. Ask {v.brandName} again.</p>}
+      {(answer?.stores.length || pooled?.stores) ? <p className="mt-0.5"><span className="font-semibold">Stores:</span> {answer?.stores.length ? answer.stores.map((s) => `${s.domain} ${s.connected === 'yes' ? '✓' : s.connected === 'no' ? '✗ not tracked' : '?'}`).join(', ') : pooled?.stores}</p> : null}
+      <p className="mt-0.5" style={soft}>Pays: {BASIS_WORDS[basis]}{v.listingText ? ` (${v.listingText.slice(0, 140)})` : ''}.{p.listing.hint && !answer ? ` ${p.listing.hintWhy}: a hint, not an answer.` : ''}{v.ads?.active ? ` Ad Watch: ${n(v.ads.active)} of your ads running${v.ads.firstStart ? ` since ${dayWords(v.ads.firstStart)}` : ''}.` : ''}</p>
+      {flags.length > 0 && (
+        <ul className="mt-1.5 space-y-1">{flags.map((f) => (
+          <li key={f.kind} className="rounded px-2 py-1" style={{ background: f.red ? 'rgb(220 38 38 / 0.07)' : 'rgb(180 83 9 / 0.07)' }}>
+            <p className="inline-flex items-start gap-1.5" style={{ color: f.red ? RED : AMBER }}>{f.red ? <AlertTriangle size={13} className="mt-0.5 shrink-0" /> : <Info size={13} className="mt-0.5 shrink-0" />}<span>{f.text}</span></p>
+            <p className="ml-5" style={soft}>{f.next}</p>
+          </li>
+        ))}</ul>
+      )}
+      {more && (
+        <div className="mt-2 space-y-2">
+          {advice && (
+            <div className="rounded px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
+              <p className="font-semibold">For your videos: {advice.title}</p>
+              <ul className="list-disc ml-5">{advice.points.map((t, i) => <li key={i}>{t}</li>)}</ul>
+              <p className="text-[11.5px] mt-0.5" style={soft}>Guidance, not a promise of earnings.</p>
+            </div>
+          )}
+          {answer?.quote && <p style={soft}>{v.brandName} said: &ldquo;{answer.quote}&rdquo;</p>}
+          {v.mine.length > 1 && <p style={soft}>Earlier answers: {v.mine.filter((a) => a.supersededBy).map((a) => `${dayWords(a.answeredAt)}: ${MODEL_WORDS[a.model]}`).join('; ')}</p>}
+          {r.last && <p style={soft}>Last question: {dayWords(r.last.sentAt || r.last.createdAt)}{r.last.channel ? ` by ${CHANNEL_WORDS[r.last.channel] || r.last.channel}` : ''}{r.last.followUps ? `, ${r.last.followUps} follow-up${r.last.followUps === 1 ? '' : 's'}` : ''}.</p>}
+          {!r.ask && !(r.waiting?.state === 'waiting' || r.waiting?.state === 'follow_up_due') && <AskTask row={v} p={p} ask={{ kind: answer ? 'reconfirm' : 'first', trigger: answer ? 'reconfirm' : 'joined', why: answer ? `Ask ${v.brandName} again whenever you want to be sure.` : `Ask ${v.brandName} how it counts sales.` }} onDone={onDone} open={false} />}
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button onClick={() => setPasting((x) => !x)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}><ClipboardPaste size={12} /> {pasting ? 'Close' : `Paste ${v.brandName}’s reply`}</button>
+        {r.last && r.last.status === 'sent' && <button onClick={async () => { const x = await api({ action: 'dismiss', requestId: r.last!.id }); if (x.ok) { toast.success('Closed. MVP will not follow up on it.'); onDone() } else toast.error(x.error || 'Not closed.') }} className="text-[12px] px-2.5 py-1 rounded-lg border" style={box}>Stop waiting for this reply</button>}
+      </div>
+      {pasting && <ReplyBox v={v} onDone={() => { setPasting(false); onDone() }} />}
+    </div>
+  )
+}
+
+function AskTask({ row, p, ask, onDone, open }: { row: ProgramView; p: ProgramIn; ask: Ask; onDone: () => void; open: boolean }) {
+  const [expanded, setExpanded] = useState(open)
+  const [contact, setContact] = useState('')
+  const [sales, setSales] = useState('')
+  const [weeks, setWeeks] = useState('')
+  const [channel, setChannel] = useState('trybe')
+  const [edited, setEdited] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const facts = draftFactsOf(p, { contact, creditedSales: sales && Number(sales.replace(/[$,]/g, '')) >= 0 ? Number(sales.replace(/[$,]/g, '')) : null, weeks: weeks && Number(weeks) > 0 ? Number(weeks) : null })
+  const text = edited ?? draftText(ask.kind, facts)
+  const title = ask.kind === 'gap' ? `Ask ${row.brandName} about the gap between your ads and your credited sales`
+    : ask.kind === 'store' ? `Ask ${row.brandName} whether ${facts.domain || 'its other store'} is connected to Trybe`
+      : ask.kind === 'window' ? `Ask ${row.brandName} which attribution window it uses`
+        : ask.kind === 'ad_spend' ? `Ask ${row.brandName} how you will see its ad spend on your videos`
+          : `Ask ${row.brandName} how it counts sales`
+  const sent = async () => {
+    setBusy(true)
+    const r = await api({ action: 'sent', programId: row.programId, kind: ask.kind, trigger: ask.trigger, text, channel })
+    setBusy(false)
+    if (!r.ok) { toast.error(r.error || 'Not recorded.'); return }
+    toast.success(`Recorded. MVP will remind you to follow up if ${row.brandName} has not answered in 5 days.`)
+    onDone()
+  }
+  return (
+    <div className="rounded-lg border p-2.5 text-[12.5px]" style={box}>
+      <button onClick={() => setExpanded((x) => !x)} className="w-full text-left" aria-expanded={expanded}>
+        <p className="font-semibold text-[13px] inline-flex items-center gap-1.5"><MessageSquareText size={13} style={{ color: PURPLE }} /> {title}</p>
+        <p className="ml-5" style={soft}>{ask.why}</p>
+      </button>
+      {expanded && (
+        <div className="mt-2 ml-5 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Contact&rsquo;s first name (optional)
+              <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+            </label>
+            {ask.kind === 'gap' && <>
+              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Sales Trybe credits you (optional, from Trybe)
+                <input value={sales} onChange={(e) => { setSales(e.target.value); setEdited(null) }} placeholder="$754" className="rounded border px-2 py-1 text-[12.5px] w-32" style={input} />
+              </label>
+              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Over how many weeks
+                <input value={weeks} onChange={(e) => { setWeeks(e.target.value); setEdited(null) }} placeholder="6" className="rounded border px-2 py-1 text-[12.5px] w-20" style={input} />
+              </label>
+            </>}
+          </div>
+          {ask.kind === 'gap' && <p className="text-[11.5px]" style={soft}>The message says only what MVP knows: the ads Ad Watch counted{facts.otherPages?.length ? ', the other pages it saw' : ''}, and the sales only if you fill them in.</p>}
+          <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={5} className="w-full rounded border px-2 py-1.5 text-[12.5px] leading-snug" style={input} aria-label="The message to send" />
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
+            <a href={trybeBrandUrl(row.brandId)} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={{ ...box, color: 'var(--text)' }}><ExternalLink size={12} /> Open {row.brandName} on Trybe</a>
+            <label className="text-[12px] inline-flex items-center gap-1" style={soft}>Sent by
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-0.5" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
+            </label>
+            <button disabled={busy} onClick={() => void sent()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} I sent it</button>
+          </div>
+          <p className="text-[11.5px]" style={soft}>MVP does not send this. Copy it, send it to {row.brandName} yourself, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FollowUpTask({ row, req, p, which, days, onDone }: { row: ProgramView; req: SentRequest; p: ProgramIn; which: 1 | 2; days: number; onDone: () => void }) {
+  const [contact, setContact] = useState('')
+  const [busy, setBusy] = useState(false)
+  const text = followUpText(req.kind as ReqKind, draftFactsOf(p, { contact }))
+  const sent = async () => {
+    setBusy(true)
+    const r = await api({ action: 'followed-up', requestId: req.id })
+    setBusy(false)
+    if (!r.ok) { toast.error(r.error || 'Not recorded.'); return }
+    toast.success(which === 1 ? `Recorded. MVP waits 7 more days for ${row.brandName}.` : `Recorded. If ${row.brandName} has not answered in 7 days, MVP will say so on its card.`)
+    onDone()
+  }
+  return (
+    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, background: 'rgb(180 83 9 / 0.05)' }}>
+      <p className="font-semibold text-[13px]">Follow up with {row.brandName} (asked {days} {days === 1 ? 'day' : 'days'} ago{which === 2 ? ', second follow-up' : ''})</p>
+      <div className="mt-1.5 space-y-2">
+        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact's first name (optional)" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+        <p className="rounded border px-2 py-1.5" style={box}>{text}</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
+          <a href={trybeBrandUrl(row.brandId)} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={{ ...box, color: 'var(--text)' }}><ExternalLink size={12} /> Open {row.brandName} on Trybe</a>
+          <button disabled={busy} onClick={() => void sent()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} I sent the follow-up</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [read, setRead] = useState<ReplyRead | null>(null)
+  const [how, setHow] = useState<string | null>(null)
+  const [model, setModel] = useState<Model>('unknown')
+  const [basis, setBasis] = useState<PayBasis | ''>('')
+  const [click, setClick] = useState('')
+  const [view, setView] = useState('')
+  const [stores, setStores] = useState<Store[]>([])
+  const [channel, setChannel] = useState('trybe')
+  const [addDomain, setAddDomain] = useState('')
+  const doRead = async () => {
+    setBusy(true)
+    const r = await api<{ read: ReplyRead; how: 'ai' | 'rules'; why: string | null }>({ action: 'read-reply', programId: v.programId, text }, 60_000)
+    setBusy(false)
+    if (!r.ok || !r.data) { toast.error(r.error || 'Not read.'); return }
+    const d = r.data.read
+    setRead(d); setModel(d.model); setBasis(d.basis ?? ''); setClick(d.window?.clickDays != null ? String(d.window.clickDays) : ''); setView(d.window?.viewDays != null ? String(d.window.viewDays) : ''); setStores(d.stores)
+    setHow(r.data.how === 'ai' ? 'Read by AI. Check each field before you save.' : `${r.data.why || 'The AI read did not run'}, so MVP read it by simple rules. Check each field before you save.`)
+  }
+  const save = async () => {
+    setBusy(true)
+    const r = await api<{ shared: boolean }>({
+      action: 'answer', programId: v.programId, model, basis: basis || null, channel,
+      clickDays: click === '' ? null : Number(click), viewDays: view === '' ? null : Number(view), engagedView: read?.window?.engagedView ?? null,
+      windowRaw: read?.window?.raw ?? null, channels: read?.channels ?? [], stores, quote: read?.quote ?? text, role: read?.role ?? null,
+    })
+    setBusy(false)
+    if (!r.ok) { toast.error(r.error || 'Not saved.'); return }
+    toast.success(r.data?.shared ? 'Saved, and shared with other members as facts about the brand.' : 'Saved, kept to you.')
+    onDone()
+  }
+  return (
+    <div className="mt-2 rounded border p-2 space-y-2" style={box}>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[12.5px]" style={input} />
+      <button disabled={busy || text.trim().length < 2} onClick={() => void doRead()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}>{busy && !read ? <Loader2 size={12} className="animate-spin" /> : null} Read the reply</button>
+      {read && (
+        <div className="space-y-1.5">
+          {how && <p className="text-[11.5px]" style={{ color: how.startsWith('Read by AI') ? 'var(--text-2)' : AMBER }}>{how}</p>}
+          {read.unclear && <p className="text-[12px]" style={{ color: AMBER }}>{read.unclear}</p>}
+          <div className="flex flex-wrap gap-2 items-end">
+            <label className="inline-flex flex-col text-[11.5px]" style={soft}>How {v.brandName} counts sales
+              <select value={model} onChange={(e) => setModel(e.target.value as Model)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+                {(['trybe', 'platform', 'not_applicable', 'unknown', 'no_clear_answer'] as Model[]).map((m) => <option key={m} value={m}>{MODEL_WORDS[m]}</option>)}
+              </select>
+            </label>
+            {model === 'platform' && <>
+              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Click days<input value={click} onChange={(e) => setClick(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[11.5px]" style={soft}>View days<input value={view} onChange={(e) => setView(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
+            </>}
+            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Pays on
+              <select value={basis} onChange={(e) => setBasis(e.target.value as PayBasis | '')} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+                <option value="">As Trybe lists it</option>
+                {(['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'flat_fee', 'mixed'] as PayBasis[]).map((b) => <option key={b} value={b}>{BASIS_WORDS[b]}</option>)}
+              </select>
+            </label>
+            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Answered by
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
+            </label>
+          </div>
+          {model === 'platform' && click === '' && view === '' && <p className="text-[12px]" style={{ color: AMBER }}>No window in the reply. After you save, MVP drafts the question that asks for it.</p>}
+          {stores.map((st, i) => (
+            <div key={st.domain} className="flex flex-wrap gap-2 items-center text-[12px]">
+              <span className="font-semibold">{st.domain}</span>
+              <select value={st.connected} onChange={(e) => setStores((xs) => xs.map((x, k) => (k === i ? { ...x, connected: e.target.value as Store['connected'] } : x)))} className="rounded border px-1.5 py-0.5" style={input}>
+                <option value="yes">connected to Trybe</option><option value="no">not connected</option><option value="unknown">not said</option>
+              </select>
+              <input value={st.note ?? ''} onChange={(e) => setStores((xs) => xs.map((x, k) => (k === i ? { ...x, note: e.target.value } : x)))} placeholder="Note (for example: credits those orders by hand weekly)" className="flex-1 min-w-[12rem] rounded border px-2 py-0.5" style={input} />
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2 items-center text-[12px]">
+            <input value={addDomain} onChange={(e) => setAddDomain(e.target.value)} placeholder={v.ads?.domains[0] ? `Add a store, for example ${v.ads.domains[0]}` : 'Add a store the brand named'} className="rounded border px-2 py-0.5 min-w-[14rem]" style={input} />
+            <button onClick={() => { const d = addDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''); if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !stores.some((x) => x.domain === d)) { setStores((xs) => [...xs, { domain: d, connected: 'unknown', note: null }]); setAddDomain('') } }} className="px-2 py-0.5 rounded border" style={box}>Add store</button>
+          </div>
+          <button disabled={busy} onClick={() => void save()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save the answer</button>
+          <p className="text-[11.5px]" style={soft}>Saved with today&rsquo;s date and {v.brandName}&rsquo;s own words. An earlier answer is kept and marked as replaced, never overwritten.</p>
+        </div>
+      )}
+    </div>
+  )
+}
