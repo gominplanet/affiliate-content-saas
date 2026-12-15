@@ -14,6 +14,13 @@
 // window, and on a brand that pays on sales, many of them with not one paid
 // order is the sign to check that brand's link. Clicks under 7 days old can
 // still turn into an order. Pure: the page reads, this decides and words.
+//
+// TRYBE's list sends no link clicks (Seb's screen, 2026-12-15: each row
+// carries earnings, ctr, createdAt and platforms[]). So a video that earned
+// nothing is told apart by what the list does send: clicked (a click rate
+// above 0), no clicks (0%), no ad platform listed, or too new (sent under 7
+// days ago). And each such video's own page on TRYBE is read (its link
+// clicks, orders and "Trybe tracked", when TRYBE sends them).
 
 import type { AdVideo } from './trybe-ads'
 import { normName } from './ad-watch'
@@ -29,7 +36,20 @@ export const CHECK_CLICKS = 100
 export const TRYBE_PAY_RULE = 'TRYBE pays on an order when someone clicks your Trybe link and completes the order within 7 days. Meta counts more than that: people who saw the ad without clicking, or bought on another device. Those sales do not pay you, even when the brand sees them in its Meta numbers.'
 export const TRYBE_PAY_RULE_FROM = 'From TRYBE support.'
 
-export type PaidState = 'check' | 'few' | 'zero' | 'waiting' | 'no-clicks' | 'earning' | 'unknown'
+export type PaidState = 'untracked' | 'check' | 'clicked' | 'few' | 'zero' | 'idle' | 'ordered' | 'waiting' | 'no-clicks' | 'earning' | 'unknown'
+
+/** One video's own page on TRYBE (lib/trybe-ads readVideoNumbers), as the
+ *  check uses it. windowed: asked for 30 days and answered so; otherwise the
+ *  numbers cover a window MVP does not know, and its clicks are only said. */
+export interface OwnNumbers {
+  clicks: number | null
+  /** Its link clicks in the last 7 days, when read. */
+  recent?: number | null
+  orders: number | null
+  tracked: boolean | null
+  liveAds: number | null
+  windowed: boolean
+}
 
 export interface PaidVideo {
   id: string
@@ -46,6 +66,17 @@ export interface PaidVideo {
   settled: number | null
   earned: number | null
   spend: number | null
+  /** Click rate in percent, from TRYBE's list. */
+  ctr: number | null
+  /** When it was sent, ISO, and its age in whole days. */
+  createdAt: string | null
+  ageDays: number | null
+  /** Ad platforms TRYBE lists for it; [] when it lists none. */
+  platforms: string[] | null
+  /** From its own page on TRYBE, when read. */
+  orders: number | null
+  tracked: boolean | null
+  ownRead: boolean
   state: PaidState
   text: string
 }
@@ -60,6 +91,15 @@ export interface PaidBrand {
   settled: number
   /** Videos that earned nothing in 30 days while TRYBE sent no clicks for them. */
   zero: number
+  /** Of the videos that earned nothing: clicked (click rate above 0), no
+   *  clicks, no ad platform listed, too new, and shown as not Trybe tracked. */
+  clicked: number
+  noClicks: number
+  idle: number
+  waiting: number
+  untracked: number
+  /** Every video that earned nothing in 30 days, whatever the reason. */
+  earnedNothing: number
   earning: number
   state: PaidState
 }
@@ -78,34 +118,67 @@ const plural = (x: number, one: string, many = `${one}s`) => `${x.toLocaleString
 const money = (x: number) => `$${x.toLocaleString('en-US', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
 
 /** The order a list is shown in: what needs you first. */
-export const PAID_ORDER: PaidState[] = ['check', 'few', 'zero', 'waiting', 'no-clicks', 'unknown', 'earning']
+export const PAID_ORDER: PaidState[] = ['untracked', 'check', 'clicked', 'few', 'zero', 'idle', 'ordered', 'waiting', 'no-clicks', 'unknown', 'earning']
 
 export const PAID_WORDS: Record<PaidState, string> = {
+  untracked: 'Not Trybe tracked',
   check: 'Check the link',
+  clicked: 'Clicked, not paid',
   few: 'No paid order yet',
   zero: 'Earned nothing',
+  idle: 'No ad platform listed',
+  ordered: 'Orders, no earnings yet',
   waiting: 'Too early',
-  'no-clicks': 'No clicks yet',
+  'no-clicks': 'No clicks',
   unknown: 'Not known',
   earning: 'Paying',
 }
 
-/** One video: TRYBE's 30 days, with its 7 days beside it. */
-export function paidVideo(v: AdVideo, recent: number | null): PaidVideo {
-  const clicks = v.clicks
+const DAY = 86_400_000
+const pct = (x: number) => `${x.toLocaleString('en-US', { maximumFractionDigits: x < 1 ? 2 : 1 })}%`
+
+/** One video: TRYBE's 30 days, with its 7 days beside it, and its own page
+ *  on TRYBE when that was read. now: for how old the video is. */
+export function paidVideo(v: AdVideo, recent: number | null, now: number = Date.now(), own: OwnNumbers | null = null): PaidVideo {
+  const mine = own && own.windowed ? own : null
+  const clicks = v.clicks ?? mine?.clicks ?? null
+  const sent = v.createdAt ? Date.parse(v.createdAt) : NaN
+  const ageDays = Number.isFinite(sent) ? Math.max(0, Math.floor((now - sent) / DAY)) : null
+  // A video sent under 7 days ago: every click on it is under 7 days old.
+  const young = ageDays != null && ageDays < PAY_WINDOW_DAYS
+  const recentKnown = recent ?? (v.clicks == null ? mine?.recent ?? null : null) ?? (young && clicks != null ? clicks : null)
   const earned = v.earned
-  const settled = clicks != null && recent != null ? Math.max(0, clicks - recent) : null
-  const base = { id: v.id, title: v.title, brand: v.brand || 'A brand', brandId: v.brandId, thumbnail: v.thumbnail, live: v.live, liveAds: v.liveAds, clicks, recent, settled, earned, spend: v.spend }
+  const orders = own?.orders ?? null
+  const settled = clicks != null && recentKnown != null ? Math.max(0, clicks - recentKnown) : null
+  const liveAds = v.liveAds ?? own?.liveAds ?? null
+  const base = {
+    id: v.id, title: v.title, brand: v.brand || 'A brand', brandId: v.brandId, thumbnail: v.thumbnail, live: v.live, liveAds, clicks, recent: recentKnown, settled, earned, spend: v.spend,
+    ctr: v.ctr, createdAt: v.createdAt ?? null, ageDays, platforms: v.platforms ?? null, orders, tracked: own?.tracked ?? null, ownRead: !!own,
+  }
+  // What its own page said that the check could not use: clicks over a
+  // window MVP does not know are said, never counted as 30 days.
+  const aside = own && !own.windowed && own.clicks != null ? ` TRYBE's page for this video counts ${plural(own.clicks, 'link click')} in all.` : ''
   if (earned != null && earned > 0) return { ...base, state: 'earning', text: `TRYBE recorded ${money(earned)} earned on it in ${PAID_READ_DAYS} days, so orders come through your Trybe link.` }
-  if (earned == null) return { ...base, state: 'unknown', text: 'TRYBE sent no earnings for this video, so MVP cannot say whether it pays.' }
-  // NOTHING EARNED, NO CLICKS SENT (Seb's first read, 2026-12-15): said as
-  // what it is. Without clicks, a link that is not yours and no one clicking
-  // look the same, so it is never called a link problem.
-  if (clicks == null) return { ...base, state: 'zero', text: `Earned nothing in ${PAID_READ_DAYS} days. TRYBE sent no link clicks for it, so MVP cannot tell a link that is not yours from no one clicking.` }
-  if (clicks === 0) return { ...base, state: 'no-clicks', text: v.live || (v.liveAds ?? 0) > 0 ? 'Running, with no link clicks recorded yet.' : `No link clicks recorded in ${PAID_READ_DAYS} days.` }
-  if (settled == null) return { ...base, state: 'few', text: `${plural(clicks, 'link click')} in ${PAID_READ_DAYS} days and no paid order yet. MVP could not read how many are under 7 days old, so some may still count.` }
-  const newer = recent ? ` ${plural(recent, 'newer click')} can still turn into an order.` : ''
-  if (settled >= CHECK_CLICKS) return { ...base, state: 'check', text: `${plural(settled, 'link click')} more than 7 days old and not one paid order. Check that this brand's ads send people through your Trybe link.${newer}` }
+  // TRYBE'S OWN WORD that it is not tracked: said first, in its words.
+  if (own?.tracked === false) return { ...base, state: 'untracked', text: `TRYBE shows this video as not Trybe tracked${(liveAds ?? 0) > 0 ? `, while ${plural(liveAds as number, 'ad')} ${liveAds === 1 ? 'runs' : 'run'} it` : ''}. Sales from an untracked video do not pay you. Ask TRYBE support why.${aside}` }
+  if (orders != null && orders > 0) return { ...base, state: 'ordered', text: `TRYBE counts ${plural(orders, 'order')} on it${own?.windowed ? ` in ${PAID_READ_DAYS} days` : ''}, so people buy through your Trybe link. No earnings show for it in ${PAID_READ_DAYS} days yet.` }
+  if (earned == null) return { ...base, state: 'unknown', text: `TRYBE sent no earnings for this video, so MVP cannot say whether it pays.${aside}` }
+  if (young) return { ...base, state: 'waiting', text: `Sent ${ageDays === 0 ? 'today' : ageDays === 1 ? 'yesterday' : `${ageDays} days ago`}, so every click on it is under 7 days old and an order from it can still count.${aside}` }
+  // NOTHING EARNED, NO CLICKS SENT (Seb's first read, 2026-12-15): told
+  // apart by what TRYBE's list does send. Without a count of clicks, a link
+  // that is not yours and too few buyers look the same, so it is never
+  // called a link problem.
+  if (clicks == null) {
+    if (v.ctr != null && v.ctr > 0) return { ...base, state: 'clicked', text: `Earned nothing in ${PAID_READ_DAYS} days, while people clicked its ads (click rate ${pct(v.ctr)}). TRYBE did not send how many clicks, so MVP cannot say how many are past their 7 days.${aside}` }
+    if (v.ctr === 0) return { ...base, state: 'no-clicks', text: `No one clicked its ads in ${PAID_READ_DAYS} days (click rate 0%), so there was nothing to pay on.${aside}` }
+    if (v.platforms && v.platforms.length === 0) return { ...base, state: 'idle', text: `Earned nothing in ${PAID_READ_DAYS} days, and TRYBE lists no ad platform for it, so it may not be running as an ad.${aside}` }
+    return { ...base, state: 'zero', text: `Earned nothing in ${PAID_READ_DAYS} days. TRYBE sent no link clicks for it, so MVP cannot tell a link that is not yours from no one clicking.${aside}` }
+  }
+  const noOrders = orders === 0 ? ', and TRYBE counts 0 orders on it' : ''
+  if (clicks === 0) return { ...base, state: 'no-clicks', text: v.live || (liveAds ?? 0) > 0 ? 'Running, with no link clicks recorded yet.' : `No link clicks recorded in ${PAID_READ_DAYS} days.` }
+  if (settled == null) return { ...base, state: 'few', text: `${plural(clicks, 'link click')} in ${PAID_READ_DAYS} days and no paid order yet${noOrders}. MVP could not read how many are under 7 days old, so some may still count.` }
+  const newer = recentKnown ? ` ${plural(recentKnown, 'newer click')} can still turn into an order.` : ''
+  if (settled >= CHECK_CLICKS) return { ...base, state: 'check', text: `${plural(settled, 'link click')} more than 7 days old and not one paid order${noOrders}. Check that this brand's ads send people through your Trybe link.${newer}` }
   if (settled > 0) return { ...base, state: 'few', text: `${plural(settled, 'link click')} more than 7 days old and no paid order yet, too few to say.${newer}` }
   return { ...base, state: 'waiting', text: `All ${plural(clicks, 'link click')} are under 7 days old, so an order from them can still count.` }
 }
@@ -115,7 +188,8 @@ const brandKeyFor = (v: { brandId: string | null; brand: string }) => (v.brandId
 /** Every video TRYBE listed for 30 days, its 7 day clicks beside it, by brand.
  *  recentComplete: the 7 day list was read whole, so a video missing from it
  *  had no clicks in those 7 days. Otherwise a missing one is not known. */
-export function paidCheck(month: AdVideo[], week: AdVideo[] | null, recentComplete: boolean): PaidRead {
+export function paidCheck(month: AdVideo[], week: AdVideo[] | null, recentComplete: boolean, opts: { now?: number; own?: Map<string, OwnNumbers> } = {}): PaidRead {
+  const now = opts.now ?? Date.now()
   const weekBy = new Map((week ?? []).map((v) => [v.id, v]))
   const seen = new Set<string>()
   const videos: PaidVideo[] = []
@@ -125,27 +199,53 @@ export function paidCheck(month: AdVideo[], week: AdVideo[] | null, recentComple
     // Every video TRYBE listed is kept, earning or not: the ones that earned
     // nothing are the ones to look at (Seb's first read listed only earners).
     // Only an entry with nothing at all in it is left out.
-    if (v.live == null && v.liveAds == null && v.clicks == null && v.earned == null) continue
+    const own = opts.own?.get(v.id) ?? null
+    if (v.live == null && v.liveAds == null && v.clicks == null && v.earned == null && !own) continue
     const w = weekBy.get(v.id)
-    const recent = !week ? null : w ? w.clicks : recentComplete ? 0 : null
-    videos.push(paidVideo(v, recent))
+    // The 7 day list's clicks count only beside the list's own 30 day clicks.
+    const recent = v.clicks == null ? null : !week ? null : w ? w.clicks : recentComplete ? 0 : null
+    videos.push(paidVideo(v, recent, now, own))
   }
   const rank = (s: PaidState) => PAID_ORDER.indexOf(s)
-  videos.sort((a, b) => rank(a.state) - rank(b.state) || (b.settled ?? b.clicks ?? 0) - (a.settled ?? a.clicks ?? 0))
+  videos.sort((a, b) => rank(a.state) - rank(b.state) || (b.settled ?? b.clicks ?? 0) - (a.settled ?? a.clicks ?? 0) || (b.ctr ?? 0) - (a.ctr ?? 0))
   const by = new Map<string, PaidVideo[]>()
   for (const v of videos) by.set(brandKeyFor(v), [...(by.get(brandKeyFor(v)) ?? []), v])
   const brands: PaidBrand[] = Array.from(by.entries()).map(([brandKey, list]) => {
     const checks = list.filter((v) => v.state === 'check')
+    const of = (s: PaidState) => list.filter((v) => v.state === s).length
     return {
       brandKey, brandId: list.find((v) => v.brandId)?.brandId ?? null, brand: list[0].brand, videos: list,
       check: checks.length, settled: checks.reduce((a, v) => a + (v.settled ?? 0), 0),
-      zero: list.filter((v) => v.state === 'zero').length,
-      earning: list.filter((v) => v.state === 'earning').length,
+      zero: of('zero'), clicked: of('clicked'), noClicks: of('no-clicks'), idle: of('idle'), waiting: of('waiting'), untracked: of('untracked'),
+      earnedNothing: list.filter((v) => v.earned === 0).length,
+      earning: of('earning'),
       state: list.map((v) => v.state).sort((a, b) => rank(a) - rank(b))[0],
     }
-  }).sort((a, b) => rank(a.state) - rank(b.state) || b.settled - a.settled || b.zero - a.zero)
+  }).sort((a, b) => rank(a.state) - rank(b.state) || b.settled - a.settled || b.clicked - a.clicked || b.earnedNothing - a.earnedNothing)
   const counts = Object.fromEntries(PAID_ORDER.map((s) => [s, videos.filter((v) => v.state === s).length])) as Record<PaidState, number>
   return { videos, brands, counts, recentKnown: !!week, clicksKnown: videos.filter((v) => v.clicks != null).length }
+}
+
+/** What the videos that earned nothing at one brand have, in words: "Of
+ *  those, 12 were clicked (click rate above 0), 70 had no clicks and 8 list
+ *  no ad platform." Empty when there is nothing to split. Pure. */
+export function nothingParts(b: PaidBrand): string {
+  const nothing = b.videos.filter((v) => v.earned === 0)
+  const of = (s: PaidState) => nothing.filter((v) => v.state === s).length
+  const parts = [
+    [of('untracked'), (x: number) => `${x === 1 ? 'is' : 'are'} shown as not Trybe tracked`],
+    [of('check'), (x: number) => `${x === 1 ? 'has' : 'have'} ${CHECK_CLICKS} or more link clicks past 7 days`],
+    [of('clicked'), (x: number) => `${x === 1 ? 'was' : 'were'} clicked (click rate above 0)`],
+    [of('few'), (x: number) => `${x === 1 ? 'has' : 'have'} a few link clicks`],
+    [of('ordered'), (x: number) => `${x === 1 ? 'has' : 'have'} orders counted`],
+    [of('no-clicks'), () => 'had no clicks'],
+    [of('idle'), (x: number) => `${x === 1 ? 'lists' : 'list'} no ad platform`],
+    [of('waiting'), (x: number) => `${x === 1 ? 'was' : 'were'} sent under 7 days ago`],
+    [of('zero'), (x: number) => `${x === 1 ? 'has' : 'have'} nothing more from TRYBE`],
+  ].filter(([x]) => (x as number) > 0).map(([x, w]) => `${(x as number).toLocaleString('en-US')} ${(w as (x: number) => string)(x as number)}`)
+  if (parts.length < 2 && !nothing.some((v) => v.state !== 'zero')) return ''
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+  return nothing.length === 1 ? `It ${parts[0].replace(/^1 /, '')}.` : `Of those, ${list}.`
 }
 
 /** What Ad Watch read in Meta for one brand, beside TRYBE's numbers. */
@@ -168,14 +268,19 @@ export function settledWindow(now: Date): string {
 /** The note TRYBE support asked for: the brand names and approximate dates.
  *  The member sends it; MVP never does. No rates, no amounts, no one else. */
 export function trybeNote(brands: PaidBrand[], now: Date): string {
-  const list = brands.filter((b) => b.check > 0)
+  const list = brands.filter((b) => b.check > 0 || b.untracked > 0)
   if (!list.length) return ''
   const when = settledWindow(now)
-  const lines = list.map((b) => `${b.brand}: about ${plural(b.settled, 'link click')} on my ${b.check === 1 ? 'video' : `${b.check} videos`} from ${when}, with no attributed order.`)
+  const one = list.length === 1
+  const lines = list.flatMap((b) => [
+    ...(b.check > 0 ? [`${b.brand}: about ${plural(b.settled, 'link click')} on my ${b.check === 1 ? 'video' : `${b.check} videos`} from ${when}, with no attributed order.`] : []),
+    ...(b.untracked > 0 ? [`${b.brand}: ${b.untracked === 1 ? 'one of my videos shows' : `${b.untracked} of my videos show`} as not Trybe tracked.`] : []),
+  ])
+  const why = list.some((b) => b.check > 0) ? ` Some of my videos with ${one ? 'it' : 'them'} have link clicks that are more than 7 days old and no attributed order.` : ''
   return [
     'Hi,',
     '',
-    `Could you check the ad tracking setup for ${list.length === 1 ? 'this brand' : 'these brands'}? Some of my videos with ${list.length === 1 ? 'it' : 'them'} have link clicks that are more than 7 days old and no attributed order.`,
+    `Could you check the ad tracking setup for ${one ? 'this brand' : 'these brands'}?${why}`,
     '',
     ...lines,
     '',

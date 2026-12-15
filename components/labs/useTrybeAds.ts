@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { requestTrybeApi, type TrybeApiResult } from '@/lib/extension-frame'
 import { readBrandStats, keysOf } from '@/lib/trybe-mybrands'
 import { readAdExtras, type AdExtras } from '@/lib/trybe-ad-extras'
-import { readAdTotals, readAdVideos, adVideoRows, rowShape, fillTotals, readCount, adBrands, adWinners, NO_TOTALS, PERIOD_DAYS, type AdPeriod, type AdTotals, type AdVideo, type AdWinner } from '@/lib/trybe-ads'
+import { readAdTotals, readAdVideos, adVideoRows, rowShape, readVideoNumbers, fillTotals, readCount, adBrands, adWinners, NO_TOTALS, PERIOD_DAYS, type AdPeriod, type AdTotals, type AdVideo, type AdWinner, type VideoNumbers } from '@/lib/trybe-ads'
 
 export interface AdsRead {
   period: AdPeriod
@@ -98,6 +98,44 @@ export async function readHookVideos(period: AdPeriod, fresh = false): Promise<{
   const got = { videos: readAdVideos(r.json), complete: r.limit != null && rows < r.limit, at: Date.now() }
   hookCache.set(period, got)
   return got
+}
+
+/** ONE VIDEO'S OWN PAGE ON TRYBE (Paid link check, Seb, 2026-12-15): its
+ *  link clicks, orders and "Trybe tracked", which the list of videos does
+ *  not send. GET /backend/api/creator/v2/submissions/<id>/analytics, allowed
+ *  by SCOUT since 1.47.0 and never read before, so the form TRYBE answers is
+ *  learned on the first video: asked for the period, then without one (its
+ *  numbers then cover a window MVP does not know: windowed false), then the
+ *  same without v2. Stops at signed out. Kept five minutes per video. */
+export type VideoOwn = { ok: true; numbers: VideoNumbers; windowed: boolean } | { ok: false; why: string; status?: number }
+const OWN_FORMS = [
+  (id: string, p: AdPeriod) => ({ path: `/backend/api/creator/v2/submissions/${id}/analytics?period=${p}`, windowed: true }),
+  (id: string) => ({ path: `/backend/api/creator/v2/submissions/${id}/analytics`, windowed: false }),
+  (id: string, p: AdPeriod) => ({ path: `/backend/api/creator/submissions/${id}/analytics?period=${p}`, windowed: true }),
+  (id: string) => ({ path: `/backend/api/creator/submissions/${id}/analytics`, windowed: false }),
+]
+let ownForm: number | null = null
+const ownCache = new Map<string, VideoOwn & { at: number }>()
+export async function readVideoOwn(id: string, period: AdPeriod = '30d', fresh = false): Promise<VideoOwn> {
+  if (!/^[A-Za-z0-9-]{6,80}$/.test(id)) return { ok: false, why: 'Not a TRYBE video ID' }
+  const key = `${id}|${period}`
+  const kept = ownCache.get(key)
+  if (!fresh && kept && Date.now() - kept.at < TTL) return kept
+  let last: VideoOwn = { ok: false, why: 'SCOUT did not answer' }
+  for (const i of ownForm != null ? [ownForm] : OWN_FORMS.map((_, k) => k)) {
+    const { path, windowed } = OWN_FORMS[i](encodeURIComponent(id), period)
+    const r = await requestTrybeApi('GET', path).catch(() => ({ ok: false, error: 'SCOUT did not answer' }) as TrybeApiResult)
+    if (r.ok) {
+      ownForm = i
+      last = { ok: true, numbers: readVideoNumbers(r.json), windowed }
+      break
+    }
+    last = { ok: false, why: whyNot(r), status: r.status }
+    // Signed out, or SCOUT too old to ask: no other form will answer either.
+    if (r.status === 401 || r.status === 403 || r.error === 'not-allowed') break
+  }
+  ownCache.set(key, { ...last, at: Date.now() })
+  return last
 }
 
 /** One period, read: the ad results when SCOUT can, else what you earned. */

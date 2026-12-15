@@ -9,8 +9,8 @@
  */
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { NO_TOTALS, rowShape, type AdVideo } from '../lib/trybe-ads'
-import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, TRYBE_PAY_RULE, CHECK_CLICKS, PAY_WINDOW_DAYS } from '../lib/paid-link'
+import { NO_TOTALS, rowShape, readAdVideos, readVideoNumbers, type AdVideo } from '../lib/trybe-ads'
+import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, nothingParts, TRYBE_PAY_RULE, CHECK_CLICKS, PAY_WINDOW_DAYS, type OwnNumbers } from '../lib/paid-link'
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -41,6 +41,64 @@ function main() {
   check('TRYBE sent no earnings: not known, never "paying"', noEarn.state === 'unknown' && /no earnings/.test(noEarn.text))
   // Seb's first read: TRYBE's list sent earnings but no clicks for any video.
   check('earned nothing, no clicks sent: said as earned nothing, never called a link problem', noClicks.state === 'zero' && /^Earned nothing in 30 days\. TRYBE sent no link clicks for it, so MVP cannot tell a link that is not yours from no one clicking\.$/.test(noClicks.text), noClicks)
+
+  // SEB'S SECOND READ (2026-12-15): a row carries ctr, createdAt and
+  // platforms[] but no clicks, so a video that earned nothing is told apart by them.
+  console.log('\nWhat the list does send, when it sends no clicks')
+  const T = Date.parse('2026-12-15T12:00:00Z')
+  const DAY = 86_400_000
+  const old = new Date(T - 20 * DAY).toISOString()
+  const clicked = paidVideo(vid('k1', 'NOBL', { earned: 0, ctr: 1.24, createdAt: old, platforms: ['meta'] }), null, T)
+  check('clicked with nothing earned: said with its click rate, never called a link problem', clicked.state === 'clicked' && /^Earned nothing in 30 days, while people clicked its ads \(click rate 1\.2%\)\. TRYBE did not send how many clicks, so MVP cannot say how many are past their 7 days\.$/.test(clicked.text), clicked)
+  const zeroCtr = paidVideo(vid('k2', 'NOBL', { earned: 0, ctr: 0, createdAt: old }), null, T)
+  check('a click rate of 0: no clicks, nothing to pay on', zeroCtr.state === 'no-clicks' && /click rate 0%/.test(zeroCtr.text), zeroCtr)
+  const idle = paidVideo(vid('k3', 'NOBL', { earned: 0, platforms: [], createdAt: old }), null, T)
+  check('no ad platform listed: may not be running as an ad', idle.state === 'idle' && /lists no ad platform for it, so it may not be running as an ad/.test(idle.text), idle)
+  const young = paidVideo(vid('k4', 'NOBL', { earned: 0, ctr: 2, createdAt: new Date(T - 3 * DAY).toISOString() }), null, T)
+  check('sent under 7 days ago: too early, every click on it can still count', young.state === 'waiting' && young.ageDays === 3 && /^Sent 3 days ago, so every click on it is under 7 days old/.test(young.text), young)
+  const youngClicks = paidVideo(vid('k5', 'NOBL', { earned: 0, clicks: 500, createdAt: new Date(T - 2 * DAY).toISOString() }), null, T)
+  check('a young video with clicks: all of them under 7 days, never flagged', youngClicks.state === 'waiting' && youngClicks.settled === 0, youngClicks)
+  const rows = readAdVideos({ success: true, data: [
+    { id: 'r1', brand: { id: 'b1', name: 'NOBL' }, earnings: 0, ctr: 0.8, createdAt: '2026-11-20T10:00:00Z', platforms: ['META', { name: 'TikTok' }] },
+    { id: 'r2', brand: { id: 'b1', name: 'NOBL' }, earnings: 0, createdAt: 'not a date', platforms: [] },
+    { id: 'r3', brand: { id: 'b1', name: 'NOBL' }, earnings: 1 },
+  ] })
+  check('the list: createdAt as a date, platforms by name, an empty list kept empty, not sent is null', rows[0].createdAt === '2026-11-20T10:00:00.000Z' && rows[0].platforms!.join() === 'meta,tiktok' && rows[0].ctr === 0.8 && rows[1].createdAt === null && Array.isArray(rows[1].platforms) && rows[1].platforms!.length === 0 && rows[2].platforms === null && rows[2].createdAt === null, rows)
+
+  // EACH VIDEO'S OWN PAGE on TRYBE: its link clicks, orders and Trybe tracking.
+  console.log('\nOne video\'s own page on TRYBE')
+  const page = readVideoNumbers({ success: true, data: { id: 's1', metrics: { linkClicks: 640, impressions: 90000, linkCtr: 0.71 }, orders: 0, trybeTracked: true, activeAds: 2, brand: { name: 'Secret' } } })
+  check('its link clicks, orders, tracking and live ads, found where TRYBE puts them', page.clicks === 640 && page.orders === 0 && page.tracked === true && page.liveAds === 2 && page.ctr === 0.71, page)
+  check('its field names, one level down, never a value', page.shape === 'id, metrics{linkClicks, impressions, linkCtr}, orders, trybeTracked, activeAds, brand{name}' && !/Secret|640|s1/.test(page.shape || ''), page.shape)
+  check('tracking said in words: untracked is false, tracked is true, anything else not known', readVideoNumbers({ data: { trackingStatus: 'NOT_TRACKED' } }).tracked === false && readVideoNumbers({ data: { tracking: 'trybe_tracked' } }).tracked === true && readVideoNumbers({ data: { trackingStatus: 'pending' } }).tracked === null)
+  check('one level in (analytics or submission), and nothing sent is null, never 0', readVideoNumbers({ data: { analytics: { linkClicks: 12, totalOrders: 1 } } }).clicks === 12 && readVideoNumbers({ data: { analytics: { linkClicks: 12, totalOrders: 1 } } }).orders === 1 && readVideoNumbers({ data: { foo: 1 } }).clicks === null && readVideoNumbers({ data: { foo: 1 } }).orders === null && readVideoNumbers(null).shape === null)
+  const own = (o: Partial<OwnNumbers>): OwnNumbers => ({ clicks: null, orders: null, tracked: null, liveAds: null, windowed: true, ...o })
+  const flagOwn = paidVideo(vid('o1', 'Kings Loot', { earned: 0, createdAt: old }), null, T, own({ clicks: 640, recent: 40, orders: 0 }))
+  check('its own 30 days: 600 past their window, 0 orders: check the link, with TRYBE’s 0 orders said', flagOwn.state === 'check' && flagOwn.settled === 600 && /^600 link clicks more than 7 days old and not one paid order, and TRYBE counts 0 orders on it\. Check that/.test(flagOwn.text) && flagOwn.ownRead, flagOwn)
+  const untracked = paidVideo(vid('o2', 'Kings Loot', { earned: 0, liveAds: 2, createdAt: old }), null, T, own({ tracked: false }))
+  check('TRYBE shows it as not Trybe tracked: said first, in its words, with the ads that run it', untracked.state === 'untracked' && /^TRYBE shows this video as not Trybe tracked, while 2 ads run it\. Sales from an untracked video do not pay you\. Ask TRYBE support why\.$/.test(untracked.text), untracked)
+  const ordered = paidVideo(vid('o3', 'BRYN', { earned: 0, createdAt: old }), null, T, own({ orders: 3 }))
+  check('orders counted and nothing earned yet: the link works, said so', ordered.state === 'ordered' && /^TRYBE counts 3 orders on it in 30 days, so people buy through your Trybe link\./.test(ordered.text), ordered)
+  const allTime = paidVideo(vid('o4', 'BRYN', { earned: 0, ctr: 1, createdAt: old }), null, T, own({ clicks: 2000, windowed: false }))
+  check('clicks over a window MVP does not know: said, never counted as 30 days', allTime.state === 'clicked' && allTime.clicks === null && / TRYBE's page for this video counts 2,000 link clicks in all\.$/.test(allTime.text), allTime)
+  const withOwn = paidCheck([vid('o1', 'Kings Loot', { earned: 0, createdAt: old }), vid('o2', 'Kings Loot', { earned: 0, createdAt: old }), vid('o5', 'Kings Loot', { earned: 4 })], [], true, { now: T, own: new Map([['o1', own({ clicks: 640, recent: 40, orders: 0 })], ['o2', own({ tracked: false })]]) })
+  const klOwn = withOwn.brands[0]
+  check('a brand rolls up its own pages: clicks to check, and the videos not tracked', klOwn.check === 1 && klOwn.settled === 600 && klOwn.untracked === 1 && klOwn.earnedNothing === 2 && klOwn.state === 'untracked' && withOwn.clicksKnown === 1, klOwn)
+  const noteOwn = trybeNote(withOwn.brands, new Date(T))
+  check('the note asks about the clicks and the videos shown as not tracked', /Kings Loot: about 600 link clicks on my video from Nov 15 to Dec 8, with no attributed order\./.test(noteOwn) && /Kings Loot: one of my videos shows as not Trybe tracked\./.test(noteOwn) && !DASH.test(noteOwn), noteOwn)
+  const onlyUntracked = trybeNote(paidCheck([vid('u', 'BRYN', { earned: 0, createdAt: old })], [], true, { now: T, own: new Map([['u', own({ tracked: false })]]) }).brands, new Date(T))
+  check('only videos not tracked: the note never claims clicks it did not see', /^Hi,\n\nCould you check the ad tracking setup for this brand\?\n\nBRYN: one of my videos shows as not Trybe tracked\./.test(onlyUntracked) && !/link clicks that are more than 7 days old/.test(onlyUntracked), onlyUntracked)
+
+  console.log('\nThe videos that earned nothing at one brand, split')
+  const nobl = paidCheck([
+    vid('n1', 'NOBL', { earned: 0, ctr: 1.1, createdAt: old }), vid('n2', 'NOBL', { earned: 0, ctr: 0.4, createdAt: old }),
+    vid('n3', 'NOBL', { earned: 0, ctr: 0, createdAt: old }), vid('n4', 'NOBL', { earned: 0, platforms: [], createdAt: old }),
+    vid('n5', 'NOBL', { earned: 0, createdAt: new Date(T - DAY).toISOString() }), vid('n6', 'NOBL', { earned: 85 }),
+  ], [], true, { now: T })
+  const nb = nobl.brands[0]
+  check('NOBL: the clicked ones first, then the rest, each counted', nb.state === 'clicked' && nb.clicked === 2 && nb.noClicks === 1 && nb.idle === 1 && nb.waiting === 1 && nb.earnedNothing === 5 && nb.earning === 1 && nobl.videos[0].id === 'n1', nb)
+  check('said in a line: clicked, no clicks, no ad platform, too new', nothingParts(nb) === 'Of those, 2 were clicked (click rate above 0), 1 had no clicks, 1 lists no ad platform and 1 was sent under 7 days ago.', nothingParts(nb))
+  check('one video: said of it; nothing to split: no line', nothingParts(paidCheck([vid('z1', 'A', { earned: 0, ctr: 3, createdAt: old })], [], true, { now: T }).brands[0]) === 'It was clicked (click rate above 0).' && nothingParts(paidCheck([vid('z2', 'A', { earned: 0 }), vid('z3', 'A', { earned: 0 })], [], true, { now: T }).brands[0]) === '')
 
   console.log('\nEvery video, by brand')
   const month = [
@@ -88,12 +146,22 @@ function main() {
   check('the note is read only, copied, and sent by you: MVP never sends it', /<textarea readOnly value=\{note\}/.test(P) && /MVP never sends it/.test(P) && !/fetch\(/.test(P))
   check('the earnings list and the hook list both: the videos that earned nothing are reached', /readHookVideos\('30d', fresh\)/.test(P) && /readHookVideos\('7d', fresh\)/.test(P) && /complete: r\.limit != null && rows < r\.limit/.test(read('components/labs/useTrybeAds.ts')))
   check('what one video entry carries: field names one level down, never a value', rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' }, ads: [{ adId: 9 }] }] }) === 'earnings, submission{id, title}, ads[adId]' && !/Secret|31\.5|abc/.test(rowShape({ data: [{ earnings: 31.5, submission: { id: 'abc', title: 'Secret title' } }] }) || '') && rowShape({ data: [] }) === null)
-  check('no clicks from TRYBE: said, with the field names it sent, and no green all clear', /No link clicks came from TRYBE, so no brand could be checked by its clicks\./.test(P) && /What TRYBE sends for each video \(field names only\): \{r\.shape\}/.test(P) && /\{!noClicks && \(toCheck\.length === 0/.test(P) && /TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay\./.test(P) && /shape: v\.ok \? rowShape\(v\.json\) : null/.test(read('components/labs/useTrybeAds.ts')))
-  check('a failed read is said, never zeros', /Nothing was checked: \{r\.why\}/.test(P) && /TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window/.test(P))
+  check('no clicks from TRYBE: said, with the field names it sent, and no green all clear', /No link clicks came from TRYBE, so no brand could be checked by its clicks\./.test(P) && /What TRYBE sends for each video \(field names only\): \{base\.shape\}/.test(P) && /\{!noClicks && toCheck\.length === 0 && !reading && \(/.test(P) && /TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay\./.test(P) && /shape: v\.ok \? rowShape\(v\.json\) : null/.test(read('components/labs/useTrybeAds.ts')))
+  check('a failed read is said, never zeros', /Nothing was checked: \{why\}/.test(P) && /TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window/.test(P))
   // THE ANSWER FIRST (Seb, same day, mid scan: "I don't know what I'm supposed to be seeing").
   check('Ad Watch opens on Paid link check, first of the tabs, and says to start there', /useState<Pane>\('paid'\)/.test(W) && /\(\[\['paid', 'Paid link check'\], \['alerts', `Meta alerts/.test(W) && /Start with Paid link check\./.test(W))
   check('the scan shows the step running now and its last line, the rest folded', /\(showLog \? lines : lines\.slice\(-1\)\)/.test(W) && /Show every step \(\$\{n\(lines\.length\)\}\)/.test(W))
   check('no row of zeros: Meta numbers show once an ad of yours was found, and never on Paid link check', /\{v && pane !== 'paid' && v\.totals\.active > 0 && \(/.test(W) && /\{v && pane !== 'paid' && !v\.totals\.active && !scanning && \(/.test(W))
+  // EACH VIDEO'S OWN PAGE, read through SCOUT: one first, then two at a time.
+  const U = read('components/labs/useTrybeAds.ts')
+  check('own page: the v2 path asked for the period, then without one, then without v2; the form learned once', /`\/backend\/api\/creator\/v2\/submissions\/\$\{id\}\/analytics\?period=\$\{p\}`, windowed: true/.test(U) && /`\/backend\/api\/creator\/v2\/submissions\/\$\{id\}\/analytics`, windowed: false/.test(U) && /`\/backend\/api\/creator\/submissions\/\$\{id\}\/analytics\?period=\$\{p\}`, windowed: true/.test(U) && /ownForm = i/.test(U))
+  check('own page: stops at signed out or an older SCOUT, and only for a real TRYBE video ID', /if \(r\.status === 401 \|\| r\.status === 403 \|\| r\.error === 'not-allowed'\) break/.test(U) && /if \(!\/\^\[A-Za-z0-9-\]\{6,80\}\$\/\.test\(id\)\) return \{ ok: false/.test(U))
+  const bg = readFileSync(join(__dirname, '..', 'extension/background.js')).toString('utf8')
+  check('SCOUT already allows it: GET only, a video ID, a period', bg.includes("{ method: 'GET', re: /^\\/backend\\/api\\/creator\\/(v2\\/)?submissions\\/[A-Za-z0-9-]{6,80}\\/analytics(\\?[\\w=&%.-]*)?$/ }"))
+  check('the page asks one first, and stops when it does not answer or sends nothing MVP reads', /const first = await one\(targets\[0\]\)/.test(P) && /setOwnRun\(\{ \.\.\.tally, state: 'failed', why: first\.why \}\)/.test(P) && /answeredEmpty >= OWN_PROBE && got\.size === 0/.test(P) && /Promise\.all\(\[worker\(\), worker\(\)\]\)/.test(P))
+  check('what the own pages gave is said, a failure and an empty answer each in their own words', /and it did not answer: \{ownRun\.why\}/.test(P) && /but with no link clicks, orders or tracking MVP reads/.test(P) && /link clicks came for \{n\(ownRun\.clicks\)\}, orders for \{n\(ownRun\.orders\)\}, Trybe tracking for \{n\(ownRun\.tracked\)\}/.test(P) && /What TRYBE sends for one video&rsquo;s page \(field names only\)/.test(P))
+  check('each video shows its picture (https only), when it was sent, and its click rate', /v\.thumbnail && \/\^https:\\\/\\\/\/\.test\(v\.thumbnail\)/.test(P) && /`Sent \$\{dayOf\(v\.createdAt\)\}`/.test(P) && /\.\.\.\(anyCtr \? \['Click rate'\] : \[\]\)/.test(P) && !/year: 'numeric'/.test(P))
+  check('the page never writes to TRYBE', !/requestTrybeApi\('(POST|DELETE|PATCH)'/.test(P) && !/'(POST|DELETE|PATCH)'/.test(U))
   check('Sales tracking shows what TRYBE says pays', /\{TRYBE_PAY_RULE\} <span style=\{soft\}>\{TRYBE_PAY_RULE_FROM\}/.test(read('components/labs/TrybeAttribution.tsx')))
 
   if (failed) { console.log(`\n❌ paid-link: ${failed} failed`); process.exit(1) }

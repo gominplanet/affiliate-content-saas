@@ -140,6 +140,11 @@ export interface AdVideo extends AdTotals {
   thumbnail: string | null
   /** Running as an ad now, when TRYBE says. */
   live: boolean | null
+  /** When the video was sent (TRYBE's createdAt), and the ad platforms TRYBE
+   *  lists for it (Paid link check, Seb's screenshot, 2026-12-15: a row
+   *  carries createdAt and platforms[], with no clicks). Absent when not sent. */
+  createdAt?: string | null
+  platforms?: string[] | null
 }
 
 /** GET /backend/api/creator/v2/analytics/submissions?period=&sort=earnings
@@ -182,9 +187,79 @@ export function readAdVideos(json: unknown): AdVideo[] {
       brandId,
       thumbnail: str(raw.thumbnailUrl ?? raw.thumbnail ?? meta?.thumbnailUrl ?? sub?.thumbnailUrl) || null,
       live: typeof liveRaw === 'boolean' ? liveRaw : liveCount != null ? liveCount > 0 : null,
+      createdAt: dateOf(raw.createdAt ?? raw.created_at ?? sub?.createdAt ?? raw.submittedAt),
+      platforms: platformsOf(raw.platforms ?? sub?.platforms),
     })
   })
   return out
+}
+
+/** A date TRYBE sent, as ISO, or null when it is not a date. Pure. */
+function dateOf(v: unknown): string | null {
+  const s = typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? new Date(v > 1e12 ? v : v * 1000).toISOString() : ''
+  if (!s) return null
+  const t = Date.parse(s)
+  return Number.isFinite(t) ? new Date(t).toISOString() : null
+}
+
+/** The ad platforms TRYBE lists for a video: names, or objects with one.
+ *  An empty list stays empty (TRYBE listed none); not sent is null. Pure. */
+function platformsOf(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null
+  return Array.from(new Set(v.map((p) => (isObj(p) ? str(p.name ?? p.platform ?? p.key ?? p.id) : str(p)).toLowerCase()).filter(Boolean))).slice(0, 12)
+}
+
+/** ONE VIDEO'S OWN NUMBERS, from its page on TRYBE (GET
+ *  /backend/api/creator/v2/submissions/<id>/analytics, allowed by SCOUT since
+ *  1.47.0 and first read for the Paid link check, Seb, 2026-12-15). The list
+ *  of videos sends no link clicks; TRYBE's panel for one video shows link
+ *  clicks, orders and whether it is Trybe tracked. The answer was never seen
+ *  before, so each number is found by the names it is likely to have, and
+ *  its field names are kept (never values) to say what came when one is
+ *  missing. A number not sent is null, never 0. Pure. */
+export interface VideoNumbers extends AdTotals {
+  /** Orders TRYBE attributes to the video. */
+  orders: number | null
+  /** Sales TRYBE attributes to it, in dollars. */
+  sales: number | null
+  /** TRYBE's own "Trybe tracked": true, false, or not sent. */
+  tracked: boolean | null
+  /** Field names of the answer, one level down. */
+  shape: string | null
+}
+
+const ORDER_KEYS = ['orders', 'totalOrders', 'orderCount', 'ordersCount', 'attributedOrders', 'trackedOrders', 'trybeOrders', 'numOrders']
+const SALES_KEYS = ['sales', 'totalSales', 'gmv', 'totalGmv', 'salesAmount', 'attributedSales', 'trackedSales', 'trybeSales']
+const TRACKED_KEYS = ['trybeTracked', 'isTrybeTracked', 'isTracked', 'tracked', 'trackingEnabled', 'hasTracking', 'isTrackingEnabled']
+const TRACKING_WORD_KEYS = ['trackingStatus', 'tracking', 'attributionStatus', 'trackingType']
+
+export function readVideoNumbers(json: unknown): VideoNumbers {
+  let root = rootOf(json)
+  // { analytics: {...} } or { submission: {...} }: the numbers one level in.
+  if (isObj(root)) for (const k of ['analytics', 'submission', 'video', 'result']) if (isObj(root[k])) { root = { ...(root[k] as Obj), ...root }; break }
+  if (!isObj(root)) return { ...NO_TOTALS, orders: null, sales: null, tracked: null, shape: null }
+  const o = root
+  const totals = totalsOf(o)
+  let tracked: boolean | null = null
+  const t = find(o, TRACKED_KEYS)
+  if (typeof t === 'boolean') tracked = t
+  else {
+    const w = find(o, TRACKING_WORD_KEYS)
+    const words = typeof w === 'string' ? w.toLowerCase().replace(/[_-]+/g, ' ').trim() : ''
+    if (/^(not tracked|untracked|none|off|disabled)$/.test(words)) tracked = false
+    else if (/^(trybe )?tracked$|^(on|enabled|active)$/.test(words)) tracked = true
+  }
+  return { ...totals, orders: num(find(o, ORDER_KEYS)), sales: num(find(o, SALES_KEYS)), tracked, shape: shapeOf(o) }
+}
+
+/** Field names one level down ("earnings, metrics{linkClicks}"), never a value. Pure. */
+function shapeOf(row: Obj): string {
+  return Object.keys(row).slice(0, 30).map((k) => {
+    const v = row[k]
+    if (isObj(v)) return `${k}{${Object.keys(v).slice(0, 12).join(', ')}}`
+    if (Array.isArray(v)) return `${k}[${isObj(v[0]) ? Object.keys(v[0]).slice(0, 8).join(', ') : ''}]`
+    return k
+  }).join(', ')
 }
 
 /** WHAT ONE VIDEO ENTRY CARRIES, as field names only, one level down
@@ -193,13 +268,7 @@ export function readAdVideos(json: unknown): AdVideo[] {
  *  number MVP needs is missing, so the right field can be read next. Pure. */
 export function rowShape(json: unknown): string | null {
   const row = adVideoRows(json).find(isObj)
-  if (!row) return null
-  return Object.keys(row).slice(0, 30).map((k) => {
-    const v = row[k]
-    if (isObj(v)) return `${k}{${Object.keys(v).slice(0, 12).join(', ')}}`
-    if (Array.isArray(v)) return `${k}[${isObj(v[0]) ? Object.keys(v[0]).slice(0, 8).join(', ') : ''}]`
-    return k
-  }).join(', ')
+  return row ? shapeOf(row) : null
 }
 
 /** Totals from the videos, for whatever TRYBE's totals left out: sums for

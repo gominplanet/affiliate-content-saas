@@ -3,17 +3,21 @@
 //
 // PAID LINK CHECK, a tab of Ad Watch (lib/paid-link; Seb, 2026-12-15). Every
 // video of yours TRYBE lists for 30 days, judged from TRYBE's own numbers:
-// earnings, and link clicks old enough to have had their 7 days. The brands
-// to check come first, with what Ad Watch read in Meta beside them, a Scan
-// for just that brand, and the note TRYBE support asked for, for you to send.
-// A read that failed is said, never shown as zeros.
+// earnings, click rate, when it was sent, and link clicks old enough to have
+// had their 7 days. TRYBE's list sends no link clicks (Seb's screen: earnings,
+// ctr, createdAt, platforms[]), so each video that earned nothing has its own
+// page on TRYBE read too, a few at a time, for its link clicks, orders and
+// "Trybe tracked". What that read found, or why it did not answer, is said.
+// The brands to check come first, with what Ad Watch read in Meta beside
+// them, a Scan for just that brand, and the note TRYBE support asked for,
+// for you to send. A read that failed is said, never shown as zeros.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, AlertTriangle, Check, Copy, Radar, Info } from 'lucide-react'
 import { toast } from 'sonner'
-import { readAds, readHookVideos } from './useTrybeAds'
+import { readAds, readHookVideos, readVideoOwn } from './useTrybeAds'
 import type { AdVideo } from '@/lib/trybe-ads'
-import { paidCheck, metaLine, trybeNote, settledWindow, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, type PaidRead, type PaidState } from '@/lib/paid-link'
+import { paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -21,7 +25,12 @@ const AMBER = '#B45309'
 const RED = '#DC2626'
 const soft = { color: 'var(--text-2)' }
 const n = (x: number) => x.toLocaleString('en-US')
-const TONE: Record<PaidState, string | undefined> = { check: RED, few: AMBER, zero: AMBER, waiting: undefined, 'no-clicks': undefined, unknown: AMBER, earning: GREEN }
+const TONE: Record<PaidState, string | undefined> = { untracked: RED, check: RED, clicked: AMBER, few: AMBER, zero: AMBER, idle: undefined, ordered: GREEN, waiting: undefined, 'no-clicks': undefined, unknown: AMBER, earning: GREEN }
+/** Videos whose own page is read, at most, per visit. */
+const OWN_MAX = 120
+/** Own pages answered with no number MVP reads before the read stops. */
+const OWN_PROBE = 3
+const dayOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null)
 
 /** Both lists by id, the first one's entry kept. */
 function union(a: AdVideo[], b: AdVideo[] | undefined): AdVideo[] {
@@ -29,7 +38,19 @@ function union(a: AdVideo[], b: AdVideo[] | undefined): AdVideo[] {
   return [...a, ...(b ?? []).filter((v) => !seen.has(v.id))]
 }
 
-type Read = { check: PaidRead | null; why: string | null; cut: boolean; loading: boolean; shape?: string | null }
+type Base = { month: AdVideo[]; week: AdVideo[] | null; weekWhole: boolean; cut: boolean; shape: string | null }
+type Own = {
+  state: 'idle' | 'reading' | 'done' | 'failed' | 'empty' | 'stopped'
+  done: number
+  total: number
+  why?: string
+  shape?: string | null
+  clicks: number
+  orders: number
+  tracked: number
+  windowed: boolean | null
+}
+const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tracked: 0, windowed: null }
 
 export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   /** What Ad Watch read in Meta for this brand, or null when it has no row. */
@@ -38,14 +59,86 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   onScan?: (b: { brandId: string | null; name: string }) => void
   scanning: boolean
 }) {
-  const [r, setR] = useState<Read>({ check: null, why: null, cut: false, loading: true })
+  const [base, setBase] = useState<Base | null>(null)
+  const [why, setWhy] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [own, setOwn] = useState<Map<string, OwnNumbers>>(() => new Map())
+  const [ownRun, setOwnRun] = useState<Own>(NO_OWN)
+  const runRef = useRef(0)
+
+  /** EACH VIDEO'S OWN PAGE, for the videos that earned nothing while the
+   *  list sent no clicks for them: the clicked ones first. One is asked
+   *  first; when it does not answer, or answers with nothing MVP reads, the
+   *  rest are not asked and that is said. Two at a time after that. */
+  const readOwn = useCallback(async (b: Base, fresh: boolean) => {
+    const run = ++runRef.current
+    const live = () => runRef.current === run
+    const targets = b.month
+      .filter((v) => v.earned === 0 && v.clicks == null && /^[A-Za-z0-9-]{6,80}$/.test(v.id))
+      .sort((x, y) => (y.ctr ?? -1) - (x.ctr ?? -1))
+      .slice(0, OWN_MAX)
+    setOwn(new Map())
+    if (!targets.length) { setOwnRun(NO_OWN); return }
+    const got = new Map<string, OwnNumbers>()
+    const tally: Own = { ...NO_OWN, state: 'reading', total: targets.length }
+    setOwnRun(tally)
+    let answeredEmpty = 0, lastShape: string | null = null
+    const one = async (v: AdVideo): Promise<'ok' | 'empty' | { why: string }> => {
+      const r = await readVideoOwn(v.id, '30d', fresh)
+      if (!r.ok) return { why: r.why }
+      const x = r.numbers
+      lastShape = x.shape
+      const known = x.clicks != null || x.orders != null || x.tracked != null || x.liveAds != null || x.impressions != null
+      if (!known) return 'empty'
+      let recent: number | null | undefined
+      // Clicks enough to flag: their 7 days read too, so the check knows how many are past their window.
+      const sent = v.createdAt ? Date.parse(v.createdAt) : NaN
+      const young = Number.isFinite(sent) && Date.now() - sent < PAY_WINDOW_DAYS * 86_400_000
+      if (r.windowed && (x.clicks ?? 0) >= CHECK_CLICKS && !young) {
+        const w = await readVideoOwn(v.id, '7d', fresh)
+        recent = w.ok && w.windowed ? w.numbers.clicks : null
+      }
+      got.set(v.id, { clicks: x.clicks, recent, orders: x.orders, tracked: x.tracked, liveAds: x.liveAds, windowed: r.windowed })
+      tally.clicks += x.clicks != null ? 1 : 0
+      tally.orders += x.orders != null ? 1 : 0
+      tally.tracked += x.tracked != null ? 1 : 0
+      tally.windowed = r.windowed
+      return 'ok'
+    }
+    const first = await one(targets[0])
+    if (!live()) return
+    tally.done = 1
+    if (typeof first === 'object') { setOwnRun({ ...tally, state: 'failed', why: first.why }); return }
+    if (first === 'empty') answeredEmpty++
+    setOwn(new Map(got)); setOwnRun({ ...tally })
+    let next = 1
+    const worker = async () => {
+      while (live() && next < targets.length) {
+        const v = targets[next++]
+        const r = await one(v)
+        if (!live()) return
+        tally.done++
+        if (r === 'empty') answeredEmpty++
+        // Answered, but with nothing MVP reads, for every one asked so far: stop and say what came.
+        if (answeredEmpty >= OWN_PROBE && got.size === 0) { runRef.current++; setOwnRun({ ...tally, state: 'empty', shape: lastShape }); return }
+        setOwn(new Map(got)); setOwnRun({ ...tally })
+      }
+    }
+    await Promise.all([worker(), worker()])
+    if (!live()) return
+    setOwn(new Map(got))
+    setOwnRun({ ...tally, state: got.size === 0 && answeredEmpty > 0 ? 'empty' : 'done', shape: lastShape })
+  }, [])
+
   const read = useCallback(async (fresh = false) => {
-    setR((x) => ({ ...x, loading: true }))
+    runRef.current++
+    setLoading(true); setWhy(null)
     const fail = (e: unknown) => ({ read: null, problem: { kind: 'failed' as const, text: e instanceof Error ? e.message : 'SCOUT did not answer.' } })
     const [m, w] = await Promise.all([readAds('30d', fresh).catch(fail), readAds('7d', fresh).catch(fail)])
-    if (!m.read) { setR({ check: null, why: m.problem?.text ?? 'TRYBE did not answer.', cut: false, loading: false }); return }
-    if (m.read.source !== 'full') { setR({ check: null, why: m.problem?.text ?? 'Link clicks per video need SCOUT 1.47.0 or later.', cut: false, loading: false }); return }
-    if (m.read.videosRead === false) { setR({ check: null, why: `TRYBE's list of your videos was not read: ${m.read.videosWhy ?? 'no reason given'}.`, cut: false, loading: false }); return }
+    const stop = (text: string) => { setBase(null); setWhy(text); setLoading(false) }
+    if (!m.read) return stop(m.problem?.text ?? 'TRYBE did not answer.')
+    if (m.read.source !== 'full') return stop(m.problem?.text ?? 'Link clicks per video need SCOUT 1.47.0 or later.')
+    if (m.read.videosRead === false) return stop(`TRYBE's list of your videos was not read: ${m.read.videosWhy ?? 'no reason given'}.`)
     // The videos that earned nothing come last by earnings: the hook list reaches them.
     const [mh, wh] = await Promise.all([readHookVideos('30d', fresh).catch(() => null), readHookVideos('7d', fresh).catch(() => null)])
     const whole = (x: { rows?: number; listLimit?: number | null }) => x.rows != null && x.listLimit != null && x.rows < x.listLimit
@@ -53,17 +146,53 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
     const weekRead = w.read && w.read.source === 'full' && w.read.videosRead !== false ? w.read : null
     const week = weekRead ? union(weekRead.videos, wh?.videos) : null
     const weekWhole = !!weekRead && (whole(weekRead) || !!wh?.complete)
-    setR({ check: paidCheck(month, week, weekWhole), why: null, cut: !(whole(m.read) || !!mh?.complete), loading: false, shape: m.read.shape ?? null })
-  }, [])
-  useEffect(() => { void read() }, [read])
+    const b: Base = { month, week, weekWhole, cut: !(whole(m.read) || !!mh?.complete), shape: m.read.shape ?? null }
+    setBase(b); setLoading(false)
+    void readOwn(b, fresh)
+  }, [readOwn])
+  useEffect(() => { void read(); return () => { runRef.current++ } }, [read])
 
-  const note = useMemo(() => (r.check ? trybeNote(r.check.brands, new Date()) : ''), [r.check])
-  const toCheck = r.check?.brands.filter((b) => b.check > 0) ?? []
-  // No clicks sent for any video: nothing could be checked by clicks, said so, and the videos that earned nothing are listed by brand instead.
-  const noClicks = !!r.check && r.check.videos.length > 0 && r.check.clicksKnown === 0
-  const zeroBrands = r.check?.brands.filter((b) => b.zero > 0) ?? []
+  const check = useMemo(() => (base ? paidCheck(base.month, base.week, base.weekWhole, { own }) : null), [base, own])
+  const note = useMemo(() => (check ? trybeNote(check.brands, new Date()) : ''), [check])
+  const toCheck = check?.brands.filter((b) => b.check > 0 || b.untracked > 0) ?? []
+  const nothingBrands = check?.brands.filter((b) => b.earnedNothing > 0 && !toCheck.includes(b)) ?? []
+  // No clicks for any video, from the list or from their own pages: nothing could be checked by clicks, and that is said.
+  const noClicks = !!check && check.videos.length > 0 && check.clicksKnown === 0
+  const reading = ownRun.state === 'reading'
+  const anyCtr = !!check?.videos.some((v) => v.ctr != null)
+  const anyOrders = !!check?.videos.some((v) => v.orders != null)
   const copy = async () => {
     try { await navigator.clipboard.writeText(note); toast.success('Copied. Send it to TRYBE support yourself.') } catch { toast.error('Could not copy: select the text and copy it.') }
+  }
+
+  const brandCard = (b: PaidBrand, flagged: boolean) => {
+    const m = metaLine(metaOf(b.brandId, b.brand), b.brand)
+    const parts = nothingParts(b)
+    return (
+      <li key={b.brandKey} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
+        {flagged ? (
+          <p className="text-[13px] font-semibold inline-flex items-start gap-1.5"><AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: RED }} />
+            <span>{b.brand}: {[
+              b.check > 0 ? `${n(b.settled)} link clicks more than 7 days old on ${b.check === 1 ? 'one video' : `${n(b.check)} videos`}, and not one paid order` : '',
+              b.untracked > 0 ? `${b.untracked === 1 ? 'one video' : `${n(b.untracked)} videos`} shown on TRYBE as not Trybe tracked` : '',
+            ].filter(Boolean).join('; ')}.</span></p>
+        ) : (
+          <p className="text-[13px] font-semibold">{b.brand}: {b.earnedNothing === 1 ? 'one video' : `${n(b.earnedNothing)} videos`} earned nothing in {PAID_READ_DAYS} days{b.earning ? `, while ${b.earning === 1 ? 'one other' : `${n(b.earning)} others`} did` : ''}.</p>
+        )}
+        {parts && <p className={`mt-0.5 ${flagged ? 'ml-5' : ''}`} style={soft}>{parts}</p>}
+        <p className={`mt-0.5 ${flagged ? 'ml-5' : ''}`} style={{ color: m.tone === 'bad' ? RED : m.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>Meta: {m.text}</p>
+        {flagged && (
+          <ul className="mt-1 ml-5 list-disc pl-4" style={soft}>{b.videos.filter((v) => v.state === 'check' || v.state === 'untracked').map((v) => (
+            <li key={v.id}>{v.title || (v.createdAt ? `The video sent ${dayOf(v.createdAt)}` : 'A video with no title')}: {v.state === 'untracked' ? 'not Trybe tracked' : `${n(v.settled ?? 0)} clicks past 7 days`}{v.liveAds ? `, ${n(v.liveAds)} live ${v.liveAds === 1 ? 'ad' : 'ads'}` : ''}</li>
+          ))}</ul>
+        )}
+        {onScan && (
+          <button onClick={() => onScan({ brandId: b.brandId, name: b.brand })} disabled={scanning} className={`text-[12px] font-semibold mt-1.5 inline-flex items-center gap-1 underline disabled:opacity-40 ${flagged ? 'ml-5' : ''}`} style={{ color: PURPLE }}>
+            <Radar size={12} /> Scan {b.brand} in Meta&rsquo;s Ad Library
+          </button>
+        )}
+      </li>
+    )
   }
 
   return (
@@ -71,75 +200,71 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
       <p className="rounded-lg px-3 py-2 mb-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
         <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /><span>{TRYBE_PAY_RULE} <span style={soft}>{TRYBE_PAY_RULE_FROM}</span></span>
       </p>
-      <p className="mb-2" style={soft}>Each video of yours TRYBE lists for the last {PAID_READ_DAYS} days, judged from TRYBE&rsquo;s own numbers: what it earned, and its link clicks that are more than 7 days old, so their whole window has passed. {n(CHECK_CLICKS)} or more of those with not one paid order is the sign to check that brand&rsquo;s link. This is for brands that pay you a share of sales; a brand that pays only a flat fee pays nothing on orders.</p>
+      <p className="mb-2" style={soft}>Each video of yours TRYBE lists for the last {PAID_READ_DAYS} days, judged from TRYBE&rsquo;s own numbers: what it earned, its click rate, when it was sent, and its link clicks that are more than 7 days old, so their whole window has passed. {n(CHECK_CLICKS)} or more of those with not one paid order is the sign to check that brand&rsquo;s link. This is for brands that pay you a share of sales; a brand that pays only a flat fee pays nothing on orders.</p>
 
-      {r.loading && <p className="inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your videos&rsquo; clicks and earnings from TRYBE, for 30 days and for 7…</p>}
-      {!r.loading && !r.check && (
+      {loading && <p className="inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your videos&rsquo; clicks and earnings from TRYBE, for 30 days and for 7…</p>}
+      {!loading && !check && (
         <p className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
-          Nothing was checked: {r.why} <button onClick={() => void read(true)} className="font-semibold underline">Read TRYBE again</button>
+          Nothing was checked: {why} <button onClick={() => void read(true)} className="font-semibold underline">Read TRYBE again</button>
         </p>
       )}
 
-      {r.check && (
+      {check && (
         <>
           <div className="flex flex-wrap gap-2 mb-2">
-            {PAID_ORDER.filter((s) => r.check!.counts[s] > 0).map((s) => (
+            {PAID_ORDER.filter((s) => check.counts[s] > 0).map((s) => (
               <span key={s} className="rounded-lg border px-2.5 py-1" style={{ borderColor: 'var(--border-2)' }}>
-                <span className="font-semibold tabular-nums" style={{ color: TONE[s] }}>{n(r.check!.counts[s])}</span> <span style={soft}>{PAID_WORDS[s].toLowerCase()}</span>
+                <span className="font-semibold tabular-nums" style={{ color: TONE[s] }}>{n(check.counts[s])}</span> <span style={soft}>{PAID_WORDS[s].toLowerCase()}</span>
               </span>
             ))}
-            {r.check.videos.length === 0 && <span style={soft}>TRYBE lists no video of yours with ads or clicks in the last {PAID_READ_DAYS} days.</span>}
+            {check.videos.length === 0 && <span style={soft}>TRYBE lists no video of yours with ads or clicks in the last {PAID_READ_DAYS} days.</span>}
           </div>
-          {!r.check.recentKnown && <p className="mb-2" style={{ color: AMBER }}>TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window and nothing is flagged to check.</p>}
-          {r.cut && <p className="mb-2" style={{ color: AMBER }}>TRYBE listed its top 100 videos by earnings and by hook rate; a video outside both is not checked here.</p>}
+          {!check.recentKnown && <p className="mb-2" style={{ color: AMBER }}>TRYBE&rsquo;s 7 day list did not read, so no click is known to be past its window and nothing is flagged to check.</p>}
+          {base?.cut && <p className="mb-2" style={{ color: AMBER }}>TRYBE listed its top 100 videos by earnings and by hook rate; a video outside both is not checked here.</p>}
 
-          {noClicks && (
+          {/* EACH VIDEO'S OWN PAGE: reading, what came, or why it did not. */}
+          {reading && (
+            <p className="mb-2 inline-flex items-center gap-1.5 flex-wrap" style={soft}>
+              <Loader2 size={12} className="animate-spin" /> Reading each video&rsquo;s own page on TRYBE for its link clicks, orders and Trybe tracking: {n(ownRun.done)} of {n(ownRun.total)} videos that earned nothing.
+              <button onClick={() => { runRef.current++; setOwnRun((o) => ({ ...o, state: 'stopped' })) }} className="font-semibold underline" style={{ color: PURPLE }}>Stop</button>
+            </p>
+          )}
+          {ownRun.state === 'failed' && (
+            <p className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>MVP asked TRYBE for one video&rsquo;s own page (its link clicks and orders), and it did not answer: {ownRun.why}. So only the list&rsquo;s numbers are used below.</p>
+          )}
+          {ownRun.state === 'empty' && (
+            <div className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
+              <p>TRYBE answered for each video&rsquo;s own page, but with no link clicks, orders or tracking MVP reads, so only the list&rsquo;s numbers are used below.</p>
+              {ownRun.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>}
+            </div>
+          )}
+          {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (
+            <p className="mb-2" style={soft}>
+              {ownRun.state === 'stopped' ? `Stopped after ${n(ownRun.done)} of ${n(ownRun.total)}. ` : ''}Each video&rsquo;s own page on TRYBE, read for {n(ownRun.done)} {ownRun.done === 1 ? 'video' : 'videos'} that earned nothing: link clicks came for {n(ownRun.clicks)}, orders for {n(ownRun.orders)}, Trybe tracking for {n(ownRun.tracked)}.
+              {ownRun.windowed === false && ' TRYBE did not take a 30 day window for a video’s own page, so the link clicks there cover a window MVP does not know: they are said in each video’s line, not counted.'}
+            </p>
+          )}
+          {ownRun.state === 'done' && ownRun.done > 0 && ownRun.clicks + ownRun.orders + ownRun.tracked === 0 && ownRun.shape && (
+            <p className="mb-2 text-[11.5px] break-words" style={soft}>What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
+          )}
+
+          {noClicks && !reading && (
             <div className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
               <p className="font-semibold">No link clicks came from TRYBE, so no brand could be checked by its clicks.</p>
-              <p className="mt-0.5">TRYBE&rsquo;s list of your videos sends what each earned, but no link clicks MVP can read. Until it does, the videos that earned nothing in {PAID_READ_DAYS} days are listed by brand below: that can mean a link that is not yours, or no one clicking.</p>
-              {r.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for each video (field names only): {r.shape}</p>}
+              <p className="mt-0.5">TRYBE&rsquo;s list of your videos sends what each earned and its click rate, but not how many link clicks. So the videos that earned nothing are split below by what TRYBE does send: clicked (a click rate above 0), no clicks, no ad platform listed, or sent under 7 days ago. Clicked with nothing earned is the one to look at: people reached the brand from your video and no order paid you.</p>
+              {base?.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for each video (field names only): {base.shape}</p>}
             </div>
           )}
 
-          <h4 className="text-[13px] font-semibold mt-3 mb-1.5">{noClicks ? 'Brands whose videos earned nothing' : 'Brands to check'}</h4>
-          {noClicks && (zeroBrands.length === 0
-            ? <p className="mb-2" style={soft}>Every video in TRYBE&rsquo;s list earned something in {PAID_READ_DAYS} days. TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay.</p>
-            : (
-              <ul className="space-y-2 mb-2">{zeroBrands.map((b) => {
-                const m = metaLine(metaOf(b.brandId, b.brand), b.brand)
-                return (
-                  <li key={b.brandKey} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
-                    <p className="text-[13px] font-semibold">{b.brand}: {b.zero === 1 ? 'one video' : `${n(b.zero)} videos`} earned nothing in {PAID_READ_DAYS} days{b.earning ? `, while ${b.earning === 1 ? 'one other' : `${n(b.earning)} others`} did` : ''}.</p>
-                    <p className="mt-0.5" style={{ color: m.tone === 'bad' ? RED : m.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>Meta: {m.text}</p>
-                    {onScan && (
-                      <button onClick={() => onScan({ brandId: b.brandId, name: b.brand })} disabled={scanning} className="text-[12px] font-semibold mt-1.5 inline-flex items-center gap-1 underline disabled:opacity-40" style={{ color: PURPLE }}>
-                        <Radar size={12} /> Scan {b.brand} in Meta&rsquo;s Ad Library
-                      </button>
-                    )}
-                  </li>
-                )
-              })}</ul>
-            ))}
-          {!noClicks && (toCheck.length === 0
-            ? <p className="mb-2 inline-flex items-center gap-1.5" style={soft}><Check size={13} style={{ color: GREEN }} /> No brand has {n(CHECK_CLICKS)} or more link clicks past their 7 days with no paid order.</p>
-            : (
-              <ul className="space-y-2 mb-2">{toCheck.map((b) => {
-                const m = metaLine(metaOf(b.brandId, b.brand), b.brand)
-                return (
-                  <li key={b.brandKey} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
-                    <p className="text-[13px] font-semibold inline-flex items-start gap-1.5"><AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: RED }} />
-                      <span>{b.brand}: {n(b.settled)} link clicks more than 7 days old on {b.check === 1 ? 'one video' : `${n(b.check)} videos`}, and not one paid order.</span></p>
-                    <p className="mt-0.5 ml-5" style={{ color: m.tone === 'bad' ? RED : m.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>Meta: {m.text}</p>
-                    <ul className="mt-1 ml-5 list-disc pl-4" style={soft}>{b.videos.filter((v) => v.state === 'check').map((v) => <li key={v.id}>{v.title || 'A video with no title'}: {n(v.settled ?? 0)} clicks past 7 days{v.liveAds ? `, ${n(v.liveAds)} live ${v.liveAds === 1 ? 'ad' : 'ads'}` : ''}</li>)}</ul>
-                    {onScan && (
-                      <button onClick={() => onScan({ brandId: b.brandId, name: b.brand })} disabled={scanning} className="text-[12px] font-semibold mt-1.5 ml-5 inline-flex items-center gap-1 underline disabled:opacity-40" style={{ color: PURPLE }}>
-                        <Radar size={12} /> Scan {b.brand} in Meta&rsquo;s Ad Library
-                      </button>
-                    )}
-                  </li>
-                )
-              })}</ul>
-            ))}
+          {toCheck.length > 0 && (
+            <>
+              <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Brands to check</h4>
+              <ul className="space-y-2 mb-2">{toCheck.map((b) => brandCard(b, true))}</ul>
+            </>
+          )}
+          {!noClicks && toCheck.length === 0 && !reading && (
+            <p className="mb-2 inline-flex items-center gap-1.5" style={soft}><Check size={13} style={{ color: GREEN }} /> No brand has {n(CHECK_CLICKS)} or more link clicks past their 7 days with no paid order, among the {n(check.clicksKnown)} {check.clicksKnown === 1 ? 'video' : 'videos'} TRYBE sent link clicks for.</p>
+          )}
 
           {note && (
             <div className="rounded-lg border p-2.5 mb-3" style={{ borderColor: 'var(--border-2)' }}>
@@ -150,18 +275,40 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
             </div>
           )}
 
-          {r.check.videos.length > 0 && (
+          {nothingBrands.length > 0 && (
+            <>
+              <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Brands whose videos earned nothing</h4>
+              <ul className="space-y-2 mb-2">{nothingBrands.map((b) => brandCard(b, false))}</ul>
+            </>
+          )}
+          {noClicks && nothingBrands.length === 0 && toCheck.length === 0 && (
+            <p className="mb-2" style={soft}>Every video in TRYBE&rsquo;s list earned something in {PAID_READ_DAYS} days. TRYBE&rsquo;s list may leave out videos that earned nothing, so this does not show that all of them pay.</p>
+          )}
+
+          {check.videos.length > 0 && (
             <>
               <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Every video</h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-[12.5px]">
-                  <thead><tr className="text-left" style={soft}>{['Video', 'Brand', ...(noClicks ? [] : [`Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old']), `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
-                  <tbody>{r.check.videos.map((v) => (
+                  <thead><tr className="text-left" style={soft}>{['Video', 'Brand', ...(anyCtr ? ['Click rate'] : []), ...(noClicks ? [] : [`Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old']), ...(anyOrders ? ['Orders'] : []), `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
+                  <tbody>{check.videos.map((v) => (
                     <tr key={v.id} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
-                      <td className="py-1.5 pr-3 max-w-[22ch]">{v.title || <span style={soft}>No title</span>}</td>
+                      <td className="py-1.5 pr-3">
+                        <div className="flex items-start gap-2 min-w-[16ch] max-w-[26ch]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {v.thumbnail && /^https:\/\//.test(v.thumbnail) && <img src={v.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-8 h-12 rounded object-cover shrink-0" style={{ background: 'var(--surface-2)' }} />}
+                          <span>
+                            {v.title && <span className="block">{v.title}</span>}
+                            <span className="block" style={soft}>{v.createdAt ? `Sent ${dayOf(v.createdAt)}` : v.title ? '' : 'No title or date sent'}</span>
+                            {v.platforms && v.platforms.length > 0 && <span className="block text-[11.5px]" style={soft}>{v.platforms.join(', ')}</span>}
+                          </span>
+                        </div>
+                      </td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{v.brand}</td>
+                      {anyCtr && <td className="py-1.5 pr-3 tabular-nums">{v.ctr == null ? <span style={soft}>Not sent</span> : `${v.ctr.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`}</td>}
                       {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.clicks == null ? <span style={soft}>Not sent</span> : n(v.clicks)}</td>}
                       {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.recent == null ? <span style={soft}>Not known</span> : n(v.recent)}</td>}
+                      {anyOrders && <td className="py-1.5 pr-3 tabular-nums">{v.orders == null ? <span style={soft}>{v.ownRead ? 'Not sent' : 'Not read'}</span> : n(v.orders)}</td>}
                       <td className="py-1.5 pr-3 tabular-nums">{v.earned == null ? <span style={soft}>Not sent</span> : `$${v.earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</td>
                       <td className="py-1.5 pr-3 max-w-[56ch]"><span className="font-semibold" style={{ color: TONE[v.state] }}>{PAID_WORDS[v.state]}.</span> {v.text}</td>
                     </tr>
@@ -170,7 +317,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
               </div>
             </>
           )}
-          <button onClick={() => void read(true)} disabled={r.loading} className="text-[12px] font-semibold underline mt-2 disabled:opacity-40" style={{ color: PURPLE }}>Read TRYBE again</button>
+          <button onClick={() => void read(true)} disabled={loading || reading} className="text-[12px] font-semibold underline mt-2 disabled:opacity-40" style={{ color: PURPLE }}>Read TRYBE again</button>
         </>
       )}
     </div>
