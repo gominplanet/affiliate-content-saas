@@ -746,17 +746,23 @@ export interface BrandScanResult { cards: unknown[]; error?: string | null; page
  *  may be holding results back from this browser, so it is never said as
  *  "this brand has no ads". Pure. */
 export function heldBack(r: BrandScanResult, readBefore: number): boolean {
-  return !r.cards.length && r.searchNote === 'no-ads' && !r.pageIds.length && readBefore > 0
+  // Any empty read of a brand that had ads before: Meta's "No ads match", or
+  // no ads and no message at all (Seb, 2026-12-15: NOBL, read with 1,324 ads
+  // that morning, showed neither), whether its page or only the search was read.
+  return !r.cards.length && !r.error && readBefore > 0
 }
 
 /** What is said about the brand's page and the search, after the line MVP
  *  writes about the ads. Pure. */
-export function scanNote(name: string, r: BrandScanResult): string {
+export function scanNote(name: string, r: BrandScanResult, readBefore = 0): string {
   const said: string[] = []
   const ids = r.pageIds.join(', ')
+  // Held back: Meta's empty name suggestions say nothing about the brand's
+  // page, so no "not found" and nothing for the member to add.
+  if (heldBack(r, readBefore)) return !r.pageIds.length && r.pageWhy ? "Meta's advertiser suggestions came back empty too, which fits." : ''
   if (r.pageIds.length && r.pageFrom === 'cards') said.push(`Its Meta page (${ids}) was found from its ads and read.`)
   else if (r.pageIds.length && r.pageFrom === 'suggestion') said.push(`Its Meta page (${ids}) was found in Meta's suggestions and read.`)
-  else if (!r.pageIds.length && r.searched) said.push(`Its Meta page was not found (${PAGE_WHY[String(r.pageWhy || '')] || r.pageWhy || 'no advertiser link with its name on its ads'}), so only the search for "${r.searched}" was read. Add its page in Settings.`)
+  else if (!r.pageIds.length && r.searched) said.push(`Its Meta page was not found (${PAGE_WHY[String(r.pageWhy || '')] || r.pageWhy || 'no advertiser link with its name on its ads'}), so only the search for "${r.searched}" was read. SCOUT looks for it again at the next scan.`)
   // With no cards at all, the line before it already says so.
   if (r.searchNote === 'no-ads' && r.cards.length) said.push(`Meta's search for "${r.searched || name}" said "No ads match"; the ads above came from its page.`)
   return said.join(' ')
@@ -766,9 +772,9 @@ export function scanNote(name: string, r: BrandScanResult): string {
  *  said so. Nothing is saved, so it can be scanned again. Pure. */
 export function emptyScanLine(name: string, r: BrandScanResult, readBefore = 0): string {
   const lead = r.error ? `${name}: not read (${scoutWhyWords(r.error)}).`
-    : heldBack(r, readBefore) ? `${name}: Meta's search for "${r.searched || name}" said "No ads match", yet an earlier scan read ${n(readBefore)} of its ads. Meta may be holding results back from this browser for now.`
+    : heldBack(r, readBefore) ? `${name}: ${r.searchNote === 'no-ads' ? `Meta's search for "${r.searched || name}" said "No ads match"` : "Meta's Ad Library showed no ads for it and no message"}, yet an earlier scan read ${n(readBefore)} of its ads. Meta may be holding results back from this browser for now.`
     : r.searchNote === 'no-ads' && !r.pageIds.length ? `${name}: Meta's search for "${r.searched || name}" said "No ads match", and no page of its was found.`
-      : `${name}: SCOUT saw no ad cards on Meta's page, and Meta did not say why.`
+      : `${name}: Meta's Ad Library showed no ads for it, and no message saying why.`
   return `${lead} Nothing was saved, so it can be scanned again.`
 }
 

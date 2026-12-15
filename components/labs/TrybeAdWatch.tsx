@@ -33,6 +33,8 @@ type Pane = 'alerts' | 'brands' | 'ads' | 'brandpage' | 'settings'
 
 const PHASE: Record<string, string> = { starting: 'starting', 'finding-page': 'finding its Meta page', page: 'reading its page', search: 'searching its name', done: 'saving' }
 const n = (x: number) => x.toLocaleString('en-US')
+// Between brands: 20 to 40 seconds (BRAND_GAP_MS plus up to as much again).
+const BRAND_GAP_MS = 20_000
 const dateWords = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never')
 
 async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
@@ -79,7 +81,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
   const [pane, setPane] = useState<Pane>('alerts')
   const [scanning, setScanning] = useState(false)
   const [lines, setLines] = useState<Array<{ text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }>>([])
-  const [now, setNow] = useState<{ brand: string; i: number; of: number; p: AdWatchProgress | null } | null>(null)
+  const [now, setNow] = useState<{ brand: string; i: number; of: number; p: AdWatchProgress | null; waitS?: number } | null>(null)
   const stopRef = useRef(false)
   const [brandFilter, setBrandFilter] = useState<string>('all')
 
@@ -133,23 +135,31 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     for (let i = 0; i < due.length; i++) {
       if (stopRef.current) { say(`Stopped before ${due[i].name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
       const t = due[i]
+      // SLOWLY (the spec's word): 20 to 40 seconds between brands, so Meta is
+      // never asked for brand after brand without a break.
+      if (i > 0) {
+        const wait = BRAND_GAP_MS + Math.floor(Math.random() * BRAND_GAP_MS)
+        setNow({ brand: t.name, i: i + 1, of: due.length, p: null, waitS: Math.round(wait / 1000) })
+        for (const until = Date.now() + wait; Date.now() < until && !stopRef.current;) await new Promise((r) => setTimeout(r, 500))
+        if (stopRef.current) { say(`Stopped before ${t.name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
+      }
       setNow({ brand: t.name, i: i + 1, of: due.length, p: null })
       const res = await adWatchScanBrand({ name: t.name, pageIds: t.pageIds, findPage: t.findPage }, (p) => setNow({ brand: t.name, i: i + 1, of: due.length, p }), () => stopRef.current)
-      // Meta stopped this browser: the whole scan ends, nothing is worked around.
       // Meta stopped this browser: the whole scan ends, nothing is worked
       // around. The ads read before it are kept, as an incomplete scan.
       const blocked = res.error === 'meta-blocked'
       const blockedLine = `${scoutWhyWords('meta-blocked')}, so Ad Watch stopped at ${t.name}. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`
       if (!res.cards.length && blocked) { say(`${t.name}: not read. ${blockedLine}`, 'bad'); break }
-      // "No ads match" for a brand read with ads before: Meta may be holding
-      // results back from this browser. Twice in a row ends the scan, so
-      // SCOUT does not keep asking (Seb, 2026-12-15: NOBL and Gamblin' Golf).
+      // No ads at a brand read with ads before ("No ads match", or nothing at
+      // all): Meta may be holding results back from this browser. Twice in a
+      // row ends the scan, so SCOUT does not keep asking (Seb, 2026-12-15:
+      // NOBL, Gamblin' Golf and BRYN).
       const readBefore = state?.brands.find((b) => b.brandKey === t.brandKey)?.read ?? 0
       if (heldBack(res, readBefore)) heldInRow++
       else if (res.cards.length || res.error) heldInRow = 0
       if (!res.cards.length) {
-        say(`${emptyScanLine(t.name, res, readBefore)} ${scanNote(t.name, res)}`.trim(), res.error ? 'bad' : 'warn')
-        if (heldInRow >= 2) { say(`Ad Watch stopped: Meta said "No ads match" for ${n(heldInRow)} brands in a row that had ads before, so it may be limiting this browser. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`, 'bad'); break }
+        say(`${emptyScanLine(t.name, res, readBefore)} ${scanNote(t.name, res, readBefore)}`.trim(), res.error ? 'bad' : 'warn')
+        if (heldInRow >= 2) { say(`Ad Watch stopped: Meta showed no ads for ${n(heldInRow)} brands in a row that had ads before, so it may be limiting this browser. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`, 'bad'); break }
         if (/needs SCOUT|isn.t installed|no-access/i.test(res.error || '')) { say(res.error === 'no-access' ? 'SCOUT needs your OK to read Meta’s Ad Library. Press Scan again and allow it.' : 'Scan stopped.', 'bad'); break }
         continue
       }
@@ -224,7 +234,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         <div className="rounded-lg border p-2.5 mb-3 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }} aria-live="polite">
           {now && (
             <p className="font-semibold inline-flex items-center gap-1.5 mb-1"><Loader2 size={12} className="animate-spin" />
-              Brand {now.i} of {now.of}: {now.brand}, {PHASE[now.p?.phase || 'starting'] || now.p?.phase}{now.p ? `, ${n(now.p.read)} ads read${now.p.expected ? ` of about ${n(now.p.expected)} on its page` : ''}` : ''}
+              Brand {now.i} of {now.of}: {now.brand}, {now.waitS ? `next after a ${now.waitS} second pause, so Meta is not asked too fast` : PHASE[now.p?.phase || 'starting'] || now.p?.phase}{now.p ? `, ${n(now.p.read)} ads read${now.p.expected ? ` of about ${n(now.p.expected)} on its page` : ''}` : ''}
             </p>
           )}
           {lines.map((l, i) => (
