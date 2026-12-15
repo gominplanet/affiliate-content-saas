@@ -17,6 +17,7 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats } from '@/lib/trybe-mybrands'
 import { trybeFactFor, trybeReadOf, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
+import { TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM } from '@/lib/paid-link'
 import {
   BASIS_WORDS, MODEL_WORDS, adviceFor, basisOf, dayWords, draftFactsOf, draftText, factLine, flagsOf, followUpText, latestAnswer,
   parseListing, planAsk, waitingOf, windowWords,
@@ -141,6 +142,10 @@ export default function TrybeAttribution() {
         )}
       </div>
 
+      {/* WHAT TRYBE SUPPORT SAYS PAYS (2026-12-15): kept beside the questions, so a brand's "your ad made sales" is read against it. */}
+      <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
+        <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /><span>{TRYBE_PAY_RULE} <span style={soft}>{TRYBE_PAY_RULE_FROM} When a brand mentions sales you do not see in your earnings, ask it whether its ads send people through your Trybe link.</span></span>
+      </p>
       {error && <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
       {note && <p className="text-[12px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{note}</p>}
       {loading && !data && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}

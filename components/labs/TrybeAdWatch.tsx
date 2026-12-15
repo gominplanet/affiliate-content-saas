@@ -15,6 +15,10 @@
 //
 // TRYBE vs Meta (lib/ad-gap; Seb, 2026-12-15): TRYBE's own count of the live
 // ads it tracks per brand (its Analytics, last 30 days) beside what Meta shows.
+//
+// Paid link check (TrybePaidLink, lib/paid-link; Seb, 2026-12-15): per video,
+// whether TRYBE's own clicks and earnings show orders coming through your
+// Trybe link, the brands to check, and the note TRYBE support asked for.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settings2, Square, Info } from 'lucide-react'
@@ -23,7 +27,8 @@ import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/e
 import { readBrandStats } from '@/lib/trybe-mybrands'
 import { adGaps, gapAlerts, trybeReadOf, trybeRank, trybeWords, TRYBE_GAP_DAYS, TRYBE_LIST_MAX, type AdGap, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
-import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import TrybePaidLink from './TrybePaidLink'
+import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -34,7 +39,7 @@ const soft = { color: 'var(--text-2)' }
 type BrandInfo = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; foundPageId?: string | null; lastScannedAt: string | null; paysOnSpend: boolean; notConnected: boolean; read: number; expected: number | null; complete: boolean }
 type State = { metaNames: string[]; lastScannedAt: string | null; view: AdWatchView; brands: BrandInfo[]; videos: number }
 type Target = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; findPage: boolean; lastScannedAt: string | null; due: boolean; nextAt: string | null }
-type Pane = 'alerts' | 'gap' | 'brands' | 'ads' | 'brandpage' | 'settings'
+type Pane = 'alerts' | 'paid' | 'gap' | 'brands' | 'ads' | 'brandpage' | 'settings'
 
 const PHASE: Record<string, string> = { starting: 'starting', 'finding-page': 'finding its Meta page', page: 'reading its page', search: 'searching its name', done: 'saving' }
 const n = (x: number) => x.toLocaleString('en-US')
@@ -194,7 +199,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     }
   }
 
-  const scan = async (only?: BrandInfo) => {
+  const scan = async (only?: { brandId: string | null; name: string }) => {
     if (scanning) return
     stopRef.current = false
     setScanning(true)
@@ -237,6 +242,13 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     return { brandKey: b.brandKey, brandId: info?.brandId ?? null, name: b.name, active: b.active, withMyId: b.withMyId, scanned: !!b.lastScannedAt || (info?.read ?? 0) > 0, complete: b.complete }
   }), trybe.read) : []), [v, state, trybe.read])
   const gapNeeds = gapAlerts(gaps)
+  // What Ad Watch read in Meta for one brand, for the Paid link check: by TRYBE brand id, else by name.
+  const metaOf = (brandId: string | null, name: string) => {
+    const info = state?.brands.find((x) => (brandId && x.brandId === brandId) || normName(x.name) === normName(name))
+    if (!info) return null
+    const b = v?.brands.find((x) => x.brandKey === info.brandKey)
+    return { active: b?.active ?? 0, withMyId: b?.withMyId ?? 0, scanned: !!info.lastScannedAt || (info.read ?? 0) > 0 }
+  }
   const brandsRead = (state?.brands ?? []).filter((b) => (b.read || 0) > 0).length
   const shownAds = useMemo(() => (v?.ads || []).filter((a) => a.rule && !a.stoppedOn && (brandFilter === 'all' || a.brandKey === brandFilter)), [v, brandFilter])
   const groups = useMemo(() => {
@@ -286,6 +298,10 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           <Stat label="Last scan" value={dateWords(state?.lastScannedAt ?? null)} />
         </div>
       )}
+      {/* WHAT AN AD WITHOUT YOUR ID COSTS (TRYBE support, 2026-12-15): pay follows the link, never Meta's count. */}
+      {v && v.totals.active > v.totals.withMyId && (
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(v.totals.active - v.totals.withMyId)} of the {n(v.totals.active)} ads running your videos {v.totals.active - v.totals.withMyId === 1 ? 'does' : 'do'} not carry your Trybe ID in {v.totals.active - v.totals.withMyId === 1 ? 'its' : 'their'} link. Sales from {v.totals.active - v.totals.withMyId === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
+      )}
       {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
       {v && !v.totals.active && !scanning && (
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
@@ -296,7 +312,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       )}
 
       <div className="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Ad Watch views">
-        {([['alerts', `What needs you${(v?.alerts.length ?? 0) + gapNeeds.length ? ` (${(v?.alerts.length ?? 0) + gapNeeds.length})` : ''}`], ['gap', 'TRYBE vs Meta'], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
+        {([['alerts', `What needs you${(v?.alerts.length ?? 0) + gapNeeds.length ? ` (${(v?.alerts.length ?? 0) + gapNeeds.length})` : ''}`], ['paid', 'Paid link check'], ['gap', 'TRYBE vs Meta'], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)} className="text-[12.5px] font-semibold px-2.5 py-1 rounded-lg"
             style={pane === id ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)', background: 'var(--surface-2)' }}>{label}</button>
         ))}
@@ -334,6 +350,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
             </li>
           ))}</ul>
       )}
+
+      {pane === 'paid' && <TrybePaidLink metaOf={metaOf} onScan={(b) => void scan(b)} scanning={scanning} />}
 
       {v && pane === 'gap' && (
         <div className="text-[12.5px]">

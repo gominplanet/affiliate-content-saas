@@ -586,7 +586,7 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
       : !mineHere.length ? `No ads running your videos were found${b.complete ? '' : `, but the scan was not complete (${b.incompleteWhy || 'it stopped early'})`}.`
         : b.notConnected ? `${plural(mineHere.length, 'ad')} send buyers to a store you marked as not connected to Trybe, so their sales may not be credited to you.`
           : withMyId === mineHere.length ? `${plural(mineHere.length, 'ad')}, and every link carries your Trybe ID.`
-            : `${plural(mineHere.length, 'ad')}; ${n(mineHere.length - withMyId)} of them ${mineHere.length - withMyId === 1 ? 'has' : 'have'} a link that does not carry your Trybe ID.`
+            : `${plural(mineHere.length, 'ad')}; ${n(mineHere.length - withMyId)} of them ${mineHere.length - withMyId === 1 ? 'has' : 'have'} a link that does not carry your Trybe ID, so sales from ${mineHere.length - withMyId === 1 ? 'it' : 'them'} pay you nothing.`
     return {
       brandKey: b.brandKey, name: b.name, active: mineHere.length, withMyId, brandPage,
       firstStart: starts[0] ?? null, lastStart: starts[starts.length - 1] ?? null,

@@ -35,6 +35,10 @@ export interface AdsRead {
    *  ads ran, how far people watch, its own approval rate. Absent on an
    *  older SCOUT and on kept reads from before. */
   extras?: AdExtras | null
+  /** How many videos TRYBE sent, and the page size it took (100, 50, or
+   *  none asked): fewer than the page size means the list is whole. */
+  rows?: number
+  listLimit?: number | null
   at: number
 }
 
@@ -65,14 +69,32 @@ function whyNot(r: TrybeApiResult): string {
  *  totals still read, and a busy TRYBE (500s) or a slow tab answers the next
  *  time. So: 100, then 50, then no page size, stopping at signed out or not
  *  found. */
-async function readVideos(period: AdPeriod, sort: 'earnings' | 'hook' = 'earnings'): Promise<TrybeApiResult> {
+async function readVideos(period: AdPeriod, sort: 'earnings' | 'hook' = 'earnings'): Promise<TrybeApiResult & { limit: number | null }> {
   const base = `/backend/api/creator/v2/analytics/submissions?period=${period}&sort=${sort}`
   let last: TrybeApiResult = { ok: false, error: 'SCOUT did not answer.' }
-  for (const path of [`${base}&limit=100`, `${base}&limit=50`, base]) {
+  let limit: number | null = null
+  for (const [path, size] of [[`${base}&limit=100`, 100], [`${base}&limit=50`, 50], [base, null]] as Array<[string, number | null]>) {
     last = await requestTrybeApi('GET', path)
+    limit = size
     if (last.ok || last.status === 401 || last.status === 403 || last.status === 404) break
   }
-  return last
+  return { ...last, limit }
+}
+
+/** THE SAME VIDEOS BY HOOK RATE, TRYBE's other sort (Paid link check, Seb,
+ *  2026-12-15): the earnings list puts the videos that earned nothing last,
+ *  and those are the ones whose link needs checking. Kept five minutes. Null
+ *  when it did not read; complete when TRYBE sent fewer than it was asked for. */
+const hookCache = new Map<AdPeriod, { videos: AdVideo[]; complete: boolean; at: number }>()
+export async function readHookVideos(period: AdPeriod, fresh = false): Promise<{ videos: AdVideo[]; complete: boolean } | null> {
+  const kept = hookCache.get(period)
+  if (!fresh && kept && Date.now() - kept.at < TTL) return kept
+  const r = await readVideos(period, 'hook')
+  if (!r.ok) return null
+  const rows = adVideoRows(r.json).length
+  const got = { videos: readAdVideos(r.json), complete: r.limit != null && rows < r.limit, at: Date.now() }
+  hookCache.set(period, got)
+  return got
 }
 
 /** One period, read: the ad results when SCOUT can, else what you earned. */
@@ -106,7 +128,7 @@ export async function readAds(period: AdPeriod, fresh = false): Promise<{ read: 
     const videosRead = (v.ok && !unreadForm) || fromTotals.length > 0
     const totals = fillTotals(t.ok ? readAdTotals(t.json) : { ...NO_TOTALS }, videos)
     const rowsSent = v.ok ? adVideoRows(v.json).length : 0
-    const read: AdsRead = { period, totals, videos, source: 'full', extras: t.ok ? readAdExtras(t.json) : null, totalsRead: t.ok, videosRead, videosWhy: videosRead ? null : unreadForm ? (rowsSent === 0 ? `TRYBE sent an empty list of videos for these ${PERIOD_DAYS[period]} days${hookEmpty ? ', by earnings and by hook rate,' : ''} while counting ${liveCounted} live ads` : `TRYBE sent the list, but in a form MVP does not read yet: ${keysOf(v.json)}`) : whyNot(v), keys: readCount(totals) ? null : `analytics: ${t.ok ? keysOf(t.json) : 'not read'}; submissions: ${v.ok ? keysOf(v.json) : 'not read'}`, at: Date.now() }
+    const read: AdsRead = { period, totals, videos, source: 'full', extras: t.ok ? readAdExtras(t.json) : null, totalsRead: t.ok, videosRead, rows: rowsSent, listLimit: v.ok ? v.limit : null, videosWhy: videosRead ? null : unreadForm ? (rowsSent === 0 ? `TRYBE sent an empty list of videos for these ${PERIOD_DAYS[period]} days${hookEmpty ? ', by earnings and by hook rate,' : ''} while counting ${liveCounted} live ads` : `TRYBE sent the list, but in a form MVP does not read yet: ${keysOf(v.json)}`) : whyNot(v), keys: readCount(totals) ? null : `analytics: ${t.ok ? keysOf(t.json) : 'not read'}; submissions: ${v.ok ? keysOf(v.json) : 'not read'}`, at: Date.now() }
     cache.set(period, read)
     return { read, problem: null }
   }
