@@ -271,6 +271,92 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
   return { kept, counts, otherAdvertisers, learnedIds: Array.from(learned).sort() }
 }
 
+// ── THE BRAND'S OWN META PAGE, FROM ITS ADS ──────────────────────────────────
+
+/** The page number in an advertiser link: facebook.com/123456789/ or
+ *  facebook.com/profile.php?id=123456789. A link by name carries none. */
+export function pageIdOfHref(href: string | null | undefined): string | null {
+  const m = /facebook\.com\/(?:profile\.php\?id=)?(\d{5,30})(?:[/?#&]|$)/i.exec(String(href || ''))
+  return m ? m[1] : null
+}
+
+/** "https://www.nobltravel.com/shop" or "nobltravel.com" as nobltravel.com. */
+export function siteHost(site: string | null | undefined): string | null {
+  const t = String(site || '').trim()
+  if (!t) return null
+  try {
+    const h = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`).hostname.toLowerCase().replace(/^www\./, '')
+    return h.includes('.') ? h : null
+  } catch { return null }
+}
+const sameStore = (a: string, b: string) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`)
+const squash = (v: string | null | undefined) => normName(v).replace(/ /g, '')
+
+/** Does a page name say it is the brand's? "NOBL" is "NOBL" and "NOBL Travel";
+ *  "Kings Loot" is not "His Gift Guide". */
+export function pageNameIsBrand(pageName: string | null | undefined, brand: string | null | undefined): boolean {
+  const a = squash(pageName), b = squash(brand)
+  if (!a || !b) return false
+  if (a === b) return true
+  return Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a))
+}
+
+export interface PageFound {
+  id: string
+  name: string | null
+  /** 'name': its ads carry the brand's name, so it is shared with every member
+   *  as the brand's page. 'site': its ads only send people to the brand's
+   *  website, so it is read for this member and not shared. */
+  why: 'name' | 'site'
+  ads: number
+}
+
+/** The brand's own Meta page, from the ads a scan read, when no page is known
+ *  yet: its plain ads (not paid partnerships) whose advertiser link carries a
+ *  page number, and that carry the brand's name or send people to its website
+ *  (the one on its Trybe listing). The member's own names never count. Pure. */
+export function pageFromAds(cards: AdCardIn[], o: { name: string; site?: string | null; memberNames: string[] }): PageFound | null {
+  const site = siteHost(o.site)
+  const want = squash(o.name)
+  const mine = new Set(o.memberNames.map(squash).filter(Boolean))
+  const tally = new Map<string, { name: string | null; ads: number; exact: number; loose: number; bySite: number; seen: Set<string> }>()
+  for (const c of cards) {
+    if (kindOf(c.header, o.memberNames).kind !== 'brand-only') continue
+    const id = pageIdOfHref(c.pageHref)
+    const head = squash(c.header)
+    if (!id || !head || mine.has(head)) continue
+    const exact = !!want && head === want
+    const loose = !exact && pageNameIsBrand(c.header, o.name)
+    const dom = landingOf(c.links).domain
+    const bySite = !!site && !!dom && sameStore(dom, site)
+    if (!exact && !bySite) continue
+    const t = tally.get(id) ?? { name: c.header, ads: 0, exact: 0, loose: 0, bySite: 0, seen: new Set<string>() }
+    if (t.seen.has(c.id)) continue
+    t.seen.add(c.id)
+    t.ads++
+    if (exact) t.exact++
+    if (loose) t.loose++
+    if (bySite) t.bySite++
+    tally.set(id, t)
+  }
+  const named = (t: { exact: number; loose: number; bySite: number }) => t.exact > 0 || (t.loose > 0 && t.bySite > 0)
+  const ok = (t: { ads: number; exact: number; loose: number; bySite: number }) =>
+    (t.exact > 0 && (t.ads >= 2 || t.bySite > 0)) || (t.loose > 0 && t.bySite > 0) || t.bySite >= 2
+  const best = Array.from(tally.entries())
+    .filter(([, t]) => ok(t))
+    .sort((x, y) => Number(named(y[1])) - Number(named(x[1])) || y[1].ads - x[1].ads)[0]
+  if (!best) return null
+  return { id: best[0], name: best[1].name, why: named(best[1]) ? 'name' : 'site', ads: best[1].ads }
+}
+
+/** What the scan line says about a page found from the ads. */
+export function pageFoundLine(name: string, f: PageFound | null, shared: boolean): string {
+  if (!f) return ''
+  const n = f.ads.toLocaleString('en-US'), one = f.ads === 1
+  const how = f.why === 'name' ? `${n} of its ads ${one ? 'carries' : 'carry'} its name` : `${n} of its ads ${one ? 'sends' : 'send'} people to its website`
+  return `Found ${name}'s Meta page${f.name && squash(f.name) !== squash(name) ? ` "${f.name}"` : ''} (${f.id}) from its ads: ${how}. The next scan reads that page directly${shared ? ', for every member who works with it' : ''}.`
+}
+
 /** "~2,300 results", "1 result", "~1.2K results" as a number. */
 export function resultCount(text: string | null | undefined): number | null {
   const m = /~?\s*([\d.,]+)\s*([KkMm]?)\s+results?\b/.exec(String(text || ''))

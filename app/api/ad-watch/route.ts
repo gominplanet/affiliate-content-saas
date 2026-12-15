@@ -23,8 +23,8 @@ import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview } from '@/lib/labs-preview'
 import { buildXlsx } from '@/lib/xlsx-lite'
 import {
-  AD_WATCH_GAP_MS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, pageIdOf, scanComplete, scanLine, stoppedOf,
-  type AdCardIn, type AdKind, type AdRow, type BrandRow, type FoundBy, type MyVideo,
+  AD_WATCH_GAP_MS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
+  type AdCardIn, type AdKind, type AdRow, type BrandRow, type FoundBy, type MyVideo, type PageFound,
 } from '@/lib/ad-watch'
 
 export const runtime = 'nodejs'
@@ -66,6 +66,44 @@ async function allRows<T>(db: Db, table: string, cols: string, userId: string, e
 async function settingsOf(db: Db, userId: string): Promise<{ metaNames: string[]; error: { message?: string; code?: string } | null }> {
   const { data, error } = await anyDb(db).from('ad_watch_settings').select('meta_names').eq('user_id', userId).maybeSingle()
   return { metaNames: Array.isArray(data?.meta_names) ? data.meta_names.filter((x: unknown) => typeof x === 'string') : [], error }
+}
+
+// ── EACH BRAND'S META PAGE, SHARED ──────────────────────────────────────────
+// A brand's own advertiser page is a fact about the brand, kept once for every
+// member as `metapage:<brand id>` in trybe_directory_meta (the same row the Top
+// 100 and Star brands counts use). Ad Watch reads it and, when a scan finds a
+// page no one had, adds it. A known page is never replaced.
+
+/** The Meta pages MVP knows for these brands, by Trybe brand id. */
+async function sharedPagesOf(db: Db, brandIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  for (let i = 0; i < brandIds.length; i += 200) {
+    const { data } = await anyDb(db).from('trybe_directory_meta').select('key, value').in('key', brandIds.slice(i, i + 200).map((id) => `metapage:${id}`))
+    for (const r of (data ?? []) as Array<{ key: string; value: { id?: string | null } | null }>) if (r.value?.id && /^\d{5,30}$/.test(r.value.id)) out.set(r.key.slice('metapage:'.length), r.value.id)
+  }
+  return out
+}
+
+/** Keep a brand's page for every member, unless one is known already. */
+async function sharePage(db: Db, brandId: string, page: { id: string; name: string | null }): Promise<boolean> {
+  try {
+    const key = `metapage:${brandId}`
+    const { data } = await anyDb(db).from('trybe_directory_meta').select('value').eq('key', key).maybeSingle()
+    if (data?.value?.id) return false
+    const { error } = await anyDb(db).from('trybe_directory_meta').upsert({ key, value: { id: page.id, name: page.name, why: null }, updated_at: new Date().toISOString() })
+    return !error
+  } catch { return false }
+}
+
+/** The brand's website from its Trybe listing: the shared directory first,
+ *  then the member's own copy. */
+async function siteOf(db: Db, brandId: string, userId: string): Promise<string | null> {
+  try {
+    const { data } = await anyDb(db).from('trybe_directory').select('website').eq('brand_id', brandId).maybeSingle()
+    if (typeof data?.website === 'string' && data.website) return data.website
+    const { data: mine } = await anyDb(db).from('trybe_brands').select('website').eq('user_id', userId).eq('brand_id', brandId).maybeSingle()
+    return typeof mine?.website === 'string' && mine.website ? mine.website : null
+  } catch { return null }
 }
 
 type VideoDb = { trybe_id: string; id_from: string; submission_id: string | null; brand_id: string | null; brand_name: string | null; product: string | null; thumbnail: string | null }
@@ -110,6 +148,7 @@ export async function GET(request: Request) {
   const all = await loadAll(db, ownerId)
   if (all.error) return NextResponse.json({ error: missingTable(all.error) ? NOT_SET_UP : `Could not read Ad Watch: ${all.error.message}` }, { status: missingTable(all.error) ? 503 : 500 })
   const view = adWatchView(all.ads, all.brands, all.videos, { memberNames: all.metaNames })
+  const shared = await sharedPagesOf(db, all.brands.map((b) => b.brandId).filter((x): x is string => !!x))
   const last = all.brands.map((b) => b.lastScannedAt).filter((x): x is string => !!x).sort().pop() ?? null
 
   if (new URL(request.url).searchParams.get('export') === 'xlsx') {
@@ -126,7 +165,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true, metaNames: all.metaNames, lastScannedAt: last, view,
-    brands: all.brands.map((b) => ({ brandKey: b.brandKey, brandId: b.brandId, name: b.name, pageIds: b.pageIds, lastScannedAt: b.lastScannedAt, paysOnSpend: b.paysOnSpend, notConnected: b.notConnected, read: b.read, expected: b.expected, complete: b.complete })),
+    brands: all.brands.map((b) => ({ brandKey: b.brandKey, brandId: b.brandId, name: b.name, pageIds: b.pageIds,
+      foundPageId: b.brandId && shared.get(b.brandId) && !b.pageIds.includes(shared.get(b.brandId)!) ? shared.get(b.brandId)! : null, lastScannedAt: b.lastScannedAt, paysOnSpend: b.paysOnSpend, notConnected: b.notConnected, read: b.read, expected: b.expected, complete: b.complete })),
     videos: all.videos.length,
   })
 }
@@ -215,12 +255,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: missingTable(error) ? NOT_SET_UP : error.message }, { status: missingTable(error) ? 503 : 500 })
     const byKey = new Map(((kept ?? []) as Array<{ brand_key: string; page_ids: string[] | null; last_scanned_at: string | null }>).map((k) => [k.brand_key, k]))
     // The brand's Page MVP already keeps for every member (Star brands, the Top 100).
-    const ids = brands.map((b) => b.brandId).filter((x): x is string => !!x)
-    const shared = new Map<string, string>()
-    if (ids.length) {
-      const { data: metaRows } = await anyDb(db).from('trybe_directory_meta').select('key, value').in('key', ids.map((id) => `metapage:${id}`))
-      for (const r of (metaRows ?? []) as Array<{ key: string; value: { id?: string | null } | null }>) if (r.value?.id && /^\d{5,30}$/.test(r.value.id)) shared.set(r.key.slice('metapage:'.length), r.value.id)
-    }
+    const shared = await sharedPagesOf(db, brands.map((b) => b.brandId).filter((x): x is string => !!x))
     const targets = brands.map((b, i) => {
       const k = byKey.get(keys[i])
       const pages = Array.from(new Set([...(Array.isArray(k?.page_ids) ? k!.page_ids : []), ...(b.brandId && shared.get(b.brandId) ? [shared.get(b.brandId)!] : [])])).slice(0, 4)
@@ -245,6 +280,7 @@ export async function POST(request: Request) {
     const scanError = typeof body.error === 'string' ? body.error.slice(0, 160) : null
     const pageIds = (Array.isArray(body.pageIds) ? body.pageIds : []).filter((p): p is string => typeof p === 'string' && /^\d{5,30}$/.test(p)).slice(0, 4)
     const pageName = cleanName(body.pageName) || name
+    const pageFrom = typeof body.pageFrom === 'string' ? body.pageFrom.slice(0, 20) : null
 
     const { data: had, error: hadErr } = await anyDb(db).from('ad_watch_brands').select('page_ids, last_scanned_at').eq('user_id', ownerId).eq('brand_key', brandKey).maybeSingle()
     if (hadErr) return NextResponse.json({ error: missingTable(hadErr) ? NOT_SET_UP : hadErr.message }, { status: missingTable(hadErr) ? 503 : 500 })
@@ -300,9 +336,23 @@ export async function POST(request: Request) {
       }
     }
 
+    // The brand's own page, when none is known yet: found from the ads just
+    // read (its plain ads that carry its name or send people to its website on
+    // Trybe), kept so the next scan reads it directly. Shared with every member
+    // as a fact about the brand when its name says it is the brand's: a page
+    // SCOUT found and read this scan, or one found here by name.
+    const hadPages: string[] = Array.isArray(had?.page_ids) ? had.page_ids : []
+    let found: PageFound | null = null
+    if (!hadPages.length && !pageIds.length && cards.length) {
+      found = pageFromAds(cards, { name, site: brandId ? await siteOf(db, brandId, ownerId) : null, memberNames: s.metaNames })
+    }
+    const toShare = pageIds.length && (pageFrom === 'cards' || pageFrom === 'suggestion') && cls.counts.byPage > 0 && pageNameIsBrand(pageName, name) ? { id: pageIds[0], name: pageName }
+      : found?.why === 'name' ? { id: found.id, name: found.name } : null
+    const shared = brandId && toShare ? await sharePage(db, brandId, toShare) : false
+
     const { error: bErr } = await anyDb(db).from('ad_watch_brands').upsert({
       user_id: ownerId, brand_key: brandKey, brand_id: brandId, name,
-      page_ids: Array.from(new Set([...(Array.isArray(had?.page_ids) ? had.page_ids : []), ...pageIds])).slice(0, 4),
+      page_ids: Array.from(new Set([...hadPages, ...pageIds, ...(found ? [found.id] : [])])).slice(0, 4),
       last_scanned_at: now, prev_scanned_at: had?.last_scanned_at ?? null, ads_read: cls.counts.read, ads_expected: expected,
       complete: comp.complete, incomplete_why: comp.why, creator_ads: cls.counts.creatorAds, creator_ads_with_id: cls.counts.creatorAdsWithId,
       other_advertisers: cls.otherAdvertisers, updated_at: now,
@@ -311,8 +361,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true, saved: true, counts: cls.counts, complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, kept: rows.length,
-      learned: cls.learnedIds.length,
-      line: scanLine(name, cls.counts, { complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, error: scanError, memberNames: s.metaNames, learned: cls.learnedIds.length }),
+      learned: cls.learnedIds.length, pageFound: found, pageShared: shared,
+      line: `${scanLine(name, cls.counts, { complete: comp.complete, why: comp.why, stopped: stoppedMine, newAds, error: scanError, memberNames: s.metaNames, learned: cls.learnedIds.length })} ${pageFoundLine(name, found, shared)}`.trim(),
     })
   }
 

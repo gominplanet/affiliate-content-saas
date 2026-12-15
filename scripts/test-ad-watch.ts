@@ -23,7 +23,7 @@ import JSZip from 'jszip'
 import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
   resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl,
-  slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine,
+  slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, pageFromAds, pageFoundLine, pageIdOfHref, pageNameIsBrand, siteHost,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
 import { buildXlsx, colName, sheetName } from '../lib/xlsx-lite'
@@ -397,6 +397,36 @@ async function main() {
   const N = read('components/labs/TrybeNav.tsx')
   check('a Track page only where Labs opens it', /\{ id: 'adwatch', label: 'Ad Watch'[^\n]*group: 'track'/.test(O) && /if \(t === 'adwatch' && !adWatch\) return/.test(O) && /\{tab === 'adwatch' && adWatch && <TrybeAdWatch( attribution=\{attribution\})? \/>\}/.test(O)
     && /\(adWatch \|\| !it\.tabs\.includes\('adwatch'\)\)/.test(N) && /adWatch=\{canUsePreview\('ad_watch', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+
+  console.log('\nEach brand\'s Meta page found by MVP, not typed in by the member')
+  const fb = (id: string) => `https://www.facebook.com/${id}/`
+  const own = (id: string, header: string, link: string, page: string | null) => card(id, header, link, 'search', { pageHref: page ? fb(page) : null })
+  const KL = '1270039906485326', NOBL = '169796022879530'
+  check('a page number from an advertiser link, none from a name link', pageIdOfHref(fb(KL)) === KL && pageIdOfHref(`https://www.facebook.com/profile.php?id=${NOBL}`) === NOBL && pageIdOfHref('https://www.facebook.com/kingsloot/') === null)
+  check('a website as its store', siteHost('https://www.NOBLtravel.com/shop') === 'nobltravel.com' && siteHost('kingsloot.com') === 'kingsloot.com' && siteHost('') === null)
+  check('a page name is the brand\'s when it carries it', pageNameIsBrand('NOBL Travel', 'NOBL') && pageNameIsBrand('Kings Loot', 'kings loot') && !pageNameIsBrand('His Gift Guide', 'Kings Loot') && !pageNameIsBrand('Ca', 'Car'))
+  const klFound = pageFromAds([
+    own('k1', 'Kings Loot', 'https://kingsloot.com/products/chest', KL), own('k2', 'Kings Loot', 'https://kingsloot.com/', KL),
+    own('k3', 'Gomin Planet with Kings Loot', 'https://kingsloot.com/?trybe=4bcfda18', KL),
+  ], { name: 'Kings Loot', site: 'https://kingsloot.com', memberNames: ['Gomin Planet'] })
+  check('Kings Loot: its plain ads carry its name and its page number, so its page is found and shared', klFound?.id === KL && klFound.why === 'name' && klFound.ads === 2, klFound)
+  const noblFound = pageFromAds([own('n1', 'NOBL Travel', 'https://nobltravel.com/bag', NOBL), own('n2', 'Some Reseller', 'https://nobltravel.com/', '555555555')], { name: 'NOBL', site: 'nobltravel.com', memberNames: [] })
+  check('NOBL: "NOBL Travel" sending people to nobltravel.com (its Trybe website) is NOBL\'s page', noblFound?.id === NOBL && noblFound.why === 'name', noblFound)
+  const siteOnly = pageFromAds([own('g1', 'His Gift Guide', 'https://kingsloot.com/a', '777777777'), own('g2', 'His Gift Guide', 'https://www.kingsloot.com/b', '777777777')], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: [] })
+  check('a page whose ads only send people to the brand\'s website is read for the member, never shared as the brand\'s', siteOnly?.id === '777777777' && siteOnly.why === 'site', siteOnly)
+  const named = pageFromAds([own('a1', 'Kings Loot', 'https://kingsloot.com/', KL), own('a2', 'Kings Loot', 'https://kingsloot.com/', KL), ...[1, 2, 3, 4].map((i) => own(`h${i}`, 'His Gift Guide', 'https://kingsloot.com/', '777777777'))], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: [] })
+  check('the page with the brand\'s name wins over one with more ads', named?.id === KL, named)
+  check('never from one ad by name alone, a partnership, the member\'s own page or a link without a number',
+    pageFromAds([own('x1', 'Kings Loot', 'https://elsewhere.com/', KL)], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: [] }) === null
+    && pageFromAds([own('x2', 'Gomin Planet with Kings Loot', 'https://kingsloot.com/', KL), own('x3', 'Gomin Planet with Kings Loot', 'https://kingsloot.com/', KL)], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: ['Gomin Planet'] }) === null
+    && pageFromAds([own('x4', 'Gomin Planet', 'https://kingsloot.com/', '888888888'), own('x5', 'GominPlanet', 'https://kingsloot.com/', '888888888')], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: ['Gomin Planet'] }) === null
+    && pageFromAds([own('x6', 'Kings Loot', 'https://kingsloot.com/', null), own('x7', 'Kings Loot', 'https://kingsloot.com/', null)], { name: 'Kings Loot', site: 'kingsloot.com', memberNames: [] }) === null)
+  const fl = pageFoundLine('NOBL', noblFound, true)
+  check('the scan says the page was found, how, and that every member gets it', /^Found NOBL's Meta page "NOBL Travel" \(169796022879530\) from its ads: 1 of its ads carries its name\. The next scan reads that page directly, for every member who works with it\.$/.test(fl) && pageFoundLine('NOBL', null, false) === '' && !/[–—]/.test(fl), fl)
+  const AR = read('app/api/ad-watch/route.ts')
+  check('a page found once is kept for every member, and a known page is never replaced', /if \(data\?\.value\?\.id\) return false/.test(AR) && /key: `metapage:\$\{brandId\}`|const key = `metapage:\$\{brandId\}`/.test(AR) && /found\?\.why === 'name' \? \{ id: found\.id, name: found\.name \} : null/.test(AR))
+  check('only a page SCOUT found itself and read, carrying the brand\'s name, is shared', /\(pageFrom === 'cards' \|\| pageFrom === 'suggestion'\) && cls\.counts\.byPage > 0 && pageNameIsBrand\(pageName, name\)/.test(AR) && /pageFrom: res\.pageFrom \?\? null/.test(read('components/labs/TrybeAdWatch.tsx')))
+  check('Settings say pages need not be added, and show the one MVP found', /You do not need to add pages\./.test(read('components/labs/TrybeAdWatch.tsx')) && /found by MVP, read at the next scan/.test(read('components/labs/TrybeAdWatch.tsx')) && /foundPageId:/.test(AR))
   const MF = JSON.parse(read('extension/manifest.json'))
   check('SCOUT 1.73.2: manifest, the app and the news agree, and Ad Watch needs it', MF.version === SCOUT_LATEST_VERSION && SCOUT_LATEST_VERSION === '1.73.2' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.2' && SCOUT_RELEASES[0].version === '1.73.2' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)
   const STORE = read('extension/CHROME-WEB-STORE.md')

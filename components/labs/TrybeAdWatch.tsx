@@ -26,7 +26,7 @@ const AMBER = '#B45309'
 const RED = '#DC2626'
 const soft = { color: 'var(--text-2)' }
 
-type BrandInfo = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; lastScannedAt: string | null; paysOnSpend: boolean; notConnected: boolean; read: number; expected: number | null; complete: boolean }
+type BrandInfo = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; foundPageId?: string | null; lastScannedAt: string | null; paysOnSpend: boolean; notConnected: boolean; read: number; expected: number | null; complete: boolean }
 type State = { metaNames: string[]; lastScannedAt: string | null; view: AdWatchView; brands: BrandInfo[]; videos: number }
 type Target = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; findPage: boolean; lastScannedAt: string | null; due: boolean; nextAt: string | null }
 type Pane = 'alerts' | 'brands' | 'ads' | 'brandpage' | 'settings'
@@ -154,7 +154,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         continue
       }
       const cards = slimCards(res.cards, state?.metaNames ?? [])
-      const saved = await sendScan<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, error: res.error ?? null })
+      const saved = await sendScan<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, pageFrom: res.pageFrom ?? null, error: res.error ?? null })
       if (!saved.ok) say(`${t.name}: ${n(res.cards.length)} ads read, but MVP did not save them: ${saved.error}. It was not counted as scanned, so it can be scanned again.`, 'bad')
       else say(`${saved.data!.line} ${scanNote(t.name, res)}`.trim(), saved.data!.complete ? 'ok' : 'warn')
       await load()
@@ -401,7 +401,7 @@ function AdWatchSettings({ state, saveNames, saveBrand }: { state: State; saveNa
       </div>
       <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
         <p className="font-semibold">Brands</p>
-        <p className="mb-1.5" style={soft}>A brand can advertise from several Meta pages (Kings Loot also runs Kings Loot Voyage). Paste a page&rsquo;s Ad Library address to read it too. Mark a store not connected when the brand or you know its sales are not reported to Trybe, and a brand that pays on ad spend so it is not flagged for missing Trybe links.</p>
+        <p className="mb-1.5" style={soft}>You do not need to add pages. SCOUT finds each brand&rsquo;s Meta page itself, from its name and from its ads that send people to its website on Trybe, and MVP shares a page found once with every member who works with that brand. A brand can advertise from several pages (Kings Loot also runs Kings Loot Voyage): paste one&rsquo;s Ad Library address only to read it too. Mark a store not connected when the brand or you know its sales are not reported to Trybe, and a brand that pays on ad spend so it is not flagged for missing Trybe links.</p>
         {state.brands.length === 0 && <p style={soft}>No brands yet. Press Scan my ads first.</p>}
         <ul className="space-y-2">{state.brands.map((b) => (
           <li key={b.brandKey} className="border-t pt-2" style={{ borderColor: 'var(--border-2)' }}>
@@ -409,7 +409,8 @@ function AdWatchSettings({ state, saveNames, saveBrand }: { state: State; saveNa
             <p style={soft}>Meta pages read: {b.pageIds.length ? b.pageIds.map((p) => (
               <span key={p} className="inline-flex items-center gap-1 mr-2"><a className="underline font-mono" target="_blank" rel="noopener noreferrer" href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=page&view_all_page_id=${p}`}>{p}</a>
                 <button aria-label={`Stop reading page ${p}`} onClick={() => void saveBrand(b, { removePage: p })}><X size={11} /></button></span>
-            )) : 'none yet (found by name at the next scan)'}</p>
+            )) : b.foundPageId ? <a className="underline font-mono" target="_blank" rel="noopener noreferrer" href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=page&view_all_page_id=${b.foundPageId}`}>{b.foundPageId} in Meta&rsquo;s Ad Library</a> : 'none yet (SCOUT looks for it at the next scan)'}
+              {!b.pageIds.length && b.foundPageId && <span> (found by MVP, read at the next scan)</span>}</p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <input value={pageText[b.brandKey] || ''} onChange={(e) => setPageText((t) => ({ ...t, [b.brandKey]: e.target.value }))} placeholder="Ad Library page address or number" className="min-w-[16rem] flex-1 rounded border px-2 py-0.5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} />
               <button onClick={async () => { if (await saveBrand(b, { addPage: pageText[b.brandKey] || '' })) setPageText((t) => ({ ...t, [b.brandKey]: '' })) }} className="font-semibold underline" style={{ color: PURPLE }}>Add page</button>
