@@ -85,7 +85,7 @@ function main() {
   const klOwn = withOwn.brands[0]
   check('a brand rolls up its own pages: clicks to check, and the videos not tracked', klOwn.check === 1 && klOwn.settled === 600 && klOwn.untracked === 1 && klOwn.earnedNothing === 2 && klOwn.state === 'untracked' && withOwn.clicksKnown === 1, klOwn)
   const noteOwn = trybeNote(withOwn.brands, new Date(T))
-  check('the note asks about the clicks and the videos shown as not tracked', /Kings Loot: about 600 link clicks on my video from Nov 15 to Dec 8, with no attributed order\./.test(noteOwn) && /Kings Loot: one of my videos shows as not Trybe tracked\./.test(noteOwn) && !DASH.test(noteOwn), noteOwn)
+  check('the note asks about the clicks and the videos shown as not tracked', /Kings Loot: about 600 link clicks on one of my videos from Nov 15 to Dec 8, with no attributed order\. One other video of mine with it did earn in the last 30 days\./.test(noteOwn) && /Kings Loot: one of my videos shows as not Trybe tracked\./.test(noteOwn) && !DASH.test(noteOwn), noteOwn)
   const onlyUntracked = trybeNote(paidCheck([vid('u', 'BRYN', { earned: 0, createdAt: old })], [], true, { now: T, own: new Map([['u', own({ tracked: false })]]) }).brands, new Date(T))
   check('only videos not tracked: the note never claims clicks it did not see', /^Hi,\n\nCould you check the ad tracking setup for this brand\?\n\nBRYN: one of my videos shows as not Trybe tracked\./.test(onlyUntracked) && !/link clicks that are more than 7 days old/.test(onlyUntracked), onlyUntracked)
 
@@ -99,6 +99,20 @@ function main() {
   check('NOBL: the clicked ones first, then the rest, each counted', nb.state === 'clicked' && nb.clicked === 2 && nb.noClicks === 1 && nb.idle === 1 && nb.waiting === 1 && nb.earnedNothing === 5 && nb.earning === 1 && nobl.videos[0].id === 'n1', nb)
   check('said in a line: clicked, no clicks, no ad platform, too new', nothingParts(nb) === 'Of those, 2 were clicked (click rate above 0), 1 had no clicks, 1 lists no ad platform and 1 was sent under 7 days ago.', nothingParts(nb))
   check('one video: said of it; nothing to split: no line', nothingParts(paidCheck([vid('z1', 'A', { earned: 0, ctr: 3, createdAt: old })], [], true, { now: T }).brands[0]) === 'It was clicked (click rate above 0).' && nothingParts(paidCheck([vid('z2', 'A', { earned: 0 }), vid('z3', 'A', { earned: 0 })], [], true, { now: T }).brands[0]) === '')
+
+  // SEB'S NOBL READ (2026-12-15): 3 videos past 100 clicks, 78 under 100
+  // each, every one too few alone. The brand adds them up.
+  console.log('\nA brand, added up')
+  const many = paidCheck(Array.from({ length: 12 }, (_, i) => vid(`m${i}`, 'NOBL', { earned: 0, createdAt: old })).concat([vid('mp', 'NOBL', { earned: 40 })]), [], true, { now: T, own: new Map(Array.from({ length: 12 }, (_, i) => [`m${i}`, own({ clicks: 60, recent: 20 })] as [string, OwnNumbers])) })
+  const mb = many.brands[0]
+  check('12 videos with 40 clicks past 7 days each: no video flagged alone, the brand flagged at 480', many.counts.check === 0 && many.counts.few === 12 && mb.flagged && mb.settled === 480 && mb.check === 12 && mb.state === 'check' && mb.clicks === 720 && mb.earning === 1, mb)
+  check('each video says it is too few for that video alone', /too few to say for this video alone\./.test(many.videos[0].text))
+  check('the note names the brand total, and that another video with it did earn', /NOBL: about 480 link clicks on 12 of my videos from Nov 15 to Dec 8, with no attributed order\. One other video of mine with it did earn in the last 30 days\./.test(trybeNote(many.brands, new Date(T))))
+  check('the split says under 100 each, never "a few"', nothingParts(mb) === 'Of those, 12 have fewer than 100 link clicks past 7 days each.', nothingParts(mb))
+  const small = paidCheck([vid('s1', 'BRYN', { earned: 0, createdAt: old }), vid('s2', 'BRYN', { earned: 0, createdAt: old })], [], true, { now: T, own: new Map([['s1', own({ clicks: 40, recent: 0 })], ['s2', own({ clicks: 50, recent: 0 })]]) }).brands[0]
+  check('under 100 added up: not flagged, no note', !small.flagged && small.check === 0 && small.settled === 90 && small.state === 'few' && trybeNote([small], new Date(T)) === '', small)
+  const ran = metaLine({ active: 0, withMyId: 0, scanned: true }, 'NOBL', 1203)
+  check('Meta found none while TRYBE counts clicks on the ads: said as Meta not showing them, never "no ads"', /^Ad Watch found no ad running your videos at NOBL in Meta's Ad Library, though TRYBE counts 1,203 link clicks on their ads in 30 days\. So the ads ran, and Meta's search did not show them; a scan another day may\.$/.test(ran.text) && metaLine({ active: 0, withMyId: 0, scanned: true }, 'NOBL').text === "Ad Watch found no ad running your videos at NOBL in Meta's Ad Library.", ran)
 
   console.log('\nEvery video, by brand')
   const month = [
@@ -132,7 +146,7 @@ function main() {
   const now = new Date('2026-12-15T12:00:00Z')
   check('the dates: the days whose clicks have had their whole 7 days, no year', settledWindow(now) === 'Nov 15 to Dec 8' && !/20\d\d/.test(settledWindow(now)))
   const note = trybeNote(whole.brands, now)
-  check('names each brand to check, about its clicks, and the dates', /^Hi,\n/.test(note) && /Kings Loot: about 800 link clicks on my 2 videos from Nov 15 to Dec 8, with no attributed order\./.test(note) && !/BRYN|Chef Preserve/.test(note) && /Some of my videos with it have link clicks that are more than 7 days old and no attributed order\./.test(note), note)
+  check('names each brand to check, about its clicks, and the dates', /^Hi,\n/.test(note) && /Kings Loot: about 800 link clicks on 2 of my videos from Nov 15 to Dec 8, with no attributed order\. One other video of mine with it did earn in the last 30 days\./.test(note) && !/BRYN|Chef Preserve/.test(note) && /Some of my videos with it have link clicks that are more than 7 days old and no attributed order\./.test(note), note)
   check('asks the one question that saves the most checking', /are the link clicks shown on my videos counted on my Trybe link, or reported by Meta\?/.test(note))
   check('no rates, no amounts, no dashes, no year', !/%|\$|rate|commission/i.test(note) && !DASH.test(note) && !/20\d\d/.test(note))
   check('nothing to check: no note', trybeNote(paidCheck([vid('x', 'A', { clicks: 10, earned: 5 })], [], true).brands, now) === '')
@@ -163,6 +177,9 @@ function main() {
   check('the page asks one first, and stops when it does not answer or sends nothing MVP reads', /const first = await one\(targets\[0\]\)/.test(P) && /setOwnRun\(\{ \.\.\.tally, state: 'failed', why: first\.why \}\)/.test(P) && /answeredEmpty >= OWN_PROBE && got\.size === 0/.test(P) && /Promise\.all\(\[worker\(\), worker\(\)\]\)/.test(P))
   check('what the own pages gave is said, a failure and an empty answer each in their own words', /and it did not answer: \{ownRun\.why\}/.test(P) && /but with no link clicks, orders or tracking MVP reads/.test(P) && /link clicks came for \{n\(ownRun\.clicks\)\}, orders for \{n\(ownRun\.orders\)\}, Trybe tracking for \{n\(ownRun\.tracked\)\}/.test(P) && /What TRYBE sends for one video&rsquo;s page \(field names only\)/.test(P))
   check('each video shows its picture (https only), when it was sent, and its click rate', /v\.thumbnail && \/\^https:\\\/\\\/\/\.test\(v\.thumbnail\)/.test(P) && /`Sent \$\{dayOf\(v\.createdAt\)\}`/.test(P) && /\.\.\.\(anyCtr \? \['Click rate'\] : \[\]\)/.test(P) && !/year: 'numeric'/.test(P))
+  check('the 7 day read for every video with clicks, not only those past 100', /if \(r\.windowed && \(x\.clicks \?\? 0\) > 0 && !young\) \{/.test(P))
+  check('orders or tracking that did not come are said, with the names that did', /did not come under any name MVP reads\. What TRYBE sends for one video&rsquo;s page \(field names only\): \{ownRun\.shape\}/.test(P) && /ownRun\.orders === 0 \|\| ownRun\.tracked === 0/.test(P))
+  check('a flagged brand lists its top videos and says how many more', /flaggedVideos\(b\)\.slice\(0, FLAG_LIST\)/.test(P) && /more, in Every video below/.test(P) && /metaLine\(metaOf\(b\.brandId, b\.brand\), b\.brand, b\.clicks\)/.test(P))
   check('the page never writes to TRYBE', !/requestTrybeApi\('(POST|DELETE|PATCH)'/.test(P) && !/'(POST|DELETE|PATCH)'/.test(U))
   check('Sales tracking shows what TRYBE says pays', /\{TRYBE_PAY_RULE\} <span style=\{soft\}>\{TRYBE_PAY_RULE_FROM\}/.test(read('components/labs/TrybeAttribution.tsx')))
 

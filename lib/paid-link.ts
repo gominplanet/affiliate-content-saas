@@ -93,9 +93,16 @@ export interface PaidBrand {
   brandId: string | null
   brand: string
   videos: PaidVideo[]
-  /** Videos to check, and their clicks past 7 days with no paid order. */
-  check: number
+  /** THE BRAND'S TOTAL (Seb's NOBL read, 2026-12-15: 3 videos past 100
+   *  clicks and 78 with a few each, every one too few alone): link clicks
+   *  past their 7 days on the brand's videos that earned nothing and have no
+   *  order, added up. flagged: 100 or more, the sign to check the brand. check:
+   *  the videos those clicks are on, when flagged; 0 otherwise. */
   settled: number
+  flagged: boolean
+  check: number
+  /** Link clicks TRYBE counts on the brand's videos in 30 days, added up. */
+  clicks: number
   /** Videos that earned nothing in 30 days while TRYBE sent no clicks for them. */
   zero: number
   /** Of the videos that earned nothing: clicked (click rate above 0), no
@@ -186,7 +193,7 @@ export function paidVideo(v: AdVideo, recent: number | null, now: number = Date.
   if (settled == null) return { ...base, state: 'few', text: `${plural(clicks, 'link click')} in ${PAID_READ_DAYS} days and no paid order yet${noOrders}. MVP could not read how many are under 7 days old, so some may still count.` }
   const newer = recentKnown ? ` ${plural(recentKnown, 'newer click')} can still turn into an order.` : ''
   if (settled >= CHECK_CLICKS) return { ...base, state: 'check', text: `${plural(settled, 'link click')} more than 7 days old and not one paid order${noOrders}. Check that this brand's ads send people through your Trybe link.${newer}` }
-  if (settled > 0) return { ...base, state: 'few', text: `${plural(settled, 'link click')} more than 7 days old and no paid order yet, too few to say.${newer}` }
+  if (settled > 0) return { ...base, state: 'few', text: `${plural(settled, 'link click')} more than 7 days old and no paid order yet, too few to say for this video alone.${newer}` }
   return { ...base, state: 'waiting', text: `All ${plural(clicks, 'link click')} are under 7 days old, so an order from them can still count.` }
 }
 
@@ -218,15 +225,20 @@ export function paidCheck(month: AdVideo[], week: AdVideo[] | null, recentComple
   const by = new Map<string, PaidVideo[]>()
   for (const v of videos) by.set(brandKeyFor(v), [...(by.get(brandKeyFor(v)) ?? []), v])
   const brands: PaidBrand[] = Array.from(by.entries()).map(([brandKey, list]) => {
-    const checks = list.filter((v) => v.state === 'check')
     const of = (s: PaidState) => list.filter((v) => v.state === s).length
+    // Clicks past their 7 days on videos that earned nothing, with no order
+    // and not shown as untracked (said on their own), added up.
+    const dry = list.filter((v) => v.earned === 0 && !((v.orders ?? 0) > 0) && v.state !== 'untracked' && (v.settled ?? 0) > 0)
+    const settled = dry.reduce((a, v) => a + (v.settled as number), 0)
+    const flagged = settled >= CHECK_CLICKS
+    const worst = list.map((v) => v.state).sort((a, b) => rank(a) - rank(b))[0]
     return {
       brandKey, brandId: list.find((v) => v.brandId)?.brandId ?? null, brand: list[0].brand, videos: list,
-      check: checks.length, settled: checks.reduce((a, v) => a + (v.settled ?? 0), 0),
+      settled, flagged, check: flagged ? dry.length : 0, clicks: list.reduce((a, v) => a + (v.clicks ?? 0), 0),
       zero: of('zero'), clicked: of('clicked'), noClicks: of('no-clicks'), idle: of('idle'), waiting: of('waiting'), untracked: of('untracked'),
       earnedNothing: list.filter((v) => v.earned === 0).length,
       earning: of('earning'),
-      state: list.map((v) => v.state).sort((a, b) => rank(a) - rank(b))[0],
+      state: flagged && rank('check') < rank(worst) ? 'check' : worst,
     }
   }).sort((a, b) => rank(a.state) - rank(b.state) || b.settled - a.settled || b.clicked - a.clicked || b.earnedNothing - a.earnedNothing)
   const counts = Object.fromEntries(PAID_ORDER.map((s) => [s, videos.filter((v) => v.state === s).length])) as Record<PaidState, number>
@@ -243,7 +255,7 @@ export function nothingParts(b: PaidBrand): string {
     [of('untracked'), (x: number) => `${x === 1 ? 'is' : 'are'} shown as not Trybe tracked`],
     [of('check'), (x: number) => `${x === 1 ? 'has' : 'have'} ${CHECK_CLICKS} or more link clicks past 7 days`],
     [of('clicked'), (x: number) => `${x === 1 ? 'was' : 'were'} clicked (click rate above 0)`],
-    [of('few'), (x: number) => `${x === 1 ? 'has' : 'have'} a few link clicks`],
+    [of('few'), (x: number) => `${x === 1 ? 'has' : 'have'} fewer than ${CHECK_CLICKS} link clicks past 7 days${x === 1 ? '' : ' each'}`],
     [of('ordered'), (x: number) => `${x === 1 ? 'has' : 'have'} orders counted`],
     [of('no-clicks'), () => 'had no clicks'],
     [of('idle'), (x: number) => `${x === 1 ? 'lists' : 'list'} no ad platform`],
@@ -256,8 +268,11 @@ export function nothingParts(b: PaidBrand): string {
 }
 
 /** What Ad Watch read in Meta for one brand, beside TRYBE's numbers. */
-export function metaLine(m: { active: number; withMyId: number; scanned: boolean } | null, brand: string): { text: string; tone: 'ok' | 'bad' | 'none' } {
+export function metaLine(m: { active: number; withMyId: number; scanned: boolean } | null, brand: string, trybeClicks = 0): { text: string; tone: 'ok' | 'bad' | 'none' } {
   if (!m || !m.scanned) return { text: `Not read in Meta's Ad Library yet. A scan shows, ad by ad, whether each link carries your Trybe ID.`, tone: 'none' }
+  // None found while TRYBE counts clicks on the ads (Seb's NOBL read): the
+  // ads ran, so Meta's search did not show them. Never "no ads".
+  if (!m.active && trybeClicks > 0) return { text: `Ad Watch found no ad running your videos at ${brand} in Meta's Ad Library, though TRYBE counts ${plural(trybeClicks, 'link click')} on their ads in ${PAID_READ_DAYS} days. So the ads ran, and Meta's search did not show them; a scan another day may.`, tone: 'none' }
   if (!m.active) return { text: `Ad Watch found no ad running your videos at ${brand} in Meta's Ad Library.`, tone: 'none' }
   if (m.withMyId >= m.active) return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}, and every link carries your Trybe ID.`, tone: 'ok' }
   const off = m.active - m.withMyId
@@ -280,7 +295,7 @@ export function trybeNote(brands: PaidBrand[], now: Date): string {
   const when = settledWindow(now)
   const one = list.length === 1
   const lines = list.flatMap((b) => [
-    ...(b.check > 0 ? [`${b.brand}: about ${plural(b.settled, 'link click')} on my ${b.check === 1 ? 'video' : `${b.check} videos`} from ${when}, with no attributed order.`] : []),
+    ...(b.check > 0 ? [`${b.brand}: about ${plural(b.settled, 'link click')} on ${b.check === 1 ? 'one of my videos' : `${b.check} of my videos`} from ${when}, with no attributed order.${b.earning ? ` ${b.earning === 1 ? 'One other video' : `${b.earning} other videos`} of mine with it did earn in the last ${PAID_READ_DAYS} days.` : ''}`] : []),
     ...(b.untracked > 0 ? [`${b.brand}: ${b.untracked === 1 ? 'one of my videos shows' : `${b.untracked} of my videos show`} as not Trybe tracked.`] : []),
   ])
   const why = list.some((b) => b.check > 0) ? ` Some of my videos with ${one ? 'it' : 'them'} have link clicks that are more than 7 days old and no attributed order.` : ''

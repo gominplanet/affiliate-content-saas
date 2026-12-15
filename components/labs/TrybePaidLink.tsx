@@ -30,6 +30,12 @@ const TONE: Record<PaidState, string | undefined> = { untracked: RED, check: RED
 const OWN_MAX = 120
 /** Own pages answered with no number MVP reads before the read stops. */
 const OWN_PROBE = 3
+/** A flagged brand's videos listed in its card: untracked first, then the most clicks past 7 days. */
+const FLAG_LIST = 5
+const flaggedVideos = (b: PaidBrand) => [
+  ...b.videos.filter((v) => v.state === 'untracked'),
+  ...b.videos.filter((v) => v.state !== 'untracked' && v.earned === 0 && !((v.orders ?? 0) > 0) && (v.settled ?? 0) > 0).sort((x, y) => (y.settled ?? 0) - (x.settled ?? 0)),
+]
 const dayOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null)
 
 /** Both lists by id, the first one's entry kept. */
@@ -91,10 +97,12 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
       const known = x.clicks != null || x.orders != null || x.tracked != null || x.liveAds != null || x.impressions != null
       if (!known) return 'empty'
       let recent: number | null | undefined
-      // Clicks enough to flag: their 7 days read too, so the check knows how many are past their window.
+      // Any clicks: their 7 days read too, so the check knows how many are past
+      // their window (Seb's read: 91 to 93 clicks showed "Not known" when
+      // only videos past 100 were asked). A brand adds them all up.
       const sent = v.createdAt ? Date.parse(v.createdAt) : NaN
       const young = Number.isFinite(sent) && Date.now() - sent < PAY_WINDOW_DAYS * 86_400_000
-      if (r.windowed && (x.clicks ?? 0) >= CHECK_CLICKS && !young) {
+      if (r.windowed && (x.clicks ?? 0) > 0 && !young) {
         const w = await readVideoOwn(v.id, '7d', fresh)
         recent = w.ok && w.windowed ? w.numbers.clicks : null
       }
@@ -166,25 +174,25 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   }
 
   const brandCard = (b: PaidBrand, flagged: boolean) => {
-    const m = metaLine(metaOf(b.brandId, b.brand), b.brand)
+    const m = metaLine(metaOf(b.brandId, b.brand), b.brand, b.clicks)
     const parts = nothingParts(b)
     return (
       <li key={b.brandKey} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
         {flagged ? (
           <p className="text-[13px] font-semibold inline-flex items-start gap-1.5"><AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: RED }} />
             <span>{b.brand}: {[
-              b.check > 0 ? `${n(b.settled)} link clicks more than 7 days old on ${b.check === 1 ? 'one video' : `${n(b.check)} videos`}, and not one paid order` : '',
+              b.check > 0 ? `${n(b.settled)} link clicks more than 7 days old on ${b.check === 1 ? 'one video' : `${n(b.check)} videos`} that earned nothing, and not one paid order` : '',
               b.untracked > 0 ? `${b.untracked === 1 ? 'one video' : `${n(b.untracked)} videos`} shown on TRYBE as not Trybe tracked` : '',
-            ].filter(Boolean).join('; ')}.</span></p>
+            ].filter(Boolean).join('; ')}{b.earning ? `, while ${b.earning === 1 ? 'one other video' : `${n(b.earning)} other videos`} earned` : ''}.</span></p>
         ) : (
           <p className="text-[13px] font-semibold">{b.brand}: {b.earnedNothing === 1 ? 'one video' : `${n(b.earnedNothing)} videos`} earned nothing in {PAID_READ_DAYS} days{b.earning ? `, while ${b.earning === 1 ? 'one other' : `${n(b.earning)} others`} did` : ''}.</p>
         )}
         {parts && <p className={`mt-0.5 ${flagged ? 'ml-5' : ''}`} style={soft}>{parts}</p>}
         <p className={`mt-0.5 ${flagged ? 'ml-5' : ''}`} style={{ color: m.tone === 'bad' ? RED : m.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>Meta: {m.text}</p>
         {flagged && (
-          <ul className="mt-1 ml-5 list-disc pl-4" style={soft}>{b.videos.filter((v) => v.state === 'check' || v.state === 'untracked').map((v) => (
+          <ul className="mt-1 ml-5 list-disc pl-4" style={soft}>{flaggedVideos(b).slice(0, FLAG_LIST).map((v) => (
             <li key={v.id}>{v.title || (v.createdAt ? `The video sent ${dayOf(v.createdAt)}` : 'A video with no title')}: {v.state === 'untracked' ? 'not Trybe tracked' : `${n(v.settled ?? 0)} clicks past 7 days`}{v.liveAds ? `, ${n(v.liveAds)} live ${v.liveAds === 1 ? 'ad' : 'ads'}` : ''}</li>
-          ))}</ul>
+          ))}{flaggedVideos(b).length > FLAG_LIST && <li>and {n(flaggedVideos(b).length - FLAG_LIST)} more, in Every video below</li>}</ul>
         )}
         {onScan && (
           <button onClick={() => onScan({ brandId: b.brandId, name: b.brand })} disabled={scanning} className={`text-[12px] font-semibold mt-1.5 inline-flex items-center gap-1 underline disabled:opacity-40 ${flagged ? 'ml-5' : ''}`} style={{ color: PURPLE }}>
@@ -200,7 +208,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
       <p className="rounded-lg px-3 py-2 mb-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
         <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /><span>{TRYBE_PAY_RULE} <span style={soft}>{TRYBE_PAY_RULE_FROM}</span></span>
       </p>
-      <p className="mb-2" style={soft}>Each video of yours TRYBE lists for the last {PAID_READ_DAYS} days, judged from TRYBE&rsquo;s own numbers: what it earned, its click rate, when it was sent, and its link clicks that are more than 7 days old, so their whole window has passed. {n(CHECK_CLICKS)} or more of those with not one paid order is the sign to check that brand&rsquo;s link. This is for brands that pay you a share of sales; a brand that pays only a flat fee pays nothing on orders.</p>
+      <p className="mb-2" style={soft}>Each video of yours TRYBE lists for the last {PAID_READ_DAYS} days, judged from TRYBE&rsquo;s own numbers: what it earned, its click rate, when it was sent, and its link clicks that are more than 7 days old, so their whole window has passed. {n(CHECK_CLICKS)} or more of those on a brand&rsquo;s videos that earned nothing, added up, with not one paid order, is the sign to check that brand&rsquo;s link. This is for brands that pay you a share of sales; a brand that pays only a flat fee pays nothing on orders.</p>
 
       {loading && <p className="inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your videos&rsquo; clicks and earnings from TRYBE, for 30 days and for 7…</p>}
       {!loading && !check && (
@@ -244,8 +252,9 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
               {ownRun.windowed === false && ' TRYBE did not take a 30 day window for a video’s own page, so the link clicks there cover a window MVP does not know: they are said in each video’s line, not counted.'}
             </p>
           )}
-          {ownRun.state === 'done' && ownRun.done > 0 && ownRun.clicks + ownRun.orders + ownRun.tracked === 0 && ownRun.shape && (
-            <p className="mb-2 text-[11.5px] break-words" style={soft}>What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
+          {/* What did not come is said, with the names that did, so it can be read next (Seb's read: orders and tracking came for 0). */}
+          {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (ownRun.orders === 0 || ownRun.tracked === 0) && ownRun.shape && (
+            <p className="mb-2 text-[11.5px] break-words" style={soft}>{ownRun.orders === 0 && ownRun.tracked === 0 ? 'Orders and Trybe tracking' : ownRun.orders === 0 ? 'Orders' : 'Trybe tracking'} did not come under any name MVP reads. What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
           )}
 
           {noClicks && !reading && (
