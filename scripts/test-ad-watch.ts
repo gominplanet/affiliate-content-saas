@@ -23,7 +23,7 @@ import JSZip from 'jszip'
 import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
   resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl,
-  slimCards, scanNote, emptyScanLine, scoutWhyWords, idCheckLine,
+  slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
 import { buildXlsx, colName, sheetName } from '../lib/xlsx-lite'
@@ -115,9 +115,10 @@ function adCard(i: number, o: CardOpts = {}): Fake {
     el('video', { poster: `https://scontent.example.net/v/poster-${i}.jpg` }),
   ])
 }
-function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: () => void; cardOf?: (i: number) => Fake; bodyText?: string; path?: string } = {}) {
+function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: () => void; cardOf?: (i: number) => Fake; bodyText?: string; path?: string; lateAfter?: number } = {}) {
   const list = el('div', {}, [])
-  const body = el('body', {}, [el('div', {}, [extras.bodyText ?? `~${total} results`]), list])
+  const head = el('div', {}, [extras.bodyText ?? `~${total} results`])
+  const body = el('body', {}, [head, list])
   let shown = 0
   let presses = 0
   const more = el('div', { role: 'button' }, ['See more'])
@@ -134,8 +135,13 @@ function fakeLibrary(total: number, perPage: number, extras: { innerSeeMore?: ()
     layout()
   }
   more.onClick = () => { presses++; addPage() }
-  addPage()
-  const window: Record<string, unknown> = { scrollTo: () => {}, location: { pathname: extras.path ?? '/ads/library/' } }
+  // A page that first says "No ads match" and shows its cards a few looks later.
+  let looks = 0
+  if (extras.lateAfter == null) addPage()
+  const window: Record<string, unknown> = {
+    scrollTo: () => { if (extras.lateAfter != null && ++looks === extras.lateAfter) { head.text = `~${total} results`; addPage() } },
+    location: { pathname: extras.path ?? '/ads/library/' },
+  }
   const document = {
     documentElement: { lang: 'en-US' },
     get body() { return Object.assign(view(body)!, { scrollHeight: 99999 }) },
@@ -170,6 +176,7 @@ async function main() {
   check('the landing page: never Facebook, and a link with a Trybe ID first', land.domain === 'kingsloot.com' && land.trybeId === '4bcfda18' && /\/b\?/.test(land.url || ''), land)
   check('start dates as Meta writes them', startedOn('Dec 9, 2026') === '2026-12-09' && startedOn('Started running on Sept 3, 2026') === '2026-09-03' && startedOn('soon') === null)
   check('"<name> with <brand>" with the member\'s name is theirs', kindOf('Gomin Planet with Kings Loot', ['gomin planet']).kind === 'partnership-mine')
+  check('spaces and capitals aside: "gominplanet" is "Gomin Planet"', kindOf('Gomin Planet with Kings Loot', ['gominplanet']).kind === 'partnership-mine' && kindOf('Gomin Planets with Kings Loot', ['gominplanet']).kind === 'partnership-other')
   check('another creator\'s name is not, and a name alone is the brand\'s page', kindOf('Jane Doe with Kings Loot', ['Gomin Planet']).kind === 'partnership-other' && kindOf('Kings Loot', ['Gomin Planet']).kind === 'brand-only')
   const mine = new Set([ME_ID])
   check('called the member\'s only by rule 1 (their Trybe ID) or rule 2 (their name)', matchOf('brand-only', ME_ID, mine) === 'trybe-id' && matchOf('partnership-mine', null, mine) === 'header' && matchOf('partnership-other', 'ffffffff', mine) === null && matchOf('brand-only', null, mine) === null)
@@ -251,8 +258,10 @@ async function main() {
   // What is said for a brand, and for one where nothing was read.
   check('a page found from the brand\'s ads is said', scanNote('Kings Loot', { cards: [], pageIds: ['1270039906485326'], pageFrom: 'cards' }) === 'Its Meta page (1270039906485326) was found from its ads and read.')
   check('a page not found says why, what was searched, and what to do', /^Its Meta page was not found \(more than one advertiser has that name\), so only the search for "NOBL" was read\. Add its page in Settings\.$/.test(scanNote('NOBL', { cards: [], pageIds: [], pageWhy: 'several-advertisers-named-so', searched: 'NOBL' })))
-  check('Meta\'s "no ads" is said with the words searched', /Meta shows no active ads with the words "Svaha"\./.test(scanNote('Svaha USA', { cards: [], pageIds: [], searched: 'Svaha', searchNote: 'no-ads' })))
-  check('nothing read: Meta\'s "no ads", SCOUT\'s reason, or "Meta did not say why", never silence', emptyScanLine('Svaha USA', { cards: [], pageIds: [], searchNote: 'no-ads' }) === 'Svaha USA: Meta shows no active ads for it. Nothing was saved, so it can be scanned again.'
+  check('Meta\'s "No ads match" is said once, with the words searched', /Meta's search for "Svaha" said "No ads match"; the ads above came from its page\./.test(scanNote('Svaha USA', { cards: [{}], pageIds: ['1'], pageFrom: 'known', searched: 'Svaha', searchNote: 'no-ads' })) && !/No ads match/.test(scanNote('Svaha USA', { cards: [], pageIds: [], searched: 'Svaha', searchNote: 'no-ads' })))
+  const nobl = { cards: [], pageIds: [], searched: 'NOBL', searchNote: 'no-ads' }
+  check('"No ads match" at a brand read with ads before: Meta may be holding back, never "no ads"', heldBack(nobl, 1324) && !heldBack(nobl, 0) && /^NOBL: Meta's search for "NOBL" said "No ads match", yet an earlier scan read 1,324 of its ads\. Meta may be holding results back from this browser for now\./.test(emptyScanLine('NOBL', nobl, 1324)))
+  check('nothing read: Meta\'s "No ads match", SCOUT\'s reason, or "Meta did not say why", never silence', emptyScanLine('Svaha USA', { cards: [], pageIds: [], searched: 'Svaha', searchNote: 'no-ads' }) === 'Svaha USA: Meta\'s search for "Svaha" said "No ads match", and no page of its was found. Nothing was saved, so it can be scanned again.'
     && emptyScanLine('Vincero', { cards: [], pageIds: [] }) === "Vincero: SCOUT saw no ad cards on Meta's page, and Meta did not say why. Nothing was saved, so it can be scanned again."
     && /^Movira: not read \(you pressed Stop\)\./.test(emptyScanLine('Movira', { cards: [], pageIds: [], error: 'stopped' })))
   check('SCOUT\'s reasons in words', scoutWhyWords('meta-blocked') === 'Meta stopped showing ads to this browser for now' && /another language \(fr-fr\)/.test(scoutWhyWords('not-english (fr-fr)')) && scoutWhyWords(null) === 'SCOUT did not say why')
@@ -342,6 +351,9 @@ async function main() {
   check('the words searched leave off "USA", "Co." and the like, but never empty a short name', words('Svaha USA') === 'Svaha' && words('Taste Flavor Co.') === 'Taste Flavor' && words('Acme, Inc.') === 'Acme' && words("Gamblin' Golf") === "Gamblin' Golf" && words('US') === 'US' && words('GO Co') === 'GO Co')
   const empty = await runReader(fakeLibrary(0, 30, { bodyText: 'No ads match your search criteria' }), { maxMs: 30000, idleStop: 3 })
   check('Meta\'s own "No ads match" is read as no ads, and ended', empty.noAds === true && empty.ended === true && empty.cards.length === 0)
+  const late = fakeLibrary(6, 30, { bodyText: 'No ads match your search criteria', lateAfter: 3 })
+  const lateRead = await runReader(late, { maxMs: 30000, idleStop: 14 })
+  check('"No ads match" on the first looks, then cards: every card read, never called empty (NOBL)', lateRead.cards.length === 6 && !lateRead.noAds, { n: lateRead.cards.length, noAds: lateRead.noAds })
   const wall = await runReader(fakeLibrary(0, 30, { path: '/login/' }), { maxMs: 30000, idleStop: 3 })
   const tb = await runReader(fakeLibrary(0, 30, { bodyText: "You're Temporarily Blocked" }), { maxMs: 30000, idleStop: 3 })
   check('a sign-in wall or a block is said as blocked, never as no ads', wall.blocked === true && wall.ended === false && !wall.noAds && tb.blocked === true)
@@ -360,12 +372,12 @@ async function main() {
   const M = read('supabase/migrations/493_ad_watch.sql')
   check('migration 493: safe to run twice, Library ID as text, rows only through MVP', (M.match(/create table if not exists/g) || []).length === 4 && /library_id text not null/.test(M) && (M.match(/enable row level security/g) || []).length === 4 && !/create policy/.test(M))
   const F = read('lib/extension-frame.ts')
-  check('MVP asks SCOUT for one brand, polls, and needs SCOUT 1.73.1', /MVP_AD_WATCH_START/.test(F) && /MVP_AD_WATCH_POLL', take: true/.test(F) && /scoutAtLeast\(status\.version, SCOUT_AD_WATCH_MIN_VERSION\)/.test(F))
+  check('MVP asks SCOUT for one brand, polls, and needs SCOUT 1.73.2', /MVP_AD_WATCH_START/.test(F) && /MVP_AD_WATCH_POLL', take: true/.test(F) && /scoutAtLeast\(status\.version, SCOUT_AD_WATCH_MIN_VERSION\)/.test(F))
   const RUN = fnSource('async function adWatchRun(brand) {')
   check('SCOUT stops when the MVP page stops asking', /Date\.now\(\) - job\.lastPollAt > AD_WATCH_ABANDONED_MS/.test(RUN) && /job\.error = 'mvp-page-closed'/.test(RUN))
   const READER = fnSource('async function adWatchReadInPage(o) {')
   check('SCOUT asks for Facebook access, and never signs in, types or reads cookies', /askFacebookAccess\(\)/.test(RUN) && !/login|cookies|password/i.test(RUN) && !/chrome\.cookies|password|\.submit\(|\.value\s*=[^=]|location\.(href|assign|replace)\s*[=(]/i.test(READER))
-  check('a sign-in wall only ends the scan, said as meta-blocked', /if \(state === 'blocked'\) return \{ cards, ended: false, blocked: true/.test(READER) && /if \(r\.blocked\) \{ job\.error = 'meta-blocked'; break \}/.test(RUN) && /job\.error === 'meta-blocked'/.test(RUN))
+  check('a sign-in wall only ends the scan, said as meta-blocked; "No ads match" only after the whole wait', /if \(state === 'blocked'\) return \{ cards, ended: false, blocked: true/.test(READER) && /if \(!seenAll && st\.idle >= idleStop\) \{/.test(READER) && READER.indexOf("state === 'no-ads'") > READER.indexOf('while (Date.now() < until') && /if \(r\.blocked\) \{ job\.error = 'meta-blocked'; break \}/.test(RUN) && /job\.error === 'meta-blocked'/.test(RUN))
   check('a known page first, then the search; else the search first, then the page found from its cards', /job\.pageFrom = 'known'\s*await readPages\(wantPages\)\s*await readSearch\(\)/.test(RUN) && RUN.indexOf('await readSearch()\n      let pages = adWatchPagesFromCards') > 0 && /had\.via = 'both'/.test(RUN))
   check('Meta\'s suggestions only when the cards gave no page', /if \(!pages\.length && !stop\(\) && brand && brand\.findPage\)/.test(RUN))
   check('one scan at a time: another brand is told to wait, never handed this one\'s ads', /SCOUT is still reading ' \+ _adWatchJob\.name/.test(BG))
@@ -373,10 +385,11 @@ async function main() {
   const UI = read('components/labs/TrybeAdWatch.tsx')
   check('the page opens landing pages without the Trybe ID', /href=\{withoutTrybeId\(a\.landingUrl\)!\}/.test(UI) && !/href=\{a\.landingUrl\}/.test(UI))
   check('the page says how many of the member\'s Trybe video IDs MVP knows, and how', /Your Trybe video IDs known/.test(UI) && /from the start of each TRYBE video id/.test(UI))
-  check('a failed read and a failed save say so on screen', /emptyScanLine\(t\.name, res\)/.test(UI) && /but MVP did not save them: \$\{saved\.error\}\. It was not counted as scanned/.test(UI))
+  check('a failed read and a failed save say so on screen', /emptyScanLine\(t\.name, res, readBefore\)/.test(UI) && /but MVP did not save them: \$\{saved\.error\}\. It was not counted as scanned/.test(UI))
   check('a scan goes slim and gzipped, and is tried again only when the connection drops', /slimCards\(res\.cards/.test(UI) && /new CompressionStream\('gzip'\)/.test(UI) && /'X-Body-Encoding'\] = 'gzip'/.test(UI) && /if \(r\.ok\) return \{ ok: true[^\n]*\n\s*return \{ ok: false/.test(UI) && /AbortSignal\.timeout\(90_000\)/.test(UI))
   check('the server opens a gzipped scan, with a ceiling', /x-body-encoding'\) === 'gzip'/.test(R) && /maxOutputLength: 40 \* 1024 \* 1024/.test(R) && /const body = await readBody\(request\)/.test(R))
   check('IDs learned from the member\'s own ads are kept as from an ad, never over one already known', /id_from: 'ad'/.test(R) && /onConflict: 'user_id,trybe_id', ignoreDuplicates: true/.test(R) && /for \(const id of cls\.learnedIds\) myIds\.add\(id\)/.test(R))
+  check('two brands in a row held back by Meta end the scan', /if \(heldInRow >= 2\) \{ say\(/.test(UI) && /emptyScanLine\(t\.name, res, readBefore\)/.test(UI))
   check('a Meta block stops the whole scan, and keeps what was read before it', /if \(!res\.cards\.length && blocked\) \{[^\n]*break \}/.test(UI) && /if \(blocked\) \{ say\(blockedLine, 'bad'\); break \}/.test(UI))
   check('whether the IDs read from TRYBE are right is said on the page', /idCheckLine\(v\.idCheck\)/.test(UI) && /a guess: TRYBE sent no Trybe link/.test(UI))
   check('the page never sends a message for the member', !/requestTrybeApi\('POST'/.test(UI) && !/MVP_MESSAGE_BRAND|requestMessageBrand/.test(UI))
@@ -385,9 +398,9 @@ async function main() {
   check('a Track page only where Labs opens it', /\{ id: 'adwatch', label: 'Ad Watch'[^\n]*group: 'track'/.test(O) && /if \(t === 'adwatch' && !adWatch\) return/.test(O) && /\{tab === 'adwatch' && adWatch && <TrybeAdWatch \/>\}/.test(O)
     && /\(adWatch \|\| !it\.tabs\.includes\('adwatch'\)\)/.test(N) && /adWatch=\{canUsePreview\('ad_watch', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
   const MF = JSON.parse(read('extension/manifest.json'))
-  check('SCOUT 1.73.1: manifest, the app and the news agree, and Ad Watch needs it', MF.version === SCOUT_LATEST_VERSION && SCOUT_LATEST_VERSION === '1.73.1' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.1' && SCOUT_RELEASES[0].version === '1.73.1' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)
+  check('SCOUT 1.73.2: manifest, the app and the news agree, and Ad Watch needs it', MF.version === SCOUT_LATEST_VERSION && SCOUT_LATEST_VERSION === '1.73.2' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.2' && SCOUT_RELEASES[0].version === '1.73.2' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)
   const STORE = read('extension/CHROME-WEB-STORE.md')
-  check('the store notes say what 1.73.1 and 1.73.0 read, and that it never signs in', /Latest release: \*\*1\.73\.1\*\*/.test(STORE) && /\*\*1\.73\.0\*\*: Ad Watch/.test(STORE) && /never signs in to Facebook/.test(STORE))
+  check('the store notes say what 1.73.2, 1.73.1 and 1.73.0 read, and that it never signs in', /Latest release: \*\*1\.73\.2\*\*/.test(STORE) && /Previous: \*\*1\.73\.1\*\*/.test(STORE) && /\*\*1\.73\.0\*\*: Ad Watch/.test(STORE) && /never signs in to Facebook/.test(STORE))
 
   if (failed) { console.log(`\n❌ ad-watch: ${failed} failed`); process.exit(1) }
   console.log('\n✅ ad-watch: SCOUT reads the Ad Library brand by brand, only the member\'s ads are kept, a scan that did not finish says so, and Library IDs stay exact')

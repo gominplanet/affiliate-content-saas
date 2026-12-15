@@ -16728,10 +16728,13 @@ async function adWatchReadInPage(o) {
   // 1.73.1: what the page says when it shows no cards. Meta's own "No ads
   // match", or Meta stopping this browser (a block or a sign in wall), which
   // ends the scan: it is never worked around, and never read as "no ads".
+  // 1.73.2: only once the whole wait for cards is over (Seb, 2026-12-15:
+  // NOBL, read with 1,324 ads in the morning, was called "no ads" on the
+  // first look, before its cards came). A sign in page is said at once.
+  const signInPage = () => /\/(login|checkpoint)\b/i.test(String((window.location && window.location.pathname) || ''))
   const pageState = () => {
     const t = String(document.body ? document.body.innerText : '').slice(0, 20000)
-    const path = String((window.location && window.location.pathname) || '')
-    if (/\/(login|checkpoint)\b/i.test(path) || /temporarily blocked|you must log in to continue|log in to continue|you\u2019re temporarily|you're temporarily/i.test(t)) return 'blocked'
+    if (signInPage() || /temporarily blocked|you must log in to continue|log in to continue|you\u2019re temporarily|you're temporarily/i.test(t)) return 'blocked'
     if (/No ads match/i.test(t)) return 'no-ads'
     return null
   }
@@ -16741,17 +16744,20 @@ async function adWatchReadInPage(o) {
     const got = readNew()
     for (const c of got.out) cards.push(c)
     st.idle = got.out.length ? 0 : st.idle + 1
-    if (!got.out.length) {
-      const state = pageState()
-      if (state === 'blocked') return { cards, ended: false, blocked: true, seen: Object.keys(st.seen).length }
-      if (state === 'no-ads' && !Object.keys(st.seen).length) { st.idle = idleStop; return { cards, ended: true, noAds: true, countText: null, seen: 0 } }
-    }
+    if (!got.out.length && signInPage()) return { cards, ended: false, blocked: true, seen: Object.keys(st.seen).length }
     if (st.idle >= idleStop) break
     try { window.scrollTo(0, document.body.scrollHeight) } catch (e) {}
     pressSeeMore(got.last)
     await new Promise((r) => setTimeout(r, 1500))
   }
-  return { cards, ended: st.idle >= idleStop, countText: countText(), seen: Object.keys(st.seen).length }
+  // Nothing at all after the whole wait: what the page says, if anything.
+  const seenAll = Object.keys(st.seen).length
+  if (!seenAll && st.idle >= idleStop) {
+    const state = pageState()
+    if (state === 'blocked') return { cards, ended: false, blocked: true, seen: 0 }
+    if (state === 'no-ads') return { cards, ended: true, noAds: true, countText: null, seen: 0 }
+  }
+  return { cards, ended: st.idle >= idleStop, countText: countText(), seen: seenAll }
 }
 
 // 1.73.1: the words searched for a brand. TRYBE's names carry "Co.", "USA",

@@ -18,7 +18,7 @@ import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settin
 import { toast } from 'sonner'
 import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/extension-frame'
 import { readBrandStats } from '@/lib/trybe-mybrands'
-import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, scoutWhyWords, idCheckLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -129,6 +129,7 @@ export default function TrybeAdWatch() {
     const later = targets.filter((t) => !t.due)
     if (later.length) say(`${n(later.length)} brands were read in the last day and are left until tomorrow${later.length <= 4 ? ` (${later.map((t) => t.name).join(', ')})` : ''}.`, 'info')
     if (!due.length) { say('No brand is due a scan right now.', 'info'); return }
+    let heldInRow = 0
     for (let i = 0; i < due.length; i++) {
       if (stopRef.current) { say(`Stopped before ${due[i].name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
       const t = due[i]
@@ -140,8 +141,15 @@ export default function TrybeAdWatch() {
       const blocked = res.error === 'meta-blocked'
       const blockedLine = `${scoutWhyWords('meta-blocked')}, so Ad Watch stopped at ${t.name}. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`
       if (!res.cards.length && blocked) { say(`${t.name}: not read. ${blockedLine}`, 'bad'); break }
+      // "No ads match" for a brand read with ads before: Meta may be holding
+      // results back from this browser. Twice in a row ends the scan, so
+      // SCOUT does not keep asking (Seb, 2026-12-15: NOBL and Gamblin' Golf).
+      const readBefore = state?.brands.find((b) => b.brandKey === t.brandKey)?.read ?? 0
+      if (heldBack(res, readBefore)) heldInRow++
+      else if (res.cards.length || res.error) heldInRow = 0
       if (!res.cards.length) {
-        say(`${emptyScanLine(t.name, res)} ${scanNote(t.name, res)}`.trim(), res.error ? 'bad' : 'warn')
+        say(`${emptyScanLine(t.name, res, readBefore)} ${scanNote(t.name, res)}`.trim(), res.error ? 'bad' : 'warn')
+        if (heldInRow >= 2) { say(`Ad Watch stopped: Meta said "No ads match" for ${n(heldInRow)} brands in a row that had ads before, so it may be limiting this browser. ${n(due.length - i - 1)} brands were not read; scan again tomorrow.`, 'bad'); break }
         if (/needs SCOUT|isn.t installed|no-access/i.test(res.error || '')) { say(res.error === 'no-access' ? 'SCOUT needs your OK to read Meta’s Ad Library. Press Scan again and allow it.' : 'Scan stopped.', 'bad'); break }
         continue
       }
@@ -381,7 +389,7 @@ function AdWatchSettings({ state, saveNames, saveBrand }: { state: State; saveNa
     <div className="space-y-3 text-[12.5px]">
       <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
         <p className="font-semibold inline-flex items-center gap-1.5"><Settings2 size={13} /> Your names on Meta</p>
-        <p className="mb-1.5" style={soft}>The name Meta shows on your partnership ads: &ldquo;Gomin Planet with Kings Loot&rdquo; shows &ldquo;Gomin Planet&rdquo;. Your Facebook page and Instagram names, separated by commas.</p>
+        <p className="mb-1.5" style={soft}>The name Meta shows on your partnership ads: &ldquo;Gomin Planet with Kings Loot&rdquo; shows &ldquo;Gomin Planet&rdquo;. Your Facebook page and Instagram names, separated by commas. Spaces and capitals do not matter.</p>
         <div className="flex gap-2">
           <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="Gomin Planet" className="flex-1 rounded border px-2 py-1" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} />
           <button onClick={() => void saveNames(names)} className="font-semibold px-3 py-1 rounded text-white" style={{ background: PURPLE }}>Save</button>
