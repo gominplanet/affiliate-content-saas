@@ -18,7 +18,7 @@
 // A reply counts as sent only when it shows up in the conversation after.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Sparkles, Undo2, Search, X } from 'lucide-react'
+import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Sparkles, Undo2, Search, X, Megaphone } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import TrybeBrandCard from '@/components/labs/TrybeBrandCard'
 import TrybeBrandLinks from '@/components/labs/TrybeBrandLinks'
@@ -28,6 +28,7 @@ import { useTrybeVoice, readVoice, rememberMvpText } from '@/components/labs/use
 import { SCOUT_TRYBE_INBOX_MIN_VERSION, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION, SCOUT_TRYBE_MYBRANDS_MIN_VERSION, scoutAtLeast } from '@/lib/scout-version'
 import { seenCovers, seenUpTo, rememberSeen } from '@/lib/trybe-read'
 import { searchChats, CHAT_PAGE, CHAT_PAGES_MAX } from '@/lib/trybe-inbox-search'
+import { AD_NUDGES, adNudgeText, brandWords, type AdNudgeId } from '@/lib/trybe-ad-nudge'
 
 const PURPLE = 'var(--accent)'
 const RED = '#DC2626'
@@ -277,6 +278,9 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
   const [suggestNote, setSuggestNote] = useState<string | null>(null)
   const [beforeSuggest, setBeforeSuggest] = useState<string | null>(null)
   const [blanks, setBlanks] = useState<string[]>([])
+  // Ask about ads: which version is in the box, and whether the list is open.
+  const [nudged, setNudged] = useState<AdNudgeId | null>(null)
+  const [nudgeOpen, setNudgeOpen] = useState(false)
   const ready = allowed && scoutAtLeast(scoutVersion, SCOUT_TRYBE_INBOX_MIN_VERSION)
   // WRITING LIKE YOU (Seb, 2026-10-14): your own messages to brands, read once
   // a day, so every suggestion writes the way you do (useTrybeVoice).
@@ -395,7 +399,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
         if (pane) window.scrollTo({ top: Math.max(0, pane.getBoundingClientRect().top + window.scrollY - 72), behavior: 'smooth' })
       })
     } catch { /* old browser: stays put */ }
-    setOpenId(c.id); setMsgs(null); setReply(''); setSendNote(null); setReadNote(null); setSuggestNote(null); setBeforeSuggest(null); setBlanks([])
+    setOpenId(c.id); setMsgs(null); setReply(''); setSendNote(null); setReadNote(null); setSuggestNote(null); setBeforeSuggest(null); setBlanks([]); setNudged(null); setNudgeOpen(false)
     const list = await loadMessages(c.id)
     // Remembered before TRYBE is asked, so the count read back afterwards is
     // already right here even when TRYBE keeps its own.
@@ -437,6 +441,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       // Suggest another keeps what the creator wrote themselves to go back to.
       setBeforeSuggest(b => b ?? reply)
       setReply(d.text)
+      setNudged(null)
       rememberMvpText(d.text)
       setBlanks(Array.isArray(d.blanks) ? d.blanks : replyBlanks(d.text))
       setSendNote(null)
@@ -470,7 +475,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       if (seen) {
         // A suggestion sent as it was is MVP's writing, never learned as yours.
         if (beforeSuggest !== null) rememberMvpText(text)
-        setReply(''); setBeforeSuggest(null); setBlanks([]); setSendNote({ tone: 'ok', text: 'Sent. It shows in the conversation on TRYBE.' })
+        setReply(''); setBeforeSuggest(null); setBlanks([]); setNudged(null); setSendNote({ tone: 'ok', text: 'Sent. It shows in the conversation on TRYBE.' })
         // A REPLY SENT HERE IS YOURS FOR CERTAIN: whatever id TRYBE gave its
         // sender is you, so every message from that id lines up as yours.
         const learned = mineNow.flatMap(m => m.whoIds)
@@ -485,6 +490,19 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       }
       else setSendNote({ tone: 'warn', text: timedOut ? 'TRYBE did not answer in time, and the reply does not show in the conversation yet. Check it on TRYBE before sending it again.' : 'TRYBE accepted the reply but it does not show in the conversation yet. Check it on TRYBE before sending it again.' })
     } finally { setSending(false) }
+  }
+
+  // ASK ABOUT ADS: the version that is true for this brand goes into the reply
+  // box, kept as MVP's writing (never learned as the creator's voice), and is
+  // sent only when the creator presses Send reply.
+  function pickNudge(id: AdNudgeId) {
+    const convo = convos?.find(c => c.id === openId)
+    const brand = brandWords(matchBrand(convo?.name || '', [], directory)?.name || convo?.name || '')
+    const text = adNudgeText(id, brand)
+    setBeforeSuggest(b => b ?? reply)
+    setReply(text)
+    rememberMvpText(text)
+    setBlanks([]); setNudged(id); setNudgeOpen(false); setSendNote(null)
   }
 
   // Brackets from a suggestion still in the box: the reply is not ready yet.
@@ -614,6 +632,20 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 </div>
                 <p className="text-[11.5px] mt-1" style={{ color: 'var(--text-soft)' }}>The reply only says you did what is ticked here. Anything not ticked, it offers to do next. Remembered for this chat.</p>
               </fieldset>
+              {nudgeOpen && !/\(group\)/i.test(openConvo?.name || '') && (
+                <div className="mt-2 min-w-0 rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>
+                  <p className="text-[12px] font-semibold">Ask about ads: pick the one that is true for this brand</p>
+                  <p className="text-[11.5px] mb-1.5" style={{ color: 'var(--text-soft)' }}>For when your videos never ran as ads, or ran and stopped. It asks where to focus and whether your content can get ad spend, and keeps your name in front of the brand. It goes in the reply box for you to edit. Nothing is sent until you press Send reply.</p>
+                  <ul className="space-y-1">{AD_NUDGES.map(n => (
+                    <li key={n.id}>
+                      <button onClick={() => pickNudge(n.id)} className="w-full text-left rounded-md px-2 py-1.5 text-[12.5px] hover:bg-black/5 dark:hover:bg-white/5" style={nudged === n.id ? { outline: `1px solid ${PURPLE}` } : undefined}>
+                        <span className="font-semibold" style={{ color: PURPLE }}>{n.label}</span>
+                        <span className="block text-[11.5px] truncate" style={{ color: 'var(--text-soft)' }}>{n.text('').replace(/^Hi there[^!]*!\s*/, '')}</span>
+                      </button>
+                    </li>
+                  ))}</ul>
+                </div>
+              )}
               <div data-tour="ibx-send" className="flex flex-wrap items-center gap-3 mt-2">
                 {/* Not in a group chat or TRYBE's community rooms: a "reply to the
                     brand" there would go to every creator in the room. */}
@@ -624,7 +656,13 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 {(!free || canSuggest) && !/\(group\)/i.test(openConvo?.name || '') && <button onClick={() => void suggestReply()} disabled={suggesting || sending || !msgs?.length || lastIsYours}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                   title={lastIsYours ? 'The last message is yours. MVP suggests a reply once the brand answers.' : !msgs?.length ? 'Open a conversation with messages first.' : 'MVP writes a reply to the brand\u2019s latest message in your voice. You edit it, then send.'}>
-                  {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {beforeSuggest !== null ? 'Suggest another' : 'Suggest a reply'}
+                  {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {beforeSuggest !== null && !nudged ? 'Suggest another' : 'Suggest a reply'}
+                </button>}
+                {/* Ask about ads: for every member, fixed words, no AI. Not in a group chat. */}
+                {!/\(group\)/i.test(openConvo?.name || '') && <button onClick={() => setNudgeOpen(o => !o)} disabled={sending || suggesting} aria-expanded={nudgeOpen}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
+                  title="Ask the brand where to focus and whether your videos can get ad spend. Pick the version that is true; you edit it, then send.">
+                  <Megaphone size={13} /> {nudged ? 'Ask about ads: another version' : 'Ask about ads'}
                 </button>}
                 {beforeSuggest !== null && (
                   <button onClick={() => { setReply(beforeSuggest); setBeforeSuggest(null); setBlanks([]) }} className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-soft)' }}>
