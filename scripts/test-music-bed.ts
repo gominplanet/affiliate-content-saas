@@ -7,6 +7,7 @@
 // it and accept". Stable Audio 3 on fal; no voices, ever (his production
 // rules); a voice check that could not run is never read as clean.
 
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { readFileSync, existsSync } from 'node:fs'
 import { BED_MODELS, DEFAULT_MODEL, MOODS, TEMPOS, STYLES, NEGATIVE_PROMPT, readAsk, bedPrompt, voiceVerdict, voiceWords, canAccept, engineInput, audioUrlOf } from '../lib/music-bed'
 import { canUsePreview } from '../lib/labs-preview'
@@ -66,7 +67,7 @@ check('each track and each check is costed', /feature: 'music_bed', model: model
 check('a missing table says which migration, before anything is spent', /const probe = await admin\.from\('music_beds'\)/.test(R) && R.indexOf('const probe') < R.indexOf('fal.subscribe(model.id'))
 check('a member only reaches their own tracks', /\.eq\('id', id\)\.eq\('user_id', g\.userId\)/.test(R))
 check('the route exports only handlers and config', !/^export (?!async function (GET|POST)|const maxDuration)/m.test(R))
-check('admin first', canUsePreview('music_beds', 'admin') && !canUsePreview('music_beds', 'pro') && !canUsePreview('music_beds', 'trial'))
+check('admin first, no one while video editing is off', canUsePreview('music_beds', 'admin') !== VIDEO_EDITING_OFF && !canUsePreview('music_beds', 'pro') && !canUsePreview('music_beds', 'trial'))
 const UI = read('components/music/MusicBedMaker.tsx')
 check('the panel ticks mood, tempo, style and length, previews, and accepts', /title="Mood"/.test(UI) && /title="Tempo"/.test(UI) && /title="Style"/.test(UI) && /title="Length"/.test(UI) && /<audio controls/.test(UI) && /onAct\('accept', bed\.id\)/.test(UI) && /'Make another'/.test(UI))
 check('no dashes in the panel', !/[–—]/.test(UI.replace(/\/\/.*$/gm, '')))

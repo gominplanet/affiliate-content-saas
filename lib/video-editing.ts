@@ -17,10 +17,14 @@
 //     burned in call to action) and Live follow-up's clips
 //   CTA Studio's burned in call to action
 //
-// The MVP team (admin) keeps them, as with any Labs tool, so nothing is lost
-// and putting them back is this one word. lib/labs-preview reads the switch
-// for the editing features it lists (EDITING_FEATURES there), lib/trybe-plan
-// for the Video Builder, and the routes that make clips ask videoEditingOpen.
+// DORMANT FOR EVERYONE, THE TEAM INCLUDED (Seb, 2026-12-16: "I want to make
+// these features dormant for everybody. Don't delete the actual feature
+// itself, just make it unaccessible from the website"). Admin accounts were
+// let through on 2026-12-15; since 2026-12-16 no account is. The code of every
+// tool stays as it was, so putting them back is this one word.
+// lib/labs-preview reads the switch for the editing features it lists
+// (EDITING_FEATURES there), lib/trybe-plan for the Video Builder, and the
+// routes that make clips ask videoEditingOpen.
 //
 // What stays for everyone: uploads (Drop, Bulk Amazon upload, TRYBE Upload,
 // YouTube), the videos MVP already made (watch, download, send to TRYBE,
@@ -29,13 +33,14 @@
 // line when the switch went off are finished, so no one is left with half a
 // set. Pure.
 
-import { normalizeTier } from '@/lib/tier'
-
 export const VIDEO_EDITING_OFF: boolean = true
 
-/** May this account start a video edit. Only the team while the switch is off. */
+/** May this account start a video edit. No account while the switch is off,
+ *  admin included. The tier is kept as an argument so every caller already
+ *  asks per account, should a tier ever be let back in first. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function videoEditingOpen(tier: unknown): boolean {
-  return !VIDEO_EDITING_OFF || normalizeTier(tier) === 'admin'
+  return !VIDEO_EDITING_OFF
 }
 
 /** The heading every closed editing page and refusal uses. */
@@ -56,6 +61,6 @@ export function videoEditingOffBody(): { error: string; code: string; editingOff
   return { error: `${VIDEO_EDITING_OFF_TITLE}. ${VIDEO_EDITING_OFF_WORDS}`, code: VIDEO_EDITING_OFF_CODE, editingOff: true }
 }
 
-/** What the team reads on a page members see closed, so a team account can
- *  tell "open because you are the team" from "open to everyone". */
-export const VIDEO_EDITING_TEAM_NOTE = 'Switched off for members on every plan (lib/video-editing). You see it because you are on the MVP team.'
+/** Said above a tool only where the switch is off and it is still shown,
+ *  which no account is since 2026-12-16. Kept for a page that shows it. */
+export const VIDEO_EDITING_TEAM_NOTE = 'Switched off on every plan (lib/video-editing).'

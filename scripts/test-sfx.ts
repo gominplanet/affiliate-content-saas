@@ -104,10 +104,10 @@ const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
   check('a look keeps subtle', cleanKit({ ...DEFAULT_KIT, sfx: 'subtle' }).sfx === 'subtle')
   check('a look keeps normal', cleanKit({ ...DEFAULT_KIT, sfx: 'normal' }).sfx === 'normal')
   check('a look drops anything else', cleanKit({ ...DEFAULT_KIT, sfx: 'loud' }).sfx === undefined)
-  check('admin sees sound effects', canUsePreview('sound_effects', 'admin'))
+  check('admin sees sound effects while video editing is on, no one while it is off', canUsePreview('sound_effects', 'admin') !== VIDEO_EDITING_OFF)
   // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
   // The team only while video editing is switched off (lib/video-editing).
-  check('Pro and TRYBE MVP Plus have them', builderFeatureOpen('sound_effects', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('sound_effects', 'trial', 'year') !== VIDEO_EDITING_OFF && builderFeatureOpen('sound_effects', 'admin', null))
+  check('Pro and TRYBE MVP Plus have them', builderFeatureOpen('sound_effects', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('sound_effects', 'trial', 'year') !== VIDEO_EDITING_OFF && builderFeatureOpen('sound_effects', 'admin', null) !== VIDEO_EDITING_OFF)
   check('TRYBE MVP Free does not (no Video Builder)', !builderFeatureOpen('sound_effects', 'free', null) && !builderFeatureOpen('sound_effects', 'trial', null))
 }
 

@@ -15,6 +15,7 @@
 // a broken rule is red with the moment it happens. A video never reads as
 // ready while it is not.
 
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, AlertTriangle, Check, Download, Film, UploadCloud, HardDrive, RotateCcw } from 'lucide-react'
@@ -162,7 +163,7 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
                     <span className="ml-auto inline-flex items-center gap-3">
                       {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
                       {out && <a href={out.url} download className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
-                      <a href="/review-editor" className="text-[12.5px] font-semibold" style={{ color: ACCENT }}>Change it in the Review Editor</a>
+                      {!VIDEO_EDITING_OFF && <a href="/review-editor" className="text-[12.5px] font-semibold" style={{ color: ACCENT }}>Change it in the Review Editor</a>}
                     </span>
                   </div>
                   {e.status !== 'done' && e.note && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}

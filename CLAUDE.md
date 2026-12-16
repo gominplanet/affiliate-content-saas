@@ -88,8 +88,12 @@ Since 2026-12-15 **video editing is switched off** for every member on every
 plan, Pro included (Seb: "we're going to be sharing the Claude MVP kit
 instead"): the Video Builder and its extras, the Review Editor, Dead Space,
 making clips in Clip Factory, Live follow-up's clips and CTA Studio's burned
-in call to action. One switch, lib/video-editing (VIDEO_EDITING_OFF); the team
-keeps them. Uploads, videos already made, scripts and the rest still work.
+in call to action. One switch, lib/video-editing (VIDEO_EDITING_OFF). Since
+2026-12-16 the tools are **dormant for everyone, the team (admin) included**
+(Seb: "Don't delete the actual feature itself, just make it unaccessible from
+the website"): their code stays, and no menu row, search result, dashboard
+card, tour step or link leads into them. Uploads, videos already made, scripts
+and the rest still work.
 While it is off, **TRYBE MVP Plus is not on sale** (TRYBE_PLAN_LIVE follows the
 switch) and no page, plan list or answer may sell editing. Pro includes all of TRYBE MVP Plus (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,

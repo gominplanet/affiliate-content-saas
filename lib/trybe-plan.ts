@@ -278,7 +278,7 @@ export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiv
  *  editAllowance). Every gate reads this: the TRYBE page, the Video Builder's
  *  API, its edits and its music. Pure. */
 export function videoBuilderOpen(tier: unknown, trybePlan: 'month' | 'year' | null | undefined): boolean {
-  // Video editing switched off (lib/video-editing): the team only.
+  // Video editing switched off (lib/video-editing): no one, the team included.
   if (!videoEditingOpen(tier)) return false
   return videoBuilderHad(tier, trybePlan)
 }

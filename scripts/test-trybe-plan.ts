@@ -88,9 +88,9 @@ async function main() {
 
   // ── The Video Builder: Pro, the team and TRYBE MVP Plus (Seb, 2026-11-30: "Yes, open it to Pro") ──
   check('Pro and the team had the Video Builder, as does a free account on TRYBE MVP Plus; nobody else', videoBuilderHad('pro', null) && videoBuilderHad('admin', null) && videoBuilderHad('trial', 'month') && videoBuilderHad(null, 'year') && !videoBuilderHad('trial', null) && !videoBuilderHad('creator', null) && !videoBuilderHad('studio', null) && !videoBuilderHad('amazon', null) && !videoBuilderHad(undefined, undefined))
-  // VIDEO EDITING SWITCHED OFF (lib/video-editing, 2026-12-15): only the team may build while it is off; with it on, whoever had it.
-  check('the Video Builder is open to whoever had it while video editing is on, and to the team only while it is off', VIDEO_EDITING_OFF
-    ? videoBuilderOpen('admin', null) && !videoBuilderOpen('pro', null) && !videoBuilderOpen('trial', 'month') && !videoBuilderOpen(null, 'year')
+  // VIDEO EDITING SWITCHED OFF (lib/video-editing): no one may build while it is off, the team included since 2026-12-16; with it on, whoever had it.
+  check('the Video Builder is open to whoever had it while video editing is on, and to no one while it is off', VIDEO_EDITING_OFF
+    ? !videoBuilderOpen('admin', null) && !videoBuilderOpen('pro', null) && !videoBuilderOpen('trial', 'month') && !videoBuilderOpen(null, 'year')
     : videoBuilderOpen('pro', null) && videoBuilderOpen('trial', 'month') && !videoBuilderOpen('trial', null))
   {
     const gates: [string, RegExp][] = [

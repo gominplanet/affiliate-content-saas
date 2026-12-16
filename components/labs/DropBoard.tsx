@@ -52,7 +52,7 @@ import DropTikTok, { emptyTikTok, tiktokBlocker, tiktokOptions, type TikTokChoic
 import { ItemRowEditor, ScheduleRow, type Item } from '@/components/launch/LaunchBoard'
 import { postVideoPin } from '@/lib/pinterest-video-pin'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
-import { videoEditingOpen } from '@/lib/video-editing'
+import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
 const LANES = 3
 
@@ -213,7 +213,7 @@ export default function DropBoard() {
   /** Why a place cannot be used right now, in words, or null when it can. */
   const whyNot = useCallback((place: PlaceId): string | null => {
     if (!READY_PLACES.has(place)) return 'Coming in the next update'
-    // Three clips are cut by Clip Factory: video editing, switched off for members (lib/video-editing).
+    // Three clips are cut by Clip Factory: video editing, switched off for everyone (lib/video-editing).
     if (place === 'clips' && !videoEditingOpen(tierNow)) return 'Video editing is switched off'
     if ((EXTRA_PLACES as string[]).includes(place) && placesNeed) return 'Needs migration 437'
     if (place === 'blog' && !hasBlogSite) return 'Connect a blog site first'
@@ -1107,7 +1107,7 @@ export default function DropBoard() {
         <p className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your drops</p>
       ) : drops.length === 0 && vids.length === 0 ? (
         <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>
-          Nothing launched yet. Your first drop shows up here, with where each video went. <Link href="/liftoff" className="underline">Liftoff</Link> and <Link href="/clip-factory" className="underline">Clip Factory</Link> still work on their own.
+          Nothing launched yet. Your first drop shows up here, with where each video went. {VIDEO_EDITING_OFF ? <><Link href="/liftoff" className="underline">Liftoff</Link> still works on its own.</> : <><Link href="/liftoff" className="underline">Liftoff</Link> and <Link href="/clip-factory" className="underline">Clip Factory</Link> still work on their own.</>}
         </p>
       ) : (
         <DropResults drops={drops} batches={batches} sending={sending} canSendTrybe={canTrybe}

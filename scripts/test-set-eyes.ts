@@ -187,10 +187,10 @@ const cam: OnCamera = readCameraReply({ away: [[0, 1.2], [5, 5.1]], shows: [{ fr
 
 // ── LABS: ADMIN FIRST ────────────────────────────────────────────────────────
 {
-  check('admin sees it', canUsePreview('set_eyes', 'admin'))
+  check('admin sees it while video editing is on, no one while it is off', canUsePreview('set_eyes', 'admin') !== VIDEO_EDITING_OFF)
   // OPEN (Seb, 2026-12-15: "yes open to pro and free user"): Pro and TRYBE MVP Plus, everyone the Video Builder is open to; TRYBE MVP Free has no Video Builder.
   // The team only while video editing is switched off (lib/video-editing).
-  check('Pro and TRYBE MVP Plus have it', builderFeatureOpen('set_eyes', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'trial', 'month') !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'admin', null))
+  check('Pro and TRYBE MVP Plus have it', builderFeatureOpen('set_eyes', 'pro', null) !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'trial', 'month') !== VIDEO_EDITING_OFF && builderFeatureOpen('set_eyes', 'admin', null) !== VIDEO_EDITING_OFF)
   check('TRYBE MVP Free does not (no Video Builder)', !builderFeatureOpen('set_eyes', 'free', null))
 }
 

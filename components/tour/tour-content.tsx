@@ -12,6 +12,7 @@
 // Instagram / Threads) went LIVE 2026-06-15 and Pinterest 2026-06-16 (App Review
 // approved) — both are showcased in the "Social auto-posting" section.
 
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import Link from 'next/link'
 // EVERY PLAN NAME AND CAP ON THIS PAGE COMES FROM lib/tier.
 //
@@ -85,7 +86,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
             In this tour
           </p>
           <ul className="space-y-1.5 text-[13px]">
-            {SECTIONS.map(s => (
+            {SECTIONS.filter(s => !(VIDEO_EDITING_OFF && s.id === 'clips')).map(s => (
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}
@@ -285,7 +286,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
             <li>Every post carries <strong>#ad #sponsored</strong> and labels where each link goes, so the FTC disclosure is never left to memory.</li>
           </ul>
           <p>
-            TikTok posts your vertical Shorts straight to your feed from Clip Factory. Connect it once under
+            TikTok posts your vertical Shorts straight to your feed{VIDEO_EDITING_OFF ? '' : ' from Clip Factory'}. Connect it once under
             Connections, Socials and grant posting access.
           </p>
           {isApp && <SectionCta href="/connect-socials" label="Connect your channels" />}
@@ -376,6 +377,8 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
         </Section>
 
         {/* ── 2e. Clip Factory (Labs) ──────────────────────────────── */}
+        {/* Left out while video editing is switched off for everyone (lib/video-editing). */}
+        {!VIDEO_EDITING_OFF && (
         <Section
           id="clips"
           icon={<Scissors size={18} />}
@@ -408,6 +411,7 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
           </ul>
           {isApp && <SectionCta href="/clip-factory" label="Open Clip Factory" />}
         </Section>
+        )}
 
         {/* ── 3. SEO ───────────────────────────────────────────────── */}
         <Section id="seo" icon={<Search size={18} />} title="SEO that actually moves rank">
@@ -727,8 +731,8 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
             Why Pro
           </h2>
           <p className="text-[14px] leading-relaxed mb-3" style={{ color: 'var(--text-soft)' }}>
-            {TIERS.pro.label} is the whole of MVP. The storefront work (thumbnails, designs, brand deals, bulk video uploads,
-            Clip Factory and Co-Pilot) and the <em>business</em> on top of it: multiple sites, a team, a
+            {TIERS.pro.label} is the whole of MVP. The storefront work (thumbnails, designs, brand deals, bulk video uploads{VIDEO_EDITING_OFF ? ' ' : ', Clip Factory '}
+            and Co-Pilot) and the <em>business</em> on top of it: multiple sites, a team, a
             brand-deal pipeline, performance analytics that drive your editorial calendar, and the infrastructure
             to run all of it from one dashboard.
           </p>

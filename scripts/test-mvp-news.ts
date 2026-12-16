@@ -12,9 +12,10 @@
 // sees only what their plan has; it opens by itself once a day when there is
 // news, and whenever SCOUT has news not yet seen; one card, so the SCOUT news
 // and the daily news never stack; the three buttons and MVP's referral link.
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { readFileSync } from 'node:fs'
 import { WHATS_NEW, recentNews, NEWS_DAYS, opensToday, newsGateOpen } from '../lib/whats-new'
-import { PREVIEW_FEATURES, previewOpenToPro } from '../lib/labs-preview'
+import { PREVIEW_FEATURES, previewOpenToPro, EDITING_FEATURES } from '../lib/labs-preview'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined, detail?: unknown) => { if (!ok) fails.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -36,8 +37,9 @@ check('Drop is news for Pro now that Pro has Drop', WHATS_NEW.some(u => u.gate =
 // The gate still hides a feature the owner is testing. Read from the switches
 // rather than naming one, so graduating it does not quietly turn this off.
 const adminOnly = PREVIEW_FEATURES.filter(f => !previewOpenToPro(f))
-check('a feature still admin only is news for the owner and nothing for Pro',
-  adminOnly.length > 0 && adminOnly.every(f => !newsGateOpen(f, 'pro') && newsGateOpen(f, 'admin')), adminOnly)
+// An editing feature is news for no one while video editing is switched off (lib/video-editing).
+check('a feature still admin only is news for the owner and nothing for Pro; an editing one is news for no one while editing is off',
+  adminOnly.length > 0 && adminOnly.every(f => !newsGateOpen(f, 'pro') && newsGateOpen(f, 'admin') !== (VIDEO_EDITING_OFF && EDITING_FEATURES.has(f))), adminOnly)
 
 // ── When it opens ──
 const POP = read('components/dashboard/MvpNews.tsx')

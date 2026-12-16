@@ -9,6 +9,7 @@
 //      passed are made the same way, not checked again.
 // Each says on the video what happened, so a saving never reads as a check.
 
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { readFileSync } from 'node:fs'
 import { wordsWithin, readHeard, HEARD_MAX } from '../lib/heard-words'
 import { sharedLook, stillsWords, type StillRound } from '../lib/studio-learned'
@@ -79,7 +80,7 @@ check('every finished video is still watched as a viewer and fixed', /if \(info\
 // ── 3. QUICK HOOKS AND CTAS (Labs) ──────────────────────────────────────────
 const on = cleanSettings({ ...DEFAULT_SETTINGS, kind: 'trybe', quickClips: true })
 const titled = { ...on, title: { ...on.title, on: true, text: '' } }
-check('Labs first: admin only', canUsePreview('quick_clips', 'admin') && !canUsePreview('quick_clips', 'pro'))
+check('Labs first: admin only, no one while video editing is off', canUsePreview('quick_clips', 'admin') !== VIDEO_EDITING_OFF && !canUsePreview('quick_clips', 'pro'))
 check('off unless ticked, and kept once ticked', cleanSettings({ ...DEFAULT_SETTINGS }).quickClips === undefined && on.quickClips === true && cleanSettings({ quickClips: false }, on).quickClips === undefined && cleanSettings({}, on).quickClips === true && clipSettings(on, 'cta').quickClips === true)
 check('hooks and CTAs only, never a body', quickPlanFor({ part: 'H1', settings: on, allowed: true, shots: 0 }) && quickPlanFor({ part: 'C2', settings: on, allowed: true, shots: 0 }) && !quickPlanFor({ part: 'B1', settings: on, allowed: true, shots: 0 }))
 check('not ticked, not let in, B-roll to place, or a title for MVP to write: planned as before',

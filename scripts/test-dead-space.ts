@@ -8,6 +8,7 @@
 // on pauses, made in the shape filmed, smooth cuts on, and every video says
 // what was taken out. Plus smooth cuts on every editor's settings.
 
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { readFileSync } from 'node:fs'
 import { cleanSettings, deadSpaceFormat, deadSpaceReport, smoothWords, renderSpec, linesOf, KIND_WORDS, PACE, DEFAULT_SETTINGS, type Word } from '../lib/review-edit'
 import { canUsePreview } from '../lib/labs-preview'
@@ -56,7 +57,7 @@ check('the video’s report says how many cuts were blended (a Video Builder vid
 check('talking clips joined into a video blend or jump as the set chose; B-roll clips under a voice meet clean', /const talkingJoins = !\(mine as PartRow\[\]\)\.some\(\(p\) => p\.info\?\.voiceover === true\)/.test(SRV) && /const smooth = talkingJoins && joinsBlend\(joinChoice, c\.id\)/.test(SRV))
 check('a talking set keeps where each of its lines starts', /talking: true, \.\.\.\(Array\.isArray\(j\.jumps\) \? \{ jumps: j\.jumps \} : \{\}\)/.test(RT))
 check('only those Dead Space’s switch lets in can add one, and its list is its own', /settings\.kind === 'deadspace' && !canUsePreview\('dead_space', g\.tier\)/.test(RT) && /if \(forDeadSpace\) q = q\.eq\('settings->>kind', 'deadspace'\)/.test(RT))
-check('admin first', canUsePreview('dead_space', 'admin') && !canUsePreview('dead_space', 'pro'))
+check('admin first', canUsePreview('dead_space', 'admin') !== VIDEO_EDITING_OFF && !canUsePreview('dead_space', 'pro'))
 
 // ── The page ──────────────────────────────────────────────────────────────────
 const UI = read('components/dead-space/DeadSpace.tsx'), PAGE = read('app/(dashboard)/dead-space/page.tsx'), CB = read('components/review-editor/ComputerBatch.tsx'), DB = read('components/review-editor/DriveBatch.tsx'), BC = read('components/review-editor/BatchCheck.tsx')

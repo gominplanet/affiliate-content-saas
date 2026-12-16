@@ -4,8 +4,9 @@
 // 2026-12-15: "turn off everything, even for Pro, anything that has to do with
 // video editing"). One notice, said the same on every page, so a member reads
 // why the tool is closed instead of an upgrade offer for a plan they already
-// have. The team sees a one line note instead, so a team account can tell
-// "open because you are the team" from "open to everyone".
+// have. Since 2026-12-16 the team reads the same notice: the tools are
+// dormant for everyone. The one line team note is kept for a page that still
+// shows a tool while the switch is off, which none does today.
 'use client'
 
 import { Scissors } from 'lucide-react'

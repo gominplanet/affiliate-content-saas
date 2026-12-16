@@ -46,7 +46,7 @@ check('3: same-site paths only', safeReturnPath('/trybe?step=make') === '/trybe?
 check('3: the return address carries what happened', driveReturnUrl('https://x.io', '/trybe?a=1', { ok: true }) === 'https://x.io/trybe?a=1&drive=connected' && driveReturnUrl('https://x.io', '//evil.com', { ok: false, error: 'no' }) === `https://x.io${DRIVE_RETURN_DEFAULT}?drive_error=no`)
 check('3: the page button asks to come back to itself', driveConnectHref('/trybe?x=1') === '/api/auth/google-drive?returnTo=%2Ftrybe%3Fx%3D1' && driveConnectHref('//bad') === '/api/auth/google-drive')
 check('3: the Video Builder and a TRYBE batch connect Drive themselves, not through the Review Editor', !/Connect it in the Review Editor/.test(STUDIO) && !/Connect it in the Review Editor/.test(BATCH) && /driveConnectHref/.test(STUDIO) && /driveConnectHref/.test(BATCH))
-check('3: TRYBE MVP Plus is never told to change a clip in the Pro-only Review Editor', /reviewEditor: canUsePreview\('review_edit', g\.tier\)/.test(ROUTE) && /setHasEditor\(d\.reviewEditor === true\)/.test(STUDIO) && /\{hasEditor\s*\n?\s*\?/.test(STUDIO))
+check('3: TRYBE MVP Plus is never told to change a clip in the Pro-only Review Editor', /reviewEditor: canUsePreview\('review_edit', g\.tier\)/.test(ROUTE) && /setHasEditor\(d\.reviewEditor === true\)/.test(STUDIO) && /\{(VIDEO_EDITING_OFF \? null : )?hasEditor\s*\n?\s*\?/.test(STUDIO))
 
 // 4. A SET'S VIDEOS COUNT THEIR TRIES, AND ONE STILL ON THE SERVER IS NOT SENT AGAIN.
 const assemble = SERVER.slice(SERVER.indexOf('async function startAssembling'), SERVER.indexOf('async function clipNotUsable'))

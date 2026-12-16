@@ -15,6 +15,7 @@
 //   - every job row of the menu has a page picture, each belongs to a real
 //     menu row and is on disk and small, and every header (the shared one and
 //     the four drawn by hand) shows it.
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -184,10 +185,11 @@ async function main() {
   // ── The search box's new question ──
   check('filler words drop and plurals fold', requestWords('Edit a review') .join() === 'edit,review' && requestWords('find deals').join() === 'find,deal')
   const first = (q: string) => searchApp(q)[0]?.href
-  check('"edit a review" opens the Review Editor', first('edit a review') === '/review-editor', searchApp('edit a review').map((e) => e.label))
+  // While video editing is switched off (lib/video-editing) search offers no Review Editor at all.
+  check('"edit a review" opens the Review Editor, and offers none while video editing is off', VIDEO_EDITING_OFF ? !searchApp('edit a review').some((e) => e.href === '/review-editor') : first('edit a review') === '/review-editor', searchApp('edit a review').map((e) => e.label))
   check('"write a post" opens Blog posts', first('write a post') === '/content', searchApp('write a post').map((e) => e.label))
   check('"find deals" opens Deal Radar', first('find deals') === '/deal-radar', searchApp('find deals').map((e) => e.label))
-  check('the pages the menu shows are all in search now', ['/drop', '/review-editor', '/trybe', '/instagram-dm', '/group-queue'].every((h) => searchApp(h === '/trybe' ? 'trybe' : h.slice(1).replace('-', ' ')).some((e) => e.href === h)))
+  check('the pages the menu shows are all in search now', ['/drop', ...(VIDEO_EDITING_OFF ? [] : ['/review-editor']), '/trybe', '/instagram-dm', '/group-queue'].every((h) => searchApp(h === '/trybe' ? 'trybe' : h.slice(1).replace('-', ' ')).some((e) => e.href === h)))
 
   // ── The page pictures ──
   const menuSrc = read('components/layout/DashboardShellV2.tsx')

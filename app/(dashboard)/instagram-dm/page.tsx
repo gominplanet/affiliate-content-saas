@@ -14,6 +14,7 @@
 // The status panels say whether comments are reaching MVP at all, and Recent
 // comments says what happened to each one, so a skip never looks like silence.
 
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
@@ -478,6 +479,8 @@ function InstagramDm({ team }: { team: boolean }) {
           </div>
 
           {/* ── Create an Auto-DM Reel → Clip Factory ───────────────────────── */}
+          {/* Left out while video editing is switched off for everyone (lib/video-editing). */}
+          {!VIDEO_EDITING_OFF && (
           <div data-tour="igdm-clip" className="rounded-2xl border p-4 flex items-start gap-3"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
             <Flame size={18} className="text-[#7C3AED] flex-shrink-0 mt-0.5" />
@@ -494,6 +497,7 @@ function InstagramDm({ team }: { team: boolean }) {
               </Link>
             </div>
           </div>
+          )}
 
           {/* ── Every post with its own keyword ────────────────────────────── */}
           {campaigns.length > 0 && (

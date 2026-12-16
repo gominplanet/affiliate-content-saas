@@ -16,6 +16,7 @@
  *
  * Run: npx tsx scripts/test-ad-watch.ts
  */
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 import { canUseTrybePreview } from '../lib/labs-preview'
 import { readFileSync } from 'fs'
 import { join } from 'path'
@@ -372,8 +373,8 @@ async function main() {
   const R = read('app/api/ad-watch/route.ts')
   check('the route exports only its handlers and Next\'s settings', (R.match(/^export /gm) || []).length === 5 && /export async function GET/.test(R) && /export async function POST/.test(R))
   // OPEN (Seb, 2026-12-15: "open all latest features to free mvp trybe users and pro").
-  const who = (f: 'ad_watch' | 'attribution_check' | 'trybe_edit') => ['trial', 'creator', 'studio', 'pro', 'admin', 'amazon'].map((t) => canUseTrybePreview(f, t)).join()
-  check('who it is open to: TRYBE MVP Free (and the legacy Creator and Studio), Plus on a free tier, Pro; not the Amazon plan; an admin only feature stays admin', who('ad_watch') === 'true,true,true,true,true,false' && who('attribution_check') === 'true,true,true,true,true,false' && who('trybe_edit') === 'false,false,false,false,true,false', [who('ad_watch'), who('trybe_edit')])
+  const who = (f: 'ad_watch' | 'attribution_check' | 'trybe_edit' | 'trybe_app_send') => ['trial', 'creator', 'studio', 'pro', 'admin', 'amazon'].map((t) => canUseTrybePreview(f, t)).join()
+  check('who it is open to: TRYBE MVP Free (and the legacy Creator and Studio), Plus on a free tier, Pro; not the Amazon plan; an admin only feature stays admin; an editing one is closed to everyone while video editing is off', who('ad_watch') === 'true,true,true,true,true,false' && who('attribution_check') === 'true,true,true,true,true,false' && who('trybe_app_send') === 'false,false,false,false,true,false' && who('trybe_edit') === (VIDEO_EDITING_OFF ? 'false,false,false,false,false,false' : 'false,false,false,false,true,false'), [who('ad_watch'), who('trybe_app_send'), who('trybe_edit')])
   check('open to Pro, TRYBE MVP Free and Plus, checked on the server', /canUseTrybePreview\('ad_watch', tier\)/.test(R) && /ad_watch: 'labs'/.test(read('lib/labs-preview.ts')) && /new Set<PreviewFeature>\(\['ad_watch', 'attribution_check'\]\)/.test(read('lib/labs-preview.ts')))
   check('once a day per brand on the server too', /AD_WATCH_GAP_MS - 10 \* 60_000/.test(R) && /status: 429/.test(R))
   check('nothing read is nothing saved, so it can be tried again', /if \(!cards\.length && !ended\.page\)/.test(R) && /Nothing was saved, so it can be scanned again/.test(R))

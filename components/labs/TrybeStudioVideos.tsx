@@ -13,6 +13,7 @@
 // it happens and asks before it is sent; a send TRYBE did not confirm says
 // so; nothing reads as sent that did not go (lib/studio).
 
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, AlertTriangle, Check, Download, Film, UploadCloud, HardDrive, RotateCcw, Send, SlidersHorizontal } from 'lucide-react'
@@ -346,7 +347,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       {clipRows.length > 0 && (
         <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[13px] font-semibold">Clips: {clipRows.filter((c) => c.status === 'done').length} of {clipRows.length} edited{clipRows.some((c) => c.status === 'failed') ? `, ${clipRows.filter((c) => c.status === 'failed').length} not` : ''}</p>
-          <p className="text-[12px]" style={soft}>Each hook, body and CTA is edited once, and every video below is put together from them. {hasEditor
+          <p className="text-[12px]" style={soft}>Each hook, body and CTA is edited once, and every video below is put together from them. {VIDEO_EDITING_OFF ? null : hasEditor
             ? <>To change a clip&rsquo;s cuts, open it in the <a href="/review-editor" className="font-semibold underline" style={{ color: ACCENT }}>Review Editor</a> and press Make it again: every video with it is put together again by itself, except one already sent.</>
             : <>A clip that was not edited has Try again. Changing a clip&rsquo;s cuts by hand is part of the Review Editor, which comes with MVP Pro.</>}</p>
           <ul className="flex flex-wrap gap-2">
@@ -443,7 +444,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                     ))}
                   </ul>
                 )}
-                {e.status === 'done' && (e.studio?.role === 'combo'
+                {e.status === 'done' && !VIDEO_EDITING_OFF && (e.studio?.role === 'combo'
                   ? <p className="text-[12px]" style={soft}>To change its cuts, change its clips in the Review Editor; it is put together again by itself.</p>
                   : <a href="/review-editor" className="text-[12px] font-semibold" style={{ color: ACCENT }}>Change the cuts in the Review Editor</a>)}
               </li>
