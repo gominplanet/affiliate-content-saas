@@ -11,7 +11,6 @@
 // without Drop is sent to the upload tool their plan has instead. Server
 // rendered, no data of its own.
 
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import Link from 'next/link'
 import { UploadCloud, Clapperboard, Megaphone, ArrowRight } from 'lucide-react'
 
@@ -30,9 +29,7 @@ export default function StartHere({ canDrop, videoTools, deals, encore }: StartH
     : { href: '/co-pilot', label: 'YouTube Co-Pilot' }
   const make: Tool[] = [
     { href: '/script', label: 'Scriptwriter' },
-    // Clip Factory is left out while video editing is switched off (lib/video-editing).
-    ...(videoTools && !VIDEO_EDITING_OFF ? [{ href: '/clip-factory', label: 'Clip Factory' }] : []),
-    ...(videoTools ? [{ href: '/amazon/thumbnails', label: 'Thumbnails' }] : []),
+    ...(videoTools ? [{ href: '/clip-factory', label: 'Clip Factory' }, { href: '/amazon/thumbnails', label: 'Thumbnails' }] : []),
   ]
   const promote: Tool[] = [
     ...(deals ? [{ href: '/deals', label: 'Deals Hub' }] : []),

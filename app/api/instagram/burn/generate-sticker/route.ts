@@ -20,7 +20,6 @@ import sharp from 'sharp'
 import { createServerClient } from '@/lib/supabase/server'
 import { fal } from '@fal-ai/client'
 import { normalizeTier, type Tier } from '@/lib/tier'
-import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { spendGate } from '@/lib/ai-spend'
 import { recordUsage } from '@/lib/ai-usage'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
@@ -132,8 +131,6 @@ export async function POST(request: Request) {
     const { data: intRow } = await supabase
       .from('integrations').select('tier,subscription_period_start,subscription_period_end').eq('user_id', user.id).single()
     const tier = normalizeTier(intRow?.tier) as Tier
-    // Making clips is video editing, switched off for members (lib/video-editing).
-    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (tier !== 'pro' && tier !== 'admin') {
       return NextResponse.json({
         error: 'Custom CTA boxes are a Pro feature.',

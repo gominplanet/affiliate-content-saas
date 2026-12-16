@@ -1,5 +1,6 @@
 'use client'
 
+import { VIDEO_EDITING_OFF, VIDEO_EDITING_OFF_WORDS } from '@/lib/video-editing'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import PageHero from '@/components/layout/PageHero'
@@ -11,7 +12,7 @@ import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, type Tier } from '
 import { effectiveTier, getViewAsTier, setViewAsTier, VIEW_AS_TIERS, viewAsLabel } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
-import { trybePlanLine, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_NAME, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
+import { trybePlanLine, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_NAME, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
 
 export default function BillingPage() {
   const supabase = createBrowserClient()
@@ -351,8 +352,10 @@ export default function BillingPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED] mb-1">Your plan</p>
               <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{trybePlanLine(trybePlan)}</p>
               <ul className="mt-2 text-[13px] text-[#3a3a3c] dark:text-[#ebebf0] list-disc pl-5 space-y-0.5">
-                {TRYBE_PLAN_INCLUDES.map((x) => <li key={x}>{x}</li>)}
+                {TRYBE_PLAN_INCLUDES_NOW.map((x) => <li key={x}>{x}</li>)}
               </ul>
+              {/* Said, not hidden: the plan's main part is off (lib/video-editing). */}
+              {VIDEO_EDITING_OFF && <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">{VIDEO_EDITING_OFF_WORDS} Videos the Video Builder already made are still in TRYBE, under Edited videos.</p>}
               <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. Going Pro moves this same subscription to Pro and charges only the difference for the rest of this {trybePlan === 'year' ? 'year' : 'month'}.</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>

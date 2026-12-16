@@ -7,15 +7,20 @@
 // other stuff, still goes.").
 //
 // ONE SWITCH. While VIDEO_EDITING_OFF is true no member on any plan (Pro,
-// TRYBE MVP Plus, TRYBE MVP Free, the legacy plans) can start an edit:
+// TRYBE MVP Plus, TRYBE MVP Free, the legacy plans) can start an edit, that
+// is, upload clips for MVP to cut into a finished video:
 //
 //   the Video Builder (TRYBE), with its looks, overlays, event packs, sound
 //     effects, MVP's eyes, picture rules, long takes and music tracks
 //   the Review Editor and Dead Space
 //   editing from a TRYBE batch and the Edit Studio
-//   Clip Factory's making of clips (Find moments, cutting, reframing, the
-//     burned in call to action) and Live follow-up's clips
-//   CTA Studio's burned in call to action
+//
+// NOT EDITING, SO KEPT (Seb, 2026-12-16: "CTA burning, clip factory and all
+// that, that's okay. We can keep all of that. What I want to take out is
+// people uploading clips for video editing"): Clip Factory (Find moments,
+// cutting, reframing, its burned in call to action), Live follow-up's clips,
+// Drop's three clips, CTA Studio and Bulk Amazon upload's burned in call to
+// action, and the QR burned into a YouTube video.
 //
 // DORMANT FOR EVERYONE, THE TEAM INCLUDED (Seb, 2026-12-16: "I want to make
 // these features dormant for everybody. Don't delete the actual feature
@@ -24,11 +29,12 @@
 // tool stays as it was, so putting them back is this one word.
 // lib/labs-preview reads the switch for the editing features it lists
 // (EDITING_FEATURES there), lib/trybe-plan for the Video Builder, and the
-// routes that make clips ask videoEditingOpen.
+// Review Editor's, the Video Builder's and the music routes ask
+// videoEditingOpen.
 //
 // What stays for everyone: uploads (Drop, Bulk Amazon upload, TRYBE Upload,
-// YouTube), the videos MVP already made (watch, download, send to TRYBE,
-// remove), posting clips already made, scripts, Brand scripts, thumbnails,
+// YouTube), Clip Factory and the rest above, the videos MVP already made
+// (watch, download, send to TRYBE, remove), scripts, Brand scripts, thumbnails,
 // Photobooth, Amazon Live prep, Co-Pilot and the rest of MVP. Videos already in
 // line when the switch went off are finished, so no one is left with half a
 // set. Pure.
@@ -48,7 +54,7 @@ export const VIDEO_EDITING_OFF_TITLE = 'Video editing is switched off'
 
 /** What a member reads, on the page and from the server alike. It names no
  *  kit or date: say only what MVP does (CLAUDE.md). */
-export const VIDEO_EDITING_OFF_WORDS = 'Video editing is switched off in MVP for now, on every plan. Uploads, scripts, thumbnails and everything else still work.'
+export const VIDEO_EDITING_OFF_WORDS = 'The Review Editor, Dead Space and the Video Builder are switched off in MVP for now, on every plan. Uploads, Clip Factory, scripts, thumbnails and everything else still work.'
 
 /** Said where the videos already made are still listed. */
 export const VIDEO_EDITING_OFF_KEPT = 'Videos MVP already made for you are kept here: you can still watch, download and send them.'

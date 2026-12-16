@@ -216,7 +216,7 @@ export type PaidVerdict = { ok: true } | { ok: false; error: string }
 /** Whether TRYBE MVP Plus may run this action, before any count. Pure. */
 export function paidAllows(action: string): PaidVerdict {
   if (FREE_ACTIONS.has(action) || PAID_EXTRA_ACTIONS.has(action)) return { ok: true }
-  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. ${TRYBE_PLAN_NAME} has Find brands, your own requests, the Inbox with suggested replies, the Video Builder, brand scripts, Upload, Earnings and the Top 100.` }
+  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. ${TRYBE_PLAN_NAME} has Find brands, your own requests, the Inbox with suggested replies, ${VIDEO_EDITING_OFF ? '' : 'the Video Builder, '}brand scripts, Upload, Earnings and the Top 100.` }
 }
 
 const PRO_ONLY_WORDS: Record<string, string> = {
@@ -259,6 +259,13 @@ export const TRYBE_PLAN_INCLUDES: readonly string[] = [
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,
 ]
+
+/** What a member on TRYBE MVP Plus has today: the plan's list without the
+ *  Video Builder while video editing is switched off (lib/video-editing), so
+ *  the Billing page lists only what works. */
+export const TRYBE_PLAN_INCLUDES_NOW: readonly string[] = VIDEO_EDITING_OFF
+  ? TRYBE_PLAN_INCLUDES.filter((x) => !/Video Builder/.test(x))
+  : TRYBE_PLAN_INCLUDES
 
 /** Why a checkout for TRYBE MVP Plus cannot start, or null when it can. Pure. */
 export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiveSubscription: boolean; onTrybePlan: boolean }): string | null {

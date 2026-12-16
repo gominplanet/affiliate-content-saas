@@ -51,8 +51,6 @@ import type { Tier } from '@/lib/tier'
 import { youtubeUploadEnabled } from '@/lib/feature-flags'
 import { canUsePreview } from '@/lib/labs-preview'
 import { hasVideoTools } from '@/lib/amazon-plan'
-import { videoEditingOpen } from '@/lib/video-editing'
-import VideoEditingOff from '@/components/ui/VideoEditingOff'
 import { useLook } from '@/components/layout/shell-nav-context'
 import PageHero from '@/components/layout/PageHero'
 
@@ -193,11 +191,6 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
   const [stage, setStage] = useState<Stage>('create')
   // MY CLIPS (Seb, 2026-10-12): every clip ever rendered, ready to post.
   const [libraryOpen, setLibraryOpen] = useState(false)
-  // VIDEO EDITING SWITCHED OFF (lib/video-editing): no one makes or enhances a
-  // clip, so the page is My clips and Publish only. The making steps stay in
-  // the code, dormant, and come back with the switch.
-  const editingOff = !videoEditingOpen(tier)
-  const showLibrary = libraryOpen || (editingOff && stage === 'create')
   const [clip, setClip] = useState<WorkingClip | null>(null)
   // A post is stamped on the rendered clip it came from, so My clips can say
   // where each clip already went. Read through a ref: the publish handlers
@@ -1000,11 +993,11 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
     )
   }
 
-  const STEPS: Array<{ key: Stage; label: string; icon: React.ReactNode }> = ([
+  const STEPS: Array<{ key: Stage; label: string; icon: React.ReactNode }> = [
     { key: 'create', label: 'Create', icon: <Scissors size={14} /> },
     { key: 'enhance', label: 'Enhance', icon: <Flame size={14} /> },
     { key: 'publish', label: 'Publish', icon: <Send size={14} /> },
-  ] as Array<{ key: Stage; label: string; icon: React.ReactNode }>).filter((s) => !editingOff || s.key === 'publish')
+  ]
   const stageIndex = STEPS.findIndex(s => s.key === stage)
 
   return (
@@ -1036,15 +1029,12 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
       </p>
       </>)}
 
-      {/* VIDEO EDITING SWITCHED OFF (lib/video-editing): making a clip is refused on the server; posting one already made is not. */}
-      {editingOff && <div className="mb-5"><VideoEditingOff feature="Making clips in Clip Factory" kept="Clips MVP already made stay in My clips, ready to post." /></div>}
-
       {/* Stepper */}
       <div data-tour="cf-steps" className="flex items-center gap-2 mb-6">
         {STEPS.map((s, i) => {
           const active = s.key === stage
           const done = i < stageIndex
-          const reachable = s.key === 'create' || !!clip
+          const reachable = i === 0 || !!clip
           return (
             <div key={s.key} className="flex items-center gap-2">
               <button
@@ -1074,7 +1064,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
         </button>
       </div>
 
-      {showLibrary && (
+      {libraryOpen && (
         <ClipLibrary
           onClose={() => setLibraryOpen(false)}
           onUse={(c) => {
@@ -1086,13 +1076,13 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
             setPosted({ tiktok: !!c.postedTiktok, instagram: !!c.postedInstagram, youtube: !!c.postedYoutube })
             setSelectedVideo(null)
             setLibraryOpen(false)
-            setStage(editingOff ? 'publish' : 'enhance')
+            setStage('enhance')
           }}
         />
       )}
 
       {/* ---------------- CREATE ---------------- */}
-      {!showLibrary && stage === 'create' && (
+      {!libraryOpen && stage === 'create' && (
         <div>
           <div data-tour="cf-source" className="flex flex-wrap gap-2 mb-4">
             <button onClick={() => pickTab('long')} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold border transition-colors ${onramp === 'long' ? PILL_ON : PILL_IDLE}`} style={onramp === 'long' ? { backgroundColor: PURPLE } : undefined}>
@@ -1633,8 +1623,8 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
               </div>
             )}
             <div className="flex items-center gap-3 pt-1">
-              {!editingOff && <button onClick={() => setStage('enhance')} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#86868b]"><ArrowLeft size={14} /> Back to Enhance</button>}
-              <button onClick={restart} className="text-[13px] font-medium hover:underline" style={{ color: PURPLE }}>{editingOff ? 'Post another clip' : 'Start another'}</button>
+              <button onClick={() => setStage('enhance')} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#86868b]"><ArrowLeft size={14} /> Back to Enhance</button>
+              <button onClick={restart} className="text-[13px] font-medium hover:underline" style={{ color: PURPLE }}>Start another</button>
             </div>
           </div>
           <div className="flex flex-col items-center gap-2">

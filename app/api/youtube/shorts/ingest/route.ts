@@ -21,7 +21,6 @@ import { ingestConfigured, ingestYouTubeVideoWhy, ingestFailureWords } from '@/l
 import { recordUsage } from '@/lib/ai-usage'
 import { spendGate } from '@/lib/ai-spend'
 import { hasVideoTools } from '@/lib/amazon-plan'
-import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -35,8 +34,6 @@ export async function POST(request: Request) {
     const { data: intRow } = await supabase
       .from('integrations').select('tier').eq('user_id', user.id).single()
     const tier = normalizeTier(intRow?.tier) as Tier
-    // Making clips is video editing, switched off for members (lib/video-editing).
-    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (!hasVideoTools(tier)) {
       return NextResponse.json({
         error: 'Clip Factory is part of the Pro plan.',

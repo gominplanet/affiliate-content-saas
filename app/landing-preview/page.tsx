@@ -219,7 +219,7 @@ function Steps() {
 /* ─────────────────────────── Feature grid ─────────────────────────── */
 const FEATURES: { icon: React.ReactNode; title: string; desc: string }[] = [
   { icon: <Sparkles size={20} />, title: 'Writes in your real voice', desc: 'MVP learns how you actually sound from your own videos and edits, and sharpens over time.' },
-  ...(VIDEO_EDITING_OFF ? [] : [{ icon: <Scissors size={20} />, title: 'Clips for TikTok, Reels and Shorts', desc: 'Clip Factory turns long videos into vertical shorts and reframes them for you before you post.' }]),
+  { icon: <Scissors size={20} />, title: 'Clips for TikTok, Reels and Shorts', desc: 'Clip Factory turns long videos into vertical shorts and reframes them for you before you post.' },
   { icon: <Globe size={20} />, title: 'Passport geo-links, no click fees', desc: 'Send every shopper to their own country Amazon and keep the commission. No per-click fees, ever.' },
   { icon: <Zap size={20} />, title: 'Amazon Deal Radar', desc: 'Live, price-history-verified deals, not fake was-prices, turned into posts and a shoppable bio.' },
   { icon: <Search size={20} />, title: 'All-of-Amazon product research', desc: 'Filter by sales, rating, price and video competition. Scout Creator Connections and more.' },
@@ -237,7 +237,7 @@ function FeatureGrid() {
           <h2 className="text-[36px] sm:text-[50px] lg:text-[56px] font-extrabold tracking-[-0.025em] leading-[1.02] mt-6" style={{ ...DISPLAY, color: C.text }}>
             One subscription replaces your whole stack.
           </h2>
-          <p className="mt-5 text-[18px]" style={{ color: C.muted }}>The writer, the researcher, the editor, the social team and the link cloaker. All of it, and it sounds like you.</p>
+          <p className="mt-5 text-[18px]" style={{ color: C.muted }}>{VIDEO_EDITING_OFF ? 'The writer, the researcher, the social team and the link cloaker.' : 'The writer, the researcher, the editor, the social team and the link cloaker.'} All of it, and it sounds like you.</p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {FEATURES.map(f => (

@@ -51,8 +51,6 @@ import { PlaceTile, PlaceIcon, PLACES_OF, TEAL } from '@/components/labs/DropPla
 import DropTikTok, { emptyTikTok, tiktokBlocker, tiktokOptions, type TikTokChoice, type TikTokInfo } from '@/components/labs/DropTikTok'
 import { ItemRowEditor, ScheduleRow, type Item } from '@/components/launch/LaunchBoard'
 import { postVideoPin } from '@/lib/pinterest-video-pin'
-import { useEffectiveTier } from '@/lib/useEffectiveTier'
-import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
 const LANES = 3
 
@@ -208,13 +206,10 @@ export default function DropBoard() {
   const busyRef = useRef(busyTimes)
   busyRef.current = busyTimes
   const toYouTube = settings.sendToYouTube
-  const tierNow = useEffectiveTier()
 
   /** Why a place cannot be used right now, in words, or null when it can. */
   const whyNot = useCallback((place: PlaceId): string | null => {
     if (!READY_PLACES.has(place)) return 'Coming in the next update'
-    // Three clips are cut by Clip Factory: video editing, switched off for everyone (lib/video-editing).
-    if (place === 'clips' && !videoEditingOpen(tierNow)) return 'Video editing is switched off'
     if ((EXTRA_PLACES as string[]).includes(place) && placesNeed) return 'Needs migration 437'
     if (place === 'blog' && !hasBlogSite) return 'Connect a blog site first'
     if (place === 'trybe' && !canTrybe) return `Needs SCOUT ${SCOUT_TRYBE_SUBMIT_MIN_VERSION}${scout?.version ? ` (this Chrome has ${scout.version})` : ''}`
@@ -225,7 +220,7 @@ export default function DropBoard() {
     if (place === 'tiktok' && tiktokError) return tiktokError
     if ((place === 'pin' || place === 'group') && connected && !connected.has(place === 'pin' ? 'pinterest' : 'facebook')) return `Connect ${place === 'pin' ? 'Pinterest' : 'Facebook'} first`
     return null
-  }, [placesNeed, hasBlogSite, canTrybe, scout?.version, connected, tiktokError, tierNow])
+  }, [placesNeed, hasBlogSite, canTrybe, scout?.version, connected, tiktokError])
 
   /** The setup's places for a new video, less any that cannot be used now. */
   const planFor = (kind: DropKind, p: LaunchPlans = plans, why: (x: PlaceId) => string | null = whyNot): PlaceId[] => {
@@ -1107,7 +1102,7 @@ export default function DropBoard() {
         <p className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your drops</p>
       ) : drops.length === 0 && vids.length === 0 ? (
         <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>
-          Nothing launched yet. Your first drop shows up here, with where each video went. {VIDEO_EDITING_OFF ? <><Link href="/liftoff" className="underline">Liftoff</Link> still works on its own.</> : <><Link href="/liftoff" className="underline">Liftoff</Link> and <Link href="/clip-factory" className="underline">Clip Factory</Link> still work on their own.</>}
+          Nothing launched yet. Your first drop shows up here, with where each video went. <Link href="/liftoff" className="underline">Liftoff</Link> and <Link href="/clip-factory" className="underline">Clip Factory</Link> still work on their own.
         </p>
       ) : (
         <DropResults drops={drops} batches={batches} sending={sending} canSendTrybe={canTrybe}

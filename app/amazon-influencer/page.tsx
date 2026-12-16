@@ -8,7 +8,6 @@
 // Route is /amazon-influencer (NOT /amazon) on purpose: /amazon/* is the
 // in-dashboard tool group, and a public /amazon page would collide with it.
 
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
 import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
@@ -79,7 +78,7 @@ const FEATURES: { icon: React.ReactNode; title: string; tag: string; desc: strin
   { icon: <Youtube size={20} />, title: 'YouTube Co-Pilot', tag: `${AMAZON_COPILOT_RUNS_PER_MONTH} runs / month`, desc: `Connect ${AMAZON_YOUTUBE_CHANNELS} YouTube channel and Co-Pilot writes the titles, descriptions and tags for your videos. A channel is optional; everything else works without one.` },
   { icon: <Pin size={20} />, title: 'Pinned and On sale comments', tag: 'Included', desc: 'Pin a comment with your product link under each YouTube video. When a product you already reviewed goes on sale, MVP writes a timely On sale comment so an old video earns again.' },
   { icon: <Radio size={20} />, title: 'Amazon Live prep and follow-up', tag: `${AMAZON_LIVE_SHOWS_PER_MONTH} shows / month`, desc: 'Plan the products and talking points before you go live, then get the follow-up done after the show.' },
-  ...(VIDEO_EDITING_OFF ? [] : [{ icon: <Scissors size={20} />, title: 'Clip Factory', tag: `${AMAZON_CLIPS_PER_MONTH} clips / month`, desc: `Find the best moments in your videos (${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments a month) and turn them into up to ${AMAZON_CLIPS_PER_MONTH} vertical clips a month, posted to Instagram and Facebook Reels.` }]),
+  { icon: <Scissors size={20} />, title: 'Clip Factory', tag: `${AMAZON_CLIPS_PER_MONTH} clips / month`, desc: `Find the best moments in your videos (${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments a month) and turn them into up to ${AMAZON_CLIPS_PER_MONTH} vertical clips a month, posted to Instagram and Facebook Reels.` },
   { icon: <UserSquare size={20} />, title: 'Your face on every design', tag: `${AMZ.maxFaces} face models · ${AMZ.photoboothPerMonth} headshots`, desc: `Add your face and MVP puts you in the designs. Run the photobooth for ${AMZ.photoboothPerMonth} studio-quality headshots so your posts look like you, not stock. Prefer not to? Switch to product-only designs anytime.` },
   { icon: <Zap size={20} />, title: 'Priority queue + support', tag: 'Included', desc: 'Your renders jump the line and your questions get answered first. When a deal is live you are not waiting behind trial accounts.' },
 ]

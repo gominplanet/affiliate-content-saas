@@ -11,7 +11,6 @@
 
 'use client'
 
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import ScoutInfoCard from '@/components/amazon/ScoutInfoCard'
@@ -42,9 +41,8 @@ const TOOLKIT: { href: string; icon: ReactNode; title: string; desc: string }[] 
   // THE VIDEO ADDITIONS (Seb, 2026-10-05, for current and new Amazon members).
   { href: '/liftoff', icon: <Upload size={18} />, title: 'Bulk Amazon upload', desc: 'Upload a batch of review videos to your Amazon storefront through SCOUT, and to YouTube too when a channel is connected.' },
   { href: '/co-pilot', icon: <Youtube size={18} />, title: 'YouTube Co-Pilot', desc: `Titles, descriptions and tags for your videos on one connected channel. ${AMAZON_COPILOT_RUNS_PER_MONTH} runs a month.` },
-  // Video editing is switched off for everyone (lib/video-editing).
-  ...(VIDEO_EDITING_OFF ? [] : [{ href: '/clip-factory', icon: <Scissors size={18} />, title: 'Clip Factory', desc: `Find the best moments and post clips to Instagram and Facebook Reels. ${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments and ${AMAZON_CLIPS_PER_MONTH} clips a month.` }]),
-  { href: '/amazon-live', icon: <Radio size={18} />, title: 'Amazon Live', desc: `Prep before the show${VIDEO_EDITING_OFF ? '' : ' and follow-up after it'}. Up to ${AMAZON_LIVE_SHOWS_PER_MONTH} shows a month.` },
+  { href: '/clip-factory', icon: <Scissors size={18} />, title: 'Clip Factory', desc: `Find the best moments and post clips to Instagram and Facebook Reels. ${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments and ${AMAZON_CLIPS_PER_MONTH} clips a month.` },
+  { href: '/amazon-live', icon: <Radio size={18} />, title: 'Amazon Live', desc: `Prep before the show and follow-up after it. Up to ${AMAZON_LIVE_SHOWS_PER_MONTH} shows a month.` },
 ]
 
 const UPGRADE: { icon: ReactNode; title: string; desc: string }[] = [

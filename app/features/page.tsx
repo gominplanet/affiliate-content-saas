@@ -18,7 +18,6 @@
  * other countries, nor any form of video dubbing. Uploads are the US store
  * only, so keep the "US Amazon storefront" phrasing.
  */
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import type { Metadata } from 'next'
 import { FREE_WEEK_CTA, FREE_WEEK_CTA_SHORT, freeWeekUnderButton } from '@/lib/guarantee'
 import { TIERS } from '@/lib/tier'
@@ -119,7 +118,7 @@ const GROUPS: { id: string; n: string; tag: string; head: string; intro: string;
       { icon: <Pin size={20} />, title: 'Pinned and On sale comments', desc: 'A pinned comment with your product link under each YouTube video. When a product you reviewed goes on sale, the comment says so, and the sale comes out again when it ends.' },
       { icon: <Radio size={20} />, title: 'Amazon Live prep and follow-up', desc: 'The lineup and talking points ready before you go live, then clips and a roundup post drafted from the replay after the show.' },
       { icon: <Store size={20} />, title: 'Blog and WordPress', desc: 'Publish the review to your own blog network, formatted, illustrated and linked, so you own an asset that keeps earning past the feed.' },
-      { icon: <LayoutGrid size={20} />, wide: true, title: VIDEO_EDITING_OFF ? 'Social Launch Kit and Link in Bio' : 'Social Launch Kit, Clip Factory and Link in Bio', desc: VIDEO_EDITING_OFF ? 'Stand up a whole social presence in minutes, and hand shoppers a Link in Bio storefront that fills itself from what you post. Every post carries #ad #sponsored and labels where its links go.' : 'Stand up a whole social presence in minutes, post Shorts to Instagram, Facebook Reels, TikTok and YouTube Shorts, and hand shoppers a Link in Bio storefront that fills itself from what you post. Every post carries #ad #sponsored and labels where its links go.' },
+      { icon: <LayoutGrid size={20} />, wide: true, title: 'Social Launch Kit, Clip Factory and Link in Bio', desc: 'Stand up a whole social presence in minutes, post Shorts to Instagram, Facebook Reels, TikTok and YouTube Shorts, and hand shoppers a Link in Bio storefront that fills itself from what you post. Every post carries #ad #sponsored and labels where its links go.' },
     ],
   },
   {

@@ -1148,10 +1148,11 @@ left is worse than no number.`
 /** VIDEO EDITING SWITCHED OFF (lib/video-editing): said first, so the
  *  assistant never sends a member to a tool that is closed. */
 const VIDEO_EDITING_OFF_GUIDE = `## VIDEO EDITING IS SWITCHED OFF
-Video editing is switched off in MVP for now, on every plan, Pro included. That covers the Video Builder in TRYBE,
-the Review Editor, Dead Space, making clips in Clip Factory, Live follow-up's clips and CTA Studio's burned in call
-to action. Where the guide below describes them, say they are switched off instead of explaining how to use them,
-and never offer an upgrade for them. Uploads still work: Drop, Bulk Amazon upload, TRYBE Upload and YouTube. Videos
+Video editing is switched off in MVP for now, on every plan, Pro included: uploading clips for MVP to cut into a
+finished video. That covers the Video Builder in TRYBE (with its looks, overlays and music), the Review Editor and
+Dead Space. Where the guide below describes them, say they are switched off instead of explaining how to use them,
+and never offer an upgrade for them. Clip Factory, Live follow-up, Drop's clips and burning a call to action into a
+video still work as the guide says. Uploads still work: Drop, Bulk Amazon upload, TRYBE Upload and YouTube. Videos
 MVP already made stay where they were, to watch, download and send (in TRYBE, Edited videos). Scripts, Brand
 scripts, thumbnails and the rest of MVP work as before. TRYBE MVP Plus is not on sale while this is off.
 

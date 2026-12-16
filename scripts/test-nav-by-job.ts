@@ -47,8 +47,7 @@ const row = (href: string) => (nav.match(new RegExp(`href: '${href.replace(/[/?]
 // Since 2026-10-05 (Seb: the Amazon plan gets all six additions) these are
 // Pro and Amazon, through lib/amazon-plan and the labs-preview switch list.
 check('Bulk Amazon upload is Pro and Amazon', /label: 'Bulk Amazon upload', gate: hasVideoTools\(effectiveTier\)[^\n]*onAmazon: 'included'/.test(row('/liftoff')))
-// Off the menu for members while video editing is switched off (lib/video-editing, test-video-editing).
-check('Clip Factory is Pro and Amazon, while video editing is on', /gate: hasVideoTools\(effectiveTier\) && videoEditingOpen\(effectiveTier\), onAmazon: 'included'/.test(row('/clip-factory')))
+check('Clip Factory is Pro and Amazon', /gate: hasVideoTools\(effectiveTier\), onAmazon: 'included'/.test(row('/clip-factory')))
 check('YouTube Co-Pilot is in the Amazon plan', /label: 'YouTube Co-Pilot', onAmazon: 'included'/.test(row('/co-pilot')))
 check('Hashtag insights is admin only (Seb, 2026-10-20)', /label: 'Hashtag insights', gate: isAdmin/.test(row('/pulse')) && /if \(caller\?\.tier !== 'admin'\) redirect\('\/dashboard'\)/.test(readFileSync('app/(dashboard)/pulse/page.tsx', 'utf8')))
 check('Pinned comments keeps its switch', /label: 'Pinned comments', gate: canUsePreview\('first_comment', effectiveTier\)/.test(nav))

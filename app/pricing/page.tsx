@@ -27,7 +27,6 @@ import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
 import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_TRIAL_THEN } from '@/lib/trybe-plan'
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 // The layout's title template appends "· MVP Affiliate"; spelling it here too
 // printed it twice in the tab and in search results.
@@ -141,7 +140,7 @@ const plans: PlanExt[] = [
       '⚡ Publish from Deal Radar to your blog too: deal posts, roundups & the weekly digest, plus the shoppable Link-in-Bio page and auto Instagram Stories',
       // TikTok is live (lib/feature-flags LIVE_SOCIAL), not waiting on a review.
       'Auto-post to Pinterest, Instagram, Facebook, X (Twitter), TikTok, Threads, LinkedIn, Bluesky and Telegram',
-      `Video tools: Bulk Amazon upload, YouTube Co-Pilot (${TIERS.pro.metadataGensPerMonth} runs / month), ${VIDEO_EDITING_OFF ? '' : `Clip Factory (${SHORTS_MONTHLY_CAP} clips / month, to TikTok and YouTube Shorts too), `}Pinned and On sale comments, and Amazon Live prep${VIDEO_EDITING_OFF ? '' : ' and follow-up'} with no monthly limit`,
+      `Video tools: Bulk Amazon upload, YouTube Co-Pilot (${TIERS.pro.metadataGensPerMonth} runs / month), Clip Factory (${SHORTS_MONTHLY_CAP} clips / month, to TikTok and YouTube Shorts too), Pinned and On sale comments, and Amazon Live prep and follow-up with no monthly limit`,
       // /levanta, /partnerboost and /wayward are walled off for the Amazon plan.
       'Partner programs: turn any Levanta, PartnerBoost, Wayward or LTK campaign into a commissionable post',
       'Comparison posts: head-to-head ranked review with a named winner',

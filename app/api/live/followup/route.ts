@@ -22,7 +22,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canUsePreview } from '@/lib/labs-preview'
-import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { spendGate } from '@/lib/ai-spend'
 import { pickStream, wordsInWindow, composeRoundup, cropXForFace, type LiveMoment, type LiveProduct } from '@/lib/live-followup'
 import { streamAudio, transcribeLive, matchMoments, renderLiveClip, liveFrame, findSpeaker } from '@/lib/live-followup-server'
@@ -45,8 +44,6 @@ async function gate(mode: 'read' | 'paid' = 'paid') {
   if (!user) return { error: NextResponse.json({ error: 'Sign in first.' }, { status: 401 }) }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: intg } = await (supabase as any).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  // Its clips are video editing, switched off for members (lib/video-editing): said as that, never as a plan to buy.
-  if (!videoEditingOpen(intg?.tier)) return { error: NextResponse.json(videoEditingOffBody(), { status: 403 }) }
   if (!canUsePreview('live_followup', intg?.tier)) return { error: NextResponse.json({ error: 'Live follow-up is part of the Pro plan.', upgrade: true }, { status: 403 }) }
   // The monthly spend ceiling, like every other paid route. Follow-up runs
   // Whisper on the replay and Claude on the moments, and was the one paid

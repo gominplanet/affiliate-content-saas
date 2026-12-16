@@ -36,7 +36,6 @@ import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { rowToShort } from '@/lib/shorts-row'
 import type { ShortRow, TranscriptCue } from '@/lib/shorts-types'
 import { hasVideoTools } from '@/lib/amazon-plan'
-import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 
 // Transcription of a longer uploaded video can take a while — give it room.
 export const maxDuration = 300
@@ -72,8 +71,6 @@ export async function POST(request: Request) {
       .eq('user_id', user.id)
       .single()
     const tier = normalizeTier(intRow?.tier) as Tier
-    // Making clips is video editing, switched off for members (lib/video-editing).
-    if (!videoEditingOpen(tier)) return NextResponse.json(videoEditingOffBody(), { status: 403 })
     if (!hasVideoTools(tier)) {
       return NextResponse.json({
         error: 'Clip Factory is part of the Pro plan. Upgrade to turn your long videos into ready-to-post clips.',

@@ -262,15 +262,19 @@ const ALSO_AMAZON: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>([
   'facebook_reels', 'whole_video', 'liftoff_split', 'comparison', 'shorts_mode',
 ])
 
-/** THE VIDEO EDITING FEATURES (lib/video-editing; Seb, 2026-12-15: "turn off
- *  everything, even for Pro, anything that has to do with video editing").
- *  While that switch is off each is the team's only, whatever OPEN_TO says;
- *  OPEN_TO keeps who had it, so the switch going back on restores them as
- *  they were. Posting a clip already made (facebook_reels) and the Short
- *  mode of Co-Pilot's metadata (shorts_mode) are not editing, so not here. */
+/** THE VIDEO EDITING FEATURES (lib/video-editing): the tools a creator
+ *  uploads clips to for MVP to edit (Seb, 2026-12-16: "What I want to take
+ *  out is people uploading clips for video editing. So video editing only
+ *  will be taken out"): the Review Editor, Dead Space and the Video Builder
+ *  with its extras. While that switch is off each is closed to everyone,
+ *  whatever OPEN_TO says; OPEN_TO keeps who had it, so the switch going back
+ *  on restores them as they were. Clip Factory (whole_video), Live
+ *  follow-up's clips, the QR burned into a video (video_qr), CTA burning and
+ *  posting are not this, so not here (Seb: "CTA burning, clip factory and all
+ *  that, that's okay. We can keep all of that"). */
 export const EDITING_FEATURES: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>([
   'review_edit', 'dead_space', 'trybe_edit', 'trybe_studio', 'music_beds', 'quick_clips', 'look_kit', 'intent_edit',
-  'event_packs', 'sound_effects', 'set_eyes', 'picture_rules', 'long_take', 'whole_video', 'live_followup', 'video_qr',
+  'event_packs', 'sound_effects', 'set_eyes', 'picture_rules', 'long_take',
 ])
 
 /** Who the plan gives the feature to, before the video editing switch. */

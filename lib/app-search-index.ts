@@ -54,18 +54,18 @@ export const APP_SEARCH_INDEX: AppSearchEntry[] = [
 
   // ── Make videos ──────────────────────────────────────────────────────────
   { label: 'Drop', href: '/drop', group: 'Post videos', keywords: 'drop upload finished videos send everywhere launch youtube amazon blog' },
-  // Video editing is switched off for everyone (lib/video-editing): its pages are not offered.
+  // Video editing is switched off for everyone (lib/video-editing): the Review Editor is not offered.
   ...(VIDEO_EDITING_OFF ? [] : [{ label: 'Review Editor', href: '/review-editor', group: 'Make videos', keywords: 'review editor edit my review video editing cut takes b-roll broll captions talking head' }]),
   { label: 'YouTube Co-Pilot', href: '/co-pilot', group: 'Post videos', keywords: 'co-pilot copilot youtube drafts calendar metadata titles descriptions chapters' },
   { label: 'Thumbnails', href: '/amazon/thumbnails', group: 'Make videos', keywords: 'thumbnail generator art director youtube amazon video thumbnail' },
   { label: 'Scriptwriter', href: '/script', group: 'Make videos', keywords: 'script video script write scriptwriter' },
-  ...(VIDEO_EDITING_OFF ? [] : [{ label: 'Clip Factory', href: '/clip-factory', group: 'Make videos', keywords: 'clips shorts reels tiktok vertical find moments' }]),
+  { label: 'Clip Factory', href: '/clip-factory', group: 'Make videos', keywords: 'clips shorts reels tiktok vertical find moments' },
   { label: 'Bulk Amazon upload', href: '/liftoff', group: 'Post videos', keywords: 'liftoff launch batch upload videos amazon storefront countries youtube' },
   { label: 'Pinned comments', href: '/first-comments', group: 'YouTube comments', keywords: 'first comment pinned comment product link youtube comments' },
   { label: 'On sale comments', href: '/encore', group: 'YouTube comments', keywords: 'encore on sale now sale comment youtube comments price drop' },
   { label: 'Instagram Auto-DM', href: '/instagram-dm', group: 'Social', keywords: 'instagram auto dm direct message comment keyword link reels' },
   { label: 'Amazon Live', href: '/amazon-live', group: 'Make videos', keywords: 'amazon live prep livestream show lineup teleprompter' },
-  ...(VIDEO_EDITING_OFF ? [] : [{ label: 'Live follow-up', href: '/live-followup', group: 'Amazon Live', keywords: 'live follow up replay clips roundup after the live' }]),
+  { label: 'Live follow-up', href: '/live-followup', group: 'Amazon Live', keywords: 'live follow up replay clips roundup after the live' },
 
   // ── Blog ─────────────────────────────────────────────────────────────────
   { label: 'Blog posts', href: '/content', group: 'Blog', keywords: 'blog post generator library generate blog post create article write video to blog autopilot' },

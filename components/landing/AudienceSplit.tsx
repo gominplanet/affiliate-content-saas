@@ -25,7 +25,6 @@
 // Both are why the prices below are READ from TIERS and why the hrefs are real
 // routes that scripts/test-public-routes already sweeps.
 
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TIERS } from '@/lib/tier'
 import NextImage from 'next/image'
 import {
@@ -76,7 +75,7 @@ const PANELS: Panel[] = [
       { icon: <BadgePercent size={16} />, text: 'Creator Connections: a daily brand-deal digest matched to you' },
       { icon: <Radar size={16} />, text: 'Amazon product research + live, verified Deal Radar' },
       { icon: <UserSquare size={16} />, text: 'Your own face on every design' },
-      { icon: <Upload size={16} />, text: VIDEO_EDITING_OFF ? 'Bulk Amazon upload and YouTube Co-Pilot' : 'Bulk Amazon upload, YouTube Co-Pilot and Clip Factory Reels' },
+      { icon: <Upload size={16} />, text: 'Bulk Amazon upload, YouTube Co-Pilot and Clip Factory Reels' },
     ],
   },
   {

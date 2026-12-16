@@ -29,7 +29,6 @@
 // of them understating the plan, and scripts/test-sales-page-facts exists
 // because of it.
 
-import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
 import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
@@ -114,11 +113,11 @@ const MAKES: { icon: React.ReactNode; title: string; body: string }[] = [
     title: `Up to ${BULK_UPLOAD_MAX_VIDEOS} review videos uploaded at once`,
     body: 'Bulk Amazon upload sends a batch of review videos to your storefront through SCOUT, and to YouTube too when you connect a channel.',
   },
-  ...(VIDEO_EDITING_OFF ? [] : [{
+  {
     icon: <Scissors size={18} />,
     title: `${AMAZON_CLIPS_PER_MONTH} clips a month from Clip Factory`,
     body: `${AMAZON_FIND_MOMENTS_PER_MONTH} Find moments a month pick the best parts of your videos and turn them into vertical clips, posted to Instagram and Facebook Reels.`,
-  }]),
+  },
   {
     icon: <Youtube size={18} />,
     title: `${AMAZON_COPILOT_RUNS_PER_MONTH} YouTube Co-Pilot runs a month`,

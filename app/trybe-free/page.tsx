@@ -132,7 +132,7 @@ const PRO_ADDS = [
   'A different message written for each brand, in your voice',
   '20 best-fit brands found and written for you every day',
   'Batches, the planner, Star brands and Match my TikTok',
-  VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
+  VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
 const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]

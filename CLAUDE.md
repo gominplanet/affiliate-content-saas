@@ -86,9 +86,11 @@ price changes.
 
 Since 2026-12-15 **video editing is switched off** for every member on every
 plan, Pro included (Seb: "we're going to be sharing the Claude MVP kit
-instead"): the Video Builder and its extras, the Review Editor, Dead Space,
-making clips in Clip Factory, Live follow-up's clips and CTA Studio's burned
-in call to action. One switch, lib/video-editing (VIDEO_EDITING_OFF). Since
+instead"). Video editing means uploading clips for MVP to cut into a finished
+video: the Video Builder and its extras, the Review Editor and Dead Space.
+Clip Factory, Live follow-up's clips, Drop's clips, CTA burning and the video
+QR are not editing and stay (Seb, 2026-12-16: "CTA burning, clip factory and
+all that, that's okay"). One switch, lib/video-editing (VIDEO_EDITING_OFF). Since
 2026-12-16 the tools are **dormant for everyone, the team (admin) included**
 (Seb: "Don't delete the actual feature itself, just make it unaccessible from
 the website"): their code stays, and no menu row, search result, dashboard
