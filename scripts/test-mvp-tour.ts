@@ -13,6 +13,13 @@
 // one approved generation (voice-adds.mp3) and spliced into the first take
 // (splice.cjs, splice.json) without touching a word of it.
 //
+// The shorter cut (2026-12-16, Seb: "change all of the sales copy, the sales
+// video and everything to take out the video editing portion of it", then
+// "What I want to take out is people uploading clips for video editing"): the
+// Review Editor's sentence cut out of the first take (splice.json removes), and
+// the Video Builder's line with its overlays line and their two scenes gone.
+// Cutting Shorts and Reels stays: that is Clip Factory, which is not editing.
+//
 // Checks that the videos are there and as long as the page that draws them,
 // that the captions say exactly what the voice says, with no dash and no
 // year, that every price and date on it is read from lib/price-schedule and
@@ -21,7 +28,7 @@
 import { readFileSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { PRICE_CHANGE_DAY, PRICES_BEFORE, NEW_MEMBER_PRICES } from '../lib/price-schedule'
 import { FREE_WEEK_DAYS } from '../lib/guarantee'
-import { PAID_VIDEOS_MONTHLY } from '../lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -31,7 +38,7 @@ const YEAR = /\b(19|20)\d\d\b/
 
 const DIR = 'scripts/mvp-tour'
 const VIDEOS = ['wide.mp4', 'tall.mp4', 'wide.jpg', 'tall.jpg'].map((f) => `public/videos/mvp-tour-${f}`)
-for (const f of [...VIDEOS, `${DIR}/video.html`, `${DIR}/render.cjs`, `${DIR}/stills.cjs`, `${DIR}/splice.cjs`, `${DIR}/splice.json`, `${DIR}/voice.mp3`, `${DIR}/voice-adds.mp3`, `${DIR}/voice-overlays.mp3`, 'scripts/trybe-tour/music.mp3']) check(`${f} is there`, existsSync(f))
+for (const f of [...VIDEOS, `${DIR}/video.html`, `${DIR}/render.cjs`, `${DIR}/stills.cjs`, `${DIR}/splice.cjs`, `${DIR}/splice.json`, `${DIR}/voice.mp3`, `${DIR}/voice-adds.mp3`, 'scripts/trybe-tour/music.mp3']) check(`${f} is there`, existsSync(f))
 for (const f of VIDEOS.filter((x) => x.endsWith('.mp4') && existsSync(x))) check(`${f} stays small enough to serve (under 20 MB)`, statSync(f).size < 20 * 1024 * 1024, statSync(f).size)
 
 /** An MP4's length in seconds, from its movie header (moov/mvhd), with no
@@ -73,9 +80,13 @@ const SUBS1 = [...subsBlock.matchAll(/\[(\d+(?:\.\d+)?), (\d+(?:\.\d+)?), '([^']
 type Ins = { id: string; cut: number; len: number; subs: [number, number, string][]; t: Record<string, number | number[]> }
 const insBlock = script.slice(script.indexOf('const INS = ['), script.indexOf(']\n', script.indexOf('const INS = [')) + 1)
 const INS: Ins[] = [...insBlock.matchAll(/^\s+(\{"id".*\}),$/gm)].map((m) => JSON.parse(m[1]))
+// The spans taken out of the first take (CUTS), on its clock.
+const cutsM = script.match(/const CUTS = (\[\[[^\n]*\]\])/)
+const CUTS: Array<[number, number]> = cutsM ? JSON.parse(cutsM[1]) : []
+const gone = (x: number) => CUTS.reduce((n, [a, b]) => n + Math.max(0, Math.min(x, b) - a), 0)
 const before = (x: number) => INS.filter((k) => k.cut <= x).reduce((n, k) => n + k.len, 0)
-const sh = (x: number) => x + before(x)
-const at = (k: Ins, x: number) => k.cut + before(k.cut - 1e-6) + x
+const sh = (x: number) => x + before(x) - gone(x)
+const at = (k: Ins, x: number) => k.cut - gone(k.cut) + before(k.cut - 1e-6) + x
 const shEnd = (a: number, b: number) => { const k = INS.find((q) => q.cut > a && q.cut <= b); return k ? at(k, 0) : sh(b) }
 const SUBS = [...SUBS1.map((s) => ({ a: sh(s.a), b: shEnd(s.a, s.b), text: s.text })), ...INS.flatMap((k) => k.subs.map((s) => ({ a: at(k, s[0]), b: at(k, s[1]), text: s[2] })))].sort((p, q) => p.a - q.a)
 const said = SUBS.map((s) => s.text).join(' ')
@@ -93,21 +104,23 @@ for (const f of VIDEOS.filter((x) => x.endsWith('.mp4') && existsSync(x))) {
 }
 // voice.mp3 is 128 kbps: its length from its size, near enough to its last word.
 if (existsSync(`${DIR}/voice.mp3`)) { const secs = statSync(`${DIR}/voice.mp3`).size / 16000; check('voice.mp3 is the take the captions are timed to (about as long as its last word)', Math.abs(secs - lastFirstTake) < 2, { secs, lastFirstTake }) }
-// THE SPLICE: five lines, each into the middle of one of the first take's pauses, the page's clock and the splice agreeing to the millisecond.
+// THE SPLICE: four lines, each into the middle of one of the first take's pauses, the page's clock and the splice agreeing to the millisecond.
 type Cut = { id: string; cut: number; pre: number; gap: number; post: number; segs: Array<[number, number, string?, number?]> }
-const SP: { voice: string; adds: string; gain_db: number; pause: number; inserts: Cut[] } = existsSync(`${DIR}/splice.json`) ? JSON.parse(read(`${DIR}/splice.json`)) : { voice: '', adds: '', gain_db: NaN, pause: NaN, inserts: [] }
+const SP: { voice: string; adds: string; gain_db: number; pause: number; inserts: Cut[]; removes?: Array<[number, number]> } = existsSync(`${DIR}/splice.json`) ? JSON.parse(read(`${DIR}/splice.json`)) : { voice: '', adds: '', gain_db: NaN, pause: NaN, inserts: [] }
 const addsSecs = existsSync(`${DIR}/voice-adds.mp3`) ? statSync(`${DIR}/voice-adds.mp3`).size / 16000 : NaN
-check('five added lines, A, B, D, E and F (the Instagram line was dropped)', INS.map((k) => k.id).join() === 'A,B,D,E,F' && SP.inserts.map((k) => k.id).join() === 'A,B,D,E,F', INS.map((k) => k.id))
+check('four added lines, A, B, D and E (the Instagram line was dropped, and the Video Builder’s line with its overlays on 2026-12-16)', INS.map((k) => k.id).join() === 'A,B,D,E' && SP.inserts.map((k) => k.id).join() === 'A,B,D,E', INS.map((k) => k.id))
 check('the page and the splice put each line at the same cut, the same length', SP.inserts.every((c, i) => INS[i] && INS[i].cut === c.cut && Math.abs(INS[i].len - (c.pre + c.segs.reduce((n, [a, b]) => n + b - a, 0) + c.gap * (c.segs.length - 1) + c.post)) < 0.002), INS.map((k) => k.len))
 const takeSecs = (f?: string) => (!f ? addsSecs : existsSync(`${DIR}/${f}`) ? statSync(`${DIR}/${f}`).size / 16000 : NaN)
 const fromAdds = SP.inserts.flatMap((c) => c.segs.filter((g) => !g[2]))
 check('each line cut from its take, inside it, the adds in order', SP.voice === 'voice.mp3' && SP.adds === 'voice-adds.mp3' && SP.inserts.every((c) => c.segs.every(([a, b, f]) => a >= 0 && b > a && b <= takeSecs(f) + 0.5)) && fromAdds.every((g, i) => i === 0 || g[0] >= fromAdds[i - 1][1]), addsSecs)
-// THE OVERLAYS LINE (Seb, 2026-12-08: "add overlays to sales tour"): voiced on its own, and said right after the Video Builder's line, in the same pause.
-const F = SP.inserts.find((c) => c.id === 'F')
-check('the overlays line follows the Video Builder’s, from its own take, about half a second after it, at the first take’s loudness', !!F && F.segs.length === 2 && F.segs[1][2] === 'voice-overlays.mp3' && Math.abs(Number(F.segs[1][3])) <= 3 && F.gap >= 0.3 && F.gap <= 0.7, F)
+// THE CUT (2026-12-16): the Review Editor's sentence out of the first take, the page and the splice agreeing,
+// each end inside the pause between two kept lines (the transcriber hears each word about 0.15 to 0.3 s late).
+check('the page and the splice take out the same span of the first take', JSON.stringify(CUTS) === JSON.stringify(SP.removes || []) && CUTS.length === 1 && CUTS[0][0] === 16.83 && CUTS[0][1] === 23.81, { page: CUTS, splice: SP.removes })
+check('each span taken out lies between two kept lines, in the pauses either side, and holds no added line', CUTS.every(([a, b]) => b > a && SUBS1.some((s, i) => i + 1 < SUBS1.length && s.b - 0.35 <= a && a <= s.b && SUBS1[i + 1].a >= b && SUBS1[i + 1].a - 0.35 <= b) && !INS.some((k) => k.cut > a && k.cut < b)), CUTS)
+check('splice.cjs leaves the removed spans out, cut inside the pauses, and refuses one that holds an insert', /spec\.removes/.test(read(`${DIR}/splice.cjs`)) && /holds insert/.test(read(`${DIR}/splice.cjs`)) && /afade=t=out:st=\$\{r3\(y - x - 0\.005\)\}:d=0\.005/.test(read(`${DIR}/splice.cjs`)))
 check('each cut in a pause of the first take, between the words either side of it', SP.inserts.every((c) => SUBS1.some((s, i) => i + 1 < SUBS1.length && s.b <= c.cut + 0.2 && SUBS1[i + 1].a >= c.cut - 0.2 && SUBS1[i + 1].a > s.b)))
 check('natural pauses around each line, at the first take’s loudness', SP.pause >= 0.4 && SP.pause <= 0.8 && SP.inserts.every((c) => c.pre > 0 && c.post > 0) && Math.abs(SP.gain_db) <= 3, { pause: SP.pause, gain: SP.gain_db })
-check('render.cjs splices the voice (lossless) before mixing it', /splice\.cjs/.test(R) && /voice-full-\$\{shape\}\.wav/.test(R) && /'pcm_s16le'/.test(read(`${DIR}/splice.cjs`)) && /one approved generation/.test(R) && /2026-12-08/.test(R))
+check('render.cjs splices the voice (lossless) before mixing it', /splice\.cjs/.test(R) && /voice-full-\$\{shape\}\.wav/.test(R) && /'pcm_s16le'/.test(read(`${DIR}/splice.cjs`)) && /one approved generation/.test(R) && /2026-12-08/.test(R) && /2026-12-16/.test(R))
 check('the poster is the last card, after the last word and before the end', POSTER > last + OFF && POSTER < END && /-ss', String\(poster\)/.test(R), POSTER)
 check('in Seb’s own ElevenLabs voice, timed by its transcriber', /ElevenLabs "Seb"/.test(H) && /ElevenLabs "Seb"/.test(R) && /transcriber/.test(R))
 
@@ -119,12 +132,17 @@ check('H.264 yuv420p, AAC 128k, +faststart', /'-c:v', 'libx264'/.test(R) && /'-p
 // Both takes as ElevenLabs' transcriber heard them, the added lines where they
 // were spliced in. The captions write TRYBE as TRYBE and SCOUT as SCOUT (the
 // voice says them as words) and the numbers as numbers.
-const SPOKEN = 'Making money with affiliate videos means doing ten jobs at once. MVP Affiliate does them for you, in your own voice. Start by finding what to film: search the whole Amazon catalogue, and Deal Radar shows you real deals, checked against price history. And your Levanta, PartnerBoost, Walmart and Wayward campaigns sit right beside them. Film it once. Hand MVP your take and your B-roll, and the Review Editor cuts a finished video, with titles, captions and your logo. Then drop it in. MVP sends it to YouTube with the title, description and thumbnail done, to your Amazon storefront, and cuts Shorts and Reels from it. Every video also becomes a blog post in your real voice, on a site you own, built to rank. Your blog can earn from ads and your own affiliate banners too. And it posts to nine social networks, each with your link. And Meta Hub sets up the Facebook Groups and Page that actually sell, with Scout filling in every Group post. Passport links send every shopper to their own Amazon store, with no click fees. When a product you reviewed goes on sale, MVP tells you and updates your pinned comment. Brand deals on Tribe? Tribe MVP Free costs nothing. And Pro includes the Video Builder: up to two hundred fifty finished brand videos a month. Pick a look, and it adds titles, an arrow at your product and a flashing call to action. MVP Pro is one ninety-nine a month, and the monthly plan starts with seven days free. From March fifteenth, new members pay two ninety-nine. Join before, and you keep your price for as long as you stay. Start your free week today.'
-const asSpoken = said.replace(/TRYBE/g, 'Tribe').replace(/SCOUT/g, 'Scout').replace(`up to ${PAID_VIDEOS_MONTHLY} `, 'up to two hundred fifty ').replace(`$${PRICES_BEFORE.pro.month}`, 'one ninety-nine').replace(`$${NEW_MEMBER_PRICES.pro.month}`, 'two ninety-nine').replace(`${FREE_WEEK_DAYS} days`, 'seven days').replace(PRICE_CHANGE_DAY, 'March fifteenth')
+const SPOKEN = 'Making money with affiliate videos means doing ten jobs at once. MVP Affiliate does them for you, in your own voice. Start by finding what to film: search the whole Amazon catalogue, and Deal Radar shows you real deals, checked against price history. And your Levanta, PartnerBoost, Walmart and Wayward campaigns sit right beside them. Film it once. Then drop it in. MVP sends it to YouTube with the title, description and thumbnail done, to your Amazon storefront, and cuts Shorts and Reels from it. Every video also becomes a blog post in your real voice, on a site you own, built to rank. Your blog can earn from ads and your own affiliate banners too. And it posts to nine social networks, each with your link. And Meta Hub sets up the Facebook Groups and Page that actually sell, with Scout filling in every Group post. Passport links send every shopper to their own Amazon store, with no click fees. When a product you reviewed goes on sale, MVP tells you and updates your pinned comment. Brand deals on Tribe? Tribe MVP Free costs nothing. MVP Pro is one ninety-nine a month, and the monthly plan starts with seven days free. From March fifteenth, new members pay two ninety-nine. Join before, and you keep your price for as long as you stay. Start your free week today.'
+const asSpoken = said.replace(/TRYBE/g, 'Tribe').replace(/SCOUT/g, 'Scout').replace(`$${PRICES_BEFORE.pro.month}`, 'one ninety-nine').replace(`$${NEW_MEMBER_PRICES.pro.month}`, 'two ninety-nine').replace(`${FREE_WEEK_DAYS} days`, 'seven days').replace(PRICE_CHANGE_DAY, 'March fifteenth')
 check('the captions say exactly what the voice says', asSpoken === SPOKEN, asSpoken)
 check('the captions run in order, each on its words', SUBS.length > 25 && SUBS.every((s, i) => s.b > s.a && (i === 0 || s.a >= SUBS[i - 1].b)), SUBS.length)
 check('captions with no dash and no year', !DASH.test(said) && !YEAR.test(said), said.match(DASH) || said.match(YEAR))
-check('the added lines say only what was approved, the Video Builder’s number read from lib/trybe-plan', said.includes('And your Levanta, PartnerBoost, Walmart and Wayward campaigns sit right beside them.') && said.includes('Your blog can earn from ads and your own affiliate banners too.') && said.includes('And Meta Hub sets up the Facebook Groups and Page that actually sell, with SCOUT filling in every Group post.') && said.includes('When a product you reviewed goes on sale, MVP tells you and updates your pinned comment.') && said.includes(`And Pro includes the Video Builder: up to ${PAID_VIDEOS_MONTHLY} finished brand videos a month.`) && said.includes('Pick a look, and it adds titles, an arrow at your product and a flashing call to action.') && PAID_VIDEOS_MONTHLY === 250)
+check('the added lines say only what was approved', said.includes('And your Levanta, PartnerBoost, Walmart and Wayward campaigns sit right beside them.') && said.includes('Your blog can earn from ads and your own affiliate banners too.') && said.includes('And Meta Hub sets up the Facebook Groups and Page that actually sell, with SCOUT filling in every Group post.') && said.includes('When a product you reviewed goes on sale, MVP tells you and updates your pinned comment.'))
+// VIDEO EDITING IS OFF (lib/video-editing): the tour neither says nor shows MVP editing a member's clips. Comments aside.
+const code = script.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')
+check('no video editing said or shown: no Review Editor, Video Builder, B-roll, looks or overlays, and no Edit job', !/Review Editor|Video Builder|B-roll|finished brand videos|Pick a look|call to action|MVPKit|kit\.js|LOOKS/i.test(said + body + code + H.slice(0, H.indexOf('<body>')).replace(/<!--[\s\S]*?-->/g, '')) && !/'Edit'/.test(code) && VIDEO_EDITING_OFF)
+check('still ten jobs, as the voice says, Brand deals in place of Edit', (code.match(/const JOBS = \[([^\]]*)\]/)?.[1].split(',').length ?? 0) === 10 && /'Brand deals'\]/.test(code) && said.includes('means doing ten jobs at once.'))
+check('cutting Shorts and Reels stays (Clip Factory is not editing)', said.includes('and cuts Shorts and Reels from it.') && body.includes('Shorts and Reels'))
 check('no Instagram comment line, said or shown (Seb dropped it)', !/Instagram Reel|Instagram DM|Comment to DM|comments your keyword/i.test(said + H))
 check('TRYBE written as TRYBE on screen, though the voice says it as a word', !/Tribe/.test(said + body) && /Brand deals on TRYBE\?/.test(said))
 
@@ -154,9 +172,10 @@ check('the example note leaves as the offer comes, so Pro’s real prices are ne
 check('the Passport link says it goes to Amazon, and no bare "Buy now"', />See it on Amazon</.test(body) && /Goes to Amazon/.test(body) && /\['Shopper in the US', 'Amazon US', 'amazon\.com'\]/.test(script) && !/buy now|click here|shop now/i.test(visible))
 check('the nine networks the main page names, each with your link (YouTube is in the drop scene, not one of the nine)', script.includes("const NETS = ['Facebook', 'Instagram', 'X', 'LinkedIn', 'Threads', 'Bluesky', 'Telegram', 'Pinterest', 'TikTok']") && /with your link/.test(script) && said.includes('And it posts to nine social networks,'))
 check('the storefront says US storefronts', />US storefronts</.test(body))
-check('a scene for each job and each added line: ten jobs, find (with the partner campaigns), film, drop, blog and socials, Meta Hub, Passport, sale alerts, TRYBE, the Video Builder, its overlays, Pro, the last card', (body.match(/<section class="scene" id="s\w">/g) || []).length === 13 && ['sD', 'sE', 'sF', 'sG'].every((id) => body.includes(`<section class="scene" id="${id}">`)))
-check('the overlays drawn by MVP’s own look kit, the file the video server draws members’ videos with, on their words; no sticker, as Story (the look picked) adds none', /<script src="\.\.\/\.\.\/ingest-service\/kit\/kit\.js"><\/script>/.test(H) && /window\.MVPKit\.frame\(plan, t - g\)/.test(script) && /style: 'arrow', text: 'This one'/.test(script) && /variant: 'flash', text: 'Tap the cart'/.test(script) && !/style: 'react'/.test(script) && body.includes('Pick a look.') && body.includes('It adds the rest.') && /const LOOKS = \['Auto', 'Clean', 'Story', 'Bold'\]/.test(script) && /class="fontwarm"/.test(body))
-check('the added lines on screen, as they are', script.includes("const PARTNERS = ['Levanta', 'PartnerBoost', 'Walmart', 'Wayward']") && body.includes('With your own partner accounts') && body.includes('Right beside your Amazon finds') && body.includes('<b>Ads on your blog</b>') && body.includes('<b>Your affiliate banners</b>') && body.includes('Your Facebook Page') && body.includes('Filled in by SCOUT') && body.includes('SCOUT fills it, you press Post') && body.includes('On sale now') && body.includes('Pinned comment updated') && body.includes('Included in MVP Pro') && body.includes('finished brand videos a month'))
+const sceneIds = (body.match(/<section class="scene" id="(s\w)">/g) || []).map((x) => x.replace(/.*id="(s\w)".*/, '$1'))
+check('a scene for each job and each added line: ten jobs, find (with the partner campaigns), drop, blog and socials, Meta Hub, Passport, sale alerts, TRYBE, Pro, the last card; none for the Review Editor or the Video Builder', sceneIds.join() === 's1,s2,s4,s5,sD,s6,sE,s7,s8,s9' && /const SCENES = \[\['s1', 0, w\(7\.8\)\], \['s2', w\(7\.8\), w\(15\.74\)\], \['s4', w\(15\.74\), w\(33\.1\)\]/.test(script) && /\['s7', w\(47\.4\), w\(51\.46\)\], \['s8', w\(51\.46\)/.test(script), sceneIds)
+check('"Film it once." opens the drop scene on its empty drop zone, and the video drops in on "Then drop it in."', /const dz = pop\(t, SC\('s4'\)\[1\] \+ \.1, \.4, 20\)/.test(script) && /eo\(prog\(t, w\(24\.45\), w\(25\.0\)\)\)/.test(script))
+check('the added lines on screen, as they are', script.includes("const PARTNERS = ['Levanta', 'PartnerBoost', 'Walmart', 'Wayward']") && body.includes('With your own partner accounts') && body.includes('Right beside your Amazon finds') && body.includes('<b>Ads on your blog</b>') && body.includes('<b>Your affiliate banners</b>') && body.includes('Your Facebook Page') && body.includes('Filled in by SCOUT') && body.includes('SCOUT fills it, you press Post') && body.includes('On sale now') && body.includes('Pinned comment updated'))
 check('the updated pinned comment’s link says it goes to Amazon', /<div id="pin"[\s\S]{0,600}See it on Amazon/.test(body))
 
 if (failures.length) { console.error(`mvp tour: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

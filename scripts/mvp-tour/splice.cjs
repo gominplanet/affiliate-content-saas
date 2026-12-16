@@ -17,6 +17,10 @@
 // cut is on the first take's clock; segs on the new take's; pre, gap and post are the
 // silences added before, between and after the segments. Prints each insert's place
 // and length on the new clock.
+// removes (2026-12-16, Seb: "change all of the sales copy, the sales video and everything to take out the
+// video editing portion of it"): spans of the first take left out, [start, end] on its clock, each cut
+// inside a pause either side (fading out and in over 5 ms) so the words either side meet across one pause.
+// The Review Editor's sentence went this way. A span may not hold an insert's cut.
 
 const { spawnSync } = require('child_process')
 const fs = require('fs')
@@ -30,11 +34,33 @@ const r3 = (x) => Math.round(x * 1e6) / 1e6
 // Every take the segments come from: the adds, then any named by a segment.
 const takes = [spec.adds, ...new Set(spec.inserts.flatMap((ins) => ins.segs.map((s) => s[2]).filter(Boolean)))]
 const parts = [], chains = [], table = []
+const removes = (spec.removes || []).map(([a, b]) => [Number(a), Number(b)]).sort((p, q) => p[0] - q[0])
+for (const [a, b] of removes) {
+  if (!(b > a)) { console.error(`splice: remove ${a} to ${b} is empty`); process.exit(1) }
+  const hit = spec.inserts.find((ins) => ins.cut > a && ins.cut < b)
+  if (hit) { console.error(`splice: remove ${a} to ${b} holds insert ${hit.id}'s cut`); process.exit(1) }
+}
+// seconds of the first take left out before x
+const gone = (x) => removes.reduce((n, [a, b]) => n + Math.max(0, Math.min(x, b) - a), 0)
 let prev = 0, added = 0, k = 0
 const sil = (d) => { const n = `s${k++}`; chains.push(`anullsrc=r=${R}:cl=mono,atrim=0:${r3(d)}[${n}]`); return n }
+// the first take from a to b, less every span removed
+const take = (a, b) => {
+  let from = a
+  const pieces = []
+  for (const [ra, rb] of removes) { if (rb <= from || ra >= b) continue; if (ra > from) pieces.push([from, ra, true]); from = Math.max(from, rb) }
+  pieces.push([from, b, false])
+  pieces.forEach(([x, y, cutAfter], i) => {
+    const cutBefore = i > 0
+    const fades = [cutBefore ? 'afade=t=in:st=0:d=0.005' : '', cutAfter ? `afade=t=out:st=${r3(y - x - 0.005)}:d=0.005` : ''].filter(Boolean)
+    const o = `o${k++}`
+    chains.push(`[0:a]atrim=${r3(x)}${y === Infinity ? '' : `:${r3(y)}`},asetpts=PTS-STARTPTS${fades.length ? ',' + fades.join(',') : ''}[${o}]`)
+    parts.push(o)
+  })
+}
 for (const ins of spec.inserts) {
-  const o = `o${k++}`; chains.push(`[0:a]atrim=${r3(prev)}:${r3(ins.cut)},asetpts=PTS-STARTPTS[${o}]`); parts.push(o)
-  const start = ins.cut + added
+  take(prev, ins.cut)
+  const start = ins.cut + added - gone(ins.cut)
   let len = 0
   parts.push(sil(ins.pre)); len += ins.pre
   const at = []
@@ -48,7 +74,7 @@ for (const ins of spec.inserts) {
   table.push({ id: ins.id, cut: ins.cut, newStart: r3(start), len: r3(len), segStarts: at })
   added += len; prev = ins.cut
 }
-const last = `o${k++}`; chains.push(`[0:a]atrim=start=${r3(prev)},asetpts=PTS-STARTPTS[${last}]`); parts.push(last)
+take(prev, Infinity)
 // split each input ([0:a] the first take, [1:a] the adds, [2:a]... any other take) as many times as it is used
 const inputs = [spec.voice, ...takes]
 const used = inputs.map((_, j) => chains.filter((c) => c.startsWith(`[${j}:a]`)).length)
@@ -58,4 +84,4 @@ const graph = [...inputs.map((_, j) => used[j] ? `[${j}:a]aformat=sample_rates=$
   `${parts.map((p) => `[${p}]`).join('')}concat=n=${parts.length}:v=0:a=1[out]`].join(';')
 const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...inputs.flatMap((f) => ['-i', path.join(dir, f)]), '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', OUT], { encoding: 'utf8' })
 if (r.status !== 0) { console.error(r.stderr); process.exit(1) }
-console.log(JSON.stringify({ added: r3(added), inserts: table }, null, 1))
+console.log(JSON.stringify({ added: r3(added), removed: r3(gone(Infinity)), removes: removes.map(([a, b]) => ({ from: a, to: b, newAt: r3(a + spec.inserts.filter((q) => q.cut <= a).reduce((n, q, i) => n + table[i].len, 0) - gone(a)) })), inserts: table }, null, 1))

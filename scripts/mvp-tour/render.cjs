@@ -21,30 +21,36 @@
 // voiced in it) and splice.cjs puts each into the middle of one of the first
 // take's pauses (splice.json: cut, segment, 0.5 s of silence either side of
 // the speech, -0.7 dB to match the first take's -18.8 LUFS), as lossless WAV,
-// so the first take's samples reach the mix unchanged. Where each landed
-// (spliced voice clock, video clock 0.5 s later), and what it added:
+// so the first take's samples reach the mix unchanged.
+// THE OVERLAYS LINE (2026-12-08, Seb: "add overlays to sales tour") was voiced on
+// its own (voice-overlays.mp3, take 1 of the call's 2, eleven_v4, the same voice)
+// and followed the Video Builder's line (insert F) until both came out, below.
+//
+// THE SHORTER CUT (2026-12-16, Seb: "change all of the sales copy, the sales video
+// and everything to take out the video editing portion of it", then "What I want
+// to take out is people uploading clips for video editing"). Video editing is
+// switched off (lib/video-editing), so the tour no longer says or shows it:
+// insert F (the Video Builder's line and the overlays line) and their two scenes
+// are gone, and splice.json's removes takes the Review Editor's sentence ("Hand
+// MVP your take and your B-roll, and the Review Editor cuts a finished video,
+// with titles, captions and your logo.") out of the first take, 16.83 to 23.81 on
+// its clock, cut inside the pauses either side, so "Film it once." meets "Then
+// drop it in." across one 0.34 s pause. "And cuts Shorts and Reels from it" stays:
+// that is Clip Factory, which is not editing. No new words were voiced. Where each
+// added line now lands (spliced voice clock, video clock 0.5 s later), and the cut:
 //   A partner campaigns   15.49 (15.99 in the video), 5.503 s
-//   B ads and banners     44.33 (44.83), 3.916 s
-//   D Meta Hub            52.01 (52.51), 6.905 s
-//   E sale alerts         63.71 (64.21), 5.260 s
-//   F the Video Builder   72.87 (73.37), 12.171 s    33.755 s in all
-// THE OVERLAYS LINE (2026-12-08, Seb: "add overlays to sales tour"; "Pick a
-// look, and it adds titles, an arrow at your product and a flashing call to
-// action.") was voiced on its own (voice-overlays.mp3, take 1 of the call's 2,
-// eleven_v4, the same voice) and goes in F's own pause, 0.437 s after the
-// Video Builder's line, at +0.5 dB (it came in at -19.3 LUFS, the first take
-// is -18.8): F's second segment, so F grew from 6.334 to 12.171 s and nothing
-// before it moved. Its scene (sG) draws the overlays with MVP's own look kit
-// (ingest-service/kit/kit.js, MVPKit.frame), the file the video server draws
-// members' videos with.
-// Thirteen scenes, each starting on its first words (video clock): the ten jobs
-// 0.0, find (and the partner campaigns) 8.30, film once 21.74, drop 30.06,
-// blog and socials 39.10, Meta Hub 52.66, Passport 59.42, sale alerts 64.32,
-// TRYBE 69.48, the Video Builder 73.58, its overlays 79.53, MVP Pro 85.72,
-// the last card 96.80. The last word ends at 98.34, then 3.42 s of music on
-// the last card: END is 101.76 s. The poster is the last card at 101.14 s
-// (POSTER): "Start your free week", MVP Pro, 7 days free, no caption on it.
-// (95.92 s with its poster at 95.3 s before the overlays line; the first cut,
+//   the cut               22.33 (22.83), 6.980 s taken out
+//   B ads and banners     37.35 (37.85), 3.916 s
+//   D Meta Hub            45.03 (45.53), 6.905 s
+//   E sale alerts         56.73 (57.23), 5.260 s     21.584 s added in all
+// Ten scenes, each starting on its first words (video clock): the ten jobs 0.0
+// (Brand deals in place of Edit), find (and the partner campaigns) 8.30, film
+// once and drop 21.74, blog and socials 32.12, Meta Hub 45.68, Passport 52.44,
+// sale alerts 57.34, TRYBE 62.50, MVP Pro 66.56, the last card 77.64. The last
+// word ends at 79.18, then 3.42 s of music on the last card: END is 82.6 s. The
+// poster is the last card at 81.98 s (POSTER): "Start your free week", MVP Pro,
+// 7 days free, no caption on it. (101.76 s with its poster at 101.14 s from
+// 2026-12-08 to 2026-12-16; 95.92 s before the overlays line; the first cut,
 // 2026-12-07, was 68.0 s with its poster at 67.4 s.)
 //
 // To make it again (Playwright from the machine, not the app):
@@ -60,15 +66,15 @@
 // 119.25 s, so it outlasts the tour with no loop) at -17 dB, ducked under the
 // voice (sidechaincompress threshold 0.05, ratio 3), faded in 1.2 s and out
 // 3 s (from END - 3); the mix at -16 LUFS (loudnorm, two passes), 48 kHz
-// stereo. The filter, with END = 101.76:
-//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:101.76,asplit=2[vk][vs];
-//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:101.76,asetpts=PTS-STARTPTS,volume=-17dB,
-//        afade=t=in:st=0:d=1.2,afade=t=out:st=98.76:d=3[m];
+// stereo. The filter, with END = 82.6:
+//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:82.6,asplit=2[vk][vs];
+//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:82.6,asetpts=PTS-STARTPTS,volume=-17dB,
+//        afade=t=in:st=0:d=1.2,afade=t=out:st=79.6:d=3[m];
 //   [m][vk]sidechaincompress=threshold=0.05:ratio=3[md];
 //   [vs][md]amix=inputs=2:duration=first,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]
 // then: -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p
-//   -c:a aac -b:a 128k -t 101.76 -movflags +faststart
-// The poster: ffmpeg -ss 101.14 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
+//   -c:a aac -b:a 128k -t 82.6 -movflags +faststart
+// The poster: ffmpeg -ss 81.98 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
 
 const { chromium } = require('playwright')
 const { spawn, spawnSync } = require('child_process')

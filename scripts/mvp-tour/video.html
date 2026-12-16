@@ -1,9 +1,7 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with five lines from voice-adds.mp3 and the overlays line from voice-overlays.mp3 spliced in by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with four lines from voice-adds.mp3 spliced in and the Review Editor's sentence taken out by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
 <html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800;900&family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,800&display=block">
-<!-- The overlays scene (G) draws with MVP's own look kit, the very file the video server draws members' videos with. -->
-<script src="../../ingest-service/kit/kit.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
 <style>
 :root{
   --bg:#FBF7F2; --band:#F6EDE4; --card:#FFFFFF; --text:#1C1917; --muted:#57534E; --soft:#78716C; --faint:#A8A29E;
@@ -48,8 +46,6 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 .name{font:800 28px/1.1 var(--display);letter-spacing:-.02em}
 .hd{font:800 24px/1.15 var(--display);letter-spacing:-.01em}
 .num{font-variant-numeric:tabular-nums}
-.bar{height:10px;border-radius:999px;background:var(--greySoft);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}
 .subs{position:absolute;left:0;right:0;display:flex;justify-content:center;z-index:8;pointer-events:none}
 .wide .subs{bottom:52px}
 .tall .subs{bottom:120px}
@@ -61,14 +57,6 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 .ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tk{flex:none;width:28px;height:28px;border-radius:50%;background:var(--okSoft);color:var(--ok);display:inline-grid;place-items:center;font:800 15px/1 var(--sans)}
 .stamp{position:absolute;font:800 40px var(--display);border:5px solid;border-radius:18px;padding:8px 22px;background:rgba(255,255,255,.94);white-space:nowrap}
-/* G: the overlays, drawn by the look kit inside a phone */
-.phone{position:absolute;border-radius:44px;background:#141414;padding:12px;box-shadow:0 30px 70px -28px rgba(28,25,23,.55)}
-.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:linear-gradient(165deg,#F3E3D3,#E9C9B0 55%,#9CCFC6)}
-.kit1080{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
-.lookpick{position:absolute;display:flex;flex-direction:column;gap:14px}
-.lookpick .lp{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px;border-radius:18px;background:#fff;border:2px solid var(--line);font:800 24px var(--sans);color:var(--muted);box-shadow:0 14px 30px -20px rgba(28,25,23,.4)}
-.lookpick .lp.on{border-color:var(--accent);color:var(--accentText);background:#F0FAF9}
-.fontwarm{position:absolute;opacity:0;pointer-events:none;left:-9999px}
 /* 1: ten jobs */
 .job{position:absolute;display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px -22px rgba(28,25,23,.35);padding:0 22px;font:700 26px var(--sans);white-space:nowrap}
 .job .n{width:44px;height:44px;border-radius:50%;background:var(--amberSoft);color:var(--amber);display:grid;place-items:center;font:800 19px var(--sans);flex:none}
@@ -79,10 +67,6 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 .res{display:flex;align-items:center;gap:16px;background:var(--bg);border-radius:16px;padding:12px 16px}
 .res .tile{width:56px;height:56px;font-size:20px}
 .price{font:800 28px var(--display);letter-spacing:-.02em}
-/* 3: review editor */
-.frame{position:absolute;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#35524F,#173F3C 55%,#0F2F2E)}
-.brtile{position:relative;flex:1;border-radius:14px;overflow:hidden;display:grid;place-items:center}
-.brtile span{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 9px;font:800 13px var(--sans);color:var(--text)}
 /* 4: drop */
 .dz{position:absolute;border-radius:28px;border:3px dashed rgba(0,128,128,.45);background:rgba(255,255,255,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .file{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;font:700 18px var(--sans);box-shadow:0 14px 30px -16px rgba(28,25,23,.4);white-space:nowrap}
@@ -132,13 +116,11 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 .btnlink{background:var(--accent);color:#fff;border-radius:999px;padding:10px 18px;font:800 19px var(--sans);white-space:nowrap}
 .grp{position:absolute;display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:0 18px;box-shadow:0 12px 30px -18px rgba(28,25,23,.35)}
 .grp b{font:700 20px var(--sans)}
-.vbt{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:9/16}
 </style></head>
 <body>
 <div id="stage" class="wide">
   <div class="blob" id="b1"></div><div class="blob" id="b2"></div>
   <div class="mark" id="mark"><div class="logo">MVP <b>Affiliate</b></div></div>
-  <div class="fontwarm" aria-hidden="true"><span style="font:800 20px Montserrat">Aa</span><span style="font:900 20px Montserrat">Aa</span><span style="font:20px Anton">Aa</span><span style="font:800 20px 'Bricolage Grotesque'">Aa</span></div>
   <div class="note" id="note">Example products and prices, for illustration</div>
 
   <!-- 1: ten jobs, one MVP -->
@@ -186,38 +168,6 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
           <text x="860" y="150" font-family="Inter" font-size="16" fill="#78716C" text-anchor="end">Today</text>
         </svg>
         <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><span class="chip teal" id="checked">&#10003; Checked against price history</span><span class="chip ok" id="realDeal">Real drop: lowest in 90 days</span></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 3: film once, the Review Editor cuts it -->
-  <section class="scene" id="s3">
-    <div class="copy"><span class="eyebrow">Review Editor</span><h1>Film it once. <em>MVP edits it.</em></h1></div>
-    <div class="box">
-      <div class="card" id="take" style="padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between">
-        <div style="display:flex;align-items:center;gap:14px"><div class="tile" style="width:52px;height:52px;background:var(--grad)"><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div><div class="hd">Your take</div><div class="small">One talking take</div></div></div>
-        <div id="wave" style="position:relative;height:46px"></div>
-      </div>
-      <div class="card" id="broll" style="padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between">
-        <div class="hd">Your B-roll</div>
-        <div id="brTiles" style="display:flex;gap:12px;height:86px"></div>
-      </div>
-      <div id="cutRow" style="position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px">
-        <span class="chip solid" id="cutChip" style="font-size:20px;padding:12px 20px"><svg class="ico" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M12 4v16M5 13l7 7 7-7"/></svg><span id="cutWord">Review Editor</span></span>
-        <div class="bar" style="width:220px;height:12px"><i id="cutBar" style="width:0%"></i></div>
-      </div>
-      <div class="frame" id="frame">
-        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
-          <ellipse cx="80" cy="74" rx="46" ry="6" fill="rgba(0,0,0,.25)"/>
-          <circle cx="80" cy="44" r="34" fill="rgba(45,212,191,.12)"/>
-          <rect x="74" y="14" width="10" height="52" rx="5" fill="#E7E5E4" transform="rotate(14 79 40)"/>
-          <rect x="66" y="62" width="34" height="11" rx="5.5" fill="#F5F5F4"/>
-          <rect x="70" y="38" width="16" height="20" rx="6" fill="#2DD4BF" transform="rotate(14 78 48)"/>
-        </svg>
-        <div id="ovTitle" style="position:absolute;left:28px;top:26px;max-width:62%;font:800 36px/1.08 var(--display);color:#fff;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.35)">Cordless vacuum: 30 days later</div>
-        <div id="ovLogo" style="position:absolute;right:24px;top:24px;border:2px solid rgba(255,255,255,.85);border-radius:999px;padding:8px 14px;font:800 15px var(--sans);color:#fff;letter-spacing:.1em">YOUR LOGO</div>
-        <div id="ovCap" style="position:absolute;left:0;right:0;bottom:26px;text-align:center"><span style="display:inline-block;background:rgba(0,0,0,.72);color:#fff;border-radius:12px;padding:10px 18px;font:800 24px var(--sans)">It picked up everything, even pet hair.</span></div>
-        <span class="chip ok" id="ovDone" style="position:absolute;left:28px;bottom:84px;font-size:16px;background:#fff">&#10003; Finished video</span>
       </div>
     </div>
   </section>
@@ -330,35 +280,6 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
     </div>
   </section>
 
-  <!-- F: the Video Builder, in Pro (2026-12-08) -->
-  <section class="scene" id="sF">
-    <div class="copy"><span class="eyebrow">Video Builder</span><h1>In Pro:<br><em>the Video Builder.</em></h1></div>
-    <div class="box">
-      <div class="card" id="vb" style="padding:32px 34px">
-        <span class="pill" id="vbPill">Included in MVP Pro</span>
-        <div style="display:flex;align-items:baseline;gap:14px;margin-top:22px"><span style="font:700 30px var(--sans);color:var(--muted)">Up to</span><span class="num" id="vbN" style="font:800 120px/1 var(--display);letter-spacing:-.04em">0</span></div>
-        <div style="font:700 30px/1.2 var(--sans);color:var(--muted);margin-top:6px">finished brand videos a month</div>
-        <div id="vbGrid" style="display:grid;gap:10px;margin-top:24px"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- G: the overlays (2026-12-08, Seb: "add overlays to sales tour"), said right after the Video Builder's line -->
-  <section class="scene" id="sG">
-    <div class="copy"><span class="eyebrow">Video Builder</span><h1>Pick a look.<br><em>It adds the rest.</em></h1></div>
-    <div class="box">
-      <div class="phone" id="gPhone"><div class="screen" id="gScreen">
-        <!-- a made-up product, no brand: a bottle on a counter -->
-        <div class="kit1080" id="gShot"><div style="position:absolute;left:0;right:0;top:1380px;bottom:0;background:#C99B74"></div>
-          <div style="position:absolute;left:375px;top:610px;width:330px;height:150px;border-radius:24px;background:#2B2B2B"></div>
-          <div style="position:absolute;left:330px;top:730px;width:420px;height:700px;border-radius:70px;background:linear-gradient(90deg,#1F5247,#4F9C88 40%,#2C6E60)"></div>
-          <div style="position:absolute;left:385px;top:930px;width:310px;height:300px;border-radius:24px;background:#F5EFE6;display:grid;place-items:center;font:800 64px Inter;color:#8A6A4F">night<br>serum</div></div>
-        <div class="kit1080" id="gKit"></div>
-      </div></div>
-      <div class="lookpick" id="gPick"><div class="small" style="font-size:18px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">Look</div></div>
-    </div>
-  </section>
-
   <!-- 8: MVP Pro, the 7 free days and the price lock -->
   <section class="scene" id="s8">
     <div class="ctaWrap" id="s8wrap" style="gap:40px">
@@ -403,9 +324,10 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
 // voice's clock; the picture starts OFF seconds before the voice, so w()
 // turns a voice time into a video time.
 const OFF = 0.5
-// THE FIVE ADDED LINES (Seb, 2026-12-08: "make the main tour 90 seconds or even
+// THE ADDED LINES (Seb, 2026-12-08: "make the main tour 90 seconds or even
 // a little longer.. some features are not yet mentioned"; the Instagram line
-// was dropped), voiced in one approved generation in the same voice
+// was dropped, and on 2026-12-16 the Video Builder's line and the overlays line
+// with it, as video editing is switched off), voiced in one approved generation in the same voice
 // (voice-adds.mp3) and spliced into the first take, each in the middle of one
 // of its pauses (splice.cjs, splice.json), the first take's words untouched.
 // Every time below written on the first take's clock moves with its words
@@ -417,11 +339,16 @@ const INS = [
   {"id": "B", "cut": 38.83, "len": 3.916, "subs": [[0.473, 1.833, "Your blog can earn from ads"], [1.913, 3.613, "and your own affiliate banners too."]], "t": {"ads": 1.513, "banners": 2.873}},
   {"id": "D", "cut": 42.59, "len": 6.905, "subs": [[0.446, 2.326, "And Meta Hub sets up the Facebook Groups"], [2.366, 4.326, "and Page that actually sell,"], [4.406, 6.606, "with SCOUT filling in every Group post."]], "t": {"d0": 0.446, "hub": 0.926, "groups": 2.086, "page": 2.566, "sell": 3.766, "scout": 4.566, "filling": 5.046, "post": 6.366}},
   {"id": "E", "cut": 47.39, "len": 5.26, "subs": [[0.403, 2.443, "When a product you reviewed goes on sale,"], [2.523, 4.958, "MVP tells you and updates your pinned comment."]], "t": {"e0": 0.403, "sale": 1.963, "tells": 3.043, "updates": 3.803, "pinned": 4.363}},
-  {"id": "F", "cut": 51.29, "len": 12.171, "subs": [[0.503, 2.583, "And Pro includes the Video Builder:"], [2.663, 6.023, "up to 250 finished brand videos a month."], [6.46, 8.54, "Pick a look, and it adds titles,"], [8.62, 11.79, "an arrow at your product and a flashing call to action."]], "t": {"f0": 0.503, "builder": 2.023, "num": 2.983, "videos": 4.903, "g0": 6.46, "look": 6.78, "titles": 8.1, "arrow": 8.78, "product": 9.58, "flashing": 10.46, "action": 11.34}},
 ]
+// TAKEN OUT (Seb, 2026-12-16: "change all of the sales copy, the sales video and
+// everything to take out the video editing portion of it"): the Review Editor's
+// sentence, cut from the first take inside the pauses either side (splice.json
+// removes, on the first take's clock), so "Film it once." runs on to "Then drop it in."
+const CUTS = [[16.83, 23.81]]
+const gone = (x) => CUTS.reduce((n, [a, b]) => n + Math.max(0, Math.min(x, b) - a), 0)
 const before = (x) => INS.filter((k) => k.cut <= x).reduce((n, k) => n + k.len, 0)
-const sh = (x) => x + before(x)
-const at = (id, x) => { const k = INS.find((q) => q.id === id); return k.cut + before(k.cut - 1e-6) + x }
+const sh = (x) => x + before(x) - gone(x)
+const at = (id, x) => { const k = INS.find((q) => q.id === id); return k.cut - gone(k.cut) + before(k.cut - 1e-6) + x }
 const TI = (id) => INS.find((q) => q.id === id).t
 const w = (x) => sh(x) + OFF
 const aw = (id, x) => at(id, x) + OFF
@@ -443,8 +370,7 @@ const SUBS1 = [
   [4.2, 6.32, 'MVP Affiliate does them for you,'], [6.36, 7.68, 'in your own voice.'],
   [7.92, 9.76, 'Start by finding what to film:'], [9.84, 11.84, 'search the whole Amazon catalogue,'],
   [11.92, 14.0, 'and Deal Radar shows you real deals,'], [14.12, 15.68, 'checked against price history.'],
-  [15.8, 16.96, 'Film it once.'], [17.08, 19.2, 'Hand MVP your take and your B-roll,'],
-  [19.24, 21.44, 'and the Review Editor cuts a finished video,'], [21.52, 24.0, 'with titles, captions and your logo.'],
+  [15.8, 16.96, 'Film it once.'],
   [24.12, 25.44, 'Then drop it in.'], [25.48, 26.88, 'MVP sends it to YouTube'],
   [26.92, 29.6, 'with the title, description and thumbnail done,'], [29.68, 31.04, 'to your Amazon storefront,'],
   [31.08, 33.04, 'and cuts Shorts and Reels from it.'],
@@ -461,21 +387,24 @@ const SUBS1 = [
 // A line whose last word the transcriber ends just past a cut (inside the pause) ends at the cut.
 const shEnd = (a, b) => { const k = INS.find((q) => q.cut > a && q.cut <= b); return k ? at(k.id, 0) : sh(b) }
 const SUBS = [...SUBS1.map((x) => [sh(x[0]), shEnd(x[0], x[1]), x[2]]), ...INS.flatMap((k) => k.subs.map((x) => [at(k.id, x[0]), at(k.id, x[1]), x[2]]))].sort((p, q) => p[0] - q[0])
-/** The end: the last word ends at 64.08 on the first take's clock, 97.84 on
- *  the spliced voice's (98.34 on the video's), then 3.42 s of music on the
- *  last card. (95.92 before the overlays line, 2026-12-08.) */
-const END = 101.76
+/** The end: the last word ends at 64.08 on the first take's clock, 78.68 on
+ *  the spliced voice's (79.18 on the video's), then 3.42 s of music on the
+ *  last card. (101.76 with the Review Editor's sentence and the Video Builder's
+ *  lines, before 2026-12-16.) */
+const END = 82.6
 /** The poster: the last card, every line on it, no caption. */
-const POSTER = 101.14
+const POSTER = 81.98
 // One scene per job, each starting on its first words (video clock).
-const SCENES = [['s1', 0, w(7.8)], ['s2', w(7.8), w(15.74)], ['s3', w(15.74), w(24.06)], ['s4', w(24.06), w(33.1)], ['s5', w(33.1), aw('D', TI('D').d0 - .3)],
+// "Film it once." opens scene 4 on its empty drop zone; the video drops in on "Then drop it in."
+const SCENES = [['s1', 0, w(7.8)], ['s2', w(7.8), w(15.74)], ['s4', w(15.74), w(33.1)], ['s5', w(33.1), aw('D', TI('D').d0 - .3)],
   ['sD', aw('D', TI('D').d0 - .3), w(42.6)], ['s6', w(42.6), aw('E', TI('E').e0 - .3)], ['sE', aw('E', TI('E').e0 - .3), w(47.4)],
-  ['s7', w(47.4), aw('F', TI('F').f0 - .3)], ['sF', aw('F', TI('F').f0 - .3), aw('F', TI('F').g0 - .3)], ['sG', aw('F', TI('F').g0 - .3), w(51.46)], ['s8', w(51.46), w(62.54)], ['s9', w(62.54), END + 1]]
+  ['s7', w(47.4), w(51.46)], ['s8', w(51.46), w(62.54)], ['s9', w(62.54), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
-const COPY_SCENES = ['s1', 's2', 's3', 's4', 's5', 'sD', 's6', 'sE', 's7', 'sF', 'sG']
+const COPY_SCENES = ['s1', 's2', 's4', 's5', 'sD', 's6', 'sE', 's7']
 
 // ── made up, as the note says: generic products, no brands ──
-const JOBS = ['Find products', 'Film', 'Edit', 'Thumbnail', 'YouTube upload', 'Storefront', 'Shorts', 'Blog post', 'Social posts', 'Links']
+// ten, as the voice says; Edit left the list on 2026-12-16 with the Review Editor, and Brand deals (TRYBE) took its place
+const JOBS = ['Find products', 'Film', 'Thumbnail', 'YouTube upload', 'Storefront', 'Shorts', 'Blog post', 'Social posts', 'Links', 'Brand deals']
 const FILTERS = ['Category: Home', 'Under $200', '4 stars and up', '1,000+ reviews']
 const RESULTS = [['Cordless stick vacuum', '4.6 stars · 3,214 reviews', '$179', '#93C5FD', '#2563EB'], ['Cordless vacuum for pet hair', '4.5 stars · 1,870 reviews', '$149', '#C4B5FD', '#7C3AED']]
 const PRICES = [99, 101, 99, 98, 100, 99, 102, 99, 98, 99, 100, 99, 97, 99, 101, 99, 98, 99, 100, 99, 98, 99, 100, 99, 99, 98, 94, 85, 74, 69]
@@ -484,8 +413,6 @@ const ROUTES = [['Shopper in the US', 'Amazon US', 'amazon.com'], ['Shopper in t
 const TRYBE_LIST = ['Find brands that pay', 'Send your requests', 'Track earnings']
 const PARTNERS = ['Levanta', 'PartnerBoost', 'Walmart', 'Wayward']
 const GROUPS = ['Home cleaning finds', 'Kitchen deals club', 'Pet owner picks']
-// G: the looks a member picks from in the Video Builder (lib/look-kit), Story chosen on "look"
-const LOOKS = ['Auto', 'Clean', 'Story', 'Bold']
 let PILE = [], CENTER = [0, 0]
 
 function place(id, r) { const e = $(id); e.style.left = r[0] + 'px'; e.style.top = r[1] + 'px'; e.style.width = r[2] + 'px'; e.style.height = r[3] + 'px' }
@@ -505,15 +432,6 @@ function build() {
   place('dealCard', T ? [0, 460, W, 380] : [0, 424, W, 356])
   $('filters').innerHTML = FILTERS.map((f, i) => `<span class="chip grey" id="fl${i}" style="font-size:18px;padding:10px 16px">${f}</span>`).join('')
   $('results').innerHTML = RESULTS.map((r, i) => `<div class="res" id="rs${i}"><div class="tile" style="background:linear-gradient(135deg,${r[3]},${r[4]})">${r[0][0]}</div><div style="flex:1;min-width:0"><div style="font:700 22px var(--sans)">${r[0]}</div><div class="small" style="margin-top:3px">${r[1]}</div></div><div class="price num">${r[2]}</div></div>`).join('')
-  // 3: take, B-roll and the finished video
-  place('take', T ? [0, 0, W, 170] : [0, 0, 440, 196])
-  place('broll', T ? [0, 186, W, 170] : [460, 0, 470, 196])
-  $('cutRow').style.top = (T ? 372 : 212) + 'px'; $('cutRow').style.height = '64px'
-  place('frame', T ? [0, 452, W, 416] : [0, 292, W, 488])
-  let bars = ''; const nb = T ? 60 : 36
-  for (let i = 0; i < nb; i++) { const h = 8 + Math.abs(Math.sin(i * 1.3) * 22 + Math.sin(i * .41) * 14) % 38; bars += `<i style="position:absolute;bottom:${(46 - h) / 2}px;left:${(i / nb) * 100}%;width:${62 / nb}%;height:${h}px;border-radius:3px;background:rgba(0,128,128,.35)"></i>` }
-  $('wave').innerHTML = bars
-  $('brTiles').innerHTML = [[200, 'B-roll 1'], [30, 'B-roll 2'], [150, 'B-roll 3']].map((b, i) => `<div class="brtile" id="br${i}" style="background:linear-gradient(160deg,hsl(${b[0]} 60% 80%),hsl(${b[0] + 25} 50% 52%))"><svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M8 5l11 7-11 7z" fill="#fff"/></svg><span>${b[1]}</span></div>`).join('')
   // 4: the drop zone and where it goes
   if (T) {
     place('dz', [0, 0, W, 170]); place('dYT', [100, 222, W - 100, 214]); place('dAZ', [100, 456, W - 100, 196]); place('dSR', [100, 672, W - 100, 200])
@@ -546,17 +464,6 @@ function build() {
   else { place('mhPage', [0, 60, 380, 150]); $('mhFan').innerHTML = gy.map((y, i) => `<path id="mf${i}" d="M380 135 C 420 135, 420 ${y + gh / 2}, 460 ${y + gh / 2}" pathLength="1" fill="none" stroke="#008080" stroke-width="4" stroke-linecap="round" stroke-dasharray="1" stroke-dashoffset="1"/>`).join(''); place('mhPost', [0, 340, W, 250]) }
   // E: the alert and the pinned comment
   place('alert', T ? [0, 30, W, 250] : [0, 60, W, 220]); place('ytc', T ? [0, 310, W, 340] : [0, 310, W, 320])
-  // F: the Video Builder
-  place('vb', T ? [0, 30, W, 700] : [0, 70, W, 640])
-  const vc = T ? 6 : 8
-  $('vbGrid').style.gridTemplateColumns = `repeat(${vc}, 1fr)`
-  $('vbGrid').innerHTML = Array.from({ length: vc * 2 }, (_, i) => { const h = [170, 20, 200, 330, 45, 270][i % 6]; return `<div class="vbt" id="vt${i}" style="background:linear-gradient(170deg,hsl(${h} 60% 82%),hsl(${(h + 25) % 360} 50% 50%))"><span style="position:absolute;left:6px;right:6px;bottom:12px;height:8px;border-radius:3px;background:rgba(28,25,23,.7)"></span></div>` }).join('')
-  // G: the phone (9:16 inside its 12 px edge), the look kit's 1080 x 1920 frame scaled into it, and the look picker beside it
-  const pw = T ? 480 : 420, ph = Math.round((pw - 24) * 16 / 9) + 24
-  place('gPhone', T ? [20, 10, pw, ph] : [40, Math.round((H - ph) / 2), pw, ph])
-  ;['gShot', 'gKit'].forEach((id) => { $(id).style.transform = `scale(${(pw - 24) / 1080})` })
-  place('gPick', T ? [540, 170, 190, 420] : [540, 200, 280, 420])
-  $('gPick').innerHTML = '<div class="small" style="font-size:18px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">Look</div>' + LOOKS.map((x, i) => `<div class="lp" id="gl${i}">${x}</div>`).join('')
   $('trybeList').innerHTML = TRYBE_LIST.map((x, i) => `<div class="tick" id="tl${i}" style="font-size:30px;gap:16px;color:var(--text)"><span class="tk" style="width:38px;height:38px;font-size:20px">&#10003;</span>${x}</div>`).join('')
 }
 
@@ -612,21 +519,8 @@ function render(t) {
     const cur = Math.round(lerp(PRICES[i0], PRICES[Math.min(nn - 1, i0 + 1)], f)); $('dealNow').textContent = '$' + (i0 >= 25 ? cur : 99)
     popIn($('checked'), t, w(14.1)); popIn($('realDeal'), t, w(15.05)) }
 
-  // 3: the take and the B-roll go in, the Review Editor cuts, titles, captions and the logo land
-  { const tk = pop(t, w(17.9), .45, 24); set($('take'), tk.o, 0, tk.y)
-    const brc = pop(t, w(18.55), .45, 24); set($('broll'), brc.o, 0, brc.y)
-    ;[0, 1, 2].forEach((i) => popIn($('br' + i), t, w(18.7) + i * .12, .5))
-    const cr = pop(t, w(19.3), .4, 14); set($('cutRow'), cr.o, 0, cr.y)
-    $('cutBar').style.width = (100 * eio(prog(t, w(19.5), w(20.75)))) + '%'
-    $('cutWord').textContent = t >= w(20.8) ? 'Cut by the Review Editor' : 'Review Editor'
-    const fr = pop(t, w(20.6), .5, 30); set($('frame'), fr.o, 0, fr.y)
-    popIn($('ovDone'), t, w(20.9))
-    const ti = pop(t, w(21.8), .4, 18); set($('ovTitle'), ti.o, 0, ti.y)
-    const ca = pop(t, w(22.34), .4, 18); set($('ovCap'), ca.o, 0, ca.y)
-    popIn($('ovLogo'), t, w(23.25), .4) }
-
   // 4: the video drops in, then fans out to YouTube, the Amazon storefront, Shorts and Reels
-  { const dz = pop(t, w(24.1), .4, 20); set($('dz'), dz.o, 0, dz.y)
+  { const dz = pop(t, SC('s4')[1] + .1, .4, 20); set($('dz'), dz.o, 0, dz.y)
     const fd = eo(prog(t, w(24.45), w(25.0))); set($('file'), clamp(prog(t, w(24.4), w(24.6))), 0, (1 - fd) * -140, 1 - .1 * (1 - fd))
     const got = t >= w(25.0); $('dzWord').textContent = got ? '✓ Got it' : 'Drop your video here'; $('dzWord').style.color = got ? 'var(--ok)' : ''
     $('dz').style.borderColor = got ? 'rgba(21,128,61,.6)' : 'rgba(0,128,128,.45)'
@@ -711,31 +605,6 @@ function render(t) {
     const yc = pop(t, aw('E', k.updates) - .3, .45, 30); set($('ytc'), yc.o, 0, yc.y)
     const nw = pop(t, aw('E', k.updates) + .1, .4, 10); set($('pinNew'), nw.o, 0, 0)
     popIn($('pinDone'), t, aw('E', k.pinned) + .2) }
-
-  // F: Pro includes the Video Builder, up to 250 finished brand videos a month
-  { const k = TI('F'), s = SC('sF')[1]
-    const v = pop(t, s + .1, .5, 30); set($('vb'), v.o, 0, v.y)
-    const pl = Math.sin(Math.PI * prog(t, aw('F', k.builder), aw('F', k.builder + .6))); $('vbPill').style.transform = `scale(${1 + .08 * pl})`
-    $('vbN').textContent = Math.round(250 * eo(prog(t, aw('F', k.num), aw('F', k.num + 1.0))))
-    document.querySelectorAll('#vbGrid .vbt').forEach((e, i) => popIn(e, t, aw('F', k.num) + i * .06, .5)) }
-
-  // G: pick a look, and the look kit adds a title, the arrow at the product and the flashing call to action, each on
-  // its word: MVPKit.frame draws the 1080 x 1920 frame from the time alone, as on members' videos. No reaction
-  // sticker: the look picked is Story, and MVP adds stickers only at Bold (lib/intent-director levelOf).
-  { const k = TI('F'), s = SC('sG')[1], e = SC('sG')[2], g = aw('F', k.g0)
-    const v = pop(t, s + .1, .5, 30); set($('gPhone'), v.o, 0, v.y)
-    const pk = pop(t, s + .3, .5, 24); set($('gPick'), pk.o, 0, pk.y)
-    const on = t >= aw('F', k.look)
-    LOOKS.forEach((x, i) => $(`gl${i}`).classList.toggle('on', on && x === 'Story'))
-    const L = (x) => aw('F', x) - g
-    const plan = {
-      titles: [
-        { style: 'highlight', text: 'Works\novernight', from: L(k.titles), to: 99, y: 0.13 },
-        { style: 'arrow', text: 'This one', from: L(k.arrow), to: 99, x: 0.22, y: 0.27, tx: 0.37, ty: 0.36, size: 0.05 },
-      ],
-      cues: [{ variant: 'flash', text: 'Tap the cart', from: L(k.flashing), to: 99 }],
-    }
-    $('gKit').innerHTML = t >= s - .2 && t <= e + .4 ? window.MVPKit.frame(plan, t - g) : '' }
 
   // captions: the line being said, held 0.15 s after its last word
   const vt = t - OFF
