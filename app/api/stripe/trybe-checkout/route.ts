@@ -1,7 +1,8 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
 // POST /api/stripe/trybe-checkout: starts TRYBE MVP Plus (lib/trybe-plan), at
-// TRYBE_PLAN_PRICE ($45 a month or $450 a year). Its own route, so Pro's checkout is not
+// TRYBE_PLAN_PRICE ($39 a month, monthly only since 2026-12-16: a yearly
+// checkout is refused while TRYBE_PLAN_YEARLY is off). Its own route, so Pro's checkout is not
 // touched. THREE DAYS FREE on the monthly plan, ONE TRIAL PER CREATOR matched
 // on card and email (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03): an account
 // or email already in trybe_plan_trials starts charged here, and the webhook
@@ -30,7 +31,7 @@ import { alertOps } from '@/lib/ops-alert'
 import { couponToApply } from '@/lib/coupon-guard'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { normalizeTier } from '@/lib/tier'
-import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, trybeTrialAtCheckout, TRYBE_PLAN_PRICE, TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CHECKOUT_NOTE } from '@/lib/trybe-plan'
+import { trybePriceIds, trybePlanOf, trybeCheckoutRefusal, trybeTrialAtCheckout, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CHECKOUT_NOTE } from '@/lib/trybe-plan'
 import { trybeTrialHadBefore } from '@/lib/trybe-plan-server'
 
 export async function GET() {
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
   // browser; anything else is ignored, never passed to Stripe.
   const referral = typeof body.referral === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.referral.trim()) ? body.referral.trim() : null
   const interval: 'month' | 'year' = body.interval === 'year' ? 'year' : 'month'
+  if (interval === 'year' && !TRYBE_PLAN_YEARLY) return NextResponse.json({ error: `${TRYBE_PLAN_NAME} is sold by the month only, at $${TRYBE_PLAN_PRICE.month} a month.` }, { status: 400 })
 
   const admin = createAdminClient() as any // eslint-disable-line @typescript-eslint/no-explicit-any
   const { data: row } = await admin.from('integrations').select('*').eq('user_id', user.id).maybeSingle()
@@ -79,7 +81,7 @@ export async function POST(request: NextRequest) {
 
   const priceId = trybePriceIds()[interval]
   if (!isValidPriceId(priceId)) {
-    void alertOps(`${TRYBE_PLAN_NAME} price misconfigured, checkout blocked`, `The ${interval} price resolved to "${String(priceId).slice(0, 12)}". Set STRIPE_PRICE_TRYBE${interval === 'year' ? '_ANNUAL' : ''} to a price_ id.`)
+    void alertOps(`${TRYBE_PLAN_NAME} price misconfigured, checkout blocked`, `The ${interval} price resolved to "${String(priceId).slice(0, 12)}". Set STRIPE_PRICE_TRYBE_${interval === 'year' ? 'ANNUAL' : 'MONTH'} to a price_ id, or TRYBE_MONTH_PRICE_ID in lib/trybe-plan.`)
     return NextResponse.json({ error: 'Billing for TRYBE MVP Plus is unavailable for a moment. The team has been told.' }, { status: 503 })
   }
   // THE PRICE MUST CHARGE WHAT THE PAGE SHOWS.

@@ -148,7 +148,7 @@ export function freeScriptsTitle(monthly: number, plan = 'TRYBE MVP Free'): stri
 export function freeScriptsLine(left: number | null, monthly: number, perSet: number): string {
   const what = `Each set is ${perSet} shooting scripts for one product, and writing one uses 1 of your ${monthly}.`
   const back = 'Unused sets do not carry over; you get a fresh ' + monthly + ' on the 1st of each month.'
-  const pro = 'Pro writes as many sets as you need, and batches of up to 300.'
+  const pro = 'Pro writes as many sets as you need.'
   if (left == null) return `${what} ${back} ${pro}`
   if (left <= 0) return `You have used all ${monthly} this month. Your next ${monthly} come on the 1st. ${pro}`
   return `${left} of ${monthly} left this month. ${what} ${back} ${pro}`

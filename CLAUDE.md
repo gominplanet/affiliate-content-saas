@@ -68,21 +68,30 @@ AI read of a brand's reply stays Pro and Plus; lib/labs-preview
 TRYBE_FREE_ALSO). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
 said as TRYBE MVP Free, never as a plan beside Pro. **TRYBE MVP Plus** (named so on
-2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is on sale since
-2026-11-30 (lib/trybe-plan, `TRYBE_PLAN_LIVE`): **$45/month or $450/year**
-(raised from $24/$240 the same day, before anyone bought it). Since
-2026-12-03 the **monthly** plan starts with **3 days free** (lib/trybe-plan
-TRYBE_TRIAL): card at signup, charged on day 4, cancel before costs nothing,
-one trial per creator (card and email, table trybe_plan_trials), the yearly
-plan charged at signup. The 3 days run on 20 videos, 20 brand scripts, 10
-brief reads, 10 suggested replies, 2 music tracks and 50 requests a day; the
-full month opens on day 4. TRYBE MVP Free plus the Video Builder (250 videos a month, a script
-for every one: the Video Builder writes each set's hooks, bodies and CTAs), 25
-sets of brand scripts (said on pages and in the tour as "250 brand scripts a
-month for ideas", lib/trybe-plan PAID_BRAND_SCRIPTS), 250 brief reads, 250 suggested replies, 20 new music tracks
-and 200 requests a day from the
-creator's own message (AI-written requests stay Pro). It stays $45 when Pro's
-price changes.
+2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is priced
+since 2026-12-16 at **$39/month, monthly only**: no yearly plan, no sale price
+(Seb: "just straight up priced at $39/month"). It goes back on sale the moment
+its $39 Stripe price id is in lib/trybe-plan (`TRYBE_MONTH_PRICE_ID`, or the
+env var STRIPE_PRICE_TRYBE_MONTH); `TRYBE_PLAN_LIVE` follows that id, and until
+then the button says it opens soon. Members who bought it earlier at $24, $45
+or $240/$450 a year keep their price (TRYBE_LEGACY_PRICES). Since 2026-12-03 the
+**monthly** plan starts with **3 days free** (lib/trybe-plan TRYBE_TRIAL):
+card at signup, charged on day 4, cancel before costs nothing, one trial per
+creator (card and email, table trybe_plan_trials). The 3 days run on 20 brand
+scripts, 10 brief reads, 10 suggested replies, 10 AI reads of brand replies and
+50 requests a day; the full month opens on day 4. It is sold **without the
+Video Builder** while video editing is off: TRYBE MVP Free plus 50 sets of
+brand scripts a month (500 scripts, 10 at a time; lib/trybe-plan
+PAID_BRAND_SCRIPTS), 500 brief reads, 250 suggested replies, 100 AI reads of
+what brands answer about how they count sales, and 200 requests a day from the
+creator's own message (AI-written requests stay Pro). Its AI has a monthly
+ceiling (TRYBE_PLAN_AI_CEILING_USD, $30) that every Plus action counts against,
+its sets and brief reads included, so a member never costs more than they pay;
+full use is about $22.50. It stays $39 when Pro's price changes.
+
+Brand scripts are **10 quick scripts at a time** (Seb, 2026-12-16): the batch
+door ("as many as the brand asks for, 10, 25, 50, 100, 300") is gone for every
+plan. Batches made before stay listed under the brand to open.
 
 Since 2026-12-15 **video editing is switched off** for every member on every
 plan, Pro included (Seb: "we're going to be sharing the Claude MVP kit
@@ -96,8 +105,8 @@ all that, that's okay"). One switch, lib/video-editing (VIDEO_EDITING_OFF). Sinc
 the website"): their code stays, and no menu row, search result, dashboard
 card, tour step or link leads into them. Uploads, videos already made, scripts
 and the rest still work.
-While it is off, **TRYBE MVP Plus is not on sale** (TRYBE_PLAN_LIVE follows the
-switch) and no page, plan list or answer may sell editing. Pro includes all of TRYBE MVP Plus (the Video Builder, 250 a month). It is a plan on a free tier (integrations.trybe_plan), never a
+While it is off no page, plan list or answer may sell editing, and TRYBE MVP
+Plus is sold on its scripts alone (above). Pro includes all of TRYBE MVP Plus. It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,
 and no Amazon, Creator or Studio plan to quote. Those
 tier names still exist in `lib/tier.ts` for legacy accounts; never present

@@ -21,7 +21,7 @@ import { useState } from 'react'
 import { TIERS as PLAN_TIERS, SELLABLE_TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL } from '@/lib/guarantee'
 import { AFFILIATE_CAMPAIGN, AFFILIATE_RATE } from '@/lib/affiliate-campaign'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 
 // The terms themselves now live in lib/affiliate-campaign.ts, so the in-app
 // ReferralBanner quotes the same numbers instead of retyping them. Only the
@@ -203,7 +203,7 @@ function Why() {
             text to copy, never as links: "yourname" is a placeholder. */}
         <div className="dual" id="trybe-plus">
           <Check solid />
-          <p><b>Promoting {TRYBE_PLAN_NAME}?</b> Send people straight to the TRYBE page: put your code on trybemvp.com, like <code>trybemvp.com/?via=yourname</code>, or use <code>www.mvpaffiliate.io/trybe-free?via=yourname</code>. Your code is the part after <code>?via=</code> in your own referral link. {TRYBE_PLAN_NAME} is ${TRYBE_PLAN_PRICE.month} a month (with {TRYBE_TRIAL_DAYS} days free) or ${TRYBE_PLAN_PRICE.year} a year. Your audience gets the same <b>{CAMPAIGN.audienceDiscount}</b>, you earn the same {CAMPAIGN.commissionPct}% of every payment, and someone who starts on TRYBE MVP Free and upgrades within {CAMPAIGN.cookieDays} days still counts.</p>
+          <p><b>Promoting {TRYBE_PLAN_NAME}?</b> Send people straight to the TRYBE page: put your code on trybemvp.com, like <code>trybemvp.com/?via=yourname</code>, or use <code>www.mvpaffiliate.io/trybe-free?via=yourname</code>. Your code is the part after <code>?via=</code> in your own referral link. {TRYBE_PLAN_NAME} is ${TRYBE_PLAN_PRICE.month} a month (with {TRYBE_TRIAL_DAYS} days free){TRYBE_PLAN_YEARLY ? ` or $${TRYBE_PLAN_PRICE.year} a year` : ''}. Your audience gets the same <b>{CAMPAIGN.audienceDiscount}</b>, you earn the same {CAMPAIGN.commissionPct}% of every payment, and someone who starts on TRYBE MVP Free and upgrades within {CAMPAIGN.cookieDays} days still counts.</p>
         </div>
       </div>
     </section>

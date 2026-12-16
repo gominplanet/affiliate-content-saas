@@ -14,11 +14,19 @@
 
 import { readFileSync, statSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS } from '../lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_TRIAL_DAYS, TRYBE_PLUS_TOUR } from '../lib/trybe-plan'
+
+// PART 2 AS VOICED (2026-12-03 to 2026-12-08): TRYBE MVP Plus at $45 a month or $450 a year, with the Video
+// Builder's 250 videos, 250 brand scripts, 250 replies and 200 requests a day. Since 2026-12-16 the plan is $39 a
+// month without the Video Builder and with 500 brand scripts, so part 2 plays nowhere (lib/trybe-plan
+// TRYBE_PLUS_TOUR) until it is made again. These pin what it says, so it is never mistaken for the plan.
+const TRYBE_PLAN_PRICE = { month: 45, year: 450 }
+const PAID_VIDEOS_MONTHLY = 250, PAID_BRAND_SCRIPTS = 250, PAID_REPLIES_MONTHLY = 250, PAID_DAILY_SENDS = 200
 import { MODE_WORDS, DEFAULT_KIT } from '../lib/look-kit'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
+check('part 2 says the old plan, so no page plays it', TRYBE_PLUS_TOUR === false)
 const read = (p: string) => readFileSync(p, 'utf8')
 const DASH = /[\u2013\u2014]| - /
 
@@ -31,16 +39,16 @@ const P = read('app/trybe-free/page.tsx')
 const at = P.indexOf('THE TOUR, IN THE HERO (Seb, 2026-11-30')
 const sec = P.slice(at, P.indexOf('</figure>', at))
 check('in the hero beside the headline, above the Top 100 strip and what is free', at > 0 && P.indexOf('<h1') < at && at < P.indexOf('<TopStrip') && at < P.indexOf('What you get, free') && /<figure aria-label="A tour of TRYBE on MVP"/.test(sec))
-check('the whole tour (with TRYBE MVP and its price) only where the plan card shows; TRYBE Free alone everywhere else', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /const tour = showPlan \? `\$\{TOUR\}-full` : TOUR/.test(P) && /const TOUR = '\/videos\/trybe-free-tour'/.test(P))
+check('the whole tour (with TRYBE MVP and its price) only where the plan card shows; TRYBE Free alone everywhere else', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /const fullTour = showPlan && TRYBE_PLUS_TOUR/.test(P) && /const tour = fullTour \? `\$\{TOUR\}-full` : TOUR/.test(P) && /const TOUR = '\/videos\/trybe-free-tour'/.test(P))
 check('wide on larger screens, upright on phones, each with its poster', /className="hidden sm:block[^"]*"[^>]*poster=\{`\$\{tour\}-wide\.jpg`\}/.test(sec) && /className="sm:hidden[^"]*"[^>]*poster=\{`\$\{tour\}-tall\.jpg`\}/.test(sec) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(sec) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(sec) && !/\$\{TOUR\}/.test(sec))
 check('nothing loads until played, both play inline with controls', (sec.match(/preload="none"/g) || []).length === 2 && (sec.match(/controls playsInline/g) || []).length === 2 && !/autoPlay/.test(sec))
-check('the words around it name the paid plan only with it, and no price', /\{showPlan \? 'Three minute tour' : 'One minute tour'\}, sound on\./.test(sec) && /\{showPlan \? ` TRYBE MVP Free, then \$\{TRYBE_PLAN_NAME\}\.` : ''\}/.test(sec) && !/\$\d/.test(sec))
+check('the words around it name the paid plan only with it, and no price', /\{fullTour \? 'Three minute tour' : 'One minute tour'\}, sound on\./.test(sec) && /\{fullTour \? ` TRYBE MVP Free, then \$\{TRYBE_PLAN_NAME\}\.` : ''\}/.test(sec) && !/\$\d/.test(sec))
 
 // ── the homepage band: the same tour, TRYBE Free and TRYBE MVP side by side ──
 // (Seb, 2026-11-30: "the main one at mvpaffiliate.io to upsell the trybe features")
 const L = read('app/page.tsx')
 const band = L.slice(L.indexOf('// trybe-free-band:start'), L.indexOf('// trybe-free-band:end'))
-check('the homepage band plays the whole tour only while TRYBE MVP is on sale, TRYBE Free alone otherwise', /const tour = TRYBE_PLAN_LIVE \? '\/videos\/trybe-free-tour-full' : '\/videos\/trybe-free-tour'/.test(L) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(band) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(band) && (band.match(/preload="none"/g) || []).length === 2 && !/autoPlay/.test(band))
+check('the homepage band plays the whole tour only while TRYBE MVP is on sale, TRYBE Free alone otherwise', /const tour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR \? '\/videos\/trybe-free-tour-full' : '\/videos\/trybe-free-tour'/.test(L) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(band) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(band) && (band.match(/preload="none"/g) || []).length === 2 && !/autoPlay/.test(band))
 check('the band shows TRYBE MVP only while on sale, its price read from the plan, never typed', /\{TRYBE_PLAN_LIVE && \(/.test(band) && /\$\{TRYBE_PLAN_PRICE\.month\}/.test(band) && !/\$\d/.test(band) && /\{PAID_VIDEOS_MONTHLY\} videos a month/.test(band))
 check('its links say where they go: the plan on the TRYBE page, and the TRYBE page', /href="\/trybe-free#trybe-mvp"[\s\S]{0,260}See the \{TRYBE_PLAN_NAME\} plan/.test(band) && /id="trybe-mvp"/.test(P) && /See everything on the TRYBE page/.test(band))
 check('it tells Pro members they already have it', /On Pro\? It already includes all of \$\{TRYBE_PLAN_NAME\}\./.test(band))

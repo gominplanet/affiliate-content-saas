@@ -15,6 +15,7 @@ import {
   TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_CHECKOUT_NOTE, TRYBE_TRIAL_CTA, TRYBE_TRIAL_THEN, TRYBE_TRIAL_CARD, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_MUSIC_MONTHLY, PAID_DAILY_SENDS,
 } from '../lib/trybe-plan'
 import TrybePlanButton from '../components/trybe/TrybePlanButton'
+import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
 
@@ -34,7 +35,7 @@ check('used up in the trial: says the full month opens on day 4', paidLeftWords(
 // customer who never had a TRYBE trial gets one; an account or email that had
 // one starts charged (lib/trybe-plan-server trybeTrialHadBefore, then the webhook's card match).
 check('only the monthly plan, for an account and email with no trial before, starts with the free days', trybeTrialAtCheckout({ interval: 'month', hadTrial: false }) && !trybeTrialAtCheckout({ interval: 'year', hadTrial: false }) && !trybeTrialAtCheckout({ interval: 'month', hadTrial: true }))
-check('said plainly, with no dashes', /\$0 today, then \$45 a month from day 4\. Cancel before then and you pay nothing\./.test(TRYBE_TRIAL_UNDER_BUTTON) && /20 finished videos, 20 brand scripts, 10 brief reads, 10 suggested replies, 2 music tracks and 50 requests a day\. The full month opens on day 4\./.test(TRYBE_TRIAL_HOLDS) && /You pay \$0 today\. TRYBE MVP Plus is charged \$45 on day 4/.test(TRYBE_TRIAL_CHECKOUT_NOTE) && /One free trial per creator/.test(TRYBE_TRIAL_CHECKOUT_NOTE) && ![TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_CHECKOUT_NOTE, TRYBE_TRIAL_CTA].some((x) => DASH.test(x)))
+check('said plainly, with no dashes', /\$0 today, then \$39 a month from day 4\. Cancel before then and you pay nothing\./.test(TRYBE_TRIAL_UNDER_BUTTON) && (VIDEO_EDITING_OFF ? /include 20 brand scripts, 10 brief reads, 10 suggested replies and 50 requests a day\. The full month opens on day 4\./ : /20 finished videos, 20 brand scripts, 10 brief reads, 10 suggested replies, 2 music tracks and 50 requests a day\. The full month opens on day 4\./).test(TRYBE_TRIAL_HOLDS) && /You pay \$0 today\. TRYBE MVP Plus is charged \$39 on day 4/.test(TRYBE_TRIAL_CHECKOUT_NOTE) && /One free trial per creator/.test(TRYBE_TRIAL_CHECKOUT_NOTE) && ![TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_CHECKOUT_NOTE, TRYBE_TRIAL_CTA].some((x) => DASH.test(x)))
 
 // ── the checkout and Stripe ──
 const CO = read('app/api/stripe/trybe-checkout/route.ts')
@@ -52,14 +53,14 @@ check('the Video Builder’s videos and the music tracks follow the trial, never
 
 // ── the pages ──
 const html = renderToString(React.createElement(TrybePlanButton, {})).replace(/<!-- -->/g, '')
-check('the button: the monthly plan says 3 days free and what the card pays', /Try TRYBE MVP Plus free for 3 days/.test(html) && /\$0 today, then \$45 a month from day 4/.test(html) && /One free trial per creator/.test(html))
+check('the button: the monthly plan says 3 days free and what the card pays', /Try TRYBE MVP Plus free for 3 days/.test(html) && /\$0 today, then \$39 a month from day 4/.test(html) && /One free trial per creator/.test(html))
 const SALES = read('app/trybe-free/page.tsx')
-check('the sales page says what the free days hold, and no longer "no free week"', /\{TRYBE_TRIAL_HOLDS\} Cancel any time\./.test(SALES) && /\{TRYBE_TRIAL_SHORT\} on the monthly plan\. Nothing is charged until day \{TRYBE_TRIAL_DAYS \+ 1\}\./.test(SALES) && !/No free week: TRYBE MVP Free is the way to try it/.test(SALES))
+check('the sales page says what the free days hold, and no longer "no free week"', /\{TRYBE_TRIAL_HOLDS\} Cancel any time\./.test(SALES) && /\{TRYBE_TRIAL_SHORT\}\{TRYBE_PLAN_YEARLY \? ' on the monthly plan' : ''\}\. Nothing is charged until day \{TRYBE_TRIAL_DAYS \+ 1\}\./.test(SALES) && !/No free week: TRYBE MVP Free is the way to try it/.test(SALES))
 // THE COPY SAYS THE TRIAL WITH CARD EVERYWHERE (Seb, 2026-12-03: "just adjust all copy on the sales page ... and the original page as well").
-check('the sales page FAQ says there is a free trial, what the card does, and that the yearly plan has none', /q: `Is there a free trial of \$\{TRYBE_PLAN_NAME\}\?`, a: `Yes, on the monthly plan:/.test(SALES) && /q: 'Why does the free trial need my card\?'/.test(SALES) && /\$\{TRYBE_TRIAL_CARD\}/.test(SALES) && !/Is there a free week on/.test(SALES) && !/is charged when you start it/.test(SALES))
+check('the sales page FAQ says there is a free trial, what the card does, and that a yearly plan (sold by the month only now) has none', /q: `Is there a free trial of \$\{TRYBE_PLAN_NAME\}\?`, a: `Yes: \$\{TRYBE_TRIAL_DAYS\} days free\. /.test(SALES) && /\$\{TRYBE_PLAN_YEARLY \? ` The yearly plan, \$\$\{TRYBE_PLAN_PRICE\.year\} a year, has no free trial and is charged when you join\.` : ''\}/.test(SALES) && /q: 'Why does the free trial need my card\?'/.test(SALES) && /\$\{TRYBE_TRIAL_CARD\}/.test(SALES) && !/Is there a free week on/.test(SALES) && !/is charged when you start it/.test(SALES))
 check('the sales page hero, buttons and closing offer the 3 free days', (SALES.match(/\{TRYBE_TRIAL_CTA\}<\/a>/g) || []).length === 2 && /try <b style=\{\{ color: C\.text \}\}>\{TRYBE_PLAN_NAME\}<\/b> free for \{TRYBE_TRIAL_DAYS\} days, then/.test(SALES) && /\$\{TRYBE_TRIAL_THEN\}, cancel any time/.test(SALES) && /\$\{TRYBE_PLAN_NAME\}: \$\{TRYBE_TRIAL_UNDER_BUTTON\}/.test(SALES))
-check('the home page TRYBE band and the pricing page say it too', /\{TRYBE_TRIAL_SHORT\} on the monthly plan\. Nothing is charged until day \{TRYBE_TRIAL_DAYS \+ 1\}\./.test(read('app/page.tsx')) && /\{TRYBE_PLAN_NAME\}: \{TRYBE_TRIAL_THEN\}\./.test(read('app/pricing/page.tsx')))
-check('the short lines say it with no dashes', TRYBE_TRIAL_THEN === '3 days free, then $45 a month' && /nothing is charged until day 4\./.test(TRYBE_TRIAL_CARD) && !DASH.test(TRYBE_TRIAL_THEN + TRYBE_TRIAL_CARD))
+check('the home page TRYBE band and the pricing page say it too', /\{TRYBE_TRIAL_SHORT\}\. Nothing is charged until day \{TRYBE_TRIAL_DAYS \+ 1\}\./.test(read('app/page.tsx')) && /\{TRYBE_PLAN_NAME\}: \{TRYBE_TRIAL_THEN\}\./.test(read('app/pricing/page.tsx')))
+check('the short lines say it with no dashes', TRYBE_TRIAL_THEN === '3 days free, then $39 a month' && /nothing is charged until day 4\./.test(TRYBE_TRIAL_CARD) && !DASH.test(TRYBE_TRIAL_THEN + TRYBE_TRIAL_CARD))
 const O = read('components/labs/TrybeOutreach.tsx')
 check('inside TRYBE, the plan card says it is the free trial, when it ends and what it holds', /\{TRYBE_PLAN_NAME\}\{paidInfo\.trial \? ', free trial' : ''\}/.test(O) && /Your free days end \$\{new Date\(paidInfo\.trial\.endsAt\)/.test(O) && /\{TRYBE_TRIAL_HOLDS\}/.test(O))
 const B = read('app/(dashboard)/billing/page.tsx'), PS = read('app/api/stripe/plan-status/route.ts')

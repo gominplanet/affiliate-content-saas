@@ -65,8 +65,8 @@ export const TOURS: Record<string, Tour> = {
       { target: ['cr-brands'], title: 'Pick a brand', body: 'The brands you work with on TRYBE, A to Z. Press one to open its page with its products and what MVP has from it.' },
       { target: ['cr-product'], title: 'Pick the product', body: 'Pick the product the scripts are for, or type it. Below it, what MVP has from the brand: its brief on TRYBE, documents it sent you, and a place to add a PDF.' },
       { target: ['cr-context'], title: 'Add context, if you like', body: 'Say who or what the scripts are about beyond the product, like who is on camera or where you film. MVP ties it to the product.' },
-      { target: ['cr-doors'], title: 'Quick scripts or a batch', body: 'Quick scripts give you a set of videos to film today. A batch writes as many as the brand asks for, and shows MVP’s plan before it writes.' },
-      { target: ['cr-saved'], title: 'Every script for this brand', body: 'Your batches and your quick sets for this brand, kept here so you can come back to them.' },
+      { target: ['cr-doors'], title: 'Ten quick scripts', body: 'Write quick scripts gives you ten different videos to film today, each with its hook, its lines and its shots. Need more? Write another set.' },
+      { target: ['cr-saved'], title: 'Every script for this brand', body: 'Your sets for this brand, kept here so you can come back to them.' },
     ],
   },
 

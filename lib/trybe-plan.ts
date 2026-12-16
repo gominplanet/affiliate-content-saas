@@ -10,11 +10,21 @@
 // months' price, as before). Nobody had subscribed at $24 or $240, and those
 // two prices are still recognised below, so no account could lose its plan.
 //
+// $39 A MONTH, MONTHLY ONLY, NO VIDEO BUILDER (Seb, 2026-12-16: "Let's make
+// the final price of Tribe MVP at $39 per month. no sale. just straight up
+// priced at $39/month", and "go for A": 500 brand scripts and 500 brief reads
+// a month). Video editing is off (lib/video-editing), so the plan is sold on
+// what works: scripts, brief reads, replies and requests. No yearly plan is
+// offered. Nobody had bought it at $45 or $450, and both prices stay
+// recognised, so no account could lose its plan.
+//
 // Everything in TRYBE MVP Free (lib/trybe-free), and:
-//   - the Video Builder, PAID_VIDEOS_MONTHLY videos a month;
-//   - PAID_SCRIPTS_MONTHLY sets of brand scripts a month (Free has 3);
+//   - PAID_SCRIPTS_MONTHLY sets of brand scripts a month, ten scripts a set (Free has 3);
+//   - PAID_BRIEF_READS_MONTHLY brief reads a month (Free has 10);
 //   - PAID_REPLIES_MONTHLY suggested replies a month;
-//   - requests from their own message, PAID_DAILY_SENDS a day (Free has 20).
+//   - PAID_REPLY_READS_MONTHLY AI reads of a brand's reply in Sales tracking a month;
+//   - requests from their own message, PAID_DAILY_SENDS a day (Free has 20);
+//   - the Video Builder, PAID_VIDEOS_MONTHLY videos a month, while video editing is on.
 // AI-written requests stay Pro. Everything outside TRYBE stays as on TRYBE
 // Free: a locked preview with the way to Pro.
 //
@@ -41,69 +51,94 @@ import { canUsePreview, previewOpenToPro, type PreviewFeature } from '@/lib/labs
 import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
-export const TRYBE_PLAN_PRICE = { month: 45, year: 450 } as const
+/** $39 a month (2026-12-16). `year` is the yearly plan's Stripe price,
+ *  $450, which is no longer offered (TRYBE_PLAN_YEARLY): kept so the checkout
+ *  check and a record of it read right. */
+export const TRYBE_PLAN_PRICE = { month: 39, year: 450 } as const
+/** Sold by the month only (Seb, 2026-12-16: "just straight up priced at
+ *  $39/month"). No page offers the year and checkout refuses it. */
+export const TRYBE_PLAN_YEARLY = false
+
+/** The $39 monthly price in Stripe, on the product MVP AFFILIATE TRYBE. Empty
+ *  until it is made in Stripe: checkout refuses a price that does not charge
+ *  what the page shows, so the plan goes on sale (TRYBE_PLAN_LIVE) the moment
+ *  this holds the price's id. Price ids are not secrets. */
+export const TRYBE_MONTH_PRICE_ID = ''
 
 /** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
- *  admin could start its checkout, so the path was tested on the live site
- *  first; the sales page shows the plan and the whole tour while it is on.
- *  NOT SOLD WHILE VIDEO EDITING IS OFF (lib/video-editing; Seb, 2026-12-15:
- *  "turn off everything, even for Pro, anything that has to do with video
- *  editing"): the Video Builder is most of what it sells, and a page may claim
- *  only what MVP does. The pages already show TRYBE MVP Free alone while this
- *  is off, and the plan comes back on sale with the switch. Members already on
- *  it keep their plan; what happens to it is Seb's call. */
-export const TRYBE_PLAN_LIVE = !VIDEO_EDITING_OFF
+ *  admin can start its checkout and see it on the pages (?preview=mvp), so the
+ *  path is tested on the live site first. It was off from 2026-12-15 while
+ *  video editing went off, as the Video Builder was most of what it sold; it
+ *  is sold again at $39 a month without the Video Builder (Seb, 2026-12-16)
+ *  once its Stripe price is in (TRYBE_MONTH_PRICE_ID). */
+export const TRYBE_PLAN_LIVE = TRYBE_MONTH_PRICE_ID !== ''
 
-/** The Stripe prices, on the products MVP AFFILIATE TRYBE and MVP AFFILIATE
- *  TRYBE ANNUAL in the Gominplanet account: $45 a month and $450 a year
- *  (created 2026-11-30, "TRYBE MVP Plus $45 a month" and "TRYBE MVP Plus $450 a
- *  year"). An env value wins, so a price can be replaced without a deploy;
- *  checkout refuses a price that does not charge what the page shows. Price
- *  ids are not secrets. */
+/** THE TOUR'S TRYBE MVP Plus PART (scripts/trybe-tour/part2.html, the
+ *  trybe-free-tour-full videos) shows the Video Builder and says $45 a month,
+ *  250 brand scripts and $450 a year: since 2026-12-16 none of that is the
+ *  plan, so it plays nowhere until it is made again. The pages play TRYBE MVP
+ *  Free's part alone. */
+export const TRYBE_PLUS_TOUR = false
+
+/** The Stripe prices: the $39 month (TRYBE_MONTH_PRICE_ID) and the $450 year
+ *  on MVP AFFILIATE TRYBE ANNUAL (created 2026-11-30, no longer offered). An
+ *  env value wins, so a price can be replaced without a deploy. The month's
+ *  env name is new with the $39 price, so an old value holding the $45 price
+ *  can never win over it. */
 export function trybePriceIds(): { month: string; year: string } {
   return {
-    month: (process.env.STRIPE_PRICE_TRYBE || 'price_1Uhcg12KmjmdOzcfnzxzBYmu').trim(),
+    month: (process.env.STRIPE_PRICE_TRYBE_MONTH || TRYBE_MONTH_PRICE_ID).trim(),
     year: (process.env.STRIPE_PRICE_TRYBE_ANNUAL || 'price_1Uhcg42KmjmdOzcfQPeV0kvz').trim(),
   }
 }
 
-/** The first prices, $24 a month and $240 a year (2026-11-30, never bought).
- *  Still read as TRYBE MVP Plus, so a subscription on one keeps its plan. */
+/** Earlier prices, still read as TRYBE MVP Plus so a subscription on one keeps
+ *  its plan: $24 a month and $240 a year (2026-11-30, never bought), and $45 a
+ *  month (2026-11-30 to 2026-12-16, never bought). */
 export const TRYBE_LEGACY_PRICES: Readonly<Record<string, 'month' | 'year'>> = {
   price_1UhVd92KmjmdOzcfzUojVoxv: 'month',
   price_1UhVdG2KmjmdOzcfF1rSYDHg: 'year',
+  price_1Uhcg12KmjmdOzcfnzxzBYmu: 'month',
 }
 
 /** Which TRYBE MVP Plus price this is, or null for any other price. */
 export function trybeIntervalOfPrice(priceId: string | null | undefined): 'month' | 'year' | null {
   if (!priceId) return null
   const ids = trybePriceIds()
-  return priceId === ids.month ? 'month' : priceId === ids.year ? 'year' : TRYBE_LEGACY_PRICES[priceId] ?? null
+  return ids.month && priceId === ids.month ? 'month' : priceId === ids.year ? 'year' : TRYBE_LEGACY_PRICES[priceId] ?? null
 }
 
 export const PAID_VIDEOS_MONTHLY = 250
-export const PAID_SCRIPTS_MONTHLY = 25
-// Raised 2026-12-03 (Seb: "Let's do 250 brief reads as well. Let's do 250 suggested replies as well. Let's do
-// 20 music tracks"), off the real cost per use in ai_usage over 30 days: a brief read $0.019, a suggested reply
-// $0.0075, a set of brand scripts $0.137, a music track about $0.08 with its check.
-/** Brand scripts a month as the pages say it: 250, one for every video the
- *  Video Builder makes. The Video Builder also writes the hooks, bodies and
- *  CTAs of every set it makes, not counted here (app/api/labs/trybe-studio
- *  'scripts', $0.062 a write), so every video has its script (Seb,
- *  2026-12-03: "if we tell people they can make 250 videos a month, they need
- *  the scripts to accompany that"). */
+// Raised 2026-12-16 (Seb: "go for A", with video editing off: "We have a little bit more wiggle room to add
+// some brand scripts"), from 25 sets and 250 brief reads, off the real cost per use in ai_usage over 30 days:
+// a set of brand scripts $0.137 to $0.15, a brief read $0.019 to $0.023, a suggested reply $0.0075.
+export const PAID_SCRIPTS_MONTHLY = 50
+/** Brand scripts a month as the pages say it: 500, ten to a set. One set is
+ *  one press of Write quick scripts: ten videos for one product, each with its
+ *  hook, the lines to say, the B-roll and its call to action (lib/trybe-playbook
+ *  VIDEO_IDEAS). There are no batches since 2026-12-16 (Seb: "just let people
+ *  do 10 quick scripts at a time"). */
 export const PAID_BRAND_SCRIPTS = PAID_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
-export const PAID_BRIEF_READS_MONTHLY = 250
+export const PAID_BRIEF_READS_MONTHLY = 500
 export const PAID_REPLIES_MONTHLY = 250
+/** AI reads of a brand's reply in Sales tracking (app/api/attribution
+ *  read-reply) a billing month, then MVP's own rules read it, and say so. It
+ *  had no count, so the plan had no most it could cost (2026-12-16). The
+ *  free days hold TRIAL_REPLY_READS. */
+export const PAID_REPLY_READS_MONTHLY = 100
+export const TRIAL_REPLY_READS = 10
 export const PAID_DAILY_SENDS = 200
 /** New music tracks a month; the shared library is open on top. */
 export const PAID_MUSIC_MONTHLY = 20
-/** A circuit breaker on AI spend a calendar month. Full use of every
- *  allowance, as booked in ai_usage (2026-12-03): about $13 for the scripts,
- *  brief reads, replies, music and upload notes, plus the Video Builder's
- *  $12 (filmed in long takes) to $34 (250 separate recordings, each booked
- *  a $0.10 transcript). Never shown in dollars. */
-export const TRYBE_PLAN_AI_CEILING_USD = 35
+/** A circuit breaker on AI spend a calendar month, where spendGate applies
+ *  it. Full use of every allowance with video editing off, at the highest
+ *  cost per use measured (2026-12-16): 50 sets $7.50, 500 brief reads $11.50,
+ *  250 replies $1.90, 100 reply reads about $1.60, about $22.50 in all. The
+ *  breaker counts a calendar month and the allowances a billing month, so it
+ *  sits above full use with room for the two to overlap. With video editing
+ *  on, the Video Builder added $12 to $34 and music $1.60. Never shown in
+ *  dollars. */
+export const TRYBE_PLAN_AI_CEILING_USD = VIDEO_EDITING_OFF ? 30 : 60
 
 // ── THE 3-DAY FREE TRIAL ────────────────────────────────────────────────
 export const TRYBE_TRIAL_DAYS = 3
@@ -178,8 +213,11 @@ export const TRYBE_TRIAL_CTA = `Try ${TRYBE_PLAN_NAME} free for ${TRYBE_TRIAL_DA
 export const TRYBE_TRIAL_ONCE = 'One free trial per creator: if your card or email already had one, your first month is charged the day you join.'
 /** The line under the button: what happens to the card. */
 export const TRYBE_TRIAL_UNDER_BUTTON = `$0 today, then $${TRYBE_PLAN_PRICE.month} a month from day ${TRYBE_TRIAL_DAYS + 1}. Cancel before then and you pay nothing.`
-/** What the free days hold, said the same everywhere. */
-export const TRYBE_TRIAL_HOLDS = `Your ${TRYBE_TRIAL_DAYS} free days include ${TRYBE_TRIAL.videos} finished videos, ${TRIAL_BRAND_SCRIPTS} brand scripts, ${TRYBE_TRIAL.briefReads} brief reads, ${TRYBE_TRIAL.replies} suggested replies, ${TRYBE_TRIAL.music} music tracks and ${TRYBE_TRIAL.dailySends} requests a day. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.`
+/** What the free days hold, said the same everywhere: only what works, so no
+ *  videos or music while video editing is off (lib/video-editing). */
+export const TRYBE_TRIAL_HOLDS = VIDEO_EDITING_OFF
+  ? `Your ${TRYBE_TRIAL_DAYS} free days include ${TRIAL_BRAND_SCRIPTS} brand scripts, ${TRYBE_TRIAL.briefReads} brief reads, ${TRYBE_TRIAL.replies} suggested replies and ${TRYBE_TRIAL.dailySends} requests a day. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.`
+  : `Your ${TRYBE_TRIAL_DAYS} free days include ${TRYBE_TRIAL.videos} finished videos, ${TRIAL_BRAND_SCRIPTS} brand scripts, ${TRYBE_TRIAL.briefReads} brief reads, ${TRYBE_TRIAL.replies} suggested replies, ${TRYBE_TRIAL.music} music tracks and ${TRYBE_TRIAL.dailySends} requests a day. The full month opens on day ${TRYBE_TRIAL_DAYS + 1}.`
 /** THE BUTTON FOR AN ACCOUNT THAT ALREADY HAD ITS TRIAL (the server says so,
  *  app/api/stripe/trybe-checkout GET): it starts charged, and says it before
  *  anyone pays, instead of promising "$0 today". */
@@ -250,28 +288,28 @@ export function trybePlanLine(interval: 'month' | 'year'): string {
     : `${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month`
 }
 
-/** What TRYBE MVP Plus includes, said the same on every page. */
+/** What TRYBE MVP Plus includes, said the same on every page: only what
+ *  works, so no Video Builder while video editing is off (lib/video-editing). */
 export const TRYBE_PLAN_INCLUDES: readonly string[] = [
   'Everything in TRYBE MVP Free',
-  `The Video Builder: ${PAID_VIDEOS_MONTHLY} finished videos a month`,
-  'Scripts for every video: the Video Builder writes the hooks, bodies and CTAs for each set',
-  `Plus ${PAID_BRAND_SCRIPTS} brand scripts a month for ideas`,
+  ...(VIDEO_EDITING_OFF ? [] : [
+    `The Video Builder: ${PAID_VIDEOS_MONTHLY} finished videos a month`,
+    'Scripts for every video: the Video Builder writes the hooks, bodies and CTAs for each set',
+  ]),
+  `${PAID_BRAND_SCRIPTS} brand scripts a month, ${SCRIPTS_PER_SET} at a time, each with its hook, lines, B-roll and call to action`,
+  `${PAID_BRIEF_READS_MONTHLY} brief reads a month, so the scripts follow each brand\u2019s brief`,
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,
+  `${PAID_REPLY_READS_MONTHLY} AI reads a month of what brands answer about how they count your sales`,
 ]
 
-/** What a member on TRYBE MVP Plus has today: the plan's list without the
- *  Video Builder while video editing is switched off (lib/video-editing), so
- *  the Billing page lists only what works. */
-export const TRYBE_PLAN_INCLUDES_NOW: readonly string[] = VIDEO_EDITING_OFF
-  ? TRYBE_PLAN_INCLUDES.filter((x) => !/Video Builder/.test(x))
-  : TRYBE_PLAN_INCLUDES
+/** What a member on TRYBE MVP Plus has today, for the Billing page: the
+ *  same list, which already says only what works. */
+export const TRYBE_PLAN_INCLUDES_NOW: readonly string[] = TRYBE_PLAN_INCLUDES
 
 /** Why a checkout for TRYBE MVP Plus cannot start, or null when it can. Pure. */
 export function trybeCheckoutRefusal(o: { tier: string; isAdmin: boolean; hasLiveSubscription: boolean; onTrybePlan: boolean }): string | null {
-  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return VIDEO_EDITING_OFF
-    ? `${TRYBE_PLAN_NAME} is not on sale while video editing is switched off in MVP. TRYBE MVP Free is open now.`
-    : `${TRYBE_PLAN_NAME} opens soon. TRYBE MVP Free is open now.`
+  if (!TRYBE_PLAN_LIVE && !o.isAdmin) return `${TRYBE_PLAN_NAME} opens soon. TRYBE MVP Free is open now.`
   if (o.onTrybePlan) return `You are already on ${TRYBE_PLAN_NAME}. Manage it on the Billing page.`
   if (o.tier === 'pro') return `Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.`
   if (o.hasLiveSubscription) return 'Your account already has a plan, so a second one is not started. Manage it on the Billing page.'

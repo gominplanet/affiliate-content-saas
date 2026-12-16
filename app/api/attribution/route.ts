@@ -22,6 +22,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview, canUseTrybePreview } from '@/lib/labs-preview'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
+import { plusCountWindow, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS } from '@/lib/trybe-plan'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { brandKeyOf } from '@/lib/ad-watch'
@@ -279,9 +280,22 @@ export async function POST(request: Request) {
     let why: string | null = null
     // The AI read is on Pro and TRYBE MVP Plus; TRYBE MVP Free gets MVP's own
     // rules (Seb opened Sales tracking to Free on 2026-12-15), and is told so.
-    const aiOpen = canUsePreview('attribution_check', tier) || !!(await trybePlanStateFor(db as Parameters<typeof trybePlanStateFor>[0], ownerId)).plan
+    // TRYBE MVP Plus has PAID_REPLY_READS_MONTHLY a billing month (the free
+    // days TRIAL_REPLY_READS), then the rules, said so (2026-12-16: the plan at
+    // $39 has a most it can cost). A count that fails spends nothing either.
+    const pro = canUsePreview('attribution_check', tier)
+    const plus = pro ? null : await trybePlanStateFor(db as Parameters<typeof trybePlanStateFor>[0], ownerId)
+    let aiOpen = pro || !!plus?.plan
     if (!aiOpen) why = 'The AI read of a reply is on Pro and TRYBE MVP Plus, so MVP read it by its own rules'
-    else try {
+    else if (plus?.plan) {
+      const monthly = plus.trialing ? TRIAL_REPLY_READS : PAID_REPLY_READS_MONTHLY
+      const since = plusCountWindow({ periodStart: plus.periodStart, periodEnd: plus.periodEnd }).startISO
+      const { count, error: cErr } = await anyDb(db).from('ai_usage').select('id', { count: 'exact', head: true })
+        .eq('user_id', ownerId).eq('feature', 'attribution_reply_read').gte('created_at', since)
+      if (cErr) { aiOpen = false; why = 'MVP could not count your AI reads just now, so it read this one by its own rules' }
+      else if ((count ?? 0) >= monthly) { aiOpen = false; why = `You have used the ${monthly} AI reads of brand replies ${plus.trialing ? 'in your free trial' : 'this month'}, so MVP read it by its own rules` }
+    }
+    if (aiOpen) try {
       const msg = await createAnthropicClient().messages.create({
         model: READ_MODEL, max_tokens: 900, system: REPLY_SYSTEM,
         messages: [{ role: 'user', content: `Brand: ${program.brand_name}\nProgram: ${program.name || program.brand_name}\nThe brand's reply, between the markers:\n<<<\n${text}\n>>>` }],

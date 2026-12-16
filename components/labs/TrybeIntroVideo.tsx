@@ -31,11 +31,14 @@ async function api(body: Record<string, unknown>) {
   return d
 }
 
-export default function TrybeIntroVideo({ core, onWriteCore }: {
+export default function TrybeIntroVideo({ core, onWriteCore, onState }: {
   /** The creator's core message: the words of every request. */
   core: string
   /** Open the core message to write or edit it. */
   onWriteCore: () => void
+  /** Where the intro stands, for the folded card in Find brands: added or
+   *  not, switched off, or 'failed' when MVP could not read it. */
+  onState?: (s: { has: boolean; off: boolean } | 'failed') => void
 }) {
   const [video, setVideo] = useState<IntroVideo | null>(null)
   const [migrated, setMigrated] = useState(true)
@@ -77,13 +80,21 @@ export default function TrybeIntroVideo({ core, onWriteCore }: {
     } finally { setOnTrybeBusy(false) }
   }, [])
 
+  const [read, setRead] = useState<'no' | 'yes' | 'failed'>('no')
   useEffect(() => {
     api({ action: 'intro_get' }).then((d) => {
       setMigrated(d.migrated !== false)
       setVideo(d.video || null)
       setOff(d.off === true)
-    }).catch((e) => setError(e instanceof Error ? e.message : 'MVP did not answer.'))
+      setRead('yes')
+    }).catch((e) => { setError(e instanceof Error ? e.message : 'MVP did not answer.'); setRead('failed') })
   }, [])
+  const stateRef = useRef(onState)
+  stateRef.current = onState
+  useEffect(() => {
+    if (read === 'failed') stateRef.current?.('failed')
+    else if (read === 'yes') stateRef.current?.({ has: !!video, off })
+  }, [read, video, off])
 
   const upload = useCallback(async (f: File) => {
     setError(null)

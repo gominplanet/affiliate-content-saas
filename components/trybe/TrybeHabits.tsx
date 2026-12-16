@@ -16,7 +16,8 @@
 import type React from 'react'
 import { Trophy, Search, Send, Wallet, Clapperboard, ShieldCheck, CalendarClock, Share2 } from 'lucide-react'
 import { FREE_DAILY_SENDS } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_DAILY_SENDS, PAID_VIDEOS_MONTHLY } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_DAILY_SENDS, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 export type HabitPlan = 'free' | 'plus' | 'pro'
 
@@ -46,6 +47,14 @@ const HABITS: { icon: React.ReactNode; t: string; they: string; mvp: string; pla
     they: 'The same video earns again when it also goes out on a Facebook Page and the other platforms.',
     mvp: 'Drop sends one finished video to TikTok, an Instagram Reel, a YouTube Short, a Reel on your Facebook Page, Pinterest, your Amazon storefront and its TRYBE brand, from one Launch button.' },
 ]
+
+/** WHILE VIDEO EDITING IS OFF (lib/video-editing; TRYBE MVP Plus sold at $39
+ *  without the Video Builder, lib/trybe-plan): the Plus lines say what Plus does
+ *  then, the brand scripts, so no page sells a Video Builder nobody can use. */
+const WITHOUT_BUILDER: Readonly<Record<string, string>> = {
+  'Post every day, never from scratch': `MVP writes ten scripts at a time for the product, each a different angle with its hook, lines, B-roll and call to action, up to ${PAID_BRAND_SCRIPTS} a month.`,
+  'Follow each brand’s rules': 'Scripts follow the brand’s TRYBE brief, which MVP reads before it writes.',
+}
 
 /** The colours a page gives the section: plain values on /trybe-free, the
  *  site's theme variables on the homepage (so it follows light and dark). */
@@ -94,7 +103,7 @@ export default function TrybeHabits({ showPlus, palette: P, sectionClass = 'px-5
               </div>
               <h3 className="text-[18px] font-extrabold tracking-tight" style={{ ...DISPLAY, color: P.text }}>{h.t}</h3>
               <p className="text-[14.5px] leading-relaxed" style={{ color: P.soft }}>{h.they}</p>
-              <p className="text-[14.5px] leading-relaxed mt-auto pt-3" style={{ color: P.text, borderTop: `1px solid ${P.borderSoft}` }}><b style={{ color: P.accentText }}>In MVP: </b>{h.mvp}</p>
+              <p className="text-[14.5px] leading-relaxed mt-auto pt-3" style={{ color: P.text, borderTop: `1px solid ${P.borderSoft}` }}><b style={{ color: P.accentText }}>In MVP: </b>{VIDEO_EDITING_OFF ? (WITHOUT_BUILDER[h.t] ?? h.mvp) : h.mvp}</p>
             </div>
           ))}
         </div>

@@ -28,7 +28,7 @@ import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
 import TrybeHabits from '@/components/trybe/TrybeHabits'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_LIVE, TRYBE_PLUS_TOUR, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
   Play, Sparkles, ArrowRight,
@@ -419,7 +419,7 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
 function TrybeFreeBand() {
   if (!TRYBE_FREE_LIVE) return null
   // The tour: TRYBE MVP Free then TRYBE MVP Plus while it is on sale; TRYBE MVP Free alone otherwise.
-  const tour = TRYBE_PLAN_LIVE ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
+  const tour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
   // trybe-free-band:start - sanctioned TRYBE MVP Free copy; test-sales-page-facts
   // strips this region before its no-free-trial sweep (TRYBE MVP Free is the one
   // free part of MVP, lib/trybe-free). TRYBE MVP Plus (lib/trybe-plan) sits beside
@@ -438,11 +438,12 @@ function TrybeFreeBand() {
             </span>
             <h2 className="text-[31px] sm:text-[42px] font-extrabold tracking-[-0.035em] leading-[1.04] mt-4" style={{ color: 'var(--text)' }}>
               Land brand deals on TRYBE.{' '}
-              <span style={{ background: 'linear-gradient(120deg,#008080,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{TRYBE_PLAN_LIVE ? 'Then let MVP make the videos.' : 'Free, only on MVP.'}</span>
+              <span style={{ background: 'linear-gradient(120deg,#008080,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{TRYBE_PLAN_LIVE ? (VIDEO_EDITING_OFF ? 'Then let MVP write the scripts.' : 'Then let MVP make the videos.') : 'Free, only on MVP.'}</span>
             </h2>
             <p className="mt-3.5 text-[15.5px] sm:text-[16.5px] leading-relaxed max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video and tracks every dollar, free.
-              {TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_BRAND_SCRIPTS} brand scripts a month, all free.`}
+              {TRYBE_PLAN_LIVE && VIDEO_EDITING_OFF ? ` ${TRYBE_PLAN_NAME} adds ${PAID_BRAND_SCRIPTS} brand scripts a month: MVP reads the brand\u2019s brief and writes ten videos at a time, each with its hook, the lines to say, the B-roll and a call to action.`
+                : TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_BRAND_SCRIPTS} brand scripts a month, all free.`}
             </p>
             <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
               <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)' }}>
@@ -458,8 +459,10 @@ function TrybeFreeBand() {
                   <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>{TRYBE_PLAN_NAME}</span>
                   <span className="leading-none" style={{ color: 'var(--text)' }}><span className="text-[26px] font-extrabold">${TRYBE_PLAN_PRICE.month}</span><span className="text-[14px] font-bold" style={{ color: 'var(--text-soft)' }}> a month</span></span>
                   {/* The 3-day trial with card (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03). */}
-                  <span className="text-[13px] font-bold" style={{ color: 'var(--accent-text)' }}>{TRYBE_TRIAL_SHORT} on the monthly plan. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</span>
-                  <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month with a script for every one, plus {PAID_BRAND_SCRIPTS} brand scripts for ideas and {PAID_DAILY_SENDS} requests a day.</span>
+                  <span className="text-[13px] font-bold" style={{ color: 'var(--accent-text)' }}>{TRYBE_TRIAL_SHORT}. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</span>
+                  <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{VIDEO_EDITING_OFF
+                    ? <>{PAID_BRAND_SCRIPTS} brand scripts a month, {PAID_BRIEF_READS_MONTHLY} brief reads, {PAID_REPLIES_MONTHLY} suggested replies and {PAID_DAILY_SENDS} requests a day.</>
+                    : <>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month with a script for every one, plus {PAID_BRAND_SCRIPTS} brand scripts for ideas and {PAID_DAILY_SENDS} requests a day.</>}</span>
                   <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #008080', color: 'var(--accent-text)' }}>
                     See the {TRYBE_PLAN_NAME} plan <ArrowRight size={15} />
                   </a>

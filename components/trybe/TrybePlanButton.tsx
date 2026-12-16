@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from 'react'
 import { Loader2, ArrowRight } from 'lucide-react'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_CTA, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_NO_TRIAL_CTA, TRYBE_NO_TRIAL_UNDER_BUTTON } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_TRIAL_CTA, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_NO_TRIAL_CTA, TRYBE_NO_TRIAL_UNDER_BUTTON } from '@/lib/trybe-plan'
 import { TRYBE_FREE_SIGNUP } from '@/lib/trybe-free'
 
 export default function TrybePlanButton({ accent = '#7C3AED', compact = false }: { accent?: string; compact?: boolean }) {
@@ -63,14 +63,15 @@ export default function TrybePlanButton({ accent = '#7C3AED', compact = false }:
   }
   return (
     <div className={compact ? 'inline-flex flex-col gap-1.5' : 'flex flex-col gap-2'}>
-      <div className="inline-flex rounded-full p-1 self-start" style={{ border: '1px solid rgba(0,0,0,0.12)' }} role="group" aria-label="Pay monthly or yearly">
+      {/* MONTHLY ONLY since 2026-12-16 (lib/trybe-plan TRYBE_PLAN_YEARLY): no choice to show. */}
+      {TRYBE_PLAN_YEARLY && <div className="inline-flex rounded-full p-1 self-start" style={{ border: '1px solid rgba(0,0,0,0.12)' }} role="group" aria-label="Pay monthly or yearly">
         {(['month', 'year'] as const).map((iv) => (
           <button key={iv} type="button" onClick={() => setPeriod(iv)} aria-pressed={period === iv} className="rounded-full px-3.5 py-2 min-h-[40px] text-[13.5px] font-semibold"
             style={period === iv ? { background: accent, color: '#fff' } : { color: 'inherit' }}>
             {iv === 'month' ? `$${TRYBE_PLAN_PRICE.month} a month` : `$${TRYBE_PLAN_PRICE.year} a year`}
           </button>
         ))}
-      </div>
+      </div>}
       <button type="button" onClick={() => void start()} disabled={busy} className={`inline-flex items-center justify-center gap-2 rounded-full font-bold text-white disabled:opacity-60 ${compact ? 'px-4 py-2 text-[13px]' : 'px-6 py-3 text-[15.5px]'}`} style={{ backgroundColor: accent }}>
         {busy ? <Loader2 size={15} className="animate-spin" /> : null} {period === 'month' ? (trial ? TRYBE_TRIAL_CTA : TRYBE_NO_TRIAL_CTA) : `Get ${TRYBE_PLAN_NAME}`} <ArrowRight size={15} />
       </button>

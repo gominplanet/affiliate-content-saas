@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { VIDEO_EDITING_OFF, videoEditingOpen, videoEditingOffBody, VIDEO_EDITING_OFF_WORDS, VIDEO_EDITING_OFF_KEPT, VIDEO_EDITING_OFF_TITLE, VIDEO_EDITING_TEAM_NOTE, VIDEO_EDITING_OFF_CODE } from '../lib/video-editing'
 import { canUsePreview, hadPreview, previewOpenToPro, previewOpenToAmazon, EDITING_FEATURES, PREVIEW_FEATURES } from '../lib/labs-preview'
-import { videoBuilderOpen, videoBuilderHad, lookKitOpen, builderFeatureOpen, TRYBE_PLAN_LIVE, trybeCheckoutRefusal, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_INCLUDES_NOW, paidAllows } from '../lib/trybe-plan'
+import { videoBuilderOpen, videoBuilderHad, lookKitOpen, builderFeatureOpen, TRYBE_PLAN_LIVE, TRYBE_MONTH_PRICE_ID, trybeCheckoutRefusal, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_INCLUDES_NOW, paidAllows } from '../lib/trybe-plan'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -34,8 +34,10 @@ async function main() {
   // ── The Video Builder and TRYBE MVP Plus ──
   check('the Video Builder: closed to everyone, while the team, Pro and TRYBE MVP Plus keep what it made', !videoBuilderOpen('admin', null) && videoBuilderHad('admin', null) && hadPreview('review_edit', 'admin') && !videoBuilderOpen('pro', null) && !videoBuilderOpen('trial', 'month') && videoBuilderHad('pro', null) && videoBuilderHad('trial', 'month') && !videoBuilderHad('trial', null))
   check('its looks and extras close with it', !lookKitOpen('pro', null) && !lookKitOpen('trial', 'year') && !lookKitOpen('admin', null) && !builderFeatureOpen('sound_effects', 'admin', null) && !builderFeatureOpen('sound_effects', 'pro', null) && !builderFeatureOpen('long_take', 'trial', 'month'))
-  check('TRYBE MVP Plus is not sold while editing is off, and a member is told why', TRYBE_PLAN_LIVE === false && /not on sale while video editing is switched off/.test(trybeCheckoutRefusal({ tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }) || ''))
-  check('a Plus member’s Billing lists only what works, and says the Video Builder is off', TRYBE_PLAN_INCLUDES_NOW.length === TRYBE_PLAN_INCLUDES.length - 2 && !TRYBE_PLAN_INCLUDES_NOW.some((x) => /Video Builder/.test(x)) && /TRYBE_PLAN_INCLUDES_NOW\.map/.test(read('app/(dashboard)/billing/page.tsx')) && /\{VIDEO_EDITING_OFF && <p[^\n]*\{VIDEO_EDITING_OFF_WORDS\} Videos the Video Builder already made are still in TRYBE, under Edited videos\.<\/p>\}/.test(read('app/(dashboard)/billing/page.tsx')))
+  // TRYBE MVP PLUS AT $39 WITHOUT THE VIDEO BUILDER (Seb, 2026-12-16): it is
+  // sold again once its $39 Stripe price is in, and never sells the editor.
+  check('TRYBE MVP Plus is sold only once its $39 price is in, and a member is told it opens soon until then', TRYBE_PLAN_LIVE === (TRYBE_MONTH_PRICE_ID !== '') && (TRYBE_PLAN_LIVE || /opens soon/.test(trybeCheckoutRefusal({ tier: 'trial', isAdmin: false, hasLiveSubscription: false, onTrybePlan: false }) || '')))
+  check('what Plus is sold with names no Video Builder, and a Plus member’s Billing lists only what works and says the Video Builder is off', !TRYBE_PLAN_INCLUDES.some((x) => /Video Builder|music/i.test(x)) && TRYBE_PLAN_INCLUDES_NOW.length === TRYBE_PLAN_INCLUDES.length && !TRYBE_PLAN_INCLUDES_NOW.some((x) => /Video Builder/.test(x)) && /TRYBE_PLAN_INCLUDES_NOW\.map/.test(read('app/(dashboard)/billing/page.tsx')) && /\{VIDEO_EDITING_OFF && <p[^\n]*\{VIDEO_EDITING_OFF_WORDS\} Videos the Video Builder already made are still in TRYBE, under Edited videos\.<\/p>\}/.test(read('app/(dashboard)/billing/page.tsx')))
   check('a Plus member is not told the Video Builder is theirs when an action is Pro only', !/Video Builder/.test((paidAllows('kickoff') as { error?: string }).error || ''))
 
   // ── The words ──
@@ -91,7 +93,9 @@ async function main() {
   const home = read('app/page.tsx')
   check('the homepage: no Review Editor card or spotlight, no "editor" in the team list, and the hero sells no editor', /\.\.\.\(VIDEO_EDITING_OFF \? \[\] : \[\{ icon: <Wand2 size=\{19\} \/>, banner: 'review-editor'/.test(home) && (home.match(/\.\.\.\(VIDEO_EDITING_OFF \? \[\] : \[\{\n\s*img: '\/banners\/review-editor\.webp'/g) || []).length === 1 && /VIDEO_EDITING_OFF \? 'Drop in your finished video and MVP turns it into'/.test(home) && /VIDEO_EDITING_OFF \? 'The writer, the researcher, the social team and the link cloaker\.'/.test(home))
   check('the homepage still sells Clip Factory', /^  \{ icon: <Scissors size=\{19\} \/>, banner: 'clip-factory'/m.test(home) && /^      `🎬 Clip Factory:/m.test(home) && /'Reels cut from your videos with Clip Factory, right inside the hub',/.test(home) && /the uploads, the thumbnails, the clips, the posts/.test(home))
-  check('pricing, the plan table, the plan comparison and the landing pages sell Clip Factory as before', ['app/pricing/page.tsx', 'components/landing/AdPricingTable.tsx', 'lib/plan-compare.ts', 'components/landing/AudienceSplit.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx', 'app/features/page.tsx'].every((f) => !/video-editing/.test(read(f))))
+  const PR = read('app/pricing/page.tsx')
+  check('pricing reads the switch only for its TRYBE line, so Clip Factory is sold as before', (PR.match(/VIDEO_EDITING_OFF/g) || []).length === 2 && /\{VIDEO_EDITING_OFF \? 'Want MVP to write your TRYBE scripts too\?'/.test(PR))
+  check('the plan table, the plan comparison and the landing pages sell Clip Factory as before', ['components/landing/AdPricingTable.tsx', 'lib/plan-compare.ts', 'components/landing/AudienceSplit.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx', 'app/features/page.tsx'].every((f) => !/video-editing/.test(read(f))))
   check('the TRYBE page promises no video making', /title: VIDEO_EDITING_OFF \? 'TRYBE on MVP Affiliate: start free'/.test(read('app/trybe-free/page.tsx')) && /VIDEO_EDITING_OFF \? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more'/.test(read('app/trybe-free/page.tsx')))
   check('the assistant is told first what is off, that Clip Factory still works, and never to offer an upgrade for it', /\(VIDEO_EDITING_OFF \? VIDEO_EDITING_OFF_GUIDE : ''\) \+ FEATURE_GUIDE/.test(read('lib/assistant-features-doc.ts')) && /never offer an upgrade for them/.test(read('lib/assistant-features-doc.ts')) && /Clip Factory, Live follow-up, Drop's clips and burning a call to action into a\nvideo still work/.test(read('lib/assistant-features-doc.ts')))
 

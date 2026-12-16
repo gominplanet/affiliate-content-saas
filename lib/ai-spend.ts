@@ -25,7 +25,7 @@ import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signed
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { introCap } from '@/lib/intro-allowance'
 import { getOwnerUserId } from '@/lib/agency'
-import { TRYBE_PLAN_AI_CEILING_USD } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 
 /** First instant of the current calendar month, UTC, as an ISO string. */
@@ -133,6 +133,9 @@ export interface SpendStatus {
   /** What that account reads: the trial is over, or (made since the trial
    *  ended) Pro has not been started yet. */
   trialOverMessage?: string
+  /** On TRYBE MVP Plus (a paid plan on the free tier): its pause is a month's
+   *  and comes back on the 1st, never the free trial's one-off window. */
+  plus?: boolean
 }
 
 /** When this member's subscription started (migration 439), or null. Read
@@ -205,7 +208,7 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   const spent = await monthlyAiSpendUsd(userId, since)
   const exceeded = trialOver || (ceiling != null && spent >= ceiling)
   const fraction = trialOver ? 1 : ceiling != null && ceiling > 0 ? Math.min(1, spent / ceiling) : 0
-  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage }
+  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan }
 }
 
 /**
@@ -251,7 +254,9 @@ export function spendUpgradeFor(tier: unknown): { tier: Tier; label: string; lim
 /** `counted`: an allowance the caller already counted, TRYBE MVP Free's few sets
  *  of brand scripts a month (lib/trybe-free FREE_CAPPED). An account with no
  *  plan reads as an ended trial, which would refuse them; only the platform-wide
- *  daily backstop applies to it. */
+ *  daily backstop applies to it. NEVER FOR TRYBE MVP PLUS (2026-12-16): its
+ *  counted sets and brief reads also pass its monthly ceiling, so what a Plus
+ *  member can cost in a month has a real top, below the $39 they pay. */
 export async function spendGate(userId: string, tier: unknown, opts: { counted?: boolean } = {}): Promise<NextResponse | null> {
   if (!userId) return null
 
@@ -279,6 +284,17 @@ export async function spendGate(userId: string, tier: unknown, opts: { counted?:
   // "AI usage", no spend object. Keep the pause message about generation only.
   // A TRIAL NEVER "RESETS ON THE 1ST": its window is one-off, so saying so
   // promised free AI that was never coming back.
+  // TRYBE MVP PLUS IS PAID BY THE MONTH, so its pause does come back on the
+  // 1st, and it never reads as a free trial that ran out.
+  if (status.plus && !status.trialOver) {
+    return NextResponse.json({
+      error: `MVP has paused AI writing on your ${TRYBE_PLAN_NAME} account until the 1st. ${next ? `${next.label} writes more each month.` : ''}`.trim(),
+      limitReached: true,
+      cap: 'spend',
+      currentTier: status.tier,
+      upgrade: next,
+    }, { status: 403 })
+  }
   if (status.tier === 'trial') {
     return NextResponse.json({
       error: status.trialOver

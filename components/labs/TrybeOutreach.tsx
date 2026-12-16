@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Video, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -774,6 +774,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     // Read again on reaching the Video Builder or Videos pages: a set made there leaves the list.
   }, [studio, paid, preview, onVideos, editingOff])
   const [editingCore, setEditingCore] = useState(false)
+  // YOUR MESSAGE AND INTRO VIDEO (2026-12-16): the folded card opened to show both, and where the intro stands.
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [introState, setIntroState] = useState<{ has: boolean; off: boolean } | 'failed' | null>(null)
   const [sentFilter, setSentFilter] = useState<'all' | 'replied' | 'waiting' | 'accepted' | 'pending' | 'declined'>('all')
   // SEARCH A BRAND IN SENT (Seb, 2026-10-29: "filter and do searches to
   // check ... the brands that have said yes or no to partnering").
@@ -2965,7 +2968,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               return (
                 <>
                   {t && leftNow && <p className="text-[13px] mt-0.5" style={{ color: 'var(--text)' }}>Left in your free days: {leftNow}.</p>}
-                  <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{t ? `From day ${TRYBE_TRIAL_DAYS + 1}: ` : ''}Everything in TRYBE MVP Free, plus the Video Builder ({full.videos} videos a month, each with its script), {full.scriptSets * SCRIPTS_PER_SET} brand scripts a month for ideas ({full.scriptSets} sets of {SCRIPTS_PER_SET}{!t && paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {full.briefReads} brief reads, {full.replies} suggested replies{!t && paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''} and {full.music} new music tracks a month, and requests from your own message, {full.dailySends} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+                  <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{t ? `From day ${TRYBE_TRIAL_DAYS + 1}: ` : ''}Everything in TRYBE MVP Free, plus {VIDEO_EDITING_OFF ? '' : `the Video Builder (${full.videos} videos a month, each with its script), `}{full.scriptSets * SCRIPTS_PER_SET} brand scripts a month{VIDEO_EDITING_OFF ? '' : ' for ideas'} ({full.scriptSets} sets of {SCRIPTS_PER_SET}{!t && paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {full.briefReads} brief reads, {full.replies} suggested replies{!t && paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''}{VIDEO_EDITING_OFF ? ' a month' : ` and ${full.music} new music tracks a month`}, and requests from your own message, {full.dailySends} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
                 </>
               )
             })()}
@@ -3397,13 +3400,18 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             low"): the outreach setup, folded to one line once the message is
             saved, sits under the search and the daily brands. */}
         {/* THE SETUP, FOLDED (the new TRYBE): once the core message is saved,
-            the intro video, your stage and the message fold into one line, so
-            Find brands starts with finding brands. Open it to change any. */}
+            the intro video and the message fold into one card, so Find brands
+            starts with finding brands.
+            YOUR MESSAGE AND INTRO VIDEO (Seb, 2026-12-16: "this outreach set up
+            needs a new name and a better visibility.. users won't know where to
+            edit their outgoing message and introductory video"): the card is
+            named for what is in it, shows the message and where the intro video
+            stands, and has an Edit button for each, which opens it at that part. */}
         {(() => {
           const setup = (<>
         {/* The intro video for requests (lib/trybe-intro): every Pro member (Seb, 2026-10-24).
             The core message is the request itself, so the card says where it stands and opens it. */}
-        {!preview && <TrybeIntroVideo core={core} onWriteCore={() => { setEditingCore(true); window.setTimeout(() => document.getElementById('trybe-core-message')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }} />}
+        {!preview && <div id="trybe-intro-video"><TrybeIntroVideo core={core} onState={setIntroState} onWriteCore={() => { setEditingCore(true); window.setTimeout(() => document.getElementById('trybe-core-message')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }} /></div>}
         {/* Your stage moved to the TRYBE home (Seb, 2026-11-20), where what to
             double down on is the first thing seen, not part of the setup. */}
         {/* 1. Core message: a short preview once written, the box while editing. */}
@@ -3434,15 +3442,40 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         </div>}
           </>)
           if (!(v2 && !preview && core.trim() && !editingCore)) return setup
+          const openAt = (id: string, edit = false) => {
+            setSetupOpen(true)
+            if (edit) setEditingCore(true)
+            window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
+          }
+          const intro = introState === null ? 'MVP is checking your intro video.'
+            : introState === 'failed' ? 'MVP could not check your intro video just now.'
+            : introState.off ? 'Off: requests go with your message only.'
+            : introState.has ? 'Added: it goes with every request.'
+            : 'Not added yet. With one, each brand sees who is asking.'
           return (
-            <details data-tour="find-setup" className={card} style={cardStyle}>
-              <summary className="cursor-pointer flex flex-wrap items-center gap-x-3 gap-y-1 list-none [&::-webkit-details-marker]:hidden">
-                <span className="text-[14px] font-semibold">Your outreach setup</span>
-                <span className="text-[12px]" style={soft}>Core message saved. Your intro video and your stage are in here too.</span>
-                <span className="ml-auto text-[12px] font-semibold" style={{ color: PURPLE }}>Open</span>
-              </summary>
-              <div className="mt-4 space-y-4">{setup}</div>
-            </details>
+            <section data-tour="find-setup" className={card} style={{ ...cardStyle, border: `1.5px solid ${PURPLE}` }}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="text-[16px] font-bold">Your message and intro video</h3>
+                <button onClick={() => setSetupOpen(o => !o)} aria-expanded={setupOpen} className="ml-auto text-[12.5px] font-semibold" style={{ color: PURPLE }}>{setupOpen ? 'Close' : 'Show both'}</button>
+              </div>
+              <p className="text-[12.5px] mt-0.5" style={soft}>Every request MVP sends a brand is this message, with your intro video when you add one. Change either one here any time.</p>
+              {!setupOpen && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
+                    <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>Your message to brands</p>
+                    <p className="text-[13px] mt-1 whitespace-pre-wrap line-clamp-2 flex-1">{core}</p>
+                    <button onClick={() => openAt('trybe-core-message', true)} className={`${btn} mt-2 self-start`} style={{ background: PURPLE, color: '#fff' }}><Pencil size={13} /> Edit message</button>
+                  </div>
+                  <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
+                    <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>Your intro video</p>
+                    <p className="text-[13px] mt-1 flex-1" style={introState === 'failed' ? { color: AMBER } : undefined}>{intro}</p>
+                    <button onClick={() => openAt('trybe-intro-video')} className={`${btn} mt-2 self-start`} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
+                  </div>
+                </div>
+              )}
+              {/* Always mounted, so the intro video says where it stands while folded. */}
+              <div className={setupOpen ? 'mt-4 space-y-4' : 'hidden'}>{setup}</div>
+            </section>
           )
         })()}
 

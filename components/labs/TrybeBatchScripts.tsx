@@ -16,7 +16,7 @@
 // Every source is named on screen as read or not read.
 // lib/trybe-batch is the engine; app/api/labs/trybe-batch the server.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Plus, Trash2, ChevronLeft, ChevronRight, Wand2, Download, FileText, RefreshCw, Star, Pencil, Check, X, Square, Play, AlertTriangle, Search, ArrowLeft } from 'lucide-react'
 import {
   readCampaign, seedCampaign, planSummary, paceWords, notReadyWords, suggestDeny, storySeconds, SCRIPT_STATUSES, MAX_PER_CAMPAIGN, DEFAULT_ANGLES, DEFAULT_HOOKS,
@@ -43,7 +43,7 @@ const btnSoft = { border: '1px solid var(--border)', color: 'var(--text)' }
 
 export type Allowance = { used: number; limit: number | null; left: number | null; resetLabel: string; introNote: string | null }
 type Listed = { id: string; name: string; brandId?: string | null; target: number; scripts: number; accepted: number; updatedAt: string }
-type Answer = Record<string, unknown> & { error?: string }
+type Answer = Record<string, unknown> & { error?: string; code?: string }
 /** What TRYBE's page gave for the brief, sent to the rules reader. */
 export type TrybeBrief = { brief: string | null; state: BrandPage['state']; why: string | null; brandName: string }
 /** What the rules reader read, as the server reports it. */
@@ -897,8 +897,12 @@ export function BatchRun({ brand, product, page, count, deadline, context = '', 
   )
 }
 
-/** This brand's batches, to open again. */
-export function BrandBatches({ brandId, brandName, onOpen, refreshKey = 0 }: { brandId: string; brandName: string; onOpen: (id: string) => void; refreshKey?: number }) {
+/** This brand's batches, to open again. `earlier` (no new batches since
+ *  2026-12-16, Seb: "We should just let people do 10 quick scripts at a
+ *  time"): shows nothing while reading, when there are none, or when the plan
+ *  has no batches, and puts the list in `frame` when there are some. A failed
+ *  read is still said, so batches that exist never look like none. */
+export function BrandBatches({ brandId, brandName, onOpen, refreshKey = 0, earlier = false, frame }: { brandId: string; brandName: string; onOpen: (id: string) => void; refreshKey?: number; earlier?: boolean; frame?: (list: ReactNode) => ReactNode }) {
   const [rows, setRows] = useState<Listed[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
@@ -906,15 +910,20 @@ export function BrandBatches({ brandId, brandName, onOpen, refreshKey = 0 }: { b
     setRows(null)
     void call('list').then((r) => {
       if (!live) return
+      if (r.error && earlier && r.code === 'tier_not_allowed') { setErr(null); setRows([]); return }
       if (r.error) { setErr(r.error); setRows([]); return }
       setErr(null); setRows(((r.campaigns as Listed[]) || []).filter((x) => x.brandId === brandId))
     })
     return () => { live = false }
-  }, [brandId, refreshKey])
+  }, [brandId, refreshKey, earlier])
+  const framed = (n: ReactNode) => frame ? <>{frame(n)}</> : <>{n}</>
+  if (earlier && rows === null) return null
+  if (earlier && err) return framed(<p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> MVP could not read your batches: {err}</p>)
+  if (earlier && rows && !rows.length) return null
   if (rows === null) return <p className="text-[13px] inline-flex items-center gap-2" style={soft}><Loader2 size={13} className="animate-spin" /> Reading your {brandName} batches</p>
   if (err) return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> MVP could not read your batches: {err}</p>
   if (!rows.length) return <p className="text-[13px]" style={soft}>No batches for {brandName} yet.</p>
-  return (
+  return framed(
     <div className="space-y-2">
       {rows.map((x) => (
         <div key={x.id} className="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)' }}>

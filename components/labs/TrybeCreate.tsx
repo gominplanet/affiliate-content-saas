@@ -6,10 +6,13 @@
 // shooting videos"; the brand page 2026-11-15: "A with a C plan card"):
 //   1. Pick a brand: the brands you work with on TRYBE, read through SCOUT.
 //   2. The brand's page: the product (your sample first), what MVP has from
-//      the brand (its brief on TRYBE, documents it sent, its website), and two
-//      doors. Quick scripts: ten videos from TrybeVideoIdeas. A batch: any
-//      number up to 300, MVP's plan shown before it writes (TrybeBatchScripts).
-//      Below, every script you have for the brand.
+//      the brand (its brief on TRYBE, documents it sent, its website), and
+//      ten quick scripts at a time (TrybeVideoIdeas). Below, every script you
+//      have for the brand.
+//   NO BATCHES (Seb, 2026-12-16: "the batch, as many as the brands ask for,
+//   10, 25, 50, 100, 300, or other, should not be there anymore. We should
+//   just let people do 10 quick scripts at a time"): the batch door is gone.
+//   Batches made before stay listed to open (BrandBatches, earlier).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, ArrowLeft, Search, Check, ExternalLink, AlertTriangle, ImagePlus, X, Upload, Wand2, Lock } from 'lucide-react'
@@ -18,7 +21,7 @@ import { readBrandStats, byBrandName, type MyBrand } from '@/lib/trybe-mybrands'
 import { brandPageUrl } from '@/lib/trybe-brand-page'
 import TrybeVideoIdeas, { loadBrandPage, type BrandPage } from '@/components/labs/TrybeVideoIdeas'
 import TrybeSavedScripts from '@/components/labs/TrybeSavedScripts'
-import TrybeBatchScripts, { BatchRun, BrandBatches } from '@/components/labs/TrybeBatchScripts'
+import { BatchRun, BrandBatches } from '@/components/labs/TrybeBatchScripts'
 import { VIDEO_IDEAS } from '@/lib/trybe-playbook'
 import { brandDocs, addBrandPdf } from '@/lib/trybe-brand-pdf-client'
 import type { LinksDigest } from '@/lib/trybe-message-links'
@@ -88,14 +91,12 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   useEffect(() => { setOnHand('idle'); setOnHandErr(null) }, [product, brand])
 
   // THE BRAND PAGE (Seb, 2026-11-15; for everyone 2026-11-16: "make it
-  // available for everyone"): two doors, quick scripts or a batch planned
-  // before it is written.
+  // available for everyone"): ten quick scripts at a time, and a batch made
+  // before opened again (no new batches since 2026-12-16).
   const [door, setDoor] = useState<'home' | 'quick' | 'batch'>('home')
-  const [batchCount, setBatchCount] = useState(50)
-  const [batchDue, setBatchDue] = useState('')
   // THE CONTEXT (Seb, 2026-11-16, the Walter scripts; quick scripts too: "add
   // the context box to quick scripts too"): what the scripts are about beyond
-  // the product, for both doors.
+  // the product.
   const [context, setContext] = useState('')
   const [openBatch, setOpenBatch] = useState<string | null>(null)
   const [batchKey, setBatchKey] = useState(0)
@@ -269,21 +270,13 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
 
   // ── THE NEW BRAND SCRIPTS (Seb, 2026-11-15: "I like A with a C plan card") ──
   // Pick the brand, then one page: the product, what MVP has from the brand,
-  // and two doors, quick scripts or a batch of any size with MVP's plan shown
-  // before it writes. Below, every script you have for the brand. Labs first.
+  // and ten quick scripts at a time. Below, every script you have for the brand.
   const have = (ok: boolean | null, text: string) => (
     <span className="inline-flex items-center gap-1.5" style={{ color: ok === true ? GREEN : ok === false ? AMBER : 'var(--text-soft)' }}>
       {ok === true ? <Check size={13} /> : ok === false ? <AlertTriangle size={13} /> : null} {text}
     </span>
   )
-  const paceLine = (() => {
-    if (!batchDue) return 'Optional, for the pace you need'
-    const days = Math.ceil((Date.parse(`${batchDue}T23:59:59Z`) - Date.now()) / 86_400_000)
-    if (days <= 0) return 'That date has passed'
-    const on = new Date(`${batchDue}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    return `${batchCount} by ${on} is about ${Math.ceil(batchCount / days)} a day`
-  })()
-  const startBatch = (id: string | null) => { setOpenBatch(id); setBatchKey((k) => k + 1); setDoor('batch') }
+  const openOldBatch = (id: string) => { setOpenBatch(id); setBatchKey((k) => k + 1); setDoor('batch') }
   const brandHome = () => brand ? (<>
     <section data-tour="cr-product" className={card} style={cardStyle}>
       <div className="flex flex-wrap items-center gap-3">
@@ -367,7 +360,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     {!pageLoading && (
       <section data-tour="cr-context" className={card} style={cardStyle}>
         <label className="block text-[13.5px]">
-          <span className="font-semibold">Context</span> <span style={soft}>(optional: who or what the scripts are about, beyond the product. MVP ties it to {product || 'the product'} in quick scripts and in a batch.)</span>
+          <span className="font-semibold">Context</span> <span style={soft}>(optional: who or what the scripts are about, beyond the product. MVP ties it to {product || 'the product'} in every script.)</span>
           <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} className="mt-1.5 w-full rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)' }}
             placeholder="e.g. Michelle films in the parked car before or after walking Walter, our French bulldog. Use Walter in every story." />
         </label>
@@ -375,51 +368,27 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     )}
 
     {!pageLoading && (
-      <div data-tour="cr-doors" className="grid gap-4 md:grid-cols-2">
-        <section className={`${card} flex flex-col`} style={cardStyle}>
-          <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
-          <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
-          <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
-          {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts')) : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
-          <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
-          {free && free.left === 0 && <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>}
-        </section>
-        {free ? (
-        <section className="rounded-2xl p-5 flex flex-col" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
-          <p className="text-[12px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5" style={soft}><Lock size={12} /> On Pro</p>
-          <h3 className="text-[19px] font-bold mt-1">A batch, as many as the brand asks for</h3>
-          <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>For a challenge or a big brief: MVP reads everything {brand.name} gave you, shows its plan first, then writes up to 300 scripts and checks each one against the brief.</p>
-          <a href="/billing?plan=pro" className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}>See Pro</a>
-        </section>
-        ) : (
-        <section className="rounded-2xl p-5 flex flex-col" style={{ border: `2px solid ${PURPLE}`, background: 'var(--surface)' }}>
-          <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: PURPLE }}>A challenge or a big brief</p>
-          <h3 className="text-[19px] font-bold mt-1">A batch, as many as the brand asks for</h3>
-          <p className="text-[13.5px] mt-1.5" style={soft}>MVP reads everything {brand.name} gave you and shows you its plan first: places, who is on camera, angles and the rules. Then it writes ten at a time and checks every script against the brief.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="How many scripts">
-            {[10, 25, 50, 100, 300].map((n) => (
-              <button key={n} onClick={() => setBatchCount(n)} aria-pressed={batchCount === n} className="min-w-[3.25rem] rounded-xl px-3 py-2 text-[14px] font-bold"
-                style={batchCount === n ? { background: PURPLE, color: '#fff', border: `1px solid ${PURPLE}` } : { border: '1px solid var(--border)' }}>{n}</button>
-            ))}
-            <input type="number" min={1} max={300} value={[10, 25, 50, 100, 300].includes(batchCount) ? '' : batchCount} placeholder="Other" onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n > 0) setBatchCount(Math.min(300, n)) }} aria-label="Or any number up to 300" className="w-24 rounded-xl border bg-transparent px-2.5 py-2 text-[14px]" style={{ borderColor: 'var(--border)' }} />
-          </div>
-          <label className="mt-3 flex flex-wrap items-center gap-2 text-[13.5px]">Due
-            <input type="date" value={batchDue} onChange={(e) => setBatchDue(e.target.value)} className="rounded-xl border bg-transparent px-2.5 py-1.5 text-[13.5px]" style={{ borderColor: 'var(--border)' }} />
-            <span style={soft}>{paceLine}</span>
-          </label>
-          <button disabled={!product} onClick={() => startBatch(null)} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}>Plan {batchCount} scripts</button>
-        </section>
-        )}
-      </div>
+      // TEN AT A TIME (Seb, 2026-12-16): quick scripts are the one door.
+      <section data-tour="cr-doors" className={`${card} flex flex-col`} style={cardStyle}>
+        <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
+        <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
+        <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
+        {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts')) : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+        <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
+        {free && free.left === 0 && <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>}
+      </section>
     )}
 
-    <section data-tour="cr-saved" className={card} style={cardStyle}>
-      <h2 className="text-[17px] font-bold">Your {brand.name} scripts</h2>
-      <p className="text-[13px] mt-0.5" style={soft}>Every script you have for {brand.name}: your batches here, your quick sets below.</p>
-      <p className="mt-3 mb-2 text-[12px] font-bold uppercase tracking-wider" style={soft}>Batches</p>
-      <BrandBatches brandId={brand.id} brandName={brand.name} refreshKey={listKey} onOpen={(id) => startBatch(id)} />
-    </section>
-    <TrybeSavedScripts brandId={brand.id} brandName={brand.name} refreshKey={listKey} />
+    {/* Batches made before 2026-12-16 stay to open; nothing shows when there are none. */}
+    <BrandBatches brandId={brand.id} brandName={brand.name} refreshKey={listKey} onOpen={openOldBatch} earlier
+      frame={(list) => (
+        <section className={card} style={cardStyle}>
+          <h2 className="text-[17px] font-bold">Your earlier {brand.name} batches</h2>
+          <p className="text-[13px] mt-0.5" style={soft}>MVP writes ten quick scripts at a time now. The batches you made before are kept here to open.</p>
+          <div className="mt-3">{list}</div>
+        </section>
+      )} />
+    <div data-tour="cr-saved"><TrybeSavedScripts brandId={brand.id} brandName={brand.name} refreshKey={listKey} /></div>
   </>) : null
 
   // Saved scripts need no SCOUT: they are kept on MVP.
@@ -429,8 +398,6 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         {freeBanner()}
         <div className={card} style={cardStyle}><p className="text-[15px] font-semibold">Make videos needs SCOUT on TRYBE</p><p className="text-[13.5px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this Chrome. MVP then shows the brands you work with and the products they want videos of.</p></div>
         <TrybeSavedScripts />
-        {/* Batch scripts need no SCOUT either: the brief is pasted or uploaded. */}
-        {!free && <TrybeBatchScripts />}
       </div>
     )
   }
@@ -443,9 +410,9 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
       {!brand && brandGrid()}
       {brand && door === 'home' && brandHome()}
       {brand && door === 'quick' && quickSection()}
-      {brand && door === 'batch' && (product || openBatch) && (
+      {brand && door === 'batch' && openBatch && (
         <section className={card} style={cardStyle}>
-          <BatchRun key={batchKey} canEdit={canEdit} brand={{ id: brand.id, name: brand.name }} product={product || ''} page={page} count={batchCount} deadline={batchDue || null} context={context} openId={openBatch}
+          <BatchRun key={batchKey} canEdit={canEdit} brand={{ id: brand.id, name: brand.name }} product={product || ''} page={page} count={VIDEO_IDEAS} deadline={null} context={context} openId={openBatch}
             onBack={() => { setDoor('home'); setListKey((k) => k + 1) }} />
         </section>
       )}
