@@ -78,7 +78,7 @@ import { getWorkedWithBrands } from '@/lib/creator-brands'
 import { brandKey } from '@/lib/brand-normalize'
 const brandKeyOf = (n: string | null | undefined) => brandKey(n)
 import { researchBrandSite } from '@/lib/trybe-research'
-import { mergeDirectory, directorySearchText, nicheScore, readCategories, siteSearchText, programOf } from '@/lib/trybe-directory'
+import { mergeDirectory, directorySearchText, nicheScore, readCategories, siteSearchText, programOf, websiteOf } from '@/lib/trybe-directory'
 import { samplePool, replyPool, metaSeries, timelineOf, dossierProducts } from '@/lib/trybe-dossier'
 import { AD_READS_PREFIX, MOMENTUM_MAX_DAYS, addAdRead, readAdReads, readsFromChanges, momentumOf, type AdRead } from '@/lib/trybe-momentum'
 import { evidenceOf, retainerOf } from '@/lib/trybe-evidence'
@@ -3563,7 +3563,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (!/^[A-Za-z0-9-]{6,80}$/.test(brandId)) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
     const fail = (e: { message?: string } | null | undefined) => (e ? String(e.message || 'could not be read').slice(0, 160) : null)
     const [dirQ, chQ, memQ, samQ, outQ, topQ, mineQ, nicheNow, mySamQ] = await Promise.all([
-      admin.from('trybe_directory').select('brand_id, name, website, categories, about, first_seen_at, last_seen_at, left_at, meta_ads, meta_ads_checked_at').eq('brand_id', brandId).maybeSingle(),
+      admin.from('trybe_directory').select('brand_id, name, website, categories, about, first_seen_at, last_seen_at, left_at, meta_ads, meta_ads_checked_at, site_summary, site_products, site_error, site_fetched_at, raw').eq('brand_id', brandId).maybeSingle(),
       admin.from('trybe_directory_changes').select('kind, before, after, at').eq('brand_id', brandId).order('at', { ascending: false }).limit(200),
       memberRows(admin, [brandId]),
       // Other creators only: the one looking is never one of the five (poolBrands does the same).
@@ -3583,13 +3583,14 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // its SCOUT read the brand's public page and hands it to 'trybe_public'
     // (lib/trybe-public). A kept copy is sent with its date and said as such.
     const pubKey = `dossier_pub:${brandId}`
-    let pub: { logo: string | null; description: string | null; products: ReturnType<typeof dossierProducts>; read: boolean; error: string | null } | null = null
+    let pub: { logo: string | null; description: string | null; products: ReturnType<typeof dossierProducts>; read: boolean; error: string | null; website?: string | null; pageRead?: boolean; fields?: string[] } | null = null
     let pubAt: string | null = null
     {
       const { data: hit } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', pubKey).maybeSingle()
       if (hit?.value && hit.updated_at) { pub = hit.value as typeof pub; pubAt = String(hit.updated_at) }
     }
     const pubFresh = !!pubAt && Date.now() - Date.parse(pubAt) < 86_400_000
+    const pubSite = websiteOf({ website: (pub as { website?: unknown } | null)?.website ?? null })
     const changes = ((chQ.data || []) as Array<{ kind: string; before: string | null; after: string | null; at: string }>)
     const pooled = memQ.error ? null : poolBrands(memQ.rows, { exclude: ownerId }).get(brandId) ?? null
     // SIMILAR BRANDS (TrybeDaily has them): still on TRYBE, in its categories,
@@ -3617,7 +3618,13 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       ok: true,
       metaPage: metaPage?.id ? { id: metaPage.id, name: metaPage.name } : null,
       onBoard: 'error' in tb ? null : { days: tb.board.days, latest: tb.board.latest, notSaved: tb.board.notSaved, clipDays: tb.board.clipDays, clipsSince: tb.board.clipsSince, brand: tb.board.brands.find(b => b.id === brandId) ?? null },
-      brand: dir ? { id: brandId, name: dir.name, website: dir.website ?? null, categories: dir.categories || [], about: dir.about ?? null, firstSeen: dir.first_seen_at ?? null, lastSeen: dir.last_seen_at ?? null, left: !!dir.left_at } : null,
+      // ITS WEBSITE (Seb, 2026-12-16): the one kept, else one in TRYBE's
+      // saved entry under a name MVP did not look for before, else the one on
+      // TRYBE's public page. `site` is what MVP read on it, when it has.
+      brand: dir ? { id: brandId, name: dir.name, website: dir.website || websiteOf(dir.raw) || pubSite, websiteFrom: dir.website || websiteOf(dir.raw) ? 'list' : pubSite ? 'page' : null,
+        categories: dir.categories || [], about: dir.about ?? null, firstSeen: dir.first_seen_at ?? null, lastSeen: dir.last_seen_at ?? null, left: !!dir.left_at,
+        site: { summary: dir.site_summary || null, products: Array.isArray(dir.site_products) ? (dir.site_products as unknown[]).map(String).slice(0, 15) : [], error: dir.site_error ?? null, at: dir.site_fetched_at ?? null,
+          fresh: !!dir.site_fetched_at && Date.now() - Date.parse(dir.site_fetched_at) < RESEARCH_TTL_MS } } : null,
       pub, pubAt, pubFresh,
       timeline: timelineOf(changes).slice(0, 40),
       meta: metaSeries(changes, { count: typeof dir?.meta_ads === 'number' ? dir.meta_ads : null, at: dir?.meta_ads_checked_at ?? null }),
@@ -3633,6 +3640,36 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         fitFor: nicheOfKey(mine?.fit_prefs), nicheSet: nicheNow ? nicheNow.categories.length + nicheNow.keywords.length > 0 : null,
         samples: ((mySamQ.data || []) as Array<Record<string, any>>).map(x => ({ product: String(x.product || ''), requestedAt: x.requested_at ?? null, receivedAt: x.received_at ?? null, filmedAt: x.filmed_at ?? null, submittedAt: x.submitted_at ?? null })) }, // eslint-disable-line @typescript-eslint/no-explicit-any
     })
+  }
+
+  if (action === 'brand_site') {
+    // WHAT ITS OWN WEBSITE SAYS (Seb, 2026-12-16: "we could get some sort of
+    // sense of the brand and products with reading the website"). Read by
+    // MVP's server from the brand's own site, never from TRYBE or Amazon, and
+    // kept two weeks for every member, as the overnight reader keeps it
+    // (lib/trybe-directory-refresh sitesPass). A brand page asks when its
+    // site was never read or the read is older; a read that failed is kept
+    // with why, and said, never shown as an empty site.
+    if (!/^[A-Za-z0-9-]{6,80}$/.test(brandId)) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    const { data: row, error: rowErr } = await admin.from('trybe_directory').select('brand_id, website, raw, site_summary, site_products, site_error, site_fetched_at').eq('brand_id', brandId).maybeSingle()
+    if (rowErr) return NextResponse.json({ error: dbWords(rowErr.message) }, { status: 500 })
+    if (!row) return NextResponse.json({ error: 'MVP does not have this brand in its TRYBE list yet, so it has no website to read.' }, { status: 404 })
+    // A website from the brand page's own read of TRYBE (its public page) is
+    // used only when the directory has none, and checked like any other.
+    const given = websiteOf({ website: typeof body.website === 'string' ? body.website.slice(0, 400) : null })
+    const website: string | null = row.website || websiteOf(row.raw) || given
+    if (!website) return NextResponse.json({ ok: true, website: null, site: null })
+    const f = await siteFacts({ ...row, website })
+    const ok = !!(f.summary || f.products.length)
+    if (!f.fresh) {
+      const { error: upErr } = await admin.from('trybe_directory').update({
+        ...(row.website ? {} : { website }),
+        site_summary: f.summary || null, site_products: f.products, site_text: ok ? siteSearchText(f.summary, f.products) : null,
+        site_error: ok ? null : (f.siteError || 'Nothing readable on the website.'), site_fetched_at: f.fetchedAt,
+      }).eq('brand_id', brandId)
+      if (upErr) return NextResponse.json({ ok: true, website, site: { summary: f.summary || null, products: f.products.slice(0, 15), error: ok ? null : (f.siteError || 'Nothing readable on the website.'), at: f.fetchedAt, fresh: true }, keptError: dbWords(upErr.message) })
+    }
+    return NextResponse.json({ ok: true, website, site: { summary: f.summary || null, products: f.products.slice(0, 15), error: ok ? null : (f.siteError || 'Nothing readable on the website.'), at: f.fetchedAt, fresh: true } })
   }
 
   if (action === 'trybe_public') {

@@ -33,12 +33,19 @@ import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { inTop, pointsFor, moveWords, placesWords, type BoardBrand, type BoardClip } from '@/lib/trybe-topboard'
 
+/** What MVP read on a brand's own website (action 'brand_site'). */
+interface SiteRead { summary: string | null; products: string[]; error: string | null; at: string | null; fresh: boolean }
+
 /** What the brand page reads, from 'browse' by id (the listing) and 'dossier' (the rest). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Listing = Record<string, any>
 interface DossierRead {
-  brand: { id: string; name: string; website: string | null; categories: string[]; about: string | null; firstSeen: string | null; lastSeen: string | null; left: boolean } | null
-  pub: { logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null } | null
+  brand: { id: string; name: string; website: string | null; categories: string[]; about: string | null; firstSeen: string | null; lastSeen: string | null; left: boolean
+    /** Where the website came from: TRYBE's list ('list') or its public page ('page'). */
+    websiteFrom?: 'list' | 'page' | null
+    /** What MVP read on the brand's own website, kept two weeks for everyone. */
+    site?: SiteRead } | null
+  pub: { logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null; website?: string | null; pageRead?: boolean; fields?: string[] } | null
   /** When MVP read `pub` (through a member's SCOUT), and whether that was within a day. */
   pubAt?: string | null
   pubFresh?: boolean
@@ -196,7 +203,25 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   }, [onClose])
 
   const title = d?.brand?.name || listing?.name || name || 'Brand'
-  const website = d?.brand?.website || listing?.website || null
+  const website = d?.brand?.website || listing?.website || d?.pub?.website || null
+  // WHAT ITS OWN WEBSITE SAYS (Seb, 2026-12-16: "we could get some sort of
+  // sense of the brand and products with reading the website"). MVP's copy
+  // shows at once; one never read, or older than two weeks, is read now by
+  // MVP's server from the brand's own site and kept for everyone.
+  const [siteNow, setSiteNow] = useState<{ state: 'reading' } | { state: 'read'; site: SiteRead | null } | { state: 'failed'; error: string } | null>(null)
+  const siteTried = useRef<string | null>(null)
+  useEffect(() => {
+    if (loading || !d?.brand || !website || d.brand.site?.fresh) return
+    const k = `${brandId}|${website}`
+    if (siteTried.current === k) return
+    siteTried.current = k
+    setSiteNow({ state: 'reading' })
+    post({ action: 'brand_site', brandId, website })
+      .then((r) => setSiteNow({ state: 'read', site: (r.site as SiteRead | null) ?? null }))
+      .catch((e) => setSiteNow({ state: 'failed', error: e instanceof Error ? e.message : 'MVP did not answer.' }))
+  }, [loading, d?.brand, website, brandId])
+  const site: SiteRead | null = siteNow?.state === 'read' && siteNow.site ? siteNow.site : d?.brand?.site?.at ? d.brand.site : null
+  const about = d?.pub?.description || d?.brand?.about || listing?.about || null
   const productsOpen = d?.pub?.read ? { open: d.pub.products.filter((p) => p.samples).length, total: d.pub.products.length } : null
   // WHAT TRYBE SHOWS (lib/trybe-dossier TrybeFacts): MVP's copy of its list,
   // then the brand's own page read through SCOUT when that is newer.
@@ -405,6 +430,51 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             </p>
           )}
 
+          {/* ── ABOUT IT, AND WHAT ITS OWN WEBSITE SAYS (Seb, 2026-12-16: "why
+              can't we see the website ... we could get some sort of sense of
+              the brand and products with reading the website"). Near the top:
+              for a brand too new to judge it is the most there is to read.
+              Each part says where it came from; a site MVP could not read, or
+              a brand with no website known, is said, never left blank. ── */}
+          {(listing || d) && (
+            <Section title="About it" aside={website ? <a href={/^https?:/i.test(website) ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: ui.accentText }}><Globe size={12} /> Visit {siteName(website)}</a> : undefined}>
+              <div className="rounded-2xl p-5 flex flex-col gap-4" style={ui.card}>
+                {about
+                  ? <div><p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{d?.pub?.description ? 'What it says on TRYBE' : 'From TRYBE’s brand list'}</p><p className="text-[13.5px] leading-relaxed mt-1" style={ui.mid}>{about}</p></div>
+                  : <p className="text-[13px]" style={ui.soft}>TRYBE has given MVP no About text for it yet.{d?.pub ? '' : ' MVP reads it from its public page on TRYBE through SCOUT.'}</p>}
+                <div>
+                  <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{website ? `From its website, ${siteName(website)}` : 'Its website'}</p>
+                  {!website ? (
+                    <p className="text-[13px] mt-1" style={ui.soft}>
+                      MVP does not have its website yet. {d?.pub?.pageRead ? 'TRYBE’s brand list and its public page on TRYBE name none that MVP could find.' : 'TRYBE’s brand list names none, and MVP has not read its public page on TRYBE yet; that happens by itself through SCOUT when you open this page.'}
+                    </p>
+                  ) : siteNow?.state === 'reading' && !site ? (
+                    <p className="text-[13px] mt-1 inline-flex items-center gap-1.5" style={ui.soft}><Loader2 size={13} className="animate-spin" /> MVP is reading {siteName(website)} now...</p>
+                  ) : site && (site.summary || site.products.length) ? (
+                    <div className="flex flex-col gap-2 mt-1">
+                      {site.summary && <p className="text-[13.5px] leading-relaxed" style={ui.mid}>{site.summary}</p>}
+                      {site.products.length > 0 && (
+                        <div>
+                          <p className="text-[12px] font-semibold" style={ui.mid}>What it sells on its site</p>
+                          <div className="flex flex-wrap gap-1.5 mt-1">{site.products.slice(0, 15).map((p) => <span key={p} className="text-[12px] rounded-full px-2.5 py-1" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{p}</span>)}</div>
+                        </div>
+                      )}
+                      <p className="text-[11.5px]" style={ui.soft}>MVP read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. It reads it again after two weeks.</p>
+                    </div>
+                  ) : site ? (
+                    <p className="text-[13px] mt-1" style={ui.soft}>MVP could not read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}: {site.error || 'nothing readable on it'}. It tries again in a month. You can still open it yourself.</p>
+                  ) : siteNow?.state === 'failed' ? (
+                    <p className="text-[13px] mt-1" style={ui.soft}>MVP could not read {siteName(website)} just now: {siteNow.error}</p>
+                  ) : (
+                    <p className="text-[13px] mt-1" style={ui.soft}>MVP has not read {siteName(website)} yet.</p>
+                  )}
+                </div>
+                {d?.you.fitReason && <p className="text-[12.5px]" style={ui.soft}>Why it fits you{typeof d.you.fit === 'number' ? ` (${d.you.fit} of 100)` : ''}: {d.you.fitReason}</p>}
+                {isAdmin && d?.pub?.pageRead && <p className="text-[11px]" style={ui.soft}>For the team: TRYBE&rsquo;s public page sent {d.pub.fields?.length ? d.pub.fields.join(', ') : 'no field names'}.{d.brand?.websiteFrom ? ` Website from ${d.brand.websiteFrom === 'page' ? 'its public page' : 'the brand list'}.` : ''}</p>}
+              </div>
+            </Section>
+          )}
+
           {/* ── HOW MVP KNOWS (Seb, 2026-11-09: "How do we know for sure? What is
               the data backing it up from tribe?"): the same proof as its card,
               each fact with where it came from and when. ── */}
@@ -610,13 +680,6 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             </Section>
           )}
 
-          {/* ── ABOUT ────────────────────────────────────────────────────── */}
-          {(d?.pub?.description || d?.brand?.about || listing?.about) && (
-            <Section title="About it">
-              <p className="text-[13.5px] leading-relaxed rounded-2xl p-5" style={{ ...ui.card, ...ui.mid }}>{d?.pub?.description || d?.brand?.about || listing?.about}</p>
-              {d?.you.fitReason && <p className="text-[12.5px]" style={ui.soft}>Why it fits you{typeof d.you.fit === 'number' ? ` (${d.you.fit} of 100)` : ''}: {d.you.fitReason}</p>}
-            </Section>
-          )}
         </div>
       </div>
     </div>,

@@ -77,7 +77,7 @@ export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'fi
  *  page is allowed too. Everything else answers that it is on Pro. */
 export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // Find brands and the brand pages
-  'browse', 'star', 'pass', 'unskip', 'priorities', 'amazon_match', 'dossier', 'brand_products', 'brand_top_seen',
+  'browse', 'star', 'pass', 'unskip', 'priorities', 'amazon_match', 'dossier', 'brand_products', 'brand_site', 'brand_top_seen',
   'directory', 'active', 'changes', 'home', 'found', 'top100', 'top_board', 'top_hooks', 'top100_hooks', 'meta_gallery',
   // The Top 100's winning templates, as the team worked them out (a read, no
   // AI): the "Why the Top 100 wins" card under Make videos (TrybeTemplates).

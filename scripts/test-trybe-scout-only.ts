@@ -114,7 +114,7 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json })
     && (byKey.get(`dossier_pub:${ID}`) as { logo: string }).logo === 'https://cdn.x/logo.png'
     && JSON.stringify((byKey.get(`products2:${ID}`) as { products: unknown; source: string }).products) === JSON.stringify(readTrybeCatalog(RAW))
     && (byKey.get(`products2:${ID}`) as { source: string }).source === 'trybe', [...byKey.keys()])
-  check('only what the brand page shows of TRYBE’s brand answer is handed over', JSON.stringify(slimPublicBrand({ data: { logoUrl: 'https://a', description: 'd', secret: 'x' } })) === JSON.stringify({ data: { logoUrl: 'https://a', description: 'd' } }))
+  check('only what the brand page shows of TRYBE’s brand answer is handed over', JSON.stringify(slimPublicBrand({ data: { logoUrl: 'https://a', description: 'd', secret: 'x' } })) === JSON.stringify({ data: { logoUrl: 'https://a', description: 'd', fields: ['logoUrl', 'description', 'secret'] } }))
   ups.length = 0
   await keepTrybePublic(db, [readPublicItem(nf.read)!], '2026-12-07T12:00:00Z', { pub: true, catalog: true })
   check('no public list: none kept for the samples (as the overnight job did), and no brand page part kept for a day', ups.length === 1 && ups[0].key === `samples:${ID}` && JSON.stringify(ups[0].value) === '{"open":0,"total":0}' && pubOf(readPublicItem(nf.read)!).error === 'TRYBE has no public product list for this brand.')

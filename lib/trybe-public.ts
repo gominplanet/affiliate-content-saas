@@ -22,6 +22,7 @@
 import { catalogSamples, type CatalogSamples } from '@/lib/trybe-top100'
 import { dossierProducts, type DossierProduct } from '@/lib/trybe-dossier'
 import { readTrybeCatalog } from '@/lib/trybe-brand-page'
+import { websiteOf, directorySearchText } from '@/lib/trybe-directory'
 
 /** A TRYBE brand id as SCOUT and MVP accept it. */
 export const PUBLIC_BRAND_ID = /^[A-Za-z0-9-]{6,80}$/
@@ -72,11 +73,17 @@ export function slimPublicProducts(json: unknown): unknown {
   return null
 }
 
-/** TRYBE's public brand answer, kept to what the brand page shows. Pure. */
+/** TRYBE's public brand answer, kept to what the brand page shows: the logo,
+ *  the About text and the brand's own website (TRYBE's popup shows "Visit
+ *  website" from it; Seb, 2026-12-16), plus the names of the fields TRYBE
+ *  sent, never their values, so the team can see where a website is kept
+ *  when MVP finds none. Pure. */
 export function slimPublicBrand(json: unknown): unknown {
   const d = isObj(json) && isObj(json.data) ? json.data : null
   if (!d) return null
-  return { data: { logoUrl: s(d.logoUrl, 1000), description: s(d.description, 2000) } }
+  const website = websiteOf(d)
+  const fields = Object.keys(d).filter((k) => /^[A-Za-z0-9_]{1,40}$/.test(k)).slice(0, 40)
+  return { data: { logoUrl: s(d.logoUrl, 1000), description: s(d.description, 2000), ...(website ? { website } : {}), ...(fields.length ? { fields } : {}) } }
 }
 
 /** What SCOUT read of one brand. `status` is TRYBE's answer to the product
@@ -115,7 +122,15 @@ export function publicWhyWords(r: { why: PublicWhy; status?: number; error?: str
 
 // ── on MVP's server: kept exactly as MVP's own reads were ───────────────────
 
-export interface PublicPub { logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null }
+export interface PublicPub {
+  logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null
+  /** The brand's own website as TRYBE's public page gives it; null when it gives none. */
+  website?: string | null
+  /** Whether TRYBE's public brand page itself was read (not only its products). */
+  pageRead?: boolean
+  /** The names of the fields TRYBE's public brand page sent (for the team). */
+  fields?: string[]
+}
 
 /** The brand page's part from what SCOUT read: the same object the server
  *  used to make from its own read. Pure. */
@@ -124,8 +139,11 @@ export function pubOf(r: PublicRead): PublicPub {
   const logo = typeof bd?.logoUrl === 'string' && /^https:\/\//i.test(bd.logoUrl) ? bd.logoUrl : null
   const read = r.products != null
   const products = read ? dossierProducts(r.products) : []
+  const website = bd ? websiteOf(bd) : null
+  const fields = Array.isArray(bd?.fields) ? (bd!.fields as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 40) : []
   return { logo, description: typeof bd?.description === 'string' ? bd.description.slice(0, 600) : null, products, read,
-    error: read ? null : r.status === 404 ? 'TRYBE has no public product list for this brand.' : 'TRYBE’s product list did not answer.' }
+    error: read ? null : r.status === 404 ? 'TRYBE has no public product list for this brand.' : 'TRYBE’s product list did not answer.',
+    website, pageRead: !!bd, fields }
 }
 
 /** A product list SCOUT handed over, checked: a brand id MVP accepts, a list
@@ -161,6 +179,10 @@ export async function keepTrybePublic(db: Db, items: PublicRead[], now: string, 
     pub = pubOf(one)
     // Kept only when the product list was read: a failed read is asked again next time.
     if (pub.read) rows.push({ key: `dossier_pub:${one.brandId}`, value: pub, updated_at: now })
+    // ITS WEBSITE AND ABOUT, KEPT IN THE DIRECTORY when the directory has
+    // none (Seb, 2026-12-16): every list, search and script then has them,
+    // and MVP's overnight reader reads the website. Never replaces one kept.
+    if (pub.website || pub.description) await fillDirectory(db, one.brandId, pub.website ?? null, pub.description)
   }
   if (one && o.catalog && one.products != null) {
     catalog = readTrybeCatalog(one.products)
@@ -175,6 +197,23 @@ export async function keepTrybePublic(db: Db, items: PublicRead[], now: string, 
     return { kept: 0, error: e instanceof Error ? e.message : 'not kept', pub, catalog }
   }
   return { kept: items.length, error: null, pub, catalog }
+}
+
+/** Fill a brand's website and About in the shared directory from its public
+ *  page on TRYBE, only where the directory has none. Best effort: a brand
+ *  page that shows them still does when this fails. Never throws. */
+async function fillDirectory(db: Db, brandId: string, website: string | null, about: string | null): Promise<void> {
+  try {
+    const { data: row } = await db.from('trybe_directory').select('name, categories, website, about').eq('brand_id', brandId).maybeSingle()
+    if (!row) return
+    const set: Record<string, unknown> = {}
+    if (website && !row.website) set.website = website
+    if (about && !row.about) {
+      set.about = about.replace(/\s+/g, ' ').trim().slice(0, 2000)
+      set.search_text = directorySearchText({ name: String(row.name || ''), categories: Array.isArray(row.categories) ? row.categories : [], about: set.about as string })
+    }
+    if (Object.keys(set).length) await db.from('trybe_directory').update(set).eq('brand_id', brandId)
+  } catch { /* best effort */ }
 }
 
 // ── on the page: many brands' lists, gently, through SCOUT ──────────────────

@@ -70,6 +70,8 @@ function site(v: unknown): string | null {
   try {
     const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`)
     if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') || /(^|\.)jointrybe\.com$/i.test(u.hostname)) return null
+    // A logo or picture is not the brand's website.
+    if (/\.(png|jpe?g|webp|gif|svg|avif|ico)$/i.test(u.pathname)) return null
     return u.toString()
   } catch { return null }
 }
@@ -83,6 +85,25 @@ function names(v: unknown, max = 10): string[] {
     if (out.length >= max) break
   }
   return out
+}
+
+// THE BRAND'S OWN WEBSITE, under the names TRYBE may give it. TRYBE's
+// Discover popup shows "Visit website" for brands whose MVP page showed none
+// (Seb, 2026-12-16, I'd Rather Be Naked): the website was under a name MVP did
+// not look for, or only on TRYBE's public brand page. Never a bare `url` or
+// `link`, which on TRYBE's entries are its own links or a logo.
+export const WEBSITE_KEYS = ['website', 'websiteUrl', 'website_url', 'websiteURL', 'websiteLink', 'websiteUri', 'webUrl', 'web_url', 'homepage', 'homepageUrl', 'homepage_url', 'brandWebsite', 'brandWebsiteUrl', 'brand_website', 'companyWebsite', 'site', 'siteUrl', 'storeUrl', 'store_url', 'shopUrl', 'shop_url', 'shopDomain', 'storeDomain', 'primaryDomain', 'domain']
+
+/** The brand's website in anything TRYBE sent about it: its list entry, its
+ *  public page or its brand page. The first name that holds a real website
+ *  wins; a name holding something else (a logo, TRYBE's own link) is passed
+ *  over. Null when none does. Pure. */
+export function websiteOf(raw: unknown): string | null {
+  if (!isObj(raw)) return null
+  const first = site(pick(raw, WEBSITE_KEYS))
+  if (first) return first
+  for (const k of WEBSITE_KEYS) { const w = site(pick(raw, [k])); if (w) return w }
+  return null
 }
 
 /** One TRYBE entry, read. Null when it has no brand id or name. */
@@ -106,7 +127,7 @@ export function readDirectoryItem(raw: unknown): DirectoryBrand | null {
   return {
     brandId,
     name,
-    website: site(pick(raw, ['website', 'websiteUrl', 'website_url', 'websiteURL', 'websiteLink', 'site', 'siteUrl', 'storeUrl', 'store_url', 'shopUrl', 'domain'])),
+    website: websiteOf(raw),
     categories: names(pick(raw, ['categories', 'nicheCategories', 'niche_categories', 'niches', 'niche', 'category', 'industries', 'industry', 'tags'])),
     about: text(pick(raw, ['description', 'about', 'bio', 'summary', 'brandDescription', 'brand_description', 'tagline']), 2000),
     payText: typeof payRaw === 'string' ? text(payRaw, 120) : payNum != null ? `$${payNum}` : null,
