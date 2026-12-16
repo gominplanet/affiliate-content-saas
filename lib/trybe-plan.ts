@@ -63,7 +63,7 @@ export const TRYBE_PLAN_YEARLY = false
  *  until it is made in Stripe: checkout refuses a price that does not charge
  *  what the page shows, so the plan goes on sale (TRYBE_PLAN_LIVE) the moment
  *  this holds the price's id. Price ids are not secrets. */
-export const TRYBE_MONTH_PRICE_ID = ''
+export const TRYBE_MONTH_PRICE_ID: string = 'price_1UnLQS2KmjmdOzcfRCWYYn9j'
 
 /** On sale to everyone (Seb, 2026-11-30: "make it all public"). Off, only an
  *  admin can start its checkout and see it on the pages (?preview=mvp), so the

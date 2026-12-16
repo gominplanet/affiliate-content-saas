@@ -232,24 +232,34 @@ async function previewMatchesCharge() {
     NEXT_PUBLIC_NEW_MEMBER_PRICES: 'off',
   })
   const ST = await import('../lib/stripe')
+  const S = await import('../lib/price-schedule')
   const yearly = { id: 'price_amz999', recurring: { interval: 'year' } }
   const monthly = { id: 'price_amz99', recurring: { interval: 'month' } }
+  // Pro's prices: $99 and $990 once they are live (Seb, 2026-12-16), else the
+  // $199 and $1,999 in the env vars above.
+  const proMonth = S.PRO_99_LIVE ? S.PRO_99_PRICE_IDS.month : 'price_pro199'
+  const proYear = S.PRO_99_LIVE ? S.PRO_99_PRICE_IDS.year : 'price_pro1999'
 
   const kept = ST.planChangeTarget('pro', undefined, yearly)
   check('a yearly member changing plan with no interval picked stays yearly',
-    kept.priceId === 'price_pro1999' && kept.interval === 'year' && !kept.fellBackToMonthly, JSON.stringify(kept))
+    kept.priceId === proYear && kept.interval === 'year' && !kept.fellBackToMonthly, JSON.stringify(kept))
   check('a monthly member stays monthly',
-    ST.planChangeTarget('pro', undefined, monthly).priceId === 'price_pro199')
+    ST.planChangeTarget('pro', undefined, monthly).priceId === proMonth)
   check('an interval the member explicitly picked wins',
-    ST.planChangeTarget('pro', 'month', yearly).priceId === 'price_pro199'
-      && ST.planChangeTarget('pro', 'year', monthly).priceId === 'price_pro1999')
+    ST.planChangeTarget('pro', 'month', yearly).priceId === proMonth
+      && ST.planChangeTarget('pro', 'year', monthly).priceId === proYear)
 
-  const saved = [...ST.ANNUAL_PRICE_ID_LIST.pro]
-  ST.ANNUAL_PRICE_ID_LIST.pro.length = 0
-  const fell = ST.planChangeTarget('pro', undefined, yearly)
-  ST.ANNUAL_PRICE_ID_LIST.pro.push(...saved)
+  // Pro at $99 always has its yearly price, so the fallback is shown on the
+  // Amazon plan: a Pro member at $199 yearly falls back the same way.
+  const fbTier = S.PRO_99_LIVE ? 'amazon' : 'pro'
+  const fbCurrent = S.PRO_99_LIVE ? { id: 'price_pro1999', recurring: { interval: 'year' } } : yearly
+  const fbMonth = S.PRO_99_LIVE ? 'price_amz99' : 'price_pro199'
+  const saved = [...ST.ANNUAL_PRICE_ID_LIST[fbTier]]
+  ST.ANNUAL_PRICE_ID_LIST[fbTier].length = 0
+  const fell = ST.planChangeTarget(fbTier, undefined, fbCurrent)
+  ST.ANNUAL_PRICE_ID_LIST[fbTier].push(...saved)
   check('with no yearly price it falls back to monthly and says it did',
-    fell.priceId === 'price_pro199' && fell.interval === 'month' && fell.fellBackToMonthly, JSON.stringify(fell))
+    fell.priceId === fbMonth && fell.interval === 'month' && fell.fellBackToMonthly, JSON.stringify(fell))
 
   const PREVIEW = live(read('app/api/stripe/preview-upgrade/route.ts'))
   for (const [name, src] of [['preview', PREVIEW], ['checkout', CHECKOUT]] as const) {

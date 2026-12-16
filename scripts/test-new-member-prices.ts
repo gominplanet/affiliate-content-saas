@@ -27,8 +27,11 @@ Object.assign(process.env, {
 })
 delete process.env.NEXT_PUBLIC_NEW_MEMBER_PRICES
 
+let pro99Live = false
+
 async function main() {
   const S = await import('../lib/price-schedule')
+  pro99Live = S.PRO_99_LIVE
   const { TIERS } = await import('../lib/tier')
   const ST = await import('../lib/stripe')
   const { shownPriceCents, PRICE_MISMATCH_ERROR } = await import('../lib/price-guard')
@@ -43,8 +46,13 @@ async function main() {
   check('the rise is cancelled', S.PRICE_RISE_CANCELLED === true && !S.priceRiseAhead(BEFORE) && !S.priceRiseAhead(AFTER))
   check('the pages still say the day with no year, for the line that says it was cancelled', S.PRICE_CHANGE_DAY === 'March 15')
   check('the prices before the drop: $199 and $1,999 for Pro', S.PRICES_BEFORE.pro.month === 199 && S.PRICES_BEFORE.pro.year === 1999)
-  check('March 15 changes nothing: $199 the second before and the second after',
-    !S.newPricesLive(BEFORE) && !S.newPricesLive(AFTER) && S.livePrice('pro', 'month', BEFORE) === 199 && S.livePrice('pro', 'month', AFTER) === 199 && S.livePrice('pro', 'year', AFTER) === 1999)
+  if (S.PRO_99_LIVE) {
+    check('March 15 changes nothing: $99 the second before and the second after',
+      !S.newPricesLive(BEFORE) && !S.newPricesLive(AFTER) && S.livePrice('pro', 'month', BEFORE) === 99 && S.livePrice('pro', 'month', AFTER) === 99 && S.livePrice('pro', 'year', AFTER) === 990)
+  } else {
+    check('March 15 changes nothing: $199 the second before and the second after',
+      !S.newPricesLive(BEFORE) && !S.newPricesLive(AFTER) && S.livePrice('pro', 'month', BEFORE) === 199 && S.livePrice('pro', 'month', AFTER) === 199 && S.livePrice('pro', 'year', AFTER) === 1999)
+  }
   check('there is no countdown', S.timeUntilPriceChange(BEFORE) === null && S.timeUntilPriceChange(AFTER) === null)
   process.env.NEXT_PUBLIC_NEW_MEMBER_PRICES = 'on'
   check("the old 'on' switch cannot bring the rise back", !S.newPricesLive(BEFORE) && !S.priceRiseAhead(BEFORE))
@@ -63,11 +71,21 @@ async function main() {
   check('the webhook still knows every price a member may be on',
     ['price_amz99', 'price_amz79', 'price_amz999', 'price_amz159', 'price_amz1590'].every((id) => ST.PRICE_ID_LIST.amazon.includes(id))
     && ['price_pro199', 'price_pro1999', 'price_pro299', 'price_pro2990'].every((id) => ST.PRICE_ID_LIST.pro.includes(id)))
+  if (S.PRO_99_LIVE) {
+    check('the webhook knows the real $99 and $990 prices as Pro, so a member moved onto one keeps Pro',
+      /^price_/.test(S.PRO_99_PRICE_IDS.month) && /^price_/.test(S.PRO_99_PRICE_IDS.year)
+        && ST.PRICE_ID_LIST.pro.includes(S.PRO_99_PRICE_IDS.month) && ST.PRICE_ID_LIST.pro.includes(S.PRO_99_PRICE_IDS.year))
+  }
 
   // ── members on an older price keep it when they change plan ───────────────
-  check('an early Amazon member moving to Pro pays $199', at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz99') === 'price_pro199'))
+  if (S.PRO_99_LIVE) {
+    // At $99 nobody's older Pro price is a better deal: everyone moves to $99.
+    check('an early Amazon member moving to Pro pays $99', at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz99') === S.PRO_99_PRICE_IDS.month))
+  } else {
+    check('an early Amazon member moving to Pro pays $199', at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz99') === 'price_pro199'))
+  }
   check('an early Pro member moving to Amazon pays $99', at(AFTER, () => ST.planChangePriceId('amazon', 'month', 'price_pro199') === 'price_amz99'))
-  check('yearly too', at(AFTER, () => ST.planChangePriceId('pro', 'year', 'price_amz999') === 'price_pro1999'))
+  check('yearly too', at(AFTER, () => ST.planChangePriceId('pro', 'year', 'price_amz999') === (S.PRO_99_LIVE ? S.PRO_99_PRICE_IDS.year : 'price_pro1999')))
   check('the lock is told apart from the never-used rise prices', ST.isLockedInPrice('price_amz79') && !ST.isLockedInPrice('price_pro299') && !ST.isLockedInPrice(null))
 
   const CO = r('app/api/stripe/checkout/route.ts')
@@ -128,5 +146,7 @@ main().then(() => {
     for (const f of failures) console.error(`   • ${f}`)
     process.exit(1)
   }
-  console.log('✓ new-member-prices: the March 15 rise is cancelled (no countdown, no struck price, $199 after March 15 too); Pro $99 waits for its Stripe price; early members keep their price on either plan; checkout never charges a price the page did not show')
+  console.log(pro99Live
+    ? '✓ new-member-prices: the March 15 rise is cancelled (no countdown, no struck price); Pro is $99 and $990 before and after March 15, and the webhook knows both prices; early Amazon members keep their price; checkout never charges a price the page did not show'
+    : '✓ new-member-prices: the March 15 rise is cancelled (no countdown, no struck price, $199 after March 15 too); Pro $99 waits for its Stripe price; early members keep their price on either plan; checkout never charges a price the page did not show')
 })

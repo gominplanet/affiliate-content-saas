@@ -47,7 +47,7 @@ export const NEW_MEMBER_PRICES = { amazon: { month: 159, year: 1590 }, pro: { mo
 export const PRO_99 = { month: 99, year: 990 } as const
 /** FILL ALL THREE TOGETHER: the $99 month price id, the $990 year price id,
  *  and the moment they went live (an ISO time). */
-const PRO_99_SET = { month: '', year: '', liveFrom: '' }
+const PRO_99_SET = { month: 'price_1UnLQ12KmjmdOzcfhf52Cjm8', year: 'price_1UnLQP2KmjmdOzcfoTrKwdkE', liveFrom: '2026-12-16T17:12:01.000Z' }
 // scripts/test-pro-99 sets PRO_99_TEST=1 to run the $99 plan before its prices
 // exist. Nothing in Vercel sets it, and the browser never sees it.
 const PRO_99_TEST = typeof process !== 'undefined' && process.env?.PRO_99_TEST === '1'

@@ -23,6 +23,7 @@
 // if Pro ever stops being a superset, there is a customer somewhere for whom
 // upgrading is a downgrade.
 import { TIERS, type Tier } from '../lib/tier'
+import { PRO_99_LIVE } from '../lib/price-schedule'
 
 const failures: string[] = []
 const check = (name: string, cond: boolean, detail?: string) => {
@@ -75,11 +76,26 @@ function losses(from: Tier, to: Tier): string[] {
 //
 // The load-bearing property. It is what lets support answer "move them to Pro"
 // without checking anything, and it is what makes an upgrade prompt honest.
+//
+// Seb, 2026-12-16: Pro at $99 has smaller allowances (lib/tier PRO_99_CAPS),
+// and he accepted that it no longer holds everything the legacy Amazon and
+// Studio plans hold. Those gaps are pinned below, exactly, so a NEW gap still
+// fails here and support can see what a legacy member gives up by moving.
+const PRO_99_KNOWN_LOSSES: Partial<Record<Tier, string>> = {
+  amazon: 'thumbnailsPerMonth: 200 -> 75; pinsPerMonth: 115 -> 100; igPostsPerMonth: 115 -> 100',
+  studio: 'postsPerMonth: 45 -> 20; thumbnailsPerMonth: 90 -> 75; basePosts: 45 -> 20',
+}
 {
   for (const from of ['trial', 'creator', 'amazon', 'studio'] as const) {
     const lost = losses(from, 'pro')
-    check(`pro takes nothing away from ${from}`, lost.length === 0,
-      lost.join('; ') + ' — if Pro is not a superset, some customer is being asked to pay more for less')
+    const known = PRO_99_LIVE ? PRO_99_KNOWN_LOSSES[from] : undefined
+    if (known !== undefined) {
+      check(`pro at $99 takes from ${from} only what Seb accepted`, lost.join('; ') === known,
+        `lost ${lost.join('; ') || 'nothing'}, accepted ${known}`)
+    } else {
+      check(`pro takes nothing away from ${from}`, lost.length === 0,
+        lost.join('; ') + ' — if Pro is not a superset, some customer is being asked to pay more for less')
+    }
   }
 }
 
@@ -103,11 +119,18 @@ function losses(from: Tier, to: Tier): string[] {
 // thumbnails against Amazon's 200 — under half the design allowance of the
 // cheaper plan — which is exactly the contradiction that made Studio unsellable
 // next to Amazon in the first place.
+// Since Pro went to $99 (Seb, 2026-12-16) it costs what the legacy Amazon plan
+// costs, and the caps Amazon still has more of are the ones pinned above.
 {
-  const lost = losses('amazon', 'pro')
-  check('pro beats amazon on every cap', lost.length === 0, lost.join('; '))
-  check('and costs more', TIERS.pro.price > TIERS.amazon.price,
-    `pro $${TIERS.pro.price} vs amazon $${TIERS.amazon.price}`)
+  if (PRO_99_LIVE) {
+    check('pro at $99 costs the same as amazon', TIERS.pro.price === 99 && TIERS.amazon.price === 99,
+      `pro $${TIERS.pro.price} vs amazon $${TIERS.amazon.price}`)
+  } else {
+    const lost = losses('amazon', 'pro')
+    check('pro beats amazon on every cap', lost.length === 0, lost.join('; '))
+    check('and costs more', TIERS.pro.price > TIERS.amazon.price,
+      `pro $${TIERS.pro.price} vs amazon $${TIERS.amazon.price}`)
+  }
 }
 
 // ── the frozen tiers are still readable ─────────────────────────────────────
@@ -129,4 +152,6 @@ if (failures.length) {
   for (const f of failures) console.error(`   • ${f}`)
   process.exit(1)
 }
-console.log('✅ tier-migration: Pro takes nothing away from anyone, creator -> amazon is still known to be a downgrade, and the frozen tiers still hold their allowances')
+console.log(PRO_99_LIVE
+  ? '✅ tier-migration: Pro at $99 takes from legacy Amazon and Studio only the caps Seb accepted and nothing from anyone else, creator -> amazon is still known to be a downgrade, and the frozen tiers still hold their allowances'
+  : '✅ tier-migration: Pro takes nothing away from anyone, creator -> amazon is still known to be a downgrade, and the frozen tiers still hold their allowances')
