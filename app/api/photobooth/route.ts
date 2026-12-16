@@ -14,6 +14,8 @@ import { freeTrialImageBlock, freeTrialExpiredBlock, freeTrialWindow } from '@/l
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { TIERS, normalizeTier, type Tier } from '@/lib/tier'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { createOpenAIService, OpenAIService, normalizeToPng } from '@/services/openai'
 import { recordUsage } from '@/lib/ai-usage'
 import { spendGate } from '@/lib/ai-spend'
@@ -24,7 +26,7 @@ export const maxDuration = 300
 async function loadPhotoboothUsage(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any, userId: string,
-): Promise<{ tier: Tier; limit: number | null; used: number; remaining: number | null; resetLabel: string; amazonTag: string | null; signupISO: string | null }> {
+): Promise<{ tier: Tier; limit: number | null; used: number; remaining: number | null; resetLabel: string; amazonTag: string | null; signupISO: string | null; subscribedAt: string | null }> {
   // .maybeSingle() — new trial users have no integrations row yet,
   // and normalizeTier() handles undefined cleanly. .single() would
   // throw and 500 the route. Audit fix 2026-06-02.
@@ -36,7 +38,9 @@ async function loadPhotoboothUsage(
     .maybeSingle()
   const tier = normalizeTier(row?.tier)
   const amazonTag = (row as { amazon_associates_tag?: string | null } | null)?.amazon_associates_tag ?? null
-  const limit = TIERS[tier].photoboothPerMonth
+  // A quarter in the member's first 7 days (lib/intro-allowance).
+  const subscribedAt = await subscribedAtFor(userId)
+  const limit = introCap(TIERS[tier].photoboothPerMonth, subscribedAt)
   // A trial counts inside its own free month, not the calendar one, and the
   // window does not come back on the 1st. See lib/free-trial freeTrialWindow.
   const signupISO = tier === 'trial' ? await accountSignupISO(userId) : null
@@ -48,7 +52,7 @@ async function loadPhotoboothUsage(
   )
   const used = check?.used ?? 0
   return {
-    tier, limit, used, amazonTag, signupISO,
+    tier, limit, used, amazonTag, signupISO, subscribedAt,
     remaining: limit === null ? null : Math.max(0, limit - used),
     resetLabel: check?.resetLabel ?? '',
   }
@@ -195,7 +199,7 @@ export async function POST(request: Request) {
     // 20 / month for Pro (admin = unlimited). Reject before spending on gpt-image.
     if (usage.limit !== null && usage.used >= usage.limit) {
       return NextResponse.json({
-        error: `You've used all ${usage.limit} Photobooth headshots for this billing period. Resets ${usage.resetLabel}.`,
+        error: withIntroNote(`You've used all ${usage.limit} Photobooth headshots for this billing period. Resets ${usage.resetLabel}.`, usage.subscribedAt),
         limitReached: true, cap: 'photobooth', currentTier: tier,
         usage: { used: usage.used, limit: usage.limit, remaining: 0, resetLabel: usage.resetLabel },
       }, { status: 429 })

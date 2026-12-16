@@ -26,6 +26,8 @@ import { canUsePassport } from '@/lib/feature-access'
 import { spendGate } from '@/lib/ai-spend'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { scoreTitle } from '@/lib/thumbnail-score'
 import { deriveProductName } from '@/lib/product-name'
 import { youtubeTagsFor } from '@/lib/youtube-search-tags'
@@ -695,14 +697,16 @@ export async function POST(request: Request) {
     // counted off the `yt_meta_title_strategist` telemetry (one row per gen), so
     // it NEVER touches the blog-post / thumbnail quotas. Sits under the spend
     // ceiling as a clean, communicable number (Pro 250, Studio 100).
+    // A quarter in the member's first 7 days (lib/intro-allowance).
+    const subscribedAt = await subscribedAtFor(user.id)
     const metaCap = await checkUsageCap(
-      supabase, user.id, PRIMARY_FEATURE.metadata, TIERS[tier].metadataGensPerMonth,
+      supabase, user.id, PRIMARY_FEATURE.metadata, introCap(TIERS[tier].metadataGensPerMonth, subscribedAt),
       intRow?.subscription_period_start ?? null, intRow?.subscription_period_end ?? null,
     )
     if (metaCap?.exceeded) {
       const nudge = nextTierFor(tier, 'metadataGensPerMonth')
       return NextResponse.json({
-        error: `You've used all ${metaCap.limit} Co-Pilot metadata generations this month${metaCap.resetLabel ? ` (resets ${metaCap.resetLabel})` : ''}. This is a separate allowance from your blog posts and thumbnails.${nudge?.limit ? ` ${nudge.label} includes ${nudge.limit}.` : ''}`,
+        error: withIntroNote(`You've used all ${metaCap.limit} Co-Pilot metadata generations this month${metaCap.resetLabel ? ` (resets ${metaCap.resetLabel})` : ''}. This is a separate allowance from your blog posts and thumbnails.${nudge?.limit ? ` ${nudge.label} includes ${nudge.limit}.` : ''}`, subscribedAt),
         capExceeded: true,
       }, { status: 429 })
     }

@@ -48,6 +48,13 @@ export function introCap(cap: number | null, subscribedAtISO: string | null | un
   return Math.max(1, Math.floor(cap * INTRO_SHARE))
 }
 
+/** A cap message with the first-week sentence after it while the member is in
+ *  their first week, so "all 37 clips" never reads as the month's number. Pure. */
+export function withIntroNote(message: string, subscribedAtISO: string | null | undefined, now: Date = new Date()): string {
+  const note = introNote(subscribedAtISO, now)
+  return note ? `${message} ${note}` : message
+}
+
 /** The sentence a member reads when a first-week allowance runs out, so a
  *  lower number never looks like a fault. */
 export function introNote(subscribedAtISO: string | null | undefined, now: Date = new Date()): string | null {

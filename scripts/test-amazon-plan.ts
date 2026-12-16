@@ -54,7 +54,8 @@ async function main() {
     check(`${p} lets the Amazon plan in`, /hasVideoTools\(/.test(s) && !/\['pro', 'admin'\]\.includes\(normalizeTier/.test(s) && !/tier !== 'pro' && tier !== 'admin'/.test(s))
   }
   check('the clip cap is read per plan where it is enforced',
-    /const capLimit = shortsCapFor\(tier\)/.test(r('app/api/youtube/shorts/render/route.ts')) && /const limit = shortsCapFor\(tier\)/.test(r('app/api/youtube/shorts/usage/route.ts')))
+    // Wrapped in the first-week quarter since 2026-12-16 (scripts/test-free-week).
+    /const capLimit = introCap\(shortsCapFor\(tier\), subscribedAt\)/.test(r('app/api/youtube/shorts/render/route.ts')) && /const limit = introCap\(shortsCapFor\(tier\), /.test(r('app/api/youtube/shorts/usage/route.ts')))
   const CF = r('components/clip-factory/ClipFactory.tsx')
   check('Clip Factory opens for Amazon and offers no TikTok there', /const isPro = hasVideoTools\(tier\)/.test(CF) && /\{tiktokOk && <button onClick=\{\(\) => applyDestMode\('tiktok'/.test(CF))
 

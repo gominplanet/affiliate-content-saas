@@ -7,6 +7,8 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier, type Tier } from '@/lib/tier'
 import { checkUsageCap, PRIMARY_FEATURE, shortsCapFor } from '@/lib/usage-cap'
+import { introCap } from '@/lib/intro-allowance'
+import { subscribedAtFor } from '@/lib/intro-allowance-server'
 
 export const runtime = 'nodejs'
 
@@ -20,7 +22,8 @@ export async function GET() {
     .select('tier,subscription_period_start,subscription_period_end')
     .eq('user_id', user.id).single()
   const tier = normalizeTier(intRow?.tier) as Tier
-  const limit = shortsCapFor(tier)
+  // The same first-week quarter the render gate claims against.
+  const limit = introCap(shortsCapFor(tier), await subscribedAtFor(user.id))
 
   const cap = await checkUsageCap(
     supabase, user.id, PRIMARY_FEATURE.short, limit,

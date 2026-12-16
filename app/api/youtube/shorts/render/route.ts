@@ -25,6 +25,8 @@ import { recordUsage } from '@/lib/ai-usage'
 import { rowToShort } from '@/lib/shorts-row'
 import { storagePathFromPublicUrl } from '@/lib/storage-url'
 import { shortsCapFor } from '@/lib/usage-cap'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { SUBTITLE_STYLES, type SubtitleStyle, type CaptionChunk } from '@/lib/shorts-types'
 import { hasVideoTools } from '@/lib/amazon-plan'
 import { silenceCuts } from '@/lib/shorts-snap'
@@ -63,7 +65,9 @@ export async function POST(request: Request) {
     // (if under cap) inserts a zero-cost reservation row it returns; we refund it
     // in the finally if the render fails. Real render cost is logged separately
     // as 'shorts_render_cost' so it never double-counts the cap.
-    const capLimit = shortsCapFor(tier)
+    // A quarter in the member's first 7 days (lib/intro-allowance).
+    const subscribedAt = await subscribedAtFor(user.id)
+    const capLimit = introCap(shortsCapFor(tier), subscribedAt)
     const { startISO, resetLabel } = billingWindow({
       periodStart: (intRow?.subscription_period_start as string | null) ?? null,
       periodEnd: (intRow?.subscription_period_end as string | null) ?? null,
@@ -77,7 +81,7 @@ export async function POST(request: Request) {
       console.error('[shorts/render] claim', claimErr.message)
     } else if (claimed === null) {
       return NextResponse.json({
-        error: `You've rendered all ${capLimit} Shorts for this billing period. Resets ${resetLabel}.`,
+        error: withIntroNote(`You've rendered all ${capLimit} Shorts for this billing period. Resets ${resetLabel}.`, subscribedAt),
         limitReached: true, cap: 'shorts_studio', currentTier: tier,
       }, { status: 429 })
     } else {

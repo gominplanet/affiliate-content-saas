@@ -40,7 +40,7 @@
 //   - API access + White-label: still Pro-only but HIDDEN from nav until
 //     real demand surfaces (route + page stay alive).
 //   - Priority queue + Discord priority support: Studio + Pro.
-import { introCap } from '@/lib/intro-allowance'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { NEWSLETTER_FOR_MEMBERS } from './feature-flags'
 
 export type Tier ='trial' | 'creator' | 'amazon' | 'studio' | 'pro' | 'admin'
@@ -1249,13 +1249,16 @@ export async function checkScriptUsage(
   | { allowed: false; reason: string; tier: Tier; used: number; cap: number | null; upgrade: ReturnType<typeof nextTierFor> }
 > {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // '*' so subscribed_at (migration 439) is read when present.
   const { data: ig } = await supabase
     .from('integrations')
-    .select('tier')
+    .select('*')
     .eq('user_id', userId)
     .single()
   const tier = normalizeTier(ig?.tier)
-  const cap = TIERS[tier].scriptsPerMonth
+  // A quarter in the member's first 7 days (lib/intro-allowance).
+  const subscribedAt = ((ig as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
+  const cap = introCap(TIERS[tier].scriptsPerMonth, subscribedAt)
 
   // Calendar month window — independent of billing cycle on purpose; the
   // script cap is small enough that a billing-aligned reset would feel arbitrary
@@ -1293,7 +1296,7 @@ export async function checkScriptUsage(
   if (used >= cap) {
     return {
       allowed: false,
-      reason: `You've used all ${cap} scripts this month on the ${TIERS[tier].label} plan. Resets ${resetLabel}.`,
+      reason: withIntroNote(`You've used all ${cap} scripts this month on the ${TIERS[tier].label} plan. Resets ${resetLabel}.`, subscribedAt),
       tier,
       used,
       cap,

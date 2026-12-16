@@ -191,6 +191,9 @@ export async function GET() {
   const cohort = (ig?.limits_cohort as string | null | undefined) ?? null
   const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
   const ec = (key: SteppedCap, v: number | null) => (isAdminPreview || lifetime ? v : effectiveCap(tier, key, v, startISO, cohort, subscribedAt))
+  // The first-week quarter on the allowances no stepped cap covers, the same
+  // cut their gates make (Clip Factory, Co-Pilot, Photobooth, Scriptwriter).
+  const ic = (v: number | null | undefined) => (isAdminPreview || lifetime || v == null ? v : introCap(v, subscribedAt))
   const preview = (real: number, sample: number) => isAdminPreview ? Math.max(real, sample) : real
 
   try {
@@ -224,7 +227,7 @@ export async function GET() {
       push('thumbnails', 'Thumbnails', thumb, ec('thumbnailsPerMonth', plan.thumbnailsPerMonth))
       if (tier === 'pro') {
         const [shorts, x] = await Promise.all([countFeatures(['shorts_render']), countFeatures(['x_post'])])
-        push('shorts', 'Shorts', shorts, SHORTS_MONTHLY_CAP)
+        push('shorts', 'Shorts', shorts, ic(SHORTS_MONTHLY_CAP))
         push('x', 'X posts', x, ec('xPostsPerMonth', X_MONTHLY_CAP))
         // The review editor's month, once it is open to this member (Labs):
         // the same count and the same first-week quarter as the editor's gate.
@@ -266,11 +269,11 @@ export async function GET() {
     }
     push('collabs', 'Collabs', preview(collabs, 30), ec('collabsPerMonth', refPlan.collabsPerMonth))
     push('assistant', 'Ask Me', preview(asst, 288), ec('assistantMessagesPerMonth', refPlan.assistantMessagesPerMonth))
-    push('photobooth', 'Photobooth', preview(photo, 4), refPlan.photoboothPerMonth)
+    push('photobooth', 'Photobooth', preview(photo, 4), ic(refPlan.photoboothPerMonth))
     // Metadata has its own enforced cap (was previously hidden inside the
     // Generations sum, which both over-reported generations AND hid this cap).
-    push('metadata', 'YT metadata', preview(meta, 60), refPlan.metadataGensPerMonth)
-    push('scripts', 'Scripts', preview(scripts, 8), refPlan.scriptsPerMonth)
+    push('metadata', 'YT metadata', preview(meta, 60), ic(refPlan.metadataGensPerMonth))
+    push('scripts', 'Scripts', preview(scripts, 8), ic(refPlan.scriptsPerMonth))
     push('igai', 'IG AI images', preview(igAi, 22), refPlan.instagramAiThumbnailsPerMonth)
     // Newsletter cap can be raised for legacy Creator accounts — use the same
     // helper the send gate uses so the meter matches the enforced number.

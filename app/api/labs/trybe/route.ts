@@ -67,6 +67,7 @@ import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } fr
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
 import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
+import { introCap } from '@/lib/intro-allowance'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { normalizeTier } from '@/lib/tier'
@@ -150,7 +151,8 @@ async function gate() {
   if ('error' in auth && auth.error) return { error: auth.error }
   const { user, ownerId } = auth as { user: { id: string }; ownerId: string }
   const admin = createAdminClient() as Db
-  const { data: intg } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  // '*' so subscribed_at (migration 439) is read when present.
+  const { data: intg } = await admin.from('integrations').select('*').eq('user_id', user.id).maybeSingle()
   // Pro: everything. Amazon plan: the Find brands preview, checked per
   // action in POST (lib/labs-preview TRYBE_PREVIEW_ACTIONS). TRYBE MVP Plus
   // (lib/trybe-plan): TRYBE MVP Free and more, read from the account.
@@ -165,7 +167,16 @@ async function gate() {
   // plusCountWindow): the trial from its first day, whatever TRYBE MVP Free used
   // before it, and each billing month from its first day, so day 4 starts full.
   const plusWin = access === 'paid' ? plusCountWindow({ periodStart: planState.periodStart, periodEnd: planState.periodEnd }) : null
-  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null, plusSince: plusWin?.startISO, plusResets: plusWin?.resetLabel ?? null }
+  // A Pro member's first 7 days send a quarter of the 200 a day (lib/intro-allowance;
+  // Seb, 2026-12-16), the same 50 the Plus trial sends.
+  const subscribedAt = ((intg as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
+  const proDailyCap = access === 'full' ? (introCap(MAX_DAILY_CAP, subscribedAt) ?? MAX_DAILY_CAP) : MAX_DAILY_CAP
+  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null, plusSince: plusWin?.startISO, plusResets: plusWin?.resetLabel ?? null, proDailyCap }
+}
+
+/** The saved settings with a Pro member's first-week daily cap in force. */
+function withProDailyCap<S extends { dailyCap: number }>(s: S, proDailyCap: number): S {
+  return s.dailyCap > proDailyCap ? { ...s, dailyCap: proDailyCap } : s
 }
 
 async function readSettings(admin: Db, ownerId: string) {
@@ -253,7 +264,7 @@ export async function GET() {
   const [settings, used, rows] = await Promise.all([
     // TRYBE MVP Free sends FREE_DAILY_SENDS a day (lib/trybe-free); TRYBE MVP
     // Plus in its free days, the trial's number (lib/trybe-plan TRYBE_TRIAL).
-    readSettings(admin, ownerId).then((s) => (g.access === 'free' ? { ...s, dailyCap: FREE_DAILY_SENDS } : g.trialing ? { ...s, dailyCap: plusAllowances(true).dailySends } : s)),
+    readSettings(admin, ownerId).then((r) => withProDailyCap(r, g.proDailyCap)).then((s) => (g.access === 'free' ? { ...s, dailyCap: FREE_DAILY_SENDS } : g.trialing ? { ...s, dailyCap: plusAllowances(true).dailySends } : s)),
     usedToday(admin, ownerId),
     // EVERY ROW, not the first 1,000: older sent brands dropped off the page
     // and the sent and replied counts with them.
@@ -278,7 +289,7 @@ export async function GET() {
     trial: g.trialing ? { days: TRYBE_TRIAL_DAYS, endsAt: g.trialEndsAt } : null,
   } : null
   const free = g.access === 'free' ? { scriptsLeft: await freeLeft(admin, g.userId, FREE_CAPPED.video_plan.feature, FREE_SCRIPTS_MONTHLY), scriptsMonthly: FREE_SCRIPTS_MONTHLY, sendsPerDay: FREE_DAILY_SENDS } : null
-  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : MAX_DAILY_CAP, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
+  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : g.proDailyCap, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
 }
 
 /** A brand's products with the ones naming a keyword first, so a search for
@@ -4415,7 +4426,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
   }
 
   if (action === 'claim') {
-    const base = await readSettings(admin, ownerId)
+    const base = withProDailyCap(await readSettings(admin, ownerId), g.proDailyCap)
     const settings = g.access === 'free' ? { ...base, dailyCap: FREE_DAILY_SENDS } : g.trialing ? { ...base, dailyCap: plusAllowances(true).dailySends } : base
     const used = await usedToday(admin, ownerId)
     if (used >= settings.dailyCap) {

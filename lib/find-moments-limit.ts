@@ -21,6 +21,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordUsage } from '@/lib/ai-usage'
 import { normalizeTier, billingWindow, LEGACY_PRO_COHORT, PRO_CAPS, PRO_199_CAPS, windowBeganBeforePro99 } from '@/lib/tier'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { utcDayStart } from '@/lib/partner-post-limit'
 import { AMAZON_FIND_MOMENTS_PER_MONTH } from '@/lib/amazon-plan'
@@ -53,7 +54,11 @@ export async function findMomentsLimit(userId: string, rawTier: unknown): Promis
     // '*' so limits_cohort (migration 405) is read when present.
     const { data: row } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
     const win = billingWindow({ periodStart: row?.subscription_period_start ?? null, periodEnd: row?.subscription_period_end ?? null })
-    const { limit, per } = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier), win.startISO)
+    const allowance = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier), win.startISO)
+    const per = allowance.per
+    // A quarter of the month in the member's first 7 days (lib/intro-allowance).
+    const subscribedAt = (row?.subscribed_at as string | null | undefined) ?? null
+    const limit = per === 'month' ? (introCap(allowance.limit, subscribedAt) ?? allowance.limit) : allowance.limit
     const since = per === 'day' ? utcDayStart().toISOString() : win.startISO
     const { count } = await db.from('ai_usage')
       .select('id', { count: 'exact', head: true })
@@ -63,7 +68,7 @@ export async function findMomentsLimit(userId: string, rawTier: unknown): Promis
     return NextResponse.json({
       error: per === 'day'
         ? `You've found moments ${limit} times today, the daily limit. Your clips are all still here; you can find more after midnight UTC.`
-        : `You've found moments ${limit} times this billing period, the monthly limit. Your clips are all still here; it resets ${win.resetLabel || 'with your next billing period'}.`,
+        : withIntroNote(`You've found moments ${limit} times this billing period, the monthly limit. Your clips are all still here; it resets ${win.resetLabel || 'with your next billing period'}.`, subscribedAt),
       limitReached: true, cap: 'shorts_find',
     }, { status: 429 })
   } catch { return null } // a counting hiccup never blocks a paid action

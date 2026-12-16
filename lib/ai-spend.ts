@@ -24,6 +24,7 @@ import { TIERS, normalizeTier, proAiCeilingUsd, type Tier } from '@/lib/tier'
 import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signedUpWithoutTrial } from '@/lib/free-trial'
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { introCap } from '@/lib/intro-allowance'
+import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { getOwnerUserId } from '@/lib/agency'
 import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
@@ -136,18 +137,6 @@ export interface SpendStatus {
   /** On TRYBE MVP Plus (a paid plan on the free tier): its pause is a month's
    *  and comes back on the 1st, never the free trial's one-off window. */
   plus?: boolean
-}
-
-/** When this member's subscription started (migration 439), or null. Read
- *  with '*' so a database without the column answers null, not an error. */
-async function subscribedAtFor(userId: string): Promise<string | null> {
-  try {
-    const admin = createAdminClient()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (admin as any).from('integrations').select('*').eq('user_id', userId).maybeSingle()
-    const v = (data as { subscribed_at?: string | null } | null)?.subscribed_at
-    return typeof v === 'string' && v ? v : null
-  } catch { return null }
 }
 
 /** The tier's monthly AI-spend ceiling, or null if uncapped. */
