@@ -32,7 +32,11 @@ const tierRank = (b: string | null | undefined) => { if (!b) return -1; const i 
 const metaOf = (b: Row): number | null => (typeof b.meta_ads === 'number' && b.meta_fresh && (b.meta_trust === 'own' || b.meta_trust === 'unchecked') ? b.meta_ads : null)
 const roomRank = (l: string | null | undefined) => (l === 'open' ? 3 : l === 'filling' ? 2 : l === 'crowded' ? 1 : 0)
 
-/** The value each column sorts by: unknown always last. */
+/** The value each column sorts by: unknown always last. Exported for the
+ *  check (scripts/test-trybe-table-sorts). */
+export function sortKeyOf(b: Row, c: Col): number | string | null {
+  return key(b, c)
+}
 function key(b: Row, c: Col): number | string | null {
   switch (c) {
     case 'pick': return typeof b.pick === 'number' ? b.pick : null
@@ -45,7 +49,10 @@ function key(b: Row, c: Col): number | string | null {
     case 'samples': return b.proof?.app ? 0.5 : b.stats?.samples === true ? 1 : b.stats?.samples === false ? 0 : null
     // Room and pay when MVP can judge both; else room alone, after them.
     case 'room': return b.room_pay?.rank ? 10 + b.room_pay.rank : roomRank(b.crowd?.level) || null
-    case 'decides': return typeof b.review?.reviewDays === 'number' ? -b.review.reviewDays : null
+    // BY WHAT THE ROW SHOWS (Seb, 2026-12-16: "does not move the needle at
+    // all"): MVP members' own timing first, fastest first, then TRYBE's own
+    // review score where the row shows that instead.
+    case 'decides': return typeof b.review?.reviewDays === 'number' ? 1000 - b.review.reviewDays : readSavedParts(b.trybe_parts)?.reviews ?? null
     case 'month': return typeof b.spend?.dollars === 'number' ? b.spend.dollars : null
     // A retainer with an amount by its amount; one only mentioned after those.
     // Set in TRYBE's terms first (by its amount), then ones only mentioned.
@@ -53,7 +60,8 @@ function key(b: Row, c: Col): number | string | null {
     // Not on TikTok Shop is the better side (less competition), so it sorts first.
     case 'tiktok': return b.tiktok_shop === false ? 1 : b.tiktok_shop === true ? 0 : null
     case 'approves': return typeof b.approval === 'number' ? b.approval : null
-    case 'answers': return typeof b.replies?.rate === 'number' ? b.replies.rate : null
+    // Members' answer rate first, then TRYBE's own chat score, as the row shows them.
+    case 'answers': return typeof b.replies?.rate === 'number' ? 1000 + b.replies.rate : readSavedParts(b.trybe_parts)?.chat ?? null
   }
 }
 
@@ -88,6 +96,32 @@ const GROUPS: Array<{ id: string; label: string; facts: Col[]; width: string }> 
   { id: 'creators', label: 'Room and creators', facts: ['room', 'rating', 'samples', 'approves', 'answers', 'decides'], width: '26%' },
 ]
 const colOf = (c: Col) => COLS.find((x) => x.id === c)!
+
+// A SORT THAT HAS NOTHING TO SORT SAYS SO (Seb, 2026-12-16: room, samples,
+// approves, answers and decides "do not move the needle at all"). Each worked;
+// MVP had the value for none of the brands on screen, so every row tied and
+// the list stayed as it was, which looked exactly like a broken button.
+const NOUN: Record<Col, string> = {
+  pick: 'an MVP pick', brand: 'a name', pay: 'a pay per video', retainer: 'a retainer', month: 'a monthly pay estimate', paidOut: 'a paid out range',
+  meta: 'a Meta ad count', top100: 'a Top 100 read', rating: 'a rating', samples: 'a samples read', tiktok: 'a TikTok Shop check',
+  room: 'a room read', decides: 'a decision time', approves: 'an approval rate', answers: 'an answer rate',
+}
+const WHY: Partial<Record<Col, string>> = {
+  room: 'MVP reads room from how many videos a brand had approved lately, and has not read that for these brands yet.',
+  samples: 'MVP reads samples from the brand\u2019s TRYBE listing, and it has not said for these brands yet.',
+  approves: 'An approval rate shows once 5 MVP members have results with a brand.',
+  answers: 'An answer rate shows once 5 MVP members have messaged a brand, or once TRYBE\u2019s own chat score is read from its page.',
+  decides: 'A decision time shows once MVP members have had videos decided by a brand, or once TRYBE\u2019s own review score is read from its page.',
+  rating: 'A rating shows once creators have rated the brand on TRYBE.',
+}
+
+/** What a sort did, in words, when it could not order every row: none known
+ *  says the order did not change and why; some known says they lead. */
+export function sortNote(c: Col, known: number, total: number): string | null {
+  if (!total || known >= total) return null
+  if (known === 0) return `None of these ${total} brands has ${NOUN[c]} yet, so the order did not change.${WHY[c] ? ` ${WHY[c]}` : ''}`
+  return `${known} of ${total} brands ${known === 1 ? 'has' : 'have'} ${NOUN[c]}, so ${known === 1 ? 'it comes' : 'they come'} first. The other ${total - known} keep their order below.`
+}
 
 const muted: CSSProperties = { color: 'var(--text-3)' }
 const Unknown = ({ children = 'Not read' }: { children?: string }) => <span className="text-[11.5px]" style={muted}>{children}</span>
@@ -125,6 +159,13 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
     })
     return out
   }, [brands, sort])
+  // How many brands on screen each sort can order.
+  const knownOf = useMemo(() => {
+    const m = new Map<Col, number>()
+    for (const c of COLS) m.set(c.id, brands.reduce((n, b) => n + (key(b, c.id) != null ? 1 : 0), 0))
+    return m
+  }, [brands])
+  const note = sort ? sortNote(sort.col, knownOf.get(sort.col) ?? 0, brands.length) : null
   const flip = (c: Col) => setSort((s) => (s && s.col === c ? (s.desc ? { col: c, desc: false } : null) : { col: c, desc: c !== 'brand' }))
   // The fact the list is sorted by stands out in every row.
   const hl = (c: Col): CSSProperties | undefined => (sort?.col === c ? { color: 'var(--accent-text, var(--accent))', textDecoration: 'underline', textUnderlineOffset: 3 } : undefined)
@@ -152,8 +193,11 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
   const sub = 'text-[11.5px] leading-snug mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5'
   return (
     <div className="flex flex-col gap-2">
-    <div className="flex justify-end">
-      <button type="button" onClick={download} disabled={!rows.length} className="text-[12px] font-semibold rounded-lg px-3 py-1.5 disabled:opacity-50" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }} title="The rows as shown, as a CSV file for Google Sheets or Excel">
+    <div className="flex items-start gap-3">
+      <p role="status" className="flex-1 min-w-0 text-[12px] leading-snug" style={{ color: 'var(--text-2)' }}>
+        {note && sort ? <><span className="font-semibold">Sorted by {colOf(sort.col).short}:</span> {note}</> : null}
+      </p>
+      <button type="button" onClick={download} disabled={!rows.length} className="shrink-0 text-[12px] font-semibold rounded-lg px-3 py-1.5 disabled:opacity-50" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }} title="The rows as shown, as a CSV file for Google Sheets or Excel">
         Download these {rows.length} as a spreadsheet
       </button>
     </div>
@@ -178,10 +222,11 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                   <span className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5">
                     {g.facts.map((f) => {
                       const c = colOf(f), active = sort?.col === f
+                      const known = knownOf.get(f) ?? 0
                       return (
-                        <button key={f} type="button" onClick={() => flip(f)} title={`${c.title}. Press to sort.`}
+                        <button key={f} type="button" onClick={() => flip(f)} title={`${c.title}. ${known === 0 ? `None of these ${brands.length} brands has it yet.` : `${known} of ${brands.length} brands have it.`} Press to sort.`}
                           className="text-[11px] font-medium inline-flex items-center gap-0.5 rounded px-1 -mx-0.5 hover:underline underline-offset-2"
-                          style={active ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text, var(--accent))', fontWeight: 700 } : { color: 'var(--text-3)' }}>
+                          style={active ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text, var(--accent))', fontWeight: 700 } : { color: 'var(--text-3)', opacity: known === 0 && brands.length ? 0.55 : 1 }}>
                           {c.short}{active && (sort!.desc ? <ArrowDown size={10} /> : <ArrowUp size={10} />)}
                         </button>
                       )
