@@ -40,7 +40,8 @@ import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DA
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
-import TrybeInbox, { fetchTrybeInbox, lastIsMine, type Conversation } from '@/components/labs/TrybeInbox'
+import TrybeInbox, { fetchTrybeInbox, lastIsMine, readConversation, listOf as chatListOf, type Conversation } from '@/components/labs/TrybeInbox'
+import { CHAT_PAGE, CHAT_PAGES_MAX } from '@/lib/trybe-inbox-search'
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
 import type { InviteDetailsRead } from '@/lib/trybe-invite-detail'
 import { TRYBE_INVITES_INBOX_PATH, readInboxInvites } from '@/lib/trybe-invites-inbox'
@@ -1068,6 +1069,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [requests, setRequests] = useState<RequestsRead | null>(null)
   const [requestsNote, setRequestsNote] = useState<string | null>(null)
   const [requestsPage, setRequestsPage] = useState<string | null>(null)
+  // The brands with a request waiting found so far in a read under way, so
+  // their badges show page by page instead of after the last one. Never used
+  // as the whole answer: Sent and its Accepted wait for the full read.
+  const [requestsSoFar, setRequestsSoFar] = useState<string[] | null>(null)
   const requestsBusy = useRef(false)
   const loadRequests = useCallback(async (force = false) => {
     if (requestsBusy.current) return
@@ -1082,21 +1087,34 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     const flags: Record<string, BrandFlags> = {}
     const invites: BrandFlags[] = []
     let pages = 0, total: number | null = null, complete = false, stopped: string | null = null
+    const readPage = (n: number) => requestTrybeApi('GET', `/backend/api/discovery/brands?limit=75&page=${n}`).catch(() => ({ ok: false as const, error: 'SCOUT did not answer.' }))
     try {
-      for (let p = 1; p <= 150; p++) {
+      // TWO PAGES AT A TIME (Seb, 2026-12-16: "this should be done almost
+      // automatically when this page opens"): 140 pages one after another
+      // took minutes. SCOUT reads three at once (lib/extension-frame), so two
+      // here leave one for the rest of the page. The first page says how many
+      // there are; badges show as each pair comes in.
+      let p = 1
+      read: while (p <= 150) {
         if (leftRef.current) { stopped = 'You left the page.'; break }
-        setRequestsPage(total ? `page ${p} of ${total}` : `page ${p}`)
-        const r = await requestTrybeApi('GET', `/backend/api/discovery/brands?limit=75&page=${p}`).catch(() => ({ ok: false as const, error: 'SCOUT did not answer.' }))
-        if (!r.ok) { stopped = 'error' in r && r.error ? r.error : `TRYBE answered ${'status' in r ? r.status : 'nothing'}`; break }
-        const page = readDiscoveryPage(r.json)
-        pages = p
-        total = page.totalPages ?? total
-        for (const f of page.flags) {
-          // Every brand still waiting on a request too, for Star brands' badges (lib/trybe-standing).
-          if (brandIdsRef.current.has(f.brandId) || f.pendingRequest || f.pendingInvite) flags[f.brandId] = f
-          if (f.pendingInvite && !invites.some(x => x.brandId === f.brandId)) invites.push(f)
+        const batch = total ? [p, p + 1].filter((n) => n <= total! && n <= 150) : [p]
+        setRequestsPage(total ? `page ${batch[batch.length - 1]} of ${total}` : `page ${p}`)
+        const got = await Promise.all(batch.map(readPage))
+        for (let i = 0; i < got.length; i++) {
+          const r = got[i]
+          if (!r.ok) { stopped = 'error' in r && r.error ? r.error : `TRYBE answered ${'status' in r ? r.status : 'nothing'}`; break read }
+          const page = readDiscoveryPage(r.json)
+          pages = batch[i]
+          total = page.totalPages ?? total
+          for (const f of page.flags) {
+            // Every brand still waiting on a request too, for Star brands' badges (lib/trybe-standing).
+            if (brandIdsRef.current.has(f.brandId) || f.pendingRequest || f.pendingInvite) flags[f.brandId] = f
+            if (f.pendingInvite && !invites.some(x => x.brandId === f.brandId)) invites.push(f)
+          }
+          if (!page.listed || (total && batch[i] >= total)) { complete = true; break read }
         }
-        if (!page.listed || (total && p >= total)) { complete = true; break }
+        setRequestsSoFar(Object.values(flags).filter((f) => f.pendingRequest).map((f) => f.brandId))
+        p = batch[batch.length - 1] + 1
       }
       if (!complete && !stopped) stopped = 'TRYBE listed more pages than MVP reads.'
       // NOTHING READ IS NOT ZERO (review 2026-10-12): with no page read there
@@ -1109,7 +1127,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       // (Seb, 2026-12-03). TRYBE's own box tells MVP (loadBoxInvites).
       if (stopped) setRequestsNote(`MVP read ${pages} page${pages === 1 ? '' : 's'} of TRYBE's brands, then stopped (${stopped}). Only brands it saw are tagged.`)
       else try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(read)) } catch { /* this browser only */ }
-    } finally { requestsBusy.current = false; setRequestsPage(null) }
+    } finally { requestsBusy.current = false; setRequestsPage(null); setRequestsSoFar(null) }
   }, [])
   // BRANDS THAT INVITED YOU, FROM TRYBE'S OWN PENDING REQUESTS BOX (Seb,
   // 2026-12-03, lib/trybe-invites-inbox): one request, read when Today or
@@ -1120,16 +1138,52 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // The latest list, for answers that finish after another one changed it (answerHere).
   const boxInvitesRef = useRef(boxInvites)
   useEffect(() => { boxInvitesRef.current = boxInvites }, [boxInvites])
+  // ALREADY MESSAGED, IN EVERY CHAT (Seb, 2026-12-16: "we have to be careful
+  // to be able to show if a user has already messaged a brand"). The inbox
+  // read holds TRYBE's newest 100 chats, so a brand messaged before them had
+  // no badge and nothing said so. Once the inbox is in, the older pages are
+  // read for their names only, one at a time, up to CHAT_PAGES_MAX, and a
+  // read that stops short is said.
+  const [olderChats, setOlderChats] = useState<{ names: string[]; read: number; done: 'reading' | 'all' | 'capped' | 'failed' } | null>(null)
+  const olderChatsBusy = useRef(false)
+  useEffect(() => {
+    if (!inbox || olderChats || olderChatsBusy.current || preview) return
+    if (inbox.convos.length < CHAT_PAGE) { setOlderChats({ names: [], read: inbox.convos.length, done: 'all' }); return }
+    olderChatsBusy.current = true
+    setOlderChats({ names: [], read: inbox.convos.length, done: 'reading' })
+    void (async () => {
+      const names: string[] = []
+      let read = inbox.convos.length
+      let done: 'all' | 'capped' | 'failed' = 'capped'
+      for (let page = 2; page <= CHAT_PAGES_MAX; page++) {
+        if (leftRef.current) { done = 'failed'; break }
+        const r = await requestTrybeApi('GET', `/backend/api/channels?page=${page}&limit=${CHAT_PAGE}`).catch(() => ({ ok: false as const, error: 'SCOUT did not answer.' }))
+        if (!r.ok) { done = 'failed'; break }
+        const raw = chatListOf(r.json)
+        for (const c of raw.map(readConversation)) if (c) names.push(c.name)
+        read += raw.length
+        if (raw.length < CHAT_PAGE) { done = 'all'; break }
+      }
+      setOlderChats({ names, read, done })
+      olderChatsBusy.current = false
+    })()
+  }, [inbox, olderChats, preview])
+  const chatsNote = olderChats?.done === 'capped'
+    ? `MVP read your newest ${olderChats.read.toLocaleString('en-US')} chats on TRYBE, so a brand you messaged before them shows without its Already messaged badge.`
+    : olderChats?.done === 'failed'
+      ? `MVP read ${olderChats.read.toLocaleString('en-US')} of your chats on TRYBE, then TRYBE stopped answering, so a brand you messaged earlier may show without its Already messaged badge.`
+      : null
   // Where you stand with each brand, for Star brands and Find brands (lib/trybe-standing):
   // each source null until read, never taken as none.
   const myStanding = useMemo<StandingSources>(() => ({
     working: joinedIds,
     invited: boxInvites ? boxInvites.invites.map((i) => i.brandId) : null,
-    requested: requests ? Object.values(requests.flags).filter((f) => f.pendingRequest).map((f) => f.brandId) : null,
-    chats: inbox ? inbox.convos.map((c) => c.name) : null,
-  }), [joinedIds, boxInvites, requests, inbox])
+    requested: requests ? Object.values(requests.flags).filter((f) => f.pendingRequest).map((f) => f.brandId) : requestsSoFar,
+    chats: inbox ? [...inbox.convos.map((c) => c.name), ...(olderChats?.names || [])] : null,
+  }), [joinedIds, boxInvites, requests, requestsSoFar, inbox, olderChats])
   const standingOfBrand = useCallback((b: { brand_id: string; name: string }) => standingOf(b, myStanding), [myStanding])
-  const standingNote = standingGaps(myStanding)
+  // A read under way is said as one, never as "has not read".
+  const standingNote = [standingGaps(myStanding), chatsNote].filter(Boolean).join(' ') || null
   const [boxFailed, setBoxFailed] = useState<string | null>(null)
   const [boxBusy, setBoxBusy] = useState(false)
   const boxBusyRef = useRef(false)
@@ -1184,15 +1238,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Sent reads TRYBE's brand list for where each request stands; This week
   // also needs it for "accepted brands first" (review 2026-10-24).
   useEffect(() => { if (canRequests && (tab === 'sent' || tab === 'week') && !requests) void loadRequests() }, [canRequests, tab, requests, loadRequests])
-  // Star brands uses the requests read this browser kept (3 hours) and never
-  // starts the long read by itself: it offers it (Read your requests from TRYBE).
+  // FIND BRANDS AND STAR BRANDS READ YOUR REQUESTS BY THEMSELVES (Seb,
+  // 2026-12-16: "this should be done almost automatically when this page
+  // opens"): the read this browser kept (3 hours) at once, else TRYBE's list
+  // read now, two pages at a time, badges showing as it goes. It used to wait
+  // for a press on Read your requests from TRYBE.
   useEffect(() => {
-    if ((tab !== 'stars' && tab !== 'find') || requests) return
-    try {
-      const c = JSON.parse(localStorage.getItem(REQUESTS_KEY) || 'null') as RequestsRead | null
-      if (c && Date.now() - c.at < 3 * 3600_000) setRequests(c)
-    } catch { /* not kept: Star brands offers the read */ }
-  }, [tab, requests])
+    if ((tab !== 'stars' && tab !== 'find') || requests || !canRequests) return
+    void loadRequests()
+  }, [tab, requests, canRequests, loadRequests])
   // REPLY ALERTS (upgrade 4): every fresh read of the inbox is noted on MVP,
   // so the menu count and the Today list show it on other pages.
   const [alertsError, setAlertsError] = useState<string | null>(null)
@@ -3746,12 +3800,18 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             {catalogBusy && <p className="text-[12px] mb-3 inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {catalogBusy}</p>}
             {!catalogBusy && catalogNote && <p className="text-[12px] mb-3" style={{ color: AMBER }}>{catalogNote}</p>}
             {/* A badge MVP could not read is said, never shown as none (lib/trybe-standing). */}
-            {live && live.brands.length > 0 && standingNote && !preview && (
-              <p className="text-[12px] mb-3 flex flex-wrap items-center gap-x-2" style={{ color: AMBER }}>
-                <span>{standingNote}</span>
-                {myStanding.requested == null && canRequests && (requestsPage
-                  ? <span className="inline-flex items-center gap-1 font-semibold"><Loader2 size={12} className="animate-spin" /> Reading your requests on TRYBE, {requestsPage}</span>
-                  : <button type="button" onClick={() => void loadRequests(true)} className="underline font-semibold" style={{ color: PURPLE }}>Read your requests from TRYBE</button>)}
+            {live && live.brands.length > 0 && (standingNote || requestsPage || olderChats?.done === 'reading') && !preview && (
+              <p className="text-[12px] mb-3 flex flex-wrap items-center gap-x-2" style={{ color: standingNote ? AMBER : 'var(--text-2)' }}>
+                {standingNote && <span>{standingNote}</span>}
+                {requestsPage
+                  ? <span className="inline-flex items-center gap-1 font-semibold"><Loader2 size={12} className="animate-spin" /> Reading your requests on TRYBE, {requestsPage}. Already requested badges show as MVP finds them.</span>
+                  : myStanding.requested == null && canRequests && (
+                    <>
+                      {requestsFailed && <span>MVP could not read them: {requestsFailed}</span>}
+                      <button type="button" onClick={() => void loadRequests(true)} className="underline font-semibold" style={{ color: PURPLE }}>{requestsFailed ? 'Try again' : 'Read your requests from TRYBE'}</button>
+                    </>
+                  )}
+                {olderChats?.done === 'reading' && <span className="inline-flex items-center gap-1 font-semibold"><Loader2 size={12} className="animate-spin" /> Reading your older TRYBE chats for Already messaged badges.</span>}
               </p>
             )}
             {live && !live.brands.length && !liveLoading && (
