@@ -132,7 +132,7 @@ const src = (id: string, text: string, readAt = '2026-11-20T00:00:00.000Z'): Rul
 // 5. Wired in
 const API = read('app/api/labs/trybe-studio/route.ts')
 // While video editing is switched off (lib/video-editing) only the team builds; Pro had it and keeps its videos.
-check('the rules API is for Pro, the team and TRYBE MVP Plus', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(API) && videoBuilderOpen('admin', null) !== VIDEO_EDITING_OFF && (VIDEO_EDITING_OFF ? videoBuilderHad('pro', null) && !videoBuilderOpen('pro', null) : videoBuilderOpen('pro', null)) && !videoBuilderOpen('trial', null))
+check('the rules API is for Pro, the team and TRYBE MVP Plus', /videoBuilderOpen\(intg\?\.tier, plan\)/.test(API) && /const plan = await trybePlanFor\(supabase, user\.id\)/.test(API) && /if \(!videoBuilderHad\(intg\?\.tier, plan\)\)/.test(API) && videoBuilderOpen('admin', null) !== VIDEO_EDITING_OFF && (VIDEO_EDITING_OFF ? videoBuilderHad('pro', null) && !videoBuilderOpen('pro', null) : videoBuilderOpen('pro', null)) && !videoBuilderOpen('trial', null))
 check('a link, a file, pasted words, TRYBE\'s brief and the chat are all sources', ["kind === 'trybe_brief'", "kind === 'link'", "kind === 'text'", "action === 'chat'", "action === 'file'"].every((x) => API.includes(x)))
 check('an uploaded file is read, then deleted', /readFileBytes\(bytes/.test(API) && /remove\(\[path\]\)/.test(API))
 check('reading the rules is costed and gated', /spendGate\(g\.userId, g\.tier\)/.test(API) && /feature: 'studio_rules'/.test(API))

@@ -99,6 +99,10 @@ async function main() {
   check('the TRYBE page promises no video making', /title: VIDEO_EDITING_OFF \? 'TRYBE on MVP Affiliate: start free'/.test(read('app/trybe-free/page.tsx')) && /VIDEO_EDITING_OFF \? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more'/.test(read('app/trybe-free/page.tsx')))
   check('the assistant is told first what is off, that Clip Factory still works, and never to offer an upgrade for it', /\(VIDEO_EDITING_OFF \? VIDEO_EDITING_OFF_GUIDE : ''\) \+ FEATURE_GUIDE/.test(read('lib/assistant-features-doc.ts')) && /never offer an upgrade for them/.test(read('lib/assistant-features-doc.ts')) && /Clip Factory, Live follow-up, Drop's clips and burning a call to action into a\nvideo still work/.test(read('lib/assistant-features-doc.ts')))
 
+  // BRAND INFO IN MEMORY IS NOT EDITING (Seb, 2026-12-16): the brand scripts
+  // follow it, so saving and reading it stays open on Pro and Plus.
+  const ST = read('app/api/labs/trybe-studio/route.ts')
+  check('Save brand info to memory is not blocked by the editing switch; the editing actions still are', /const BRAND_INFO_ACTIONS = new Set\(\['phone_brands', 'file_url', 'source', 'chat', 'remember', 'adopt', 'file', 'remove', 'build', 'save', 'answer'\]\)/.test(ST) && /const g = await gate\(\{ editing: !BRAND_INFO_ACTIONS\.has\(action\) \}\)/.test(ST) && /export async function GET\(req: Request\) \{\s*\/\/[^\n]*\n\s*const g = await gate\(\{ editing: false \}\)/.test(ST) && /if \(!opts\.editing\) \{\s*if \(!videoBuilderHad\(intg\?\.tier, plan\)\)/.test(ST) && ['projects', 'current_edits', 'project', 'scripts', 'split_voice'].every((x) => !new RegExp(`'${x}'`).test(ST.slice(ST.indexOf('const BRAND_INFO_ACTIONS'), ST.indexOf('async function gate')))))
   if (failures.length) { console.error(`video editing: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
   console.log('video editing: the Review Editor, Dead Space and the Video Builder dormant for everyone; Clip Factory, CTA burning, uploads and videos already made stay; no page sells editing')
 }

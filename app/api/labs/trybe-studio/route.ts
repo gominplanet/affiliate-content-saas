@@ -50,7 +50,7 @@ import { catalogAsk, readCatalogReply, readCatalog, checkWords, ROLE_WORDS, type
 import { lookAtClip, checkCatalog } from '@/lib/shot-catalog-ai'
 import { readRules, addRule, rulesText, rulesKey } from '@/lib/studio-learned'
 import { BANNED_RULE } from '@/lib/scrub'
-import { videoBuilderOpen } from '@/lib/trybe-plan'
+import { videoBuilderOpen, videoBuilderHad } from '@/lib/trybe-plan'
 import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 
 export const maxDuration = 300
@@ -74,15 +74,28 @@ const BRAND_ID = /^[A-Za-z0-9_-]{4,80}$/
 type Db = any
 interface RulesRow { brand_id: string; brand_name: string | null; sources: RuleSource[]; history: OldSource[]; sheet: unknown; questions: RuleQuestion[]; built_at: string | null; edited_at: string | null }
 
-async function gate() {
+// BRAND INFO IN MEMORY IS NOT VIDEO EDITING (Seb, 2026-12-16: "this is no
+// longer needed?" over "Nothing more was saved: Video editing is switched
+// off"). The brand's brief, its chat and its documents, kept here, are what
+// the brand scripts follow when the page cannot read the brief live (the
+// phone, no SCOUT), so saving and reading them stays open on the plans that
+// had it, Pro and TRYBE MVP Plus, while the editing actions stay off.
+const BRAND_INFO_ACTIONS = new Set(['phone_brands', 'file_url', 'source', 'chat', 'remember', 'adopt', 'file', 'remove', 'build', 'save', 'answer'])
+
+async function gate(opts: { editing: boolean } = { editing: true }) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: NextResponse.json({ error: 'Sign in again.' }, { status: 401 }) }
   const { data: intg } = await (supabase as Db).from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  const plan = await trybePlanFor(supabase, user.id)
+  if (!opts.editing) {
+    if (!videoBuilderHad(intg?.tier, plan)) return { error: NextResponse.json({ error: 'Brand info in memory comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 }) }
+    return { userId: user.id as string, tier: (intg?.tier as string) || null }
+  }
   // Video editing switched off (lib/video-editing): the Video Builder is the team's only, said as that, never as a plan to buy.
   if (!videoEditingOpen(intg?.tier)) return { error: NextResponse.json(videoEditingOffBody(), { status: 403 }) }
   // TRYBE MVP Plus includes the Video Builder (lib/trybe-plan).
-  if (!videoBuilderOpen(intg?.tier, await trybePlanFor(supabase, user.id))) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 }) }
+  if (!videoBuilderOpen(intg?.tier, plan)) return { error: NextResponse.json({ error: 'The Video Builder comes with MVP Pro and TRYBE MVP Plus.' }, { status: 403 }) }
   return { userId: user.id as string, tier: (intg?.tier as string) || null }
 }
 
@@ -107,7 +120,8 @@ function out(row: RulesRow | null) {
 }
 
 export async function GET(req: Request) {
-  const g = await gate()
+  // Reads a brand's kept info, never an edit.
+  const g = await gate({ editing: false })
   if ('error' in g) return g.error
   const brandId = new URL(req.url).searchParams.get('brand') || ''
   if (!BRAND_ID.test(brandId)) return NextResponse.json({ error: 'Which brand?' }, { status: 400 })
@@ -711,10 +725,10 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
 }
 
 export async function POST(req: Request) {
-  const g = await gate()
-  if ('error' in g) return g.error
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const action = typeof body.action === 'string' ? body.action : ''
+  const g = await gate({ editing: !BRAND_INFO_ACTIONS.has(action) })
+  if ('error' in g) return g.error
   const db = createAdminClient() as Db
   const now = new Date().toISOString()
   const who = { userId: g.userId, tier: g.tier }

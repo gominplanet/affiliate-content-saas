@@ -73,7 +73,7 @@ async function main() {
   check('requests from the creator’s own message on TRYBE MVP Plus, as on Free', /if \(g\.access === 'free' \|\| g\.access === 'paid' \|\| body\.template === true\) \{/.test(R))
   const E = read('app/api/review-edit/route.ts'), S = read('lib/review-edit-server.ts')
   check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!videoBuilderOpen\(g\.tier, g\.trybePlan\)/.test(E) && /trybePlan \? \(kind === 'trybe' \? plusAllowances\(trybeTrial\)\.videos : 0\)/.test(S))
-  check('its Video Builder, Drive takes and music routes let it in', /videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /const cap = plus \? plusAllowances\(trial\)\.music : musicCapFor/.test(read('app/api/music-bed/route.ts')))
+  check('its Video Builder, Drive takes and music routes let it in', /videoBuilderOpen\(intg\?\.tier, plan\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /const plan = await trybePlanFor\(supabase, user\.id\)/.test(read('app/api/labs/trybe-studio/route.ts')) && /!\(await trybePlanFor\(supabase, user\.id\)\)/.test(read('app/api/review-edit/drive/route.ts')) && /const cap = plus \? plusAllowances\(trial\)\.music : musicCapFor/.test(read('app/api/music-bed/route.ts')))
   check('its AI ceiling is a month’s, never the free account’s one-off window', /if \(onTrybePlan\) ceiling = TRYBE_PLAN_AI_CEILING_USD\s*\n\s*if \(t === 'trial' && !onTrybePlan\) \{/.test(read('lib/ai-spend.ts')))
 
   // ── The pages ──
@@ -102,7 +102,7 @@ async function main() {
     : videoBuilderOpen('pro', null) && videoBuilderOpen('trial', 'month') && !videoBuilderOpen('trial', null))
   {
     const gates: [string, RegExp][] = [
-      ['app/api/labs/trybe-studio/route.ts', /if \(!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)\)/],
+      ['app/api/labs/trybe-studio/route.ts', /if \(!videoBuilderOpen\(intg\?\.tier, plan\)\)/],
       ['app/api/review-edit/route.ts', /if \(!videoBuilderOpen\(g\.tier, g\.trybePlan\)\)/],
       ['app/api/music-bed/route.ts', /!videoBuilderOpen\(intg\?\.tier, await trybePlanFor\(supabase, user\.id\)\)/],
       // The page shows the Video Builder's tabs to whoever had it; editingOff then closes the builder and keeps Edited videos.
