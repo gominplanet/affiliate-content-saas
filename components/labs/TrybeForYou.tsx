@@ -37,7 +37,7 @@ const AMBER = '#B45309'
 export interface DeckBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null; products: string[]
   status: string | null; starred?: boolean; standing?: string
-  pick?: number; pick_read?: number; pick_reasons?: PickReason[]
+  pick?: number; pick_read?: number; pick_reasons?: PickReason[]; is_new?: boolean
   pay_est?: LivePayEst | null; pay_text: string | null; room_pay?: RoomPayRead | null; crowd?: CrowdRead | null; momentum?: AdMomentum | null
 }
 
@@ -174,7 +174,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
             <StandingBadges st={cardSt} onInvites={onInvites} />
-            <VerdictChip score={card.pick} read={card.pick_read} untouched={card.standing === 'untouched'} notFit={card.status === 'not_fit'} />
+            <VerdictChip score={card.pick} read={card.pick_read} untouched={card.standing === 'untouched'} notFit={card.status === 'not_fit'} isNew={!!card.is_new} />
             <PayChip est={card.pay_est} payText={card.pay_text} />
             <RoomPayChip roomPay={card.room_pay} crowd={card.crowd} />
             <MomentumChip m={card.momentum} />

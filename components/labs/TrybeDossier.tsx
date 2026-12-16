@@ -229,7 +229,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   const mine = actions?.mineOf(brandId) ?? null
   const status = mine?.status ?? d?.you.status ?? listing?.status ?? null
   // Not a fit for this member's channel: never "Strong bet" under it.
-  const verdict = verdictOf(dims, { notFit: status === 'not_fit' && d?.you.fitNow === true })
+  const verdict = verdictOf(dims, { notFit: status === 'not_fit' && d?.you.fitNow === true, isNew: !!listing?.is_new })
   const move = d ? seriesMove(d.meta, 'ads') : null
   const onTrybe = daysSince(listing?.stats?.joinedAt ?? live?.read?.createdAt ?? null)
   // TRYBE'S OWN NUMBERS, AS TRYBE SHOWS THEM (Seb, 2026-11-20: "I see creator

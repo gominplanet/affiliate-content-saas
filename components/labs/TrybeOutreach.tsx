@@ -3919,7 +3919,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       )}
                       <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         <NewChip on={b.is_new} />
-                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} />}
+                        {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} isNew={!!b.is_new} />}
                         <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} windowDays={live?.crowdDays} />
                         <PayChip est={b.pay_est} payText={b.pay_text} />
                         <SpendChip spend={b.spend} />
@@ -3944,7 +3944,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       <BrandProof evidence={b.evidence} retainer={b.retainer} />
                       {sortBy === 'picks' && (
                         <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} />
+                          <VerdictChip score={b.pick ?? 0} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} isNew={!!b.is_new} />
                           {(b.pick_reasons || []).slice(0, 6).map(r => (
                             <span key={r.text} className="text-[11px] rounded-md px-2 py-0.5" style={r.tone === 'good' ? { background: 'rgba(22,163,74,0.10)', color: GREEN } : r.tone === 'bad' ? { background: 'rgba(220,38,38,0.08)', color: RED } : { background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-soft)' }}>{r.text}</span>
                           ))}

@@ -22,6 +22,7 @@
 import { partWord, readStarsOf, type TrybeScoreParts } from './trybe-score'
 import { POOL_MIN, POOL_MAX_SHARE, type ChangeKind, changeLine } from '@/lib/trybe-changes'
 import { SAMPLE_WAIT_DAYS } from '@/lib/trybe-top100'
+import { NEW_BRAND_WORDS, NEW_BRAND_WHY } from '@/lib/trybe-pick'
 
 const DAY = 86_400_000
 
@@ -392,8 +393,13 @@ export interface Verdict { score: number | null; word: string; read: number; of:
  *  both statement at the same time"): the six rate the brand for any
  *  creator, the fit is about this member, so the headline says the fit and
  *  the line keeps the score as what it is. Pure. */
-export function verdictOf(dims: Dimension[], o: { notFit?: boolean } = {}): Verdict {
-  const v = brandVerdict(dims)
+export function verdictOf(dims: Dimension[], o: { notFit?: boolean; isNew?: boolean } = {}): Verdict {
+  const base = brandVerdict(dims)
+  // NEW ON TRYBE AND TOO LITTLE READ (Seb, 2026-12-16): too early to tell,
+  // said as that, instead of "Not enough read".
+  const v = base.score == null && o.isNew
+    ? { ...base, word: NEW_BRAND_WORDS, line: `${NEW_BRAND_WHY} MVP has read ${base.read} of the ${base.of} things that make a brand worth it; the rest fill in as creators work with it.` }
+    : base
   if (!o.notFit) return v
   return {
     ...v, notFit: true, word: 'Not a fit for your channel',

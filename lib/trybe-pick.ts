@@ -563,7 +563,15 @@ export function verdictOf(score: number, read: number): Verdict {
  *  for their channel says that, never "Strong pick" beside "not a fit"
  *  (Seb, 2026-12-15). Pure. */
 export const NOT_FIT_WORDS = 'Not a fit for you'
-export function verdictLine(v: Verdict, untouched: boolean, notFit = false): string {
+// A BRAND NEW ON TRYBE IS TOO EARLY TO TELL, NOT "LIMITED DATA" (Seb,
+// 2026-12-16: "instead of saying not enough read.. we should say Brand New on
+// Trybe (too early to tell)"). Only for a brand MVP marks new: an older brand
+// MVP knows little about keeps its own words, since calling it new is false.
+export const NEW_BRAND_WORDS = 'Brand new on TRYBE (too early to tell)'
+export const NEW_BRAND_WHY = 'It joined TRYBE lately, so creators have not worked with it long enough to judge it yet.'
+
+export function verdictLine(v: Verdict, untouched: boolean, notFit = false, isNew = false): string {
   if (notFit) return NOT_FIT_WORDS
+  if (v === 'unknown' && isNew) return NEW_BRAND_WORDS
   return v === 'strong' && untouched ? 'Strong pick, apply now' : VERDICT_WORDS[v]
 }

@@ -134,7 +134,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
     <div className={box} style={{ ...boxStyle, ...payBasisCard(payBasisOf(brand.pay_basis)) }} title={payBasisTitle(payBasisOf(brand.pay_basis))}>
       <div className="flex flex-wrap items-center gap-1.5">
         <NewChip on={brand.is_new} />
-        <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} notFit={!!actions?.mineOf(brand.brand_id)?.notFit} />
+        <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} notFit={!!actions?.mineOf(brand.brand_id)?.notFit} isNew={!!brand.is_new} />
         <RoomPayChip roomPay={brand.room_pay} crowd={brand.crowd} />
         <PayChip est={brand.pay_est} payText={brand.pay_text} />
         <ReviewChip review={brand.review} />

@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Sparkles, Clock, ChevronDown, TrendingUp, TrendingDown, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
-import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, verdictLine, VERDICT_FROM, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
+import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, verdictLine, VERDICT_FROM, NEW_BRAND_WHY, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
 import { reviewWords } from '@/lib/trybe-mybrands'
 import { trendWords, longWords, LONG_AD_DAYS, type AdMomentum } from '@/lib/trybe-momentum'
 import { retainerShort, retainerSource, type ClaimProof, type RetainerRead } from '@/lib/trybe-evidence'
@@ -800,7 +800,7 @@ const VERDICT_STYLE = {
 /** A PLAIN VERDICT ON EVERY BRAND (Huntr's five): Strong pick (apply now,
  *  when you have not asked it yet), Good fit, Worth a look, Skip it, or
  *  Limited data so far: the Best bet score in words. */
-export function VerdictChip({ score, read, untouched = false, notFit = false }: { score: number | undefined; read: number | undefined; untouched?: boolean; /** MVP judged it not a fit for your channel: said instead of a pick. */ notFit?: boolean }) {
+export function VerdictChip({ score, read, untouched = false, notFit = false, isNew = false }: { score: number | undefined; read: number | undefined; untouched?: boolean; /** MVP judged it not a fit for your channel: said instead of a pick. */ notFit?: boolean; /** New on TRYBE: too early to tell, said instead of limited data. */ isNew?: boolean }) {
   if (score == null) return null
   const v = verdictOf(score, read ?? 0)
   if (notFit) {
@@ -813,8 +813,8 @@ export function VerdictChip({ score, read, untouched = false, notFit = false }: 
   }
   return (
     <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE[v]}
-      title={v === 'unknown' ? 'MVP has read fewer than two signals for this brand, so it does not judge it yet.' : `Best bet ${score}, weighed by Your priorities and your niches. ${VERDICT_FROM.strong} and up is a strong pick, ${VERDICT_FROM.good} a good fit, ${VERDICT_FROM.look} worth a look, under ${VERDICT_FROM.look} a skip.`}>
-      {verdictLine(v, untouched)}{v !== 'unknown' ? ` · ${score}` : ''}
+      title={v === 'unknown' ? (isNew ? NEW_BRAND_WHY : 'MVP has read fewer than two signals for this brand, so it does not judge it yet.') : `Best bet ${score}, weighed by Your priorities and your niches. ${VERDICT_FROM.strong} and up is a strong pick, ${VERDICT_FROM.good} a good fit, ${VERDICT_FROM.look} worth a look, under ${VERDICT_FROM.look} a skip.`}>
+      {verdictLine(v, untouched, false, isNew)}{v !== 'unknown' ? ` · ${score}` : ''}
     </span>
   )
 }

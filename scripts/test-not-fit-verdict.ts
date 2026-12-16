@@ -18,7 +18,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { scorecard, verdictOf, type ScoreInput } from '../lib/trybe-dossier'
-import { verdictLine, NOT_FIT_WORDS } from '../lib/trybe-pick'
+import { verdictLine, NOT_FIT_WORDS, NEW_BRAND_WORDS } from '../lib/trybe-pick'
 import { notFitNow, nicheOfKey, prefsKey } from '../lib/trybe-outreach'
 
 let failed = 0
@@ -48,7 +48,7 @@ function main() {
   const thin = verdictOf(scorecard({ pay: { dollars: null, short: null, basis: null }, meta: { count: null, own: false, fresh: false, top100Hits: null }, samples: { trybe: null, products: null, pool: null }, pool: null, crowd: null, replies: null }), { notFit: true })
   check('not a fit with too little read: said, with no score', thin.score === null && thin.word === 'Not a fit for your channel' && /read too little to score/.test(thin.line), thin)
   const D = read('components/labs/TrybeDossier.tsx')
-  check('the page passes its not-a-fit standing to the verdict only when judged for the niche saved now, and greys the ring', /const verdict = verdictOf\(dims, \{ notFit: status === 'not_fit' && d\?\.you\.fitNow === true \}\)/.test(D) && /<ScoreRing score=\{verdict\.score\} label="of 100" muted=\{!!verdict\.notFit\} \/>/.test(D)
+  check('the page passes its not-a-fit standing to the verdict only when judged for the niche saved now, and greys the ring', /const verdict = verdictOf\(dims, \{ notFit: status === 'not_fit' && d\?\.you\.fitNow === true, isNew: !!listing\?\.is_new \}\)/.test(D) && /<ScoreRing score=\{verdict\.score\} label="of 100" muted=\{!!verdict\.notFit\} \/>/.test(D)
     && /grade: Grade = score == null \|\| muted \? 'unknown'/.test(read('components/labs/trybe-ui.tsx')))
 
   console.log('\nOnly for the niche saved now')
@@ -66,14 +66,29 @@ function main() {
   console.log('\nThe lists')
   check('a pick chip for a brand not a fit says so, whatever its score', verdictLine('strong', true, true) === NOT_FIT_WORDS && verdictLine('good', false, true) === 'Not a fit for you' && verdictLine('strong', true) === 'Strong pick, apply now')
   const F = read('components/labs/TrybeFinderControls.tsx')
-  check('the chip takes notFit and drops the score from its face', /notFit = false \}: \{ score: number \| undefined; read: number \| undefined; untouched\?: boolean;/.test(F) && /if \(notFit\) \{[\s\S]{0,400}verdictLine\(v, untouched, true\)/.test(F))
+  check('the chip takes notFit and drops the score from its face', /notFit = false, isNew = false \}: \{ score: number \| undefined; read: number \| undefined; untouched\?: boolean;/.test(F) && /if \(notFit\) \{[\s\S]{0,400}verdictLine\(v, untouched, true\)/.test(F))
   const O = read('components/labs/TrybeOutreach.tsx')
   check('Find brands\' cards and picks say not a fit only for the niche saved now', (O.match(/notFit=\{notFitIds\.has\(b\.brand_id\)\}/g) || []).length === 2 && /const notFitIds = useMemo\(\(\) => new Set\(brands\.filter\(b => notFitNow\(b\.status, b\.fit_prefs, savedKey\)\)/.test(O) && /draft: b\.draft, notFit: notFitIds\.has\(id\) \}/.test(O))
   check('Best new, the peek and the table ask the same', /notFit=\{!!actions\?\.mineOf\(b\.brand_id\)\?\.notFit\}/.test(read('components/labs/TrybeBestNew.tsx'))
-    && /notFit=\{!!actions\?\.mineOf\(brand\.brand_id\)\?\.notFit\}/.test(read('components/labs/TrybeBrandPeek.tsx')) && /const notFit = !!actions\?\.mineOf\(String\(b\.brand_id\)\)\?\.notFit/.test(read('components/labs/TrybeBrandTable.tsx')) && /verdictLine\(v, b\.standing === 'untouched', notFit\)/.test(read('components/labs/TrybeBrandTable.tsx')))
+    && /notFit=\{!!actions\?\.mineOf\(brand\.brand_id\)\?\.notFit\}/.test(read('components/labs/TrybeBrandPeek.tsx')) && /const notFit = !!actions\?\.mineOf\(String\(b\.brand_id\)\)\?\.notFit/.test(read('components/labs/TrybeBrandTable.tsx')) && /verdictLine\(v, b\.standing === 'untouched', notFit, !!b\.is_new\)/.test(read('components/labs/TrybeBrandTable.tsx')))
   check('For you never deals a brand judged not a fit', /notFit=\{card\.status === 'not_fit'\}/.test(read('components/labs/TrybeForYou.tsx')) && /'not_fit'\]\)/.test(read('lib/trybe-foryou.ts')))
   const T = read('components/labs/TrybeTopBoard.tsx')
   check('the Top 100 board\'s fit pill and dots say not a fit too, for the niche saved now only', /const notFitOf = \(id: string\) => !!actions\?\.mineOf\(id\)\?\.notFit/.test(T) && /if \(notFitOf\(id\)\) return NOT_FIT_WORDS/.test(T) && /notFitOf\(id\) \? 'skip'/.test(T) && /if \(s === 'not_fit' && !notFitOf\(id\)\) return 'Not a fit for an earlier niche'/.test(T) && /FIT_LOOK\[fitOf\(r\.b\.id\) \?\? 'unknown'\]/.test(T) && /FIT_LOOK\[fitOf\(b\.id\) \?\? 'unknown'\]\.bar/.test(T))
+
+  // ── A brand new on TRYBE is too early to tell (Seb, 2026-12-16) ──
+  console.log('\nBrand new on TRYBE')
+  const little: ScoreInput = { pay: { dollars: null, short: '11% of sales', basis: 'terms' }, meta: { count: null, own: false, fresh: false, top100Hits: null }, samples: { trybe: null, products: null, pool: null }, pool: null, crowd: null, replies: null } as unknown as ScoreInput
+  const dimsLittle = scorecard(little)
+  const newV = verdictOf(dimsLittle, { isNew: true }), oldV = verdictOf(dimsLittle)
+  check('a new brand with too little read says Brand new on TRYBE (too early to tell)', newV.score == null && newV.word === 'Brand new on TRYBE (too early to tell)' && /^It joined TRYBE lately, so creators have not worked with it long enough to judge it yet\. MVP has read \d of the 6 things/.test(newV.line), newV)
+  check('an older brand MVP knows little about keeps Not enough read, never called new', oldV.word === 'Not enough read', oldV.word)
+  check('a new brand that is scored keeps its score words', verdictOf(scorecard(good), { isNew: true }).score != null && verdictOf(scorecard(good), { isNew: true }).word !== NEW_BRAND_WORDS)
+  check('not a fit still leads over new', verdictOf(dimsLittle, { isNew: true, notFit: true }).word === 'Not a fit for your channel')
+  check('the cards, table and Best new say it too, only for a new brand', verdictLine('unknown', true, false, true) === NEW_BRAND_WORDS && verdictLine('unknown', true) === 'Limited data so far' && verdictLine('strong', true, false, true) === 'Strong pick, apply now'
+    && /isNew: !!listing\?\.is_new \}/.test(read('components/labs/TrybeDossier.tsx')) && /verdictLine\(v, b\.standing === 'untouched', notFit, !!b\.is_new\)/.test(read('components/labs/TrybeBrandTable.tsx'))
+    && /notFit=\{!!actions\?\.mineOf\(b\.brand_id\)\?\.notFit\} isNew \/>/.test(read('components/labs/TrybeBestNew.tsx')) && (read('components/labs/TrybeOutreach.tsx').match(/isNew=\{!!b\.is_new\} \/>/g) || []).length === 2
+    && /isNew=\{!!brand\.is_new\}/.test(read('components/labs/TrybeBrandPeek.tsx')) && /isNew=\{!!card\.is_new\}/.test(read('components/labs/TrybeForYou.tsx')))
+  check('no dash in the new words', !DASH.test(NEW_BRAND_WORDS + newV.line))
 
   if (failed) { console.log(`\n❌ not-fit-verdict: ${failed} failed`); process.exit(1) }
   console.log('\n✅ not-fit-verdict: a brand judged not a fit for the niche saved now is never called a strong bet beside it, and an earlier niche’s verdict never overrides the six')
