@@ -1,5 +1,5 @@
 import { TIERS } from '@/lib/tier'
-import { newPricesLive } from '@/lib/price-schedule'
+import { newPricesLive, PRO_99_LIVE, PRO_99_PRICE_IDS } from '@/lib/price-schedule'
 import Stripe from 'stripe'
 
 let _stripe: Stripe | null = null
@@ -96,9 +96,21 @@ export const PRICE_ID_LIST: Record<'creator' | 'studio' | 'pro' | 'amazon', stri
 }
 // The new prices are recognised by the webhook from the day they exist.
 for (const t of ['pro', 'amazon'] as const) PRICE_ID_LIST[t].push(...NEW_PRICE_ID_LIST[t].month, ...NEW_PRICE_ID_LIST[t].year)
+// Pro at $99 and $990 (Seb, 2026-12-16, lib/price-schedule). The webhook must
+// know them before a single subscription is moved onto them, or a member moved
+// to $99 would map to no plan at all.
+PRICE_ID_LIST.pro.push(...[PRO_99_PRICE_IDS.month, PRO_99_PRICE_IDS.year].filter((id) => id !== ''))
+
+/** Is this one of Pro's $99 prices? */
+export function isPro99Price(priceId: string | null | undefined): boolean {
+  return !!priceId && (priceId === PRO_99_PRICE_IDS.month || priceId === PRO_99_PRICE_IDS.year)
+}
 
 /** The price id a NEW buyer is charged right now, or null when none is set. */
 export function newBuyerPriceId(tier: string, interval: BillingInterval): string | null {
+  // Pro at $99 for everyone once its price exists. A year price not yet made
+  // means no yearly option (null), never the old $1,999.
+  if (tier === 'pro' && PRO_99_LIVE) return PRO_99_PRICE_IDS[interval] || null
   if ((tier === 'pro' || tier === 'amazon') && newPricesLive()) {
     return NEW_PRICE_ID_LIST[tier][interval][0] ?? null
   }
@@ -113,6 +125,7 @@ export function newBuyerPriceId(tier: string, interval: BillingInterval): string
  *  monthly or yearly)? Those members keep that price level for good. */
 export function isLockedInPrice(priceId: string | null | undefined): boolean {
   if (!priceId) return false
+  if (isPro99Price(priceId)) return false
   for (const t of ['pro', 'amazon'] as const) {
     if (NEW_PRICE_ID_LIST[t].month.includes(priceId) || NEW_PRICE_ID_LIST[t].year.includes(priceId)) return false
   }
@@ -127,6 +140,8 @@ export function isLockedInPrice(priceId: string | null | undefined): boolean {
  * Everyone else gets what a new buyer pays.
  */
 export function planChangePriceId(tier: string, interval: BillingInterval, currentPriceId: string | null | undefined): string | null {
+  // At $99 nobody's older Pro price is a better deal: everyone moves to $99.
+  if (tier === 'pro' && PRO_99_LIVE) return newBuyerPriceId('pro', interval)
   if (isLockedInPrice(currentPriceId) && (tier === 'pro' || tier === 'amazon')) {
     const old = interval === 'year'
       ? ANNUAL_PRICE_ID_LIST[tier][0]

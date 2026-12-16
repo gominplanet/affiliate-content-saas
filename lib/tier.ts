@@ -81,8 +81,43 @@ export type Social = 'facebook' | 'threads' | 'linkedin' | 'pinterest' | 'twitte
 // one shown here (lib/price-guard).
 export { NEW_MEMBER_PRICES, PRICES_BEFORE, PRICE_CHANGE_AT, newPricesLive, priceRiseAhead } from './price-schedule'
 
-import { livePrice, regularPrice } from './price-schedule'
+import { livePrice, regularPrice, PRO_99_LIVE, PRO_99_FROM_ISO } from './price-schedule'
 import { AMAZON_COPILOT_RUNS_PER_MONTH, AMAZON_YOUTUBE_CHANNELS } from './amazon-plan'
+
+/** PRO AT $199 AND AT $99 (Seb, 2026-12-16). Measured over 90 days, Pro
+ *  members cost $16 to $75 of AI a month, most of it the blog ($0.50 to $0.73
+ *  a post) and X ($0.20 a post through X's API). At $99: 20 new posts a month
+ *  (one of the members writing 60 a month had 2 of 412 posts in Google, the
+ *  one writing 15 had a third of his), with unlimited post updates in the
+ *  member's own words (lib/post-refresh, no AI), 30 X posts, 75 thumbnails,
+ *  100 pins and 100 Instagram designs, 30 find moments, 400 assistant
+ *  messages, and a $75 AI ceiling. Everything at its full use is about $83,
+ *  so the ceiling is what holds a member under the $99 they pay.
+ *  PRO_CAPS is the set in force: the $99 one once its Stripe price is in
+ *  (lib/price-schedule PRO_99_LIVE). A billing month that began before the
+ *  drop keeps the $199 set to its end (steppedCap). */
+export const PRO_199_CAPS = {
+  postsPerMonth: 100, thumbnailsPerMonth: 200, pinsPerMonth: 145, igPostsPerMonth: 145,
+  assistantMessagesPerMonth: 800, xPostsPerMonth: 75, findMomentsPerMonth: 60, aiCeilingUsd: 130,
+} as const
+export const PRO_99_CAPS = {
+  postsPerMonth: 20, thumbnailsPerMonth: 75, pinsPerMonth: 100, igPostsPerMonth: 100,
+  assistantMessagesPerMonth: 400, xPostsPerMonth: 30, findMomentsPerMonth: 30, aiCeilingUsd: 75,
+} as const
+export const PRO_CAPS: { [K in keyof typeof PRO_199_CAPS]: number } = PRO_99_LIVE ? PRO_99_CAPS : PRO_199_CAPS
+
+/** Did this billing window begin before the $99 drop went live? Then it keeps
+ *  the $199 allowances to its end. False before the drop and after it. */
+export function windowBeganBeforePro99(windowStartISO: string | null | undefined): boolean {
+  return PRO_99_LIVE && !!PRO_99_FROM_ISO && !!windowStartISO && windowStartISO < PRO_99_FROM_ISO
+}
+
+/** Pro's monthly AI ceiling. It counts by calendar month (lib/ai-spend), so
+ *  the month the drop goes live keeps $130 and the next one is $75. */
+export function proAiCeilingUsd(now: Date = new Date()): number {
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
+  return windowBeganBeforePro99(monthStart) ? PRO_199_CAPS.aiCeilingUsd : PRO_CAPS.aiCeilingUsd
+}
 
 export const TIERS = {
   trial:   {
@@ -533,13 +568,15 @@ export const TIERS = {
      *  the blog. Maxing every cap here is well over 130; per the cap policy on
      *  the Amazon tier that is expected and this is the backstop. A real Pro
      *  writes about 30 posts a month, not 100. */
-    monthlyAiSpendCeilingUsd: 130 as number | null,
+    // $75 from the $99 drop (PRO_CAPS above); the month it goes live keeps
+    // $130 (proAiCeilingUsd, read by lib/ai-spend).
+    monthlyAiSpendCeilingUsd: PRO_CAPS.aiCeilingUsd as number | null,
     /** Shared counter of generations a month (200 -> 100 on 2026-06-14).
      *  Briefly 60 on 2026-10-05, then back to 100 the same day (Seb): the
      *  extra 40 posts cost $27.60 maxed (40 x $0.69 measured), paid for by
      *  Find moments moving from 10 a day to 60 a month (lib/find-moments-limit),
-     *  which saves $48 maxed. */
-    postsPerMonth: 100,
+     *  which saves $48 maxed. 20 at $99 (PRO_CAPS, Seb 2026-12-16). */
+    postsPerMonth: PRO_CAPS.postsPerMonth,
     lifetimeMax: null as number | null,
     // Brand Deals collab emails: 100 -> 30 on 2026-10-05 (Seb, usage data:
     // two members ever, none in 30 days). Pro members from before keep 100.
@@ -547,7 +584,7 @@ export const TIERS = {
     // Pro must be a superset of Amazon on EVERY cap under the two-plan
     // structure. Pro renders at HIGH quality ($0.19 plus about $0.03 of
     // art-director text), which makes this the costliest cap on the plan.
-    thumbnailsPerMonth: 200 as number | null,
+    thumbnailsPerMonth: PRO_CAPS.thumbnailsPerMonth as number | null,
     // Metadata is its OWN cap, sized well above posts/thumbnails (see Studio note):
     // ~$0.013/gen, back-catalog cleanup is a first-few-months behaviour. 250→200
     // (2026-08-22) — still ~$2.60/mo, trivial against the ceiling.
@@ -568,8 +605,8 @@ export const TIERS = {
     // requires. Briefly 250/250/200 on 2026-09-14 before the usage data arrived:
     // measured amazon_pin is FIVE a user a month, so those were sized for
     // nobody and the headroom cost ceiling rather than buying goodwill.
-    pinsPerMonth: 145 as number | null,
-    igPostsPerMonth: 145 as number | null,
+    pinsPerMonth: PRO_CAPS.pinsPerMonth as number | null,
+    igPostsPerMonth: PRO_CAPS.igPostsPerMonth as number | null,
     facebookPostsPerMonth: 0 as number | null, // Facebook reuses the thumbnail or Instagram design (2026-10-05)
     /** Per-format design caps stand on their own here: a pin allowance and an
      *  Instagram allowance are two separate promises on a paid plan. Only the
@@ -578,7 +615,7 @@ export const TIERS = {
     photoboothPerMonth: 20 as number | null,
     maxFaces: 3 as number | null,
     blogImagesPerPost: 4,
-    assistantMessagesPerMonth: 800 as number | null,
+    assistantMessagesPerMonth: PRO_CAPS.assistantMessagesPerMonth as number | null,
     /** Newsletter retired for members (lib/feature-flags NEWSLETTER_FOR_MEMBERS, zero sends ever), so Pro includes none.
      *  With the switch back on: 10k subs, 4 sends/mo, Scheduling, A/B subject
      *  lines and Segmented sends, as before. */
@@ -595,7 +632,7 @@ export const TIERS = {
     topicHubs: true,
     refreshImages: true,
     rebuildFromVideo: true,
-    basePosts: 100,
+    basePosts: PRO_CAPS.postsPerMonth,
     bonusPosts: 0,
     /** Pro multi-site: up to 10 WP sites. */
     sites: 10,
@@ -878,6 +915,16 @@ function steppedCap(
 ): number | null {
   if (current === null) return null
   const t = normalizeTier(tier)
+  // THE $99 DROP (Seb, 2026-12-16) keeps the same rule: a billing window that
+  // began before it keeps the $199 allowance (a legacy member's older, bigger
+  // one included) to its end. From the next window everyone, the legacy
+  // cohort included, is on the $99 allowances, with the $99 price.
+  if (t === 'pro' && PRO_99_LIVE) {
+    if (!windowBeganBeforePro99(windowStartISO)) return current
+    const at199 = (PRO_199_CAPS as Partial<Record<SteppedCap, number>>)[key] ?? current
+    const legacy = cohort === LEGACY_PRO_COHORT ? (PREV_CAPS.pro?.[key] ?? 0) : 0
+    return Math.max(current, at199, legacy)
+  }
   const prev = PREV_CAPS[t]?.[key]
   if (prev == null || prev <= current) return current
   if (t === 'pro' && cohort === LEGACY_PRO_COHORT) return prev
@@ -1457,7 +1504,11 @@ export async function checkGenerationLimit(
     : ''
   return {
     allowed: false,
-    reason: `You've reached your ${limit} generations cap this billing period. Generations include blog posts, YouTube thumbnails, and YouTube metadata.${nextHint} Resets ${resetLabel}.`,
+    // Says what really counts: only the routes that write a post call this
+    // (reviews, comparisons, buying guides, roundups, deal posts, campaign
+    // posts). Thumbnails and titles have their own allowances; it used to say
+    // they shared this one.
+    reason: `You've written all ${limit} posts for this billing month. Every new post counts: reviews, comparisons, buying guides, roundups and deal posts.${tier === 'pro' ? ' Adding an update to an older review never counts.' : ''}${nextHint} Resets ${resetLabel}.`,
     tier,
     upgrade: next,
   }

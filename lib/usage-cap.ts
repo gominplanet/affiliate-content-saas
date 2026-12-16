@@ -11,7 +11,7 @@
  * gives an accurate generations-this-period number even though the
  * generation itself fires multiple model calls.
  */
-import { billingWindow } from '@/lib/tier'
+import { billingWindow, PRO_CAPS } from '@/lib/tier'
 import { AMAZON_CLIPS_PER_MONTH } from '@/lib/amazon-plan'
 
 /** Primary ai_usage.feature name that appears once per high-level
@@ -118,8 +118,9 @@ export function shortsCapFor(tier: string): number | null {
 
 /** X posts a Pro user can publish per billing period (admin = unlimited). X is
  *  Pro-only, and each post costs us $0.20, so this bounds our exposure at ~$15
- *  per Pro user per month (100 -> 75, Seb 2026-10-05). */
-export const X_MONTHLY_CAP = 75
+ *  per Pro user per month (100 -> 75, Seb 2026-10-05; 30 at $99, Seb
+ *  2026-12-16, lib/tier PRO_CAPS, so $6). */
+export const X_MONTHLY_CAP = PRO_CAPS.xPostsPerMonth
 
 interface CapCheck {
   used: number

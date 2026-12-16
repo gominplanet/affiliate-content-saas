@@ -33,9 +33,11 @@ export const PRICE_CHANGE_DAY = 'March 15'
 export type PricedTier = 'amazon' | 'pro'
 export type PriceInterval = 'month' | 'year'
 
-/** What members who join before the change pay, for good. */
+/** Today's prices until the $99 drop: Pro $199 ($1,999 a year), and the
+ *  legacy Amazon plan's $99. */
 export const PRICES_BEFORE = { amazon: { month: 99, year: 999 }, pro: { month: 199, year: 1999 } } as const
-/** What new members pay from the change on (the Stripe prices Seb created). */
+/** The cancelled rise's prices. Never charged; kept because their Stripe
+ *  prices exist and the webhook must still recognise them. */
 export const NEW_MEMBER_PRICES = { amazon: { month: 159, year: 1590 }, pro: { month: 299, year: 2990 } } as const
 
 /** Pro at $99 ($990 a year), from 2026-12-16 (Seb). The Stripe price ids,
@@ -43,8 +45,20 @@ export const NEW_MEMBER_PRICES = { amazon: { month: 159, year: 1590 }, pro: { mo
  *  year price adds the yearly option. Webhook, checkout, the pages and the
  *  plan allowances all follow PRO_99_LIVE. */
 export const PRO_99 = { month: 99, year: 990 } as const
-export const PRO_99_PRICE_IDS: { month: string; year: string } = { month: '', year: '' }
+/** FILL ALL THREE TOGETHER: the $99 month price id, the $990 year price id,
+ *  and the moment they went live (an ISO time). */
+const PRO_99_SET = { month: '', year: '', liveFrom: '' }
+// scripts/test-pro-99 sets PRO_99_TEST=1 to run the $99 plan before its prices
+// exist. Nothing in Vercel sets it, and the browser never sees it.
+const PRO_99_TEST = typeof process !== 'undefined' && process.env?.PRO_99_TEST === '1'
+export const PRO_99_PRICE_IDS: { month: string; year: string } = PRO_99_TEST
+  ? { month: 'price_test_pro99', year: 'price_test_pro990' }
+  : { month: PRO_99_SET.month, year: PRO_99_SET.year }
 export const PRO_99_LIVE = PRO_99_PRICE_IDS.month !== ''
+/** The moment the drop went live. A member's billing month that began before
+ *  it keeps the $199 allowances to its end (lib/tier steppedCap): allowances
+ *  fall from the next bill, with the price. */
+export const PRO_99_FROM_ISO: string = PRO_99_TEST ? '2026-12-20T00:00:00.000Z' : PRO_99_SET.liveFrom
 
 export function newPricesLive(now: number = Date.now()): boolean {
   if (PRICE_RISE_CANCELLED) return false

@@ -20,18 +20,26 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordUsage } from '@/lib/ai-usage'
-import { normalizeTier, billingWindow, LEGACY_PRO_COHORT } from '@/lib/tier'
+import { normalizeTier, billingWindow, LEGACY_PRO_COHORT, PRO_CAPS, PRO_199_CAPS, windowBeganBeforePro99 } from '@/lib/tier'
+import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { utcDayStart } from '@/lib/partner-post-limit'
 import { AMAZON_FIND_MOMENTS_PER_MONTH } from '@/lib/amazon-plan'
 
-export const FIND_MOMENTS_PER_MONTH = 60
+// 60 a month at $199, 30 at $99 (Seb, 2026-12-16, lib/tier PRO_CAPS).
+export const FIND_MOMENTS_PER_MONTH = PRO_CAPS.findMomentsPerMonth
 export const FIND_MOMENTS_PER_DAY_LEGACY = 10
 export const FIND_MOMENTS_FEATURE = 'shorts_find'
 
 /** Which allowance a member is on. Pure. */
-export function findMomentsAllowance(cohort: string | null | undefined, tier?: string | null): { limit: number; per: 'day' | 'month' } {
+export function findMomentsAllowance(cohort: string | null | undefined, tier?: string | null, windowStartISO?: string | null): { limit: number; per: 'day' | 'month' } {
   // The Amazon plan got Clip Factory on 2026-10-05 with its own allowance.
   if (tier === 'amazon') return { limit: AMAZON_FIND_MOMENTS_PER_MONTH, per: 'month' }
+  // At $99 everyone is on the monthly allowance, the legacy daily one included,
+  // from the first billing month that began after the drop (lib/tier).
+  if (PRO_99_LIVE) {
+    if (!windowBeganBeforePro99(windowStartISO)) return { limit: FIND_MOMENTS_PER_MONTH, per: 'month' }
+    if (cohort !== LEGACY_PRO_COHORT) return { limit: PRO_199_CAPS.findMomentsPerMonth, per: 'month' }
+  }
   return cohort === LEGACY_PRO_COHORT
     ? { limit: FIND_MOMENTS_PER_DAY_LEGACY, per: 'day' }
     : { limit: FIND_MOMENTS_PER_MONTH, per: 'month' }
@@ -44,8 +52,8 @@ export async function findMomentsLimit(userId: string, rawTier: unknown): Promis
     const db = createAdminClient() as any
     // '*' so limits_cohort (migration 405) is read when present.
     const { data: row } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
-    const { limit, per } = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier))
     const win = billingWindow({ periodStart: row?.subscription_period_start ?? null, periodEnd: row?.subscription_period_end ?? null })
+    const { limit, per } = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier), win.startISO)
     const since = per === 'day' ? utcDayStart().toISOString() : win.startISO
     const { count } = await db.from('ai_usage')
       .select('id', { count: 'exact', head: true })

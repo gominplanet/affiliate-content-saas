@@ -20,7 +20,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { costOf, type UsageRow } from '@/lib/ai-usage'
-import { TIERS, normalizeTier, type Tier } from '@/lib/tier'
+import { TIERS, normalizeTier, proAiCeilingUsd, type Tier } from '@/lib/tier'
 import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signedUpWithoutTrial } from '@/lib/free-trial'
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { introCap } from '@/lib/intro-allowance'
@@ -153,6 +153,9 @@ async function subscribedAtFor(userId: string): Promise<string | null> {
 /** The tier's monthly AI-spend ceiling, or null if uncapped. */
 export function ceilingForTier(tier: unknown): number | null {
   const t = normalizeTier(tier)
+  // Pro's is by calendar month: $130 through the month the $99 drop goes live,
+  // $75 after (lib/tier proAiCeilingUsd).
+  if (t === 'pro') return proAiCeilingUsd()
   const c = (TIERS[t] as { monthlyAiSpendCeilingUsd?: number | null }).monthlyAiSpendCeilingUsd
   return typeof c === 'number' ? c : null
 }
