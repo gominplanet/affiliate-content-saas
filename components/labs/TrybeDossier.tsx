@@ -20,7 +20,7 @@ import { payLines, estimatePay } from '@/lib/trybe-pay'
 import { paidOutOf } from '@/lib/trybe-daily'
 import { testCall } from '@/lib/trybe-test-call'
 import { requestTrybeApi } from '@/lib/extension-frame'
-import { scorecard, verdictOf, seriesMove, readLiveBrand, liveReadWhy, type LiveBrandRead, type Dimension, type SamplePool, type ReplyPool, type DossierProduct, type TimelineItem, type SeriesPoint } from '@/lib/trybe-dossier'
+import { scorecard, verdictOf, seriesMove, readLiveBrand, liveReadWhy, trybeProfilePath, aboutOf, type LiveBrandRead, type Dimension, type SamplePool, type ReplyPool, type DossierProduct, type TimelineItem, type SeriesPoint } from '@/lib/trybe-dossier'
 import { adLibraryUrl } from '@/lib/trybe-pick'
 import { readScoreParts, readSavedParts, partWord, PART_LABEL, type TrybeScoreParts } from '@/lib/trybe-score'
 import { keepTrybeFacts } from '@/lib/trybe-score-keep'
@@ -33,6 +33,17 @@ import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { inTop, pointsFor, moveWords, placesWords, type BoardBrand, type BoardClip } from '@/lib/trybe-topboard'
 import { readSiteSummary, siteLead } from '@/lib/site-summary'
+import { websiteOf } from '@/lib/trybe-directory'
+
+/** What the brand page shows of a brand answer from TRYBE, its page or its
+ *  Discover profile: the same readers for both. */
+function liveOf(json: unknown, source: 'page' | 'profile') {
+  const card = readBrandCard(json)
+  const root = json && typeof json === 'object' && 'data' in (json as object) ? (json as { data: unknown }).data : json
+  // ITS SCORE IN THREE PARTS (Seb, 2026-11-25): reviews, ads, chats.
+  return { state: 'read' as const, source, read: readLiveBrand(json), rules: payLines(json), brief: card.brief, briefUrl: card.briefUrl, parts: readScoreParts(json),
+    website: websiteOf(root), about: aboutOf(json) }
+}
 
 /** What MVP read on a brand's own website (action 'brand_site'). */
 interface SiteRead { summary: string | null; products: string[]; error: string | null; at: string | null; fresh: boolean }
@@ -44,6 +55,8 @@ interface DossierRead {
   brand: { id: string; name: string; website: string | null; categories: string[]; about: string | null; firstSeen: string | null; lastSeen: string | null; left: boolean
     /** Where the website came from: TRYBE's list ('list') or its public page ('page'). */
     websiteFrom?: 'list' | 'page' | null
+    /** Its Discover profile's id on TRYBE, read when its page is refused. */
+    profileId?: string | null
     /** What MVP read on the brand's own website, kept two weeks for everyone. */
     site?: SiteRead } | null
   pub: { logo: string | null; description: string | null; products: DossierProduct[]; read: boolean; error: string | null; website?: string | null; pageRead?: boolean; fields?: string[] } | null
@@ -130,9 +143,17 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   const [busy, setBusy] = useState<'message' | 'send' | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   // LIVE FROM TRYBE: the brand's own page, read through SCOUT just now.
-  const [live, setLive] = useState<{ state: 'reading' | 'read' | 'failed'; read?: LiveBrandRead; rules?: string[]; brief?: string | null; briefUrl?: string | null; parts?: TrybeScoreParts | null; error?: string } | null>(null)
+  const [live, setLive] = useState<{ state: 'reading' | 'read' | 'failed'; read?: LiveBrandRead; rules?: string[]; brief?: string | null; briefUrl?: string | null; parts?: TrybeScoreParts | null; error?: string
+    /** 'page': its own page on TRYBE; 'profile': its Discover profile, read when the page was refused. */
+    source?: 'page' | 'profile'
+    /** Why its own page could not be read, when the profile was read instead. */
+    pageError?: string
+    /** Its website and About as TRYBE's answer gives them. */
+    website?: string | null; about?: string | null } | null>(null)
+  const profileTried = useRef<string | null>(null)
   const readLive = useCallback(async () => {
     if (!canDetails) return
+    profileTried.current = null
     setLive({ state: 'reading' })
     const ask = () => requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(brandId)}/details`).catch(() => ({ ok: false as const, error: 'SCOUT did not answer.', json: undefined, status: 0 }))
     let r = await ask()
@@ -140,11 +161,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
     // more by itself when that can help (TRYBE's tab still opening, a blip).
     if ((!r.ok || r.json == null) && liveReadWhy(r).again) { await new Promise((ok) => setTimeout(ok, 4000)); r = await ask() }
     if (!r.ok || r.json == null) { setLive({ state: 'failed', error: liveReadWhy(r).words }); return }
-    const card = readBrandCard(r.json)
-    const read = readLiveBrand(r.json)
-    // ITS SCORE IN THREE PARTS (Seb, 2026-11-25): reviews, ads, chats.
-    const parts = readScoreParts(r.json)
-    setLive({ state: 'read', read, rules: payLines(r.json), brief: card.brief, briefUrl: card.briefUrl, parts })
+    setLive(liveOf(r.json, 'page'))
     // KEPT FOR THE LISTS TOO (Seb, 2026-11-20): TRYBE's list no longer carries
     // a brand's creators or score; its page does. Best effort: a page that
     // shows them here still does when the save fails.
@@ -153,6 +170,28 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
     keepTrybeFacts(brandId, r.json)
   }, [brandId, canDetails])
   useEffect(() => { void readLive() }, [readLive])
+  // ITS PAGE REFUSED: ITS DISCOVER PROFILE, the one TRYBE's own popup shows
+  // (lib/trybe-dossier trybeProfilePath). Read once per refusal, with the
+  // profile id from MVP's copy of TRYBE's list; said as the profile, never
+  // as its page. An older SCOUT that may not read it keeps the page's why.
+  useEffect(() => {
+    if (!canDetails || live?.state !== 'failed' || live.source === 'profile') return
+    const path = trybeProfilePath(brandId, d?.brand?.profileId)
+    if (!path || profileTried.current === path) return
+    profileTried.current = path
+    const pageError = live.error || 'SCOUT gave no answer'
+    setLive({ state: 'reading', source: 'profile', pageError })
+    void (async () => {
+      const r = await requestTrybeApi('GET', path).catch(() => ({ ok: false as const, error: 'SCOUT did not answer.', json: undefined, status: 0 }))
+      if (!r.ok || r.json == null) {
+        if (r.error === 'not-allowed') { setLive({ state: 'failed', source: 'profile', error: pageError }); return }
+        setLive({ state: 'failed', source: 'profile', error: `${pageError.replace(/\.$/, '')}; its profile on TRYBE\u2019s Discover did not answer either (${liveReadWhy(r).words})` })
+        return
+      }
+      setLive({ ...liveOf(r.json, 'profile'), pageError })
+      keepTrybeFacts(brandId, r.json)
+    })()
+  }, [canDetails, live, d?.brand?.profileId, brandId])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -204,7 +243,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   }, [onClose])
 
   const title = d?.brand?.name || listing?.name || name || 'Brand'
-  const website = d?.brand?.website || listing?.website || d?.pub?.website || null
+  const website = d?.brand?.website || listing?.website || d?.pub?.website || live?.website || null
   // WHAT ITS OWN WEBSITE SAYS (Seb, 2026-12-16: "we could get some sort of
   // sense of the brand and products with reading the website"). MVP's copy
   // shows at once; one never read, or older than two weeks, is read now by
@@ -223,7 +262,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   }, [loading, d?.brand, website, brandId])
   const site: SiteRead | null = siteNow?.state === 'read' && siteNow.site ? siteNow.site : d?.brand?.site?.at ? d.brand.site : null
   const siteParts = site?.summary ? readSiteSummary(site.summary) : null
-  const about = d?.pub?.description || d?.brand?.about || listing?.about || null
+  const about = d?.pub?.description || d?.brand?.about || listing?.about || live?.about || null
   const productsOpen = d?.pub?.read ? { open: d.pub.products.filter((p) => p.samples).length, total: d.pub.products.length } : null
   // WHAT TRYBE SHOWS (lib/trybe-dossier TrybeFacts): MVP's copy of its list,
   // then the brand's own page read through SCOUT when that is newer.
@@ -384,7 +423,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                 <p className="text-[12px] mt-1.5" style={ui.soft}>
                   {live?.state === 'failed' ? `Its ${missingFacts.join(' and ')} come${missingFacts.length === 1 ? 's' : ''} from its own page on TRYBE, which SCOUT could not read: ${(live.error || 'SCOUT gave no answer').replace(/\.$/, '')}.`
                     : !canDetails ? `Its ${missingFacts.join(' and ')} show${missingFacts.length === 1 ? 's' : ''} once SCOUT can read its page on TRYBE: allow SCOUT on TRYBE at the top of the page.`
-                    : `TRYBE\u2019s page did not give its ${missingFacts.join(' or ')}.`}
+                    : `TRYBE\u2019s ${live?.source === 'profile' ? 'Discover profile' : 'page'} did not give its ${missingFacts.join(' or ')}.`}
                 </p>
               )}
             </div>
@@ -447,7 +486,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             <Section title="About it" aside={website ? <a href={/^https?:/i.test(website) ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: ui.accentText }}><Globe size={12} /> Visit {siteName(website)}</a> : undefined}>
               <div className="rounded-2xl p-5 flex flex-col gap-4" style={ui.card}>
                 {about
-                  ? <div><p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{d?.pub?.description ? 'What it says on TRYBE' : 'From TRYBE’s brand list'}</p><p className="text-[13.5px] leading-relaxed mt-1" style={ui.mid}>{about}</p></div>
+                  ? <div><p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{d?.pub?.description || (!d?.brand?.about && !listing?.about) ? 'What it says on TRYBE' : 'From TRYBE’s brand list'}</p><p className="text-[13.5px] leading-relaxed mt-1" style={ui.mid}>{about}</p></div>
                   : <p className="text-[13px]" style={ui.soft}>TRYBE has given MVP no About text for it yet.{d?.pub ? '' : ' MVP reads it from its public page on TRYBE through SCOUT.'}</p>}
                 <div>
                   <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{website ? `From its website, ${siteName(website)}` : 'Its website'}</p>
@@ -499,14 +538,17 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
 
           {/* ── LIVE FROM TRYBE ──────────────────────────────────────────── */}
           {canDetails && live && (
-            <Section title="Live from TRYBE" aside="Its own page on TRYBE, read just now through SCOUT">
+            <Section title="Live from TRYBE" aside={live.source === 'profile' && live.state === 'read' ? 'Its profile on TRYBE\u2019s Discover, read just now through SCOUT' : 'Its own page on TRYBE, read just now through SCOUT'}>
               <div className="rounded-2xl p-5 flex flex-col gap-5" style={ui.card}>
-                {live.state === 'reading' && <p className="text-[13px] inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Reading its page on TRYBE&hellip;</p>}
+                {live.state === 'read' && live.source === 'profile' && (
+                  <p className="text-[12.5px]" style={ui.soft}>TRYBE did not show its own page to your account ({(live.pageError || '').replace(/\.$/, '')}), so this is its profile from TRYBE&rsquo;s Discover, the one TRYBE&rsquo;s own popup shows.</p>
+                )}
+                {live.state === 'reading' && <p className="text-[13px] inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> {live.source === 'profile' ? 'TRYBE did not show its own page, so SCOUT is reading its profile from TRYBE\u2019s Discover' : 'Reading its page on TRYBE'}&hellip;</p>}
                 {live.state === 'failed' && <p className="text-[13px]" style={ui.text}><AlertTriangle size={14} className="inline -mt-0.5 mr-1" style={{ color: '#F59E0B' }} />SCOUT could not read its page on TRYBE: {live.error}. <button type="button" onClick={() => void readLive()} className="font-semibold underline">Read it again</button></p>}
                 {live.state === 'read' && live.read && (<>
                   {live.read.numbers.length
                     ? <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5">{live.read.numbers.map((n) => <Figure key={n.id} label={n.label} value={n.value} sub={n.sub} />)}</div>
-                    : <p className="text-[13px]" style={ui.soft}>Its TRYBE page shows no creator, video or score counts to MVP.</p>}
+                    : <p className="text-[13px]" style={ui.soft}>Its {live.source === 'profile' ? 'Discover profile on TRYBE' : 'TRYBE page'} shows no creator, video or score counts to MVP.</p>}
                   {(live.rules?.length ?? 0) > 0 && (
                     <div>
                       <p className="text-[11px] font-semibold uppercase mb-1.5" style={{ ...ui.soft, letterSpacing: '0.07em' }}>Its pay, as TRYBE says it</p>

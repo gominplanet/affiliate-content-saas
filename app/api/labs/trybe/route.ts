@@ -79,7 +79,7 @@ import { brandKey } from '@/lib/brand-normalize'
 const brandKeyOf = (n: string | null | undefined) => brandKey(n)
 import { researchBrandSite } from '@/lib/trybe-research'
 import { mergeDirectory, directorySearchText, nicheScore, readCategories, siteSearchText, programOf, websiteOf } from '@/lib/trybe-directory'
-import { samplePool, replyPool, metaSeries, timelineOf, dossierProducts } from '@/lib/trybe-dossier'
+import { samplePool, replyPool, metaSeries, timelineOf, dossierProducts, profileIdOf } from '@/lib/trybe-dossier'
 import { AD_READS_PREFIX, MOMENTUM_MAX_DAYS, addAdRead, readAdReads, readsFromChanges, momentumOf, type AdRead } from '@/lib/trybe-momentum'
 import { evidenceOf, retainerOf } from '@/lib/trybe-evidence'
 import { dailySeries, windowTotals, adsMovers, payMoves, payIndex, type ChangeRow } from '@/lib/trybe-home'
@@ -3622,6 +3622,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       // saved entry under a name MVP did not look for before, else the one on
       // TRYBE's public page. `site` is what MVP read on it, when it has.
       brand: dir ? { id: brandId, name: dir.name, website: dir.website || websiteOf(dir.raw) || pubSite, websiteFrom: dir.website || websiteOf(dir.raw) ? 'list' : pubSite ? 'page' : null,
+        // Its Discover profile on TRYBE, read through SCOUT when its page is refused (lib/trybe-dossier trybeProfilePath).
+        profileId: profileIdOf(dir.raw),
         categories: dir.categories || [], about: dir.about ?? null, firstSeen: dir.first_seen_at ?? null, lastSeen: dir.last_seen_at ?? null, left: !!dir.left_at,
         site: { summary: dir.site_summary || null, products: Array.isArray(dir.site_products) ? (dir.site_products as unknown[]).map(String).slice(0, 15) : [], error: dir.site_error ?? null, at: dir.site_fetched_at ?? null,
           fresh: !!dir.site_fetched_at && Date.now() - Date.parse(dir.site_fetched_at) < RESEARCH_TTL_MS } } : null,

@@ -19,7 +19,7 @@ import { websiteOf, readDirectoryItem, WEBSITE_KEYS } from '../lib/trybe-directo
 import { slimPublicBrand, pubOf, readPublicItem, keepTrybePublic } from '../lib/trybe-public'
 import { FREE_ACTIONS } from '../lib/trybe-free'
 import { decodeEntities, readSiteSummary, siteLead } from '../lib/site-summary'
-import { scorecard } from '../lib/trybe-dossier'
+import { scorecard, trybeProfilePath, profileIdOf, aboutOf } from '../lib/trybe-dossier'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 300)}` : ''}`) }
@@ -54,6 +54,15 @@ const payDim = (earned: string) => scorecard({
   pool: null, crowd: null, replies: null, trybe: null,
 } as never).find((x) => x.id === 'pay')
 check('a "New!" earnings range is said as none yet, an amount as earned', !!payDim('New!') && !/earned New/.test(payDim('New!')!.source) && /no creator earnings for it yet/.test(payDim('New!')!.source) && /Its creators have earned \$10K\+/.test(payDim('$10K+')!.source), [payDim('New!')?.source])
+
+// ── 1c. Its page refused (403): its Discover profile, as TRYBE's popup reads it
+const PID = 'a9b8c7d6-0000-4000-8000-000000000002'
+const ALLOW = /^\/backend\/api\/discovery\/brands\/[A-Za-z0-9-]{6,80}\/profiles\/[A-Za-z0-9-]{6,80}(\?context=desktop)?$/
+check('SCOUT allows reading a brand’s Discover profile, GET only', read('extension/background.js').includes("{ method: 'GET', re: /^\\/backend\\/api\\/discovery\\/brands\\/[A-Za-z0-9-]{6,80}\\/profiles\\/[A-Za-z0-9-]{6,80}(\\?context=desktop)?$/ }"))
+check('the profile address is the one SCOUT allows', ALLOW.test(trybeProfilePath(ID, PID) || '') && trybeProfilePath(ID, PID) === `/backend/api/discovery/brands/${ID}/profiles/${PID}?context=desktop`)
+check('no address for a missing, odd or same id', trybeProfilePath(ID, null) === null && trybeProfilePath(ID, '../x') === null && trybeProfilePath(ID, ID) === null)
+check('the profile id is the list entry’s own id, never the brand’s', profileIdOf({ id: PID, brandId: ID }) === PID && profileIdOf({ id: ID, brandId: ID }) === null && profileIdOf({ brandId: ID }) === null && profileIdOf({ id: PID, brand: { id: ID } }) === PID)
+check('its About from a page or profile answer', aboutOf({ data: { description: 'Premium men’s swimwear brand.' } }) === 'Premium men’s swimwear brand.' && aboutOf({ data: { brand: { about: 'Made in Colombia, designed in Miami.' } } }) === 'Made in Colombia, designed in Miami.' && aboutOf({ data: { description: 'short' } }) === null)
 
 // ── 2. TRYBE's public page keeps it, and fills the directory where empty ────
 const slim = slimPublicBrand({ data: { logoUrl: 'https://cdn.x/l.png', description: 'Comfy clothes.', website: 'irbnclothing.com', token: 'secret-value' } }) as { data: Record<string, unknown> }
@@ -91,7 +100,7 @@ const run = async () => {
   check('a site that could not be read is kept with why, never as an empty site', /site_error: ok \? null : \(f\.siteError \|\| 'Nothing readable on the website\.'\)/.test(R))
   check('the dossier sends the website from the list, TRYBE’s saved entry or its public page, and what MVP read there', /website: dir\.website \|\| websiteOf\(dir\.raw\) \|\| pubSite/.test(R) && /site: \{ summary: dir\.site_summary \|\| null/.test(R))
   const D = read('components/labs/TrybeDossier.tsx')
-  check('the page takes the website from the public page too', /const website = d\?\.brand\?\.website \|\| listing\?\.website \|\| d\?\.pub\?\.website \|\| null/.test(D))
+  check('the page takes the website from the public page too', /const website = d\?\.brand\?\.website \|\| listing\?\.website \|\| d\?\.pub\?\.website \|\| live\?\.website \|\| null/.test(D))
   check('a site never read, or older than two weeks, is read when the page opens, once', /post\(\{ action: 'brand_site', brandId, website \}\)/.test(D) && /d\.brand\.site\?\.fresh\) return/.test(D) && /siteTried\.current === k/.test(D))
   const about = D.indexOf('<Section title="About it"'), how = D.indexOf('<Section title="How MVP knows"'), similar = D.indexOf('<Section title="Brands like it"')
   check('About and its website sit near the top, before How MVP knows, and only once', about > 0 && about < how && about < similar && D.split('<Section title="About it"').length === 2)
@@ -102,6 +111,11 @@ const run = async () => {
   check('the website block leads with the site’s description and folds the rest away', /siteLead\(siteParts\)/.test(D) && /More of what its home page says/.test(D) && !/\{site\.summary\}<\/p>/.test(D))
   check('the top numbers never say Not read for what MVP knows: a rating TRYBE leaves out, and days from first seen', /listedNoRating \? 'None yet'/.test(D) && /`Since \$\{day\(d\.brand\.firstSeen\)\}`/.test(D) && /noun: 'TRYBE score'/.test(D) && !/f\.label\.toLowerCase\(\)/.test(D))
   check('ad counts read with thousands separators', /x\.metaAds\.toLocaleString\('en-US'\)\} ads/.test(D))
+  check('the dossier sends the profile id from MVP’s copy of TRYBE’s list', /profileId: profileIdOf\(dir\.raw\)/.test(R))
+  check('a page refused: its Discover profile is read once, through SCOUT, and kept like the page', /const path = trybeProfilePath\(brandId, d\?\.brand\?\.profileId\)/.test(D) && /profileTried\.current === path/.test(D) && /setLive\(\{ \.\.\.liveOf\(r\.json, 'profile'\), pageError \}\)/.test(D) && /keepTrybeFacts\(brandId, r\.json\)\n    \}\)\(\)/.test(D))
+  check('read from the profile is said as the profile, never as its page', /so this is its profile from TRYBE&rsquo;s Discover, the one TRYBE&rsquo;s own popup shows/.test(D) && /Its profile on TRYBE\\u2019s Discover, read just now through SCOUT/.test(D))
+  check('both refused: both said; an older SCOUT keeps the page’s why', /its profile on TRYBE\\u2019s Discover did not answer either/.test(D) && /if \(r\.error === 'not-allowed'\) \{ setLive\(\{ state: 'failed', source: 'profile', error: pageError \}\)/.test(D))
+  check('its website and About from what TRYBE answered count too', /\|\| live\?\.website \|\| null/.test(D) && /\|\| live\?\.about \|\| null/.test(D))
 
   if (failures.length) { console.log(`brand website: ${failures.length} failed`); for (const f of failures) console.log(`  ${f}`); process.exit(1) }
   console.log('brand website: found under its names, kept from TRYBE’s public page, read on the brand page, and said when it is missing')

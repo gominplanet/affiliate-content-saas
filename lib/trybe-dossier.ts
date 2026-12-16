@@ -525,6 +525,44 @@ export function readLiveBrand(json: unknown): LiveBrandRead {
 // not show, TRYBE being down. Now it says which, and whether reading it again
 // can help.
 
+// ITS DISCOVER PROFILE, WHEN ITS PAGE IS REFUSED (Seb, 2026-12-16: I'd Rather
+// Be Naked's page answered 403 "Access denied" while TRYBE's own Discover
+// popup showed its website, About and products). That popup reads the brand's
+// profile, GET /backend/api/discovery/brands/<brand>/profiles/<profile>
+// ?context=desktop (seen in Seb's Chrome, 2026-12-03; SCOUT allows exactly
+// this GET since 1.62.1). The profile's id is the id of the brand's entry in
+// TRYBE's brand list. Read only.
+const PROFILE_ID = /^[A-Za-z0-9-]{6,80}$/
+/** The address of a brand's Discover profile on TRYBE; null for an id SCOUT would not take. Pure. */
+export function trybeProfilePath(brandId: string, profileId: string | null | undefined): string | null {
+  if (!PROFILE_ID.test(brandId) || !profileId || !PROFILE_ID.test(profileId) || profileId === brandId) return null
+  return `/backend/api/discovery/brands/${brandId}/profiles/${profileId}?context=desktop`
+}
+
+/** The brand's profile id from its entry in TRYBE's brand list: the entry's
+ *  own id, when it is not the brand's. Pure. */
+export function profileIdOf(raw: unknown): string | null {
+  const id = isObj(raw) ? raw.id : null
+  const s = typeof id === 'string' ? id.trim() : typeof id === 'number' ? String(id) : ''
+  const brandObj = isObj(raw) && isObj(raw.brand) ? raw.brand : null
+  const brandId = isObj(raw) ? String(raw.brandId ?? raw.brand_id ?? brandObj?.id ?? '') : ''
+  return PROFILE_ID.test(s) && s !== brandId ? s : null
+}
+
+/** The About text in a brand answer from TRYBE (its page or profile). Pure. */
+export function aboutOf(json: unknown): string | null {
+  const root = isObj(json) && isObj(json.data) ? json.data : json
+  if (!isObj(root)) return null
+  for (const o of [root, isObj(root.brand) ? root.brand : null, isObj(root.profile) ? root.profile : null]) {
+    if (!o) continue
+    for (const k of ['description', 'about', 'bio', 'brandDescription', 'summary']) {
+      const v = o[k]
+      if (typeof v === 'string' && v.trim().length >= 12) return v.replace(/\s+/g, ' ').trim().slice(0, 1200)
+    }
+  }
+  return null
+}
+
 /** What came back when SCOUT asked for the brand's page, in words, and
  *  whether MVP should ask again by itself. Pure. */
 export function liveReadWhy(r: { ok?: boolean; status?: number | null; error?: string | null; json?: unknown }): { words: string; again: boolean } {
