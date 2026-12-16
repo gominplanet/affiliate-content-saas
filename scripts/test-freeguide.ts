@@ -471,9 +471,24 @@ check('and so does the footer',
     !/Amazon plan|both MVP plans|On Pro[:,]/.test(HTML3), (HTML3.match(/[^.<>]*(Amazon plan|both MVP plans|On Pro[:,])[^.<>]*/) ?? [''])[0])
   // THE DATE THE PRICE RISES MOVED (January 1 to March 15, 2026-11-30) and the
   // panel kept the old one. Read it from lib/price-schedule instead.
-  const DAY = (/PRICE_CHANGE_DAY = '([^']+)'/.exec(read('lib/price-schedule.ts')) ?? ['', '«unreadable»'])[1]
-  check(`the panel names the day the price rises, ${DAY}, as lib/price-schedule has it`,
-    panel.includes(`goes up for new members on ${DAY}`), '')
+  // THE RISE WAS CANCELLED (Seb, 2026-12-16; PRICE_RISE_CANCELLED), so no
+  // page may announce it or count down to it, the guide and its log included.
+  const SCHED = read('lib/price-schedule.ts')
+  const DAY = (/PRICE_CHANGE_DAY = '([^']+)'/.exec(SCHED) ?? ['', '«unreadable»'])[1]
+  if (/PRICE_RISE_CANCELLED = true/.test(SCHED)) {
+    const rise = new RegExp(`goes up for new members|price rises|${DAY.replace(/ /g, '\\s+')}`, 'i')
+    check('the guide announces no price rise, since it was cancelled',
+      !rise.test(HTML3), (HTML3.match(new RegExp(`[^.<>]*(${rise.source})[^.<>]*`, 'i')) ?? [''])[0])
+  } else {
+    check(`the panel names the day the price rises, ${DAY}, as lib/price-schedule has it`,
+      panel.includes(`goes up for new members on ${DAY}`), '')
+  }
+  // VIDEO EDITING IS OFF (Seb, 2026-12-15; lib/video-editing), so the guide
+  // sells TRYBE MVP Plus on its scripts and no longer on the Video Builder.
+  if (/VIDEO_EDITING_OFF: boolean = true/.test(read('lib/video-editing.ts'))) {
+    check('the guide sells no video editing while it is off',
+      !/Video Builder|finished videos/i.test(HTML3), (HTML3.match(/[^.<>]*(Video Builder|finished videos)[^.<>]*/i) ?? [''])[0])
+  }
   // TRYBE MVP FREE AND PLUS EXIST (2026-11-19, 2026-11-30), so the panel may
   // no longer say there is one plan or no free tier.
   check('the panel does not deny TRYBE MVP Free and Plus',
