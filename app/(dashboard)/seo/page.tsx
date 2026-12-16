@@ -596,7 +596,7 @@ export default function SeoPage() {
               // leading with it told a creator they were winning while nothing
               // was happening. It is still on the page, lower down, where a
               // number about optimisation belongs.
-              ? `${data.summary.total} posts · ${data.connected ? `${data.summary.indexed} in Google · ${data.summary.totalClicks} read in 28 days` : 'connect Search Console to see what Google does with them'}`
+              ? `${data.summary.total} posts · ${data.connected ? `${data.summary.indexed} in Google · ${data.summary.totalClicks.toLocaleString()} ${data.summary.totalClicks === 1 ? 'click' : 'clicks'} from Google search in 28 days` : 'connect Search Console to see what Google does with them'}`
               : 'Make sure your posts are indexed and optimized'
         }
         actions={
@@ -718,7 +718,7 @@ export default function SeoPage() {
                     data.summary.unknown ? `${data.summary.unknown} still checking` : null,
                   ].filter(Boolean).join(' · ') || 'Every post checked is in Google'}
                 />
-                <SummaryCard label="Clicks, 28 days" tip="clicks" value={data.summary.totalClicks.toLocaleString()} accent="#7C3AED" sub="Visits from Google search" />
+                <SummaryCard label="Google clicks, 28 days" tip="clicks" value={data.summary.totalClicks.toLocaleString()} accent="#7C3AED" sub="Visits from Google search" />
                 <SummaryCard label="Views in Google, 28 days" tip="impressions" value={data.summary.totalImpressions.toLocaleString()} accent="#5856d6"
                   sub={data.summary.totalImpressions > 0 ? `${Math.round((data.summary.totalClicks / data.summary.totalImpressions) * 1000) / 10}% clicked` : 'Times a post showed in a search'} />
               </>
