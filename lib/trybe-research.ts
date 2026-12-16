@@ -19,6 +19,7 @@
 
 import { safeFetch } from '@/lib/ssrf-guard'
 import { siteSocials } from '@/lib/trybe-pick'
+import { decodeEntities } from '@/lib/site-summary'
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36'
 
@@ -34,12 +35,9 @@ export interface SiteResearch {
   onSale?: string[]
 }
 
-function decode(s: string): string {
-  return s
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, n) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ' ' })
-}
+// Named entities too (&ndash;, &rsquo;, &reg;): a store's title came through
+// as "Swim Briefs &ndash; I'd Rather Be Naked" (2026-12-16).
+const decode = decodeEntities
 
 function clean(s: string): string {
   return decode(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()

@@ -18,6 +18,8 @@ import { readFileSync } from 'node:fs'
 import { websiteOf, readDirectoryItem, WEBSITE_KEYS } from '../lib/trybe-directory'
 import { slimPublicBrand, pubOf, readPublicItem, keepTrybePublic } from '../lib/trybe-public'
 import { FREE_ACTIONS } from '../lib/trybe-free'
+import { decodeEntities, readSiteSummary, siteLead } from '../lib/site-summary'
+import { scorecard } from '../lib/trybe-dossier'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) failures.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 300)}` : ''}`) }
@@ -33,6 +35,25 @@ check('TRYBE’s own link is not the brand’s website', websiteOf({ website: 'h
 check('never a bare url or link field', !WEBSITE_KEYS.includes('url') && !WEBSITE_KEYS.includes('link') && websiteOf({ url: 'https://example.com' }) === null)
 check('nothing at all is none', websiteOf(null) === null && websiteOf({}) === null && websiteOf({ website: 'not a site' }) === null)
 check('the brand list reads it the same way', readDirectoryItem({ brandId: ID, brandName: 'Naked', websiteUri: 'irbnclothing.com' })?.website === 'https://irbnclothing.com/')
+
+// ── 1b. What the site says, readable (Seb's screenshot, 2026-12-16) ─────────
+const IRBN = 'Title: IRBN® | Premium Men’s Swim Briefs &ndash; I\'d Rather Be Naked\nDescription: Shop IRBN® premium low-rise men’s swim briefs. Bold prints, essential solids and fully lined comfort. Designed in Miami. Made in Colombia.\nHeadings: I\'d Rather Be Naked | Country/Region | MIX. MATCH. SAVE.\nText: Skip to content Welcome to IRBN Nation THE IRBN&reg; BUNDLE COLLECTION. Bundles starting at $115.'
+const parts = readSiteSummary(IRBN)
+check('entities decoded: named, decimal and hex', decodeEntities('a &ndash; b &rsquo; &reg; &#8217; &#x2019; &amp; &bogus;') === 'a – b ’ ® ’ ’ & &bogus;')
+check('the kept summary splits back into its parts', parts.title === 'IRBN® | Premium Men’s Swim Briefs – I\'d Rather Be Naked' && /^Shop IRBN® premium/.test(parts.description || '') && parts.headings.length === 3 && /THE IRBN® BUNDLE/.test(parts.text || ''), parts)
+check('the page leads with the site’s own description, never the labelled block', siteLead(parts) === parts.description && !/Title:|Description:|Headings:|Text:|&ndash;/.test(siteLead(parts) || ''))
+check('no description: the first sentences of its text; nothing: none', siteLead(readSiteSummary('Text: We make socks. They are warm. ' + 'x'.repeat(400))) === 'We make socks. They are warm.' && siteLead(readSiteSummary('')) === null)
+check('a summary in another shape is all text', readSiteSummary('just words &amp; more').text === 'just words & more')
+check('MVP’s site reader decodes the same entities from now on', /const decode = decodeEntities/.test(read('lib/trybe-research.ts')))
+
+// "Its creators have earned New!" (2026-12-16): TRYBE's "New!" is no amount.
+const payDim = (earned: string) => scorecard({
+  pay: { dollars: null, short: 'Depends on sales', basis: 'variable', percent: 11, maxPer: null, earned },
+  meta: { count: null, own: false, fresh: false, top100Hits: null },
+  samples: { trybe: null, products: null, pool: null },
+  pool: null, crowd: null, replies: null, trybe: null,
+} as never).find((x) => x.id === 'pay')
+check('a "New!" earnings range is said as none yet, an amount as earned', !!payDim('New!') && !/earned New/.test(payDim('New!')!.source) && /no creator earnings for it yet/.test(payDim('New!')!.source) && /Its creators have earned \$10K\+/.test(payDim('$10K+')!.source), [payDim('New!')?.source])
 
 // ── 2. TRYBE's public page keeps it, and fills the directory where empty ────
 const slim = slimPublicBrand({ data: { logoUrl: 'https://cdn.x/l.png', description: 'Comfy clothes.', website: 'irbnclothing.com', token: 'secret-value' } }) as { data: Record<string, unknown> }
@@ -78,6 +99,9 @@ const run = async () => {
   check('no website known, a site being read, one that could not be read: each said', /MVP does not have its website yet\./.test(D) && /MVP is reading \{siteName\(website\)\} now/.test(D) && /MVP could not read \{siteName\(website\)\}/.test(D) && /MVP has not read \{siteName\(website\)\} yet\./.test(D))
   check('what it sells on its site is shown by name', /What it sells on its site/.test(D) && /site\.products\.slice\(0, 15\)/.test(D))
   check('the team sees which fields TRYBE’s public page sent', /For the team: TRYBE&rsquo;s public page sent/.test(D))
+  check('the website block leads with the site’s description and folds the rest away', /siteLead\(siteParts\)/.test(D) && /More of what its home page says/.test(D) && !/\{site\.summary\}<\/p>/.test(D))
+  check('the top numbers never say Not read for what MVP knows: a rating TRYBE leaves out, and days from first seen', /listedNoRating \? 'None yet'/.test(D) && /`Since \$\{day\(d\.brand\.firstSeen\)\}`/.test(D) && /noun: 'TRYBE score'/.test(D) && !/f\.label\.toLowerCase\(\)/.test(D))
+  check('ad counts read with thousands separators', /x\.metaAds\.toLocaleString\('en-US'\)\} ads/.test(D))
 
   if (failures.length) { console.log(`brand website: ${failures.length} failed`); for (const f of failures) console.log(`  ${f}`); process.exit(1) }
   console.log('brand website: found under its names, kept from TRYBE’s public page, read on the brand page, and said when it is missing')

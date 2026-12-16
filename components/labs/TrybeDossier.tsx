@@ -32,6 +32,7 @@ import { BrandProof, RetainerBadge } from '@/components/labs/TrybeFinderControls
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { inTop, pointsFor, moveWords, placesWords, type BoardBrand, type BoardClip } from '@/lib/trybe-topboard'
+import { readSiteSummary, siteLead } from '@/lib/site-summary'
 
 /** What MVP read on a brand's own website (action 'brand_site'). */
 interface SiteRead { summary: string | null; products: string[]; error: string | null; at: string | null; fresh: boolean }
@@ -221,6 +222,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
       .catch((e) => setSiteNow({ state: 'failed', error: e instanceof Error ? e.message : 'MVP did not answer.' }))
   }, [loading, d?.brand, website, brandId])
   const site: SiteRead | null = siteNow?.state === 'read' && siteNow.site ? siteNow.site : d?.brand?.site?.at ? d.brand.site : null
+  const siteParts = site?.summary ? readSiteSummary(site.summary) : null
   const about = d?.pub?.description || d?.brand?.about || listing?.about || null
   const productsOpen = d?.pub?.read ? { open: d.pub.products.filter((p) => p.samples).length, total: d.pub.products.length } : null
   // WHAT TRYBE SHOWS (lib/trybe-dossier TrybeFacts): MVP's copy of its list,
@@ -261,14 +263,19 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
   // earnings, 30K ... But the total creators and the Tribe score does not show
   // on MVP"): its page read through SCOUT first, then MVP's copy of its list.
   const earnedWords: string | null = live?.read?.numbers.find((x) => x.id === 'earnings')?.value ?? listing?.earnings_bucket ?? null
-  const facts: Array<{ label: string; value: string | null; reading: boolean }> = [
-    { label: 'Creator earnings', value: earnedWords, reading: false },
-    { label: 'Total creators', value: trybeFacts.creators != null ? (live?.read?.numbers.find((x) => x.id === 'creators')?.value ?? trybeFacts.creators.toLocaleString('en-US')) : null, reading: live?.state === 'reading' },
-    { label: 'TRYBE score', value: trybeFacts.score != null ? String(Math.round(trybeFacts.score)) : null, reading: live?.state === 'reading' },
-    { label: trybeFacts.reviews != null ? `Rating (${trybeFacts.reviews} reviews)` : 'Rating', value: trybeFacts.rating != null ? `${Number(trybeFacts.rating).toFixed(1)} \u2605` : null, reading: false },
-    { label: 'On TRYBE', value: onTrybe != null ? `${onTrybe} day${onTrybe === 1 ? '' : 's'}` : null, reading: false },
+  // NEVER "Not read" FOR WHAT MVP KNOWS (Seb's screenshot, 2026-12-16: the
+  // strip said Rating and On TRYBE "Not read" while Its numbers on TRYBE,
+  // further down, said "No rating" and "Since Dec 15"). A rating TRYBE's list
+  // leaves out is none yet; days on TRYBE fall back to the day MVP first saw it.
+  const listedNoRating = !!listing && listing.review_rating == null && live?.state !== 'reading'
+  const facts: Array<{ label: string; noun: string; value: string | null; reading: boolean }> = [
+    { label: 'Creator earnings', noun: 'creator earnings', value: earnedWords, reading: false },
+    { label: 'Total creators', noun: 'total creators', value: trybeFacts.creators != null ? (live?.read?.numbers.find((x) => x.id === 'creators')?.value ?? trybeFacts.creators.toLocaleString('en-US')) : null, reading: live?.state === 'reading' },
+    { label: 'TRYBE score', noun: 'TRYBE score', value: trybeFacts.score != null ? String(Math.round(trybeFacts.score)) : null, reading: live?.state === 'reading' },
+    { label: trybeFacts.reviews != null ? `Rating (${trybeFacts.reviews} reviews)` : 'Rating', noun: 'rating', value: trybeFacts.rating != null ? `${Number(trybeFacts.rating).toFixed(1)} \u2605` : listedNoRating ? 'None yet' : null, reading: false },
+    { label: onTrybe == null && d?.brand?.firstSeen ? 'On TRYBE (first seen by MVP)' : 'On TRYBE', noun: 'days on TRYBE', value: onTrybe != null ? `${onTrybe} day${onTrybe === 1 ? '' : 's'}` : d?.brand?.firstSeen ? `Since ${day(d.brand.firstSeen)}` : null, reading: false },
   ]
-  const missingFacts = facts.filter((f) => f.value == null && !f.reading).map((f) => f.label.toLowerCase().replace(/ \(.*\)$/, ''))
+  const missingFacts = facts.filter((f) => f.value == null && !f.reading).map((f) => f.noun)
   // WORTH A TEST (lib/trybe-test-call): new and already paying, or room, pay and liked.
   const test = testCall({
     daysOnTrybe: onTrybe, paidOut: paidOutOf({ total_creators: trybeFacts.creators, stats: listing?.stats ?? null, earnings_bucket: earnedWords }), earnedWords,
@@ -356,7 +363,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               <div className="rounded-[20px] grid grid-cols-2 sm:grid-cols-5" style={ui.card} aria-label="TRYBE's own numbers">
                 {facts.map((f) => (
                   <div key={f.label} className="px-4 py-3.5 text-center border-b sm:border-b-0 sm:border-r last:border-r-0" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[19px] font-bold leading-tight" style={{ ...ui.num, ...ui.text, opacity: f.value ? 1 : 0.45 }}>{f.value ?? (f.reading ? <Loader2 size={15} className="animate-spin inline" /> : 'Not read')}</p>
+                    <p className="text-[19px] font-bold leading-tight" style={{ ...ui.num, ...ui.text, opacity: f.value && f.value !== 'None yet' ? 1 : 0.45 }}>{f.value ?? (f.reading ? <Loader2 size={15} className="animate-spin inline" /> : 'Not read')}</p>
                     <p className="text-[11.5px] mt-0.5" style={ui.soft}>{f.label}</p>
                   </div>
                 ))}
@@ -375,7 +382,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               )}
               {missingFacts.length > 0 && (
                 <p className="text-[12px] mt-1.5" style={ui.soft}>
-                  {live?.state === 'failed' ? `SCOUT could not read its page on TRYBE (${live.error}), so its ${missingFacts.join(' and ')} ${missingFacts.length === 1 ? 'is' : 'are'} missing here.`
+                  {live?.state === 'failed' ? `Its ${missingFacts.join(' and ')} come${missingFacts.length === 1 ? 's' : ''} from its own page on TRYBE, which SCOUT could not read: ${(live.error || 'SCOUT gave no answer').replace(/\.$/, '')}.`
                     : !canDetails ? `Its ${missingFacts.join(' and ')} show${missingFacts.length === 1 ? 's' : ''} once SCOUT can read its page on TRYBE: allow SCOUT on TRYBE at the top of the page.`
                     : `TRYBE\u2019s page did not give its ${missingFacts.join(' or ')}.`}
                 </p>
@@ -452,12 +459,18 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     <p className="text-[13px] mt-1 inline-flex items-center gap-1.5" style={ui.soft}><Loader2 size={13} className="animate-spin" /> MVP is reading {siteName(website)} now...</p>
                   ) : site && (site.summary || site.products.length) ? (
                     <div className="flex flex-col gap-2 mt-1">
-                      {site.summary && <p className="text-[13.5px] leading-relaxed" style={ui.mid}>{site.summary}</p>}
+                      {siteParts && siteLead(siteParts) && <p className="text-[13.5px] leading-relaxed" style={ui.mid}>{siteLead(siteParts)}</p>}
                       {site.products.length > 0 && (
                         <div>
                           <p className="text-[12px] font-semibold" style={ui.mid}>What it sells on its site</p>
                           <div className="flex flex-wrap gap-1.5 mt-1">{site.products.slice(0, 15).map((p) => <span key={p} className="text-[12px] rounded-full px-2.5 py-1" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{p}</span>)}</div>
                         </div>
+                      )}
+                      {siteParts?.text && siteParts.text !== siteLead(siteParts) && (
+                        <details className="text-[12.5px]" style={ui.soft}>
+                          <summary className="cursor-pointer font-semibold" style={ui.mid}>More of what its home page says</summary>
+                          <p className="leading-relaxed mt-1.5 whitespace-pre-line">{siteParts.text.slice(0, 1500)}</p>
+                        </details>
                       )}
                       <p className="text-[11.5px]" style={ui.soft}>MVP read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. It reads it again after two weeks.</p>
                     </div>
@@ -587,7 +600,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     </div>
                   ))}
                 </div>
-              ) : <p className="text-[13px] rounded-2xl p-4" style={{ ...ui.card, ...ui.soft }}>{d.pub.error || 'It lists no products on TRYBE.'}</p>}
+              ) : <p className="text-[13px] rounded-2xl p-4" style={{ ...ui.card, ...ui.soft }}>{d.pub.error || 'It lists no products on TRYBE.'}{site?.products.length ? ' What it sells on its own website is under About it, at the top.' : ''}</p>}
               {d.pub.read && d.pub.products.length > 9 && <p className="text-[12px]" style={ui.soft}>And {d.pub.products.length - 9} more on TRYBE.</p>}
             </Section>
           )}
@@ -671,7 +684,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                       <span className="text-[11.5px] block truncate" style={ui.soft}>{[x.category, x.pay].filter(Boolean).join(' \u00b7 ') || 'No pay shown'}</span>
                     </div>
                     <span className="text-right shrink-0">
-                      {x.metaAds != null && <span className="text-[12.5px] font-bold block" style={{ ...ui.num, ...ui.text }}>{x.metaAds} ads</span>}
+                      {x.metaAds != null && <span className="text-[12.5px] font-bold block" style={{ ...ui.num, ...ui.text }}>{x.metaAds.toLocaleString('en-US')} ads</span>}
                       {x.rating != null && <span className="text-[11px] block" style={ui.soft}>{x.rating.toFixed(1)} &#9733;</span>}
                     </span>
                   </div>

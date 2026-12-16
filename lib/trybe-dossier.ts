@@ -253,7 +253,9 @@ export function scorecard(s: ScoreInput): Dimension[] {
     } else if (pct != null) {
       score = pct >= 15 ? 80 : pct >= 10 ? 65 : pct >= 7 ? 50 : pct >= 5 ? 35 : 15
       value = `${pct}% of sales`
-      source = `Paid on the sales your videos make${s.pay.earned ? `. Its creators have earned ${s.pay.earned}` : ''}`
+      // TRYBE's range is "$10K+"; a brand too new for one says "New!", which
+      // is no amount ("Its creators have earned New!", 2026-12-16).
+      source = `Paid on the sales your videos make${s.pay.earned && /\d/.test(s.pay.earned) ? `. Its creators have earned ${s.pay.earned}` : s.pay.earned ? '. TRYBE shows no creator earnings for it yet' : ''}`
     }
     if (max != null) {
       const w = max >= 1000 ? `$${(Math.round(max / 100) / 10).toLocaleString('en-US')}K` : `$${Math.round(max)}`

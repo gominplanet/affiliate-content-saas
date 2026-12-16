@@ -49,8 +49,8 @@ check('the cap comes from its own page’s pay line', estimatePay({ lines: ['10%
 
 // 3. Wired in
 const D = read('components/labs/TrybeDossier.tsx')
-check('the page shows TRYBE’s five numbers, from its page first', /aria-label="TRYBE's own numbers"/.test(D) && /label: 'Total creators'/.test(D) && /label: 'TRYBE score'/.test(D) && /label: 'Creator earnings'/.test(D) && /label: 'On TRYBE'/.test(D))
-check('a number it could not read says why, never a blank', /SCOUT could not read its page on TRYBE \(\$\{live\.error\}\)/.test(D) && /'Not read'/.test(D))
+check('the page shows TRYBE’s five numbers, from its page first', /aria-label="TRYBE's own numbers"/.test(D) && /label: 'Total creators'/.test(D) && /label: 'TRYBE score'/.test(D) && /label: 'Creator earnings'/.test(D) && /label: onTrybe == null && d\?\.brand\?\.firstSeen \? 'On TRYBE \(first seen by MVP\)' : 'On TRYBE'/.test(D))
+check('a number it could not read says why, never a blank', /from its own page on TRYBE, which SCOUT could not read: \$\{\(live\.error/.test(D) && /'Not read'/.test(D))
 check('not a fit says the fit check’s reason', /status === 'not_fit' && d && \(/.test(D) && /d\.you\.fitNow \? 'Why' : 'What it said then'\}: \{d\.you\.fitReason/.test(D) && /The fit check gave no reason\./.test(D))
 check('the worth a test card sits before MVP’s read', D.indexOf('{test && (') > 0 && D.indexOf('{test && (') < D.indexOf('── VERDICT'))
 check('the cap from its own page reaches the pay box', /maxPer: listing\?\.pay_est\?\.maxPer \?\? livePay\?\.maxPer \?\? null, earned/.test(D))
