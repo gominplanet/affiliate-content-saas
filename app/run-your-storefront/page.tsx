@@ -30,7 +30,7 @@
 // because of it.
 
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
+import { priceRiseAhead, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
 import NextImage from 'next/image'
 import {
@@ -215,8 +215,8 @@ export default function RunYourStorefrontPage() {
             <Cta />
             <CtaSubtext />
           </div>
-          {/* Prices go up for new members on March 15; the lock and countdown. */}
-          {!newPricesLive() && <PriceLockCountdown tone="light" className="mt-10 text-left" />}
+          {/* The lock and countdown, only while a price rise is ahead (none since 2026-12-16). */}
+          {priceRiseAhead() && <PriceLockCountdown tone="light" className="mt-10 text-left" />}
         </div>
       </section>
 

@@ -12,7 +12,7 @@ import { useState, useEffect } from 'react'
 import { Play, X as XIcon, Plus, Minus, Sparkles, ArrowRight } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL, FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, freeWeekUnderButton } from '@/lib/guarantee'
-import { newPricesLive } from '@/lib/price-schedule'
+import { priceRiseAhead } from '@/lib/price-schedule'
 
 /** Intro video section — large centered video frame with a clickable
  *  play overlay. Click opens a fullscreen modal lightbox that plays the
@@ -551,13 +551,14 @@ function SalesVideo({ id, tag, caption, big, eager, startPlaying }: { id: string
  *  editing, lib/video-editing), in Seb's voice (scripts/mvp-tour), wide on a computer and upright on a phone,
  *  with the long walkthrough one press away (the walkthrough was the hero from
  *  2026-10-18). Nothing loads but the cover until play is pressed.
- *  ITS LAST LINE IS THE PRICE LOCK ("From March fifteenth, new members pay two
- *  ninety-nine"), so from the change on (lib/price-schedule newPricesLive) the
- *  hero shows the walkthrough again, until the ending is voiced anew. */
+ *  ITS LAST LINES ARE THE PRICE LOCK ("MVP Pro is $199 a month", "From March 15,
+ *  new members pay $299"). The rise was cancelled on 2026-12-16 and Pro goes to
+ *  $99, so while no rise is ahead (lib/price-schedule priceRiseAhead) the hero
+ *  shows the walkthrough, until the ending is voiced anew. */
 export const HERO_TOUR = '/videos/mvp-tour'
 export function HeroVideo() {
   const [walkthrough, setWalkthrough] = useState(false)
-  if (newPricesLive() || walkthrough) return <SalesVideo {...SALES_VIDEOS[0]} big eager startPlaying={walkthrough} />
+  if (!priceRiseAhead() || walkthrough) return <SalesVideo {...SALES_VIDEOS[0]} big eager startPlaying={walkthrough} />
   return (
     <figure className="flex flex-col">
       <div className="hidden sm:block relative w-full overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '16 / 9' }}>

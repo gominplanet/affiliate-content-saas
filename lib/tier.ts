@@ -79,9 +79,9 @@ export type Social = 'facebook' | 'threads' | 'linkedin' | 'pinterest' | 'twitte
 // Stripe price; the billing page shows that real amount (api/stripe/plan-status),
 // never this table, and checkout refuses a Stripe price that does not match the
 // one shown here (lib/price-guard).
-export { NEW_MEMBER_PRICES, PRICES_BEFORE, PRICE_CHANGE_AT, newPricesLive } from './price-schedule'
+export { NEW_MEMBER_PRICES, PRICES_BEFORE, PRICE_CHANGE_AT, newPricesLive, priceRiseAhead } from './price-schedule'
 
-import { livePrice, NEW_MEMBER_PRICES } from './price-schedule'
+import { livePrice, regularPrice } from './price-schedule'
 import { AMAZON_COPILOT_RUNS_PER_MONTH, AMAZON_YOUTUBE_CHANNELS } from './amazon-plan'
 
 export const TIERS = {
@@ -301,7 +301,9 @@ export const TIERS = {
     // THE STRUCK PRICE IS A REAL ONE: what new members pay from March 15
     // (lib/price-schedule). It was 179, a price never charged anywhere. On and
     // after the change it equals price, and the pages show no strike at all.
-    get regularPrice(): number { return NEW_MEMBER_PRICES.amazon.month },
+    // No rise ahead since 2026-12-16 (lib/price-schedule priceRiseAhead), so
+    // this equals price and the pages show no strike.
+    get regularPrice(): number { return regularPrice('amazon') },
     /** Yearly price in USD, or null when this tier is not sold yearly. Read by
      *  the pricing page; the Stripe price id it maps to lives in
      *  STRIPE_PRICE_<TIER>_ANNUAL. Both must be present for a yearly option to
@@ -510,8 +512,9 @@ export const TIERS = {
     label: 'Pro',
     // New-member price; changes on March 15 (lib/price-schedule).
     get price(): number { return livePrice('pro', 'month') },
-    // The real March 15 price, not the 399 that was never charged.
-    get regularPrice(): number { return NEW_MEMBER_PRICES.pro.month },
+    // The price after a rise, never one that was not charged. No rise is
+    // ahead since 2026-12-16, so this equals price and nothing is struck.
+    get regularPrice(): number { return regularPrice('pro') },
     /** Yearly price in USD, or null when this tier is not sold yearly. Read by
      *  the pricing page; the Stripe price id it maps to lives in
      *  STRIPE_PRICE_<TIER>_ANNUAL. Both must be present for a yearly option to

@@ -9,7 +9,7 @@
 // in-dashboard tool group, and a public /amazon page would collide with it.
 
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
+import { priceRiseAhead, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import NextImage from 'next/image'
@@ -172,8 +172,8 @@ export default function AmazonInfluencerPage() {
             {AMZ_SAVING > 0 && <><span className="line-through">${AMZ.regularPrice}</span> from {PRICE_CHANGE_DAY} · save ${AMZ_SAVING} a month for as long as you stay</>}
           </p>
           {SALES_PAUSED && <p className="mt-4 text-sm text-[#ff9500]">{SALES_PAUSED_MESSAGE}</p>}
-          {/* Prices go up for new members on March 15; the lock and countdown. */}
-          {!newPricesLive() && <PriceLockCountdown className="mt-8 text-left" />}
+          {/* The lock and countdown, only while a price rise is ahead (none since 2026-12-16). */}
+          {priceRiseAhead() && <PriceLockCountdown className="mt-8 text-left" />}
         </div>
       </section>
 

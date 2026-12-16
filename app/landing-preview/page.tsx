@@ -19,7 +19,7 @@
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_DAYS, FREE_WEEK_SENTENCE } from '@/lib/guarantee'
-import { newPricesLive, PRICE_CHANGE_AT } from '@/lib/price-schedule'
+import { priceRiseAhead, PRICE_CHANGE_AT } from '@/lib/price-schedule'
 import { FAQSection, HeroVideo, StickyBottomBar } from '@/components/landing/islands'
 import {
   ArrowRight, Check, X as XIcon, Rocket,
@@ -320,7 +320,7 @@ const PRO_BULLETS = [
   'Multiple WordPress sites and team seats',
 ]
 function Pricing() {
-  const priceRising = !newPricesLive() && TIERS.pro.regularPrice > TIERS.pro.price
+  const priceRising = priceRiseAhead() && TIERS.pro.regularPrice > TIERS.pro.price
   return (
     <section id="pricing" className="px-5 sm:px-8 lg:px-12 py-20 sm:py-28" style={{ backgroundColor: C.band, borderTop: `1px solid ${C.borderSoft}`, borderBottom: `1px solid ${C.borderSoft}` }}>
       <div className="max-w-xl mx-auto">

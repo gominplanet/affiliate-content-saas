@@ -60,8 +60,10 @@ for (const t of TIER_KEYS) {
   if (p.regularPrice) BANNED.set(p.regularPrice, `${p.label ?? t} regular price`)
 }
 
+// Since the March 15 rise was cancelled (2026-12-16) a regular price equals
+// its price, so three distinct amounts is a full set, Pro's among them.
 check('there are amounts to protect',
-  BANNED.size >= 4, `only ${BANNED.size} found — lib/tier probably did not parse`)
+  BANNED.size >= 3 && BANNED.has(TIERS.pro.price), `only ${BANNED.size} found, lib/tier probably did not parse`)
 
 // ── files that are allowed to say one ──────────────────────────────────────
 //

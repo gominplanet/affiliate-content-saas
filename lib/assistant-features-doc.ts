@@ -37,7 +37,7 @@ import {
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from './launch-batch'
 import { FREE_WEEK_SENTENCE, SUPPORT_EMAIL, LEGACY_REFUND_DAYS } from './guarantee'
 import { INTRO_DAYS } from './intro-allowance'
-import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive, PRICE_CHANGE_DAY } from './price-schedule'
+import { PRICES_BEFORE, NEW_MEMBER_PRICES, priceRiseAhead, PRO_99_LIVE, PRICE_CHANGE_DAY } from './price-schedule'
 
 // The member newsletter is retired (lib/feature-flags NEWSLETTER_FOR_MEMBERS),
 // so the assistant is told that instead of how to use it, and never offers it.
@@ -1095,11 +1095,15 @@ function plansBlock(): string {
     .filter((k) => !SELLABLE_TIERS.includes(k))
     .map((k) => describe(k, true)).join('\n\n')
 
-  // The price, read from the schedule so it turns over on March 15 by itself.
+  // The price, read from the schedule. The March 15 rise was cancelled on
+  // 2026-12-16 and Pro drops to $99 for everyone once its Stripe prices exist
+  // (lib/price-schedule PRO_99_LIVE), so the assistant never quotes a rise.
   const money = (n: number) => `$${n.toLocaleString('en-US')}`
-  const priceLine = newPricesLive()
-    ? `- Price: ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year for new members. Members who joined before ${PRICE_CHANGE_DAY} keep the price they joined at for as long as they stay subscribed.`
-    : `- Price: ${money(PRICES_BEFORE.pro.month)} a month or ${money(PRICES_BEFORE.pro.year)} a year today. From ${PRICE_CHANGE_DAY} new members pay ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year. Anyone who joins before then keeps the price they joined at for as long as they stay subscribed.`
+  const priceLine = PRO_99_LIVE
+    ? `- Price: ${money(TIERS.pro.price)} a month${TIERS.pro.annualPrice ? ` or ${money(TIERS.pro.annualPrice)} a year` : ''}, for every member, including those who joined at ${money(PRICES_BEFORE.pro.month)}. The price rise once announced for ${PRICE_CHANGE_DAY} was cancelled.`
+    : priceRiseAhead()
+      ? `- Price: ${money(PRICES_BEFORE.pro.month)} a month or ${money(PRICES_BEFORE.pro.year)} a year today. From ${PRICE_CHANGE_DAY} new members pay ${money(NEW_MEMBER_PRICES.pro.month)} a month or ${money(NEW_MEMBER_PRICES.pro.year)} a year. Anyone who joins before then keeps the price they joined at for as long as they stay subscribed.`
+      : `- Price: ${money(PRICES_BEFORE.pro.month)} a month or ${money(PRICES_BEFORE.pro.year)} a year. The price rise once announced for ${PRICE_CHANGE_DAY} was cancelled.`
 
   return `Every number below is read from the product's own plan configuration, so
 it is current. If a user's screen disagrees with a number here, the screen is

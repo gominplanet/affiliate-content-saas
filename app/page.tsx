@@ -18,7 +18,7 @@
  * below and in app/pricing/page.tsx. If you change one, change all three.
  */
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
+import { priceRiseAhead, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { TIERS } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
@@ -630,8 +630,8 @@ function PricingSection() {
         style={{ background: 'radial-gradient(circle, rgba(0,128,128,0.22) 0%, rgba(45,212,191,0.10) 45%, transparent 70%)' }}
       />
       <div className="max-w-6xl mx-auto relative">
-        {/* Prices go up for new members on March 15; the lock and countdown. */}
-        {!newPricesLive() && <PriceLockCountdown tone="light" className="mb-10" />}
+        {/* The lock and countdown, only while a price rise is ahead (none since 2026-12-16). */}
+        {priceRiseAhead() && <PriceLockCountdown tone="light" className="mb-10" />}
         <div className="text-center max-w-3xl mx-auto mb-10">
           <span
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.18em] mb-5"

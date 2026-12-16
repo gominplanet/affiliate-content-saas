@@ -46,12 +46,17 @@ describing it.
 
 ## Facts to get right
 
-MVP sells two plans: **Pro at $199/month** ($1,999/year), and **TRYBE MVP Plus**
-(below). From
-March 15, 2027 (moved from January 1 on 2026-11-30) new members pay
-$299/month ($2,990/year); anyone who joined before keeps their price for as
-long as they stay subscribed. The date lives in lib/price-schedule
-(PRICE_CHANGE_AT, and PRICE_CHANGE_DAY for the pages).
+MVP sells two plans: **Pro** and **TRYBE MVP Plus** (below). Since 2026-12-16
+(Seb) Pro is **$99/month ($990/year)** for everyone, members who joined at
+$199 included, with smaller allowances (20 new blog posts a month plus
+unlimited post updates in the member's own words, 30 X posts, 75 thumbnails,
+100 pins, 100 Instagram designs, 30 find moments, 400 assistant messages) and
+a $75 monthly AI ceiling. The drop goes live the moment its Stripe price ids
+are in lib/price-schedule (PRO_99_PRICE_IDS); until then Pro is $199/month
+($1,999/year) at its old allowances, and a member's allowances fall only from
+their next billing month. The **March 15 rise to $299 is cancelled**
+(PRICE_RISE_CANCELLED): no page, video or answer may announce it or count
+down to it.
 
 Since 2026-10-19 the **monthly** plan starts with **7 days free**: the card is
 taken at signup, nothing is charged until day 8, and cancelling before then

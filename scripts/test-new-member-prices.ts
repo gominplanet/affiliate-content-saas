@@ -1,13 +1,14 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
-// PRICES GO UP ON JANUARY 1, BY DATE, AND EVERYONE WHO JOINS BEFORE KEEPS
-// THEIR PRICE FOR GOOD, ON EITHER PLAN. NOBODY IS CHARGED A PRICE THE PAGE DID
+// THE MARCH 15 RISE IS CANCELLED, AND NOBODY IS CHARGED A PRICE THE PAGE DID
 // NOT SHOW.
 //
-// Seb, 2026-10-05: new members pay Amazon $159 and Pro $299 ($1,590 and $2,990
-// a year) from March 15 (first January 1). Join before and you keep $99 or $199 for as long as
-// you stay subscribed, whatever MVP adds, "whatever tier they take". The sales
-// pages count down to it and explain the lock.
+// Seb, 2026-10-05: new members were to pay Amazon $159 and Pro $299 from March
+// 15, and anyone who joined before kept $99 or $199. Seb, 2026-12-16: "cancel
+// the raise", and Pro drops to $99 ($990 a year) for everyone once its Stripe
+// prices exist (lib/price-schedule PRO_99_PRICE_IDS). Until then the price is
+// $199 on every page and at checkout, before and after March 15, with no
+// countdown and no struck price.
 //
 // Run: npx tsx scripts/test-new-member-prices.ts
 import { readFileSync } from 'node:fs'
@@ -38,45 +39,36 @@ async function main() {
   const realNow = Date.now
   const at = <T>(t: number, f: () => T): T => { Date.now = () => t; try { return f() } finally { Date.now = realNow } }
 
-  // ── the schedule ──────────────────────────────────────────────────────────
-  check('the change is midnight March 15, Pacific, and the pages say March 15 with no year', S.PRICE_CHANGE_AT === '2027-03-15T07:00:00.000Z' && S.PRICE_CHANGE_DAY === 'March 15')
-  const pages = ['app/page.tsx', 'app/partner/page.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx', 'components/landing/PriceLockCountdown.tsx', 'lib/assistant-features-doc.ts'].map((f) => require('node:fs').readFileSync(f, 'utf8') as string)
-  check('every page names the day from the schedule, and none still says January 1', pages.every((p) => /PRICE_CHANGE_DAY/.test(p) && !/January 1/.test(p)))
-  check('the day before it, still the old prices', !S.newPricesLive(Date.parse('2027-01-02T12:00:00Z')) && S.livePrice('pro', 'month', Date.parse('2027-01-02T12:00:00Z')) === 199)
-  check('the prices: $99/$199 before, $159/$299 after, yearly $999/$1,999 then $1,590/$2,990',
-    S.PRICES_BEFORE.amazon.month === 99 && S.PRICES_BEFORE.pro.month === 199 && S.PRICES_BEFORE.amazon.year === 999 && S.PRICES_BEFORE.pro.year === 1999
-    && S.NEW_MEMBER_PRICES.amazon.month === 159 && S.NEW_MEMBER_PRICES.pro.month === 299 && S.NEW_MEMBER_PRICES.amazon.year === 1590 && S.NEW_MEMBER_PRICES.pro.year === 2990)
-  check('a second before, the old prices', !S.newPricesLive(BEFORE) && S.livePrice('amazon', 'month', BEFORE) === 99 && S.livePrice('pro', 'month', BEFORE) === 199)
-  check('at the change, the new prices', S.newPricesLive(AFTER) && S.livePrice('amazon', 'month', AFTER) === 159 && S.livePrice('pro', 'year', AFTER) === 2990)
-  check('the countdown runs until then and stops at it', S.timeUntilPriceChange(BEFORE)?.seconds === 1 && S.timeUntilPriceChange(AFTER) === null)
-  process.env.NEXT_PUBLIC_NEW_MEMBER_PRICES = 'off'
-  check("'off' postpones the change and hides the countdown", !S.newPricesLive(AFTER) && S.timeUntilPriceChange(BEFORE) === null)
+  // ── the schedule: no rise, by date or by switch ───────────────────────────
+  check('the rise is cancelled', S.PRICE_RISE_CANCELLED === true && !S.priceRiseAhead(BEFORE) && !S.priceRiseAhead(AFTER))
+  check('the pages still say the day with no year, for the line that says it was cancelled', S.PRICE_CHANGE_DAY === 'March 15')
+  check('the prices before the drop: $199 and $1,999 for Pro', S.PRICES_BEFORE.pro.month === 199 && S.PRICES_BEFORE.pro.year === 1999)
+  check('March 15 changes nothing: $199 the second before and the second after',
+    !S.newPricesLive(BEFORE) && !S.newPricesLive(AFTER) && S.livePrice('pro', 'month', BEFORE) === 199 && S.livePrice('pro', 'month', AFTER) === 199 && S.livePrice('pro', 'year', AFTER) === 1999)
+  check('there is no countdown', S.timeUntilPriceChange(BEFORE) === null && S.timeUntilPriceChange(AFTER) === null)
   process.env.NEXT_PUBLIC_NEW_MEMBER_PRICES = 'on'
-  check("'on' starts it early", S.newPricesLive(BEFORE))
+  check("the old 'on' switch cannot bring the rise back", !S.newPricesLive(BEFORE) && !S.priceRiseAhead(BEFORE))
   delete process.env.NEXT_PUBLIC_NEW_MEMBER_PRICES
+  check('the $99 drop waits for its Stripe price', S.PRO_99.month === 99 && S.PRO_99.year === 990 && (S.PRO_99_LIVE === (S.PRO_99_PRICE_IDS.month !== '')))
 
   // ── the page reads the price at the moment it is asked ────────────────────
-  check('TIERS shows $99 and $199 before', at(BEFORE, () => TIERS.amazon.price === 99 && TIERS.pro.price === 199 && TIERS.pro.annualPrice === 1999))
-  check('and $159 and $299 after, in the same running server', at(AFTER, () => TIERS.amazon.price === 159 && TIERS.pro.price === 299 && TIERS.amazon.annualPrice === 1590))
-  check('the guard compares against the same number', at(AFTER, () => shownPriceCents('amazon', 'month') === 15900 && shownPriceCents('pro', 'year') === 299000))
+  if (!S.PRO_99_LIVE) {
+    check('TIERS shows $199 before and after March 15, with nothing struck',
+      at(BEFORE, () => TIERS.pro.price === 199 && TIERS.pro.regularPrice === 199) && at(AFTER, () => TIERS.pro.price === 199 && TIERS.pro.annualPrice === 1999 && TIERS.pro.regularPrice === 199))
+    check('the guard compares against the same number', at(AFTER, () => shownPriceCents('pro', 'month') === 19900 && shownPriceCents('pro', 'year') === 199900))
+    check('after March 15 new buyers are still charged today’s prices', at(AFTER, () => ST.PRICE_IDS.amazon === 'price_amz99' && ST.PRICE_IDS.pro === 'price_pro199' && ST.annualPriceIdFor('pro') === 'price_pro1999'))
+    check('a member moving plans after March 15 moves at today’s prices', at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz159') === 'price_pro199'))
+  }
   check('the refusal says what is happening, without dash punctuation', /checkout is paused/.test(PRICE_MISMATCH_ERROR) && !/[—–]| - /.test(PRICE_MISMATCH_ERROR))
-
-  // ── checkout charges new buyers by date ───────────────────────────────────
-  check('before: new buyers are charged today’s prices', at(BEFORE, () => ST.PRICE_IDS.amazon === 'price_amz99' && ST.PRICE_IDS.pro === 'price_pro199' && ST.annualPriceIdFor('pro') === 'price_pro1999'))
-  check('after: the new prices, with no deploy', at(AFTER, () => ST.PRICE_IDS.amazon === 'price_amz159' && ST.PRICE_IDS.pro === 'price_pro299' && ST.annualPriceIdFor('amazon') === 'price_amz1590'))
-  check('the webhook knows every price, old and new, from today',
+  check('the webhook still knows every price a member may be on',
     ['price_amz99', 'price_amz79', 'price_amz999', 'price_amz159', 'price_amz1590'].every((id) => ST.PRICE_ID_LIST.amazon.includes(id))
     && ['price_pro199', 'price_pro1999', 'price_pro299', 'price_pro2990'].every((id) => ST.PRICE_ID_LIST.pro.includes(id)))
 
-  // ── the lock: whoever joined before keeps that price level on either plan ──
-  check('an early Amazon member moving to Pro after the change pays $199, not $299',
-    at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz99') === 'price_pro199'))
-  check('an early Pro member moving to Amazon pays $99, not $159',
-    at(AFTER, () => ST.planChangePriceId('amazon', 'month', 'price_pro199') === 'price_amz99'))
+  // ── members on an older price keep it when they change plan ───────────────
+  check('an early Amazon member moving to Pro pays $199', at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz99') === 'price_pro199'))
+  check('an early Pro member moving to Amazon pays $99', at(AFTER, () => ST.planChangePriceId('amazon', 'month', 'price_pro199') === 'price_amz99'))
   check('yearly too', at(AFTER, () => ST.planChangePriceId('pro', 'year', 'price_amz999') === 'price_pro1999'))
-  check('a member who joined after the change moves at the new prices',
-    at(AFTER, () => ST.planChangePriceId('pro', 'month', 'price_amz159') === 'price_pro299'))
-  check('the lock is told apart from the new prices', ST.isLockedInPrice('price_amz79') && !ST.isLockedInPrice('price_pro299') && !ST.isLockedInPrice(null))
+  check('the lock is told apart from the never-used rise prices', ST.isLockedInPrice('price_amz79') && !ST.isLockedInPrice('price_pro299') && !ST.isLockedInPrice(null))
 
   const CO = r('app/api/stripe/checkout/route.ts')
   check('checkout uses the locked price for every plan change',
@@ -113,8 +105,13 @@ async function main() {
   check('it names no year and no dash punctuation', !/20\d\d/.test(jsx) && !/[—–]| - /.test(jsx))
   check('it disappears once the change happens', /if \(over\) return null/.test(C))
   for (const p of ['app/page.tsx', 'app/pricing/page.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx']) {
-    check(`${p} shows the countdown`, /<PriceLockCountdown /.test(r(p)))
+    check(`${p} shows the countdown only while a rise is ahead (none now)`, /\{priceRiseAhead\(\) && <PriceLockCountdown /.test(r(p)) && !/newPricesLive\(\) && <PriceLockCountdown/.test(r(p)))
   }
+  check('the hero tour, which announces the rise in its last lines, gives way to the walkthrough', /if \(!priceRiseAhead\(\) \|\| walkthrough\) return <SalesVideo/.test(r('components/landing/islands.tsx')))
+  const PL = r('app/partner/page.tsx')
+  check('the partner letter quotes one price and no rise', /const later = !priceRiseAhead\(\)/.test(PL) && /const proNow = TIERS\.pro\.price/.test(PL))
+  const AD = r('lib/assistant-features-doc.ts')
+  check('the assistant says the rise was cancelled', /was cancelled/.test(AD) && /priceRiseAhead\(\)/.test(AD))
   // own-your-blog added: it prints both prices through AdPricingTable and was fully static.
   for (const p of ['app/page.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx', 'app/own-your-blog/page.tsx']) {
     check(`${p} re-renders on its own, so the new price shows without a deploy`, /export const revalidate = 600/.test(r(p)))
@@ -131,5 +128,5 @@ main().then(() => {
     for (const f of failures) console.error(`   • ${f}`)
     process.exit(1)
   }
-  console.log('✓ new-member-prices: $99/$199 until March 15, then $159/$299 by date; early members keep their price on either plan; the sales pages count down; checkout never charges a price the page did not show')
+  console.log('✓ new-member-prices: the March 15 rise is cancelled (no countdown, no struck price, $199 after March 15 too); Pro $99 waits for its Stripe price; early members keep their price on either plan; checkout never charges a price the page did not show')
 })

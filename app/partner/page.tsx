@@ -20,7 +20,7 @@ import { Newsreader } from 'next/font/google'
 import { ArrowRight, Mail } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
-import { PRICES_BEFORE, NEW_MEMBER_PRICES, newPricesLive, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
+import { NEW_MEMBER_PRICES, priceRiseAhead, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 
 const serif = Newsreader({ subsets: ['latin'], style: ['normal', 'italic'], weight: ['400', '500', '600'], display: 'swap', variable: '--font-letter' })
@@ -52,8 +52,9 @@ const SITE = 'https://www.mvpaffiliate.io'
 type Feature = { title: string; tag?: string; body: React.ReactNode; image?: { src: string; alt: string; w: number; h: number } }
 
 export default function PartnerLetter() {
-  const later = newPricesLive()
-  const proNow = later ? NEW_MEMBER_PRICES.pro.month : PRICES_BEFORE.pro.month
+  // No rise ahead since 2026-12-16: Pro is one price, today's.
+  const later = !priceRiseAhead()
+  const proNow = TIERS.pro.price
   const vaSeats = TIERS.pro.vaSeats
 
   const features: Feature[] = [

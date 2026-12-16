@@ -12,7 +12,7 @@
  */
 
 import PriceLockCountdown from '@/components/landing/PriceLockCountdown'
-import { newPricesLive } from '@/lib/price-schedule'
+import { priceRiseAhead } from '@/lib/price-schedule'
 import type { Metadata } from 'next'
 import { FREE_WEEK_DAYS, FREE_WEEK_LABEL, FREE_WEEK_SENTENCE, FREE_WEEK_CTA } from '@/lib/guarantee'
 import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
@@ -269,8 +269,8 @@ export default async function PricingPage({
         )
       })()}
 
-      {/* Prices go up for new members on March 15; the lock and countdown. */}
-      {!newPricesLive() && <PriceLockCountdown className="mb-8" />}
+      {/* The lock and countdown, only while a price rise is ahead (none since 2026-12-16). */}
+      {priceRiseAhead() && <PriceLockCountdown className="mb-8" />}
 
       <div id="plans" className={`grid gap-5 w-full mx-auto scroll-mt-8 items-start ${PLAN_GRID[plans.length] ?? PLAN_GRID[4]}`}>
         {plans.map((plan) => (
