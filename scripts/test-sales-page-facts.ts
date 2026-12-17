@@ -283,6 +283,13 @@ const split = strip(SPLIT)
   check('Drop says its blog posts count toward the monthly posts, the number read from the plan',
     !/Each one also becomes a blog post/.test(LANDING) && /blog posts count toward your \$\{TIERS\.pro\.postsPerMonth\} a month/.test(LANDING),
     'a blog post for every drop is more than the plan gives')
+
+  // NO "EARLY ACCESS" PRICE (2026-12-17, Seb: "check all pages for old price"): /pricing still called $99 "Early access
+  // pricing" and "these Early Access rates", the framing of a low price before the rise, which is cancelled. The
+  // promise that a member's price stays while they stay subscribed is kept.
+  check('the pricing page keeps the price promise without calling today\u2019s price early access',
+    !/early access (pricing|rates?)/i.test(PRICING + LANDING) && /Your price stays the same for as long as you stay subscribed/.test(PRICING),
+    'early access says the price is about to rise')
 }
 
 if (failures.length) {

@@ -209,7 +209,9 @@ export default async function PricingPage({
           with half the product switched off. {FREE_WEEK_SENTENCE}
         </p>
         <p className="mt-3 text-sm font-semibold text-[#34c759]">
-          🔒 Early access pricing, locked in for as long as you stay subscribed.
+          {/* Not "early access" (2026-12-17): that framed today's price as a low one before a rise, and the rise is
+              cancelled (lib/price-schedule PRICE_RISE_CANCELLED). The promise itself stands. */}
+          🔒 Your price stays the same for as long as you stay subscribed.
         </p>
       </div>
 
@@ -545,8 +547,7 @@ export default async function PricingPage({
       <div className="mt-16 max-w-2xl rounded-2xl bg-gradient-to-br from-[#7C3AED]/[0.06] to-[#C026D3]/[0.04] border border-[#7C3AED]/25 p-5">
         <p className="text-center text-sm font-semibold text-[#7C3AED] mb-1.5">🔒 Price-lock guarantee</p>
         <p className="text-center text-sm text-[#3a3a3c] dark:text-[#ebebf0] leading-relaxed">
-          When you subscribe at these Early Access rates, your price stays locked in for as long as you
-          stay subscribed, even if we raise prices later.
+          Your price stays the same for as long as you stay subscribed, even if we raise prices later.
         </p>
       </div>
       <p className="mt-6 text-sm text-[#86868b] dark:text-[#8e8e93]">
