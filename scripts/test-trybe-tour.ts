@@ -48,7 +48,10 @@ check('the words around it name the paid plan only with it, and no price', /\{fu
 // (Seb, 2026-11-30: "the main one at mvpaffiliate.io to upsell the trybe features")
 const L = read('app/page.tsx')
 const band = L.slice(L.indexOf('// trybe-free-band:start'), L.indexOf('// trybe-free-band:end'))
-check('the homepage band plays the whole tour only while TRYBE MVP is on sale, TRYBE Free alone otherwise', /const tour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR \? '\/videos\/trybe-free-tour-full' : '\/videos\/trybe-free-tour'/.test(L) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(band) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(band) && (band.match(/preload="none"/g) || []).length === 2 && !/autoPlay/.test(band))
+check('the homepage band plays the whole tour only while TRYBE MVP is on sale, TRYBE Free alone otherwise', /const fullTour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR\n\s*const tour = fullTour \? '\/videos\/trybe-free-tour-full' : '\/videos\/trybe-free-tour'/.test(L) && /src=\{`\$\{tour\}-wide\.mp4`\}/.test(band) && /src=\{`\$\{tour\}-tall\.mp4`\}/.test(band) && (band.match(/preload="none"/g) || []).length === 2 && !/autoPlay/.test(band))
+// THE CAPTION SAYS WHAT PLAYS (2026-12-17): it said "Three minute tour ... then TRYBE MVP Plus" whenever the
+// plan was on sale, while the one minute TRYBE MVP Free tour played (TRYBE_PLUS_TOUR off).
+check('the band names the tour that plays: three minutes and the paid plan only with the whole tour', /\{fullTour \? `Three minute tour, sound on: TRYBE MVP Free, then \$\{TRYBE_PLAN_NAME\}\.` : 'One minute tour, sound on\.'\}/.test(band) && !/TRYBE_PLAN_LIVE \? `Three minute/.test(band))
 check('the band shows TRYBE MVP only while on sale, its price read from the plan, never typed', /\{TRYBE_PLAN_LIVE && \(/.test(band) && /\$\{TRYBE_PLAN_PRICE\.month\}/.test(band) && !/\$\d/.test(band) && /\{PAID_VIDEOS_MONTHLY\} videos a month/.test(band))
 check('its links say where they go: the plan on the TRYBE page, and the TRYBE page', /href="\/trybe-free#trybe-mvp"[\s\S]{0,260}See the \{TRYBE_PLAN_NAME\} plan/.test(band) && /id="trybe-mvp"/.test(P) && /See everything on the TRYBE page/.test(band))
 check('it tells Pro members they already have it', /On Pro\? It already includes all of \$\{TRYBE_PLAN_NAME\}\./.test(band))

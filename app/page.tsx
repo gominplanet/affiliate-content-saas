@@ -419,7 +419,8 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
 function TrybeFreeBand() {
   if (!TRYBE_FREE_LIVE) return null
   // The tour: TRYBE MVP Free then TRYBE MVP Plus while it is on sale; TRYBE MVP Free alone otherwise.
-  const tour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
+  const fullTour = TRYBE_PLAN_LIVE && TRYBE_PLUS_TOUR
+  const tour = fullTour ? '/videos/trybe-free-tour-full' : '/videos/trybe-free-tour'
   // trybe-free-band:start - sanctioned TRYBE MVP Free copy; test-sales-page-facts
   // strips this region before its no-free-trial sweep (TRYBE MVP Free is the one
   // free part of MVP, lib/trybe-free). TRYBE MVP Plus (lib/trybe-plan) sits beside
@@ -481,7 +482,7 @@ function TrybeFreeBand() {
                 <source src={`${tour}-tall.mp4`} type="video/mp4" />
               </video>
             </div>
-            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{TRYBE_PLAN_LIVE ? `Three minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
+            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{fullTour ? `Three minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
           </figure>
         </div>
       </div>
