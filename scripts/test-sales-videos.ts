@@ -21,6 +21,7 @@ check('every video is a YouTube id, used once', SALES_VIDEOS.every(v => /^[A-Za-
 // shows editing clips by hand, the old Studio tier, or a free tier without a card.
 const byTag = (t: string) => SALES_VIDEOS.find((v) => v.tag === t)
 check('Bulk Amazon upload starts at Liftoff, after the Premiere editing', byTag('Bulk Amazon upload')?.start === 386)
+check('the walkthrough starts at the dashboard, after it calls Pro the top of several tiers', (byTag('Start here')?.start ?? 0) >= 227 && (byTag('Start here')?.start ?? 999) <= 232)
 check('Social Launch Kit and MVP Finder stop before the old tiers', (byTag('Social Launch Kit')?.end ?? 0) > 0 && (byTag('Social Launch Kit')?.end ?? 999) <= 495 && (byTag('MVP Finder')?.end ?? 0) > 0 && (byTag('MVP Finder')?.end ?? 9999) <= 1210)
 check('the player passes start and end to YouTube', /\$\{start \? `&start=\$\{start\}` : ''\}\$\{end \? `&end=\$\{end\}` : ''\}/.test(readFileSync('components/landing/islands.tsx', 'utf8')))
 check('captions and tags are plain words: no dashes, no year', SALES_VIDEOS.every(v => !/[–—|]| - /.test(v.caption + v.tag) && !/\b20\d\d\b/.test(v.caption)))

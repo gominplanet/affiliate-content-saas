@@ -510,9 +510,10 @@ export function StickyBottomBar() {
  *  post"). Read on 2026-12-17: Bulk Amazon upload opens with six minutes of
  *  Seb cutting clips in Premiere, so it starts at Liftoff; Social Launch Kit
  *  and MVP Finder end by selling the old Studio tier and a free tier with no
- *  card, so they stop before that. */
+ *  card, so they stop before that. The walkthrough spends 2:41 to 3:47 saying
+ *  Pro is the top of several tiers, so it starts at the dashboard. */
 export const SALES_VIDEOS: Array<{ id: string; tag: string; caption: string; start?: number; end?: number }> = [
-  { id: 'ZHbTj4G1n3w', tag: 'Start here', caption: 'MVP Affiliate walkthrough: everything you need to know' },
+  { id: 'ZHbTj4G1n3w', tag: 'Start here', caption: 'MVP Affiliate walkthrough: everything you need to know', start: 229 },
   { id: 'I8E44azBC9Q', tag: 'Bulk Amazon upload', caption: 'Upload 10 product videos to YouTube and Amazon in one click', start: 386 },
   { id: '42L9QKuxr2k', tag: 'TRYBE brand deals', caption: 'Find the brands that actually pay, before you film' },
   { id: 'FCzGIMH8fZw', tag: 'Passport', caption: 'Stop sending visitors to the wrong Amazon store' },

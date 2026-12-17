@@ -347,6 +347,10 @@ const split = strip(SPLIT)
   const GUIDE = readFileSync('public/freeguide/index.html', 'utf8')
   const shortLinks = [...GUIDE.matchAll(/<a [^>]*href="https:\/\/(?:www\.)?mvpl\.ink\/[^"]+"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])
   check('every short link in the guide names Amazon in its words', shortLinks.length >= 4 && shortLinks.every((w) => /Amazon/.test(w)), shortLinks.filter((w) => !/Amazon/.test(w)).join(', '))
+  // And the Amazon search links (the mic, the vacuums, the four brands), whose
+  // words named only the product or brand.
+  const searchLinks = [...GUIDE.matchAll(/<a [^>]*href="https:\/\/www\.amazon\.com\/s\?[^"]+"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])
+  check('every Amazon search link in the guide names Amazon in its words', searchLinks.length >= 6 && searchLinks.every((w) => /Amazon/.test(w)), searchLinks.filter((w) => !/Amazon/.test(w)).join(', '))
 }
 
 if (failures.length) {
