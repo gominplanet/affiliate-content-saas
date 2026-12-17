@@ -20,7 +20,9 @@
 // removes (2026-12-16, Seb: "change all of the sales copy, the sales video and everything to take out the
 // video editing portion of it"): spans of the first take left out, [start, end] on its clock, each cut
 // inside a pause either side (fading out and in over 5 ms) so the words either side meet across one pause.
-// The Review Editor's sentence went this way. A span may not hold an insert's cut.
+// The Review Editor's sentence went this way. A span may not hold an insert's cut, but may start or end on one:
+// a span ending on a cut puts the insert in place of what it took out (the blog line, 2026-12-17), and a span
+// starting on one does the same from the cut on (the price ending, 2026-12-17).
 
 const { spawnSync } = require('child_process')
 const fs = require('fs')
@@ -49,7 +51,8 @@ const take = (a, b) => {
   let from = a
   const pieces = []
   for (const [ra, rb] of removes) { if (rb <= from || ra >= b) continue; if (ra > from) pieces.push([from, ra, true]); from = Math.max(from, rb) }
-  pieces.push([from, b, false])
+  // a span removed right up to the next cut leaves nothing between them
+  if (b === Infinity || b - from > 1e-6) pieces.push([from, b, false])
   pieces.forEach(([x, y, cutAfter], i) => {
     const cutBefore = i > 0
     const fades = [cutBefore ? 'afade=t=in:st=0:d=0.005' : '', cutAfter ? `afade=t=out:st=${r3(y - x - 0.005)}:d=0.005` : ''].filter(Boolean)

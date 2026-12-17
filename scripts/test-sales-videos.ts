@@ -35,10 +35,12 @@ check('the hero plays the short tour, wide and upright, only the cover loading u
 check('the walkthrough is one press away, says it is a YouTube video, and plays without a second press',
   /onClick=\{\(\) => setWalkthrough\(true\)\}/.test(ISL) && /Watch the full walkthrough instead \(a YouTube video\)/.test(ISL)
     && /startPlaying=\{walkthrough\}/.test(ISL) && /useState\(!!startPlaying\)/.test(ISL) && /loading=\{eager \? 'eager' : 'lazy'\}/.test(ISL))
-check('with no price rise ahead (cancelled 2026-12-16), the hero shows the walkthrough (the tour ends on the price lock)',
-  /if \(!priceRiseAhead\(\) \|\| walkthrough\) return <SalesVideo \{\.\.\.SALES_VIDEOS\[0\]\} big eager/.test(ISL))
+// The tour's ending says Pro's price: $199 and the March 15 lock until 2026-12-16 (the walkthrough stood in
+// for a day once the rise was cancelled), $99 since 2026-12-17, so it plays while Pro is $99.
+check('the hero tour plays while Pro is $99, as its ending says; otherwise the walkthrough',
+  /if \(!PRO_99_LIVE \|\| walkthrough\) return <SalesVideo \{\.\.\.SALES_VIDEOS\[0\]\} big eager/.test(ISL) && /import \{ PRO_99_LIVE \} from '@\/lib\/price-schedule'/.test(ISL))
 check('and the section below does not repeat it', /const rest = SALES_VIDEOS\.slice\(1\)/.test(SEC) && !/SALES_VIDEOS\[0\]\} big \/>|\{\.\.\.first\} big/.test(SEC.slice(SEC.indexOf('export function SalesVideosSection'))))
 check('a link to the whole channel', /https:\/\/www\.youtube\.com\/@MVPaffiliate\/videos/.test(SEC) && /More on the MVP Affiliate channel/.test(SEC))
 
 if (fails.length) { console.error('sales-videos failed:\n - ' + fails.join('\n - ')); process.exit(1) }
-console.log('✅ sales-videos: the walkthrough in the hero and six feature videos below, click to play, nothing from YouTube loaded before')
+console.log('✅ sales-videos: the MVP tour in the hero with the walkthrough one press away, six feature videos below, click to play, nothing from YouTube loaded before')

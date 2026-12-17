@@ -53,6 +53,19 @@
 // 2026-12-08 to 2026-12-16; 95.92 s before the overlays line; the first cut,
 // 2026-12-07, was 68.0 s with its poster at 67.4 s.)
 //
+// THE PRICE ENDING (2026-12-17, Seb: "These videos need to be updated with the current pricing and also the
+// current features that have been updated and removed"). The March 15 rise was cancelled and Pro is $99
+// (lib/price-schedule), and Pro writes 20 new posts a month. Two lines were voiced in one approved generation
+// with seven for the TRYBE tour (voice-prices.mp3, eleven_v4, voice "Seb", take 1 of the call's 2; it is at the
+// first take's own -18.8 LUFS, so 0 dB): "Your videos also become blog posts in your real voice, on a site you
+// own, built to rank." in place of "Every video also becomes a blog post ..." (32.87 to 38.83 of the first take
+// taken out, the new line at the front of insert B, 0.29 s before "Your blog can earn from ads"), and "MVP Pro
+// is $99 a month, and the monthly plan starts with 7 days free." in place of the $199 ending and the March 15
+// lock (51.29 to 62.34 taken out, insert P), so "TRYBE MVP Free costs nothing." meets it and it meets "Start
+// your free week today." across half second pauses. B starts at 31.39 of the spliced voice (31.89 in the
+// video), 10.063 s; P at 66.08 (66.58), 5.60 s. The last word ends at 73.92 of the video; END is 77.34, the
+// poster the last card at 76.72. (Until then, as below.)
+//
 // To make it again (Playwright from the machine, not the app):
 //   NODE_PATH=$(npm root -g) node scripts/mvp-tour/stills.cjs wide <outDir> 8.1,21.2   (stills to check a change)
 //   NODE_PATH=$(npm root -g) node scripts/mvp-tour/render.cjs wide <outDir>            (and tall)
@@ -66,15 +79,15 @@
 // 119.25 s, so it outlasts the tour with no loop) at -17 dB, ducked under the
 // voice (sidechaincompress threshold 0.05, ratio 3), faded in 1.2 s and out
 // 3 s (from END - 3); the mix at -16 LUFS (loudnorm, two passes), 48 kHz
-// stereo. The filter, with END = 82.6:
-//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:82.6,asplit=2[vk][vs];
-//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:82.6,asetpts=PTS-STARTPTS,volume=-17dB,
-//        afade=t=in:st=0:d=1.2,afade=t=out:st=79.6:d=3[m];
+// stereo. The filter, with END = 77.34:
+//   [1:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=500|500,apad,atrim=0:77.34,asplit=2[vk][vs];
+//   [2:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:77.34,asetpts=PTS-STARTPTS,volume=-17dB,
+//        afade=t=in:st=0:d=1.2,afade=t=out:st=74.34:d=3[m];
 //   [m][vk]sidechaincompress=threshold=0.05:ratio=3[md];
 //   [vs][md]amix=inputs=2:duration=first,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]
 // then: -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p
-//   -c:a aac -b:a 128k -t 82.6 -movflags +faststart
-// The poster: ffmpeg -ss 81.98 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
+//   -c:a aac -b:a 128k -t 77.34 -movflags +faststart
+// The poster: ffmpeg -ss 76.72 -i <outDir>/mvp-tour-<shape>.mp4 -frames:v 1 -q:v 3 <outDir>/mvp-tour-<shape>.jpg
 
 const { chromium } = require('playwright')
 const { spawn, spawnSync } = require('child_process')

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with four lines from voice-adds.mp3 spliced in and the Review Editor's sentence taken out by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
+<!-- © 2026 Gominplanet / MVP Affiliate. THE MVP TOUR for the hero of mvpaffiliate.io: every moment drawn from the time alone (window.render(t)), timed to Seb's own ElevenLabs voice (voice.mp3, with four lines from voice-adds.mp3 and two from voice-prices.mp3 spliced in, and the Review Editor's sentence, the old blog line and the $199 ending taken out by splice.cjs), its words timed by ElevenLabs' transcriber). How to make it again: render.cjs. Checked by scripts/test-mvp-tour.ts. -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=block">
 <style>
@@ -280,24 +280,19 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
     </div>
   </section>
 
-  <!-- 8: MVP Pro, the 7 free days and the price lock -->
+  <!-- 8: MVP Pro at $99 and the 7 free days -->
   <section class="scene" id="s8">
     <div class="ctaWrap" id="s8wrap" style="gap:40px">
       <div id="offerHead" style="font:800 96px/1 var(--display);letter-spacing:-.04em">MVP <span class="g">Pro</span></div>
       <div id="offer">
         <div class="card offer" id="oPro" style="border:3px solid var(--accent);justify-content:center">
           <span class="pill" style="align-self:flex-start">MVP Pro</span>
-          <div><span class="num" id="proPrice" style="display:inline-block;font:800 104px/1 var(--display);letter-spacing:-.04em">$199</span><span style="font:700 32px var(--sans);color:var(--muted)">/month</span></div>
+          <div><span class="num" id="proPrice" style="display:inline-block;font:800 104px/1 var(--display);letter-spacing:-.04em">$99</span><span style="font:700 32px var(--sans);color:var(--muted)">/month</span></div>
         </div>
         <div class="card offer" id="oFree">
           <div class="oBig">7 days free</div>
           <div class="oSub">on the monthly plan</div>
           <ul><li id="of0">Nothing charged until day 8</li><li id="of1">Cancel before and you pay nothing</li></ul>
-        </div>
-        <div class="card offer" id="oLock">
-          <div style="display:flex;align-items:center;gap:14px"><span class="tile" style="width:52px;height:52px;background:var(--grad)"><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div class="oHead">From March 15</div></div>
-          <div class="oNew" id="olNew">$299/month for new members.</div>
-          <div class="oKeep" id="olKeep">Join before and keep $199 for as long as you stay.</div>
         </div>
       </div>
     </div>
@@ -308,8 +303,8 @@ h1 em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;b
     <div class="ctaWrap" style="gap:36px">
       <div class="ctaBig" id="finHead">Start your <span class="g">free week.</span></div>
       <div id="finPills" style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 60px">
-        <span class="chip teal" id="finA" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">MVP Pro: 7 days free on the monthly plan, then $199 a month</span>
-        <span class="chip ok" id="finB" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">Join before March 15 and keep $199</span>
+        <span class="chip teal" id="finA" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">MVP Pro: 7 days free on the monthly plan, then $99 a month</span>
+        <span class="chip ok" id="finB" style="font-size:30px;padding:16px 28px;white-space:normal;text-align:center;line-height:1.25;border-radius:28px">Cancel before day 8 and pay nothing</span>
       </div>
       <div class="ctaBtn" id="ctaBtn">mvpaffiliate.io</div>
     </div>
@@ -336,15 +331,26 @@ const OFF = 0.5
 // seconds it added; subs: its captions; t: the words its picture follows.
 const INS = [
   {"id": "A", "cut": 15.49, "len": 5.503, "subs": [[0.304, 2.784, "And your Levanta, PartnerBoost, Walmart"], [2.864, 5.224, "and Wayward campaigns sit right beside them."]], "t": {"start": 0.304, "p": [0.624, 1.424, 2.344, 3.024], "beside": 4.624}},
-  {"id": "B", "cut": 38.83, "len": 3.916, "subs": [[0.473, 1.833, "Your blog can earn from ads"], [1.913, 3.613, "and your own affiliate banners too."]], "t": {"ads": 1.513, "banners": 2.873}},
+  {"id": "B", "cut": 38.83, "len": 10.063, "subs": [[0.303, 2.55, "Your videos also become blog posts"], [2.64, 3.79, "in your real voice,"], [3.88, 6.07, "on a site you own, built to rank."], [6.62, 7.98, "Your blog can earn from ads"], [8.06, 9.76, "and your own affiliate banners too."]], "t": {"voice": 2.64, "own": 4.24, "rank": 5.68, "ads": 7.66, "banners": 9.02}},
   {"id": "D", "cut": 42.59, "len": 6.905, "subs": [[0.446, 2.326, "And Meta Hub sets up the Facebook Groups"], [2.366, 4.326, "and Page that actually sell,"], [4.406, 6.606, "with SCOUT filling in every Group post."]], "t": {"d0": 0.446, "hub": 0.926, "groups": 2.086, "page": 2.566, "sell": 3.766, "scout": 4.566, "filling": 5.046, "post": 6.366}},
   {"id": "E", "cut": 47.39, "len": 5.26, "subs": [[0.403, 2.443, "When a product you reviewed goes on sale,"], [2.523, 4.958, "MVP tells you and updates your pinned comment."]], "t": {"e0": 0.403, "sale": 1.963, "tells": 3.043, "updates": 3.803, "pinned": 4.363}},
+  {"id": "P", "cut": 51.29, "len": 5.6, "subs": [[0.367, 2.81, "MVP Pro is $99 a month,"], [2.92, 5.21, "and the monthly plan starts with 7 days free."]], "t": {"p0": 0.367, "pro": 0.89, "price": 1.53, "free": 4.37}},
 ]
 // TAKEN OUT (Seb, 2026-12-16: "change all of the sales copy, the sales video and
 // everything to take out the video editing portion of it"): the Review Editor's
 // sentence, cut from the first take inside the pauses either side (splice.json
 // removes, on the first take's clock), so "Film it once." runs on to "Then drop it in."
-const CUTS = [[16.83, 23.81]]
+// TAKEN OUT AND SAID AGAIN (2026-12-17, Seb: "These videos need to be updated with the current pricing and also
+// the current features"): "Every video also becomes a blog post in your real voice, on a site you own, built to
+// rank." (Pro writes 20 new posts a month since 2026-12-16, so not every video) is said again as "Your videos
+// also become blog posts ..." at the front of insert B; and the price ending, "MVP Pro is $199 a month, and the
+// monthly plan starts with 7 days free. From March 15, new members pay $299. Join before, and you keep your
+// price for as long as you stay." (the rise was cancelled, Pro is $99), is said again as insert P, "MVP Pro is
+// $99 a month, and the monthly plan starts with 7 days free.", so "TRYBE MVP Free costs nothing." runs on to it
+// and it to "Start your free week today." Both from one approved generation (voice-prices.mp3, take 1 of 2).
+// A moment inside a span taken out sits at the cut: at an insert's start where the span ends on its cut (B),
+// at its end where the span starts on it (P), so the scenes around them are timed on the inserts' own clocks.
+const CUTS = [[16.83, 23.81], [32.87, 38.83], [51.29, 62.34]]
 const gone = (x) => CUTS.reduce((n, [a, b]) => n + Math.max(0, Math.min(x, b) - a), 0)
 const before = (x) => INS.filter((k) => k.cut <= x).reduce((n, k) => n + k.len, 0)
 const sh = (x) => x + before(x) - gone(x)
@@ -374,31 +380,27 @@ const SUBS1 = [
   [24.12, 25.44, 'Then drop it in.'], [25.48, 26.88, 'MVP sends it to YouTube'],
   [26.92, 29.6, 'with the title, description and thumbnail done,'], [29.68, 31.04, 'to your Amazon storefront,'],
   [31.08, 33.04, 'and cuts Shorts and Reels from it.'],
-  [33.16, 35.2, 'Every video also becomes a blog post'], [35.28, 36.56, 'in your real voice,'], [36.6, 38.96, 'on a site you own, built to rank.'],
   [39.08, 41.36, 'And it posts to nine social networks,'], [41.48, 42.48, 'each with your link.'],
   [42.72, 44.48, 'Passport links send every shopper'], [44.56, 46.08, 'to their own Amazon store,'], [46.16, 47.28, 'with no click fees.'],
   [47.52, 48.72, 'Brand deals on TRYBE?'], [48.88, 51.44, 'TRYBE MVP Free costs nothing.'],
-  [51.48, 53.68, 'MVP Pro is $199 a month,'], [53.72, 56.4, 'and the monthly plan starts with 7 days free.'],
-  [56.44, 59.28, 'From March 15, new members pay $299.'],
-  [59.36, 61.04, 'Join before, and you keep your price'], [61.08, 62.48, 'for as long as you stay.'],
   [62.6, 64.08, 'Start your free week today.'],
 ]
 // Every caption on the spliced voice's clock, the added lines among them.
 // A line whose last word the transcriber ends just past a cut (inside the pause) ends at the cut.
 const shEnd = (a, b) => { const k = INS.find((q) => q.cut > a && q.cut <= b); return k ? at(k.id, 0) : sh(b) }
 const SUBS = [...SUBS1.map((x) => [sh(x[0]), shEnd(x[0], x[1]), x[2]]), ...INS.flatMap((k) => k.subs.map((x) => [at(k.id, x[0]), at(k.id, x[1]), x[2]]))].sort((p, q) => p[0] - q[0])
-/** The end: the last word ends at 64.08 on the first take's clock, 78.68 on
- *  the spliced voice's (79.18 on the video's), then 3.42 s of music on the
- *  last card. (101.76 with the Review Editor's sentence and the Video Builder's
- *  lines, before 2026-12-16.) */
-const END = 82.6
+/** The end: the last word ends at 64.08 on the first take's clock, 73.42 on
+ *  the spliced voice's (73.92 on the video's), then 3.42 s of music on the last
+ *  card. (82.6 with the $199 ending and the March 15 lock, 2026-12-16; 101.76
+ *  with the Review Editor's sentence and the Video Builder's lines before that.) */
+const END = 77.34
 /** The poster: the last card, every line on it, no caption. */
-const POSTER = 81.98
+const POSTER = 76.72
 // One scene per job, each starting on its first words (video clock).
 // "Film it once." opens scene 4 on its empty drop zone; the video drops in on "Then drop it in."
-const SCENES = [['s1', 0, w(7.8)], ['s2', w(7.8), w(15.74)], ['s4', w(15.74), w(33.1)], ['s5', w(33.1), aw('D', TI('D').d0 - .3)],
+const SCENES = [['s1', 0, w(7.8)], ['s2', w(7.8), w(15.74)], ['s4', w(15.74), aw('B', 0)], ['s5', aw('B', 0), aw('D', TI('D').d0 - .3)],
   ['sD', aw('D', TI('D').d0 - .3), w(42.6)], ['s6', w(42.6), aw('E', TI('E').e0 - .3)], ['sE', aw('E', TI('E').e0 - .3), w(47.4)],
-  ['s7', w(47.4), w(51.46)], ['s8', w(51.46), w(62.54)], ['s9', w(62.54), END + 1]]
+  ['s7', w(47.4), aw('P', TI('P').p0 - .12)], ['s8', aw('P', TI('P').p0 - .12), w(62.54)], ['s9', w(62.54), END + 1]]
 const SC = (id) => SCENES.find((x) => x[0] === id)
 const COPY_SCENES = ['s1', 's2', 's4', 's5', 'sD', 's6', 'sE', 's7']
 
@@ -534,8 +536,8 @@ function render(t) {
     ;[31.5, 31.8, 32.06, 32.35].forEach((at, i) => popIn($('sr' + i), t, w(at), .4)) }
 
   // 5: the blog post in your voice, on your site, built to rank; then nine networks, each with your link
-  { const bl = pop(t, w(33.2), .5, 30); set($('blog'), bl.o, 0, bl.y)
-    ;[35.28, 36.8, 38.4].forEach((at, i) => popIn($('bc' + i), t, w(at)))
+  { const bl = pop(t, aw('B', 0), .5, 30); set($('blog'), bl.o, 0, bl.y)
+    ;['voice', 'own', 'rank'].forEach((k, i) => popIn($('bc' + i), t, aw('B', TI('B')[k])))
     const nt = pop(t, w(39.1), .45, 30); set($('nets'), nt.o, 0, nt.y)
     NETS.forEach((_, i) => { popIn($('nt' + i), t, w(39.55) + i * .17, .6); const q = pop(t, w(41.6) + i * .05, .3, 8); set($('nl' + i), q.o, 0, q.y) }) }
 
@@ -551,20 +553,16 @@ function render(t) {
     TRYBE_LIST.forEach((_, i) => { const q = pop(t, w(48.9) + i * .3, .4, 14); set($('tl' + i), q.o, 0, q.y) })
     const st = back(prog(t, w(50.15), w(50.65))); $('trybeStamp').style.opacity = clamp(prog(t, w(50.15), w(50.35))); $('trybeStamp').style.transform = `rotate(-7deg) scale(${.5 + .5 * clamp(st, 0, 1.15)})` }
 
-  // 8: MVP Pro at $199, the 7 free days, and the price kept by anyone who joins before March 15
-  { const h = pop(t, w(51.5), .5, 24); set($('offerHead'), h.o, 0, h.y)
-    // The row stays centred on the cards shown: Pro alone, then with the free week, then with the lock.
-    const g = T ? 22 : 28, k1 = eio(prog(t, w(55.0), w(55.5))), k2 = eio(prog(t, w(56.3), w(56.8)))
-    if (T) { $('offer').style.transform = ''; $('s8wrap').style.transform = `translateY(${(($('oFree').offsetHeight + g) * (1 - k1) + ($('oLock').offsetHeight + g) * (1 - k2)) / 2}px)` }
-    else { $('s8wrap').style.transform = ''; $('offer').style.transform = `translateX(${(($('oFree').offsetWidth + g) * (1 - k1) + ($('oLock').offsetWidth + g) * (1 - k2)) / 2}px)` }
-    const a = pop(t, w(51.85), .5, 40); set($('oPro'), a.o, 0, a.y)
-    const pr = prog(t, w(52.6), w(53.3)); $('proPrice').style.transform = `scale(${1 + .1 * Math.sin(pr * Math.PI)})`
-    const b = pop(t, w(55.15), .5, 40); set($('oFree'), b.o, 0, b.y)
-    ;[0, 1].forEach((i) => { const q = pop(t, w(55.6) + i * .35, .35, 12); set($('of' + i), q.o, 0, q.y) })
-    const c = pop(t, w(56.45), .5, 40); set($('oLock'), c.o, 0, c.y)
-    const nw = pop(t, w(57.5), .4, 12); set($('olNew'), nw.o, 0, nw.y)
-    const kp = pop(t, w(59.36), .45, 12); set($('olKeep'), kp.o, 0, kp.y)
-    $('olKeep').style.background = `rgba(22,163,74,${.13 * eo(prog(t, w(61.05), w(61.6)))})` }
+  // 8: MVP Pro at $99 and the 7 free days (insert P; the March 15 price lock left with the cancelled rise, 2026-12-17)
+  { const k = TI('P'), h = pop(t, aw('P', k.p0 - .1), .5, 24); set($('offerHead'), h.o, 0, h.y)
+    // The row stays centred on the cards shown: Pro alone, then with the free week.
+    const g = T ? 22 : 28, k1 = eio(prog(t, aw('P', k.free - .5), aw('P', k.free)))
+    if (T) { $('offer').style.transform = ''; $('s8wrap').style.transform = `translateY(${(($('oFree').offsetHeight + g) * (1 - k1)) / 2}px)` }
+    else { $('s8wrap').style.transform = ''; $('offer').style.transform = `translateX(${(($('oFree').offsetWidth + g) * (1 - k1)) / 2}px)` }
+    const a = pop(t, aw('P', k.pro - .1), .5, 40); set($('oPro'), a.o, 0, a.y)
+    const pr = prog(t, aw('P', k.price), aw('P', k.price + .7)); $('proPrice').style.transform = `scale(${1 + .1 * Math.sin(pr * Math.PI)})`
+    const b = pop(t, aw('P', k.free - .35), .5, 40); set($('oFree'), b.o, 0, b.y)
+    ;[0, 1].forEach((i) => { const q = pop(t, aw('P', k.free + .1) + i * .35, .35, 12); set($('of' + i), q.o, 0, q.y) }) }
 
   // 9: start your free week
   { const s = SC('s9')[1]

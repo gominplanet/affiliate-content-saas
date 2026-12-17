@@ -125,7 +125,8 @@ async function main() {
   for (const p of ['app/page.tsx', 'app/pricing/page.tsx', 'app/amazon-influencer/page.tsx', 'app/run-your-storefront/page.tsx']) {
     check(`${p} shows the countdown only while a rise is ahead (none now)`, /\{priceRiseAhead\(\) && <PriceLockCountdown /.test(r(p)) && !/newPricesLive\(\) && <PriceLockCountdown/.test(r(p)))
   }
-  check('the hero tour, which announces the rise in its last lines, gives way to the walkthrough', /if \(!priceRiseAhead\(\) \|\| walkthrough\) return <SalesVideo/.test(r('components/landing/islands.tsx')))
+  // Its ending was voiced anew on 2026-12-17: "MVP Pro is $99 a month", no March 15 (scripts/test-mvp-tour).
+  check('the hero tour plays only while its $99 ending is the price', /if \(!PRO_99_LIVE \|\| walkthrough\) return <SalesVideo/.test(r('components/landing/islands.tsx')))
   const PL = r('app/partner/page.tsx')
   check('the partner letter quotes one price and no rise', /const later = !priceRiseAhead\(\)/.test(PL) && /const proNow = TIERS\.pro\.price/.test(PL))
   const AD = r('lib/assistant-features-doc.ts')

@@ -12,7 +12,7 @@ import { useState, useEffect } from 'react'
 import { Play, X as XIcon, Plus, Minus, Sparkles, ArrowRight } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL, FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, freeWeekUnderButton } from '@/lib/guarantee'
-import { priceRiseAhead } from '@/lib/price-schedule'
+import { PRO_99_LIVE } from '@/lib/price-schedule'
 
 /** Intro video section — large centered video frame with a clickable
  *  play overlay. Click opens a fullscreen modal lightbox that plays the
@@ -545,20 +545,22 @@ function SalesVideo({ id, tag, caption, big, eager, startPlaying }: { id: string
 }
 
 /** THE HERO TOUR (Seb, 2026-12-07: "build a new video similar to the one
- *  created for MVP Trybe ... it's too long"): MVP Affiliate in 83 seconds (68 until
+ *  created for MVP Trybe ... it's too long"): MVP Affiliate in 77 seconds (68 until
  *  2026-12-08, when five more features were added, then 96 until the overlays line the same day,
  *  then 102 until 2026-12-16, when the Review Editor and the Video Builder came out with video
- *  editing, lib/video-editing), in Seb's voice (scripts/mvp-tour), wide on a computer and upright on a phone,
+ *  editing, lib/video-editing, then 83 until 2026-12-17, when the price ending was voiced anew), in Seb's voice (scripts/mvp-tour), wide on a computer and upright on a phone,
  *  with the long walkthrough one press away (the walkthrough was the hero from
  *  2026-10-18). Nothing loads but the cover until play is pressed.
- *  ITS LAST LINES ARE THE PRICE LOCK ("MVP Pro is $199 a month", "From March 15,
- *  new members pay $299"). The rise was cancelled on 2026-12-16 and Pro goes to
- *  $99, so while no rise is ahead (lib/price-schedule priceRiseAhead) the hero
- *  shows the walkthrough, until the ending is voiced anew. */
+ *  ITS LAST LINES SAY PRO'S PRICE. Until 2026-12-16 they were the price lock ("MVP Pro is $199 a
+ *  month", "From March 15, new members pay $299"), and with the rise cancelled the hero showed the
+ *  walkthrough for a day. Since 2026-12-17 (Seb: "These videos need to be updated with the current
+ *  pricing") the tour says "MVP Pro is $99 a month" and nothing about March 15, 77 seconds in all,
+ *  so it plays while Pro is $99 (lib/price-schedule PRO_99_LIVE) and the walkthrough takes its
+ *  place if that ever stops being true. */
 export const HERO_TOUR = '/videos/mvp-tour'
 export function HeroVideo() {
   const [walkthrough, setWalkthrough] = useState(false)
-  if (!priceRiseAhead() || walkthrough) return <SalesVideo {...SALES_VIDEOS[0]} big eager startPlaying={walkthrough} />
+  if (!PRO_99_LIVE || walkthrough) return <SalesVideo {...SALES_VIDEOS[0]} big eager startPlaying={walkthrough} />
   return (
     <figure className="flex flex-col">
       <div className="hidden sm:block relative w-full overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '16 / 9' }}>
