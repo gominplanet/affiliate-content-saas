@@ -32,6 +32,7 @@ import {
   AUDIENCES, ASKS, ASK_SAYS, RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, WINDOW_HOURS, SKIP_DAYS_DEFAULT, MESSAGE_MAX,
   type Audience, type Ask, type CampaignLite, type BrandRow, type BrandRead, type SavedMessage,
 } from '@/lib/reconnect'
+import { retainerAsk, retainerCommit, amountIn, mentionsRetainer } from '@/lib/retainer-ask'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -230,6 +231,8 @@ export async function POST(request: Request) {
   if (action === 'draft') {
     const asks = (Array.isArray(body.asks) ? body.asks : []).filter((a): a is Ask => (ASKS as readonly string[]).includes(String(a)))
     const note = String(body.note || '').slice(0, 600)
+    // RETAINERS (Seb, 2026-12-17): the videos a month the member could commit to, the only commitment the message makes.
+    const retainer = asks.includes('retainer'), commit = retainer ? retainerCommit(body.commit) : null
     // The creator's own facts, as the bulk message writer reads them (app/api/campaigns/outreach).
     const { data: bpRow } = await anyDb(db).from('brand_profiles').select('*').eq('user_id', ownerId).maybeSingle()
     const bp = (bpRow || {}) as Record<string, unknown>
@@ -242,10 +245,10 @@ export async function POST(request: Request) {
     const links = asks.includes('links') ? [ops('storefrontUrl'), s('media_kit_url'), ops('linktree') || s('linktree_url') || s('website_url')].filter((x) => /^https?:\/\//.test(x)).slice(0, 3) : []
     // A GENERAL HELLO, NOT A THANK YOU (Seb, 2026-12-10): most of these brands never talked with the
     // creator, and the ones that did work with thousands of creators.
-    const sys = `You write short, friendly chat messages a UGC and affiliate creator sends to Amazon brands through Amazon Creator Connections' brand chat. Most of these brands have never talked with this creator, and the ones that have work with thousands of creators, so this is a warm, general hello that rekindles a connection, not a thank you. Rules: under 450 characters; plain, natural sentences; address the brand as [[BRAND]] once; never say or suggest that you worked together before, loved working with them or enjoyed their products; ${asks.includes('product') ? 'name [[PRODUCT]] once, neutrally, never as past work together' : 'never mention [[PRODUCT]] or any specific product'}; if you say what the creator makes, at most three categories; never a price, a percent, a claim about sales or results, or a promise; no long dashes; no subject line; no emoji unless one at most at the end; sign off with the creator's name if given. ${niche.rule || ''}`
+    const sys = `You write short, friendly chat messages a UGC and affiliate creator sends to Amazon brands through Amazon Creator Connections' brand chat. Most of these brands have never talked with this creator, and the ones that have work with thousands of creators, so this is a warm, general hello that rekindles a connection, not a thank you. Rules: under 450 characters; plain, natural sentences; address the brand as [[BRAND]] once; never say or suggest that you worked together before, loved working with them or enjoyed their products; ${asks.includes('product') ? 'name [[PRODUCT]] once, neutrally, never as past work together' : 'never mention [[PRODUCT]] or any specific product'}; if you say what the creator makes, at most three categories; never a price, a percent, a claim about sales or results, or a promise${commit ? ` (the one exception: the creator could commit to ${commit} ${commit === 1 ? 'video' : 'videos'} a month)` : ''};${retainer ? ' ask the retainer question as a question, without naming any amount, rate, fee, budget or price;' : ''} no long dashes; no subject line; no emoji unless one at most at the end; sign off with the creator's name if given. ${niche.rule || ''}`
     const user = [
       name ? `Sign off as: ${name}` : '', intro ? `Who the creator is (true, may be used): ${intro}` : '', niche.fact ? `What they make: ${niche.fact}` : '',
-      `Say: ${asks.filter((a) => a !== 'links').map((a) => ASK_SAYS[a]).join('; ') || 'that they would love to see where they can help the brand'}.`,
+      `Say: ${asks.filter((a) => a !== 'links').map((a) => (a === 'retainer' ? retainerAsk(commit) : ASK_SAYS[a])).join('; ') || 'that they would love to see where they can help the brand'}.`,
       links.length ? `Include these links as they are: ${links.join(' ')}` : '', note ? `The creator adds: ${note}` : '',
     ].filter(Boolean).join('\n')
     // THREE AT ONCE (Seb, 2026-12-11: "taking too long to write message"): one short call per version, side by
@@ -265,9 +268,13 @@ export async function POST(request: Request) {
     const got = await Promise.all(OPENINGS.map((opening) => one(opening, WRITER_MODEL, WRITE_MS)
       .catch(() => one(opening, QUICK_MODEL, QUICK_MS))
       .catch((e) => { why.push(e instanceof Error ? e.message.slice(0, 80) : 'no answer'); return '' })))
-    const versions = [...new Set(got.filter(Boolean))]
-    if (!versions.length) return NextResponse.json({ error: `MVP could not write the message (${why[0] || 'no answer'}). Try again, or write your own.` }, { status: 502 })
-    return NextResponse.json({ versions })
+    const written = [...new Set(got.filter(Boolean))]
+    // A version that names an amount, or leaves out the retainer question that was ticked, is not shown, and the
+    // page says how many were left out (2026-12-17), so a draft that skipped the ask never looks like one that made it.
+    const versions = written.filter((v) => !amountIn(v) && (!retainer || mentionsRetainer(v)))
+    const left = written.length - versions.length
+    if (!versions.length) return NextResponse.json({ error: left ? `MVP left out ${left === 1 ? 'the version it wrote' : `all ${left} versions`}: ${retainer ? 'each named an amount or skipped the retainer question' : 'each named an amount'}. Try again, or write your own.` : `MVP could not write the message (${why[0] || 'no answer'}). Try again, or write your own.` }, { status: 502 })
+    return NextResponse.json({ versions, ...(left ? { left, leftWhy: retainer ? 'named an amount or skipped the retainer question' : 'named an amount' } : {}) })
   }
 
   if (action === 'start') {

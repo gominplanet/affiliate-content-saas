@@ -31,6 +31,7 @@ import { scrubBanned, BANNED_RULE } from '@/lib/scrub'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { tierAllowsCampaigns, normalizeTier, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
+import { retainerAsk, retainerCommit, amountIn, mentionsRetainer } from '@/lib/retainer-ask'
 
 export const maxDuration = 60
 
@@ -52,6 +53,10 @@ interface OutreachOptions {
   address?: string
   offerBannerAds?: boolean
   offerLivestream?: boolean
+  /** Ask whether the brand offers monthly retainers (Seb, 2026-12-17), no amounts. */
+  askRetainer?: boolean
+  /** The videos a month the creator could commit to, said in that question. */
+  retainerCommit?: number | string
 }
 
 interface OutreachBody {
@@ -193,6 +198,11 @@ export async function POST(request: Request) {
       asks.push('Say you are happy to share a shipping address for a sample.')
     }
     if (!wantSample) asks.push('Do NOT include a sample-request / shipping message (skip that message entirely).')
+    // Msg 5: THE RETAINER QUESTION (Seb, 2026-12-17: "retainers is what creators that have been making videos for
+    // brands after a while will want to be able to ask about to different brands"). Ask, no amounts: the brand says
+    // its terms (lib/retainer-ask), checked on the draft below.
+    const askRetainer = channel !== 'direct' && o.askRetainer === true
+    if (askRetainer) asks.push(`In the CLOSE message, before the sign-off, ${retainerAsk(retainerCommit(o.retainerCommit))}. Ask it as a question, once, and nowhere else; it never claims past work together.`)
     const extraNotes = (body.extraNotes || '').toString().trim().slice(0, 500)
     if (extraNotes) asks.push(`Also weave in: ${extraNotes}`)
     if (nicheLine.rule) asks.push(nicheLine.rule)
@@ -291,6 +301,14 @@ Output ONLY the message text (with the marker lines) — nothing else.`
       .filter(Boolean)
       .join(`\n\n${MARK}\n\n`)
     if (!text) return NextResponse.json({ error: 'Draft came back empty — try again' }, { status: 502, headers: CORS })
+    // The retainer question names no amount; a draft whose question does is not used, and a draft that left the
+    // question out says so, so it never looks like one that asked.
+    if (askRetainer) {
+      const asking = text.split(MARK).filter(mentionsRetainer)
+      const money = asking.map(amountIn).find(Boolean)
+      if (money) return NextResponse.json({ error: `The draft named an amount (${money}) in the retainer question, so MVP did not use it. Press Regenerate.` }, { status: 502, headers: CORS })
+      if (!asking.length) return NextResponse.json({ ok: true, message: text, warn: 'This draft left out the retainer question. Press Regenerate, or add it to the last message yourself.' }, { headers: CORS })
+    }
 
     return NextResponse.json({ ok: true, message: text }, { headers: CORS })
   } catch (err: unknown) {

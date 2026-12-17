@@ -21,6 +21,7 @@ import {
   AUDIENCES, AUDIENCE_WORDS, ASKS, ASK_WORDS, DEFAULT_ASKS, WINDOW_HOURS, DEFAULT_WINDOW_HOURS, DEFAULT_START_HOUR, RECONNECT_MAX_PER_DAY, RECONNECT_DEFAULT_PER_DAY, MIN_GAP_S, hourWords, windowWords, windowFits, hoursFor, nightsFor,
   messageProblems, splitMessage, campaignBrands, readSaid, mergeChatBrands, cleanSaved, SAVED_MAX, type SavedMessage, type Audience, type Ask, type BrandRead,
 } from '@/lib/reconnect'
+import { RETAINER_COMMIT_MAX } from '@/lib/retainer-ask'
 
 const PINK = 'var(--accent)'
 const soft = { color: 'var(--text-3)' }
@@ -222,6 +223,8 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
   const [audience, setAudience] = useState<Audience>('accepted')
   const [asks, setAsks] = useState<Ask[]>(DEFAULT_ASKS)
   const [note, setNote] = useState('')
+  // RETAINERS (Seb, 2026-12-17): the videos a month the member could commit to, said in the retainer question.
+  const [commit, setCommit] = useState('')
   const [versions, setVersions] = useState<string[]>([''])
   const [writing, setWriting] = useState(false)
   const [writeSecs, setWriteSecs] = useState(0)
@@ -278,10 +281,11 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
     setWriting(true); setErr(''); setWriteSaid(''); setWriteSecs(0)
     const tick = setInterval(() => setWriteSecs((n) => n + 1), 1000)
     try {
-      const j = await api({ action: 'draft', asks, note }, WRITE_WAIT_MS)
+      const j = await api({ action: 'draft', asks, note, ...(asks.includes('retainer') && commit.trim() ? { commit: commit.trim() } : {}) }, WRITE_WAIT_MS)
       if (Array.isArray(j.versions) && j.versions.length) {
         setVersions(j.versions)
-        if (j.versions.length < 3) setWriteSaid(`MVP wrote ${j.versions.length} of the three versions this time. Try again for more, or add your own.`)
+        const left = Number(j.left) || 0
+        if (j.versions.length < 3) setWriteSaid(`MVP wrote ${j.versions.length} of the three versions this time${left ? `; it left out ${left} that ${j.leftWhy || 'named an amount'}` : ''}. Try again for more, or add your own.`)
       } else setWriteSaid(j.error || 'MVP could not write the message. Try again, or write your own.')
     } catch (e) {
       setWriteSaid(e instanceof Error && e.name === 'TimeoutError' ? 'MVP did not answer within a minute, so it was stopped. Try again, or write your own.' : 'MVP could not be reached. Check your connection and try again.')
@@ -346,6 +350,15 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
             </label>
           ))}
         </div>
+        {asks.includes('retainer') && (
+          <div className="rounded-xl p-2.5 space-y-1.5 text-[12.5px]" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+            <label className="flex flex-wrap items-center gap-2">
+              <span>Videos a month you could commit to (optional)</span>
+              <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" value={commit} onChange={(e) => setCommit(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="e.g. 4" aria-label="Videos a month you could commit to" className="w-20 rounded-lg border px-2 py-1 bg-transparent" style={{ borderColor: 'var(--border)' }} />
+            </label>
+            <p style={soft}>The message asks whether the brand offers monthly retainers and how they work on its side. It never names an amount: the brand says its terms. It suits brands you already make videos for, so &ldquo;Every brand on my accepted campaigns&rdquo; or &ldquo;Brands I have talked with before&rdquo; fit it best. A version that names an amount or skips the question is left out.</p>
+          </div>
+        )}
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="Anything to add (optional), for example: I just started doing livestreams" className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
         <button type="button" onClick={write} disabled={writing} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 text-white disabled:opacity-60" style={{ background: PINK }}>
           {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {writing ? `Writing three versions, ${writeSecs} s` : 'Write three versions for me'}

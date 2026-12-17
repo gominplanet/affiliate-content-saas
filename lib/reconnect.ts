@@ -19,6 +19,8 @@
 // Pure, so it is tested (scripts/test-reconnect.ts).
 
 // 1,000 since 2026-12-12 (Seb; migration 492 lets the database hold it). 500 stays the starting choice.
+import { retainerAsk, amountIn } from '@/lib/retainer-ask'
+
 export const RECONNECT_MAX_PER_DAY = 1000
 export const RECONNECT_DEFAULT_PER_DAY = 500
 // 10 and 12 hours (2026-12-11): a member at work all day can send through the working day with Chrome left on.
@@ -44,7 +46,7 @@ export const AUDIENCE_WORDS: Record<Audience, { name: string; says: string }> = 
 /** What the message can say, ticked by the member. A RECONNECT IS A GENERAL HELLO (Seb, 2026-12-10): most
  *  brands never talked with the creator, and the ones that did work with thousands of creators, so nothing
  *  claims past work, and a product is named only when the member ticks it. */
-export const ASKS = ['back', 'help', 'collabs', 'samples', 'platforms', 'plans', 'product', 'links'] as const
+export const ASKS = ['back', 'help', 'collabs', 'samples', 'platforms', 'plans', 'retainer', 'product', 'links'] as const
 export type Ask = typeof ASKS[number]
 export const ASK_WORDS: Record<Ask, string> = {
   back: 'We are back creating content',
@@ -53,6 +55,7 @@ export const ASK_WORDS: Record<Ask, string> = {
   samples: 'Accepting new samples right now',
   platforms: 'We make videos for Amazon and YouTube',
   plans: 'Ask what they have planned for the months ahead',
+  retainer: 'Ask if they offer monthly retainers (no amounts named)',
   product: 'Name one of their products from my campaigns',
   links: 'Include my links (storefront, media kit)',
 }
@@ -64,6 +67,9 @@ export const ASK_SAYS: Record<Ask, string> = {
   samples: 'they are accepting new samples right now',
   platforms: 'they make videos for Amazon (listings and their storefront) and YouTube',
   plans: 'ask what the brand has planned for the months ahead',
+  // RETAINERS (Seb, 2026-12-17): ask, no amounts; the videos a month the member could commit to is added by the
+  // route (lib/retainer-ask).
+  retainer: retainerAsk(null),
   product: 'name [[PRODUCT]] once, neutrally (for example that it caught their eye), never as past work together',
   links: 'include the links given',
 }
@@ -318,7 +324,9 @@ export function messageProblems(segs: string[]): string[] {
   if (!all.trim()) out.push('The message is empty.')
   if (segs.some((s) => s.length > MESSAGE_MAX)) out.push(`A part of the message is over ${MESSAGE_MAX} characters (Amazon’s chat takes 1000).`)
   if (/[\u2013\u2014]/.test(all)) out.push('It has a long dash; MVP’s messages use none.')
-  if (/\$\s?\d/.test(all)) out.push('It names a price; reconnect messages never do.')
+  // Any money amount, not only dollars (2026-12-17, with the retainer question): "€200", "300 dollars".
+  const money = amountIn(all.replace(/\b\d+(?:[.,]\d+)?\s?(?:%|percent\b)/gi, ''))
+  if (money) out.push(`It names a price (${money}); reconnect messages never do.`)
   const odd = all.match(/\[\[(?!BRAND\]\]|PRODUCT\]\]|ASIN\]\])[A-Z_]+\]\]/)
   if (odd) out.push(`It has ${odd[0]}, which MVP cannot fill in.`)
   return out

@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { X, Loader2, Sparkles, Send, Users, Plus, Trash2, Check, AlertTriangle, RotateCcw } from 'lucide-react'
 import { requestSendByAsin, requestAcceptCampaign, getScoutStatus } from '@/lib/extension-frame'
 import { recordAccept } from '@/lib/accept-campaign'
+import { RETAINER_COMMIT_MAX } from '@/lib/retainer-ask'
 import OutreachProfileModal from '@/components/collaborations/OutreachProfileModal'
 
 export interface BulkCampaign {
@@ -44,6 +45,7 @@ interface Options {
   shareAddress: boolean
   offerLivestream: boolean
   offerBannerAds: boolean
+  askRetainer: boolean       // → Message 5 (the close): ask about monthly retainers, no amounts
 }
 
 const DEFAULT_OPTIONS: Options = {
@@ -53,6 +55,7 @@ const DEFAULT_OPTIONS: Options = {
   shareAddress: false,
   offerLivestream: false,
   offerBannerAds: false,
+  askRetainer: false,
 }
 
 const OPTS_KEY = 'mvp.messageBrand.opts.v2'
@@ -72,6 +75,7 @@ const CHECKS: { key: keyof Options; label: string; msg: string }[] = [
   { key: 'includeLinks', label: 'Include my portfolio & links', msg: 'Msg 3' },
   { key: 'requestSample', label: 'Request a free sample', msg: 'Msg 4' },
   { key: 'shareAddress', label: 'Share my shipping address', msg: 'Msg 4' },
+  { key: 'askRetainer', label: 'Ask about a monthly retainer (no amounts)', msg: 'Msg 5' },
 ]
 
 function splitSegments(msg: string): string[] {
@@ -136,6 +140,8 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
   const [opts, setOpts] = useState<Options>(DEFAULT_OPTIONS)
   const [address, setAddress] = useState('')
   const [extraNotes, setExtraNotes] = useState('')
+  // RETAINERS (Seb, 2026-12-17): the videos a month the creator could commit to, said in the retainer question.
+  const [retainerVideos, setRetainerVideos] = useState('')
   const [segments, setSegments] = useState<string[]>([''])
   const [drafting, setDrafting] = useState(false)
   const [sending, setSending] = useState(false)
@@ -221,17 +227,18 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           template: true,
-          options: { ...opts, address: opts.shareAddress ? address : '' },
+          options: { ...opts, address: opts.shareAddress ? address : '', ...(opts.askRetainer && retainerVideos ? { retainerCommit: Number(retainerVideos) } : {}) },
           extraNotes,
         }),
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok || !d.message) throw new Error(d.error || 'Could not draft the template')
       setSegments(splitSegments(d.message))
+      if (d.warn) toast.warning(d.warn)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Draft failed')
     } finally { setDrafting(false) }
-  }, [opts, address, extraNotes])
+  }, [opts, address, extraNotes, retainerVideos])
 
   // Draft the template once on open.
   useEffect(() => { draft() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [])
@@ -465,6 +472,15 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
                   placeholder="Shipping / forwarding address for samples"
                   className="mt-3 w-full px-3 py-2 rounded-lg border text-[13px] bg-transparent"
                   style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+              )}
+              {opts.askRetainer && (
+                <div className="mt-3 rounded-lg border p-2.5 text-[12px] leading-relaxed" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)', color: 'var(--text-soft)' }}>
+                  <label className="flex flex-wrap items-center gap-2" style={{ color: 'var(--text)' }}>
+                    <span>Videos a month you could commit to (optional)</span>
+                    <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" value={retainerVideos} onChange={e => setRetainerVideos(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="e.g. 4" aria-label="Videos a month you could commit to" className="w-20 px-2 py-1 rounded-lg border text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                  </label>
+                  <p className="mt-1">The last message asks whether the brand offers monthly retainers and how they work on its side. It never names an amount: the brand says its terms. A draft that names one is not used.</p>
+                </div>
               )}
               <input value={extraNotes} onChange={e => setExtraNotes(e.target.value)}
                 placeholder="Anything else to mention in every message (optional)"

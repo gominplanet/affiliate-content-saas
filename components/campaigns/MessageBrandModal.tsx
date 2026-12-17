@@ -15,6 +15,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { X, Loader2, Sparkles, Send, MessageSquare, Plus, Trash2, Copy, Radar } from 'lucide-react'
 import { requestSendBrand, type FindCampaignResult } from '@/lib/extension-frame'
+import { RETAINER_COMMIT_MAX } from '@/lib/retainer-ask'
 
 export interface MessageBrandCampaign {
   product: string
@@ -33,6 +34,7 @@ interface Options {
   shareAddress: boolean      // → Message 4 (shipping details)
   offerLivestream: boolean   // → Message 2 (extra offer)
   offerBannerAds: boolean    // → Message 2 (extra offer)
+  askRetainer: boolean       // → Message 5 (the close): ask about monthly retainers, no amounts
 }
 
 const DEFAULT_OPTIONS: Options = {
@@ -42,6 +44,7 @@ const DEFAULT_OPTIONS: Options = {
   shareAddress: false,
   offerLivestream: false,
   offerBannerAds: false,
+  askRetainer: false,
 }
 
 // v2 key — the option shape changed, so don't restore the old v1 blob.
@@ -58,6 +61,7 @@ const CHECKS: { key: keyof Options; label: string; msg: string }[] = [
   { key: 'includeLinks', label: 'Include my portfolio & links', msg: 'Msg 3' },
   { key: 'requestSample', label: 'Request a free sample', msg: 'Msg 4' },
   { key: 'shareAddress', label: 'Share my shipping address', msg: 'Msg 4' },
+  { key: 'askRetainer', label: 'Ask about a monthly retainer (no amounts)', msg: 'Msg 5' },
 ]
 
 // Split a drafted message into its separate group-messages. Primary: the
@@ -83,6 +87,8 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
   const [opts, setOpts] = useState<Options>(DEFAULT_OPTIONS)
   const [address, setAddress] = useState('')
   const [extraNotes, setExtraNotes] = useState('')
+  // RETAINERS (Seb, 2026-12-17): the videos a month the creator could commit to, said in the retainer question.
+  const [retainerVideos, setRetainerVideos] = useState('')
   // One entry per message that will be sent, in order.
   const [segments, setSegments] = useState<string[]>([''])
   const [drafting, setDrafting] = useState(false)
@@ -119,19 +125,20 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
           asin: campaign.asin,
           commissionPct: campaign.commissionPct,
           brand: effectiveBrand,
-          options: { ...opts, address: opts.shareAddress ? address : '' },
+          options: { ...opts, address: opts.shareAddress ? address : '', ...(opts.askRetainer && retainerVideos ? { retainerCommit: Number(retainerVideos) } : {}) },
           extraNotes,
         }),
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok || !d.message) throw new Error(d.error || 'Could not draft the message')
       setSegments(splitSegments(d.message))
+      if (d.warn) toast.warning(d.warn)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Draft failed')
     } finally {
       setDrafting(false)
     }
-  }, [campaign, opts, address, extraNotes, effectiveBrand])
+  }, [campaign, opts, address, extraNotes, retainerVideos, effectiveBrand])
 
   // Draft once on open.
   useEffect(() => { draft() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [])
@@ -318,6 +325,24 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
               className="mt-3 w-full px-3 py-2 rounded-lg border text-[13px] bg-transparent"
               style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
             />
+          )}
+
+          {opts.askRetainer && (
+
+            <div className="mt-3 rounded-lg border p-2.5 text-[12px] leading-relaxed" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)', color: 'var(--text-soft)' }}>
+
+              <label className="flex flex-wrap items-center gap-2" style={{ color: 'var(--text)' }}>
+
+                <span>Videos a month you could commit to (optional)</span>
+
+                <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" value={retainerVideos} onChange={e => setRetainerVideos(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="e.g. 4" aria-label="Videos a month you could commit to" className="w-20 px-2 py-1 rounded-lg border text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+
+              </label>
+
+              <p className="mt-1">The last message asks whether the brand offers monthly retainers and how they work on its side. It never names an amount: the brand says its terms. A draft that names one is not used.</p>
+
+            </div>
+
           )}
 
           <input
