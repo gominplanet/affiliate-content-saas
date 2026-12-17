@@ -28,7 +28,7 @@ import { readBrandStats } from '@/lib/trybe-mybrands'
 import { adGaps, gapAlerts, trybeReadOf, trybeRank, trybeWords, TRYBE_GAP_DAYS, TRYBE_LIST_MAX, type AdGap, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
 import TrybePaidLink from './TrybePaidLink'
-import { myVideosOf, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -128,25 +128,50 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     const brands = readBrandStats(stats.json).filter((b) => (b.submitted ?? 0) > 0 || (b.approved ?? 0) > 0)
     if (!brands.length) { say('TRYBE lists no brands you sent videos to, so there is nothing to watch yet.', 'warn'); return [] }
     const videos: MyVideo[] = []
+    const lists: Array<{ brandId: string; name: string; listed: number; complete: boolean }> = []
     let notRead = 0
+    const found = { shape: null as string | null }
+    // Every page of each brand's list, 100 videos a page, so a brand with more
+    // than 100 of your videos is read whole. Said when it may not be.
+    const readBrand = async (b: { id: string; name: string }) => {
+      const seen = new Set<string>()
+      for (let page = 1; page <= TRYBE_PAGES_MAX; page++) {
+        if (stopRef.current) break
+        const r = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(b.id)}/submissions?page=${page}&limit=${TRYBE_PAGE}&period=all`)
+        if (!r.ok) { if (page === 1) notRead++; else lists.push({ brandId: b.id, name: b.name, listed: seen.size, complete: false }); return }
+        if (page === 1 && !found.shape) found.shape = submissionShape(r.json)
+        const rows = submissionsIn(r.json)
+        let fresh = 0
+        for (const raw of rows) { const id = submissionIdOf(raw); if (id && !seen.has(id)) { seen.add(id); fresh++ } }
+        videos.push(...myVideosOf(r.json, { id: b.id, name: b.name }))
+        const step = pageStep(rows.length, fresh, page)
+        if (step !== 'more') { lists.push({ brandId: b.id, name: b.name, listed: seen.size, complete: step === 'complete' }); return }
+      }
+      lists.push({ brandId: b.id, name: b.name, listed: seen.size, complete: false })
+    }
     for (let i = 0; i < brands.length; i += 4) {
       if (stopRef.current) break
-      await Promise.all(brands.slice(i, i + 4).map(async (b) => {
-        const r = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/${encodeURIComponent(b.id)}/submissions?page=1&limit=100&period=all`)
-        if (r.ok) videos.push(...myVideosOf(r.json, { id: b.id, name: b.name }))
-        else notRead++
-      }))
+      await Promise.all(brands.slice(i, i + 4).map(readBrand))
     }
     const ids = new Set(videos.map((v) => v.trybeId))
-    if (videos.length) {
-      const saved = await api<{ saved: number }>({ action: 'videos', videos })
-      if (!saved.ok) say(`Your video IDs were read but not saved: ${saved.error}`, 'bad')
+    if (videos.length || lists.length) {
+      // 2,000 at a time; the brand lists go with the first.
+      for (let i = 0; i < Math.max(videos.length, 1); i += 2000) {
+        const saved = await api<{ saved: number; listsSaved: boolean | null }>({ action: 'videos', videos: videos.slice(i, i + 2000), ...(i === 0 ? { lists } : {}) })
+        if (!saved.ok) { say(`Your video IDs were read but not saved: ${saved.error}`, 'bad'); break }
+        if (i === 0 && saved.data?.listsSaved === false) say('Whether each brand’s list of your videos was whole was not kept (MVP’s database needs an update), so at brands with 100 or more videos an unknown Trybe ID stays amber.', 'warn')
+      }
     }
-    const guessed = !videos.some((v) => v.from === 'link' || v.from === 'short-id')
-    const how = videos.some((v) => v.from === 'link') ? 'from their Trybe links' : videos.some((v) => v.from === 'short-id') ? 'from TRYBE’s short video IDs' : 'from the start of each TRYBE video id, a guess: TRYBE sent no Trybe link. The ads with your name will show whether they are right, and teach MVP the real ones'
+    const fromLinks = videos.some((v) => v.from === 'link')
+    const how = fromLinks ? 'from their Trybe links' : videos.some((v) => v.from === 'short-id') ? 'from TRYBE’s short video IDs' : 'from the first 8 characters of each TRYBE video id. TRYBE sent no link itself, so the ads with your name check whether these are the IDs in your links: the line on your IDs says whether they are proven'
     say(ids.size
       ? `Read ${n(ids.size)} of your Trybe video IDs at ${n(brands.length)} brands (${how})${notRead ? `; ${n(notRead)} brands could not be read` : ''}.`
-      : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so ads are found by your name, and their Trybe IDs teach MVP yours.`, ids.size && !guessed ? 'ok' : 'warn')
+      : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so ads are found by your name, and their Trybe IDs teach MVP yours.`, ids.size && fromLinks ? 'ok' : ids.size ? 'info' : 'warn')
+    const cut = lists.filter((l) => !l.complete)
+    if (cut.length) say(`At ${cut.length === 1 ? '1 brand' : `${n(cut.length)} brands`} TRYBE’s list of your videos may leave some out (${cut.slice(0, 4).map((l) => `${l.name}, ${n(l.listed)} read`).join('; ')}${cut.length > 4 ? '; and more' : ''}), so a Trybe ID MVP does not know there stays amber, never red.`, 'warn')
+    // Where the link lives, when TRYBE sent none MVP could find: the names of
+    // the fields TRYBE sends for a video, never what is in them.
+    if (ids.size && !fromLinks && found.shape) say(`TRYBE sends these fields for each video, and none held a Trybe link: ${found.shape}.`, 'info')
     // The likeliest to show your ads first, read before Meta tires of this
     // browser: where TRYBE tracks the most live ads, then the most approvals.
     const rank = (b: { id: string; name: string }) => trybeRank(live, { brandId: b.id, name: b.name })

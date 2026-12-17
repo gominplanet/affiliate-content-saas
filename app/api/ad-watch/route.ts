@@ -9,7 +9,8 @@
 //   GET ?export=xlsx          the spreadsheet
 //   POST { action: 'settings', metaNames }
 //   POST { action: 'brand', brandKey, name, paysOnSpend?, notConnected?, addPage?, removePage? }
-//   POST { action: 'videos', videos }          the member's Trybe video IDs, read from TRYBE by SCOUT
+//   POST { action: 'videos', videos, lists? }  the member's Trybe video IDs, read from TRYBE by SCOUT,
+//                                              and per brand how many TRYBE listed and whether the list was whole
 //   POST { action: 'targets', brands }         which brands to read now, and their Meta pages
 //   POST { action: 'ingest', ... }             one brand's scan
 //
@@ -17,13 +18,14 @@
 
 import { NextResponse } from 'next/server'
 import { gunzipSync } from 'zlib'
+import { createHash } from 'crypto'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUseTrybePreview } from '@/lib/labs-preview'
 import { buildXlsx } from '@/lib/xlsx-lite'
 import {
-  AD_WATCH_GAP_MS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
+  AD_WATCH_GAP_MS, LINK_RULE_MEMBERS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, cutBrandsOf, linkRuleProven, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
   type AdCardIn, type AdKind, type AdRow, type BrandRow, type FoundBy, type MyVideo, type PageFound,
 } from '@/lib/ad-watch'
 
@@ -95,6 +97,30 @@ async function sharePage(db: Db, brandId: string, page: { id: string; name: stri
   } catch { return false }
 }
 
+// ── HOW TRYBE MAKES A VIDEO'S LINK, PROVEN ONCE FOR EVERY MEMBER ───────────
+// An ad with a member's name whose Trybe ID is the first 8 characters of one
+// of their TRYBE video ids proves how TRYBE makes every video's link. Each
+// member whose ads prove it is kept as `adwatch:link-proof:<hash>` in
+// trybe_directory_meta: a one-way hash of the account, the rule and a date,
+// nothing else (no names, no IDs, no counts). The rule holds for everyone
+// once two members' ads have proven it, so no one account can set it alone.
+
+const proofKey = (userId: string) => `adwatch:link-proof:${createHash('sha256').update(`ad-watch-link-rule:${userId}`).digest('hex').slice(0, 24)}`
+
+/** How many members' ads have proven the rule (stops counting past what the rule needs). */
+async function linkProofs(db: Db): Promise<number> {
+  try {
+    const { data, error } = await anyDb(db).from('trybe_directory_meta').select('key').like('key', 'adwatch:link-proof:%').limit(LINK_RULE_MEMBERS + 1)
+    return error || !Array.isArray(data) ? 0 : data.length
+  } catch { return 0 }
+}
+
+async function keepLinkProof(db: Db, userId: string): Promise<void> {
+  try {
+    await anyDb(db).from('trybe_directory_meta').upsert({ key: proofKey(userId), value: { rule: 'id-start', proven: true }, updated_at: new Date().toISOString() }, { onConflict: 'key', ignoreDuplicates: true })
+  } catch { /* the member's own view is proven either way */ }
+}
+
 /** The brand's website from its Trybe listing: the shared directory first,
  *  then the member's own copy. */
 async function siteOf(db: Db, brandId: string, userId: string): Promise<string | null> {
@@ -109,13 +135,14 @@ async function siteOf(db: Db, brandId: string, userId: string): Promise<string |
 type VideoDb = { trybe_id: string; id_from: string; submission_id: string | null; brand_id: string | null; brand_name: string | null; product: string | null; thumbnail: string | null }
 const toVideo = (v: VideoDb): MyVideo => ({ trybeId: v.trybe_id, from: (v.id_from === 'link' || v.id_from === 'short-id' || v.id_from === 'ad' ? v.id_from : 'id-start'), submissionId: v.submission_id || '', brandId: v.brand_id, brandName: v.brand_name, product: v.product, thumbnail: v.thumbnail })
 
-type BrandDb = { brand_key: string; brand_id: string | null; name: string; page_ids: string[] | null; last_scanned_at: string | null; prev_scanned_at: string | null; ads_read: number | null; ads_expected: number | null; complete: boolean | null; incomplete_why: string | null; creator_ads: number | null; creator_ads_with_id: number | null; pays_on_spend: boolean | null; not_connected: boolean | null; other_advertisers: unknown }
+type BrandDb = { brand_key: string; brand_id: string | null; name: string; page_ids: string[] | null; last_scanned_at: string | null; prev_scanned_at: string | null; ads_read: number | null; ads_expected: number | null; complete: boolean | null; incomplete_why: string | null; creator_ads: number | null; creator_ads_with_id: number | null; pays_on_spend: boolean | null; not_connected: boolean | null; other_advertisers: unknown; videos_listed?: number | null; videos_complete?: boolean | null }
 const toBrand = (b: BrandDb): BrandRow => ({
   brandKey: b.brand_key, brandId: b.brand_id, name: b.name, pageIds: Array.isArray(b.page_ids) ? b.page_ids : [],
   lastScannedAt: b.last_scanned_at, prevScannedAt: b.prev_scanned_at, read: b.ads_read ?? 0, expected: b.ads_expected,
   complete: !!b.complete, incompleteWhy: b.incomplete_why, creatorAds: b.creator_ads ?? 0, creatorAdsWithId: b.creator_ads_with_id ?? 0,
   paysOnSpend: !!b.pays_on_spend, notConnected: !!b.not_connected,
   otherAdvertisers: Array.isArray(b.other_advertisers) ? (b.other_advertisers as BrandRow['otherAdvertisers']).slice(0, 8) : [],
+  videosListed: b.videos_listed ?? null, videosComplete: b.videos_complete ?? null,
 })
 
 type AdDb = { library_id: string; brand_key: string; meta_page_id: string | null; header: string | null; kind: string; started_on: string | null; first_seen_at: string; last_seen_at: string; stopped_on: string | null; landing_url: string | null; landing_domain: string | null; trybe_video_id: string | null; ad_text: string | null; cta: string | null; media_url: string | null; found_by: string | null; grouped: number | null }
@@ -128,10 +155,21 @@ const toAd = (a: AdDb, names: Map<string, string>): AdRow => ({
   mediaUrl: a.media_url, foundBy: (a.found_by === 'search' || a.found_by === 'both' ? a.found_by : 'page') as FoundBy, grouped: a.grouped,
 })
 
+const BRAND_COLS = 'brand_key, brand_id, name, page_ids, last_scanned_at, prev_scanned_at, ads_read, ads_expected, complete, incomplete_why, creator_ads, creator_ads_with_id, pays_on_spend, not_connected, other_advertisers'
+/** Migration 495's columns are missing (the brand lists are then not kept). */
+const missingListCols = (e: { message?: string; code?: string } | null | undefined) => !!e && (e.code === '42703' || e.code === 'PGRST204' || /videos_(listed|complete|read_at)/.test(String(e.message || '')))
+
+/** The member's brands, with whether each TRYBE list was whole when migration 495 is run. */
+async function brandsOf(db: Db, userId: string) {
+  const r = await allRows<BrandDb>(db, 'ad_watch_brands', `${BRAND_COLS}, videos_listed, videos_complete`, userId)
+  if (missingListCols(r.error)) return allRows<BrandDb>(db, 'ad_watch_brands', BRAND_COLS, userId)
+  return r
+}
+
 async function loadAll(db: Db, userId: string) {
   const [s, b, a, v] = await Promise.all([
     settingsOf(db, userId),
-    allRows<BrandDb>(db, 'ad_watch_brands', 'brand_key, brand_id, name, page_ids, last_scanned_at, prev_scanned_at, ads_read, ads_expected, complete, incomplete_why, creator_ads, creator_ads_with_id, pays_on_spend, not_connected, other_advertisers', userId),
+    brandsOf(db, userId),
     allRows<AdDb>(db, 'ad_watch_ads', AD_COLS, userId),
     allRows<VideoDb>(db, 'ad_watch_videos', 'trybe_id, id_from, submission_id, brand_id, brand_name, product, thumbnail', userId),
   ])
@@ -147,7 +185,10 @@ export async function GET(request: Request) {
   const { db, ownerId } = w
   const all = await loadAll(db, ownerId)
   if (all.error) return NextResponse.json({ error: missingTable(all.error) ? NOT_SET_UP : `Could not read Ad Watch: ${all.error.message}` }, { status: missingTable(all.error) ? 503 : 500 })
-  const view = adWatchView(all.ads, all.brands, all.videos, { memberNames: all.metaNames })
+  // Brands whose TRYBE list may leave videos out, and whether ads have proven
+  // how TRYBE makes each video's link (for this member, or for two others).
+  const view = adWatchView(all.ads, all.brands, all.videos, { memberNames: all.metaNames, cutBrands: cutBrandsOf(all.videos, all.brands), ruleProven: linkRuleProven(await linkProofs(db)) })
+  if (view.idCheck.provenBy === 'yours') await keepLinkProof(db, ownerId)
   const shared = await sharedPagesOf(db, all.brands.map((b) => b.brandId).filter((x): x is string => !!x))
   const last = all.brands.map((b) => b.lastScannedAt).filter((x): x is string => !!x).sort().pop() ?? null
 
@@ -244,7 +285,22 @@ export async function POST(request: Request) {
       const { error } = await anyDb(db).from('ad_watch_videos').upsert(unique.slice(i, i + 500))
       if (error) return NextResponse.json({ error: missingTable(error) ? NOT_SET_UP : `Could not save your video IDs: ${error.message}` }, { status: missingTable(error) ? 503 : 500 })
     }
-    return NextResponse.json({ ok: true, saved: unique.length })
+    // Per brand: how many videos TRYBE listed and whether MVP read to the end
+    // of the list. A brand whose list may leave some out keeps unknown IDs amber.
+    const lists = (Array.isArray(body.lists) ? body.lists : []).slice(0, 400) as Array<Record<string, unknown>>
+    const listRows = lists.map((l) => {
+      const brandId = typeof l.brandId === 'string' ? l.brandId.slice(0, 80) : null
+      const name = cleanName(l.name)
+      return { user_id: ownerId, brand_key: brandKeyOf({ brandId, name }), brand_id: brandId, name, videos_listed: typeof l.listed === 'number' && Number.isFinite(l.listed) ? Math.max(0, Math.round(l.listed)) : null, videos_complete: l.complete === true, videos_read_at: now, updated_at: now }
+    }).filter((r) => r.name)
+    // One row per brand, or the database refuses the whole write.
+    const oneEach = Array.from(new Map(listRows.map((r) => [r.brand_key, r])).values())
+    let listsSaved: boolean | null = null
+    if (oneEach.length) {
+      const { error } = await anyDb(db).from('ad_watch_brands').upsert(oneEach)
+      listsSaved = !error
+    }
+    return NextResponse.json({ ok: true, saved: unique.length, listsSaved })
   }
 
   if (action === 'targets') {
