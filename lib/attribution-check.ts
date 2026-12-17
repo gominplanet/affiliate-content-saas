@@ -26,6 +26,13 @@
 export type PayBasis = 'pct_of_sales_or_gmv' | 'ad_spend' | 'per_submission' | 'flat_fee' | 'mixed' | 'unknown'
 export type Model = 'trybe' | 'platform' | 'not_applicable' | 'unknown' | 'no_clear_answer'
 export type ReqKind = 'first' | 'confirm' | 'window' | 'gap' | 'store' | 'ad_spend' | 'reconfirm'
+/** The asks that are not about how sales are counted (lib/brand-deals): a
+ *  creator's own ad set and a monthly retainer. They share the requests
+ *  table and its follow-ups, one open at a brand at a time, apart from the
+ *  attribution question. */
+export type DealKind = 'ad_set' | 'retainer'
+export const DEAL_KINDS: DealKind[] = ['ad_set', 'retainer']
+export const isDealKind = (k: unknown): k is DealKind => k === 'ad_set' || k === 'retainer'
 export type Connected = 'yes' | 'no' | 'unknown'
 export interface Store { domain: string; connected: Connected; note?: string | null }
 
@@ -305,7 +312,7 @@ export interface Request {
   id?: string
   brandKey: string
   programKey: string
-  kind: ReqKind
+  kind: ReqKind | DealKind
   status: 'drafted' | 'sent' | 'answered' | 'no_answer' | 'dismissed'
   sentAt: string | null
   lastSentAt: string | null

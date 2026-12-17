@@ -12,6 +12,8 @@
 //   POST { action: 'read-reply', programId, text }   one AI read of the brand's reply, not saved
 //   POST { action: 'answer', programId, ... }        the member's confirmed fields, saved
 //   POST { action: 'settings', share }
+//   POST { action: 'deal-answer', programId, kind, ... }  the brand's answer about an own ad set or a retainer (lib/brand-deals)
+//   POST { action: 'not-now', programId, kind }       the member put off an ad set or retainer ask
 //
 // The brand programs are shared by every member; answers are shared only as
 // facts about the brand, and only when the member leaves sharing on.
@@ -27,9 +29,10 @@ import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { brandKeyOf, linkHidden } from '@/lib/ad-watch'
 import {
-  REPLY_SYSTEM, checkReplyRead, nextFollowUpAt, normKey, parseListing, pooledFacts, ruleRead, waitingOf,
-  type AdFacts, type Answer, type Model, type PayBasis, type Pooled, type ReqKind, type Request as AskRequest, type Store,
+  DEAL_KINDS, REPLY_SYSTEM, checkReplyRead, isDealKind, nextFollowUpAt, normKey, parseListing, pooledFacts, ruleRead, waitingOf,
+  type AdFacts, type Answer, type DealKind, type Model, type PayBasis, type Pooled, type ReqKind, type Request as AskRequest, type Store,
 } from '@/lib/attribution-check'
+import { pooledAdSet, type Campaign, type DealAnswer, type OwnAdSet, type PooledAdSet, type RetainerSaid } from '@/lib/brand-deals'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -41,6 +44,8 @@ const anyDb = (db: Db) => db as any
 type DbErr = { message?: string; code?: string } | null | undefined
 
 const NOT_SET_UP = 'Attribution Check needs a database update first: run migration 494 (attribution_check) in Supabase.'
+const DEALS_NOT_SET_UP = 'Saving a brand’s answer about ad sets and retainers needs a database update first: run migration 496 (brand_deal_answers) in Supabase.'
+const dealsMissing = (e: DbErr) => !!e && (e.code === '42P01' || (/brand_deal_answers/.test(String(e.message || '')) && /does not exist|schema cache/i.test(String(e.message || ''))))
 const missingTable = (e: DbErr) => !!e && (e.code === '42P01' || (/brand_programs|attribution_/.test(String(e.message || '')) && /does not exist|schema cache/i.test(String(e.message || ''))))
 const dbError = (e: DbErr) => NextResponse.json({ error: missingTable(e) ? NOT_SET_UP : (e?.message || 'database error') }, { status: missingTable(e) ? 503 : 500 })
 const READ_MODEL = 'claude-opus-5-5'
@@ -48,6 +53,11 @@ const KINDS: ReqKind[] = ['first', 'confirm', 'window', 'gap', 'store', 'ad_spen
 const MODELS: Model[] = ['trybe', 'platform', 'not_applicable', 'unknown', 'no_clear_answer']
 const BASES: PayBasis[] = ['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'flat_fee', 'mixed', 'unknown']
 const CHANNELS = ['trybe', 'email', 'group', 'other']
+const CAMPAIGNS: Campaign[] = ['abo', 'cbo', 'both', 'unknown']
+const OWN: OwnAdSet[] = ['yes', 'later', 'no', 'unknown']
+const RETAINERS: RetainerSaid[] = ['yes', 'maybe', 'no', 'unknown']
+/** The attribution question's lane, and the ad set and retainer lane: one open message in each at a brand. */
+const laneOf = (k: string): string[] => (isDealKind(k) ? DEAL_KINDS : KINDS)
 
 async function who() {
   const supabase = await createServerClient()
@@ -66,6 +76,18 @@ const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Nu
 type ProgramDb = { id: string; brand_key: string; program_key: string; brand_id: string | null; brand_name: string; name: string | null; pay_basis: string; rates_raw: string | null }
 type AnswerDb = { id: string; brand_program_id: string; user_id: string; attribution_model: string; pay_basis: string | null; platform_window_raw: string | null; click_days: number | null; view_days: number | null; engaged_view: boolean | null; channels: string[] | null; stores: unknown; quote: string | null; answered_at: string; superseded_by: string | null; shared: boolean }
 type RequestDb = { id: string; brand_program_id: string; brand_key: string; kind: string; trigger: string | null; draft_text: string; status: string; channel: string | null; created_at: string; sent_at: string | null; last_sent_at: string | null; follow_ups: number }
+type DealDb = { id: string; user_id: string; brand_key: string; kind: string; campaign: string; own_ad_set: string; videos_min: number | null; videos_max: number | null; retainer: string; videos_per_month: number | null; quote: string | null; answered_at: string; superseded_by: string | null; shared: boolean }
+const DEAL_COLS = 'id, user_id, brand_key, kind, campaign, own_ad_set, videos_min, videos_max, retainer, videos_per_month, quote, answered_at, superseded_by, shared'
+/** A deal answer; another member's carries only the facts about the brand (no quote). */
+const toDeal = (d: DealDb, mine: boolean): DealAnswer => ({
+  id: d.id, memberId: mine ? undefined : d.user_id, kind: d.kind === 'retainer' ? 'retainer' : 'ad_set',
+  campaign: CAMPAIGNS.includes(d.campaign as Campaign) ? d.campaign as Campaign : 'unknown',
+  ownAdSet: OWN.includes(d.own_ad_set as OwnAdSet) ? d.own_ad_set as OwnAdSet : 'unknown',
+  videosMin: d.videos_min, videosMax: d.videos_max,
+  retainer: mine && RETAINERS.includes(d.retainer as RetainerSaid) ? d.retainer as RetainerSaid : 'unknown',
+  videosPerMonth: mine ? d.videos_per_month : null, quote: mine ? d.quote : null,
+  answeredAt: d.answered_at, supersededBy: d.superseded_by, shared: d.shared,
+})
 
 const storesOf = (v: unknown): Store[] => (Array.isArray(v) ? v : []).flatMap((x) => {
   if (!x || typeof x !== 'object') return []
@@ -83,7 +105,7 @@ const toAnswer = (a: AnswerDb, withMember: boolean): Answer => ({
   channels: a.channels ?? [], stores: storesOf(a.stores), quote: a.quote, answeredAt: a.answered_at, supersededBy: a.superseded_by, shared: a.shared,
 })
 const toRequest = (r: RequestDb, programKey: string): AskRequest & { id: string; programId: string; text: string; channel: string | null; trigger: string | null } => ({
-  id: r.id, programId: r.brand_program_id, brandKey: r.brand_key, programKey, kind: (KINDS.includes(r.kind as ReqKind) ? r.kind : 'first') as ReqKind,
+  id: r.id, programId: r.brand_program_id, brandKey: r.brand_key, programKey, kind: isDealKind(r.kind) ? r.kind : (KINDS.includes(r.kind as ReqKind) ? r.kind : 'first') as ReqKind,
   status: (['drafted', 'sent', 'answered', 'no_answer', 'dismissed'].includes(r.status) ? r.status : 'sent') as AskRequest['status'],
   sentAt: r.sent_at, lastSentAt: r.last_sent_at, followUps: r.follow_ups ?? 0, createdAt: r.created_at, text: r.draft_text, channel: r.channel, trigger: r.trigger,
 })
@@ -100,13 +122,13 @@ async function upsertProgram(db: Db, p: { brandKey: string; programKey: string; 
   return { row: data as ProgramDb | null, error }
 }
 
-type BrandIn = { id: string; name: string; programs: string[]; enrolledAt: string | null; submitted: number | null }
+type BrandIn = { id: string; name: string; programs: string[]; enrolledAt: string | null; submitted: number | null; approved: number | null }
 const brandsIn = (v: unknown): BrandIn[] | null => (Array.isArray(v) ? v.slice(0, 400).flatMap((b) => {
   if (!b || typeof b !== 'object') return []
   const r = b as Record<string, unknown>
   const id = s(r.id, 80), name = s(r.name, 120)
   if (!name) return []
-  return [{ id, name, programs: (Array.isArray(r.programs) ? r.programs : []).map((x) => s(x, 120)).filter(Boolean).slice(0, 6), enrolledAt: s(r.enrolledAt, 40) || null, submitted: typeof r.submitted === 'number' ? r.submitted : null }]
+  return [{ id, name, programs: (Array.isArray(r.programs) ? r.programs : []).map((x) => s(x, 120)).filter(Boolean).slice(0, 6), enrolledAt: s(r.enrolledAt, 40) || null, submitted: typeof r.submitted === 'number' ? r.submitted : null, approved: int(r.approved, 0, 100_000) }]
 }) : null)
 
 async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
@@ -126,12 +148,12 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   const awAds = (awAdsQ.error ? [] : awAdsQ.data ?? []) as Array<{ brand_key: string; kind: string; rule: string | null; started_on: string | null; landing_domain: string | null; trybe_video_id: string | null }>
 
   // The brands: those Trybe says the member works with, else those Ad Watch knows.
-  const want = new Map<string, { brandKey: string; brandId: string | null; brandName: string; programs: Array<string | null>; joinedAt: string | null; submitted: number | null }>()
+  const want = new Map<string, { brandKey: string; brandId: string | null; brandName: string; programs: Array<string | null>; joinedAt: string | null; submitted: number | null; approved: number | null }>()
   for (const b of brands ?? []) {
     const key = brandKeyOf({ brandId: b.id || null, name: b.name })
-    want.set(key, { brandKey: key, brandId: b.id || null, brandName: b.name, programs: b.programs.length ? b.programs : [null], joinedAt: b.enrolledAt, submitted: b.submitted })
+    want.set(key, { brandKey: key, brandId: b.id || null, brandName: b.name, programs: b.programs.length ? b.programs : [null], joinedAt: b.enrolledAt, submitted: b.submitted, approved: b.approved })
   }
-  for (const b of awBrands) if (!want.has(b.brand_key)) want.set(b.brand_key, { brandKey: b.brand_key, brandId: b.brand_id, brandName: b.name, programs: [null], joinedAt: null, submitted: null })
+  for (const b of awBrands) if (!want.has(b.brand_key)) want.set(b.brand_key, { brandKey: b.brand_key, brandId: b.brand_id, brandName: b.name, programs: [null], joinedAt: null, submitted: null, approved: null })
 
   // Listings and words from MVP's copy of Trybe (the same for every member).
   const ids = Array.from(want.values()).map((w) => w.brandId).filter((x): x is string => !!x)
@@ -145,13 +167,13 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
     }
   }
 
-  const programs: Array<ProgramDb & { joinedAt: string | null; submitted: number | null; words: string }> = []
+  const programs: Array<ProgramDb & { joinedAt: string | null; submitted: number | null; approved: number | null; words: string }> = []
   for (const w of want.values()) {
     for (const name of w.programs.slice(0, 4)) {
       const l = w.brandId ? listing.get(w.brandId) : undefined
       const up = await upsertProgram(db, { brandKey: w.brandKey, programKey: normKey(name ?? ''), brandId: w.brandId, brandName: w.brandName, name, listing: l?.pay ?? null })
       if (up.error) return { error: up.error }
-      if (up.row) programs.push({ ...up.row, joinedAt: w.joinedAt, submitted: w.submitted, words: l?.words ?? '' })
+      if (up.row) programs.push({ ...up.row, joinedAt: w.joinedAt, submitted: w.submitted, approved: w.approved, words: l?.words ?? '' })
     }
   }
   // Programs the member asked about that Trybe no longer lists stay too.
@@ -160,7 +182,7 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   if (extra.length) {
     const { data, error } = await anyDb(db).from('brand_programs').select('id, brand_key, program_key, brand_id, brand_name, name, pay_basis, rates_raw').in('id', extra.slice(0, 500))
     if (error) return { error }
-    for (const p of (data ?? []) as ProgramDb[]) programs.push({ ...p, joinedAt: null, submitted: null, words: '' })
+    for (const p of (data ?? []) as ProgramDb[]) programs.push({ ...p, joinedAt: null, submitted: null, approved: null, words: '' })
   }
 
   // Everyone's shared answers for these programs: pooled here, so no member id leaves the server.
@@ -185,6 +207,31 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
     }
   }
 
+  // Own ad set and retainer answers (lib/brand-deals): the member's own, and
+  // other members' shared ad set facts pooled here, so no member id or quote
+  // leaves the server. Before migration 496 there are none, said so.
+  const brandKeys = Array.from(new Set(programs.map((p) => p.brand_key)))
+  const mineDeals: DealDb[] = []
+  const sharedDeals: DealDb[] = []
+  let dealsReady = true
+  {
+    const q = await anyDb(db).from('brand_deal_answers').select(DEAL_COLS).eq('user_id', ownerId).order('answered_at', { ascending: false }).limit(2000)
+    if (q.error) { if (dealsMissing(q.error)) dealsReady = false; else return { error: q.error } }
+    else mineDeals.push(...((q.data ?? []) as DealDb[]))
+    for (let i = 0; dealsReady && i < brandKeys.length; i += 200) {
+      const { data, error } = await anyDb(db).from('brand_deal_answers').select(DEAL_COLS).in('brand_key', brandKeys.slice(i, i + 200)).eq('kind', 'ad_set').eq('shared', true).is('superseded_by', null).neq('user_id', ownerId).limit(5000)
+      if (error) return { error }
+      sharedDeals.push(...((data ?? []) as DealDb[]))
+    }
+  }
+  const dealsBy = (brandKey: string): { mine: DealAnswer[]; pooled: PooledAdSet | null } => {
+    const mine = mineDeals.filter((d) => d.brand_key === brandKey).map((d) => toDeal(d, true))
+    const others = sharedDeals.filter((d) => d.brand_key === brandKey).map((d) => toDeal(d, false))
+    // The member's own shared answer counts once among everyone's.
+    const own = mine.filter((d) => d.kind === 'ad_set' && d.shared && !d.supersededBy).map((d) => ({ ...d, memberId: 'me' }))
+    return { mine, pooled: pooledAdSet([...others, ...own]) }
+  }
+
   const adsBy = (brandKey: string): AdFacts | null => {
     const b = awBrands.find((x) => x.brand_key === brandKey)
     const here = awAds.filter((a) => a.brand_key === brandKey)
@@ -202,13 +249,15 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
 
   return {
     share: settingsQ.data?.share !== false,
+    dealsReady,
     programs: programs.map((p) => ({
       programId: p.id, brandKey: p.brand_key, brandId: p.brand_id, brandName: p.brand_name, programKey: p.program_key, programName: p.name,
-      listingText: p.rates_raw, joinedAt: p.joinedAt, submitted: p.submitted, words: p.words,
+      listingText: p.rates_raw, joinedAt: p.joinedAt, submitted: p.submitted, approved: p.approved, words: p.words,
       ads: adsBy(p.brand_key),
       mine: ((myAnsQ.data ?? []) as AnswerDb[]).filter((a) => a.brand_program_id === p.id).map((a) => toAnswer(a, false)),
       requests: reqs.filter((r) => r.brand_program_id === p.id).map((r) => toRequest(r, keyOf.get(r.brand_program_id) ?? '')),
       pooled: pooledBy.get(p.id) ?? null,
+      deals: dealsBy(p.brand_key),
     })),
   }
 }
@@ -238,11 +287,12 @@ export async function POST(request: Request) {
     if (!program) return NextResponse.json({ error: 'That brand program is not known.' }, { status: 404 })
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 4000) : ''
     if (!text) return NextResponse.json({ error: 'The message is empty.' }, { status: 400 })
-    const kind = KINDS.includes(body.kind as ReqKind) ? body.kind as ReqKind : 'first'
-    // One message per brand at a time.
-    const { data: open, error: oErr } = await anyDb(db).from('attribution_requests').select('id').eq('user_id', ownerId).eq('brand_key', program.brand_key).in('status', ['drafted', 'sent']).limit(1)
+    const kind: ReqKind | DealKind = isDealKind(body.kind) ? body.kind : KINDS.includes(body.kind as ReqKind) ? body.kind as ReqKind : 'first'
+    // One message per brand at a time in each lane: the attribution question,
+    // and the ad set or retainer ask.
+    const { data: open, error: oErr } = await anyDb(db).from('attribution_requests').select('id').eq('user_id', ownerId).eq('brand_key', program.brand_key).in('kind', laneOf(kind)).in('status', ['drafted', 'sent']).limit(1)
     if (oErr) return dbError(oErr)
-    if ((open ?? []).length) return NextResponse.json({ error: `A question to ${program.brand_name} is already waiting for a reply. Record the answer or close it first.` }, { status: 409 })
+    if ((open ?? []).length) return NextResponse.json({ error: isDealKind(kind) ? `Your ask about an own ad set or a retainer at ${program.brand_name} is still waiting for a reply. Record the answer or close it first.` : `A question to ${program.brand_name} is already waiting for a reply. Record the answer or close it first.` }, { status: 409 })
     const at = Date.now()
     const row = {
       user_id: ownerId, brand_program_id: program.id, brand_key: program.brand_key, kind, trigger: s(body.trigger, 40) || null, draft_text: text,
@@ -337,8 +387,8 @@ export async function POST(request: Request) {
     // Never overwritten: the older answers are marked superseded by this one.
     const { error: sErr } = await anyDb(db).from('attribution_answers').update({ superseded_by: added?.id }).eq('user_id', ownerId).eq('brand_program_id', program.id).is('superseded_by', null).neq('id', added?.id)
     if (sErr) return dbError(sErr)
-    // The question waiting at this brand is answered.
-    const { error: rErr } = await anyDb(db).from('attribution_requests').update({ status: 'answered', closed_at: now }).eq('user_id', ownerId).eq('brand_key', program.brand_key).in('status', ['drafted', 'sent', 'no_answer'])
+    // The question waiting at this brand is answered (not an ad set or retainer ask).
+    const { error: rErr } = await anyDb(db).from('attribution_requests').update({ status: 'answered', closed_at: now }).eq('user_id', ownerId).eq('brand_key', program.brand_key).in('kind', KINDS).in('status', ['drafted', 'sent', 'no_answer'])
     if (rErr) return dbError(rErr)
     return NextResponse.json({ ok: true, id: added?.id ?? null, shared: row.shared })
   }
@@ -349,7 +399,56 @@ export async function POST(request: Request) {
     if (error) return dbError(error)
     const { error: uErr } = await anyDb(db).from('attribution_answers').update({ shared: share }).eq('user_id', ownerId)
     if (uErr) return dbError(uErr)
+    // Ad set answers follow the choice; a retainer answer is never shared.
+    const { error: dErr } = await anyDb(db).from('brand_deal_answers').update({ shared: share }).eq('user_id', ownerId).eq('kind', 'ad_set')
+    if (dErr && !dealsMissing(dErr)) return dbError(dErr)
     return NextResponse.json({ ok: true, share })
+  }
+
+  if (action === 'deal-answer') {
+    const { program, error } = await programOf(body.programId)
+    if (error) return dbError(error)
+    if (!program) return NextResponse.json({ error: 'That brand program is not known.' }, { status: 404 })
+    const kind: DealKind | null = isDealKind(body.kind) ? body.kind : null
+    if (!kind) return NextResponse.json({ error: 'Say whether the answer is about an own ad set or a retainer.' }, { status: 400 })
+    const { data: st } = await anyDb(db).from('attribution_settings').select('share').eq('user_id', ownerId).maybeSingle()
+    const lo = int(body.videosMin, 1, 1000), hi = int(body.videosMax, 1, 1000)
+    const row = {
+      user_id: ownerId, brand_key: program.brand_key, brand_name: program.brand_name, kind,
+      campaign: kind === 'ad_set' && CAMPAIGNS.includes(body.campaign as Campaign) ? body.campaign : 'unknown',
+      own_ad_set: kind === 'ad_set' && OWN.includes(body.ownAdSet as OwnAdSet) ? body.ownAdSet : 'unknown',
+      videos_min: kind === 'ad_set' ? lo : null,
+      videos_max: kind === 'ad_set' && lo != null && hi != null && hi > lo ? hi : null,
+      retainer: kind === 'retainer' && RETAINERS.includes(body.retainer as RetainerSaid) ? body.retainer : 'unknown',
+      videos_per_month: kind === 'retainer' ? int(body.videosPerMonth, 1, 1000) : null,
+      quote: typeof body.quote === 'string' ? body.quote.trim().slice(0, 1500) || null : null,
+      channel: CHANNELS.includes(String(body.channel)) ? String(body.channel) : null,
+      answered_at: /^\d{4}-\d{2}-\d{2}/.test(String(body.answeredAt || '')) ? new Date(String(body.answeredAt)).toISOString() : now,
+      // A retainer's terms are what the member earns: never shared.
+      shared: kind === 'ad_set' && st?.share !== false,
+    }
+    const { data: added, error: aErr } = await anyDb(db).from('brand_deal_answers').insert(row).select('id').maybeSingle()
+    if (aErr) return dealsMissing(aErr) ? NextResponse.json({ error: DEALS_NOT_SET_UP }, { status: 503 }) : dbError(aErr)
+    // Never overwritten: the older answers of this kind are marked superseded.
+    const { error: sErr } = await anyDb(db).from('brand_deal_answers').update({ superseded_by: added?.id }).eq('user_id', ownerId).eq('brand_key', program.brand_key).eq('kind', kind).is('superseded_by', null).neq('id', added?.id)
+    if (sErr) return dbError(sErr)
+    const { error: rErr } = await anyDb(db).from('attribution_requests').update({ status: 'answered', closed_at: now }).eq('user_id', ownerId).eq('brand_key', program.brand_key).eq('kind', kind).in('status', ['drafted', 'sent', 'no_answer'])
+    if (rErr) return dbError(rErr)
+    return NextResponse.json({ ok: true, id: added?.id ?? null, shared: row.shared })
+  }
+
+  if (action === 'not-now') {
+    const { program, error } = await programOf(body.programId)
+    if (error) return dbError(error)
+    if (!program) return NextResponse.json({ error: 'That brand program is not known.' }, { status: 404 })
+    const kind: DealKind | null = isDealKind(body.kind) ? body.kind : null
+    if (!kind) return NextResponse.json({ error: 'Only an ad set or retainer ask can be put off.' }, { status: 400 })
+    // Kept as a closed ask, so it is not offered again for a while (lib/brand-deals NOT_NOW_DAYS).
+    const { error: iErr } = await anyDb(db).from('attribution_requests').insert({
+      user_id: ownerId, brand_program_id: program.id, brand_key: program.brand_key, kind, trigger: s(body.trigger, 40) || null,
+      draft_text: '(not sent: put off)', status: 'dismissed', closed_at: now,
+    })
+    return iErr ? dbError(iErr) : NextResponse.json({ ok: true })
   }
 
   return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
