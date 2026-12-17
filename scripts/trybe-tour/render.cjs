@@ -1,7 +1,7 @@
 // © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
 //
 // THE TOUR on the TRYBE sales page (app/trybe-free, checked by
-// scripts/test-trybe-tour.ts). Part 1 (video.html, TRYBE Free) and part 2
+// scripts/test-trybe-tour.ts). Part 1 (video.html, TRYBE MVP Free) and part 2
 // (part2.html, TRYBE MVP) draw every moment from the time alone
 // (window.render(t)), timed to Seb's own ElevenLabs voice ("Seb"):
 // voice.mp3 and voice-part2.mp3, their words timed by ElevenLabs'
@@ -11,12 +11,21 @@
 //
 // To make it again:
 //   node scripts/trybe-tour/stills.cjs wide <outDir> 6.5,20.5   (stills to check a change)
-// TRYBE Free alone (public/videos/trybe-free-tour-*):
-//   node scripts/trybe-tour/render.cjs wide <outDir>            (and tall), then voice.mp3 under it:
-//   ffmpeg -i <outDir>/silent-wide.mp4 -i scripts/trybe-tour/voice.mp3 \
+// TRYBE MVP Free alone (public/videos/trybe-free-tour-*):
+//   node scripts/trybe-tour/render.cjs wide <outDir>            (and tall)
+//   node scripts/mvp-tour/splice.cjs scripts/trybe-tour/splice-free.json <outDir>/voice-free.wav
+//   ffmpeg -i <outDir>/silent-wide.mp4 -i <outDir>/voice-free.wav \
 //     -filter_complex "[1:a]adelay=500|500,loudnorm=I=-16:TP=-1.5:LRA=11,apad[a]" -map 0:v -map "[a]" \
 //     -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart \
 //     public/videos/trybe-free-tour-wide.mp4
+//   AD WATCH AND THE NEW NAME (2026-12-17, Seb: "These videos need to be updated with the current pricing
+//   and also the current features"): splice-free.json takes "TRYBE Free." (51.53 to 52.67 s of voice.mp3)
+//   out and puts in "And Ad Watch finds the ads brands run with your videos, and checks they pay you
+//   through your TRYBE link." and "TRYBE MVP Free." from the MVP tour's approved take
+//   (../mvp-tour/voice-prices.mp3, eleven_v4, voice "Seb", take 1 of 2) at -0.9 dB (from -18.8 to
+//   -19.7 LUFS, voice.mp3's own level), 0.22 s of quiet before, 0.36 s between, 0.10 s after: 6.79 s
+//   longer, and the words after it are the very same samples. 66.80 s in all. The posters, as before, are
+//   the scoring frame (ffmpeg -ss 19.5 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 upright).
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
 //   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (121.51 s)

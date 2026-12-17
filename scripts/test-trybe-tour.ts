@@ -6,7 +6,7 @@
 // scripts/trybe-tour (the animations, their renderer and Seb's ElevenLabs
 // voice), wide for the page and upright for phones and ads.
 //
-// Part 1 shows only what TRYBE Free has and is public on its own. Part 2 is
+// Part 1 shows only what TRYBE MVP Free has and is public on its own. Part 2 is
 // TRYBE MVP and comes after it in one video (Seb: "I want both videos in the
 // same video"), shown only where the plan card shows (on sale, or the team's
 // preview); it says only what the plan really gives, read from lib/trybe-plan. Both say
@@ -65,13 +65,26 @@ check('a logged-out visitor can play them (an .mp4 is not in the static list)', 
 const H = read('scripts/trybe-tour/video.html')
 const subs = H.slice(H.indexOf('const SUBS = ['), H.indexOf(']\n\n', H.indexOf('const SUBS = [')))
 check('part 1 says its brands and numbers are made up, on every frame', /<div class="note">Example brands and numbers, for illustration<\/div>/.test(H))
-check('part 1 says only what TRYBE Free has: no plan, no price, no Video Builder', !/\$\d|TRYBE MVP|Video Builder|Pro\b/.test(subs) && /TRYBE Free\./.test(subs) && /Start at trybemvp\.com/.test(subs))
+check('part 1 says only what TRYBE MVP Free has: no plan, no price, no Video Builder', !/\$\d|TRYBE MVP(?! Free)|Video Builder|Pro\b/.test(subs) && /'TRYBE MVP Free\.'/.test(subs) && !/'TRYBE Free\.'/.test(subs) && /Start at trybemvp\.com/.test(subs))
 check('part 1 captions in the picture, with no dash', subs.length > 500 && !DASH.test(subs))
 check('TRYBE written as TRYBE on screen, though the voice says it as a word', !/Tribe/.test(subs) && /TRYBE/.test(subs))
 check('no real creator, face or brand name in the tour', !/<img/i.test(H) && /const FEED = \[/.test(H))
 const voice = H.match(/const VOICE = \[([^\]]*)\]/)
 const anchors = voice ? voice[1].split(',').map(Number) : []
-check('part 1 is timed to Seb’s voice: a start and end for every caption, in order', existsSync('scripts/trybe-tour/voice.mp3') && anchors.length === 48 && anchors.every((x, i) => i === 0 || x >= anchors[i - 1]) && /ElevenLabs "Seb"/.test(H), anchors.length)
+check('part 1 is timed to Seb’s voice: a start and end for every caption, in order', existsSync('scripts/trybe-tour/voice.mp3') && anchors.length === 52 && anchors.every((x, i) => i === 0 || x >= anchors[i - 1]) && /ElevenLabs "Seb"/.test(H), anchors.length)
+// AD WATCH AND THE NEW NAME (2026-12-17, Seb: "These videos need to be updated with the current pricing and also
+// the current features"): Ad Watch, free since 2026-12-15, said in Seb's voice, and the plan named TRYBE MVP Free.
+// Both lines come from the one approved generation the MVP tour's price ending came from (voice-prices.mp3),
+// spliced into voice.mp3 by the MVP tour's splice.cjs where "TRYBE Free." was said.
+const SF = existsSync('scripts/trybe-tour/splice-free.json') ? JSON.parse(read('scripts/trybe-tour/splice-free.json')) : null
+check('the new lines spliced from the approved take, where the old name was said', !!SF && SF.voice === 'voice.mp3' && SF.adds === '../mvp-tour/voice-prices.mp3' && existsSync('scripts/mvp-tour/voice-prices.mp3') && SF.gain_db === -0.9 && JSON.stringify(SF.removes) === '[[51.53,52.67]]' && SF.inserts.length === 1 && SF.inserts[0].cut === 51.53 && JSON.stringify(SF.inserts[0].segs) === '[[13.2,18.75],[11.3,13]]', SF)
+check('Ad Watch said as the take says it, neutral about the brand', subs.includes("'And Ad Watch finds the ads brands run with your videos,'") && subs.includes("'and checks they pay you through your TRYBE link.'") && !/dishonest|cheat|stealing|owe/i.test(H.slice(H.indexOf('<section class="scene" id="s9">'), H.indexOf('<section class="scene" id="s10">'))))
+check('the Ad Watch scene says where it reads from and what it checks against', /Read by SCOUT in Meta&apos;s Ad Library/.test(H) && /Each one checked against TRYBE&apos;s own clicks and orders for that video\./.test(H) && /const ADWATCH = \[/.test(H))
+check('the last card names the plan as TRYBE MVP Free and lists Ad Watch', /<\/span> MVP Free<\/div>/.test(H) && /Ad&nbsp;Watch/.test(H) && /<div class="ctaLine" id="ctaLine">Free, only on MVP\.<\/div>/.test(H))
+check('the render recipe splices the voice before the mix', /splice-free\.json/.test(read('scripts/trybe-tour/render.cjs')))
+const mp4Len = (p: string) => { if (!existsSync(p)) return NaN; const b = readFileSync(p); const i = b.indexOf('mvhd'); if (i < 0) return NaN; return b[i + 4] === 1 ? Number(b.readBigUInt64BE(i + 28)) / b.readUInt32BE(i + 24) : b.readUInt32BE(i + 20) / b.readUInt32BE(i + 16) }
+const freeLens = ['wide', 'tall'].map((s) => mp4Len(`public/videos/trybe-free-tour-${s}.mp4`))
+check('the one minute tour is made from this page: both shapes 66.80 s, as the recipe says', freeLens.every((x) => Math.abs(x - 66.8) < 0.05) && /66\.80 s in all/.test(read('scripts/trybe-tour/render.cjs')) && /const END = MODE === 'full' \? 53\.0 : Math\.round\(\(v\(67\.72\) \+ 2\.28\) \* 10\) \/ 10/.test(H), freeLens)
 check('every moment follows the voice, captions included', /const v = \(x\) => remap\(x\) \+ OFF/.test(H) && /vt >= remap\(s\[0\]\) - \.05 && vt <= remap\(s\[1\]\) \+ \.15/.test(H) && H.indexOf('for (const s of SUBS) OLD.push') < H.indexOf('const SCENES = '))
 
 // ── the whole tour: one voice, TRYBE Free into TRYBE MVP ────────────────────
@@ -84,7 +97,7 @@ const full = H.match(/const VOICE_FULL = \[([^\]]*)\]/)
 const fullAnchors = full ? full[1].split(',').map(Number) : []
 check('one voiceover for both plans, and its music bed, kept with the tour', existsSync('scripts/trybe-tour/voice-full.mp3') && existsSync('scripts/trybe-tour/music.mp3'))
 check('never "part two": the free part hands straight over', !/part two|part 2/i.test(said) && !/Part 2|Part two/.test(H2.slice(H2.indexOf('<body>'))) && said.includes("[12.066, 13.306, 'All of that is free.'],") && said.includes("[13.686, 15.876, 'And when you want MVP to make the videos too,'], [16.116, 17.896, 'there’s TRYBE MVP Plus.'],"), said.slice(0, 200))
-check('the free part on the one voice’s clock, cut just before the hand-over', fullAnchors.length === 48 && fullAnchors.slice(0, 42).every((x, i) => i === 0 || x >= fullAnchors[i - 1]) && fullAnchors[41] === 52.2 && fullAnchors[42] > 53.0 && /const END = MODE === 'full' \? 53\.0 :/.test(H))
+check('the free part on the one voice’s clock, cut just before the hand-over', fullAnchors.length === 52 && fullAnchors.slice(0, 42).every((x, i) => i === 0 || x >= fullAnchors[i - 1]) && fullAnchors[41] === 52.2 && fullAnchors[42] > 53.0 && /const END = MODE === 'full' \? 53\.0 :/.test(H))
 check('the paid part picks up the same voice where the free part fades out', /const VOICE_FROM = 52\.0, JOIN_AT = 52\.5/.test(H2) && /const END = 121\.51/.test(H2) && /const OFF = 0\n/.test(H2) && /const n = \(x\) => sh\(x\) \+ OFF/.test(H2) && /const v = \(x\) => over\(sh\(remap\(x\)\)\) \+ OFF/.test(H2) && /const over = \(x\) => x \+ \(x >= OVER_AT \? OVER : 0\)/.test(H2))
 check('the hand-over names every free feature, then asks the paid question', H2.includes("const BR_CHIPS = ['Every brand scored', 'Today\\u2019s Hunt', 'Ad momentum', 'For You deck', 'Top 100', 'Requests in your words', 'Your intro video', 'One inbox', 'Brand invites', 'Brand scripts', 'Uploads and samples', 'Earnings']") && />Want MVP to make the videos too\?</.test(H2))
 check('says its brands and numbers are made up, on every frame', /<div class="note">Example brands and numbers, for illustration<\/div>/.test(H2) && !/<img/i.test(H2))

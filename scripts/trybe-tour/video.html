@@ -215,13 +215,23 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
     </div></div>
   </section>
 
-  <!-- 9 -->
+  <!-- 9: Ad Watch (2026-12-17; free since 2026-12-15) -->
   <section class="scene" id="s9">
+    <div class="copy"><span class="eyebrow">Ad Watch</span><h1>Your videos in ads. <em>Paid through your link?</em></h1></div>
+    <div class="box"><div class="card" style="inset:0;padding:36px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div style="font:800 26px var(--display)">Ads running your videos</div><span class="chip teal">Read by SCOUT in Meta&apos;s Ad Library</span></div>
+      <div id="adRows" style="display:flex;flex-direction:column;gap:18px;margin-top:28px"></div>
+      <div class="small" id="adNote" style="margin-top:26px;font-size:21px">Each one checked against TRYBE&apos;s own clicks and orders for that video.</div>
+    </div></div>
+  </section>
+
+  <!-- 10 -->
+  <section class="scene" id="s10">
     <div class="ctaWrap">
-      <div class="ctaBig" id="ctaBig"><span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">TRYBE</span> Free</div>
+      <div class="ctaBig" id="ctaBig"><span style="background:linear-gradient(135deg,#2DD4BF,#008080);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">TRYBE</span> MVP Free</div>
       <div class="ctaLine" id="ctaLine">Free, only on MVP.</div>
       <div class="ctaBtn" id="ctaBtn">Start free at trybemvp.com</div>
-      <div class="ctaList" id="ctaList">Find brands · Requests in your words · Inbox · Top 100 · Earnings · Brand scripts</div>
+      <div class="ctaList" id="ctaList">Find brands · Requests&nbsp;in&nbsp;your&nbsp;words · Inbox · Top&nbsp;100 · Earnings · Ad&nbsp;Watch · Brand&nbsp;scripts</div>
     </div>
   </section>
 
@@ -234,14 +244,21 @@ h1 em{font-style:normal;background:linear-gradient(135deg,#2DD4BF,#008080);-webk
 // caption's start and end on its clock (from ElevenLabs' transcriber), so a
 // new take moves every moment with its words. Empty: the first voice.
 // Seb's own voice (ElevenLabs "Seb"), each caption's start and end on its clock.
-const VOICE = [0, 2.32, 2.36, 4.32, 4.64, 6.8, 7.2, 11.12, 11.16, 13.92, 13.96, 15.6, 15.76, 17.16, 17.36, 18.96, 19.12, 20.28, 20.48, 23.68, 24.08, 27.2, 27.28, 28.88, 29.2, 32.04, 32.24, 35.44, 35.68, 38.8, 38.88, 40.92, 41.12, 43.04, 43.2, 44.88, 44.92, 48.0, 48.08, 49.44, 49.48, 51.36, 51.76, 52.88, 53.0, 54.8, 54.88, 57.2]
+// THE AD WATCH LINE AND THE NAME (2026-12-17, Seb: "These videos need to be updated with the current
+// pricing and also the current features"): voice.mp3 with "And Ad Watch finds the ads brands run with your
+// videos, and checks they pay you through your TRYBE link. TRYBE MVP Free." in place of "TRYBE Free." (the
+// plan's old name), both from one approved generation in the same voice (../mvp-tour/voice-prices.mp3, take 1
+// of 2), spliced by ../mvp-tour/splice.cjs (splice-free.json): 51.53 to 52.67 of voice.mp3 taken out, the two
+// lines put in at 51.53, so the words after them moved 6.79 s later. The new captions on the take's own word
+// times; the words after the cut on the first take's, moved 6.79 s.
+const VOICE = [0, 2.32, 2.36, 4.32, 4.64, 6.8, 7.2, 11.12, 11.16, 13.92, 13.96, 15.6, 15.76, 17.16, 17.36, 18.96, 19.12, 20.28, 20.48, 23.68, 24.08, 27.2, 27.28, 28.88, 29.2, 32.04, 32.24, 35.44, 35.68, 38.8, 38.88, 40.92, 41.12, 43.04, 43.2, 44.88, 44.92, 48.0, 48.08, 49.44, 49.48, 51.36, 51.91, 55.08, 55.14, 57.51, 57.92, 59.35, 59.79, 61.59, 61.67, 63.99]
 // THE WHOLE TOUR (video.html?mode=full; Seb, 2026-11-30: "I want the whole
 // video to be able to talk about both options ... almost seamlessly"): this
 // part on the clock of the one voiceover for both plans (voice-full.mp3), up
 // to "which brands pay you every month". The video then fades into
 // part2.html at 52.5 s, as TRYBE Free's ending is never reached; its three
-// captions are placed past the cut.
-const VOICE_FULL = [0, 2.24, 2.28, 4.56, 4.64, 7.2, 7.24, 11.2, 11.24, 14.0, 14.12, 16.08, 16.24, 17.76, 17.92, 19.6, 19.72, 20.96, 21.08, 24.56, 24.64, 27.52, 27.64, 29.6, 29.68, 32.56, 32.76, 36.08, 36.16, 39.12, 39.24, 41.52, 41.6, 43.52, 43.68, 45.36, 45.44, 48.48, 48.64, 49.88, 49.92, 52.2, 53.5, 54.0, 54.1, 54.5, 54.6, 55.0]
+// captions are placed past the cut, and the Ad Watch line's two (part 2 says it there instead).
+const VOICE_FULL = [0, 2.24, 2.28, 4.56, 4.64, 7.2, 7.24, 11.2, 11.24, 14.0, 14.12, 16.08, 16.24, 17.76, 17.92, 19.6, 19.72, 20.96, 21.08, 24.56, 24.64, 27.52, 27.64, 29.6, 29.68, 32.56, 32.76, 36.08, 36.16, 39.12, 39.24, 41.52, 41.6, 43.52, 43.68, 45.36, 45.44, 48.48, 48.64, 49.88, 49.92, 52.2, 53.1, 53.2, 53.25, 53.4, 53.5, 54.0, 54.1, 54.5, 54.6, 55.0]
 const MODE = new URLSearchParams(location.search).get('mode') || ''
 const CLOCK = MODE === 'full' ? VOICE_FULL : VOICE
 const OLD = []
@@ -261,6 +278,7 @@ const back = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(
 const $ = (id) => document.getElementById(id)
 const set = (el, o, tx = 0, ty = 0, sc = 1, rot = 0) => { el.style.opacity = o; el.style.transform = `translate(${tx}px,${ty}px) scale(${sc}) rotate(${rot}deg)` }
 const pop = (t, at, dur = .45, dist = 30) => { const p = eo(prog(t, at, at + dur)); return { o: p, y: (1 - p) * dist } }
+const popIn = (el, t, at, s0 = .6) => { const q = back(prog(t, at, at + .5)); el.style.opacity = clamp(prog(t, at, at + .2)); el.style.transform = `scale(${s0 + (1 - s0) * clamp(q, 0, 1.15)})` }
 const tall = () => document.getElementById('stage').classList.contains('tall')
 
 
@@ -274,14 +292,16 @@ const SUBS = [
   [39.04, 42.4, 'See TRYBE’s Top 100 the way MVP scores it,'], [42.52, 44.96, 'and how every brand moved this week.'],
   [45.04, 46.96, 'Send requests in your own words,'], [47.04, 48.96, 'answer brands from one inbox,'], [49.08, 52.4, 'and get scripts written from each brand’s own brief.'],
   [52.6, 53.97, 'Then track what you earn,'], [54.03, 56.4, 'and which brands pay you every month.'],
-  [56.52, 57.76, 'TRYBE Free.'], [57.92, 60.0, 'Free, only on MVP.'], [60.2, 62.72, 'Start at trybemvp.com'],
+  [56.52, 58.6, 'And Ad Watch finds the ads brands run with your videos,'], [58.68, 61.36, 'and checks they pay you through your TRYBE link.'],
+  [61.52, 62.76, 'TRYBE MVP Free.'], [62.92, 65.0, 'Free, only on MVP.'], [65.2, 67.72, 'Start at trybemvp.com'],
 ]
 
 // The old clock's anchors: each caption's start and end, in order.
 for (const s of SUBS) OLD.push(s[0], s[1])
 /** The end: the last word, then a held CTA (2.78 s, as on the first voice). */
-const END = MODE === 'full' ? 53.0 : Math.round((v(62.72) + 2.28) * 10) / 10
-const SCENES = [[0, v(7.72)], [v(7.72), v(22.36)], [v(22.36), v(26.30)], [v(26.30), v(31.82)], [v(31.82), v(39.0)], [v(39.0), v(45.0)], [v(45.0), v(52.5)], [v(52.5), v(56.46)], [v(56.46), END + 1]]
+// (The ending sat 5 s earlier on the first voice's clock before the Ad Watch line, 2026-12-17.)
+const END = MODE === 'full' ? 53.0 : Math.round((v(67.72) + 2.28) * 10) / 10
+const SCENES = [[0, v(7.72)], [v(7.72), v(22.36)], [v(22.36), v(26.30)], [v(26.30), v(31.82)], [v(31.82), v(39.0)], [v(39.0), v(45.0)], [v(45.0), v(52.5)], [v(52.5), v(56.46)], [v(56.46), v(61.46)], [v(61.46), END + 1]]
 
 // ── data, all made up ──
 const FEED = [
@@ -296,6 +316,8 @@ const RUNS = [['Longest ad', 94], ['Second', 61], ['Third', 33]]
 const DECK = [['Mirabloom', 'Beauty', 78, ['Matches your niche: beauty', 'Pays 15% of sales', 'Ads rising this month'], FEED[0]], ['Cobaltine', 'Fitness', 66, ['Matches your niche: fitness', 'Flat fee per video', 'Few creators so far'], FEED[3]], ['Quillmoor', 'Home', 22, ['Not your niche', '300+ creators already', 'No ads running'], FEED[5]]]
 const TOP = [[1, 3, 'Beauty', 86, 'Strong pick, apply now', 'ok', 182], [2, -1, 'Kitchen', 74, 'Good fit', 'ok', 32], [3, 12, 'Fitness', 69, 'Good fit', 'ok', 210], [4, null, 'Skincare', 81, 'Strong pick, apply now', 'ok', 340], [5, -4, 'Pets', 18, 'Skip it', 'grey', 20], [6, 5, 'Home', 47, 'Worth a look', 'look', 265]]
 const MONTHS = [['Jun', 420], ['Jul', 610], ['Aug', 580], ['Sep', 820], ['Oct', 1010], ['Nov', 1240]]
+// Ad Watch's videos: made up, and never a word against a brand: no orders yet is said as just that.
+const ADWATCH = [['Mirabloom', 'Your video in 4 Meta ads', 'Orders on your TRYBE link', 'ok', FEED[0]], ['Zestara', 'Your video in 2 Meta ads', 'Orders on your TRYBE link', 'ok', FEED[1]], ['Quillmoor', 'Your video in 1 Meta ad', 'Orders on your TRYBE link', 'ok', FEED[5]], ['Cobaltine', 'Your video in 3 Meta ads', 'No orders on your link yet', 'look', FEED[3]]]
 const CORE = [['Lumenly', 'Paid you 5 months in a row', '$520', FEED[2]], ['Zestara', 'Paid you 3 months in a row', '$310', FEED[1]]]
 
 function build() {
@@ -324,6 +346,10 @@ function build() {
   const max = 1300
   $('bars').innerHTML = MONTHS.map((m, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:flex-end"><div id="mb${i}" style="width:100%;border-radius:14px 14px 6px 6px;background:${i === MONTHS.length - 1 ? 'linear-gradient(180deg,#2DD4BF,#008080)' : 'rgba(0,128,128,.22)'};height:0px" data-h="${Math.round((m[1] / max) * 180)}"></div><div class="small" style="font-weight:600">${m[0]}</div></div>`).join('')
   $('core').innerHTML = CORE.map((c, i) => `<div id="co${i}" style="display:flex;align-items:center;gap:16px;background:var(--bg);border-radius:18px;padding:14px 18px"><div class="tile" style="width:54px;height:54px;font-size:20px;background:linear-gradient(135deg,${c[3][2]},${c[3][3]})">${c[0][0]}</div><div style="flex:1"><div style="font:700 21px var(--sans)">${c[0]}</div><div class="small">${c[1]}</div></div><div class="num" style="font:800 26px var(--display)">${c[2]}</div></div>`).join('')
+  // Ad Watch rows
+  // Wide: the check sits at the end of the row. Tall: under the brand's line, so it never wraps.
+  $('adRows').innerHTML = ADWATCH.map((a, i) => { const chip = `<span class="chip ${a[3]}" id="adc${i}" style="${T ? 'margin-top:10px;display:inline-block' : 'flex:none'}">${a[3] === 'ok' ? '&#10003; ' : ''}${a[2]}</span>`
+    return `<div id="ad${i}" style="display:flex;align-items:center;gap:20px;background:var(--bg);border-radius:22px;padding:${T ? '20px 22px' : '24px 26px'}"><div class="tile" style="width:72px;height:72px;flex:none;font-size:28px;background:linear-gradient(135deg,${a[4][2]},${a[4][3]})">${a[0][0]}</div><div style="flex:1;min-width:0"><div style="font:700 27px var(--sans)">${a[0]}</div><div class="small" style="margin-top:4px">${a[1]}</div>${T ? '<div>' + chip + '</div>' : ''}</div>${T ? '' : chip}</div>` }).join('')
   // layout bits that differ by shape
   $('skip').style.cssText += T ? ';left:0;right:0;top:690px' : ';left:40px;right:40px;top:680px'
   const R = T ? [[0, 0, 740, 260], [0, 280, 740, 240], [0, 540, 740, 300]] : [[0, 0, 930, 250], [0, 270, 930, 240], [0, 530, 930, 270]]
@@ -345,13 +371,13 @@ function render(t) {
     el.style.visibility = fin * fout > 0.001 ? 'visible' : 'hidden'
   })
   // copy entrance per scene
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 9; i++) {
     const s = SCENES[i - 1][0], c = document.querySelector(`#s${i} .copy`)
     const p = eo(prog(t, s, s + .6)); set(c, 1, 0, (1 - p) * 26)
     const bx = document.querySelector(`#s${i} .box`); const q = eo(prog(t, s + .1, s + .75)); set(bx, 1, (1 - q) * (T ? 0 : 50), (1 - q) * (T ? 50 : 0), T ? 1.3 : 1)
   }
   // mark hides on the CTA
-  $('mark').style.opacity = 1 - eo(prog(t, SCENES[8][0], SCENES[8][0] + .4))
+  $('mark').style.opacity = 1 - eo(prog(t, SCENES[9][0], SCENES[9][0] + .4))
 
   // 1: feed
   FEED.forEach((f, i) => {
@@ -447,12 +473,16 @@ function render(t) {
     CORE.forEach((c, i) => { const q = pop(t, v(54.1) + i * .35, .45, 24); set($('co' + i), q.o, 0, q.y) })
   }
 
-  // 9: CTA
-  { const s = SCENES[8][0]
+  // 9: Ad Watch: the ads found on "finds the ads", then whether orders come through the link
+  ADWATCH.forEach((a, i) => { const q = pop(t, v(57.0) + i * .3, .45, 28); set($('ad' + i), q.o, 0, q.y); popIn($('adc' + i), t, v(59.3) + i * .35) })
+  { const q = pop(t, v(60.75), .45, 12); set($('adNote'), q.o, 0, q.y) }
+
+  // 10: CTA
+  { const s = SCENES[9][0]
     const a = back(prog(t, s + .05, s + .6)); $('ctaBig').style.opacity = clamp(prog(t, s, s + .3)); $('ctaBig').style.transform = `scale(${.85 + .15 * clamp(a, 0, 1.1)})`
-    const b = pop(t, v(57.9), .5, 24); set($('ctaLine'), b.o, 0, b.y)
-    const c = back(prog(t, v(60.15), v(60.7))); $('ctaBtn').style.opacity = clamp(prog(t, v(60.15), v(60.35))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})`
-    const d = pop(t, v(61.2), .6, 16); set($('ctaList'), d.o, 0, d.y)
+    const b = pop(t, v(62.9), .5, 24); set($('ctaLine'), b.o, 0, b.y)
+    const c = back(prog(t, v(65.15), v(65.7))); $('ctaBtn').style.opacity = clamp(prog(t, v(65.15), v(65.35))); $('ctaBtn').style.transform = `scale(${.8 + .2 * clamp(c, 0, 1.15)})`
+    const d = pop(t, v(66.2), .6, 16); set($('ctaList'), d.o, 0, d.y)
   }
 
   // subtitles
