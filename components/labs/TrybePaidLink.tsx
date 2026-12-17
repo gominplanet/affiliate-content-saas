@@ -67,6 +67,10 @@ const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tr
 /** A Trybe link read from a video's own TRYBE page, kept by Ad Watch as that video's real ID. */
 export type PageLink = { trybeId: string; submissionId: string; brandId: string | null; brandName: string | null; product: string | null }
 
+/** An ad platform as people write it (TRYBE sends "meta", "tiktok"). */
+const PLATFORM_NAMES: Record<string, string> = { meta: 'Meta', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', snapchat: 'Snapchat', pinterest: 'Pinterest', google: 'Google', x: 'X', twitter: 'X' }
+const platformName = (p: string) => PLATFORM_NAMES[p.toLowerCase()] ?? (p ? p[0].toUpperCase() + p.slice(1) : p)
+
 export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
   /** What Ad Watch read in Meta for this brand, or null when it has no row. */
   metaOf: (brandId: string | null, name: string) => { active: number; withMyId: number; scanned: boolean } | null
@@ -335,6 +339,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
           {check.videos.length > 0 && (
             <>
               <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Every video</h4>
+              {!noClicks && check.videos.some((v) => !v.ownRead && v.clicks == null) && <p className="mb-1.5 text-[11.5px]" style={soft}>TRYBE&rsquo;s list sends no link clicks, so they come from each video&rsquo;s own page on TRYBE, which MVP reads only for videos that earned nothing. A video that earned is paying through your link already, so its clicks say Not read.</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-[12.5px]">
                   <thead><tr className="text-left" style={soft}>{['Video', 'Brand', ...(anyCtr ? ['Click rate'] : []), ...(noClicks ? [] : [`Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old']), ...(anyOrders ? ['Orders'] : []), `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
@@ -347,16 +352,17 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
                           <span>
                             {v.title && <span className="block">{v.title}</span>}
                             <span className="block" style={soft}>{v.createdAt ? `Sent ${dayOf(v.createdAt)}` : v.title ? '' : 'No title or date sent'}</span>
-                            {v.platforms && v.platforms.length > 0 && <span className="block text-[11.5px]" style={soft}>{v.platforms.join(', ')}</span>}
+                            {v.platforms && v.platforms.length > 0 && <span className="block text-[11.5px]" style={soft}>{v.platforms.map(platformName).join(', ')}</span>}
                           </span>
                         </div>
                       </td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{v.brand}</td>
                       {anyCtr && <td className="py-1.5 pr-3 tabular-nums">{v.ctr == null ? <span style={soft}>Not sent</span> : `${v.ctr.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`}</td>}
-                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.clicks == null ? <span style={soft}>Not sent</span> : n(v.clicks)}</td>}
-                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.recent == null ? <span style={soft}>Not known</span> : n(v.recent)}</td>}
+                      {/* Not read: MVP did not ask (the video earned). Not sent: asked, and TRYBE's page had none. */}
+                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.clicks == null ? <span style={soft}>{v.ownRead ? 'Not sent' : 'Not read'}</span> : n(v.clicks)}</td>}
+                      {!noClicks && <td className="py-1.5 pr-3 tabular-nums">{v.recent == null ? <span style={soft}>{v.ownRead ? 'Not known' : 'Not read'}</span> : n(v.recent)}</td>}
                       {anyOrders && <td className="py-1.5 pr-3 tabular-nums">{v.orders == null ? <span style={soft}>{v.ownRead ? 'Not sent' : 'Not read'}</span> : n(v.orders)}</td>}
-                      <td className="py-1.5 pr-3 tabular-nums">{v.earned == null ? <span style={soft}>Not sent</span> : `$${v.earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</td>
+                      <td className="py-1.5 pr-3 tabular-nums">{v.earned == null ? <span style={soft}>Not sent</span> : `$${v.earned.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
                       <td className="py-1.5 pr-3 max-w-[56ch]"><span className="font-semibold" style={{ color: TONE[v.state] }}>{PAID_WORDS[v.state]}.</span> {v.text}</td>
                     </tr>
                   ))}</tbody>
