@@ -81,6 +81,9 @@ export interface MetaSide {
   active: number
   /** Of those, carrying one of the member's Trybe IDs. */
   withMyId: number
+  /** Of those, neither yes nor no: an ID MVP saw only on ads with the
+   *  member's name, or a link MVP could not see. Never counted as "no ID". */
+  unsure?: number
   /** Ad Watch has read the brand at least once. */
   scanned: boolean
   complete: boolean
@@ -138,11 +141,11 @@ export function adGaps(meta: MetaSide[], trybe: TrybeRead): AdGap[] {
     const M = m.active
     const partial = m.complete ? '' : ' The last scan of it was not complete.'
     if (M > 0 && !T) {
-      // TRYBE lists nothing live there. With a full list, the brand may only be outside it.
+      // TRYBE lists nothing live there. With a full list, the brand's live videos may only be outside it.
       out.push({
-        ...base, meta: M, untracked: cut && !t ? null : M, kind: 'none-on-trybe',
-        text: cut && !t
-          ? `Meta shows ${plural(M, 'ad')} running your videos at ${brand}. TRYBE's list of your top ${n(TRYBE_LIST_MAX)} videos for the last ${days} days has none at ${brand}, so it may leave them out.`
+        ...base, meta: M, untracked: cut ? null : M, kind: 'none-on-trybe',
+        text: cut
+          ? `Meta shows ${plural(M, 'ad')} running your videos at ${brand}. TRYBE's list of your top ${n(TRYBE_LIST_MAX)} videos for the last ${days} days shows none live at ${brand}, so it may leave them out.`
           : `Meta shows ${plural(M, 'ad')} running your videos at ${brand}, and TRYBE tracks none of them live in the last ${days} days. Their sales may not be credited to you.`,
       })
       continue
@@ -152,8 +155,14 @@ export function adGaps(meta: MetaSide[], trybe: TrybeRead): AdGap[] {
       out.push({ ...base, meta: 0, untracked: null, kind: 'missing-on-meta', text: `TRYBE tracks ${trybeWords(T)} at ${brand}, but Ad Watch found none of them in Meta's Ad Library. They may run from a page it did not read, or under a Trybe ID it does not know yet.${partial}` })
       continue
     }
+    const noId = Math.max(0, M - m.withMyId - (m.unsure ?? 0))
     if (T.unit === 'videos') {
-      out.push({ ...base, meta: M, untracked: null, kind: 'side-by-side', text: `Meta shows ${plural(M, 'ad')} running your videos at ${brand}; TRYBE counts ${trybeWords(T)} there. TRYBE did not say how many ads, so the two are not subtracted.${M > m.withMyId ? ` ${n(M - m.withMyId)} of Meta's ${M - m.withMyId === 1 ? 'ad carries' : 'ads carry'} no Trybe ID of yours.` : ''}` })
+      out.push({ ...base, meta: M, untracked: null, kind: 'side-by-side', text: `Meta shows ${plural(M, 'ad')} running your videos at ${brand}; TRYBE counts ${trybeWords(T)} there. TRYBE did not say how many ads, so the two are not subtracted.${noId ? ` ${n(noId)} of Meta's ${noId === 1 ? 'ad carries' : 'ads carry'} no Trybe ID of yours.` : ''}` })
+      continue
+    }
+    if (M > T.count && cut) {
+      // A count from a cut list is a floor: the brand may have more live videos outside it.
+      out.push({ ...base, meta: M, untracked: null, kind: 'side-by-side', text: `Meta shows ${plural(M, 'ad')} running your videos at ${brand}; TRYBE's list of your top ${n(TRYBE_LIST_MAX)} videos tracks ${trybeWords(T)} there, and may leave some out, so the two are not subtracted.` })
       continue
     }
     if (M > T.count) {
@@ -183,7 +192,8 @@ export const gapAlerts = (gaps: AdGap[]): AdGap[] => gaps.filter((g) => ((g.kind
 /** TRYBE's count for a brand, for the question in Sales tracking: by Trybe
  *  brand id, else by name. Null when TRYBE tracks nothing live there. Pure. */
 export function trybeCountFor(trybe: TrybeRead | null, brand: { brandId?: string | null; name: string }): { count: number; unit: 'ads' | 'videos' } | null {
-  return trybeFactFor(trybe, brand) ?? null
+  // For the scan's order only: a floor from a cut list still ranks the brand.
+  return trybe ? trybeCount(trybeAt(trybe, brand)) : null
 }
 
 /** The scan's order: brands where TRYBE tracks the most live ads (or live
@@ -203,12 +213,17 @@ export function trybeReadOf(r: { source: 'full' | 'earnings'; videos: AdVideo[];
   return { read: { brands: trybeLiveByBrand(r.videos), listed: r.videos.length }, why: null }
 }
 
+/** TRYBE's count at a brand as listed, a floor when the list was cut. */
+const trybeAt = (trybe: TrybeRead, brand: { brandId?: string | null; name: string }): TrybeLive | undefined =>
+  (brand.brandId ? trybe.brands.find((x) => x.brandId === brand.brandId) : undefined) ?? trybe.brands.find((x) => normName(x.brand) === normName(brand.name))
+
 /** For Sales tracking's question: TRYBE's count at a brand, null when TRYBE
  *  tracks none there, undefined when that cannot be said (TRYBE not read, or
- *  a full list that may leave the brand out). Pure. */
+ *  a full list, which may leave out some or all of the brand's videos: its
+ *  count would only be a floor, and the question to the brand never carries
+ *  a guess). Pure. */
 export function trybeFactFor(trybe: TrybeRead | null, brand: { brandId?: string | null; name: string }): { count: number; unit: 'ads' | 'videos' } | null | undefined {
   if (!trybe) return undefined
-  const t = (brand.brandId ? trybe.brands.find((x) => x.brandId === brand.brandId) : undefined) ?? trybe.brands.find((x) => normName(x.brand) === normName(brand.name))
-  if (!t && trybe.listed >= TRYBE_LIST_MAX) return undefined
-  return trybeCount(t)
+  if (trybe.listed >= TRYBE_LIST_MAX) return undefined
+  return trybeCount(trybeAt(trybe, brand))
 }

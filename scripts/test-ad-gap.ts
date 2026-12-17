@@ -65,6 +65,10 @@ function main() {
   check('a brand Ad Watch knows only by name matches TRYBE\'s by name', byName.length === 1 && byName[0].untracked === 15, byName)
   const cut = adGaps([meta({ brandKey: 't:x', brandId: 'x1', name: 'Vincero', active: 7 })], { brands: [], listed: TRYBE_LIST_MAX })[0]
   check('a full TRYBE list (100 videos) that leaves the brand out: never "TRYBE tracks none"', cut.kind === 'none-on-trybe' && cut.untracked === null && /top 100 videos/.test(cut.text) && !gapAlerts([cut]).length, cut)
+  const cutHere = adGaps([meta({ brandKey: 't:x', brandId: 'x1', name: 'Vincero', active: 30 })], { brands: [{ brandId: 'x1', brand: 'Vincero', videos: 2, liveAds: 4, liveVideos: null }], listed: TRYBE_LIST_MAX })[0]
+  check('a full list that has the brand: its count is a floor, never subtracted', cutHere.kind === 'side-by-side' && cutHere.untracked === null && /may leave some out/.test(cutHere.text) && !gapAlerts([cutHere]).length, cutHere)
+  const unsure = adGaps([meta({ active: 10, withMyId: 2, unsure: 5 })], { brands: [{ brandId: 'kl1', brand: 'Kings Loot', videos: 3, liveVideos: 2, liveAds: null }], listed: 3 })[0]
+  check('an ID seen only on your ads or a hidden link is never "no Trybe ID of yours"', /3 of Meta's ads carry no Trybe ID of yours/.test(unsure.text), unsure.text)
   check('nothing to compare with Meta unread and TRYBE silent', adGaps([meta({ scanned: false })], { brands: [], listed: 0 }).length === 0)
   check('no dashes in what the gaps say', !gaps.some((x) => DASH.test(x.text)))
 
@@ -76,6 +80,8 @@ function main() {
   check('read: the counts, and how many videos TRYBE listed', ok.why === null && ok.read?.listed === 1 && ok.read.brands[0].liveAds === 3, ok)
   check('for Sales tracking: a count, none (null), or cannot say (undefined)', trybeFactFor(trybe, { brandId: 'kl1', name: 'Kings Loot' })?.count === 12 && trybeFactFor(trybe, { brandId: 'bryn1', name: 'BRYN' }) === null
     && trybeFactFor(trybe, { brandId: 'zz', name: 'Unknown' }) === null && trybeFactFor({ brands: [], listed: TRYBE_LIST_MAX }, { brandId: 'zz', name: 'Unknown' }) === undefined && trybeFactFor(null, { name: 'Kings Loot' }) === undefined)
+  const cutList: TrybeRead = { brands: [{ brandId: 'kl1', brand: 'Kings Loot', videos: 3, liveAds: 12, liveVideos: null }], listed: TRYBE_LIST_MAX }
+  check('a cut list: no TRYBE count goes into the brand question (a floor would be a guess), but it still orders the scan', trybeFactFor(cutList, { brandId: 'kl1', name: 'Kings Loot' }) === undefined && trybeRank(cutList, { brandId: 'kl1', name: 'Kings Loot' }) === 12)
   check('the scan reads the brands where TRYBE tracks most first', trybeRank(trybe, { brandId: 'kl1', name: 'Kings Loot' }) === 12 && trybeRank(trybe, { brandId: 'nobl1', name: 'NOBL' }) === 2 && trybeRank(null, { name: 'Kings Loot' }) === 0)
 
   console.log('\nSales tracking: the question carries both counts, only as facts')

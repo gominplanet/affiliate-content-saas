@@ -136,16 +136,36 @@ export function normName(v: string | null | undefined): string {
 /** What a card's header says: "<Creator> with <Brand>" is a paid partnership,
  *  a name alone is the brand's own page. Mine when the creator is one of the
  *  member's Meta names. */
-export function kindOf(header: string | null, memberNames: string[]): { kind: AdKind; creator: string | null; advertiser: string | null } {
+export function kindOf(header: string | null, memberNames: string[], pageName?: string | null): { kind: AdKind; creator: string | null; advertiser: string | null } {
   const h = String(header || '').trim()
-  const m = /^(.+?)\s+with\s+(.+)$/i.exec(h)
-  if (!m) return { kind: 'brand-only', creator: null, advertiser: h || null }
-  const creator = m[1].trim()
   // Spaces aside too (Seb, 2026-12-15: his name was saved as "gominplanet",
   // his Instagram handle, and "Gomin Planet with Kings Loot" never matched).
   const key = (v: string) => normName(v).replace(/ /g, '')
+  // The brand's own page, even when its name has "with" in it ("Bath with Bubbles").
+  if (!h || (pageName && key(pageName) && key(h) === key(pageName))) return { kind: 'brand-only', creator: null, advertiser: h || null }
+  // Every place the header can split, so a member named "Cooking with Kim"
+  // is matched whole and never read as "Cooking" with a brand "Kim with ...".
+  const splits: Array<{ creator: string; advertiser: string }> = []
+  const re = /\s+with\s+/gi
+  for (let m = re.exec(h); m; m = re.exec(h)) {
+    const creator = h.slice(0, m.index).trim(), advertiser = h.slice(m.index + m[0].length).trim()
+    if (creator && advertiser) splits.push({ creator, advertiser })
+  }
+  if (!splits.length) return { kind: 'brand-only', creator: null, advertiser: h }
   const mine = new Set(memberNames.map(key).filter(Boolean))
-  return { kind: mine.has(key(creator)) ? 'partnership-mine' : 'partnership-other', creator, advertiser: m[2].trim() }
+  const own = splits.find((x) => mine.has(key(x.creator)))
+  return own ? { kind: 'partnership-mine', ...own } : { kind: 'partnership-other', ...splits[0] }
+}
+
+/** Link hosts that hide where they lead: short links, link pages, and
+ *  Trybe's own redirects. MVP never opens one (that would count a click on
+ *  the member's video), so an ad whose link is one of these, or that shows
+ *  no outside link at all, is "MVP could not see the link", never "no
+ *  Trybe ID". */
+const HIDING_HOSTS = /(^|\.)(bit\.ly|geni\.us|tinyurl\.com|t\.co|linktr\.ee|rebrand\.ly|ow\.ly|buff\.ly|shorturl\.at|amzn\.to|a\.co|cutt\.ly|lnk\.to|lnk\.bio|tiny\.cc|is\.gd|mvpl\.ink|beacons\.ai|bio\.link|stan\.store|shopmy\.us|smarturl\.it|hyperurl\.co|rstyle\.me|liketk\.it)$/i
+export function linkHidden(domain: string | null | undefined): boolean {
+  const d = String(domain || '').trim().toLowerCase().replace(/^www\./, '')
+  return !d || HIDING_HOSTS.test(d) || /(^|\.)[a-z0-9-]*trybe[a-z0-9-]*\.[a-z.]+$/.test(d)
 }
 
 /** How an ad is tied to the member, rule 1 first. */
@@ -220,7 +240,7 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
   const myIds = new Set(o.myIds)
   const learned = new Set<string>()
   for (const c of cards) {
-    if (kindOf(c.header, o.memberNames).kind !== 'partnership-mine') continue
+    if (kindOf(c.header, o.memberNames, o.pageName).kind !== 'partnership-mine') continue
     const t = landingOf(c.links).trybeId
     if (t && !o.myIds.has(t)) learned.add(t)
     if (t) myIds.add(t)
@@ -232,7 +252,7 @@ export function classifyScan(cards: AdCardIn[], o: { memberNames: string[]; myId
     if (c.via === 'page' || c.via === 'both') counts.byPage++
     if (c.via === 'search' || c.via === 'both') counts.bySearch++
     if (c.grouped) counts.grouped++
-    const k = kindOf(c.header, o.memberNames)
+    const k = kindOf(c.header, o.memberNames, o.pageName)
     const land = landingOf(c.links)
     const rule = matchOf(k.kind, land.trybeId, myIds)
     if (k.kind !== 'brand-only') {
@@ -321,7 +341,7 @@ export function pageFromAds(cards: AdCardIn[], o: { name: string; site?: string 
   const mine = new Set(o.memberNames.map(squash).filter(Boolean))
   const tally = new Map<string, { name: string | null; ads: number; exact: number; loose: number; bySite: number; seen: Set<string> }>()
   for (const c of cards) {
-    if (kindOf(c.header, o.memberNames).kind !== 'brand-only') continue
+    if (kindOf(c.header, o.memberNames, o.name).kind !== 'brand-only') continue
     const id = pageIdOfHref(c.pageHref)
     const head = squash(c.header)
     if (!id || !head || mine.has(head)) continue
@@ -489,8 +509,11 @@ export interface ShownAd extends AdRow {
   /** The member's video this ad runs, when MVP knows it. */
   video: { product: string | null; thumbnail: string | null } | null
   daysRunning: number | null
-  /** The link carries a Trybe ID, and whose. */
-  idState: 'mine' | 'other' | 'unknown' | 'none'
+  /** The link carries a Trybe ID, and whose: 'mine' when TRYBE lists the ID
+   *  as the member's; 'learned' when MVP saw it only on ads with the
+   *  member's name (never green: TRYBE has not confirmed it); 'hidden' when
+   *  the card shows no outside link or a short link MVP cannot see into. */
+  idState: 'mine' | 'learned' | 'other' | 'unknown' | 'none' | 'hidden'
   isNew: boolean
 }
 
@@ -498,7 +521,12 @@ export interface BrandSummary {
   brandKey: string
   name: string
   active: number
+  /** Carrying a Trybe ID TRYBE lists as the member's. */
   withMyId: number
+  /** Carrying an ID MVP saw only on ads with the member's name. */
+  learned: number
+  /** Whose link MVP could not see (no outside link, or a short link). */
+  hidden: number
   brandPage: number
   firstStart: string | null
   lastStart: string | null
@@ -510,7 +538,7 @@ export interface BrandSummary {
   note: string
 }
 
-export type AlertKind = 'no-id' | 'other-id' | 'not-connected' | 'brand-page' | 'new' | 'stopped' | 'low-tracking' | 'other-pages' | 'incomplete'
+export type AlertKind = 'no-id' | 'other-id' | 'hidden-link' | 'not-connected' | 'brand-page' | 'new' | 'stopped' | 'low-tracking' | 'other-pages' | 'incomplete'
 export interface Alert { kind: AlertKind; brand: string; text: string; next: string; ids: string[]; /** The brand, to open its question in Sales tracking (lib/attribution-check). */ brandKey?: string }
 
 export interface AdWatchView {
@@ -519,7 +547,7 @@ export interface AdWatchView {
   /** Brand-page ads with a Trybe ID MVP cannot tie to the member, by brand: IDs only. */
   unmatched: Array<{ brand: string; trybeIds: string[]; ads: number }>
   alerts: Alert[]
-  totals: { active: number; withMyId: number; brands: number; brandPage: number; stopped: number; myVideoIds: number }
+  totals: { active: number; withMyId: number; learned: number; hidden: number; brands: number; brandPage: number; stopped: number; myVideoIds: number }
   /** Whether the IDs read from TRYBE are the IDs in the ads' links: the IDs on
    *  ads with the member's name, and how many of them TRYBE's read also had. */
   idCheck: { onNameAds: number; fromTrybe: number; both: number; fromAds: number; trybeHow: IdFrom | null }
@@ -548,8 +576,18 @@ export function landingPage(url: string | null, domain: string | null): string {
 /** Everything the Ads view shows, from what is kept. `now` for tests. */
 export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[], o: { memberNames: string[]; now?: number }): AdWatchView {
   const now = o.now ?? Date.now()
-  const myIds = new Set(videos.map((v) => v.trybeId))
-  const videoOf = new Map(videos.map((v) => [v.trybeId, v]))
+  // TRYBE's own list of the member's videos, kept apart from the IDs MVP
+  // learned from ads with their name: those tie brand-page ads to the member,
+  // but are never shown as confirmed (Seb, 2026-12-17: "we have not mastered
+  // ... if users have their own videos on meta").
+  const fromTrybe = new Set(videos.filter((v) => v.from !== 'ad').map((v) => v.trybeId))
+  // Where TRYBE gave the IDs from the links themselves, an ID seen only on an
+  // ad is not one of the member's videos there: that is the "another Trybe
+  // ID" case, the one that costs the member their sales.
+  const linkBrands = new Set(videos.filter((v) => v.from === 'link').map((v) => normName(v.brandName)).filter(Boolean))
+  const learnedIds = new Set(videos.filter((v) => v.from === 'ad' && !fromTrybe.has(v.trybeId) && !linkBrands.has(normName(v.brandName))).map((v) => v.trybeId))
+  const myIds = new Set([...Array.from(fromTrybe), ...Array.from(learnedIds)])
+  const videoOf = new Map(videos.filter((v) => myIds.has(v.trybeId)).map((v) => [v.trybeId, v]))
   // A brand whose videos MVP knows: there an ID that is not the member's can be called someone else's.
   const knownBrands = new Set(videos.map((v) => normName(v.brandName)).filter(Boolean))
   const brandOf = new Map(brands.map((b) => [b.brandKey, b]))
@@ -557,7 +595,9 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
   const ads: ShownAd[] = rows.map((r) => {
     const rule = matchOf(r.kind, r.trybeVideoId, myIds)
     const v = r.trybeVideoId ? videoOf.get(r.trybeVideoId) : undefined
-    const idState: ShownAd['idState'] = !r.trybeVideoId ? 'none' : myIds.has(r.trybeVideoId) ? 'mine' : knownBrands.has(normName(r.brandName)) ? 'other' : 'unknown'
+    const idState: ShownAd['idState'] = !r.trybeVideoId ? (linkHidden(r.landingDomain) ? 'hidden' : 'none')
+      : fromTrybe.has(r.trybeVideoId) ? 'mine' : learnedIds.has(r.trybeVideoId) ? 'learned'
+        : knownBrands.has(normName(r.brandName)) ? 'other' : 'unknown'
     const b = brandOf.get(r.brandKey)
     const isNew = !r.stoppedOn && !!b?.prevScannedAt && Date.parse(r.firstSeenAt) > Date.parse(b.prevScannedAt)
     return { ...r, rule, video: v ? { product: v.product, thumbnail: v.thumbnail } : null, daysRunning: r.stoppedOn ? null : daysBetween(r.startedOn, now), idState, isNew }
@@ -580,15 +620,22 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     for (const a of mineHere) { const p = landingPage(a.landingUrl, a.landingDomain); land.set(p, (land.get(p) ?? 0) + 1) }
     const share = b.creatorAds >= TRACKING_MIN_ADS ? b.creatorAdsWithId / b.creatorAds : null
     const withMyId = mineHere.filter((a) => a.idState === 'mine').length
+    const learned = mineHere.filter((a) => a.idState === 'learned').length
+    const hidden = mineHere.filter((a) => a.idState === 'hidden').length
+    const off = mineHere.length - withMyId - learned - hidden
     const brandPage = mineHere.filter((a) => a.kind === 'brand-only').length
     const store: BrandSummary['store'] = b.notConnected ? 'not connected' : b.paysOnSpend ? 'pays on ad spend' : 'not checked'
     const note = !b.lastScannedAt ? 'Not scanned yet.'
       : !mineHere.length ? `No ads running your videos were found${b.complete ? '' : `, but the scan was not complete (${b.incompleteWhy || 'it stopped early'})`}.`
         : b.notConnected ? `${plural(mineHere.length, 'ad')} send buyers to a store you marked as not connected to Trybe, so their sales may not be credited to you.`
           : withMyId === mineHere.length ? `${plural(mineHere.length, 'ad')}, and every link carries your Trybe ID.`
-            : `${plural(mineHere.length, 'ad')}; ${n(mineHere.length - withMyId)} of them ${mineHere.length - withMyId === 1 ? 'has' : 'have'} a link that does not carry your Trybe ID, so sales from ${mineHere.length - withMyId === 1 ? 'it' : 'them'} pay you nothing.`
+            : `${plural(mineHere.length, 'ad')}; ${[
+              off ? `${n(off)} of them ${off === 1 ? 'has' : 'have'} a link that does not carry your Trybe ID, so sales from ${off === 1 ? 'it' : 'them'} pay you nothing` : '',
+              learned ? `${n(learned)} ${learned === 1 ? 'carries' : 'carry'} a Trybe ID MVP saw only on ads with your name, which TRYBE has not confirmed as yours` : '',
+              hidden ? `MVP could not see the link of ${n(hidden)} (no link on the card, or a short link)` : '',
+            ].filter(Boolean).join('; ')}.`
     return {
-      brandKey: b.brandKey, name: b.name, active: mineHere.length, withMyId, brandPage,
+      brandKey: b.brandKey, name: b.name, active: mineHere.length, withMyId, learned, hidden, brandPage,
       firstStart: starts[0] ?? null, lastStart: starts[starts.length - 1] ?? null,
       landings: Array.from(land.entries()).map(([page, k]) => ({ page, ads: k })).sort((x, y) => y.ads - x.ads),
       store, tracking: { creatorAds: b.creatorAds, withId: b.creatorAdsWithId, share, low: share != null && share < LOW_TRACKING && !b.paysOnSpend },
@@ -603,10 +650,17 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     const noId = here.filter((a) => a.kind === 'partnership-mine' && a.idState === 'none')
     if (noId.length) alerts.push({ brandKey: b.brandKey, kind: 'no-id', brand: name, ids: noId.map((a) => a.libraryId), text: `${name} runs ${plural(noId.length, 'ad')} with your name whose link does not carry your Trybe ID, so Trybe cannot credit their sales to you.`, next: `Ask ${name} to relaunch ${noId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
     const otherId = here.filter((a) => a.kind === 'partnership-mine' && a.idState === 'other')
-    if (otherId.length) alerts.push({ brandKey: b.brandKey, kind: 'other-id', brand: name, ids: otherId.map((a) => a.libraryId), text: `${name} runs ${plural(otherId.length, 'ad')} with your name whose link carries a Trybe ID that is not one of your videos.`, next: `Check the IDs in Trybe, then ask ${name} to relaunch ${otherId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
+    if (otherId.length) alerts.push({ brandKey: b.brandKey, kind: 'other-id', brand: name, ids: otherId.map((a) => a.libraryId), text: `${name} runs ${plural(otherId.length, 'ad')} with your name whose link carries a Trybe ID that is not among the videos TRYBE lists for you there.`, next: `Check the IDs in Trybe, then ask ${name} to relaunch ${otherId.length === 1 ? 'it' : 'them'} with your Trybe link.` })
+    // No link shown, or a short link: unknown, never "no Trybe ID" (a red alert would be a guess).
+    const hid = here.filter((a) => a.kind === 'partnership-mine' && a.idState === 'hidden')
+    if (hid.length) {
+      const short = hid.filter((a) => a.landingDomain).length
+      const one = hid.length === 1
+      alerts.push({ brandKey: b.brandKey, kind: 'hidden-link', brand: name, ids: hid.map((a) => a.libraryId), text: `${name} runs ${plural(hid.length, 'ad')} with your name whose link MVP could not see (${short === hid.length ? (one ? 'a short link' : 'short links') : short ? 'no link on the card, or a short link' : 'no link on the card'}), so whether ${one ? 'it carries' : 'they carry'} your Trybe ID is not known.`, next: `Open ${one ? 'it' : 'them'} in Meta's Ad Library to read the link without clicking it. If you cannot tell, ask ${name} which Trybe link ${one ? 'it uses' : 'they use'}.` })
+    }
     if (b.notConnected && here.length) alerts.push({ brandKey: b.brandKey, kind: 'not-connected', brand: name, ids: here.map((a) => a.libraryId), text: `${plural(here.length, 'ad')} at ${name} send buyers to a store you marked as not connected to Trybe.`, next: `Ask ${name} to connect that store to Trybe, or to credit the orders by hand.` })
     const fromPage = here.filter((a) => a.kind === 'brand-only')
-    if (fromPage.length) alerts.push({ brandKey: b.brandKey, kind: 'brand-page', brand: name, ids: fromPage.map((a) => a.libraryId), text: `${name} runs ${plural(fromPage.length, 'of your videos', 'of your videos')} from its own page, under its own name.`, next: 'This is normal. Commission still comes through the Trybe ID in the link, and these links carry yours.' })
+    if (fromPage.length) alerts.push({ brandKey: b.brandKey, kind: 'brand-page', brand: name, ids: fromPage.map((a) => a.libraryId), text: `${name} runs ${plural(fromPage.length, 'of your videos', 'of your videos')} from its own page, under its own name.`, next: fromPage.every((a) => a.idState === 'mine') ? 'This is normal. Commission still comes through the Trybe ID in the link, and these links carry yours.' : 'This is normal. Commission still comes through the Trybe ID in the link. These links carry an ID MVP saw on ads with your name, which TRYBE has not confirmed as yours.' })
     const fresh = here.filter((a) => a.isNew)
     if (fresh.length) alerts.push({ brandKey: b.brandKey, kind: 'new', brand: name, ids: fresh.map((a) => a.libraryId), text: `${name} started ${plural(fresh.length, 'new ad')} with your videos since the last scan.`, next: 'Nothing to do. Watch the earnings on Trybe for this brand.' })
     const ended = mine.filter((a) => a.brandKey === b.brandKey && a.stoppedOn && b.lastScannedAt && a.stoppedOn >= (b.prevScannedAt ?? '').slice(0, 10))
@@ -616,11 +670,10 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     if (b.otherAdvertisers.length) alerts.push({ brandKey: b.brandKey, kind: 'other-pages', brand: name, ids: [], text: `${b.otherAdvertisers.map((x) => x.name).join(', ')} also advertise${b.otherAdvertisers.length === 1 ? 's' : ''} for ${name}'s store and ${b.otherAdvertisers.length === 1 ? 'was' : 'were'} not read page by page.`, next: 'Add those pages to this brand in Settings so the next scan reads them too.' })
     if (b.lastScannedAt && !b.complete) alerts.push({ brandKey: b.brandKey, kind: 'incomplete', brand: name, ids: [], text: `The last scan of ${name} was not complete: ${b.incompleteWhy || 'it stopped early'}. No ad was called stopped from it.`, next: 'Scan again tomorrow.' })
   }
-  const rank: Record<AlertKind, number> = { 'not-connected': 0, 'no-id': 1, 'other-id': 2, 'low-tracking': 3, 'other-pages': 4, incomplete: 5, new: 6, stopped: 7, 'brand-page': 8 }
+  const rank: Record<AlertKind, number> = { 'not-connected': 0, 'no-id': 1, 'other-id': 2, 'hidden-link': 3, 'low-tracking': 4, 'other-pages': 5, incomplete: 6, new: 7, stopped: 8, 'brand-page': 9 }
   alerts.sort((x, y) => rank[x.kind] - rank[y.kind] || x.brand.localeCompare(y.brand))
 
   const onNameAds = new Set(ads.filter((a) => a.kind === 'partnership-mine' && a.trybeVideoId).map((a) => a.trybeVideoId as string))
-  const fromTrybe = new Set(videos.filter((x) => x.from !== 'ad').map((x) => x.trybeId))
   const hows = (['link', 'short-id', 'id-start'] as IdFrom[]).filter((h) => videos.some((x) => x.from === h))
   const idCheck = {
     onNameAds: onNameAds.size, fromTrybe: fromTrybe.size,
@@ -632,7 +685,7 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     ads, brands: summaries, idCheck,
     unmatched: Array.from(unmatchedBy.values()).map((u) => ({ brand: u.brand, trybeIds: Array.from(u.ids).sort(), ads: u.ads })),
     alerts,
-    totals: { active: active.length, withMyId: active.filter((a) => a.idState === 'mine').length, brands: summaries.filter((x) => x.active > 0).length, brandPage: active.filter((a) => a.kind === 'brand-only').length, stopped: mine.filter((a) => a.stoppedOn).length, myVideoIds: myIds.size },
+    totals: { active: active.length, withMyId: active.filter((a) => a.idState === 'mine').length, learned: active.filter((a) => a.idState === 'learned').length, hidden: active.filter((a) => a.idState === 'hidden').length, brands: summaries.filter((x) => x.active > 0).length, brandPage: active.filter((a) => a.kind === 'brand-only').length, stopped: mine.filter((a) => a.stoppedOn).length, myVideoIds: myIds.size },
   }
 }
 
@@ -661,8 +714,20 @@ export function withoutTrybeId(url: string | null): string | null {
   try {
     const u = new URL(url)
     if (!/^https?:$/.test(u.protocol)) return null
-    u.searchParams.delete('trybe')
-    return u.toString()
+    // A short link or a Trybe redirect may carry the ID where MVP cannot see
+    // it: never opened from MVP at all.
+    if (linkHidden(u.hostname)) return null
+    // Any case, in the query or after the #: trybeIdIn reads both.
+    for (const k of Array.from(u.searchParams.keys())) if (k.toLowerCase() === 'trybe') u.searchParams.delete(k)
+    if (/trybe=/i.test(u.hash)) {
+      const h = new URLSearchParams(u.hash.slice(1))
+      for (const k of Array.from(h.keys())) if (k.toLowerCase() === 'trybe') h.delete(k)
+      const left = h.toString()
+      u.hash = left ? `#${left}` : ''
+    }
+    const out = u.toString()
+    // Never a link that still carries an ID MVP reads as a Trybe ID.
+    return trybeIdIn(out) ? null : out
   } catch { return null }
 }
 
@@ -800,7 +865,7 @@ export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: bool
       : null
   }
   if (c.both) return { text: `${n(c.both)} of the ${n(c.onNameAds)} Trybe IDs on ads with your name are among the video IDs read from TRYBE, so those IDs are right.`, ok: true }
-  if (!c.fromTrybe) return { text: `MVP read no video IDs from TRYBE, so it uses the ${n(c.fromAds)} Trybe ${c.fromAds === 1 ? 'ID' : 'IDs'} found on ads with your name.`, ok: true }
+  if (!c.fromTrybe) return { text: `MVP read no video IDs from TRYBE, so it uses the ${n(c.fromAds)} Trybe ${c.fromAds === 1 ? 'ID' : 'IDs'} found on ads with your name, which TRYBE has not confirmed as yours.`, ok: false }
   return { text: `None of the ${n(c.onNameAds)} Trybe IDs on ads with your name is among the ${n(c.fromTrybe)} video IDs read from TRYBE, so those are not the IDs in your links. MVP uses the ${n(c.fromAds)} IDs from your own ads instead.`, ok: false }
 }
 
@@ -809,7 +874,7 @@ export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: bool
 type XCell = string | number | null | { text: string; link: string }
 
 const RULE_WORDS: Record<MatchRule, string> = { 'trybe-id': 'Your Trybe video ID in the link', header: 'Your name on the ad' }
-const ID_WORDS: Record<ShownAd['idState'], string> = { mine: 'Yes, yours', other: 'Another Trybe ID', unknown: 'A Trybe ID MVP cannot tie to you yet', none: 'No' }
+const ID_WORDS: Record<ShownAd['idState'], string> = { mine: 'Yes, yours', learned: 'An ID seen only on ads with your name, not confirmed by TRYBE', other: 'Another Trybe ID', unknown: 'A Trybe ID MVP cannot tie to you yet', none: 'No', hidden: 'Not known: no link on the card, or a short link' }
 
 /** The sheets of the export, from the view. `scannedOn` for the Read me. */
 export function adWatchSheets(view: AdWatchView, o: { memberNames: string[]; scannedOn: string | null }): Array<{ name: string; rows: XCell[][]; widths: number[] }> {
@@ -822,7 +887,7 @@ export function adWatchSheets(view: AdWatchView, o: { memberNames: string[]; sca
     a.startedOn ?? '',
     a.daysRunning ?? '',
     // Linked without the Trybe ID: opening it from the sheet is not a click on the video.
-    a.landingUrl ? { text: landingPage(a.landingUrl, a.landingDomain), link: withoutTrybeId(a.landingUrl) ?? '' } : '',
+    a.landingUrl ? (withoutTrybeId(a.landingUrl) ? { text: landingPage(a.landingUrl, a.landingDomain), link: withoutTrybeId(a.landingUrl)! } : landingPage(a.landingUrl, a.landingDomain)) : '',
     ID_WORDS[a.idState],
     a.kind === 'brand-only' ? "The brand's own page" : 'Partnership with your name',
     a.rule ? RULE_WORDS[a.rule] : '',

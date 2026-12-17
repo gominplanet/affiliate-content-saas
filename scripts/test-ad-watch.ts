@@ -24,7 +24,7 @@ import vm from 'vm'
 import JSZip from 'jszip'
 import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
-  resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl,
+  resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl, linkHidden,
   slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, pageFromAds, pageFoundLine, pageIdOfHref, pageNameIsBrand, siteHost,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
@@ -387,6 +387,57 @@ async function main() {
   check('MVP asks SCOUT for one brand, polls, and needs SCOUT 1.73.2', /MVP_AD_WATCH_START/.test(F) && /MVP_AD_WATCH_POLL', take: true/.test(F) && /scoutAtLeast\(status\.version, SCOUT_AD_WATCH_MIN_VERSION\)/.test(F))
   const RUN = fnSource('async function adWatchRun(brand) {')
   check('SCOUT stops when the MVP page stops asking', /Date\.now\(\) - job\.lastPollAt > AD_WATCH_ABANDONED_MS/.test(RUN) && /job\.error = 'mvp-page-closed'/.test(RUN))
+  // ── THE DEEP DIVE (Seb, 2026-12-17: "we have not mastered the way MVP TRYBE
+  // is able to determine if meta ads are running properly"): no false passes.
+  console.log('\nNo false passes: a learned ID, a hidden link, a name with "with" in it')
+  const ck = kindOf('Cooking with Kim with Kings Loot', ['Cooking with Kim'])
+  check('a member named "Cooking with Kim" is matched whole', ck.kind === 'partnership-mine' && ck.creator === 'Cooking with Kim' && ck.advertiser === 'Kings Loot', ck)
+  check('another creator named "X with Y" is still another creator', kindOf('Cooking with Kim with Kings Loot', ['Gomin Planet']).kind === 'partnership-other')
+  check('the brand\'s own page named "Bath with Bubbles" is its page, not a partnership', kindOf('Bath with Bubbles', ['Gomin Planet'], 'Bath with Bubbles').kind === 'brand-only' && kindOf('Gomin Planet with Bath with Bubbles', ['Gomin Planet'], 'Bath with Bubbles').kind === 'partnership-mine')
+  check('a link MVP cannot see into: none, a short link, a link page, a Trybe redirect', linkHidden(null) && linkHidden('geni.us') && linkHidden('www.bit.ly') && linkHidden('linktr.ee') && linkHidden('go.jointrybe.com') && !linkHidden('kingsloot.com') && !linkHidden('lusta.co') && !linkHidden('nobl.com'))
+  check('the landing page loses the Trybe ID in any case, in the query or after the #',
+    withoutTrybeId('https://nobl.com/air?TRYBE=7d04b275') === 'https://nobl.com/air'
+    && withoutTrybeId('https://nobl.com/air#trybe=7d04b275') === 'https://nobl.com/air'
+    && withoutTrybeId('https://nobl.com/air?x=1#a=2&Trybe=7d04b275') === 'https://nobl.com/air?x=1#a=2'
+    && trybeIdIn(withoutTrybeId('https://nobl.com/air?Trybe=7d04b275&trybe=7d04b275') || '') === null)
+  check('a short link is never opened from MVP: it may carry the ID out of sight', withoutTrybeId('https://geni.us/abc') === null && withoutTrybeId('https://go.jointrybe.com/x') === null)
+  // TRYBE's IDs were guesses (id-start) and none matched: every ID on the name ads was learned.
+  const lv: MyVideo[] = [
+    { trybeId: '11112222', from: 'id-start', submissionId: 's1', brandId: 'kl', brandName: 'Kings Loot', product: 'Gold chest', thumbnail: null },
+    { trybeId: 'aaaa1111', from: 'ad', submissionId: '', brandId: 'kl', brandName: 'Kings Loot', product: null, thumbnail: null },
+  ]
+  const lrows: AdRow[] = [
+    row('11', { trybeVideoId: 'aaaa1111', landingUrl: 'https://kingsloot.com/a?trybe=aaaa1111' }),
+    row('12', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: 'aaaa1111', landingUrl: 'https://kingsloot.com/b?trybe=aaaa1111' }),
+    row('13', { trybeVideoId: null, landingUrl: null, landingDomain: null }),
+    row('14', { trybeVideoId: null, landingUrl: 'https://geni.us/abc', landingDomain: 'geni.us' }),
+    row('15', { trybeVideoId: null, landingUrl: 'https://kingsloot.com/plain', landingDomain: 'kingsloot.com' }),
+  ]
+  const lview = adWatchView(lrows, [brand('t:kl', 'Kings Loot', {})], lv, { memberNames: ['Gomin Planet'], now })
+  const st = (id: string) => lview.ads.find((a) => a.libraryId === id)!.idState
+  check('an ID seen only on ads with the member\'s name is "learned", never green "yours"', st('11') === 'learned' && st('12') === 'learned', lview.ads.map((a) => `${a.libraryId}:${a.idState}`))
+  check('it still ties the brand\'s own page ad with that ID to the member', lview.ads.find((a) => a.libraryId === '12')!.rule === 'trybe-id')
+  check('no link on the card, or a short link: not known, never "no Trybe ID"', st('13') === 'hidden' && st('14') === 'hidden' && st('15') === 'none')
+  check('the totals keep confirmed, learned and not known apart', lview.totals.withMyId === 0 && lview.totals.learned === 2 && lview.totals.hidden === 2 && lview.totals.active === 5, lview.totals)
+  const lalerts = lview.alerts.map((a) => `${a.kind}:${a.ids.join('+')}`)
+  check('the red "no Trybe ID" alert only for the link MVP saw; the hidden two get their own', lalerts.includes('no-id:15') && lalerts.includes('hidden-link:13+14') && !lalerts.some((a) => a.startsWith('other-id')), lalerts)
+  const hid = lview.alerts.find((a) => a.kind === 'hidden-link')!
+  check('the hidden-link alert says why, and never to click the link', /no link on the card, or a short link/.test(hid.text) && /is not known/.test(hid.text) && /without clicking it/.test(hid.next))
+  check('a brand-page ad on a learned ID is never said to carry "yours"', /not confirmed as yours/.test(lview.alerts.find((a) => a.kind === 'brand-page')!.next))
+  const lnote = lview.brands[0].note
+  check('the brand line counts each apart, in words', /1 of them has a link that does not carry your Trybe ID/.test(lnote) && /2 carry a Trybe ID MVP saw only on ads with your name, which TRYBE has not confirmed as yours/.test(lnote) && /MVP could not see the link of 2/.test(lnote) && lview.brands[0].learned === 2 && lview.brands[0].hidden === 2, lnote)
+  // Where TRYBE gave the IDs from the links themselves, an unknown ID on a name ad is someone else's.
+  const kv: MyVideo[] = [
+    { trybeId: 'bbbb2222', from: 'link', submissionId: 's2', brandId: 'kl', brandName: 'Kings Loot', product: 'Gold chest', thumbnail: null },
+    { trybeId: 'cccc3333', from: 'ad', submissionId: '', brandId: 'kl', brandName: 'Kings Loot', product: null, thumbnail: null },
+  ]
+  const kview = adWatchView([row('21', { trybeVideoId: 'bbbb2222' }), row('22', { trybeVideoId: 'cccc3333' }), row('23', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: 'cccc3333' })], [brand('t:kl', 'Kings Loot', {})], kv, { memberNames: ['Gomin Planet'], now })
+  const kst = (id: string) => kview.ads.find((a) => a.libraryId === id)!
+  check('TRYBE\'s link IDs: the ID is green "yours"', kst('21').idState === 'mine')
+  check('TRYBE\'s link IDs known: another ID on an ad with your name is "another Trybe ID", and alerted', kst('22').idState === 'other' && kview.alerts.some((a) => a.kind === 'other-id' && a.ids.join() === '22' && /not among the videos TRYBE lists for you there/.test(a.text)))
+  check('and a brand-page ad with that ID is not tied to the member', kst('23').rule === null && kview.unmatched.some((u) => u.trybeIds.includes('cccc3333')))
+  check('no IDs from TRYBE at all: the ID check is amber, never green', idCheckLine({ onNameAds: 2, fromTrybe: 0, both: 0, fromAds: 2, trybeHow: null })!.ok === false)
+
   const READER = fnSource('async function adWatchReadInPage(o) {')
   check('SCOUT asks for Facebook access, and never signs in, types or reads cookies', /askFacebookAccess\(\)/.test(RUN) && !/login|cookies|password/i.test(RUN) && !/chrome\.cookies|password|\.submit\(|\.value\s*=[^=]|location\.(href|assign|replace)\s*[=(]/i.test(READER))
   check('a sign-in wall only ends the scan, said as meta-blocked; "No ads match" only after the whole wait', /if \(state === 'blocked'\) return \{ cards, ended: false, blocked: true/.test(READER) && /if \(!seenAll && st\.idle >= idleStop\) \{/.test(READER) && READER.indexOf("state === 'no-ads'") > READER.indexOf('while (Date.now() < until') && /if \(r\.blocked\) \{ job\.error = 'meta-blocked'; break \}/.test(RUN) && /job\.error === 'meta-blocked'/.test(RUN))
@@ -403,6 +454,9 @@ async function main() {
   check('IDs learned from the member\'s own ads are kept as from an ad, never over one already known', /id_from: 'ad'/.test(R) && /onConflict: 'user_id,trybe_id', ignoreDuplicates: true/.test(R) && /for \(const id of cls\.learnedIds\) myIds\.add\(id\)/.test(R))
   check('two brands in a row held back by Meta end the scan', /if \(heldInRow >= 2\) \{ say\(/.test(UI) && /emptyScanLine\(t\.name, res, readBefore\)/.test(UI))
   check('a Meta block stops the whole scan, and keeps what was read before it', /if \(!res\.cards\.length && blocked\) \{[^\n]*break \}/.test(UI) && /if \(blocked\) \{ say\(blockedLine, 'bad'\); break \}/.test(UI))
+  check('the page shows a learned ID and a hidden link in amber, and the red line counts only links seen without the ID', /a\.idState === 'learned' \? <span style=\{\{ color: AMBER \}\}/.test(UI) && /a\.idState === 'hidden' \? <span style=\{\{ color: AMBER \}\}/.test(UI) && /noIdAds\(v\) > 0 &&/.test(UI) && /v\.totals\.active - v\.totals\.withMyId - v\.totals\.learned - v\.totals\.hidden/.test(UI) && !/v\.totals\.active > v\.totals\.withMyId &&/.test(UI))
+  check('the page says the read is the United States only', /for the United States only/.test(UI))
+  check('a short link is shown, never linked', /a\.landingUrl \? <span title="A short link is never opened from MVP/.test(UI))
   check('whether the IDs read from TRYBE are right is said on the page', /idCheckLine\(v\.idCheck\)/.test(UI) && /a guess: TRYBE sent no Trybe link/.test(UI))
   check('no ad tied to you says why: nothing read, or nothing read was yours, never just zeros',
     /^No ad found yet, because no scan has read any ads yet \(50 brands watched\)\./.test(nothingFoundLine({ watched: 50, read: 0, brandsRead: 0, names: ['Gomin Planet'] }))

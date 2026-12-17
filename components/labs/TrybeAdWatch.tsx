@@ -243,7 +243,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
   // TRYBE against Meta, per brand (lib/ad-gap): only once TRYBE was read.
   const gaps = useMemo<AdGap[]>(() => (v && trybe.read ? adGaps(v.brands.map((b) => {
     const info = state?.brands.find((x) => x.brandKey === b.brandKey)
-    return { brandKey: b.brandKey, brandId: info?.brandId ?? null, name: b.name, active: b.active, withMyId: b.withMyId, scanned: !!b.lastScannedAt || (info?.read ?? 0) > 0, complete: b.complete }
+    return { brandKey: b.brandKey, brandId: info?.brandId ?? null, name: b.name, active: b.active, withMyId: b.withMyId, unsure: b.learned + b.hidden, scanned: !!b.lastScannedAt || (info?.read ?? 0) > 0, complete: b.complete }
   }), trybe.read) : []), [v, state, trybe.read])
   const gapNeeds = gapAlerts(gaps)
   // What Ad Watch read in Meta for one brand, for the Paid link check: by TRYBE brand id, else by name.
@@ -251,7 +251,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     const info = state?.brands.find((x) => (brandId && x.brandId === brandId) || normName(x.name) === normName(name))
     if (!info) return null
     const b = v?.brands.find((x) => x.brandKey === info.brandKey)
-    return { active: b?.active ?? 0, withMyId: b?.withMyId ?? 0, scanned: !!info.lastScannedAt || (info.read ?? 0) > 0 }
+    return { active: b?.active ?? 0, withMyId: b?.withMyId ?? 0, learned: b?.learned ?? 0, hidden: b?.hidden ?? 0, scanned: !!info.lastScannedAt || (info.read ?? 0) > 0 }
   }
   const brandsRead = (state?.brands ?? []).filter((b) => (b.read || 0) > 0).length
   const shownAds = useMemo(() => (v?.ads || []).filter((a) => a.rule && !a.stoppedOn && (brandFilter === 'all' || a.brandKey === brandFilter)), [v, brandFilter])
@@ -295,6 +295,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         <div className="flex flex-wrap gap-2 mb-3 text-[12px]">
           <Stat label="Active ads running your videos" value={n(v.totals.active)} />
           <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
+          {v.totals.learned > 0 && <Stat label="ID seen only on your ads" value={n(v.totals.learned)} tone={AMBER} />}
+          {v.totals.hidden > 0 && <Stat label="Link MVP could not see" value={n(v.totals.hidden)} tone={AMBER} />}
           <Stat label="Brands running your videos" value={n(v.totals.brands)} />
           <Stat label="Ads read" value={`${n(readAll)} at ${n(brandsRead)} ${brandsRead === 1 ? 'brand' : 'brands'}`} tone={readAll ? undefined : AMBER} />
           <Stat label="From a brand's own page" value={n(v.totals.brandPage)} />
@@ -303,8 +305,15 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         </div>
       )}
       {/* WHAT AN AD WITHOUT YOUR ID COSTS (TRYBE support, 2026-12-15): pay follows the link, never Meta's count. */}
-      {v && pane !== 'paid' && v.totals.active > v.totals.withMyId && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(v.totals.active - v.totals.withMyId)} of the {n(v.totals.active)} ads running your videos {v.totals.active - v.totals.withMyId === 1 ? 'does' : 'do'} not carry your Trybe ID in {v.totals.active - v.totals.withMyId === 1 ? 'its' : 'their'} link. Sales from {v.totals.active - v.totals.withMyId === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
+      {v && pane !== 'paid' && noIdAds(v) > 0 && (
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(noIdAds(v))} of the {n(v.totals.active)} ads running your videos {noIdAds(v) === 1 ? 'does' : 'do'} not carry your Trybe ID in {noIdAds(v) === 1 ? 'its' : 'their'} link. Sales from {noIdAds(v) === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
+      )}
+      {/* Neither yes nor no: never folded into the red line above, never shown as yours. */}
+      {v && pane !== 'paid' && (v.totals.learned > 0 || v.totals.hidden > 0) && (
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{[
+          v.totals.learned ? `${n(v.totals.learned)} ${v.totals.learned === 1 ? 'ad carries a Trybe ID' : 'ads carry Trybe IDs'} MVP saw only on ads with your name. TRYBE's list of your videos does not show ${v.totals.learned === 1 ? 'it' : 'them'}, so MVP cannot confirm ${v.totals.learned === 1 ? 'it is' : 'they are'} yours.` : '',
+          v.totals.hidden ? `MVP could not see the link of ${n(v.totals.hidden)} ${v.totals.hidden === 1 ? 'ad' : 'ads'} with your name (no link on the card, or a short link), so whether ${v.totals.hidden === 1 ? 'it carries' : 'they carry'} your Trybe ID is not known.` : '',
+        ].filter(Boolean).join(' ')}</p>
       )}
       {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
       {v && pane !== 'paid' && !v.totals.active && !scanning && (
@@ -406,7 +415,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
                 <tr key={b.brandKey} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
                   <td className="py-1.5 pr-3 font-semibold">{b.name}<p className="font-normal text-[11.5px] max-w-[28ch]" style={soft}>{b.note}</p></td>
                   <td className="py-1.5 pr-3 tabular-nums">{n(b.active)}{b.brandPage ? <span style={soft}> ({n(b.brandPage)} from its page)</span> : null}</td>
-                  <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.active && b.withMyId < b.active ? AMBER : undefined }}>{b.active ? `${n(b.withMyId)} of ${n(b.active)}` : ''}</td>
+                  <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.active && b.withMyId < b.active ? AMBER : undefined }}>{b.active ? `${n(b.withMyId)} of ${n(b.active)}` : ''}{b.learned ? <p className="text-[11px]">{n(b.learned)} seen only on your ads</p> : null}{b.hidden ? <p className="text-[11px]">{n(b.hidden)} link{b.hidden === 1 ? '' : 's'} not visible</p> : null}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.firstStart ?? ''}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.lastStart ?? ''}</td>
                   <td className="py-1.5 pr-3 text-[11.5px]">{b.landings.slice(0, 4).map((l) => `${l.page} (${l.ads})`).join(', ')}{b.landings.length > 4 ? ` and ${b.landings.length - 4} more` : ''}</td>
@@ -459,11 +468,13 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       <details className="mt-3 text-[12px]" style={soft}>
         <summary className="cursor-pointer font-semibold">What Ad Watch can and cannot see</summary>
         <ul className="list-disc ml-5 mt-1 space-y-0.5">
+          <li>SCOUT reads Meta&rsquo;s Ad Library for the United States only, so an ad shown only in other countries is not seen.</li>
           <li>Meta shows no spend, views or sales for US ads. Ad Watch shows where your videos run, not what they earn; TRYBE&rsquo;s Earnings show that.</li>
           <li>Only active ads can be seen, so history starts with your first scan. An ad is called stopped only when a complete scan no longer finds it.</li>
           <li>Meta groups some ads under one card (&ldquo;N ads use this creative&rdquo;), so a few can be missed even reading both the page and the search.</li>
           <li>Not covered: TikTok and other networks, ads that stopped before your first scan, and brand-page ads whose link carries no Trybe ID.</li>
           <li>An ad is called yours only when its link carries one of your Trybe video IDs, or it shows your Meta name as &ldquo;your name with the brand&rdquo;.</li>
+          <li>A link shows green only when TRYBE lists its Trybe ID as one of your videos. An ID MVP saw only on ads with your name shows amber, and a card with no link or a short link shows as not known: MVP never opens a link that carries your Trybe ID, so it cannot see behind a short link.</li>
           {v && !v.totals.active && idCheckLine(v.idCheck) && <li>{idCheckLine(v.idCheck)!.text}</li>}
         </ul>
       </details>
@@ -480,9 +491,14 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   )
 }
 
+/** Ads running the member's videos whose link is seen and does not carry their ID. */
+const noIdAds = (v: AdWatchView): number => Math.max(0, v.totals.active - v.totals.withMyId - v.totals.learned - v.totals.hidden)
+
 function AdLine({ a }: { a: ShownAd }) {
   const carries = a.idState === 'mine'
     ? <span className="inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={12} /> The link carries your Trybe ID</span>
+    : a.idState === 'learned' ? <span style={{ color: AMBER }} title="TRYBE's list of your videos does not show this ID, so MVP cannot confirm it is yours.">Trybe ID {a.trybeVideoId}, seen only on ads with your name</span>
+    : a.idState === 'hidden' ? <span style={{ color: AMBER }}>{a.landingDomain ? `A short link (${a.landingDomain}): MVP cannot see whether it carries your Trybe ID` : 'No link on the card: whether it carries your Trybe ID is not known'}</span>
     : a.idState === 'none' ? <span className="inline-flex items-center gap-1" style={{ color: RED }}><X size={12} /> No Trybe ID in the link</span>
       : a.idState === 'other' ? <span style={{ color: RED }}>Another Trybe ID: {a.trybeVideoId}</span>
         : <span style={{ color: AMBER }}>Trybe ID {a.trybeVideoId}, not yet tied to you</span>
@@ -494,7 +510,7 @@ function AdLine({ a }: { a: ShownAd }) {
         <p className="text-[11px]" style={soft}>Open in Meta&rsquo;s Ad Library</p>
       </td>
       <td className="p-2 whitespace-nowrap">{a.startedOn ? `Started ${a.startedOn}` : 'Start not shown'}{a.daysRunning != null ? <p className="text-[11px]" style={soft}>{n(a.daysRunning)} days running</p> : null}{a.isNew ? <p className="text-[11px] font-semibold" style={{ color: PURPLE }}>New</p> : null}</td>
-      <td className="p-2">{a.landingUrl && withoutTrybeId(a.landingUrl) ? <a href={withoutTrybeId(a.landingUrl)!} target="_blank" rel="noopener noreferrer" className="underline" title="Opens the store page without your Trybe ID, so it does not count as a click on your video">{landingPage(a.landingUrl, a.landingDomain)}</a> : 'No link'}<p className="text-[11px]">{carries}</p></td>
+      <td className="p-2">{a.landingUrl && withoutTrybeId(a.landingUrl) ? <a href={withoutTrybeId(a.landingUrl)!} target="_blank" rel="noopener noreferrer" className="underline" title="Opens the store page without your Trybe ID, so it does not count as a click on your video">{landingPage(a.landingUrl, a.landingDomain)}</a> : a.landingUrl ? <span title="A short link is never opened from MVP: it may carry your Trybe ID, and a visit would count as a click on your video">{landingPage(a.landingUrl, a.landingDomain)}</span> : 'No link'}<p className="text-[11px]">{carries}</p></td>
       <td className="p-2 max-w-[32ch]" style={soft}>{a.adText ? `${a.adText.slice(0, 110)}${a.adText.length > 110 ? '…' : ''}` : ''}</td>
       <td className="p-2 text-[11px] whitespace-nowrap" style={soft}>
         {a.kind === 'brand-only' ? 'Runs from the brand’s own page' : 'Partnership with your name'}

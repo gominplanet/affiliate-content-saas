@@ -25,7 +25,7 @@ import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { plusCountWindow, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS } from '@/lib/trybe-plan'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
-import { brandKeyOf } from '@/lib/ad-watch'
+import { brandKeyOf, linkHidden } from '@/lib/ad-watch'
 import {
   REPLY_SYSTEM, checkReplyRead, nextFollowUpAt, normKey, parseListing, pooledFacts, ruleRead, waitingOf,
   type AdFacts, type Answer, type Model, type PayBasis, type Pooled, type ReqKind, type Request as AskRequest, type Store,
@@ -193,7 +193,8 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
     const others = Array.isArray(b?.other_advertisers) ? (b!.other_advertisers as Array<{ name?: unknown }>).map((o) => s(o?.name, 80)).filter(Boolean) : []
     return {
       active: here.length, firstStart: starts[0] ?? null,
-      withoutId: here.filter((a) => a.kind === 'partnership-mine' && !a.trybe_video_id).length,
+      // A link MVP could not see (none on the card, or a short link) is not known to lack the ID.
+      withoutId: here.filter((a) => a.kind === 'partnership-mine' && !a.trybe_video_id && !linkHidden(a.landing_domain)).length,
       domains: Array.from(new Set(here.map((a) => (a.landing_domain || '').toLowerCase()).filter(Boolean))).slice(0, 8),
       otherPages: others.slice(0, 6), notConnected: !!b?.not_connected, paysOnSpend: !!b?.pays_on_spend,
     }

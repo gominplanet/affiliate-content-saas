@@ -268,15 +268,22 @@ export function nothingParts(b: PaidBrand): string {
 }
 
 /** What Ad Watch read in Meta for one brand, beside TRYBE's numbers. */
-export function metaLine(m: { active: number; withMyId: number; scanned: boolean } | null, brand: string, trybeClicks = 0): { text: string; tone: 'ok' | 'bad' | 'none' } {
+export function metaLine(m: { active: number; withMyId: number; learned?: number; hidden?: number; scanned: boolean } | null, brand: string, trybeClicks = 0): { text: string; tone: 'ok' | 'bad' | 'none' } {
   if (!m || !m.scanned) return { text: `Not read in Meta's Ad Library yet. A scan shows, ad by ad, whether each link carries your Trybe ID.`, tone: 'none' }
   // None found while TRYBE counts clicks on the ads (Seb's NOBL read): the
   // ads ran, so Meta's search did not show them. Never "no ads".
   if (!m.active && trybeClicks > 0) return { text: `Ad Watch found no ad running your videos at ${brand} in Meta's Ad Library, though TRYBE counts ${plural(trybeClicks, 'link click')} on their ads in ${PAID_READ_DAYS} days. So the ads ran, and Meta's search did not show them; a scan another day may.`, tone: 'none' }
   if (!m.active) return { text: `Ad Watch found no ad running your videos at ${brand} in Meta's Ad Library.`, tone: 'none' }
   if (m.withMyId >= m.active) return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}, and every link carries your Trybe ID.`, tone: 'ok' }
-  const off = m.active - m.withMyId
-  return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}; ${plural(off, 'of them does', 'of them do')} not carry your Trybe ID, so sales from ${off === 1 ? 'it' : 'those'} pay you nothing.`, tone: 'bad' }
+  // Neither yes nor no: an ID seen only on ads with the member's name, or a link MVP could not see.
+  const learned = m.learned ?? 0, hidden = m.hidden ?? 0
+  const off = Math.max(0, m.active - m.withMyId - learned - hidden)
+  const unsure = [
+    learned ? `${plural(learned, 'carries', 'carry')} a Trybe ID MVP saw only on ads with your name, which TRYBE has not confirmed as yours` : '',
+    hidden ? `MVP could not see the link of ${hidden.toLocaleString('en-US')} (no link on the card, or a short link)` : '',
+  ].filter(Boolean)
+  if (!off) return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}; ${unsure.join('; ')}.`, tone: 'none' }
+  return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}; ${plural(off, 'of them does', 'of them do')} not carry your Trybe ID, so sales from ${off === 1 ? 'it' : 'those'} pay you nothing.${unsure.length ? ` Of the rest, ${unsure.join('; ')}.` : ''}`, tone: 'bad' }
 }
 
 /** "Nov 15 to Dec 8": the days whose clicks have had their whole 7 days. No year. */
