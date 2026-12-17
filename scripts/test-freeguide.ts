@@ -488,6 +488,12 @@ check('and so does the footer',
   if (/VIDEO_EDITING_OFF: boolean = true/.test(read('lib/video-editing.ts'))) {
     check('the guide sells no video editing while it is off',
       !/Video Builder|finished videos/i.test(HTML3), (HTML3.match(/[^.<>]*(Video Builder|finished videos)[^.<>]*/i) ?? [''])[0])
+    // THE CHECKLIST TOO (2026-12-17, Seb: "Fix the free guide checklist too"): its TRYBE MVP Plus line still said
+    // "Want MVP to make the videos too? TRYBE MVP Plus adds the Video Builder" after the guide itself had moved on.
+    const CL = existsSync('public/freeguide/checklist.html') ? read('public/freeguide/checklist.html') : ''
+    check('the checklist sells TRYBE MVP Plus on its scripts, with no video editing',
+      CL.length > 0 && !/Video Builder|finished videos|make the videos/i.test(CL) && /data-k="tm-plus"><span>Want MVP to write your scripts too\? TRYBE MVP Plus writes 500 brand scripts a month, ten at a time/.test(CL) && /href="\/freeguide#trybe-mvp-plus"/.test(CL) && /id="trybe-mvp-plus"/.test(HTML3),
+      (CL.match(/[^.<>]*(Video Builder|finished videos|make the videos)[^.<>]*/i) ?? [''])[0])
   }
   // TRYBE MVP FREE AND PLUS EXIST (2026-11-19, 2026-11-30), so the panel may
   // no longer say there is one plan or no free tier.
