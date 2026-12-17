@@ -323,7 +323,10 @@ export async function POST(request: Request) {
     if (v.error) return NextResponse.json({ error: missingTable(v.error) ? NOT_SET_UP : v.error.message }, { status: missingTable(v.error) ? 503 : 500 })
     const seen = new Set<string>()
     const thumbs: Array<{ sid: string; url: string; product: string | null }> = []
-    for (const r of v.rows) {
+    // A video's thumbnail as TRYBE gave it on the latest read first: rows from
+    // a picture match or an ad keep the link they were saved with.
+    const fresh = (r: { id_from: string }) => (r.id_from === 'picture' || r.id_from === 'ad' ? 1 : 0)
+    for (const r of [...v.rows].sort((x, y) => fresh(x) - fresh(y))) {
       if (!r.submission_id || !r.thumbnail || !/^https:\/\//.test(r.thumbnail) || seen.has(r.submission_id)) continue
       if (!((brandId && r.brand_id === brandId) || (name && normName(r.brand_name) === name))) continue
       seen.add(r.submission_id)

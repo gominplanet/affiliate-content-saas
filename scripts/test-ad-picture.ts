@@ -211,6 +211,8 @@ function main() {
   const AR = read('app/api/ad-watch/route.ts')
   check('the route keeps picture IDs below links, above guesses, and never moves an ID to another video', /rank = \{ link: 0, 'short-id': 1, picture: 2, 'id-start': 3, ad: 4 \}/.test(AR) && /!\(r\.id_from === 'picture' && keptSub\.get\(r\.trybe_id\) && keptSub\.get\(r\.trybe_id\) !== r\.submission_id\)/.test(AR) && /v\.id_from === 'picture' \? v\.id_from/.test(AR))
   check('the thumbnails action hands back one per video, at most 400, by brand', /if \(action === 'thumbs'\)/.test(AR) && /thumbs\.length >= 400/.test(AR) && /seen\.has\(r\.submission_id\)/.test(AR))
+  check('a video\'s thumbnail as TRYBE gave it on the latest read comes before one a picture match saved', /const fresh = \(r: \{ id_from: string \}\) => \(r\.id_from === 'picture' \|\| r\.id_from === 'ad' \? 1 : 0\)/.test(AR) && /for \(const r of \[\.\.\.v\.rows\]\.sort\(\(x, y\) => fresh\(x\) - fresh\(y\)\)\)/.test(AR))
+  check('TRYBE\'s image server (cdn.jointrybe.com) is covered by the TRYBE access SCOUT already asks for, so only Facebook\'s needs a new OK', MF.optional_host_permissions.includes('https://*.jointrybe.com/*'))
   check('the store notes say what 1.74.0 reads and that no picture leaves the browser', /Latest release: \*\*1\.74\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')) && /no picture leaves the browser and none is kept/.test(read('extension/CHROME-WEB-STORE.md')))
 
   if (failed) { console.log(`\n❌ ad-picture: ${failed} failed`); process.exit(1) }
