@@ -28,10 +28,9 @@ import {
   type AdFacts, type Answer, type Ask, type DealKind, type Model, type PayBasis, type Pooled, type ProgramIn, type ReplyRead, type ReqKind, type Request, type Store,
 } from '@/lib/attribution-check'
 import {
-  AD_SET_FROM, CAMPAIGN_WORDS, OWN_WORDS, RETAINER_SENDABLE, RETAINER_WORDS, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal, readDealReply, retainerList, stageOf,
-  type Campaign, type RetainerRow, type DealAnswer, type DealAsk, type DealFacts, type DealStage, type OwnAdSet, type PooledAdSet, type RetainerSaid,
+  AD_SET_FROM, CAMPAIGN_WORDS, OWN_WORDS, RETAINER_WORDS, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal, readDealReply, stageOf,
+  type Campaign, type DealAnswer, type DealAsk, type DealFacts, type DealStage, type OwnAdSet, type PooledAdSet, type RetainerSaid,
 } from '@/lib/brand-deals'
-import { RETAINER_COMMIT_MAX, retainerCommit } from '@/lib/retainer-ask'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
@@ -42,16 +41,16 @@ const box = { borderColor: 'var(--border-2)' }
 const input = { borderColor: 'var(--border-2)', background: 'var(--surface)' }
 const n = (x: number) => x.toLocaleString('en-US')
 
-type SentRequest = Request & { id: string; programId: string; text: string; channel: string | null; trigger: string | null }
-type ProgramView = {
+export type SentRequest = Request & { id: string; programId: string; text: string; channel: string | null; trigger: string | null }
+export type ProgramView = {
   programId: string; brandKey: string; brandId: string | null; brandName: string; programKey: string; programName: string | null
   listingText: string | null; joinedAt: string | null; submitted: number | null; approved: number | null; words: string
   ads: AdFacts | null; mine: Answer[]; requests: SentRequest[]; pooled: Pooled | null
   deals: { mine: DealAnswer[]; pooled: PooledAdSet | null }
 }
-type ViewData = { share: boolean; dealsReady: boolean; programs: ProgramView[] }
+export type ViewData = { share: boolean; dealsReady: boolean; programs: ProgramView[] }
 
-const CHANNEL_WORDS: Record<string, string> = { trybe: 'Trybe messages', email: 'Email', group: 'Group chat', other: 'Somewhere else' }
+export const CHANNEL_WORDS: Record<string, string> = { trybe: 'Trybe messages', email: 'Email', group: 'Group chat', other: 'Somewhere else' }
 const STAGE_RANK: Record<DealStage, number> = { 'ad-set-reached': 0, 'ad-set-near': 1, retainer: 2, 'ad-set-asked': 3 }
 const DEAL_TITLE: Record<DealStage, (b: string) => string> = {
   'ad-set-reached': (b) => `Ask ${b} to set up your own ad set`,
@@ -61,7 +60,7 @@ const DEAL_TITLE: Record<DealStage, (b: string) => string> = {
 }
 const TRIGGER_RANK: Record<Ask['trigger'], number> = { gap: 0, store: 1, window: 2, 'ad-spend': 3, 'ads-running': 4, pooled: 5, hint: 6, 'before-first-video': 7, joined: 8, reconfirm: 9 }
 
-async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
+export async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
   try {
     const r = await fetch('/api/attribution', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) })
     const d = await r.json().catch(() => ({})) as T & { error?: string }
@@ -81,12 +80,12 @@ const programIn = (v: ProgramView, trybe: TrybeRead | null = null): ProgramIn =>
   mine: v.mine, requests: v.requests.filter((r) => !isDealKind(r.kind)), pooled: v.pooled,
 })
 const dealIn = (v: ProgramView) => ({ brandName: v.brandName, approved: v.approved, mine: v.deals.mine, pooled: v.deals.pooled, requests: v.requests.filter((r) => isDealKind(r.kind)) })
-const dealFactsOf = (v: ProgramView, extra: Partial<DealFacts> = {}): DealFacts => {
+export const dealFactsOf = (v: ProgramView, extra: Partial<DealFacts> = {}): DealFacts => {
   const ad = latestDeal(v.deals.mine, 'ad_set')
   return { brand: v.brandName, approved: v.approved, videosMin: ad?.videosMin ?? null, videosMax: ad?.videosMax ?? null, ...extra }
 }
-const trybeBrandUrl = (id: string | null) => (id ? `https://jointrybe.com/creator/brands/${encodeURIComponent(id)}` : 'https://jointrybe.com/creator')
-const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copied. Paste it to the brand and send it yourself.') } catch { toast.error('Could not copy: select the text and copy it.') } }
+export const trybeBrandUrl = (id: string | null) => (id ? `https://jointrybe.com/creator/brands/${encodeURIComponent(id)}` : 'https://jointrybe.com/creator')
+export const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copied. Paste it to the brand and send it yourself.') } catch { toast.error('Could not copy: select the text and copy it.') } }
 
 export default function TrybeAttribution() {
   const [data, setData] = useState<ViewData | null>(null)
@@ -168,7 +167,7 @@ export default function TrybeAttribution() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><MessageSquareText size={16} /></span>
         <p className="min-w-[12rem] flex-1 text-[12px]" style={soft}>
-          Each brand chooses how Trybe credits your sales, and Trybe no longer shows which: every program reads &ldquo;% of GMV&rdquo;. MVP drafts a short question for each brand. You send it; MVP never sends anything for you.
+          Each brand chooses how Trybe credits your sales, and Trybe no longer shows which: every program reads &ldquo;% of GMV&rdquo;. MVP drafts a short question for each brand. You send it: MVP never sends anything from this page.
         </p>
         {data && (
           <label className="text-[12px] inline-flex items-center gap-1.5 cursor-pointer" title="Only the facts about the brand are shared: how it counts sales, the window, its stores and the date. Never who asked, what you earn, your ads or the brand contact's name.">
@@ -205,7 +204,10 @@ export default function TrybeAttribution() {
           </ul>
           {dealAsks.length > 6 && <button onClick={() => setShowAllDeals((x) => !x)} className="text-[12px] font-semibold mb-4 underline" style={{ color: PURPLE }}>{showAllDeals ? 'Show fewer' : `Show all ${n(dealAsks.length)} brands`}</button>}
 
-          <RetainerList programs={data.programs} now={now} onChanged={load} />
+          {/* RETAINERS HAS ITS OWN PAGE (Seb, 2026-12-17): the retainer message for every brand, sent on Trybe from MVP. */}
+          <p className="text-[12.5px] mb-4 rounded-lg px-3 py-2 inline-flex items-center gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }}>
+            <Handshake size={14} style={{ color: PURPLE }} /><span>Your retainers, and the retainer or own ad set message for every brand, which MVP sends on Trybe when you press Send, are in <a href="/trybe?tab=retainers" className="font-semibold underline" style={{ color: PURPLE }}>Retainers</a>.</span>
+          </p>
 
           <h3 className="text-[13px] font-semibold mb-1.5">Your brands</h3>
           {rows.length === 0 && <p className="text-[12.5px]" style={soft}>No brands yet. Join a brand on Trybe, or scan your ads in Ad Watch.</p>}
@@ -218,7 +220,7 @@ export default function TrybeAttribution() {
   )
 }
 
-function Chip({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }) {
+export function Chip({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'bad' | 'info' }) {
   const c = tone === 'ok' ? GREEN : tone === 'warn' ? AMBER : tone === 'bad' ? RED : 'var(--text-2)'
   return <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded" style={{ color: c, background: 'var(--surface-2)' }}>{text}</span>
 }
@@ -498,126 +500,6 @@ function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
 
 /** The ad set or retainer ask (lib/brand-deals). MVP drafts it from TRYBE's
  *  count of approved videos and what the member types; the member sends it. */
-// ── EVERY BRAND, ONE LIST (Seb, 2026-12-17: "Yes, add the retainer tribe list") ──
-// The retainer message for every Trybe brand, ready to copy, so the member can ask them all in one sitting. Sending
-// stays the member's: copy, send on Trybe, press "I sent it". Marks made here show at once; the page reads Trybe
-// again when the list is closed.
-function RetainerList({ programs, now, onChanged }: { programs: ProgramView[]; now: number; onChanged: () => void }) {
-  const [open, setOpen] = useState(false)
-  const [commit, setCommit] = useState('')
-  const [showAll, setShowAll] = useState(false)
-  const [marks, setMarks] = useState<Record<string, 'sent' | 'put-off' | 'closed'>>({})
-  const list = useMemo(() => retainerList(programs.map((v) => ({ programId: v.programId, brandKey: v.brandKey, brandName: v.brandName, approved: v.approved, mine: v.deals.mine, requests: v.requests })), now), [programs, now])
-  const byId = useMemo(() => new Map(programs.map((v) => [v.programId, v])), [programs])
-  const c = retainerCommit(commit)
-  const ready = list.filter((r) => RETAINER_SENDABLE.has(r.state) && marks[r.brandKey] !== 'sent' && marks[r.brandKey] !== 'put-off').length
-  const shown = showAll ? list : list.slice(0, 15)
-  const toggle = () => {
-    if (open && Object.keys(marks).length) { setMarks({}); onChanged() }
-    setOpen((x) => !x)
-  }
-  if (!list.length) return null
-  return (
-    <div className="rounded-lg border p-2.5 mb-4 text-[12.5px]" style={box}>
-      <button onClick={toggle} className="w-full text-left flex flex-wrap items-center gap-2" aria-expanded={open}>
-        <Handshake size={14} style={{ color: PURPLE }} />
-        <span className="font-semibold text-[13px] flex-1 min-w-[12rem]">Retainer messages for all your brands</span>
-        <Chip text={`${n(ready)} ready to send`} tone={ready ? 'info' : 'ok'} />
-        {open ? <ChevronUp size={13} style={soft} /> : <ChevronDown size={13} style={soft} />}
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          <p style={soft}>A message for every Trybe brand you work with, so you can ask them all in one sitting. Each asks whether the brand offers monthly retainers for creators who commit to a set number of videos a month, and names no amount: the brand says its terms. It says only what Trybe shows (how many of your videos the brand approved) and the number you type here.</p>
-          <label className="flex flex-wrap items-center gap-2">
-            <span>Videos a month you could commit to (optional, goes in every message)</span>
-            <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" value={commit} onChange={(e) => setCommit(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="8" aria-label="Videos a month you could commit to" className="rounded border px-2 py-1 text-[12.5px] w-20" style={input} />
-          </label>
-          <p style={soft}>MVP does not send these. Copy each one, send it to the brand on Trybe, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up. One ask at a brand at a time, so a brand still answering your ad set ask waits.</p>
-          <ul className="space-y-1.5">
-            {shown.map((r) => { const v = byId.get(r.programId); return v ? <li key={r.brandKey}><RetainerListRow r={r} v={v} commit={c} mark={marks[r.brandKey] ?? null} onMark={(m) => setMarks((x) => ({ ...x, [r.brandKey]: m }))} /></li> : null })}
-          </ul>
-          {list.length > 15 && <button onClick={() => setShowAll((x) => !x)} className="text-[12px] font-semibold underline" style={{ color: PURPLE }}>{showAll ? 'Show fewer' : `Show all ${n(list.length)} brands`}</button>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function RetainerListRow({ r, v, commit, mark, onMark }: { r: RetainerRow; v: ProgramView; commit: number | null; mark: 'sent' | 'put-off' | 'closed' | null; onMark: (m: 'sent' | 'put-off' | 'closed') => void }) {
-  const [editing, setEditing] = useState(false)
-  const [contact, setContact] = useState('')
-  const [channel, setChannel] = useState('trybe')
-  const [edited, setEdited] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const text = edited ?? dealDraft('retainer', dealFactsOf(v, { contact, commit }))
-  const sendable = (RETAINER_SENDABLE.has(r.state) && (r.state !== 'no-answer' || !r.openId)) || mark === 'closed'
-  const sent = async () => {
-    setBusy(true)
-    const x = await api({ action: 'sent', programId: v.programId, kind: 'retainer', trigger: 'retainer-list', text, channel })
-    setBusy(false)
-    if (!x.ok) { toast.error(x.error || 'Not recorded.'); return }
-    toast.success(`Recorded. MVP will remind you to follow up if ${v.brandName} has not answered in 5 days.`)
-    onMark('sent')
-  }
-  const notNow = async () => {
-    setBusy(true)
-    const x = await api({ action: 'not-now', programId: v.programId, kind: 'retainer', trigger: 'retainer-list' })
-    setBusy(false)
-    if (!x.ok) { toast.error(x.error || 'Not saved.'); return }
-    toast.success(`Put off. MVP will not offer it at ${v.brandName} again for 60 days.`)
-    onMark('put-off')
-  }
-  const stopWaiting = async () => {
-    if (!r.openId) return
-    setBusy(true)
-    const x = await api({ action: 'dismiss', requestId: r.openId })
-    setBusy(false)
-    if (!x.ok) { toast.error(x.error || 'Not closed.'); return }
-    toast.success('Closed. You can ask again now.')
-    onMark('closed')
-  }
-  const said = mark === 'sent' ? 'Sent just now. MVP will remind you to follow up.' : mark === 'put-off' ? 'Put off for 60 days.' : mark === 'closed' ? 'The unanswered ask is closed. You can ask again.' : r.words
-  const tone: 'ok' | 'warn' | 'info' = mark === 'sent' || r.state === 'answered' ? 'ok' : r.state === 'follow-up-due' || r.state === 'ad-set-waiting' ? 'warn' : 'info'
-  return (
-    <div className="rounded border px-2 py-1.5" style={box}>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold flex-1 min-w-[9rem]">{v.brandName}</p>
-        {r.state !== 'ready' || mark ? <Chip text={mark === 'sent' ? 'Sent' : mark === 'put-off' ? 'Put off' : mark === 'closed' ? 'Ready again' : RETAINER_STATE_WORDS[r.state]} tone={tone} /> : null}
-      </div>
-      <p style={soft}>{said}</p>
-      {sendable && mark !== 'sent' && mark !== 'put-off' && (
-        <>
-          {!editing && <p className="mt-1 truncate" style={soft} title={text}>&ldquo;{text}&rdquo;</p>}
-          {editing && (
-            <div className="mt-1.5 space-y-1.5">
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Contact&rsquo;s first name (optional)
-                <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
-              </label>
-              <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={4} className="w-full rounded border px-2 py-1.5 text-[12.5px] leading-snug" style={input} aria-label={`The message to ${v.brandName}`} />
-              <label className="text-[12px] inline-flex items-center gap-1" style={soft}>Sent by
-                <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-0.5" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
-              </label>
-            </div>
-          )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2 py-0.5 rounded-lg text-white inline-flex items-center gap-1" style={{ background: PURPLE }}><Copy size={11} /> Copy</button>
-            <a href={trybeBrandUrl(v.brandId)} target="_blank" rel="noopener noreferrer" className="text-[12px] px-2 py-0.5 rounded-lg border inline-flex items-center gap-1" style={{ ...box, color: 'var(--text)' }}><ExternalLink size={11} /> Open {v.brandName} on Trybe</a>
-            <button disabled={busy} onClick={() => void sent()} className="text-[12px] font-semibold px-2 py-0.5 rounded-lg border inline-flex items-center gap-1" style={box}>{busy ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />} I sent it</button>
-            {r.state === 'ready' && !mark && <button disabled={busy} onClick={() => void notNow()} className="text-[12px] px-2 py-0.5 rounded-lg border" style={box}>Not now</button>}
-            <button onClick={() => setEditing((x) => !x)} className="text-[12px] px-2 py-0.5 underline" style={soft}>{editing ? 'Done editing' : 'See or edit the message'}</button>
-          </div>
-        </>
-      )}
-      {r.state === 'no-answer' && r.openId && !mark && <button disabled={busy} onClick={() => void stopWaiting()} className="mt-1.5 text-[12px] px-2 py-0.5 rounded-lg border" style={box}>Stop waiting, so you can ask again</button>}
-      {r.state === 'ad-set-waiting' && <a href={`#attr-${r.brandKey}`} className="mt-1 inline-block text-[12px] underline" style={{ color: PURPLE }}>Go to {v.brandName} under Your brands</a>}
-    </div>
-  )
-}
-
-const RETAINER_STATE_WORDS: Record<RetainerRow['state'], string> = {
-  ready: 'Ready', 'put-off': 'Put off', 'no-answer': 'No answer', 'follow-up-due': 'Follow-up due', waiting: 'Waiting', 'ad-set-waiting': 'Ad set ask waiting', answered: 'Answered',
-}
-
 function DealTask({ row, ask, onDone, offered }: { row: ProgramView; ask: DealAsk; onDone: () => void; offered: boolean }) {
   const [expanded, setExpanded] = useState(!offered)
   const [contact, setContact] = useState('')

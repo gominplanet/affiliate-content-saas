@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Video, type LucideIcon } from 'lucide-react'
+  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -94,6 +94,7 @@ import TrybeAdWatch from '@/components/labs/TrybeAdWatch'
 import TrybeAttribution from '@/components/labs/TrybeAttribution'
 import TrybeSubmissions from '@/components/labs/TrybeSubmissions'
 import TrybeRetainers from '@/components/labs/TrybeRetainers'
+import TrybeRetainersPage from '@/components/labs/TrybeRetainersPage'
 import TrybeIntroVideo from '@/components/labs/TrybeIntroVideo'
 import TrybeSampleGuard from '@/components/labs/TrybeSampleGuard'
 import { readScript, readBrandStats } from '@/lib/trybe-mybrands'
@@ -169,7 +170,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -480,6 +481,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'adwatch', label: 'Ad Watch', icon: Radar, group: 'track', says: 'Whether the ads running your TRYBE videos pay you: TRYBE’s own clicks and earnings per video first, then the Meta ads whose link carries your Trybe ID.' },
   // ATTRIBUTION CHECK (Seb, 2026-12-15; labs-preview attribution_check): how each brand counts your sales.
   { id: 'attribution', label: 'Sales tracking', icon: MessageSquareText, group: 'track', says: 'How each brand counts your sales (Trybe or Meta numbers), the question to ask when you do not know, and what it means for your videos.' },
+  // RETAINERS (Seb, 2026-12-17): the retainers brands agreed, with what each comprises, and the retainer or own ad set ask sent on Trybe.
+  { id: 'retainers', label: 'Retainers', icon: Handshake, group: 'track', says: 'The retainers brands agreed with you and what each one comprises, and the retainer question sent to your Trybe brands from MVP.' },
 ]
 
 /** THE MENU AS TILES (Seb, 2026-10-20: "a lot more modern looking, a lot
@@ -691,7 +694,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     // Ad Watch only where Labs opens it.
     if (t === 'adwatch' && !adWatch) return
     // Sales tracking only where Labs opens it.
-    if (t === 'attribution' && !attribution) return
+    if ((t === 'attribution' || t === 'retainers') && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
     if (proOnly(t as Tab)) { setLockedTab(t as Tab); return }
@@ -4173,6 +4176,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'analytics' && canMyBrands && <TrybeAds canRead={canMyBrands} isAdmin={isAdmin} onPlan={() => go('week')} />}
       {tab === 'adwatch' && adWatch && <TrybeAdWatch attribution={attribution} />}
       {tab === 'attribution' && attribution && <TrybeAttribution />}
+      {tab === 'retainers' && attribution && <TrybeRetainersPage canSend={canInbox} sendWhy={access === 'no-scout' ? 'Sending on Trybe goes through SCOUT, MVP\u2019s Chrome extension. Install SCOUT from the Chrome Web Store (top of this page) to send from here.' : access !== 'granted' ? 'Allow SCOUT on Trybe at the top of this page to send from here.' : 'Sending on Trybe needs a newer SCOUT. Let Chrome update it, then reload this page.'} />}
       {tab === 'submissions' && canMyBrands && <TrybeSubmissions canRead={canMyBrands} isAdmin={isAdmin} />}
       {tab === 'submissions' && !canMyBrands && (
         <p className="text-[13px] rounded-xl border p-4" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>

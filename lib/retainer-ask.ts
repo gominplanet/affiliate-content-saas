@@ -28,7 +28,8 @@ export function retainerCommit(v: unknown): number | null {
  *  none to copy. */
 export function retainerAsk(commit: number | null): string {
   const c = retainerCommit(commit)
-  return 'ask whether the brand offers monthly retainers for creators who commit to a set number of videos a month, and how it works on their side (how many videos a month, and the terms); '
+  // Seb, 2026-12-17: "asking plain and simply if they are interested in working with a retainer with us".
+  return 'ask whether the brand would be interested in working with the creator on a monthly retainer, where the creator commits to a set number of videos a month, and how it would work on their side (how many videos a month, and the terms); '
     + 'never name an amount, a rate, a fee, a budget or a price for it, and let the brand say the terms'
     + (c ? `; say the creator could commit to ${c} ${c === 1 ? 'video' : 'videos'} a month` : '')
 }

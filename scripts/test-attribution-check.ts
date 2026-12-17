@@ -176,13 +176,13 @@ function main() {
   const M = read('supabase/migrations/494_attribution_check.sql')
   check('migration 494: safe to run twice, rows only through MVP', (M.match(/create table if not exists/g) || []).length === 4 && (M.match(/enable row level security/g) || []).length === 4 && !/create policy/.test(M) && /unique \(brand_key, program_key\)/.test(M) && /superseded_by\s+uuid/.test(M))
   const UI = read('components/labs/TrybeAttribution.tsx')
-  check('the page says MVP never sends, and "I sent it" only records', /MVP never sends anything for you/.test(UI) && /MVP does not send this/.test(UI) && !/requestTrybeApi\('POST'/.test(UI))
+  check('the page says MVP never sends, and "I sent it" only records', /MVP never sends anything from this page/.test(UI) && /MVP does not send this/.test(UI) && !/requestTrybeApi\('POST'/.test(UI))
   check('the sharing toggle says what is shared and what never is', /facts about the brand only/.test(UI) && /Never who asked, what you earn, your ads or the brand contact's name/.test(UI))
   check('an AI read that failed looks different from one that worked', /Read by AI\. Check each field before you save\./.test(UI) && /so MVP read it by simple rules/.test(UI))
   check('every link names where it goes', /Open \{row\.brandName\} on Trybe/.test(UI) && !/>\s*(Click here|Open|Go)\s*</.test(UI))
   const O = read('components/labs/TrybeOutreach.tsx')
-  check('a Track page where it is open: Pro, TRYBE MVP Free and Plus', /\{ id: 'attribution', label: 'Sales tracking'[^\n]*group: 'track'/.test(O) && /if \(t === 'attribution' && !attribution\) return/.test(O) && /\{tab === 'attribution' && attribution && <TrybeAttribution \/>\}/.test(O)
-    && /\(attribution \|\| !it\.tabs\.includes\('attribution'\)\)/.test(read('components/labs/TrybeNav.tsx')) && /attribution=\{canUseTrybePreview\('attribution_check', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /attribution=\{previewOpenToPro\('attribution_check'\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /'adwatch', 'attribution'\]/.test(read('lib/trybe-free.ts')))
+  check('a Track page where it is open: Pro, TRYBE MVP Free and Plus', /\{ id: 'attribution', label: 'Sales tracking'[^\n]*group: 'track'/.test(O) && /if \(\(t === 'attribution' \|\| t === 'retainers'\) && !attribution\) return/.test(O) && /\{tab === 'attribution' && attribution && <TrybeAttribution \/>\}/.test(O)
+    && /\(attribution \|\| \(!it\.tabs\.includes\('attribution'\) && !it\.tabs\.includes\('retainers'\)\)\)/.test(read('components/labs/TrybeNav.tsx')) && /attribution=\{canUseTrybePreview\('attribution_check', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /attribution=\{previewOpenToPro\('attribution_check'\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /'adwatch', 'attribution', 'retainers'\]/.test(read('lib/trybe-free.ts')))
   check('Ad Watch\'s alerts open the brand\'s question', /Draft the question for \{a\.brand\} in Sales tracking/.test(read('components/labs/TrybeAdWatch.tsx')) && /tab=attribution&brand=/.test(read('components/labs/TrybeAdWatch.tsx')) && /<TrybeAdWatch attribution=\{attribution\} \/>/.test(O))
 
   if (failed) { console.log(`\n❌ attribution-check: ${failed} failed`); process.exit(1) }

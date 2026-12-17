@@ -88,7 +88,7 @@ export default function TrybeRetainers({ canRead, scoutOpens }: { canRead: boole
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgba(22,163,74,0.12)', color: GREEN }}><Handshake size={16} /></span>
         <div className="min-w-[12rem] flex-1">
           <p className="text-[14.5px] font-bold leading-tight">Retainers</p>
-          <p className="text-[12px]" style={soft}>After a month of steady videos for a brand that pays you, ask for a retainer: a set amount for a set number of videos. MVP drafts the ask; you send it.</p>
+          <p className="text-[12px]" style={soft}>After a month of steady videos for a brand that pays you, ask for a retainer: a set amount for a set number of videos. MVP drafts the ask; you send it. Every retainer you have, with what it comprises, is kept in <a href="/trybe?tab=retainers" className="font-semibold underline" style={{ color: PURPLE }}>Retainers</a>.</p>
         </div>
       </div>
 
