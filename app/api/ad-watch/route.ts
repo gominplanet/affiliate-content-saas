@@ -185,10 +185,11 @@ export async function GET(request: Request) {
   const { db, ownerId } = w
   const all = await loadAll(db, ownerId)
   if (all.error) return NextResponse.json({ error: missingTable(all.error) ? NOT_SET_UP : `Could not read Ad Watch: ${all.error.message}` }, { status: missingTable(all.error) ? 503 : 500 })
-  // Brands whose TRYBE list may leave videos out, and whether ads have proven
-  // how TRYBE makes each video's link (for this member, or for two others).
+  // Brands whose TRYBE list may leave videos out, and whether ads or TRYBE's
+  // own pages have proven how TRYBE makes each video's link (for this member,
+  // or for two others).
   const view = adWatchView(all.ads, all.brands, all.videos, { memberNames: all.metaNames, cutBrands: cutBrandsOf(all.videos, all.brands), ruleProven: linkRuleProven(await linkProofs(db)) })
-  if (view.idCheck.provenBy === 'yours') await keepLinkProof(db, ownerId)
+  if (view.idCheck.provenBy === 'yours' || view.idCheck.provenBy === 'page') await keepLinkProof(db, ownerId)
   const shared = await sharedPagesOf(db, all.brands.map((b) => b.brandId).filter((x): x is string => !!x))
   const last = all.brands.map((b) => b.lastScannedAt).filter((x): x is string => !!x).sort().pop() ?? null
 
@@ -276,11 +277,16 @@ export async function POST(request: Request) {
       thumbnail: typeof v.thumbnail === 'string' && /^https:\/\//.test(v.thumbnail) ? v.thumbnail.slice(0, 1500) : null,
       seen_at: now,
     })).filter((r) => r.trybe_id)
-    // One row per ID; the strongest evidence wins when a submission gave two.
-    const rank = { link: 0, 'short-id': 1, 'id-start': 2 } as Record<string, number>
+    // One row per ID; the strongest evidence wins when a submission gave two,
+    // and never replaces stronger evidence already kept (a link read from the
+    // video's own TRYBE page is not undone by the next scan's id start).
+    const rank = { link: 0, 'short-id': 1, 'id-start': 2, ad: 3 } as Record<string, number>
     const byId = new Map<string, typeof rows[number]>()
     for (const r of rows) { const had = byId.get(r.trybe_id); if (!had || rank[r.id_from] < rank[had.id_from]) byId.set(r.trybe_id, r) }
-    const unique = Array.from(byId.values())
+    const kept = await allRows<{ trybe_id: string; id_from: string }>(db, 'ad_watch_videos', 'trybe_id, id_from', ownerId)
+    if (kept.error) return NextResponse.json({ error: missingTable(kept.error) ? NOT_SET_UP : `Could not read your video IDs: ${kept.error.message}` }, { status: missingTable(kept.error) ? 503 : 500 })
+    const keptRank = new Map(kept.rows.map((k) => [k.trybe_id, rank[k.id_from] ?? 3]))
+    const unique = Array.from(byId.values()).filter((r) => (keptRank.get(r.trybe_id) ?? 9) >= rank[r.id_from])
     for (let i = 0; i < unique.length; i += 500) {
       const { error } = await anyDb(db).from('ad_watch_videos').upsert(unique.slice(i, i + 500))
       if (error) return NextResponse.json({ error: missingTable(error) ? NOT_SET_UP : `Could not save your video IDs: ${error.message}` }, { status: missingTable(error) ? 503 : 500 })

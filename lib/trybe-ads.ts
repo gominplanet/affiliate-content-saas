@@ -19,6 +19,8 @@
 // people, so the double down stage means videos that work as ads, not only
 // approvals. Pure, so it is tested (scripts/test-trybe-ads).
 
+import { trybeIdIn } from './ad-watch'
+
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
@@ -63,17 +65,25 @@ const KEYS: Record<keyof AdTotals, string[]> = {
 
 /** The value under the first of these keys, on the object or inside its
  *  metrics, totals, summary or overview. Pure. */
-function find(o: Obj, keys: string[]): unknown {
-  const places = [o, ...['metrics', 'totals', 'summary', 'overview', 'stats', 'kpis'].map((k) => o[k]).filter(isObj)] as Obj[]
+const placesOf = (o: Obj): Obj[] => [o, ...['metrics', 'totals', 'summary', 'overview', 'stats', 'kpis'].map((k) => o[k]).filter(isObj)] as Obj[]
+
+/** The first of these names in these objects, as sent. */
+function rawAt(places: Obj[], keys: string[]): unknown {
   for (const key of keys) for (const p of places) {
     const k = Object.keys(p).find((n) => n.toLowerCase() === key.toLowerCase())
-    if (k && p[k] != null && p[k] !== '') {
-      const v = p[k]
-      // { value: 12.3 } or { current: 12.3 }, as dashboards often send.
-      return isObj(v) ? (v.value ?? v.current ?? v.total ?? v.amount) : v
-    }
+    if (k && p[k] != null && p[k] !== '') return p[k]
   }
   return undefined
+}
+
+function findAt(places: Obj[], keys: string[]): unknown {
+  const v = rawAt(places, keys)
+  // { value: 12.3 } or { current: 12.3 }, as dashboards often send.
+  return isObj(v) ? (v.value ?? v.current ?? v.total ?? v.amount) : v
+}
+
+function find(o: Obj, keys: string[]): unknown {
+  return findAt(placesOf(o), keys)
 }
 
 /** The answer's own object: TRYBE answers {success, data}. */
@@ -226,6 +236,11 @@ export interface VideoNumbers extends AdTotals {
   tracked: boolean | null
   /** Field names of the answer, one level down. */
   shape: string | null
+  /** The video's own Trybe link ID, when its page carries one link (round 2, Seb, 2026-12-17). */
+  trybeId: string | null
+  /** What videoSheet, byPlatform and spendSummary hold, three levels down,
+   *  as field names and kinds ("tracked: yes/no"), never a value. */
+  deepShape: string | null
 }
 
 const ORDER_KEYS = ['orders', 'totalOrders', 'orderCount', 'ordersCount', 'attributedOrders', 'trackedOrders', 'trybeOrders', 'numOrders']
@@ -233,23 +248,65 @@ const SALES_KEYS = ['sales', 'totalSales', 'gmv', 'totalGmv', 'salesAmount', 'at
 const TRACKED_KEYS = ['trybeTracked', 'isTrybeTracked', 'isTracked', 'tracked', 'trackingEnabled', 'hasTracking', 'isTrackingEnabled']
 const TRACKING_WORD_KEYS = ['trackingStatus', 'tracking', 'attributionStatus', 'trackingType']
 
+/** "Trybe tracked" said as yes or no, a word, or a small card ({ state }). Pure. */
+export function trackedOf(v: unknown, depth = 0): boolean | null {
+  if (typeof v === 'boolean') return v
+  if (typeof v === 'string') {
+    const w = v.toLowerCase().replace(/[_-]+/g, ' ').trim()
+    if (/^(not( trybe)? tracked|untracked|none|off|disabled|no|false|inactive)$/.test(w)) return false
+    if (/^((trybe )?tracked|on|enabled|active|yes|true)$/.test(w)) return true
+    return null
+  }
+  if (isObj(v) && depth < 2) {
+    for (const k of ['value', 'tracked', 'isTracked', 'enabled', 'isEnabled', 'active', 'state', 'status', 'label']) {
+      const t = trackedOf(v[k], depth + 1)
+      if (t !== null) return t
+    }
+  }
+  return null
+}
+
+/** The Trybe link IDs anywhere in an answer, eight levels down. Pure. */
+function linkIdsIn(v: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 8 || v == null || out.size > 4) return
+  if (typeof v === 'string') { const t = trybeIdIn(v); if (t) out.add(t); return }
+  if (Array.isArray(v)) { v.slice(0, 50).forEach((x) => linkIdsIn(x, out, depth + 1)); return }
+  if (isObj(v)) for (const x of Object.values(v).slice(0, 120)) linkIdsIn(x, out, depth + 1)
+}
+
+/** Field names and kinds, never values ("tracked: yes/no, card{label: text}"). Pure. */
+function kindsOf(v: unknown, depth: number): string {
+  if (v == null) return 'empty'
+  if (typeof v === 'boolean') return 'yes/no'
+  if (typeof v === 'number') return 'number'
+  if (typeof v === 'string') return /^https?:\/\//i.test(v.trim()) ? 'link' : 'text'
+  if (Array.isArray(v)) return depth <= 0 ? `list of ${v.length}` : v.length ? `[${kindsOf(v[0], depth - 1)}]` : '[]'
+  if (!isObj(v)) return typeof v
+  if (depth <= 0) return `{${Object.keys(v).slice(0, 14).join(', ')}}`
+  return `{${Object.keys(v).slice(0, 14).map((k) => `${k}: ${kindsOf(v[k], depth - 1)}`).join(', ')}}`
+}
+
 export function readVideoNumbers(json: unknown): VideoNumbers {
   let root = rootOf(json)
   // { analytics: {...} } or { submission: {...} }: the numbers one level in.
   if (isObj(root)) for (const k of ['analytics', 'submission', 'video', 'result']) if (isObj(root[k])) { root = { ...(root[k] as Obj), ...root }; break }
-  if (!isObj(root)) return { ...NO_TOTALS, orders: null, sales: null, tracked: null, shape: null }
+  if (!isObj(root)) return { ...NO_TOTALS, orders: null, sales: null, tracked: null, shape: null, trybeId: null, deepShape: null }
   const o = root
   const totals = totalsOf(o)
-  let tracked: boolean | null = null
-  const t = find(o, TRACKED_KEYS)
-  if (typeof t === 'boolean') tracked = t
-  else {
-    const w = find(o, TRACKING_WORD_KEYS)
-    const words = typeof w === 'string' ? w.toLowerCase().replace(/[_-]+/g, ' ').trim() : ''
-    if (/^(not tracked|untracked|none|off|disabled)$/.test(words)) tracked = false
-    else if (/^(trybe )?tracked$|^(on|enabled|active)$/.test(words)) tracked = true
+  // TRYBE's panel for one video keeps "Trybe tracked" and its money card in
+  // videoSheet (Seb's screenshot, 2026-12-17), so those are read there too.
+  const sheet = isObj(o.videoSheet) ? o.videoSheet : null
+  const places = [...placesOf(o), ...(sheet ? [sheet, ...['moneyCard', 'performance', 'tracked'].map((k) => sheet[k]).filter(isObj)] as Obj[] : [])]
+  let tracked = trackedOf(rawAt(places, TRACKED_KEYS))
+  if (tracked === null) tracked = trackedOf(rawAt(places, TRACKING_WORD_KEYS))
+  const links = new Set<string>()
+  linkIdsIn(o, links)
+  const deep = ['videoSheet', 'byPlatform', 'spendSummary'].filter((k) => o[k] != null).map((k) => `${k}${kindsOf(o[k], 3)}`)
+  return {
+    ...totals, orders: num(findAt(places, ORDER_KEYS)), sales: num(findAt(places, SALES_KEYS)), tracked, shape: shapeOf(o),
+    trybeId: links.size === 1 ? Array.from(links)[0] : null,
+    deepShape: deep.length ? deep.join('; ') : null,
   }
-  return { ...totals, orders: num(find(o, ORDER_KEYS)), sales: num(find(o, SALES_KEYS)), tracked, shape: shapeOf(o) }
 }
 
 /** Field names one level down ("earnings, metrics{linkClicks}"), never a value. Pure. */

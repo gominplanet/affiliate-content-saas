@@ -17,6 +17,7 @@ import { Loader2, AlertTriangle, Check, Copy, Radar, Info, ExternalLink } from '
 import { toast } from 'sonner'
 import { readAds, readHookVideos, readVideoOwn } from './useTrybeAds'
 import type { AdVideo } from '@/lib/trybe-ads'
+import { idStartOf, pageLinkLine } from '@/lib/ad-watch'
 import { paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
 
 const PURPLE = 'var(--accent)'
@@ -51,19 +52,29 @@ type Own = {
   total: number
   why?: string
   shape?: string | null
+  /** Field names and kinds inside videoSheet, byPlatform and spendSummary. */
+  deep?: string | null
   clicks: number
   orders: number
   tracked: number
+  /** Pages that showed the video's Trybe link, and of those, whose ID is the start of the video id. */
+  links: number
+  agree: number
   windowed: boolean | null
 }
-const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tracked: 0, windowed: null }
+const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tracked: 0, links: 0, agree: 0, windowed: null }
 
-export default function TrybePaidLink({ metaOf, onScan, scanning }: {
+/** A Trybe link read from a video's own TRYBE page, kept by Ad Watch as that video's real ID. */
+export type PageLink = { trybeId: string; submissionId: string; brandId: string | null; brandName: string | null; product: string | null }
+
+export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
   /** What Ad Watch read in Meta for this brand, or null when it has no row. */
   metaOf: (brandId: string | null, name: string) => { active: number; withMyId: number; scanned: boolean } | null
   /** Scan just this brand in Meta's Ad Library. */
   onScan?: (b: { brandId: string | null; name: string }) => void
   scanning: boolean
+  /** Trybe links read from videos' own pages, for Ad Watch to keep. */
+  onLinks?: (links: PageLink[]) => void
 }) {
   const [base, setBase] = useState<Base | null>(null)
   const [why, setWhy] = useState<string | null>(null)
@@ -71,6 +82,12 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
   const [own, setOwn] = useState<Map<string, OwnNumbers>>(() => new Map())
   const [ownRun, setOwnRun] = useState<Own>(NO_OWN)
   const runRef = useRef(0)
+  const linksRef = useRef<PageLink[]>([])
+  const sendLinks = useCallback(() => {
+    const l = linksRef.current
+    linksRef.current = []
+    if (l.length && onLinks) onLinks(l)
+  }, [onLinks])
 
   /** EACH VIDEO'S OWN PAGE, for the videos that earned nothing while the
    *  list sent no clicks for them: the clicked ones first. One is asked
@@ -88,13 +105,22 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
     const got = new Map<string, OwnNumbers>()
     const tally: Own = { ...NO_OWN, state: 'reading', total: targets.length }
     setOwnRun(tally)
-    let answeredEmpty = 0, lastShape: string | null = null
+    let answeredEmpty = 0, lastShape: string | null = null, lastDeep: string | null = null
+    linksRef.current = []
     const one = async (v: AdVideo): Promise<'ok' | 'empty' | { why: string }> => {
       const r = await readVideoOwn(v.id, '30d', fresh)
       if (!r.ok) return { why: r.why }
       const x = r.numbers
       lastShape = x.shape
-      const known = x.clicks != null || x.orders != null || x.tracked != null || x.liveAds != null || x.impressions != null
+      lastDeep = x.deepShape ?? lastDeep
+      tally.deep = lastDeep
+      // The video's real Trybe link, when its page shows one (round 2).
+      if (x.trybeId) {
+        tally.links++
+        if (idStartOf(v.id) === x.trybeId) tally.agree++
+        linksRef.current.push({ trybeId: x.trybeId, submissionId: v.id, brandId: v.brandId, brandName: v.brand, product: v.title })
+      }
+      const known = x.clicks != null || x.orders != null || x.tracked != null || x.liveAds != null || x.impressions != null || x.trybeId != null
       if (!known) return 'empty'
       let recent: number | null | undefined
       // Any clicks: their 7 days read too, so the check knows how many are past
@@ -128,7 +154,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
         tally.done++
         if (r === 'empty') answeredEmpty++
         // Answered, but with nothing MVP reads, for every one asked so far: stop and say what came.
-        if (answeredEmpty >= OWN_PROBE && got.size === 0) { runRef.current++; setOwnRun({ ...tally, state: 'empty', shape: lastShape }); return }
+        if (answeredEmpty >= OWN_PROBE && got.size === 0) { runRef.current++; setOwnRun({ ...tally, state: 'empty', shape: lastShape }); sendLinks(); return }
         setOwn(new Map(got)); setOwnRun({ ...tally })
       }
     }
@@ -136,7 +162,8 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
     if (!live()) return
     setOwn(new Map(got))
     setOwnRun({ ...tally, state: got.size === 0 && answeredEmpty > 0 ? 'empty' : 'done', shape: lastShape })
-  }, [])
+    sendLinks()
+  }, [sendLinks])
 
   const read = useCallback(async (fresh = false) => {
     runRef.current++
@@ -234,7 +261,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
           {reading && (
             <p className="mb-2 inline-flex items-center gap-1.5 flex-wrap" style={soft}>
               <Loader2 size={12} className="animate-spin" /> Reading each video&rsquo;s own page on TRYBE for its link clicks, orders and Trybe tracking: {n(ownRun.done)} of {n(ownRun.total)} videos that earned nothing.
-              <button onClick={() => { runRef.current++; setOwnRun((o) => ({ ...o, state: 'stopped' })) }} className="font-semibold underline" style={{ color: PURPLE }}>Stop</button>
+              <button onClick={() => { runRef.current++; setOwnRun((o) => ({ ...o, state: 'stopped' })); sendLinks() }} className="font-semibold underline" style={{ color: PURPLE }}>Stop</button>
             </p>
           )}
           {ownRun.state === 'failed' && (
@@ -255,6 +282,13 @@ export default function TrybePaidLink({ metaOf, onScan, scanning }: {
           {/* What did not come is said, with the names that did, so it can be read next (Seb's read: orders and tracking came for 0). */}
           {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (ownRun.orders === 0 || ownRun.tracked === 0) && ownRun.shape && (
             <p className="mb-2 text-[11.5px] break-words" style={soft}>{ownRun.orders === 0 && ownRun.tracked === 0 ? 'Orders and Trybe tracking' : ownRun.orders === 0 ? 'Orders' : 'Trybe tracking'} did not come under any name MVP reads. What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
+          )}
+          {/* Round 2: the video's real Trybe link, when its own page shows one, and what is inside the page when it does not. */}
+          {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && ownRun.done > 0 && pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree }) && (
+            <p className="mb-2" style={pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree })!.ok ? soft : { color: AMBER }}>{pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree })!.text}</p>
+          )}
+          {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && ownRun.done > 0 && ownRun.deep && (ownRun.orders === 0 || ownRun.tracked === 0 || ownRun.links === 0) && (
+            <p className="mb-2 text-[11.5px] break-words" style={soft}>Inside one video&rsquo;s page (field names and kinds, never values): {ownRun.deep}</p>
           )}
 
           {noClicks && !reading && (

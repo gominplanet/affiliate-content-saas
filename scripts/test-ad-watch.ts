@@ -26,7 +26,7 @@ import {
   adWatchSheets, adWatchView, brandKeyOf, classifyScan, cleanCard, kindOf, landingOf, landingPage, matchOf, myVideosOf, pageIdOf,
   resultCount, scanComplete, scanLine, startedOn, stoppedOf, trybeIdIn, trybeIdsOfSubmission, withoutTrybeId, adLibraryAdUrl, linkHidden,
   slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, pageFromAds, pageFoundLine, pageIdOfHref, pageNameIsBrand, siteHost,
-  submissionsIn, submissionIdOf, submissionShape, pageStep, cutBrandsOf, linkRuleProven, TRYBE_PAGE, TRYBE_PAGES_MAX,
+  submissionsIn, submissionIdOf, submissionShape, pageStep, cutBrandsOf, linkRuleProven, TRYBE_PAGE, TRYBE_PAGES_MAX, idStartOf, pageLinkLine,
   type AdCardIn, type AdRow, type BrandRow, type MyVideo,
 } from '../lib/ad-watch'
 import { buildXlsx, colName, sheetName } from '../lib/xlsx-lite'
@@ -461,11 +461,14 @@ async function main() {
   const prows = [row('31', { trybeVideoId: '3e1f00aa' }), row('32', { trybeVideoId: '9d9d0001' }), row('33', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '3e1f00bb' })]
   const pview = adWatchView(prows, [brand('t:kl', 'Kings Loot', {})], pv, { memberNames: ['Gomin Planet'], now })
   const pst = (id: string) => pview.ads.find((a) => a.libraryId === id)!
-  check('one ad with your name on the start of one of your TRYBE video ids proves it: "yours"', pview.idCheck.provenBy === 'yours' && pview.idCheck.proven === true && pview.idCheck.startMatches === 1, pview.idCheck)
+  check('an ad at the brand on the start of one of your TRYBE video ids proves it, with your name or on the brand\'s own page: "yours"', pview.idCheck.provenBy === 'yours' && pview.idCheck.proven === true && pview.idCheck.startMatches === 2, pview.idCheck)
+  const bview = adWatchView([row('35', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '3e1f00bb' })], [brand('t:kl', 'Kings Loot', {})], pv, { memberNames: ['Gomin Planet'], now })
+  check('the brand\'s own page ad alone proves it too', bview.idCheck.provenBy === 'yours' && bview.idCheck.startMatches === 1 && /^Your Trybe link IDs are proven\. A Trybe ID on an ad at one of your brands is the first 8 characters/.test(idCheckLine(bview.idCheck)!.text), bview.idCheck)
+  check('the same ID at another brand proves nothing', adWatchView([row('36', { brandKey: 't:nb', brandName: 'NOBL', kind: 'brand-only', header: 'NOBL', trybeVideoId: '3e1f00bb' })], [brand('t:kl', 'Kings Loot', {}), brand('t:nb', 'NOBL', {})], pv, { memberNames: ['Gomin Planet'], now }).idCheck.provenBy === null)
   check('proven: that ad is green, and the brand page ad on your other video is green too', pst('31').idState === 'mine' && pst('33').idState === 'mine' && pst('33').rule === 'trybe-id')
   check('proven: an ID on an ad with your name that is none of your videos there is "another Trybe ID", in red', pst('32').idState === 'other' && pview.alerts.some((a) => a.kind === 'other-id' && a.ids.join() === '32'), pview.alerts.map((a) => a.kind))
   const pline = idCheckLine(pview.idCheck)!
-  check('and the line says it is proven, with the counts', pline.ok && /^Your Trybe link IDs are proven\. 1 of the 2 Trybe IDs on ads with your name are the first 8 characters of one of your TRYBE video ids/.test(pline.text) && /the 2 video IDs read from your TRYBE are the IDs your links carry\.$/.test(pline.text), pline.text)
+  check('and the line says it is proven, with the counts', pline.ok && /^Your Trybe link IDs are proven\. 2 Trybe IDs on ads at your brands are the first 8 characters of one of your TRYBE video ids there/.test(pline.text) && /the 2 video IDs read from your TRYBE are the IDs your links carry\.$/.test(pline.text), pline.text)
   // The same, but TRYBE's list of the member's Kings Loot videos may leave some out.
   const cview = adWatchView(prows, [brand('t:kl', 'Kings Loot', {})], pv, { memberNames: ['Gomin Planet'], now, cutBrands: ['Kings Loot'] })
   const cst = (id: string) => cview.ads.find((a) => a.libraryId === id)!
@@ -474,8 +477,9 @@ async function main() {
   check('a brand-page ad with an unknown ID at a cut brand is not called someone else\'s', adWatchView([row('34', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '77777777' })], [brand('t:kl', 'Kings Loot', {})], pv, { memberNames: [], now, cutBrands: ['Kings Loot'] }).ads[0].idState === 'unknown')
   // No ad with the member's name yet, but two other members' ads proved the rule.
   const sv = pv.filter((v) => v.from === 'id-start')
-  const sview = adWatchView([row('41', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '3e1f00aa' })], [brand('t:kl', 'Kings Loot', {})], sv, { memberNames: ['Gomin Planet'], now, ruleProven: true })
-  check('proven by other members\' ads: green for a member with no ad of their own yet', sview.idCheck.provenBy === 'trybe' && sview.ads[0].idState === 'mine', sview.idCheck)
+  const sview = adWatchView([row('41', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '12345678' })], [brand('t:kl', 'Kings Loot', {})], sv, { memberNames: ['Gomin Planet'], now, ruleProven: true })
+  check('proven by other members\' ads: the IDs count for a member with no ad of their own yet, and another ID on the brand\'s page is someone else\'s', sview.idCheck.provenBy === 'trybe' && sview.ads[0].idState === 'other', sview.idCheck)
+  check('not proven: another ID on the brand\'s page is one MVP cannot tie to you yet, never someone else\'s', adWatchView([row('42', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '12345678' })], [brand('t:kl', 'Kings Loot', {})], sv, { memberNames: ['Gomin Planet'], now }).ads[0].idState === 'unknown')
   check('and said as proven from ads that show creators\' names, naming no one', /^TRYBE makes each video's link from the first 8 characters of its TRYBE video id\. MVP proved it from ads that show creators' names, so the 2 video IDs/.test(idCheckLine(sview.idCheck)!.text) && idCheckLine(sview.idCheck)!.ok)
   check('not proven anywhere yet: the guess is still said as a guess', adWatchView([], [brand('t:kl', 'Kings Loot', {})], sv, { memberNames: ['Gomin Planet'], now }).idCheck.provenBy === null
     && /only as the start of each TRYBE video id, which may not be the ID in your ad links/.test(idCheckLine(adWatchView([], [brand('t:kl', 'Kings Loot', {})], sv, { memberNames: ['Gomin Planet'], now }).idCheck)!.text))
@@ -484,6 +488,38 @@ async function main() {
   check('other members proved it, but your own ads at a brand read whole say otherwise: not proven for you, and said', xview.idCheck.provenBy === null && xview.idCheck.contradiction === true && xview.ads[0].idState === 'learned', xview.idCheck)
   check('said as amber, with what to check', idCheckLine(xview.idCheck)!.ok === false && /a Trybe ID on ads with your name, at brands whose list of your videos MVP read whole, is none of your videos there\. So MVP does not count your IDs as proven yet/.test(idCheckLine(xview.idCheck)!.text), idCheckLine(xview.idCheck)!.text)
   check('the rule holds for everyone only once two members\' ads proved it', !linkRuleProven(0) && !linkRuleProven(1) && linkRuleProven(2))
+
+  console.log('\nRound 2: the Trybe link read from the video\'s own page on TRYBE')
+  check('the start of a TRYBE video id', idStartOf('3E1F00AA-0000-4000-8000-000000000001') === '3e1f00aa' && idStartOf('3e1f00aa0000') === '3e1f00aa' && idStartOf('s1') === null && idStartOf(null) === null)
+  const sub = (k: string) => `${k}-0000-4000-8000-000000000001`
+  // The page showed the link, and its ID is the start of the video id (the link row replaced the id start row).
+  const gv: MyVideo[] = [
+    { trybeId: '3e1f00aa', from: 'link', submissionId: sub('3e1f00aa'), brandId: 'kl', brandName: 'Kings Loot', product: 'Gold chest', thumbnail: null },
+    { trybeId: '3e1f00bb', from: 'id-start', submissionId: sub('3e1f00bb'), brandId: 'kl', brandName: 'Kings Loot', product: 'Silver chest', thumbnail: null },
+  ]
+  const gview = adWatchView([row('61', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '3e1f00bb' }), row('62', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '12345678' })], [brand('t:kl', 'Kings Loot', {})], gv, { memberNames: ['Gomin Planet'], now })
+  check('TRYBE\'s own page proves it: every video ID counts, the brand is firm, another ID is someone else\'s', gview.idCheck.provenBy === 'page' && gview.ads[0].idState === 'mine' && gview.ads[1].idState === 'other', gview.idCheck)
+  check('and the line says how it was proven', /^Your Trybe link IDs are proven\. TRYBE's own page for 1 video shows its Trybe link, and its ID is the first 8 characters of the video's TRYBE id/.test(idCheckLine(gview.idCheck)!.text) && idCheckLine(gview.idCheck)!.ok)
+  check('TRYBE\'s page beats other members\' ads and the member\'s own', adWatchView([], [brand('t:kl', 'Kings Loot', {})], gv, { memberNames: [], now, ruleProven: true }).idCheck.provenBy === 'page')
+  // The page showed a link whose ID is NOT the start of the video id.
+  const wv: MyVideo[] = [
+    { trybeId: '3e1f00aa', from: 'id-start', submissionId: sub('3e1f00aa'), brandId: 'kl', brandName: 'Kings Loot', product: 'Gold chest', thumbnail: null },
+    { trybeId: 'c0ffee11', from: 'link', submissionId: sub('3e1f00aa'), brandId: 'kl', brandName: 'Kings Loot', product: 'Gold chest', thumbnail: null },
+    { trybeId: '3e1f00bb', from: 'id-start', submissionId: sub('3e1f00bb'), brandId: 'kl', brandName: 'Kings Loot', product: 'Silver chest', thumbnail: null },
+  ]
+  const wview = adWatchView([row('71', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: '3e1f00bb' }), row('72', { kind: 'brand-only', header: 'Kings Loot', trybeVideoId: 'c0ffee11' })], [brand('t:kl', 'Kings Loot', {})], wv, { memberNames: ['Gomin Planet'], now, ruleProven: true })
+  check('the page says the start of the video id is not the link: those IDs stop counting as yours, the link does', wview.idCheck.ruleWrong === true && wview.idCheck.provenBy === null && wview.ads[0].idState === 'unknown' && wview.ads[1].idState === 'mine' && wview.totals.myVideoIds === 1, { idc: wview.idCheck, ads: wview.ads.map((a) => a.idState) })
+  check('and it is said, in amber', idCheckLine(wview.idCheck)!.ok === false && /so the start of each video id is not your link ID\. MVP uses only the 1 link IDs read from TRYBE/.test(idCheckLine(wview.idCheck)!.text), idCheckLine(wview.idCheck)!.text)
+  check('a brand where only some videos have their link read is not firm: an unknown ID there is never called someone else\'s', wview.ads[0].idState !== 'other')
+  const mv: MyVideo[] = [gv[0], { trybeId: 'c0ffee22', from: 'link', submissionId: sub('3e1f00bb'), brandId: 'kl', brandName: 'Kings Loot', product: null, thumbnail: null }]
+  const mline = idCheckLine(adWatchView([], [brand('t:kl', 'Kings Loot', {})], mv, { memberNames: [], now }).idCheck)!
+  check('pages that disagree: neither proven nor wrong, said as a guess', /^TRYBE's own pages disagree: for 1 video the link's ID is the start of the video's TRYBE id, for 1 video it is not\./.test(mline.text) && !mline.ok, mline.text)
+  check('the Paid link check says what the pages showed: no link, the start of the id, not the start, or both',
+    pageLinkLine({ read: 0, links: 0, agree: 0 }) === null
+    && /^TRYBE's own page for the 96 videos read carries no Trybe link MVP can find/.test(pageLinkLine({ read: 96, links: 0, agree: 0 })!.text)
+    && pageLinkLine({ read: 96, links: 96, agree: 96 })!.ok && /counts your video IDs as proven/.test(pageLinkLine({ read: 96, links: 96, agree: 96 })!.text)
+    && !pageLinkLine({ read: 5, links: 5, agree: 0 })!.ok && /not the start of the video's TRYBE id/.test(pageLinkLine({ read: 5, links: 5, agree: 0 })!.text)
+    && /disagree: for 2 videos .* for 3 videos it is not/.test(pageLinkLine({ read: 5, links: 5, agree: 2 })!.text))
   const many: MyVideo[] = Array.from({ length: 120 }, (_, i) => ({ trybeId: (0x10000000 + i).toString(16), from: 'id-start' as const, submissionId: `s${i}`, brandId: 'kl', brandName: 'Kings Loot', product: null, thumbnail: null }))
   check('a brand with 100 or more videos is cut until a read saw its list end', cutBrandsOf(many, [{ name: 'Kings Loot', videosComplete: null }]).join() === 'Kings Loot' && cutBrandsOf(many, [{ name: 'Kings Loot', videosComplete: true }]).length === 0 && cutBrandsOf(many.slice(0, 99), []).length === 0)
   check('IDs learned from ads never count toward a full list', cutBrandsOf(many.map((v) => ({ ...v, from: 'ad' as const })), []).length === 0)
@@ -511,7 +547,9 @@ async function main() {
   check('round 2: every page of a brand\'s videos is read, and a list that may leave some out is said', /submissions\?page=\$\{page\}&limit=\$\{TRYBE_PAGE\}&period=all/.test(UI) && /pageStep\(rows\.length, fresh, page\)/.test(UI) && /so a Trybe ID MVP does not know there stays amber, never red/.test(UI) && /\.\.\.\(i === 0 \? \{ lists \} : \{\}\)/.test(UI))
   check('round 2: the field names TRYBE sent are said when no link was found, never their values', /TRYBE sends these fields for each video, and none held a Trybe link: \$\{found\.shape\}/.test(UI) && /found\.shape = submissionShape\(r\.json\)/.test(UI))
   check('round 2: the server keeps each brand\'s list, one row a brand, and a missing column never breaks the read', /videos_complete: l\.complete === true/.test(R) && /new Map\(listRows\.map\(\(r\) => \[r\.brand_key, r\]\)\)/.test(R) && /if \(missingListCols\(r\.error\)\) return allRows<BrandDb>\(db, 'ad_watch_brands', BRAND_COLS, userId\)/.test(R))
-  check('round 2: the shared proof holds a hash of the account and the rule, nothing else, and needs two members', /adwatch:link-proof:\$\{createHash\('sha256'\)/.test(R) && /value: \{ rule: 'id-start', proven: true \}/.test(R) && /ruleProven: linkRuleProven\(await linkProofs\(db\)\)/.test(R) && /if \(view\.idCheck\.provenBy === 'yours'\) await keepLinkProof\(db, ownerId\)/.test(R))
+  check('round 2: the shared proof holds a hash of the account and the rule, nothing else, and needs two members', /adwatch:link-proof:\$\{createHash\('sha256'\)/.test(R) && /value: \{ rule: 'id-start', proven: true \}/.test(R) && /ruleProven: linkRuleProven\(await linkProofs\(db\)\)/.test(R) && /if \(view\.idCheck\.provenBy === 'yours' \|\| view\.idCheck\.provenBy === 'page'\) await keepLinkProof\(db, ownerId\)/.test(R))
+  check('round 2: a link read from TRYBE is never replaced by the next scan\'s id start', /const rank = \{ link: 0, 'short-id': 1, 'id-start': 2, ad: 3 \}/.test(R) && /filter\(\(r\) => \(keptRank\.get\(r\.trybe_id\) \?\? 9\) >= rank\[r\.id_from\]\)/.test(R))
+  check('round 2: links from the Paid link check are kept by Ad Watch as links', /onLinks=\{\(links\) => void keepPageLinks\(links\)\}/.test(UI) && /videos: links\.map\(\(l\) => \(\{ \.\.\.l, from: 'link' \}\)\)/.test(UI))
   const M495 = read('supabase/migrations/495_ad_watch_lists.sql')
   check('migration 495 adds the list columns, safe to run twice', /add column if not exists videos_listed integer/.test(M495) && /add column if not exists videos_complete boolean/.test(M495) && /add column if not exists videos_read_at timestamptz/.test(M495) && /Safe to run twice/.test(M495))
   check('no ad tied to you says why: nothing read, or nothing read was yours, never just zeros',

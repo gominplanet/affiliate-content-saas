@@ -27,7 +27,7 @@ import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/e
 import { readBrandStats } from '@/lib/trybe-mybrands'
 import { adGaps, gapAlerts, trybeReadOf, trybeRank, trybeWords, TRYBE_GAP_DAYS, TRYBE_LIST_MAX, type AdGap, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
-import TrybePaidLink from './TrybePaidLink'
+import TrybePaidLink, { type PageLink } from './TrybePaidLink'
 import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
@@ -119,6 +119,14 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
   useEffect(() => { void load() }, [load])
 
   const say = (text: string, tone: 'ok' | 'warn' | 'bad' | 'info' = 'info') => setLines((l) => [...l, { text, tone }])
+
+  /** The Trybe links the Paid link check read from videos' own TRYBE pages:
+   *  kept as those videos' real IDs, then the view is read again. */
+  const keepPageLinks = async (links: PageLink[]) => {
+    const saved = await api<{ saved: number }>({ action: 'videos', videos: links.map((l) => ({ ...l, from: 'link' })) })
+    if (!saved.ok) toast.error(`The Trybe links read from TRYBE were not saved: ${saved.error}`)
+    else await load()
+  }
 
   /** Your Trybe video IDs and the brands you sent videos to, read from TRYBE through SCOUT. */
   const readTrybe = async (live: TrybeRead | null): Promise<Array<{ brandId: string; name: string }> | null> => {
@@ -390,7 +398,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           ))}</ul>
       )}
 
-      {pane === 'paid' && <TrybePaidLink metaOf={metaOf} onScan={(b) => void scan(b)} scanning={scanning} />}
+      {pane === 'paid' && <TrybePaidLink metaOf={metaOf} onScan={(b) => void scan(b)} scanning={scanning} onLinks={(links) => void keepPageLinks(links)} />}
 
       {v && pane === 'gap' && (
         <div className="text-[12.5px]">

@@ -434,11 +434,15 @@ export function trybeIdsOfSubmission(raw: unknown): Array<{ trybeId: string; fro
   // id, which is a guess the page says out loud ("from the start of each
   // TRYBE video id"), never mixed in beside an ID read from a link.
   if (out.length) return out
-  const r = raw as Record<string, unknown>
-  const id = String(r.id ?? r.submissionId ?? r.submission_id ?? r._id ?? '').trim().toLowerCase()
-  const head = /^([0-9a-f]{8})(?:-?[0-9a-f]{4})/.exec(id)
-  if (head) add(head[1], 'id-start')
+  const head = idStartOf(submissionIdOf(raw))
+  if (head) add(head, 'id-start')
   return out
+}
+
+/** The first 8 characters of a TRYBE video id, when it is one. Pure. */
+export function idStartOf(id: string | null | undefined): string | null {
+  const m = /^([0-9a-f]{8})(?:-?[0-9a-f]{4})/.exec(String(id ?? '').trim().toLowerCase())
+  return m ? m[1] : null
 }
 
 /** The videos in a brand's submissions answer, wherever TRYBE put them. Pure. */
@@ -623,7 +627,7 @@ export interface IdCheck {
   startMatches?: number
   /** The rule is proven: by the member's own ads, or by other members' ads. */
   proven?: boolean
-  provenBy?: 'yours' | 'trybe' | null
+  provenBy?: 'page' | 'yours' | 'trybe' | null
   /** Brands whose list of videos on TRYBE may leave some out. */
   cutBrands?: number
   /** Other members' ads prove the rule, but this member's own ads with their
@@ -631,6 +635,12 @@ export interface IdCheck {
   contradiction?: boolean
   /** Trybe IDs on ads with the member's name, at brands read whole, that are none of their videos there. */
   misses?: number
+  /** Videos whose own TRYBE page showed a Trybe link: its ID is the start of the video id, or not. */
+  pageLinks?: number
+  pageAgree?: number
+  pageDiffer?: number
+  /** TRYBE's pages show the start of the video id is not the link's ID. */
+  ruleWrong?: boolean
 }
 
 /** The rule is taken as proven for every member once ads have proven it for
@@ -665,35 +675,55 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
   // learned from ads with their name: those tie brand-page ads to the member,
   // but are never shown as confirmed (Seb, 2026-12-17: "we have not mastered
   // ... if users have their own videos on meta").
-  const fromTrybe = new Set(videos.filter((v) => v.from !== 'ad').map((v) => v.trybeId))
-  // THE PROOF: an ad with the member's name whose ID is the start of one of
-  // their TRYBE video ids. Proven by their own ads, or by other members' ads
-  // unless the member's own ads, at brands whose list was read whole, say
-  // otherwise.
+  // TRYBE'S OWN PAGE FOR A VIDEO, when it shows the video's Trybe link
+  // (the Paid link check reads it): the link's ID beside the start of the
+  // video's TRYBE id settles how TRYBE makes links, one way or the other.
+  const pageLinks = videos.filter((v) => v.from === 'link' && idStartOf(v.submissionId))
+  const pageAgree = pageLinks.filter((v) => idStartOf(v.submissionId) === v.trybeId).length
+  const pageDiffer = pageLinks.length - pageAgree
+  // The start of each video id is not the link: those IDs are not the member's.
+  const ruleWrong = pageDiffer > 0 && pageAgree === 0
+  const fromTrybe = new Set(videos.filter((v) => v.from !== 'ad' && !(ruleWrong && v.from === 'id-start')).map((v) => v.trybeId))
+  // THE PROOF BY ADS: an ad at a brand whose Trybe ID is the start of one of
+  // the member's TRYBE video ids there (any ad: with their name, or the
+  // brand's own page running their video). Or other members' ads, unless the
+  // member's own ads, at brands whose list was read whole, say otherwise.
   const cut = new Set((o.cutBrands ?? []).map(normName).filter(Boolean))
-  const startIds = new Set(videos.filter((v) => v.from === 'id-start').map((v) => v.trybeId))
+  const startBrandOf = new Map(videos.filter((v) => v.from === 'id-start').map((v) => [v.trybeId, normName(v.brandName)]))
+  const startIds = new Set(startBrandOf.keys())
   const listed = new Set(videos.filter((v) => v.from !== 'ad').map((v) => normName(v.brandName)).filter((b) => b && !cut.has(b)))
-  const nameAdIds = new Set(rows.filter((r) => r.kind === 'partnership-mine' && r.trybeVideoId).map((r) => r.trybeVideoId as string))
-  const startMatches = Array.from(nameAdIds).filter((id) => startIds.has(id)).length
+  const startMatches = new Set(rows.filter((r) => r.trybeVideoId && startBrandOf.has(r.trybeVideoId) && startBrandOf.get(r.trybeVideoId) === normName(r.brandName)).map((r) => r.trybeVideoId as string)).size
   // The member's own ads that say otherwise: an ID on an ad with their name,
   // at a brand whose list of their videos was read whole from the start of
   // each video id, that is none of those videos.
-  const startBrands = new Set(videos.filter((v) => v.from === 'id-start').map((v) => normName(v.brandName)).filter((b) => b && listed.has(b)))
+  const startBrands = new Set(Array.from(startBrandOf.values()).filter((b) => b && listed.has(b)))
   const misses = new Set(rows.filter((r) => r.kind === 'partnership-mine' && r.trybeVideoId && startBrands.has(normName(r.brandName)) && !fromTrybe.has(r.trybeVideoId)).map((r) => r.trybeVideoId as string)).size
-  const provenBy: IdCheck['provenBy'] = startMatches > 0 ? 'yours' : o.ruleProven && startIds.size > 0 && misses === 0 ? 'trybe' : null
+  const provenBy: IdCheck['provenBy'] = pageDiffer > 0 ? null
+    : pageAgree > 0 ? 'page'
+      : startMatches > 0 ? 'yours'
+        : o.ruleProven && startIds.size > 0 && misses === 0 ? 'trybe' : null
   const proven = provenBy !== null
-  const contradiction = !proven && !!o.ruleProven && misses > 0
-  // Where the IDs are the links' own (TRYBE gave the links, or the rule is
-  // proven) and the brand's list was read whole, an ID seen only on an ad is
-  // not one of the member's videos there: that is the "another Trybe ID"
-  // case, the one that costs the member their sales.
-  const linkBrands = new Set(videos.filter((v) => v.from === 'link' || (proven && v.from === 'id-start')).map((v) => normName(v.brandName)).filter((b) => b && !cut.has(b)))
+  const contradiction = !proven && !ruleWrong && pageDiffer === 0 && !!o.ruleProven && misses > 0
+  // A brand where every one of the member's videos has a firm ID (its link,
+  // TRYBE's own short ID field, or the start of its video id once that is
+  // proven) and the list was read
+  // whole: there an ID seen only on an ad is not one of the member's videos,
+  // the "another Trybe ID" case, the one that costs the member their sales.
+  const linkSubs = new Set(videos.filter((v) => v.from === 'link' && v.submissionId).map((v) => v.submissionId))
+  const firm = new Map<string, boolean>()
+  for (const v of videos) {
+    const b = normName(v.brandName)
+    if (!b || v.from === 'ad') continue
+    const ok = v.from === 'link' || v.from === 'short-id' || (v.from === 'id-start' && (proven || linkSubs.has(v.submissionId)))
+    firm.set(b, (firm.get(b) ?? true) && ok)
+  }
+  const linkBrands = new Set(Array.from(firm.entries()).filter(([b, ok]) => ok && !cut.has(b)).map(([b]) => b))
   const learnedIds = new Set(videos.filter((v) => v.from === 'ad' && !fromTrybe.has(v.trybeId) && !linkBrands.has(normName(v.brandName))).map((v) => v.trybeId))
   const myIds = new Set([...Array.from(fromTrybe), ...Array.from(learnedIds)])
   const videoOf = new Map(videos.filter((v) => myIds.has(v.trybeId)).map((v) => [v.trybeId, v]))
-  // A brand whose videos MVP knows: there an ID that is not the member's can
-  // be called someone else's. Not where TRYBE's list may leave some out.
-  const knownBrands = new Set(videos.map((v) => normName(v.brandName)).filter((b) => b && !cut.has(b)))
+  // Only at those brands can an ID that is not the member's be called
+  // someone else's. Elsewhere it stays "an ID MVP cannot tie to you yet".
+  const knownBrands = linkBrands
   const brandOf = new Map(brands.map((b) => [b.brandKey, b]))
 
   const ads: ShownAd[] = rows.map((r) => {
@@ -784,7 +814,8 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     both: Array.from(onNameAds).filter((id) => fromTrybe.has(id)).length,
     fromAds: videos.filter((x) => x.from === 'ad').length,
     trybeHow: hows[0] ?? null,
-    startMatches, proven, provenBy, cutBrands: cut.size, contradiction, misses,
+    startMatches, proven, provenBy, cutBrands: cut.size, contradiction, misses, pageAgree, pageDiffer, ruleWrong,
+    pageLinks: pageLinks.length,
   }
   return {
     ads, brands: summaries, idCheck,
@@ -965,7 +996,11 @@ export function nothingFoundLine(o: { watched: number; read: number; brandsRead:
  *  until an ad with the member's name has shown an ID. Pure. */
 export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: boolean } | null {
   const cutWords = c.cutBrands ? ` At ${c.cutBrands === 1 ? '1 brand' : `${n(c.cutBrands)} brands`}, TRYBE's list of your videos may leave some out, so an unknown ID there stays amber.` : ''
-  if (c.provenBy === 'yours') return { text: `Your Trybe link IDs are proven. ${n(c.startMatches ?? 0)} of the ${n(c.onNameAds)} Trybe IDs on ads with your name are the first 8 characters of one of your TRYBE video ids, which is how TRYBE makes each video's link. So the ${n(c.fromTrybe)} video IDs read from your TRYBE are the IDs your links carry.${cutWords}`, ok: true }
+  const vids = (k: number) => (k === 1 ? '1 video' : `${n(k)} videos`)
+  if (c.provenBy === 'page') return { text: `Your Trybe link IDs are proven. TRYBE's own page for ${vids(c.pageAgree ?? 0)} shows its Trybe link, and its ID is the first 8 characters of the video's TRYBE id, which is how TRYBE makes each video's link. So the ${n(c.fromTrybe)} video IDs read from your TRYBE are the IDs your links carry.${cutWords}`, ok: true }
+  if (c.ruleWrong) return { text: `TRYBE's own page for ${vids(c.pageDiffer ?? 0)} shows a Trybe link whose ID is not the start of the video's TRYBE id, so the start of each video id is not your link ID. MVP uses only the ${n(c.fromTrybe)} link IDs read from TRYBE and the IDs on ads with your name.${cutWords}`, ok: false }
+  if ((c.pageAgree ?? 0) > 0 && (c.pageDiffer ?? 0) > 0) return { text: `TRYBE's own pages disagree: for ${vids(c.pageAgree ?? 0)} the link's ID is the start of the video's TRYBE id, for ${vids(c.pageDiffer ?? 0)} it is not. So MVP keeps the IDs from the start of each video id as a guess.`, ok: false }
+  if (c.provenBy === 'yours') return { text: `Your Trybe link IDs are proven. ${c.startMatches === 1 ? 'A Trybe ID on an ad at one of your brands is' : `${n(c.startMatches ?? 0)} Trybe IDs on ads at your brands are`} the first 8 characters of one of your TRYBE video ids there, which is how TRYBE makes each video's link. So the ${n(c.fromTrybe)} video IDs read from your TRYBE are the IDs your links carry.${cutWords}`, ok: true }
   if (c.provenBy === 'trybe') return { text: `TRYBE makes each video's link from the first 8 characters of its TRYBE video id. MVP proved it from ads that show creators' names, so the ${n(c.fromTrybe)} video IDs read from your TRYBE are the IDs your links carry.${cutWords}`, ok: true }
   if (c.contradiction) return { text: `Ads from other creators prove TRYBE makes each video's link from the first 8 characters of its TRYBE video id, but ${c.misses === 1 ? 'a Trybe ID' : `${n(c.misses ?? 0)} Trybe IDs`} on ads with your name, at brands whose list of your videos MVP read whole, ${c.misses === 1 ? 'is' : 'are'} none of your videos there. So MVP does not count your IDs as proven yet: check one of those ads' links against your videos in Trybe.`, ok: false }
   if (!c.onNameAds) {
@@ -976,6 +1011,19 @@ export function idCheckLine(c: AdWatchView['idCheck']): { text: string; ok: bool
   if (c.both) return { text: `${n(c.both)} of the ${n(c.onNameAds)} Trybe IDs on ads with your name are among the video IDs read from TRYBE, so those IDs are right.`, ok: true }
   if (!c.fromTrybe) return { text: `MVP read no video IDs from TRYBE, so it uses the ${n(c.fromAds)} Trybe ${c.fromAds === 1 ? 'ID' : 'IDs'} found on ads with your name, which TRYBE has not confirmed as yours.`, ok: false }
   return { text: `None of the ${n(c.onNameAds)} Trybe IDs on ads with your name is among the ${n(c.fromTrybe)} video IDs read from TRYBE, so those are not the IDs in your links. MVP uses the ${n(c.fromAds)} IDs from your own ads instead.`, ok: false }
+}
+
+/** What TRYBE's own pages said about each video's Trybe link, for the Paid
+ *  link check that reads them. `read` pages read, `links` that showed one,
+ *  `agree` whose ID is the start of the video's TRYBE id. Pure. */
+export function pageLinkLine(c: { read: number; links: number; agree: number }): { text: string; ok: boolean } | null {
+  if (!c.read) return null
+  const vids = (k: number) => (k === 1 ? '1 video' : `${n(k)} videos`)
+  const differ = c.links - c.agree
+  if (!c.links) return { text: `TRYBE's own page for the ${vids(c.read)} read carries no Trybe link MVP can find, so Ad Watch keeps checking your video IDs against ads.`, ok: false }
+  if (!differ) return { text: `TRYBE's own page for ${vids(c.links)} shows its Trybe link, and each link's ID is the first 8 characters of the video's TRYBE id. That is how TRYBE makes your links, so Ad Watch counts your video IDs as proven.`, ok: true }
+  if (!c.agree) return { text: `TRYBE's own page for ${vids(c.links)} shows its Trybe link, and its ID is not the start of the video's TRYBE id. So Ad Watch uses the link IDs read from TRYBE's pages, not the start of each video id.`, ok: false }
+  return { text: `TRYBE's own pages disagree: for ${vids(c.agree)} the link's ID is the start of the video's TRYBE id, for ${vids(differ)} it is not. Ad Watch keeps the IDs from the start of each video id as a guess.`, ok: false }
 }
 
 // ── THE .XLSX EXPORT (the audit spreadsheet's tabs) ──────────────────────────
