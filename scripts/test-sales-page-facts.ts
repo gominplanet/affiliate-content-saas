@@ -351,6 +351,13 @@ const split = strip(SPLIT)
   // words named only the product or brand.
   const searchLinks = [...GUIDE.matchAll(/<a [^>]*href="https:\/\/www\.amazon\.com\/s\?[^"]+"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])
   check('every Amazon search link in the guide names Amazon in its words', searchLinks.length >= 6 && searchLinks.every((w) => /Amazon/.test(w)), searchLinks.filter((w) => !/Amazon/.test(w)).join(', '))
+  // No dash punctuation in what a reader sees (CLAUDE.md). Seb, 2026-12-17: "Fix
+  // the en dashes in the guide too." Ranges read as words: "$100 to $250".
+  for (const [name, page] of [['guide', GUIDE], ['checklist', readFileSync('public/freeguide/checklist.html', 'utf8')]] as const) {
+    const shown = page.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi, '')
+    const dashes = shown.match(/.{0,20}[\u2013\u2014].{0,20}/g) ?? []
+    check(`the ${name} has no en or em dashes`, dashes.length === 0, dashes.slice(0, 3).join(' | '))
+  }
 }
 
 if (failures.length) {
