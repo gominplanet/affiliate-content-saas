@@ -148,6 +148,24 @@ check('the Threads deletion status page is public', isPublic('/threads-deletion-
     publicPaths.every(p => p.startsWith('/')),
     publicPaths.filter(p => !p.startsWith('/')).join(','))
 
+  // SHARE PICTURES (2026-12-17): every opengraph-image route beside a page is
+  // fetched by Facebook, X and LinkedIn with no session. The homepage's own one,
+  // named by og:image on every public page, was sent to /login, so a shared link
+  // showed no picture while each page looked fine in a browser.
+  const ogRoutes: string[] = []
+  const findOg = (dir: string, route: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) {
+        if (name.startsWith('(') || name.startsWith('[') || name === 'api') continue
+        findOg(full, `${route}/${name}`)
+      } else if (/^opengraph-image\.(tsx|ts|jsx|js|png|jpg)$/.test(name)) ogRoutes.push(`${route}/opengraph-image`)
+    }
+  }
+  findOg('app', '')
+  check('the share pictures were found', ogRoutes.includes('/opengraph-image'), ogRoutes.join(','))
+  for (const r of ogRoutes) check(`${r} is public, so a shared link shows its picture`, isPublic(r), 'add it to publicPaths in middleware.ts')
+
   // The dashboard must never be reachable without a session.
   for (const guarded of ['/dashboard', '/content', '/amazon/thumbnails', '/settings', '/billing']) {
     check(`${guarded} still needs a session`, !isPublic(guarded),

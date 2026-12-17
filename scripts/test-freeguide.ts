@@ -495,6 +495,14 @@ check('and so does the footer',
       CL.length > 0 && !/Video Builder|finished videos|make the videos/i.test(CL) && /data-k="tm-plus"><span>Want MVP to write your scripts too\? TRYBE MVP Plus writes 500 brand scripts a month, ten at a time/.test(CL) && /href="\/freeguide#trybe-mvp-plus"/.test(CL) && /id="trybe-mvp-plus"/.test(HTML3),
       (CL.match(/[^.<>]*(Video Builder|finished videos|make the videos)[^.<>]*/i) ?? [''])[0])
   }
+  // THE WHOLE-SITE AUDIT (2026-12-17, Seb: "Verify all media and all text on all pages"): Passport is on Pro (TRYBE
+  // MVP Plus has none), Ad Watch and Sales tracking are in TRYBE MVP Free since 2026-12-15, and the first week runs at
+  // a quarter of each allowance, so "the whole product from day one" was not so.
+  check('the guide puts Passport on Pro, not on every paid plan', !/on every paid plan/.test(HTML3) && /\(our software, on Pro\)/.test(HTML3))
+  check('TRYBE MVP Free lists Ad Watch and Sales tracking', /<li><strong>Ad Watch and Sales tracking:<\/strong>/.test(HTML3) && /earnings, Ad Watch and Sales tracking, free with TRYBE MVP Free/.test(HTML3))
+  check('the guide does not promise the whole product from day one', !/whole product from day one/.test(HTML3))
+  check('the On Amazon line says what MVP looks at, not that it knows every brand sold on Amazon',
+    !/which ones sell on Amazon/.test(HTML3) && /filmed on Amazon, have in your storefront or that run Creator Connections/.test(HTML3))
   // TRYBE MVP FREE AND PLUS EXIST (2026-11-19, 2026-11-30), so the panel may
   // no longer say there is one plan or no free tier.
   check('the panel does not deny TRYBE MVP Free and Plus',

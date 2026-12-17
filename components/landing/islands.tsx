@@ -13,6 +13,7 @@ import { Play, X as XIcon, Plus, Minus, Sparkles, ArrowRight } from 'lucide-reac
 import { TIERS } from '@/lib/tier'
 import { FREE_WEEK_LABEL, FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, freeWeekUnderButton } from '@/lib/guarantee'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 
 /** Intro video section — large centered video frame with a clickable
  *  play overlay. Click opens a fullscreen modal lightbox that plays the
@@ -306,7 +307,7 @@ const FAQS = [
   {
     // TRYBE (Seb, 2026-10-18). What a buyer asks first; no promise of pay.
     q: 'Does MVP work with TRYBE?',
-    a: 'Yes. TRYBE is the marketplace where brands pay creators to make videos. With your own TRYBE account and the SCOUT Chrome extension, MVP sorts every brand by fit for your channel, drafts your first message in your words and sends the requests for you a few at a time, suggests a reply on every conversation in your TRYBE inbox, and writes ten shooting scripts per brand from its brief. TRYBE is a separate service, and what each brand pays is set by the brand on TRYBE.',
+    a: 'Yes. TRYBE is the marketplace where brands pay creators to make videos. With your own TRYBE account and the SCOUT Chrome extension, MVP sorts every brand by fit for your channel, drafts your first message in your words and sends the requests for you a few at a time, suggests a reply on every conversation in your TRYBE inbox, and writes shooting scripts ten at a time from each brand’s brief. TRYBE is a separate service, and what each brand pays is set by the brand on TRYBE.',
   },
   {
     q: 'Do I need to host my own WordPress site?',
@@ -326,7 +327,11 @@ const FAQS = [
   },
   {
     q: 'Is there more than one plan?',
-    a: `No. ${TIERS.pro.label} is the one plan and it includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier.`,
+    // Two plans are sold (CLAUDE.md): Pro, and TRYBE MVP Plus for TRYBE alone.
+    // "No" was true only while Plus was off sale. TRYBE MVP Free is no plan.
+    a: TRYBE_PLAN_LIVE
+      ? `Two. ${TIERS.pro.label} is the whole of MVP and includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier. ${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month, is for TRYBE alone: it writes your brand scripts from each brand’s brief. Finding and asking TRYBE brands is free with TRYBE MVP Free.`
+      : `No. ${TIERS.pro.label} is the one plan and it includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier. Finding and asking TRYBE brands is free with TRYBE MVP Free.`,
   },
   {
     q: 'Will my content actually rank, and how long does it take?',

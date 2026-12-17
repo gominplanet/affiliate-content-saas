@@ -34,7 +34,7 @@ import TrybeHabits from '@/components/trybe/TrybeHabits'
 import { readTopStrip } from '@/lib/trybe-strip-server'
 import { stripDay } from '@/lib/trybe-strip'
 import {
-  Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet,
+  Search, Trophy, Send, Video, Inbox, Clapperboard, Wallet, Megaphone,
   ArrowRight, Check, Handshake, ShieldCheck, Sparkles,
   FileText, PenLine, Scissors, Layers, Play, ChevronDown,
 } from 'lucide-react'
@@ -114,6 +114,9 @@ const BENEFITS: { icon: React.ReactNode; title: string; desc: string }[] = [
   { icon: <Inbox size={20} />, title: 'Never miss a yes', desc: 'Every brand conversation sits in one inbox inside MVP, so a reply never gets buried and a deal never slips because you missed the message.' },
   { icon: <Clapperboard size={20} />, title: 'Film what is waiting', desc: `Track your samples, upload your finished video straight to TRYBE from MVP, and get ${FREE_BRAND_SCRIPTS} AI brand scripts a month to shape what you shoot.` },
   { icon: <Wallet size={20} />, title: 'Know who pays you', desc: 'See your earnings by brand, which submissions were approved, and whether a bonus challenge is still in reach, all in one place.' },
+  // Ad Watch with the Paid link check, and Sales tracking: free since 2026-12-15
+  // (lib/labs-preview TRYBE_FREE_ALSO). The AI read of a brand's answer stays Plus and Pro.
+  { icon: <Megaphone size={20} />, title: 'See where your videos run as ads', desc: 'Ad Watch shows the clicks and earnings TRYBE counts for each of your videos, and SCOUT finds the Meta ads running them. Sales tracking drafts a short question for each brand about how it counts your sales, for you to send.' },
 ]
 
 const STEPS = [
@@ -148,7 +151,7 @@ const PRO_ADDS = [
   VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
-const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]
+const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', 'Ad Watch: your clicks and earnings per video, and the Meta ads running your videos', 'Sales tracking: ask each brand how it counts your sales', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]
 
 const EYEBROW = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold uppercase tracking-[0.14em]'
 const H2 = 'text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5'
@@ -171,7 +174,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
     // SAID BEFORE THEY PAY (Seb, 2026-12-01: "because scout cannot be run on
     // chrome for phone im not sure how viable trybe is with mvp on mobile").
     { q: 'Does it work on my phone?', a: `Partly. MVP reaches your TRYBE through SCOUT, a free extension for Google Chrome on a computer, and phones cannot add browser extensions. So finding brands, sending requests, replies and uploads to TRYBE happen on your computer. On your phone, MVP shows what is waiting, the Top 100 and the winning templates, and with ${TRYBE_PLAN_NAME} the scripts to film${VIDEO_EDITING_OFF ? '' : ' and takes your recordings for the Video Builder'}.` },
-    { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, and ${FREE_BRAND_SCRIPTS} brand scripts a month. No card, and it stays free.` },
+    { q: 'What is free?', a: `Finding and scoring brands, the Top 100, ${FREE_DAILY_SENDS} requests a day in your own words, your inbox, uploads, samples and earnings, Ad Watch and Sales tracking, and ${FREE_BRAND_SCRIPTS} brand scripts a month. No card, and it stays free.` },
     ...(showPlan ? [
       { q: `What does ${TRYBE_PLAN_NAME} add?`, a: `${TRYBE_PLAN_INCLUDES.join('. ')}.` },
       // THE 3-DAY TRIAL WITH CARD (Seb, 2026-12-03; lib/trybe-plan TRYBE_TRIAL).

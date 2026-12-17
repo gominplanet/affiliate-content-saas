@@ -246,7 +246,7 @@ export default function PartnerLetter() {
               {later
                 ? <>One plan, {TIERS.pro.label}, at ${proNow} a month.</>
                 : <>One plan, {TIERS.pro.label}. It goes up to ${NEW_MEMBER_PRICES.pro.month} a month on {PRICE_CHANGE_DAY}. Anyone who joins before that keeps ${proNow} for as long as they stay subscribed, so there is a real reason to move now.</>}
-              {' '}Every member gets the whole product from the first day. On the monthly plan the first {FREE_WEEK_DAYS} days are free: the card is taken at signup and charged on day {FREE_WEEK_DAYS + 1} unless they cancel. The yearly plan is charged when they join.
+              {' '}Every feature opens on the first day. On the monthly plan the first {FREE_WEEK_DAYS} days are free: the card is taken at signup and charged on day {FREE_WEEK_DAYS + 1} unless they cancel. The yearly plan is charged when they join.
             </p>
           </div>
         </article>

@@ -169,7 +169,7 @@ function TrialBand() {
           Try all of it before you pay.
         </h2>
         <p className="mt-5 text-[18px] leading-relaxed max-w-2xl mx-auto" style={{ color: C.muted }}>
-          Every feature is unlocked from day one of your free trial. Nothing is held back. Add your card to start, and it is not charged until day {FREE_WEEK_DAYS + 1}. Cancel before then and you pay nothing.
+          Every feature is open from day one of your free week, with each monthly allowance at a quarter until day {FREE_WEEK_DAYS + 1}. Add your card to start, and it is not charged until day {FREE_WEEK_DAYS + 1}. Cancel before then and you pay nothing.
         </p>
         <div className="mt-8 inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-2xl px-6 py-4 text-[15px] font-semibold" style={{ backgroundColor: C.card, boxShadow: C.cardShadow, color: C.muted }}>
           <span className="inline-flex items-center gap-2"><Check size={17} style={{ color: C.accentText }} /> {FREE_WEEK_DAYS} days free</span>
@@ -370,7 +370,7 @@ function Pricing() {
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[14px]" style={{ color: C.soft }}>
           <span className="inline-flex items-center gap-1.5"><Check size={15} style={{ color: C.ok }} /> Cancel anytime</span>
-          <span className="inline-flex items-center gap-1.5"><Check size={15} style={{ color: C.ok }} /> Founder pricing locked for life</span>
+          <span className="inline-flex items-center gap-1.5"><Check size={15} style={{ color: C.ok }} /> Same price while you stay subscribed</span>
           <span className="inline-flex items-center gap-1.5"><Check size={15} style={{ color: C.ok }} /> Your site stays yours</span>
         </div>
         <div className="mt-7 text-center">

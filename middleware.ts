@@ -189,6 +189,11 @@ const publicPaths = [
   // (app/api/auth/threads/delete-data returns this address). Read by that
   // person and by Meta's reviewers, neither of whom has an MVP session.
   '/threads-deletion-confirmed',
+  // The homepage's share picture (app/opengraph-image.tsx), named by og:image on
+  // every public page. Facebook, X and LinkedIn fetch it with no session, and it
+  // was sent to /login, so a shared link showed no picture. /tour and /trybe-free
+  // have their own, public with their pages.
+  '/opengraph-image',
 ]
 
 function isPublicRoot(pathname: string) {

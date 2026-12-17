@@ -290,6 +290,46 @@ const split = strip(SPLIT)
   check('the pricing page keeps the price promise without calling today\u2019s price early access',
     !/early access (pricing|rates?)/i.test(PRICING + LANDING) && /Your price stays the same for as long as you stay subscribed/.test(PRICING),
     'early access says the price is about to rise')
+
+  // THE WHOLE-SITE AUDIT (2026-12-17, Seb: "Verify all media and all text on all pages to make sure that they represent
+  // the features and the price that we have that is new"). Each line below was live on a public page that day.
+  const TOUR_SRC = readFileSync('components/tour/tour-content.tsx', 'utf8')
+  const FEATURES = readFileSync('app/features/page.tsx', 'utf8')
+  const ADTABLE = readFileSync('components/landing/AdPricingTable.tsx', 'utf8')
+  const PREVIEW = readFileSync('app/landing-preview/page.tsx', 'utf8')
+  const PARTNER = readFileSync('app/partner/page.tsx', 'utf8')
+  const TRYBE_PAGE = readFileSync('app/trybe-free/page.tsx', 'utf8')
+  const ISLANDS = readFileSync('components/landing/islands.tsx', 'utf8')
+  const ALL = [LANDING, PRICING, TOUR_SRC, FEATURES, ADTABLE, PREVIEW, PARTNER, TRYBE_PAGE, ISLANDS].join('\n')
+  // "Founder pricing locked for life" framed $99 as a founding rate before the rise, which is cancelled.
+  check('no page calls the price founder pricing; the promise is that it stays while you stay subscribed',
+    !/founder pricing/i.test(ALL) && /Same price while you stay subscribed/.test(LANDING) && /Same price while you stay subscribed/.test(PREVIEW),
+    'founder pricing says a rise is coming')
+  // Brand scripts are ten at a time for every plan (no cap per brand, no batch door), each one its own hook.
+  check('TRYBE scripts are ten at a time from each brand’s brief, never "ten per brand" or "several hooks" each',
+    !/(ten|10) shooting scripts per brand/i.test(ALL) && !/several hooks to test/.test(ALL) && /ten at a time from each brand/.test(LANDING + PRICING + FEATURES + TOUR_SRC + ISLANDS),
+    'ten per brand reads as a cap of ten scripts for a brand')
+  // The Amazon plan is not sold; the ad pages listed "Everything in the Amazon plan" on Pro.
+  check('no Pro list says "Everything in the Amazon plan"', !/Everything in the Amazon plan/.test(ALL), 'there is no Amazon plan to sell')
+  // Passport is on Pro. TRYBE MVP Plus does not include it, so "every paid plan" and "every member" were wrong.
+  check('Passport is said to be in Pro, not on every paid plan or for every member',
+    !/included on every paid MVP plan|included for every member/.test(LANDING) && (LANDING.match(/included in Pro/g) || []).length >= 2,
+    'TRYBE MVP Plus has no Passport')
+  // Video editing is off: the MVP Loop said MVP runs "the edit".
+  check('the MVP Loop does not say MVP does the edit', !/the research and the edit/.test(LANDING), 'video editing is switched off')
+  // The first week runs at a quarter of each allowance, so "nothing is held back" and "the whole product from the first day" were not so.
+  check('no page says nothing is held back in the free week, or the whole product from the first day',
+    !/Nothing is held back/.test(PREVIEW) && /monthly allowance at a quarter/.test(PREVIEW) && !/whole product from the first day/.test(PARTNER),
+    'the first 7 days run at a quarter of each allowance')
+  // Two plans are sold: Pro, and TRYBE MVP Plus for TRYBE alone. The FAQ answered "No" to "Is there more than one plan?".
+  check('"Is there more than one plan?" names TRYBE MVP Plus while it is on sale',
+    /a: TRYBE_PLAN_LIVE\s*\?\s*`Two\./.test(ISLANDS) && /\$\{TRYBE_PLAN_NAME\}, \$\$\{TRYBE_PLAN_PRICE\.month\} a month, is for TRYBE alone/.test(ISLANDS),
+    'Plus is a second plan')
+  // Ad Watch with the Paid link check, and Sales tracking, are in TRYBE MVP Free since 2026-12-15 (lib/labs-preview TRYBE_FREE_ALSO).
+  check('the TRYBE page lists Ad Watch and Sales tracking in TRYBE MVP Free (its list, a card and the FAQ)',
+    /'Ad Watch: your clicks and earnings per video, and the Meta ads running your videos'/.test(TRYBE_PAGE) && /'Sales tracking: ask each brand how it counts your sales'/.test(TRYBE_PAGE)
+      && /title: 'See where your videos run as ads'/.test(TRYBE_PAGE) && /earnings, Ad Watch and Sales tracking, and \$\{FREE_BRAND_SCRIPTS\} brand scripts/.test(TRYBE_PAGE),
+    'a free feature nobody is told about is not sold')
 }
 
 if (failures.length) {

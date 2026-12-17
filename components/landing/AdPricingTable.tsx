@@ -75,7 +75,7 @@ const EXTRAS: Record<PaidTier, string[]> = {
     'Passport geo-links, unlimited and no cost per click',
   ],
   pro: [
-    'Everything in the Amazon plan, plus the blog',
+    'Bulk Amazon upload: review videos to your storefront, and YouTube when connected',
     'X, Threads, TikTok, LinkedIn, Bluesky and Telegram posting',
     'Partner programs: Levanta, PartnerBoost, Wayward and LTK',
     'Passport geo-links, unlimited and no cost per click',

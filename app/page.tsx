@@ -259,7 +259,7 @@ function HowItWorks() {
             Find. Create. Publish. Earn.
           </h2>
           <p className="mt-4 text-[15.5px]" style={{ color: 'var(--text-soft)' }}>
-            You stay on camera. MVP runs the whole business side behind you, from the research and the edit to the uploads, the posts and the brand deals, so one review keeps earning long after you film it.
+            You stay on camera. MVP runs the whole business side behind you, from the research and the writing to the uploads, the posts and the brand deals, so one review keeps earning long after you film it.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mt-10">
@@ -285,7 +285,7 @@ const CONDENSED_FEATURES: { icon: React.ReactNode; title: string; desc: string; 
   { icon: <Sparkles size={19} />, banner: 'brand-voice', title: 'Writes in your real voice', desc: 'MVP studies your own videos and the edits you make and builds a voice fingerprint, one per channel if you run more than one. Every article, caption and post then reads like you wrote it, not like generic AI, and it sharpens each time you publish.', isNew: true },
   { icon: <Scissors size={19} />, banner: 'clip-factory', title: 'Post Shorts to TikTok & Instagram', desc: 'Clip Factory finds the moments that land in your long videos and cuts them into vertical shorts, reframed from horizontal for you with a center crop or a split screen. Add captions and post them straight to TikTok, Instagram, Facebook Reels and YouTube Shorts, each with your link.', isNew: true },
   { icon: <Instagram size={19} />, banner: 'instagram-auto-dm', title: 'Instagram Auto-DM', desc: 'When someone comments your keyword on an Instagram Reel or post, MVP replies under their comment and sends the product link straight to their DMs, usually within a minute. Every Reel and post MVP makes already carries it, each with its own link, and the caption tells viewers what to comment. No ManyChat, no link in bio, no replying by hand.', isNew: true },
-  { icon: <Globe size={19} />, banner: 'passport', title: 'Passport geo-links, no click fees', desc: 'A shopper in another country who lands on the US store rarely buys. Passport sends each one to their own local Amazon with your tag for that country, so the sale counts and the commission is yours. Unlimited links and clicks, no per-click fees and no overage, included for every member.', isNew: true },
+  { icon: <Globe size={19} />, banner: 'passport', title: 'Passport geo-links, no click fees', desc: 'A shopper in another country who lands on the US store rarely buys. Passport sends each one to their own local Amazon with your tag for that country, so the sale counts and the commission is yours. Unlimited links and clicks, no per-click fees and no overage, included in Pro.', isNew: true },
   { icon: <Zap size={19} />, banner: 'deal-radar', title: 'Amazon Deal Radar', desc: 'Deal Radar tracks real price drops against price history, so a deal you post is a drop that actually happened, never a fake was-price. Filter the genuine ones and MVP turns them into social posts and a shoppable bio, ready to go while the deal is still live.' },
   { icon: <FileText size={19} />, banner: 'seo', title: 'SEO & AI-optimized articles', desc: 'Reviews, comparisons, buying guides and researched articles, each structured and interlinked to rank on Google and to get quoted by AI answers. MVP writes them from your transcript in your voice, adds the images and the affiliate links, and publishes them to your blog.' },
   { icon: <Search size={19} />, banner: 'product-research', title: 'Product and campaign research', desc: 'Filter all of Amazon by category, price, rating, reviews, sales rank and how much video competition a product already has, so you know what is worth filming before you buy it. Scout Creator Connections, Levanta, PartnerBoost, Walmart and Wayward campaigns from the same place.' },
@@ -374,7 +374,7 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
       'Every brand on TRYBE, sorted by best fit for your channel, fewest creators, total payouts or newest',
       'Your first message to each brand drafted in your words, and the requests sent for you a few at a time',
       'Your TRYBE inbox in one place, with a suggested reply on every conversation',
-      'Ten shooting scripts per brand that follow its brief, each with several hooks to test',
+      'Shooting scripts written ten at a time from each brand’s brief, each a different angle with its own hook',
       'What is working now: how the top videos open, the most active brands and the ads they run on Meta',
     ],
     note: 'Works with your own TRYBE account through the SCOUT Chrome extension. TRYBE is a separate service.',
@@ -728,7 +728,7 @@ function PricingSection() {
             <Check size={12} className="text-[#10B981]" /> Your WordPress site stays yours forever
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Check size={12} className="text-[#10B981]" /> Founder pricing locked for life
+            <Check size={12} className="text-[#10B981]" /> Same price while you stay subscribed
           </span>
         </div>
       </div>
@@ -803,7 +803,7 @@ const PRICING_TIERS: PricingTier[] = [
       `${TIERS.pro.pinsPerMonth} Pinterest & ${TIERS.pro.igPostsPerMonth} Instagram designs / month, posted to Facebook too`,
       'Auto-post to Pinterest, Instagram, Facebook, X, TikTok, LinkedIn, Threads, Bluesky & Telegram, with your link and #ad added for you',
       '⚡ Amazon Deal Radar + all-deals & full-catalogue research, with deal posts to your socials',
-      '🤝 TRYBE brand deals: best-fit brands, first messages drafted, inbox replies and 10 shooting scripts per brand',
+      '🤝 TRYBE brand deals: best-fit brands, first messages drafted, inbox replies and shooting scripts ten at a time from each brand’s brief',
       'Brand deals: the Creator Connections finder + a daily picked-for-you digest',
       'Partner programs: Levanta, PartnerBoost, Wayward & LTK campaigns turned into posts',
       'Shoppable Link in Bio page + Passport geo-links, unlimited clicks',
@@ -935,7 +935,7 @@ function PricingCard({ tier }: { tier: PricingTier }) {
               </span>
             </div>
             <p className="text-[11px] mt-1.5 mb-4" style={{ color: 'var(--text-faint)' }}>
-              Founder pricing, locked for the life of your subscription.
+              Your price stays the same for as long as you stay subscribed.
             </p>
 
             {/* CTA. Carries the plan slug so the signup flow lands the user
@@ -1187,7 +1187,7 @@ function PassportSpotlight() {
             Geo-routing that&apos;s completely free. Never pay per click.
           </h2>
           <p className="mt-4 text-[15.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
-            When a shopper from another country taps your link, Passport routes them to their own country&apos;s Amazon, so the sale counts and the commission is yours. Everyone else charges by the click for this, and the bill climbs as you grow. Passport is the first to make it completely free: included on every paid MVP plan, with <span className="font-semibold" style={{ color: 'var(--text)' }}>unlimited links and unlimited clicks, no matter how big you get.</span> No overage, ever.
+            When a shopper from another country taps your link, Passport routes them to their own country&apos;s Amazon, so the sale counts and the commission is yours. Everyone else charges by the click for this, and the bill climbs as you grow. Passport is the first to make it completely free: included in Pro, with <span className="font-semibold" style={{ color: 'var(--text)' }}>unlimited links and unlimited clicks, no matter how big you get.</span> No overage, ever.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 gap-4 mt-7">

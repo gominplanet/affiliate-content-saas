@@ -466,8 +466,8 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
               and a board of who answered and what to do next.
             </li>
             <li>
-              <strong>Videos planned from the brief.</strong> Ten shooting scripts per brand that follow its brief,
-              each with several hooks to test, and a plan for the week built around the samples you have on hand.
+              <strong>Videos planned from the brief.</strong> Shooting scripts ten at a time from each brand&rsquo;s brief,
+              each a different angle with its own hook, and a plan for the week built around the samples you have on hand.
             </li>
             <li>
               <strong>What is working right now.</strong> How the top videos on TRYBE open, which brands are most
