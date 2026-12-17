@@ -16,7 +16,7 @@
 import { rankScoutCopies, type ScoutCopy } from '@/lib/scout-copies'
 import { isMvpApp, sendToNative } from '@/lib/mvp-app'
 import { trybeTabError, TRYBE_NOT_OPEN, trybeDropped, trybeDroppedWords, TRYBE_DROP_WAITS_MS, type TrybeTabState } from '@/lib/trybe-tab'
-import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION, SCOUT_AD_WATCH_MIN_VERSION } from '@/lib/scout-version'
+import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION, SCOUT_AD_WATCH_MIN_VERSION, SCOUT_AD_PICTURES_MIN_VERSION } from '@/lib/scout-version'
 
 export const SCOUT_EXTENSION_ID = process.env.NEXT_PUBLIC_SCOUT_EXTENSION_ID || ''
 
@@ -784,8 +784,14 @@ export interface AdWatchBrandResult {
   pageFrom?: string | null
   searched?: string | null
   searchNote?: string | null
+  /** 1.74.0: how the pictures went, with their fingerprints (raw: lib/ad-picture checks them). Null when SCOUT compared none. */
+  pictures?: Record<string, unknown> | null
+  /** The SCOUT that read it, so a page can say when pictures need a newer one. */
+  scoutVersion?: string | null
+  /** This SCOUT compares pictures (1.74.0 or newer). */
+  picturesReady?: boolean
 }
-interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?: string | null; phase?: string; read?: number; byPage?: number; bySearch?: number; expected?: number | null; ended?: { page?: boolean; search?: boolean }; pageIds?: string[]; pageName?: string | null; pageWhy?: string | null; pageFrom?: string | null; searched?: string | null; searchNote?: string | null; cards?: unknown[] }
+interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?: string | null; phase?: string; read?: number; byPage?: number; bySearch?: number; expected?: number | null; ended?: { page?: boolean; search?: boolean }; pageIds?: string[]; pageName?: string | null; pageWhy?: string | null; pageFrom?: string | null; searched?: string | null; searchNote?: string | null; cards?: unknown[]; pictures?: Record<string, unknown> | null }
 
 /**
  * Read one brand's Meta ads through SCOUT: its advertiser Page(s), then a
@@ -794,7 +800,7 @@ interface AdWatchSnap { ok?: boolean; running?: boolean; done?: boolean; error?:
  * SCOUT within a minute and a half. Resolves, never throws.
  */
 export async function adWatchScanBrand(
-  brand: { name: string; pageIds: string[]; findPage: boolean },
+  brand: { name: string; pageIds: string[]; findPage: boolean; /** 1.74.0: the member's TRYBE thumbnails at this brand, to compare with its ads' pictures. */ pictures?: Array<{ sid: string; url: string }> },
   onProgress?: (p: AdWatchProgress) => void,
   shouldCancel?: () => boolean,
 ): Promise<AdWatchBrandResult> {
@@ -802,7 +808,8 @@ export async function adWatchScanBrand(
   const status = await getScoutStatus()
   if (!status.installed) return empty('SCOUT isn\u2019t installed in this browser.')
   if (!status.version || !scoutAtLeast(status.version, SCOUT_AD_WATCH_MIN_VERSION)) return empty(`Ad Watch needs SCOUT ${SCOUT_AD_WATCH_MIN_VERSION} or newer; this browser has ${status.version || 'an older one'}.`)
-  const start = await sendToExtension<AdWatchSnap>({ type: 'MVP_AD_WATCH_START', brand }, 20000)
+  const picturesReady = scoutAtLeast(status.version, SCOUT_AD_PICTURES_MIN_VERSION)
+  const start = await sendToExtension<AdWatchSnap>({ type: 'MVP_AD_WATCH_START', brand: picturesReady ? brand : { name: brand.name, pageIds: brand.pageIds, findPage: brand.findPage } }, 20000)
   if (!start || !start.ok) return empty((start && start.error) || 'SCOUT did not start the scan.')
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   let last: AdWatchSnap = start
@@ -820,6 +827,7 @@ export async function adWatchScanBrand(
         ended: { page: !!snap.ended?.page, search: !!snap.ended?.search }, expected: snap.expected ?? null,
         pageIds: Array.isArray(snap.pageIds) ? snap.pageIds : [], pageName: snap.pageName ?? null, pageWhy: snap.pageWhy ?? null,
         pageFrom: snap.pageFrom ?? null, searched: snap.searched ?? null, searchNote: snap.searchNote ?? null,
+        pictures: snap.pictures && typeof snap.pictures === 'object' ? snap.pictures : null, scoutVersion: status.version, picturesReady,
       }
     }
   }

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SCOUT: compare ad pictures</title>
+<style>
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;padding:24px;color:#11151D;background:#fff}
+h1{font-size:18px;margin:0 0 8px}
+p{margin:0 0 14px;color:#566070}
+ul{margin:0 0 14px;padding-left:20px;color:#566070}
+button{font:700 15px system-ui,sans-serif;background:#7C3AED;color:#fff;border:0;border-radius:9px;padding:11px 18px;cursor:pointer}
+button.no{background:none;color:#566070;font-weight:500;padding:11px 8px}
+#said{margin-top:12px;font-size:14px}
+</style></head><body>
+<h1>Let SCOUT compare ad pictures with your videos?</h1>
+<p>A brand's own Meta page runs creators' videos under its own name. To tell which of those ads run your videos, SCOUT compares each ad's picture with your TRYBE video thumbnails, here in this browser. No picture is sent to MVP or kept; MVP only learns which ads match.</p>
+<p>Chrome asks once to let SCOUT read pictures from:</p>
+<ul id="hosts"></ul>
+<button id="allow" type="button">Allow</button>
+<button id="no" class="no" type="button">Not now</button>
+<p id="said" role="status"></p>
+<script src="pics-allow.js"></script>
+</body></html>

@@ -25,7 +25,7 @@ import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUseTrybePreview } from '@/lib/labs-preview'
 import { buildXlsx } from '@/lib/xlsx-lite'
 import {
-  AD_WATCH_GAP_MS, LINK_RULE_MEMBERS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, cutBrandsOf, linkRuleProven, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
+  AD_WATCH_GAP_MS, LINK_RULE_MEMBERS, adWatchView, adWatchSheets, brandKeyOf, classifyScan, cleanCard, cutBrandsOf, linkRuleProven, normName, pageFoundLine, pageFromAds, pageIdOf, pageNameIsBrand, scanComplete, scanLine, stoppedOf,
   type AdCardIn, type AdKind, type AdRow, type BrandRow, type FoundBy, type MyVideo, type PageFound,
 } from '@/lib/ad-watch'
 
@@ -133,7 +133,7 @@ async function siteOf(db: Db, brandId: string, userId: string): Promise<string |
 }
 
 type VideoDb = { trybe_id: string; id_from: string; submission_id: string | null; brand_id: string | null; brand_name: string | null; product: string | null; thumbnail: string | null }
-const toVideo = (v: VideoDb): MyVideo => ({ trybeId: v.trybe_id, from: (v.id_from === 'link' || v.id_from === 'short-id' || v.id_from === 'ad' ? v.id_from : 'id-start'), submissionId: v.submission_id || '', brandId: v.brand_id, brandName: v.brand_name, product: v.product, thumbnail: v.thumbnail })
+const toVideo = (v: VideoDb): MyVideo => ({ trybeId: v.trybe_id, from: (v.id_from === 'link' || v.id_from === 'short-id' || v.id_from === 'ad' || v.id_from === 'picture' ? v.id_from : 'id-start'), submissionId: v.submission_id || '', brandId: v.brand_id, brandName: v.brand_name, product: v.product, thumbnail: v.thumbnail })
 
 type BrandDb = { brand_key: string; brand_id: string | null; name: string; page_ids: string[] | null; last_scanned_at: string | null; prev_scanned_at: string | null; ads_read: number | null; ads_expected: number | null; complete: boolean | null; incomplete_why: string | null; creator_ads: number | null; creator_ads_with_id: number | null; pays_on_spend: boolean | null; not_connected: boolean | null; other_advertisers: unknown; videos_listed?: number | null; videos_complete?: boolean | null }
 const toBrand = (b: BrandDb): BrandRow => ({
@@ -189,7 +189,7 @@ export async function GET(request: Request) {
   // own pages have proven how TRYBE makes each video's link (for this member,
   // or for two others).
   const view = adWatchView(all.ads, all.brands, all.videos, { memberNames: all.metaNames, cutBrands: cutBrandsOf(all.videos, all.brands), ruleProven: linkRuleProven(await linkProofs(db)) })
-  if (view.idCheck.provenBy === 'yours' || view.idCheck.provenBy === 'page') await keepLinkProof(db, ownerId)
+  if (view.idCheck.provenBy === 'yours' || view.idCheck.provenBy === 'page' || view.idCheck.provenBy === 'picture') await keepLinkProof(db, ownerId)
   const shared = await sharedPagesOf(db, all.brands.map((b) => b.brandId).filter((x): x is string => !!x))
   const last = all.brands.map((b) => b.lastScannedAt).filter((x): x is string => !!x).sort().pop() ?? null
 
@@ -269,7 +269,8 @@ export async function POST(request: Request) {
     const rows = list.map((v) => ({
       user_id: ownerId,
       trybe_id: typeof v.trybeId === 'string' && /^[0-9a-f]{8}$/.test(v.trybeId) ? v.trybeId : '',
-      id_from: v.from === 'link' || v.from === 'short-id' ? v.from : 'id-start',
+      // 'picture': the page matched a brand-page ad's picture to this video (lib/ad-picture).
+      id_from: v.from === 'link' || v.from === 'short-id' || v.from === 'picture' ? v.from : 'id-start',
       submission_id: typeof v.submissionId === 'string' ? v.submissionId.slice(0, 80) : null,
       brand_id: typeof v.brandId === 'string' ? v.brandId.slice(0, 80) : null,
       brand_name: cleanName(v.brandName) || null,
@@ -280,13 +281,16 @@ export async function POST(request: Request) {
     // One row per ID; the strongest evidence wins when a submission gave two,
     // and never replaces stronger evidence already kept (a link read from the
     // video's own TRYBE page is not undone by the next scan's id start).
-    const rank = { link: 0, 'short-id': 1, 'id-start': 2, ad: 3 } as Record<string, number>
+    const rank = { link: 0, 'short-id': 1, picture: 2, 'id-start': 3, ad: 4 } as Record<string, number>
     const byId = new Map<string, typeof rows[number]>()
     for (const r of rows) { const had = byId.get(r.trybe_id); if (!had || rank[r.id_from] < rank[had.id_from]) byId.set(r.trybe_id, r) }
-    const kept = await allRows<{ trybe_id: string; id_from: string }>(db, 'ad_watch_videos', 'trybe_id, id_from', ownerId)
+    const kept = await allRows<{ trybe_id: string; id_from: string; submission_id: string | null }>(db, 'ad_watch_videos', 'trybe_id, id_from, submission_id', ownerId)
     if (kept.error) return NextResponse.json({ error: missingTable(kept.error) ? NOT_SET_UP : `Could not read your video IDs: ${kept.error.message}` }, { status: missingTable(kept.error) ? 503 : 500 })
-    const keptRank = new Map(kept.rows.map((k) => [k.trybe_id, rank[k.id_from] ?? 3]))
-    const unique = Array.from(byId.values()).filter((r) => (keptRank.get(r.trybe_id) ?? 9) >= rank[r.id_from])
+    const keptRank = new Map(kept.rows.map((k) => [k.trybe_id, rank[k.id_from] ?? 4]))
+    // A picture match never moves an ID kept for another video to this one.
+    const keptSub = new Map(kept.rows.map((k) => [k.trybe_id, k.submission_id]))
+    const unique = Array.from(byId.values()).filter((r) => (keptRank.get(r.trybe_id) ?? 9) >= rank[r.id_from]
+      && !(r.id_from === 'picture' && keptSub.get(r.trybe_id) && keptSub.get(r.trybe_id) !== r.submission_id))
     for (let i = 0; i < unique.length; i += 500) {
       const { error } = await anyDb(db).from('ad_watch_videos').upsert(unique.slice(i, i + 500))
       if (error) return NextResponse.json({ error: missingTable(error) ? NOT_SET_UP : `Could not save your video IDs: ${error.message}` }, { status: missingTable(error) ? 503 : 500 })
@@ -307,6 +311,26 @@ export async function POST(request: Request) {
       listsSaved = !error
     }
     return NextResponse.json({ ok: true, saved: unique.length, listsSaved })
+  }
+
+  // The member's TRYBE thumbnails at one brand, for SCOUT to compare with the
+  // pictures on the brand's own ads (lib/ad-picture). One per video.
+  if (action === 'thumbs') {
+    const brandId = typeof body.brandId === 'string' && body.brandId ? body.brandId.slice(0, 80) : null
+    const name = normName(cleanName(body.name))
+    if (!brandId && !name) return NextResponse.json({ error: 'Which brand?' }, { status: 400 })
+    const v = await allRows<{ submission_id: string | null; brand_id: string | null; brand_name: string | null; thumbnail: string | null; product: string | null; id_from: string }>(db, 'ad_watch_videos', 'submission_id, brand_id, brand_name, thumbnail, product, id_from', ownerId, (q) => (q as { not: (c: string, op: string, v: null) => unknown }).not('thumbnail', 'is', null))
+    if (v.error) return NextResponse.json({ error: missingTable(v.error) ? NOT_SET_UP : v.error.message }, { status: missingTable(v.error) ? 503 : 500 })
+    const seen = new Set<string>()
+    const thumbs: Array<{ sid: string; url: string; product: string | null }> = []
+    for (const r of v.rows) {
+      if (!r.submission_id || !r.thumbnail || !/^https:\/\//.test(r.thumbnail) || seen.has(r.submission_id)) continue
+      if (!((brandId && r.brand_id === brandId) || (name && normName(r.brand_name) === name))) continue
+      seen.add(r.submission_id)
+      thumbs.push({ sid: r.submission_id, url: r.thumbnail, product: r.product })
+      if (thumbs.length >= 400) break
+    }
+    return NextResponse.json({ ok: true, thumbs })
   }
 
   if (action === 'targets') {

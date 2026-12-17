@@ -268,7 +268,7 @@ export function nothingParts(b: PaidBrand): string {
 }
 
 /** What Ad Watch read in Meta for one brand, beside TRYBE's numbers. */
-export function metaLine(m: { active: number; withMyId: number; learned?: number; hidden?: number; scanned: boolean } | null, brand: string, trybeClicks = 0): { text: string; tone: 'ok' | 'bad' | 'none' } {
+export function metaLine(m: { active: number; withMyId: number; learned?: number; pictured?: number; hidden?: number; scanned: boolean } | null, brand: string, trybeClicks = 0): { text: string; tone: 'ok' | 'bad' | 'none' } {
   if (!m || !m.scanned) return { text: `Not read in Meta's Ad Library yet. A scan shows, ad by ad, whether each link carries your Trybe ID.`, tone: 'none' }
   // None found while TRYBE counts clicks on the ads (Seb's NOBL read): the
   // ads ran, so Meta's search did not show them. Never "no ads".
@@ -276,10 +276,11 @@ export function metaLine(m: { active: number; withMyId: number; learned?: number
   if (!m.active) return { text: `Ad Watch found no ad running your videos at ${brand} in Meta's Ad Library.`, tone: 'none' }
   if (m.withMyId >= m.active) return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}, and every link carries your Trybe ID.`, tone: 'ok' }
   // Neither yes nor no: an ID seen only on ads with the member's name, or a link MVP could not see.
-  const learned = m.learned ?? 0, hidden = m.hidden ?? 0
-  const off = Math.max(0, m.active - m.withMyId - learned - hidden)
+  const learned = m.learned ?? 0, hidden = m.hidden ?? 0, pictured = m.pictured ?? 0
+  const off = Math.max(0, m.active - m.withMyId - learned - pictured - hidden)
   const unsure = [
     learned ? `${plural(learned, 'carries', 'carry')} a Trybe ID MVP saw only on ads with your name, which TRYBE has not confirmed as yours` : '',
+    pictured ? `${plural(pictured, 'is the brand’s own ad', 'are the brand’s own ads')} whose picture is one of your videos, with a Trybe ID TRYBE has not confirmed as yours` : '',
     hidden ? `MVP could not see the link of ${hidden.toLocaleString('en-US')} (no link on the card, or a short link)` : '',
   ].filter(Boolean)
   if (!off) return { text: `Ad Watch found ${plural(m.active, 'ad')} running your videos at ${brand}; ${unsure.join('; ')}.`, tone: 'none' }

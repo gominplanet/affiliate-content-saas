@@ -16630,8 +16630,13 @@ function _adWatchSnapshot(take) {
     read: j.cards.size, byPage: j.byPage, bySearch: j.bySearch, expected: j.expected,
     ended: j.ended, pageIds: j.pageIds, pageName: j.pageName, pageWhy: j.pageWhy || null,
     pageFrom: j.pageFrom || null, searched: j.searched || null, searchNote: j.searchNote || null,
+    // 1.74.0: how the pictures went; their fingerprints only with the cards.
+    pictures: j.pictures ? { adsTried: j.pictures.adsTried, adsRead: j.pictures.adsRead, thumbsTried: j.pictures.thumbsTried, thumbsRead: j.pictures.thumbsRead, notAllowed: j.pictures.notAllowed, hostsMissing: j.pictures.hostsMissing, failed: j.pictures.failed, cut: j.pictures.cut } : null,
   }
-  if (take && j.done) out.cards = Array.from(j.cards.values())
+  if (take && j.done) {
+    out.cards = Array.from(j.cards.values())
+    if (j.pictures) { out.pictures.ads = j.pictures.ads || []; out.pictures.thumbs = j.pictures.thumbs || [] }
+  }
   return out
 }
 
@@ -16790,6 +16795,200 @@ function adWatchPagesFromCards(cards, name) {
   return Array.from(count.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 2)
 }
 
+// ── AD WATCH PICTURE MATCH (1.74.0; Seb, 2026-12-17) ─────────────────────────
+// TRYBE never shows a creator the Trybe link of a video, and a brand's own
+// page runs creators' videos under its own name, so the one way left to tell
+// which of those ads runs the creator's video is its picture. Here, in the
+// creator's browser, SCOUT reads the picture on each brand-page ad that
+// carries a Trybe link and the creator's TRYBE thumbnails at that brand (MVP
+// hands their addresses over with the scan), and makes a fingerprint of each:
+// a 256 bit difference hash of the whole picture and of its centre square.
+// Only the fingerprints go to MVP, which decides the matches (lib/ad-picture);
+// no picture leaves this browser and none is kept. Facebook's image server
+// (fbcdn.net) is asked for once, in its own window, only for this.
+const AD_PIC_MAX_ADS = 300
+const AD_PIC_MAX_THUMBS = 400
+const AD_PIC_MS = 4 * 60000          // the longest one brand's pictures take
+const AD_PIC_FETCH_MS = 15000        // one picture
+const AD_PIC_BYTES = 12 * 1024 * 1024
+const AD_PIC_ASK_AGAIN_MS = 6 * 3600000
+const _adPicCache = new Map()        // a thumbnail's address -> its fingerprint, this session only
+let _adPicDeclinedAt = 0
+
+function adPicHostOf(url) {
+  try { const u = new URL(String(url || '')); return u.protocol === 'https:' ? u.hostname.toLowerCase() : null } catch (e) { return null }
+}
+// The pattern in the manifest's optional hosts that covers a host, or null.
+function adPicPatternFor(host) {
+  const list = (chrome.runtime.getManifest().optional_host_permissions || [])
+  for (const p of list) {
+    const m = String(p).match(/^https:\/\/(\*\.)?([a-z0-9.-]+)\/\*$/i)
+    if (!m) continue
+    const base = m[2].toLowerCase()
+    if (host === base || (m[1] && host.endsWith('.' + base))) return p
+  }
+  return null
+}
+async function adPicCovered(host) {
+  try { return await chrome.permissions.contains({ origins: ['https://' + host + '/*'] }) } catch (e) { return false }
+}
+// The allow window: chrome.permissions.request only works from an extension
+// page and only on a click, so the background opens it and waits.
+function askPictureAccess(origins) {
+  return new Promise((resolve) => {
+    let done = false
+    let winId = null
+    const finish = (granted) => {
+      if (done) return
+      done = true
+      try { chrome.runtime.onMessage.removeListener(onMsg) } catch (e) {}
+      try { chrome.windows.onRemoved.removeListener(onClosed) } catch (e) {}
+      resolve(!!granted)
+    }
+    const onMsg = (m) => { if (m && m.type === 'SCOUT_PICS_ALLOW_RESULT') finish(m.granted) }
+    const onClosed = (id) => { if (id === winId) setTimeout(() => finish(false), 300) }
+    chrome.runtime.onMessage.addListener(onMsg)
+    chrome.windows.onRemoved.addListener(onClosed)
+    chrome.windows.create({ url: chrome.runtime.getURL('pics-allow.html') + '?o=' + encodeURIComponent(origins.join(',')), type: 'popup', width: 500, height: 400, focused: true })
+      .then((w) => { winId = w && w.id })
+      .catch(() => finish(false))
+    setTimeout(() => finish(false), 180000)
+  })
+}
+// A picture's fingerprint: shrunk in halves (so fine detail does not alias)
+// to 136 by 128, averaged in 8 by 8 blocks to 17 by 16 greys, and each grey
+// compared with the one on its right. Where the two are within 3 levels of
+// each other (a plain wall, the sky), the bit is left out of the comparison
+// (the mask), since recompressing the picture can flip it either way.
+function adPicHashBitmap(bmp) {
+  const w = bmp.width, h = bmp.height
+  if (!w || !h) return null
+  const mid = new OffscreenCanvas(136, 128)
+  const mx = mid.getContext('2d', { willReadFrequently: true })
+  if (!mx) return null
+  const hashOf = (sx, sy, sw, sh) => {
+    let src = bmp, x0 = sx, y0 = sy, w0 = sw, h0 = sh
+    for (let k = 0; k < 8; k++) {
+      const nw = w0 / 2 >= 272 ? Math.round(w0 / 2) : Math.round(w0)
+      const nh = h0 / 2 >= 256 ? Math.round(h0 / 2) : Math.round(h0)
+      if (nw === Math.round(w0) && nh === Math.round(h0)) break
+      const c = new OffscreenCanvas(nw, nh)
+      const cx = c.getContext('2d')
+      cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'
+      cx.drawImage(src, x0, y0, w0, h0, 0, 0, nw, nh)
+      src = c; x0 = 0; y0 = 0; w0 = nw; h0 = nh
+    }
+    mx.imageSmoothingEnabled = true; mx.imageSmoothingQuality = 'high'
+    mx.clearRect(0, 0, 136, 128)
+    mx.drawImage(src, x0, y0, w0, h0, 0, 0, 136, 128)
+    const d = mx.getImageData(0, 0, 136, 128).data
+    const g = new Array(17 * 16).fill(0)
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 136; x++) {
+        const o = (y * 136 + x) * 4
+        g[(y >> 3) * 17 + (x >> 3)] += 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2]
+      }
+    }
+    let sum = 0, sq = 0
+    for (let i = 0; i < g.length; i++) { g[i] /= 64; sum += g[i]; sq += g[i] * g[i] }
+    const mean = sum / g.length
+    const sd = Math.sqrt(Math.max(0, sq / g.length - mean * mean))
+    let hex = '', mask = ''
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x += 4) {
+        let nib = 0, mb = 0
+        for (let k = 0; k < 4; k++) {
+          const a = g[y * 17 + x + k], b = g[y * 17 + x + k + 1]
+          nib = (nib << 1) | (b > a ? 1 : 0)
+          mb = (mb << 1) | (Math.abs(b - a) >= 3 ? 1 : 0)
+        }
+        hex += nib.toString(16); mask += mb.toString(16)
+      }
+    }
+    return { hex, mask, sd }
+  }
+  const full = hashOf(0, 0, w, h)
+  const side = Math.min(w, h)
+  const sqr = hashOf((w - side) / 2, (h - side) / 2, side, side)
+  return { f: full.hex, fm: full.mask, s: sqr.hex, sm: sqr.mask, ar: Math.round((w / h) * 1000) / 1000, flat: full.sd < 6 || sqr.sd < 6 }
+}
+// One picture read and fingerprinted, or why not. Every read has a deadline.
+async function adPicHash(url) {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), AD_PIC_FETCH_MS)
+  try {
+    const res = await fetch(url, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    if (!res.ok) return { error: res.status === 403 || res.status === 410 ? 'expired' : 'refused' }
+    const blob = await res.blob()
+    if (blob.type && !/^image\//i.test(blob.type)) return { error: 'not a picture' }
+    if (blob.size > AD_PIC_BYTES) return { error: 'too big' }
+    const bmp = await createImageBitmap(blob)
+    try { const h = adPicHashBitmap(bmp); return h ? { h } : { error: 'empty' } } finally { try { bmp.close() } catch (e) {} }
+  } catch (e) {
+    return { error: ctl.signal.aborted ? 'too slow' : 'could not be read' }
+  } finally { clearTimeout(timer) }
+}
+// After a brand's ads are read: the pictures on its own ads that carry a
+// Trybe link, and the creator's thumbnails there, as fingerprints for MVP.
+async function adPicStep(job, thumbsIn) {
+  const p = { adsTried: 0, adsRead: 0, thumbsTried: 0, thumbsRead: 0, notAllowed: false, hostsMissing: [], failed: {}, cut: false, ads: [], thumbs: [] }
+  job.pictures = p
+  const trybeRe = /[?&#]trybe=[0-9a-f]{8}(?![0-9a-z])/i
+  // The brand's own ads only: a partnership card ("<Creator> with <Brand>")
+  // is another creator's, or the creator's own, whose ID MVP already reads.
+  const cards = Array.from(job.cards.values()).filter((c) => c && typeof c.media === 'string' && /^https:\/\//.test(c.media) && Array.isArray(c.links) && c.links.some((l) => trybeRe.test(String(l || ''))) && !/\swith\s/i.test(String(c.header || ''))).slice(0, AD_PIC_MAX_ADS)
+  const seenUrl = new Set()
+  const thumbs = (Array.isArray(thumbsIn) ? thumbsIn : []).filter((t) => t && typeof t.sid === 'string' && t.sid && typeof t.url === 'string' && /^https:\/\//.test(t.url) && !seenUrl.has(t.url) && seenUrl.add(t.url)).slice(0, AD_PIC_MAX_THUMBS)
+  p.adsTried = cards.length
+  p.thumbsTried = thumbs.length
+  if (!cards.length || !thumbs.length) return
+  job.phase = 'pictures'
+  // Which servers the pictures are on, and which SCOUT may read.
+  const hosts = new Set()
+  for (const c of cards) { const h = adPicHostOf(c.media); if (h) hosts.add(h) }
+  for (const t of thumbs) { const h = adPicHostOf(t.url); if (h) hosts.add(h) }
+  const ask = new Set()
+  const readable = new Set()
+  for (const h of hosts) {
+    if (await adPicCovered(h)) { readable.add(h); continue }
+    const pat = adPicPatternFor(h)
+    if (pat) ask.add(pat)
+    else if (!p.hostsMissing.includes(h) && p.hostsMissing.length < 6) p.hostsMissing.push(h)
+  }
+  if (ask.size) {
+    let granted = false
+    if (Date.now() - _adPicDeclinedAt > AD_PIC_ASK_AGAIN_MS) granted = await askPictureAccess(Array.from(ask))
+    if (!granted) _adPicDeclinedAt = Date.now()
+    for (const h of hosts) { if (!readable.has(h) && (await adPicCovered(h))) readable.add(h) }
+  }
+  const adsOk = cards.filter((c) => readable.has(adPicHostOf(c.media)))
+  const thumbsOk = thumbs.filter((t) => readable.has(adPicHostOf(t.url)))
+  if (!adsOk.length || !thumbsOk.length) { p.notAllowed = ask.size > 0; return }
+  const until = Date.now() + AD_PIC_MS
+  const fail = (why) => { p.failed[why] = (p.failed[why] || 0) + 1 }
+  const pool = async (items, fn) => {
+    let i = 0
+    const run = async () => { while (i < items.length && Date.now() < until && !job.canceled) { const k = i++; await fn(items[k]) } }
+    await Promise.all(Array.from({ length: Math.min(4, items.length) }, run))
+    if (i < items.length) p.cut = true
+  }
+  // The thumbnails first: without them no ad picture is worth reading.
+  await pool(thumbsOk, async (t) => {
+    let r = _adPicCache.get(t.url)
+    if (!r) { r = await adPicHash(t.url); if (r.h) _adPicCache.set(t.url, r) }
+    if (r.h) { p.thumbsRead++; p.thumbs.push({ sid: t.sid.slice(0, 80), h: r.h }) } else fail(r.error || 'could not be read')
+    scoutWorkTouch()
+  })
+  if (!p.thumbsRead) return
+  await pool(adsOk, async (c) => {
+    const r = await adPicHash(c.media)
+    if (r.h) { p.adsRead++; p.ads.push({ id: c.id, h: r.h }) } else fail(r.error || 'could not be read')
+    scoutWorkTouch()
+  })
+  for (const c of cards) if (!readable.has(adPicHostOf(c.media))) fail('not allowed')
+  for (const t of thumbs) if (!readable.has(adPicHostOf(t.url))) fail('not allowed')
+}
+
 async function adWatchRun(brand) {
   const job = {
     id: 'aw_' + Date.now(), name: String((brand && brand.name) || '').slice(0, 120), phase: 'starting', done: false, error: null, canceled: false,
@@ -16888,6 +17087,11 @@ async function adWatchRun(brand) {
       }
       job.pageIds = pages
       if (pages.length) await readPages(pages)
+    }
+    // 1.74.0: the pictures, once the ads are read. Never after Meta stopped
+    // this browser, and never once MVP's page has gone.
+    if (!stop() && Array.isArray(brand && brand.pictures) && brand.pictures.length) {
+      try { await adPicStep(job, brand.pictures) } catch (e) { job.pictures = Object.assign(job.pictures || {}, { failedAll: true }) }
     }
     if (job.error === 'meta-blocked') { /* said as it is */ }
     else if (away() && !job.canceled) job.error = 'mvp-page-closed'

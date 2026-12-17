@@ -23,12 +23,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Radar, Download, ExternalLink, AlertTriangle, Check, X, Settings2, Square, Info } from 'lucide-react'
 import { toast } from 'sonner'
-import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress } from '@/lib/extension-frame'
+import { requestTrybeApi, adWatchScanBrand, type AdWatchProgress, type AdWatchBrandResult } from '@/lib/extension-frame'
+import { pictureMatches, pictureLine, cleanPicReport } from '@/lib/ad-picture'
 import { readBrandStats } from '@/lib/trybe-mybrands'
 import { adGaps, gapAlerts, trybeReadOf, trybeRank, trybeWords, TRYBE_GAP_DAYS, TRYBE_LIST_MAX, type AdGap, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
 import TrybePaidLink, { type PageLink } from './TrybePaidLink'
-import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, type AdWatchView, type ShownAd, type MyVideo } from '@/lib/ad-watch'
+import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, pictureInputs, type AdWatchView, type ShownAd, type MyVideo, type AdCardIn } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -39,9 +40,11 @@ const soft = { color: 'var(--text-2)' }
 type BrandInfo = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; foundPageId?: string | null; lastScannedAt: string | null; paysOnSpend: boolean; notConnected: boolean; read: number; expected: number | null; complete: boolean }
 type State = { metaNames: string[]; lastScannedAt: string | null; view: AdWatchView; brands: BrandInfo[]; videos: number }
 type Target = { brandKey: string; brandId: string | null; name: string; pageIds: string[]; findPage: boolean; lastScannedAt: string | null; due: boolean; nextAt: string | null }
+/** One of the member's TRYBE thumbnails at a brand (the route's 'thumbs' action). */
+type Thumb = { sid: string; url: string; product: string | null }
 type Pane = 'alerts' | 'paid' | 'gap' | 'brands' | 'ads' | 'brandpage' | 'settings'
 
-const PHASE: Record<string, string> = { starting: 'starting', 'finding-page': 'finding its Meta page', page: 'reading its page', search: 'searching its name', done: 'saving' }
+const PHASE: Record<string, string> = { starting: 'starting', 'finding-page': 'finding its Meta page', page: 'reading its page', search: 'searching its name', pictures: 'comparing its ads’ pictures with your videos', done: 'saving' }
 const n = (x: number) => x.toLocaleString('en-US')
 // Between brands: 20 to 40 seconds (BRAND_GAP_MS plus up to as much again).
 const BRAND_GAP_MS = 20_000
@@ -175,6 +178,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     say(ids.size
       ? `Read ${n(ids.size)} of your Trybe video IDs at ${n(brands.length)} brands (${how})${notRead ? `; ${n(notRead)} brands could not be read` : ''}.`
       : `TRYBE gave no video IDs MVP could read at ${n(brands.length)} brands, so ads are found by your name, and their Trybe IDs teach MVP yours.`, ids.size && fromLinks ? 'ok' : ids.size ? 'info' : 'warn')
+    // The picture match needs TRYBE's thumbnails: said when there are none.
+    if (ids.size && !videos.some((v) => v.thumbnail)) say('TRYBE sent no thumbnails with your videos, so Ad Watch cannot compare the pictures on brands’ own ads with them.', 'warn')
     const cut = lists.filter((l) => !l.complete)
     if (cut.length) say(`At ${cut.length === 1 ? '1 brand' : `${n(cut.length)} brands`} TRYBE’s list of your videos may leave some out (${cut.slice(0, 4).map((l) => `${l.name}, ${n(l.listed)} read`).join('; ')}${cut.length > 4 ? '; and more' : ''}), so a Trybe ID MVP does not know there stays amber, never red.`, 'warn')
     // Where the link lives, when TRYBE sent none MVP could find: the names of
@@ -184,6 +189,25 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     // browser: where TRYBE tracks the most live ads, then the most approvals.
     const rank = (b: { id: string; name: string }) => trybeRank(live, { brandId: b.id, name: b.name })
     return brands.slice().sort((a, b) => rank(b) - rank(a) || (b.approved ?? 0) - (a.approved ?? 0) || (b.submitted ?? 0) - (a.submitted ?? 0)).map((b) => ({ brandId: b.id, name: b.name }))
+  }
+
+  /** The brand's own ads whose picture is one of the member's videos (lib/ad-picture):
+   *  their Trybe IDs kept as the member's before the scan is saved, so the save keeps
+   *  those ads as theirs. Hands back the line to say, or null when nothing was compared. */
+  const keepPictures = async (t: Target, res: AdWatchBrandResult, cards: AdCardIn[], thumbs: Thumb[]) => {
+    const report = cleanPicReport(res.pictures)
+    if (!report) return null
+    const inputs = pictureInputs(res.pictures, cards, state?.metaNames ?? [])
+    const result = inputs.ads.length && inputs.videos.length ? pictureMatches(inputs.ads, inputs.videos) : null
+    let saved: number | null = null
+    let saveError: string | null = null
+    if (result?.matches.length) {
+      const bySid = new Map(thumbs.map((x) => [x.sid, x]))
+      const r = await api<{ saved: number }>({ action: 'videos', videos: result.matches.map((m) => ({ trybeId: m.trybeId, from: 'picture', submissionId: m.submissionId, brandId: t.brandId, brandName: t.name, product: bySid.get(m.submissionId)?.product ?? null, thumbnail: bySid.get(m.submissionId)?.url ?? null })) })
+      if (r.ok) saved = r.data?.saved ?? 0
+      else saveError = r.error
+    }
+    return pictureLine(t.name, { report, result, thumbsKnown: thumbs.length, saved, saveError })
   }
 
   const scanTargets = async (targets: Target[], live: TrybeRead | null) => {
@@ -196,6 +220,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     if (later.length) say(`${n(later.length)} brands were read in the last day and are left until tomorrow${later.length <= 4 ? ` (${later.map((t) => t.name).join(', ')})` : ''}.`, 'info')
     if (!due.length) { say('No brand is due a scan right now.', 'info'); return }
     let heldInRow = 0
+    let toldOld = false
     for (let i = 0; i < due.length; i++) {
       if (stopRef.current) { say(`Stopped before ${due[i].name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
       const t = due[i]
@@ -208,7 +233,14 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         if (stopRef.current) { say(`Stopped before ${t.name}. ${n(due.length - i)} brands were not read.`, 'warn'); break }
       }
       setNow({ brand: t.name, i: i + 1, of: due.length, p: null })
-      const res = await adWatchScanBrand({ name: t.name, pageIds: t.pageIds, findPage: t.findPage }, (p) => setNow({ brand: t.name, i: i + 1, of: due.length, p }), () => stopRef.current)
+      // Your TRYBE thumbnails here, for SCOUT to compare with the brand's own ads' pictures.
+      const th = await api<{ thumbs: Thumb[] }>({ action: 'thumbs', brandId: t.brandId, name: t.name })
+      const thumbs = th.ok ? th.data?.thumbs ?? [] : []
+      const res = await adWatchScanBrand({ name: t.name, pageIds: t.pageIds, findPage: t.findPage, pictures: thumbs.map((x) => ({ sid: x.sid, url: x.url })) }, (p) => setNow({ brand: t.name, i: i + 1, of: due.length, p }), () => stopRef.current)
+      if (thumbs.length && res.picturesReady === false && !toldOld) {
+        toldOld = true
+        say(`SCOUT ${res.scoutVersion || 'in this browser'} does not compare pictures yet, so brands’ own ads are not matched to your videos by picture. SCOUT 1.74.0 does; Chrome updates SCOUT by itself.`, 'info')
+      }
       // Meta stopped this browser: the whole scan ends, nothing is worked
       // around. The ads read before it are kept, as an incomplete scan.
       const blocked = res.error === 'meta-blocked'
@@ -228,9 +260,11 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         continue
       }
       const cards = slimCards(res.cards, state?.metaNames ?? [])
+      const pictures = await keepPictures(t, res, cards, thumbs)
       const saved = await sendScan<{ line: string; complete: boolean; saved: boolean }>({ action: 'ingest', brandKey: t.brandKey, brandId: t.brandId, name: t.name, cards, ended: res.ended, expected: res.expected, pageIds: res.pageIds, pageName: res.pageName, pageFrom: res.pageFrom ?? null, error: res.error ?? null })
       if (!saved.ok) say(`${t.name}: ${n(res.cards.length)} ads read, but MVP did not save them: ${saved.error}. It was not counted as scanned, so it can be scanned again.`, 'bad')
       else say(`${saved.data!.line} ${scanNote(t.name, res)}`.trim(), saved.data!.complete ? 'ok' : 'warn')
+      if (pictures) say(pictures.text, pictures.tone)
       await load()
       if (blocked) { say(blockedLine, 'bad'); break }
     }
@@ -276,7 +310,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
   // TRYBE against Meta, per brand (lib/ad-gap): only once TRYBE was read.
   const gaps = useMemo<AdGap[]>(() => (v && trybe.read ? adGaps(v.brands.map((b) => {
     const info = state?.brands.find((x) => x.brandKey === b.brandKey)
-    return { brandKey: b.brandKey, brandId: info?.brandId ?? null, name: b.name, active: b.active, withMyId: b.withMyId, unsure: b.learned + b.hidden, scanned: !!b.lastScannedAt || (info?.read ?? 0) > 0, complete: b.complete }
+    return { brandKey: b.brandKey, brandId: info?.brandId ?? null, name: b.name, active: b.active, withMyId: b.withMyId, unsure: b.learned + b.pictured + b.hidden, scanned: !!b.lastScannedAt || (info?.read ?? 0) > 0, complete: b.complete }
   }), trybe.read) : []), [v, state, trybe.read])
   const gapNeeds = gapAlerts(gaps)
   // What Ad Watch read in Meta for one brand, for the Paid link check: by TRYBE brand id, else by name.
@@ -284,7 +318,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
     const info = state?.brands.find((x) => (brandId && x.brandId === brandId) || normName(x.name) === normName(name))
     if (!info) return null
     const b = v?.brands.find((x) => x.brandKey === info.brandKey)
-    return { active: b?.active ?? 0, withMyId: b?.withMyId ?? 0, learned: b?.learned ?? 0, hidden: b?.hidden ?? 0, scanned: !!info.lastScannedAt || (info.read ?? 0) > 0 }
+    return { active: b?.active ?? 0, withMyId: b?.withMyId ?? 0, learned: b?.learned ?? 0, pictured: b?.pictured ?? 0, hidden: b?.hidden ?? 0, scanned: !!info.lastScannedAt || (info.read ?? 0) > 0 }
   }
   const brandsRead = (state?.brands ?? []).filter((b) => (b.read || 0) > 0).length
   const shownAds = useMemo(() => (v?.ads || []).filter((a) => a.rule && !a.stoppedOn && (brandFilter === 'all' || a.brandKey === brandFilter)), [v, brandFilter])
@@ -329,11 +363,14 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           <Stat label="Active ads running your videos" value={n(v.totals.active)} />
           <Stat label="Carry your Trybe ID" value={`${n(v.totals.withMyId)} of ${n(v.totals.active)}`} tone={v.totals.active && v.totals.withMyId < v.totals.active ? AMBER : undefined} />
           {v.totals.learned > 0 && <Stat label="ID seen only on your ads" value={n(v.totals.learned)} tone={AMBER} />}
+          {v.totals.pictured > 0 && <Stat label="Matched to your video by picture" value={n(v.totals.pictured)} tone={AMBER} />}
           {v.totals.hidden > 0 && <Stat label="Link MVP could not see" value={n(v.totals.hidden)} tone={AMBER} />}
           <Stat label="Brands running your videos" value={n(v.totals.brands)} />
           <Stat label="Ads read" value={`${n(readAll)} at ${n(brandsRead)} ${brandsRead === 1 ? 'brand' : 'brands'}`} tone={readAll ? undefined : AMBER} />
           <Stat label="From a brand's own page" value={n(v.totals.brandPage)} />
-          <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds && (idCheckLine(v.idCheck)?.ok ?? v.idCheck.trybeHow !== 'id-start') ? undefined : AMBER} />
+          <Stat label="Your Trybe video IDs known" value={n(v.totals.myVideoIds)} tone={v.totals.myVideoIds && !v.totals.picturedIds && (idCheckLine(v.idCheck)?.ok ?? v.idCheck.trybeHow !== 'id-start') ? undefined : AMBER} />
+          {v.totals.picturedIds > 0 && <Stat label="Of them, known by picture" value={n(v.totals.picturedIds)} tone={AMBER} />}
+          {v.totals.guessedIds > 0 && <Stat label="Guessed from TRYBE video ids, not proven" value={n(v.totals.guessedIds)} tone={AMBER} />}
           <Stat label="Last scan" value={dateWords(state?.lastScannedAt ?? null)} />
         </div>
       )}
@@ -342,9 +379,10 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(noIdAds(v))} of the {n(v.totals.active)} ads running your videos {noIdAds(v) === 1 ? 'does' : 'do'} not carry your Trybe ID in {noIdAds(v) === 1 ? 'its' : 'their'} link. Sales from {noIdAds(v) === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
       )}
       {/* Neither yes nor no: never folded into the red line above, never shown as yours. */}
-      {v && pane !== 'paid' && (v.totals.learned > 0 || v.totals.hidden > 0) && (
+      {v && pane !== 'paid' && (v.totals.learned > 0 || v.totals.pictured > 0 || v.totals.hidden > 0) && (
         <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{[
           v.totals.learned ? `${n(v.totals.learned)} ${v.totals.learned === 1 ? 'ad carries a Trybe ID' : 'ads carry Trybe IDs'} MVP saw only on ads with your name. TRYBE's list of your videos does not show ${v.totals.learned === 1 ? 'it' : 'them'}, so MVP cannot confirm ${v.totals.learned === 1 ? 'it is' : 'they are'} yours.` : '',
+          v.totals.pictured ? `${n(v.totals.pictured)} ${v.totals.pictured === 1 ? 'ad is' : 'ads are'} the brand's own, matched to one of your videos by ${v.totals.pictured === 1 ? 'its picture' : 'their pictures'}. TRYBE has not confirmed ${v.totals.pictured === 1 ? 'its Trybe ID' : 'their Trybe IDs'} as yours, so check those brands' earnings on Trybe.` : '',
           v.totals.hidden ? `MVP could not see the link of ${n(v.totals.hidden)} ${v.totals.hidden === 1 ? 'ad' : 'ads'} with your name (no link on the card, or a short link), so whether ${v.totals.hidden === 1 ? 'it carries' : 'they carry'} your Trybe ID is not known.` : '',
         ].filter(Boolean).join(' ')}</p>
       )}
@@ -489,7 +527,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           {pane === 'brandpage' && v.unmatched.length > 0 && (
             <div className="rounded-lg border p-2.5 mt-2 text-[12.5px]" style={{ borderColor: 'var(--border-2)' }}>
               <p className="font-semibold">Brand-page ads with a Trybe ID MVP cannot tie to you yet</p>
-              <p className="mb-1" style={soft}>These links carry a Trybe video ID that is not among the {n(v.totals.myVideoIds)} MVP read from your TRYBE. If one of them is yours, it will show above after the next scan reads your video IDs. Their pictures are not kept.</p>
+              <p className="mb-1" style={soft}>These links carry a Trybe video ID that is not among the {n(v.totals.myVideoIds)} MVP knows as yours. While a scan reads a brand, SCOUT compares these ads&rsquo; pictures with your TRYBE thumbnails there; one that matches shows above. The pictures of the rest are not kept.</p>
               {v.unmatched.map((u) => <p key={u.brand}><span className="font-semibold">{u.brand}</span>: {n(u.ads)} ads, IDs <span className="font-mono">{u.trybeIds.slice(0, 12).join(', ')}</span>{u.trybeIds.length > 12 ? ` and ${n(u.trybeIds.length - 12)} more` : ''}</p>)}
             </div>
           )}
@@ -525,12 +563,13 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 /** Ads running the member's videos whose link is seen and does not carry their ID. */
-const noIdAds = (v: AdWatchView): number => Math.max(0, v.totals.active - v.totals.withMyId - v.totals.learned - v.totals.hidden)
+const noIdAds = (v: AdWatchView): number => Math.max(0, v.totals.active - v.totals.withMyId - v.totals.learned - v.totals.pictured - v.totals.hidden)
 
 function AdLine({ a }: { a: ShownAd }) {
   const carries = a.idState === 'mine'
     ? <span className="inline-flex items-center gap-1" style={{ color: GREEN }}><Check size={12} /> The link carries your Trybe ID</span>
     : a.idState === 'learned' ? <span style={{ color: AMBER }} title="TRYBE's list of your videos does not show this ID, so MVP cannot confirm it is yours.">Trybe ID {a.trybeVideoId}, seen only on ads with your name</span>
+    : a.idState === 'picture' ? <span style={{ color: AMBER }} title="SCOUT matched this ad's picture to one of your TRYBE thumbnails. TRYBE has not confirmed the ID.">Trybe ID {a.trybeVideoId}: its picture is one of your videos</span>
     : a.idState === 'hidden' ? <span style={{ color: AMBER }}>{a.landingDomain ? `A short link (${a.landingDomain}): MVP cannot see whether it carries your Trybe ID` : 'No link on the card: whether it carries your Trybe ID is not known'}</span>
     : a.idState === 'none' ? <span className="inline-flex items-center gap-1" style={{ color: RED }}><X size={12} /> No Trybe ID in the link</span>
       : a.idState === 'other' ? <span style={{ color: RED }}>Another Trybe ID: {a.trybeVideoId}</span>

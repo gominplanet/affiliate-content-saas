@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.73.2'
+export const SCOUT_LATEST_VERSION = '1.74.0'
 
 /** AD WATCH (lib/ad-watch): SCOUT reads every card on a brand's Meta Ad Library Page, then a search for its name. */
 // 1.73.1 (Seb's first scan, 2026-12-15): 1.73.0 found no brand's page, so it
@@ -16,6 +16,10 @@ export const SCOUT_LATEST_VERSION = '1.73.2'
 // 1.73.2 (Seb's second scan): "No ads match" was taken on the first look,
 // before a brand's cards came, so NOBL read as having no ads.
 export const SCOUT_AD_WATCH_MIN_VERSION = '1.73.2'
+/** AD WATCH PICTURE MATCH (lib/ad-picture): SCOUT compares the pictures on a brand's own ads with the
+ *  member's TRYBE thumbnails there, in the member's browser, and hands MVP fingerprints only. An older
+ *  SCOUT still scans; it just compares no pictures, and the page says so. */
+export const SCOUT_AD_PICTURES_MIN_VERSION = '1.74.0'
 
 /** THE PERMISSIONS SCOUT IS APPROVED TO HOLD (extension/manifest.json "permissions"). Every check that
  *  guards "no new permission" reads this one list, so adding one is a single, deliberate change here.
