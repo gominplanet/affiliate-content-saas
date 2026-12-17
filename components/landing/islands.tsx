@@ -327,10 +327,11 @@ const FAQS = [
   },
   {
     q: 'Is there more than one plan?',
-    // Two plans are sold (CLAUDE.md): Pro, and TRYBE MVP Plus for TRYBE alone.
-    // "No" was true only while Plus was off sale. TRYBE MVP Free is no plan.
+    // One plan for the whole bundle, and Plus for TRYBE alone (Seb, 2026-12-17:
+    // "One plan is for the entire bundle ... TRYBE MVP Plus is only the TRYBE
+    // plan"). TRYBE MVP Free is no plan.
     a: TRYBE_PLAN_LIVE
-      ? `Two. ${TIERS.pro.label} is the whole of MVP and includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier. ${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month, is for TRYBE alone: it writes your brand scripts from each brand’s brief. Finding and asking TRYBE brands is free with TRYBE MVP Free.`
+      ? `One plan covers all of MVP: ${TIERS.pro.label} includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier. ${TRYBE_PLAN_NAME}, $${TRYBE_PLAN_PRICE.month} a month, is the TRYBE-only plan: it writes your brand scripts from each brand’s brief. Finding and asking TRYBE brands is free with TRYBE MVP Free.`
       : `No. ${TIERS.pro.label} is the one plan and it includes everything MVP offers, so there is nothing to upgrade to later and nothing held back for a higher tier. Finding and asking TRYBE brands is free with TRYBE MVP Free.`,
   },
   {
@@ -504,18 +505,24 @@ export function StickyBottomBar() {
  *  MVP Affiliate channel. Click to play in place: until then each is a
  *  thumbnail, so nothing from YouTube loads (and no cookies are set) for a
  *  visitor scrolling by. The captions are ours, written for this page. */
-export const SALES_VIDEOS: Array<{ id: string; tag: string; caption: string }> = [
+/** `start` and `end` (seconds) trim what plays from this page (Seb, 2026-12-17:
+ *  "Anything in the videos ... that talks about video editing, we should not
+ *  post"). Read on 2026-12-17: Bulk Amazon upload opens with six minutes of
+ *  Seb cutting clips in Premiere, so it starts at Liftoff; Social Launch Kit
+ *  and MVP Finder end by selling the old Studio tier and a free tier with no
+ *  card, so they stop before that. */
+export const SALES_VIDEOS: Array<{ id: string; tag: string; caption: string; start?: number; end?: number }> = [
   { id: 'ZHbTj4G1n3w', tag: 'Start here', caption: 'MVP Affiliate walkthrough: everything you need to know' },
-  { id: 'I8E44azBC9Q', tag: 'Bulk Amazon upload', caption: 'Upload 10 product videos to YouTube and Amazon in one click' },
+  { id: 'I8E44azBC9Q', tag: 'Bulk Amazon upload', caption: 'Upload 10 product videos to YouTube and Amazon in one click', start: 386 },
   { id: '42L9QKuxr2k', tag: 'TRYBE brand deals', caption: 'Find the brands that actually pay, before you film' },
   { id: 'FCzGIMH8fZw', tag: 'Passport', caption: 'Stop sending visitors to the wrong Amazon store' },
-  { id: 'O4fOrgudOOA', tag: 'Social Launch Kit', caption: 'Launch your social accounts, ready to post' },
-  { id: '10j-UgqbEUg', tag: 'MVP Finder', caption: 'Find high converting products to review' },
+  { id: 'O4fOrgudOOA', tag: 'Social Launch Kit', caption: 'Launch your social accounts, ready to post', end: 493 },
+  { id: '10j-UgqbEUg', tag: 'MVP Finder', caption: 'Find high converting products to review', end: 1208 },
   { id: 'JIQWKaWXeag', tag: 'Thumbnails', caption: 'Thumbnails from one product photo, upgraded' },
 ]
 export const SALES_CHANNEL_URL = 'https://www.youtube.com/@MVPaffiliate/videos'
 
-function SalesVideo({ id, tag, caption, big, eager, startPlaying }: { id: string; tag: string; caption: string; big?: boolean; eager?: boolean; startPlaying?: boolean }) {
+function SalesVideo({ id, tag, caption, start, end, big, eager, startPlaying }: { id: string; tag: string; caption: string; start?: number; end?: number; big?: boolean; eager?: boolean; startPlaying?: boolean }) {
   // startPlaying: the visitor already pressed a button asking for this video.
   const [playing, setPlaying] = useState(!!startPlaying)
   return (
@@ -523,7 +530,7 @@ function SalesVideo({ id, tag, caption, big, eager, startPlaying }: { id: string
       <div className="relative w-full overflow-hidden rounded-2xl bg-black shadow-sm" style={{ aspectRatio: '16 / 9' }}>
         {playing ? (
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`}
+            src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1${start ? `&start=${start}` : ''}${end ? `&end=${end}` : ''}`}
             title={caption}
             className="absolute inset-0 w-full h-full"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"

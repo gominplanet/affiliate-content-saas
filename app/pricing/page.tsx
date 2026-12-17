@@ -26,7 +26,7 @@ import { TIERS, SELLABLE_TIERS, type Tier } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { SHORTS_MONTHLY_CAP } from '@/lib/usage-cap'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_TRIAL_THEN } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_THEN } from '@/lib/trybe-plan'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
 // The layout's title template appends "· MVP Affiliate"; spelling it here too
@@ -197,7 +197,7 @@ export default async function PricingPage({
       <MetaTrack event="ViewContent" params={{ content_name: 'Pricing', content_category: 'pricing' }} />
       <div className="text-center mb-12 max-w-3xl">
         <p className="text-xs font-semibold text-[#7C3AED] uppercase tracking-widest mb-3">
-          One plan · every feature · {FREE_WEEK_LABEL}
+          One plan for all of MVP · every feature · {FREE_WEEK_LABEL}
         </p>
         <h1 className="text-4xl sm:text-5xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mb-4 tracking-tight leading-[1.05]">
           One plan.<br className="hidden sm:block" />{' '}
@@ -208,6 +208,8 @@ export default async function PricingPage({
           YouTube uploads and Amazon storefront, your blog, and posting to every network. No trial
           with half the product switched off. {FREE_WEEK_SENTENCE}
         </p>
+        {/* One plan for the whole bundle; Plus is the TRYBE-only plan (Seb, 2026-12-17). */}
+        {TRYBE_PLAN_LIVE && <p className="mt-2 text-sm text-[#6e6e73] dark:text-[#ebebf0]">Just want TRYBE? {TRYBE_PLAN_NAME}, ${TRYBE_PLAN_PRICE.month} a month, is the TRYBE-only plan. <a href="/trybe-free#trybe-mvp" className="font-semibold text-[#7C3AED] hover:underline">See {TRYBE_PLAN_NAME} on the TRYBE page</a></p>}
         <p className="mt-3 text-sm font-semibold text-[#34c759]">
           {/* Not "early access" (2026-12-17): that framed today's price as a low one before a rise, and the rise is
               cancelled (lib/price-schedule PRICE_RISE_CANCELLED). The promise itself stands. */}

@@ -17,6 +17,12 @@ const read = (f: string) => readFileSync(f, 'utf8')
 
 check('the walkthrough first, then six feature videos', SALES_VIDEOS.length === 7 && SALES_VIDEOS[0].tag === 'Start here' && /walkthrough/i.test(SALES_VIDEOS[0].caption))
 check('every video is a YouTube id, used once', SALES_VIDEOS.every(v => /^[A-Za-z0-9_-]{11}$/.test(v.id)) && new Set(SALES_VIDEOS.map(v => v.id)).size === SALES_VIDEOS.length)
+// Read on 2026-12-17 (vidIQ transcripts): what plays from the page never
+// shows editing clips by hand, the old Studio tier, or a free tier without a card.
+const byTag = (t: string) => SALES_VIDEOS.find((v) => v.tag === t)
+check('Bulk Amazon upload starts at Liftoff, after the Premiere editing', byTag('Bulk Amazon upload')?.start === 386)
+check('Social Launch Kit and MVP Finder stop before the old tiers', (byTag('Social Launch Kit')?.end ?? 0) > 0 && (byTag('Social Launch Kit')?.end ?? 999) <= 495 && (byTag('MVP Finder')?.end ?? 0) > 0 && (byTag('MVP Finder')?.end ?? 9999) <= 1210)
+check('the player passes start and end to YouTube', /\$\{start \? `&start=\$\{start\}` : ''\}\$\{end \? `&end=\$\{end\}` : ''\}/.test(readFileSync('components/landing/islands.tsx', 'utf8')))
 check('captions and tags are plain words: no dashes, no year', SALES_VIDEOS.every(v => !/[–—|]| - /.test(v.caption + v.tag) && !/\b20\d\d\b/.test(v.caption)))
 const ISL = read('components/landing/islands.tsx')
 const SEC = ISL.slice(ISL.indexOf('/** WATCH IT WORK'))

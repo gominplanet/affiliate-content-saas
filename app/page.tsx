@@ -1453,11 +1453,14 @@ function FinalCTASection() {
           Built by a creator who&apos;s done <span className="font-semibold" style={{ color: 'var(--text-soft)' }}>$3M+/yr</span> in affiliate sales. Made for creators who want the same.
         </p>
 
-        {/* Hero product visual — the whole machine at a glance. */}
+        {/* Hero product visual: the whole machine at a glance. Its bottom row
+            shows only what MVP connects to (Seb, 2026-12-17, of three stores
+            the old art showed: "We have no integration"): Amazon, Walmart,
+            Levanta, PartnerBoost, TRYBE, then the networks it posts to. */}
         <div className="mt-12 mx-auto w-full max-w-5xl">
           <NextImage
-            src="/png/44bf146a-8a53-461d-a77f-57c81e7ef03a.webp"
-            alt="MVP Affiliate: find products, create content, and publish everywhere from one dashboard"
+            src="/png/mvp-hero-integrations.webp"
+            alt="MVP Affiliate: find products, create content and publish everywhere from one dashboard, with Amazon, Walmart, Levanta, PartnerBoost and TRYBE"
             width={1717}
             height={916}
             loading="lazy"

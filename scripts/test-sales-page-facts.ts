@@ -27,7 +27,7 @@
 //
 // So this file does not check the values. It checks that the marketing surfaces
 // cannot state a number the product does not agree with.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { SELLABLE_TIERS, TIERS } from '../lib/tier'
 import { trackCards } from '../lib/plan-compare'
 import { FREE_TRIAL } from '../lib/free-trial'
@@ -323,13 +323,30 @@ const split = strip(SPLIT)
     'the first 7 days run at a quarter of each allowance')
   // Two plans are sold: Pro, and TRYBE MVP Plus for TRYBE alone. The FAQ answered "No" to "Is there more than one plan?".
   check('"Is there more than one plan?" names TRYBE MVP Plus while it is on sale',
-    /a: TRYBE_PLAN_LIVE\s*\?\s*`Two\./.test(ISLANDS) && /\$\{TRYBE_PLAN_NAME\}, \$\$\{TRYBE_PLAN_PRICE\.month\} a month, is for TRYBE alone/.test(ISLANDS),
+    /a: TRYBE_PLAN_LIVE\s*\?\s*`One plan covers all of MVP:/.test(ISLANDS) && /\$\{TRYBE_PLAN_NAME\}, \$\$\{TRYBE_PLAN_PRICE\.month\} a month, is the TRYBE-only plan/.test(ISLANDS),
     'Plus is a second plan')
   // Ad Watch with the Paid link check, and Sales tracking, are in TRYBE MVP Free since 2026-12-15 (lib/labs-preview TRYBE_FREE_ALSO).
   check('the TRYBE page lists Ad Watch and Sales tracking in TRYBE MVP Free (its list, a card and the FAQ)',
     /'Ad Watch: your clicks and earnings per video, and the Meta ads running your videos'/.test(TRYBE_PAGE) && /'Sales tracking: ask each brand how it counts your sales'/.test(TRYBE_PAGE)
       && /title: 'See where your videos run as ads'/.test(TRYBE_PAGE) && /earnings, Ad Watch and Sales tracking, and \$\{FREE_BRAND_SCRIPTS\} brand scripts/.test(TRYBE_PAGE),
     'a free feature nobody is told about is not sold')
+}
+
+{
+  // Seb, 2026-12-17: one plan for the whole bundle, TRYBE MVP Plus the TRYBE-only
+  // plan; no Shopify, ClickBank or Etsy anywhere, since MVP connects to none.
+  const HOME = readFileSync('app/page.tsx', 'utf8')
+  const PRICING = readFileSync('app/pricing/page.tsx', 'utf8')
+  check('the hero picture is the one with the real integrations row', /src="\/png\/mvp-hero-integrations\.webp"/.test(HOME) && existsSync('public/png/mvp-hero-integrations.webp') && !existsSync('public/png/44bf146a-8a53-461d-a77f-57c81e7ef03a.webp') && !/44bf146a/.test(HOME))
+  const pages = [HOME, PRICING, readFileSync('app/features/page.tsx', 'utf8'), readFileSync('components/tour/tour-content.tsx', 'utf8'), readFileSync('app/trybe-free/page.tsx', 'utf8'), readFileSync('components/landing/islands.tsx', 'utf8'), readFileSync('public/freeguide/index.html', 'utf8')]
+  check('no page names Shopify, ClickBank or Etsy', pages.every((t) => !/\b(shopify|clickbank|etsy)\b/i.test(t)))
+  check('pricing: one plan for all of MVP, and Plus said as the TRYBE-only plan', /One plan for all of MVP/.test(PRICING) && /is the TRYBE-only plan/.test(PRICING))
+  // The guide's gear table linked product names through mvpl.ink, which hides
+  // the store (CLAUDE.md: a short link's words must name it). Seb, 2026-12-17:
+  // "fix those Amazon links in the gear table".
+  const GUIDE = readFileSync('public/freeguide/index.html', 'utf8')
+  const shortLinks = [...GUIDE.matchAll(/<a [^>]*href="https:\/\/(?:www\.)?mvpl\.ink\/[^"]+"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1])
+  check('every short link in the guide names Amazon in its words', shortLinks.length >= 4 && shortLinks.every((w) => /Amazon/.test(w)), shortLinks.filter((w) => !/Amazon/.test(w)).join(', '))
 }
 
 if (failures.length) {
