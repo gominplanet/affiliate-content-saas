@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { retainerAsk, retainerCommit, amountIn, mentionsRetainer, RETAINER_COMMIT_MAX } from '../lib/retainer-ask'
 import { ASKS, ASK_WORDS, ASK_SAYS, DEFAULT_ASKS, messageProblems } from '../lib/reconnect'
+import { retainerList, dealDraft, RETAINER_SENDABLE, type DealAnswer } from '../lib/brand-deals'
+import type { Request } from '../lib/attribution-check'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -52,8 +54,46 @@ for (const f of ['components/campaigns/MessageBrandModal.tsx', 'components/campa
   check(`${f}: a skipped question is said on screen`, /if \(d\.warn\) toast\.warning\(d\.warn\)/.test(M))
 }
 
+// ── TRYBE: one list with the retainer message for every brand (Seb, 2026-12-17: "Yes, add the retainer tribe list") ──
+{
+  const now = Date.parse('2026-12-17T12:00:00Z')
+  const day = (d: number) => new Date(now - d * 86_400_000).toISOString()
+  const req = (o: Partial<Request>): Request => ({ id: String(Math.random()), brandKey: 'x', programKey: 'p', kind: 'retainer', status: 'sent', sentAt: day(2), lastSentAt: day(2), followUps: 0, createdAt: day(2), ...o })
+  const said = (o: Partial<DealAnswer>): DealAnswer => ({ kind: 'retainer', campaign: 'unknown', ownAdSet: 'unknown', videosMin: null, videosMax: null, retainer: 'yes', videosPerMonth: null, quote: null, answeredAt: day(5), ...o })
+  const brand = (key: string, o: Partial<{ approved: number | null; mine: DealAnswer[]; requests: Request[]; programId: string }> = {}) => ({ programId: o.programId ?? key, brandKey: key, brandName: key.toUpperCase(), approved: o.approved ?? null, mine: o.mine ?? [], requests: o.requests ?? [] })
+  const list = retainerList([
+    brand('calm', { approved: 20, mine: [said({ videosPerMonth: 6 })] }),
+    brand('glow', { approved: 7, requests: [req({ brandKey: 'glow' })] }),
+    brand('due', { approved: 9, requests: [req({ brandKey: 'due', sentAt: day(6), lastSentAt: day(6), createdAt: day(6) })] }),
+    brand('sun', { approved: 4, requests: [req({ brandKey: 'sun', kind: 'ad_set' })] }),
+    brand('zest', { requests: [req({ brandKey: 'zest', status: 'dismissed', sentAt: null, lastSentAt: null, createdAt: day(10) })] }),
+    brand('old', { approved: 3, requests: [req({ brandKey: 'old', status: 'dismissed', sentAt: null, lastSentAt: null, createdAt: day(90) })] }),
+    brand('quiet', { approved: 5, requests: [req({ brandKey: 'quiet', followUps: 2, sentAt: day(30), lastSentAt: day(20), createdAt: day(30) })] }),
+    brand('nobl', { approved: 12 }),
+    brand('nobl', { approved: 2, programId: 'nobl-2' }),
+    brand('hydroh', { approved: 0 }),
+  ], now)
+  const of = (k: string) => list.find((r) => r.brandKey === k)
+  check('every brand the member works with is listed once, a brand with two programs once', list.length === 9 && list.filter((r) => r.brandKey === 'nobl').length === 1 && of('nobl')?.approved === 12 && of('nobl')?.programId === 'nobl')
+  check('brands not asked yet come first, most approved first', list[0].brandKey === 'nobl' && list[0].state === 'ready' && list[1].brandKey === 'old' && list[2].brandKey === 'hydroh')
+  check('a put off more than 60 days ago is ready again; a recent one says when', of('old')?.state === 'ready' && of('zest')?.state === 'put-off' && /You put this off on Dec 7\./.test(of('zest')?.words ?? ''))
+  check('a retainer ask still open says it is waiting, or that a follow-up is due, and cannot be sent again', of('glow')?.state === 'waiting' && /Asked Dec 15, waiting for a reply\./.test(of('glow')?.words ?? '') && of('due')?.state === 'follow-up-due' && !RETAINER_SENDABLE.has('waiting') && !RETAINER_SENDABLE.has('follow-up-due'))
+  check('an ad set ask still open holds the brand: one ask at a brand at a time', of('sun')?.state === 'ad-set-waiting' && !RETAINER_SENDABLE.has('ad-set-waiting') && /record the answer or close it/.test(of('sun')?.words ?? ''))
+  check('no answer after two follow-ups can be closed and asked again', of('quiet')?.state === 'no-answer' && !!of('quiet')?.openId && RETAINER_SENDABLE.has('no-answer'))
+  check('a brand that answered shows its answer and is not asked again', of('calm')?.state === 'answered' && of('calm')?.said === 'yes' && /Yes, it offers a monthly retainer, 6 videos a month\. CALM told you on Dec 12\./.test(of('calm')?.words ?? '') && !RETAINER_SENDABLE.has('answered') && list.at(-1)?.brandKey === 'calm')
+  check('the ready line says only what Trybe shows', of('nobl')?.words === 'Trybe: 12 of your videos approved.' && of('zest')?.state === 'put-off')
+  const zero = dealDraft('retainer', { brand: 'Hydroh', approved: 0, commit: 8 })
+  check('a brand with no approved videos gets no "I’ve really enjoyed making videos for you"', !/enjoyed making videos/.test(zero) && /I’d love to make videos for Hydroh every month\./.test(zero) && /I could commit to 8 videos a month\./.test(zero))
+  check('a brand with approved videos keeps the count', /I’ve really enjoyed making videos for NOBL, and you’ve approved 12 of mine so far\./.test(dealDraft('retainer', { brand: 'NOBL', approved: 12 })))
+  check('no retainer message names an amount', list.every((r) => amountIn(dealDraft('retainer', { brand: r.brandName, approved: r.approved, commit: 8 })) === null))
+  const TA = read('components/labs/TrybeAttribution.tsx')
+  check('Sales tracking shows the list, with one videos-a-month field for every message', /<RetainerList programs=\{data\.programs\} now=\{now\} onChanged=\{load\} \/>/.test(TA) && /Videos a month you could commit to \(optional, goes in every message\)/.test(TA) && /dealDraft\('retainer', dealFactsOf\(v, \{ contact, commit \}\)\)/.test(TA))
+  check('each brand: copy, open on Trybe, I sent it (recorded as from the list), not now', /action: 'sent', programId: v\.programId, kind: 'retainer', trigger: 'retainer-list'/.test(TA) && /action: 'not-now', programId: v\.programId, kind: 'retainer', trigger: 'retainer-list'/.test(TA) && /Open \{v\.brandName\} on Trybe/.test(TA))
+  check('MVP sends nothing from the list', /MVP does not send these\. Copy each one, send it to the brand on Trybe/.test(TA) && !/requestTrybeApi\('POST'/.test(TA))
+}
+
 // ── words ──
-const said = [plain, retainerAsk(4), ASK_WORDS.retainer, ...[PP, OR, read('components/campaigns/MessageBrandModal.tsx'), read('components/campaigns/BulkMessageBrandModal.tsx')].flatMap((t) => t.match(/[^\n]*retainer[^\n]*/gi) || [])]
+const said = [plain, retainerAsk(4), ASK_WORDS.retainer, ...[PP, OR, read('components/labs/TrybeAttribution.tsx'), read('lib/brand-deals.ts'), read('components/campaigns/MessageBrandModal.tsx'), read('components/campaigns/BulkMessageBrandModal.tsx')].flatMap((t) => t.match(/[^\n]*retainer[^\n]*/gi) || [])]
 check('no long dash in anything about the retainer question', said.every((t) => !/[\u2013\u2014]/.test(t)))
 
 if (failures.length) { console.error(`retainer-ask: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

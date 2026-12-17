@@ -215,7 +215,9 @@ export function dealDraft(stage: DealStage, f: DealFacts): string {
       return `${hi(f.contact)} You mentioned I could have my own ad set once I had ${bar ?? 'enough videos'} with ${brand}${a != null ? `, and you’ve approved ${n(a)} of mine now` : ''}. Could you set it up for my videos? Thanks so much!`
     }
     case 'retainer':
-      return `${hi(f.contact)} I’ve really enjoyed making videos for ${brand}${a ? `, and you’ve approved ${n(a)} of mine so far` : ''}. Do you offer monthly retainers for creators who commit to a set number of videos a month?${c ? ` I could commit to ${n(c)} ${c === 1 ? 'video' : 'videos'} a month.` : ''} If you do, I’d love to hear how it works on your side: how many videos a month, and the terms. Thanks so much!`
+      // A brand that has approved none of the member's videos yet (the list below offers every brand) gets no
+      // "I've really enjoyed making videos for you" (2026-12-17).
+      return `${hi(f.contact)} ${a ? `I’ve really enjoyed making videos for ${brand}, and you’ve approved ${n(a)} of mine so far.` : `I’d love to make videos for ${brand} every month.`} Do you offer monthly retainers for creators who commit to a set number of videos a month?${c ? ` I could commit to ${n(c)} ${c === 1 ? 'video' : 'videos'} a month.` : ''} If you do, I’d love to hear how it works on your side: how many videos a month, and the terms. Thanks so much!`
     case 'ad-set-near':
     case 'ad-set-asked':
       return `${hi(f.contact)} I’m really enjoying making videos for ${brand}. Quick question so I can plan what I send you: do you run creator ads in ABO or CBO campaigns? If it’s ABO, I’d love my own ad set for my videos.${a ? ` You’ve approved ${n(a)} of my videos so far; how many would you need from me for that?` : ' How many videos would you need from me for that?'} Thanks so much!`
@@ -318,4 +320,81 @@ export function dealLines(i: { brandName: string; approved: number | null; mine:
   let retainer: string | null = null
   if (rt) retainer = `${RETAINER_WORDS[rt.retainer]}${rt.videosPerMonth != null ? `, ${n(rt.videosPerMonth)} ${rt.videosPerMonth === 1 ? 'video' : 'videos'} a month` : ''}. ${i.brandName} told you on ${dayWords(rt.answeredAt)}${old(rt.answeredAt)}.`
   return { adSet, retainer }
+}
+
+// ── EVERY BRAND, ONE LIST (Seb, 2026-12-17: "Yes, add the retainer tribe list") ──
+// The retainer message ready for every Trybe brand the member works with, so
+// they can ask them all in one sitting instead of one card at a time. MVP
+// still sends nothing: each message is copied and sent on Trybe by the member.
+// A brand is shown as it stands: ready, put off, waiting for a reply (one ask
+// at a brand at a time, so an ad set ask still waiting holds it), or answered.
+
+export type RetainerState = 'ready' | 'put-off' | 'no-answer' | 'follow-up-due' | 'waiting' | 'ad-set-waiting' | 'answered'
+/** The states the member can send from now (the server takes a new ask at a
+ *  brand only when no ad set or retainer ask there is still open). */
+export const RETAINER_SENDABLE: ReadonlySet<RetainerState> = new Set(['ready', 'put-off', 'no-answer'])
+const RETAINER_STATE_RANK: Record<RetainerState, number> = { ready: 0, 'put-off': 1, 'no-answer': 2, 'follow-up-due': 3, waiting: 4, 'ad-set-waiting': 5, answered: 6 }
+
+export interface RetainerBrandIn {
+  programId: string
+  brandKey: string
+  brandName: string
+  approved: number | null
+  mine: DealAnswer[]
+  requests: Request[]
+}
+export interface RetainerRow {
+  programId: string
+  brandKey: string
+  brandName: string
+  approved: number | null
+  state: RetainerState
+  /** When it was asked, put off or answered. */
+  since: string | null
+  said: RetainerSaid | null
+  /** The ask still open at the brand, which "Stop waiting" closes ('no-answer'). */
+  openId: string | null
+  /** What the row says about where the brand stands. */
+  words: string
+}
+
+/** One row per brand (a brand with several programs is asked once), the ones
+ *  to ask first: most videos approved, then by name. Pure. */
+export function retainerList(items: RetainerBrandIn[], now: number): RetainerRow[] {
+  const byBrand = new Map<string, RetainerBrandIn[]>()
+  for (const it of items) { if (it.brandKey) byBrand.set(it.brandKey, [...(byBrand.get(it.brandKey) ?? []), it]) }
+  const rows: RetainerRow[] = []
+  for (const [brandKey, group] of byBrand) {
+    const first = group[0]
+    const seen = new Set<string>()
+    const once = <T extends { id?: string }>(x: T, k: string) => { const key = x.id || k; if (seen.has(key)) return false; seen.add(key); return true }
+    const requests = group.flatMap((g) => g.requests).filter((r, i) => (r.kind === 'retainer' || r.kind === 'ad_set') && once(r, `r${i}${r.createdAt}`))
+    const mine = group.flatMap((g) => g.mine).filter((a, i) => once(a, `a${i}${a.answeredAt}`))
+    const counts = group.map((g) => g.approved).filter((a): a is number => typeof a === 'number')
+    const approved = counts.length ? Math.max(...counts) : null
+    const base = { programId: first.programId, brandKey, brandName: first.brandName, approved, said: null as RetainerSaid | null, openId: null as string | null }
+    const newest = (xs: Request[]) => [...xs].sort((x, y) => (y.lastSentAt || y.sentAt || y.createdAt).localeCompare(x.lastSentAt || x.sentAt || x.createdAt))[0] ?? null
+    const open = newest(requests.filter((r) => r.status === 'drafted' || r.status === 'sent'))
+    const asked = (r: Request) => r.sentAt || r.createdAt
+    if (open) {
+      const w = waitingOf(open, now)
+      if (open.kind === 'ad_set') rows.push({ ...base, state: 'ad-set-waiting', since: asked(open), openId: open.id ?? null, words: `Your own ad set ask, sent ${dayWords(asked(open))}, is still waiting. One ask at a brand at a time: record the answer or close it on the brand’s card first.` })
+      else if (w.state === 'no_answer') rows.push({ ...base, state: 'no-answer', since: asked(open), openId: open.id ?? null, words: `Asked ${dayWords(asked(open))}, no answer after two follow-ups.` })
+      else if (w.state === 'follow_up_due') rows.push({ ...base, state: 'follow-up-due', since: asked(open), openId: open.id ?? null, words: `Asked ${dayWords(asked(open))}. Follow-up ${w.which} is due in your To do.` })
+      else rows.push({ ...base, state: 'waiting', since: asked(open), openId: open.id ?? null, words: `Asked ${dayWords(asked(open))}, waiting for a reply.` })
+      continue
+    }
+    const rt = latestDeal(mine, 'retainer')
+    if (rt) {
+      rows.push({ ...base, state: 'answered', since: rt.answeredAt, said: rt.retainer, words: `${RETAINER_WORDS[rt.retainer]}${rt.videosPerMonth != null ? `, ${n(rt.videosPerMonth)} ${rt.videosPerMonth === 1 ? 'video' : 'videos'} a month` : ''}. ${first.brandName} told you on ${dayWords(rt.answeredAt)}.` })
+      continue
+    }
+    const recent = (r: Request) => now - Date.parse(r.lastSentAt || r.sentAt || r.createdAt) < NOT_NOW_DAYS * DAY
+    const quiet = newest(requests.filter((r) => r.kind === 'retainer' && r.status === 'no_answer' && recent(r)))
+    if (quiet) { rows.push({ ...base, state: 'no-answer', since: asked(quiet), words: `Asked ${dayWords(asked(quiet))}, no answer after two follow-ups.` }); continue }
+    const off = newest(requests.filter((r) => r.kind === 'retainer' && r.status === 'dismissed' && recent(r)))
+    if (off) { rows.push({ ...base, state: 'put-off', since: off.createdAt, words: `You put this off on ${dayWords(off.createdAt)}.` }); continue }
+    rows.push({ ...base, state: 'ready', since: null, words: approved != null ? `Trybe: ${n(approved)} of your videos approved.` : 'Trybe’s count of your approved videos was not read.' })
+  }
+  return rows.sort((x, y) => RETAINER_STATE_RANK[x.state] - RETAINER_STATE_RANK[y.state] || (y.approved ?? -1) - (x.approved ?? -1) || x.brandName.localeCompare(y.brandName))
 }
