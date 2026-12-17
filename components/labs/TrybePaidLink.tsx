@@ -18,7 +18,7 @@ import { toast } from 'sonner'
 import { readAds, readHookVideos, readVideoOwn } from './useTrybeAds'
 import type { AdVideo } from '@/lib/trybe-ads'
 import { idStartOf, pageLinkLine } from '@/lib/ad-watch'
-import { paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
+import { trackingWordsLine, paidCheck, metaLine, trybeNote, settledWindow, nothingParts, TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, PAID_WORDS, PAID_ORDER, CHECK_CLICKS, PAID_READ_DAYS, PAY_WINDOW_DAYS, type OwnNumbers, type PaidBrand, type PaidState } from '@/lib/paid-link'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -60,9 +60,12 @@ type Own = {
   /** Pages that showed the video's Trybe link, and of those, whose ID is the start of the video id. */
   links: number
   agree: number
+  /** TRYBE's own words on each page's tracking card, and on how many pages. */
+  words: Record<string, number>
   windowed: boolean | null
 }
-const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tracked: 0, links: 0, agree: 0, windowed: null }
+const NO_OWN: Own = { state: 'idle', done: 0, total: 0, clicks: 0, orders: 0, tracked: 0, links: 0, agree: 0, words: {}, windowed: null }
+
 
 /** A Trybe link read from a video's own TRYBE page, kept by Ad Watch as that video's real ID. */
 export type PageLink = { trybeId: string; submissionId: string; brandId: string | null; brandName: string | null; product: string | null }
@@ -107,7 +110,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
     setOwn(new Map())
     if (!targets.length) { setOwnRun(NO_OWN); return }
     const got = new Map<string, OwnNumbers>()
-    const tally: Own = { ...NO_OWN, state: 'reading', total: targets.length }
+    const tally: Own = { ...NO_OWN, words: {}, state: 'reading', total: targets.length }
     setOwnRun(tally)
     let answeredEmpty = 0, lastShape: string | null = null, lastDeep: string | null = null
     linksRef.current = []
@@ -118,6 +121,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
       lastShape = x.shape
       lastDeep = x.deepShape ?? lastDeep
       tally.deep = lastDeep
+      if (x.trackedWords) tally.words[x.trackedWords] = (tally.words[x.trackedWords] ?? 0) + 1
       // The video's real Trybe link, when its page shows one (round 2).
       if (x.trybeId) {
         tally.links++
@@ -286,6 +290,10 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
           {/* What did not come is said, with the names that did, so it can be read next (Seb's read: orders and tracking came for 0). */}
           {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (ownRun.orders === 0 || ownRun.tracked === 0) && ownRun.shape && (
             <p className="mb-2 text-[11.5px] break-words" style={soft}>{ownRun.orders === 0 && ownRun.tracked === 0 ? 'Orders and Trybe tracking' : ownRun.orders === 0 ? 'Orders' : 'Trybe tracking'} did not come under any name MVP reads. What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
+          )}
+          {/* TRYBE's own words for tracking, as sent, beside MVP's count of what it could read as yes or no. */}
+          {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && trackingWordsLine(ownRun.words) && (
+            <p className="mb-2" style={soft}>{trackingWordsLine(ownRun.words)}{ownRun.tracked < ownRun.done ? ` MVP read ${n(ownRun.tracked)} of them as tracked or not tracked; the rest say it in words MVP does not take as a yes or a no.` : ''}</p>
           )}
           {/* Round 2: the video's real Trybe link, when its own page shows one, and what is inside the page when it does not. */}
           {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && ownRun.done > 0 && pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree }) && (

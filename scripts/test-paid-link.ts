@@ -10,7 +10,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { NO_TOTALS, rowShape, readAdVideos, readVideoNumbers, type AdVideo } from '../lib/trybe-ads'
-import { paidVideo, paidCheck, metaLine, settledWindow, trybeNote, nothingParts, TRYBE_PAY_RULE, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, CHECK_CLICKS, PAY_WINDOW_DAYS, type OwnNumbers } from '../lib/paid-link'
+import { trackingWordsLine, paidVideo, paidCheck, metaLine, settledWindow, trybeNote, nothingParts, TRYBE_PAY_RULE, TRYBE_SUPPORT_URL, TRYBE_SUPPORT_STEPS, CHECK_CLICKS, PAY_WINDOW_DAYS, type OwnNumbers } from '../lib/paid-link'
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -78,6 +78,20 @@ function main() {
   check('round 2: tracking said as a card or a word', readVideoNumbers({ data: { videoSheet: { tracked: { state: 'NOT_TRACKED' } } } }).tracked === false && readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Trybe tracked' } } } }).tracked === true && readVideoNumbers({ data: { videoSheet: { tracked: 'Tracked' } } }).tracked === true && readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Pending' } } } }).tracked === null)
   check('round 2: the video\'s Trybe link found anywhere on its page', sheetPage.trybeId === '5a6b7c8d' && readVideoNumbers({ data: { a: 'https://x.example/?trybe=11112222', b: 'https://x.example/?trybe=33334444' } }).trybeId === null && readVideoNumbers({ data: { a: 1 } }).trybeId === null)
   check('round 2: what is inside the page as names and kinds, never a value', sheetPage.deepShape === 'videoSheet{tracked: yes/no, moneyCard: {orders: number, title: text}, creative: {url: link}, whereAdsRan: [{platform: text}]}; byPlatform{meta: {spend: text}}' && !/secret|Hidden|brand\.example|5a6b7c8d|147/.test(sheetPage.deepShape || ''), sheetPage.deepShape)
+  // Seb's page as it really came (2026-12-17): the tracking card, the money card's paid-on lines, where the ads ran.
+  const realPage = readVideoNumbers({ data: { submissionId: 'abc', byPlatform: { meta: { activeAds: 4, linkClicks: 90 } }, metrics: { linkClicks: 90 }, videoSheet: {
+    tracked: { label: 'Trybe tracked', detail: 'Your link is on 2 live ads.', lastRanOn: 'Dec 14', lastSyncedAt: 'Dec 15', liveAds: 2 },
+    moneyCard: { displayCurrency: 'USD', earned: { display: '$0.00', usd: 0 }, paidOn: [{ amount: '$0.00', kind: 'commission', label: '10% of sales', orders: 0 }, { amount: '$0.00', kind: 'bonus', orders: '1' }] },
+    whereAdsRan: { platforms: [{ platform: 'meta', liveAds: 3, totalAds: 5 }] } } } })
+  check('round 2: the tracking card read as TRYBE words it, its live ads first', realPage.tracked === true && realPage.trackedWords === 'Trybe tracked' && realPage.liveAds === 2, realPage)
+  check('round 2: orders added up from the money card\'s paid-on lines', realPage.orders === 1)
+  check('round 2: live ads from where the ads ran, else Meta\'s count, when the card has none', readVideoNumbers({ data: { videoSheet: { tracked: { label: 'x' }, whereAdsRan: { platforms: [{ liveAds: 3 }, { liveAds: 1 }] } } } }).liveAds === 4 && readVideoNumbers({ data: { byPlatform: { meta: { activeAds: 5 } } } }).liveAds === 5)
+  check('round 2: a card that says not tracked, in a sentence, is not tracked; a title alone is not known',
+    readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Not Trybe tracked yet' } } } }).tracked === false
+    && readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Trybe tracking', detail: 'Tracking is paused' } } } }).tracked === false
+    && readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Trybe tracking' } } } }).tracked === null
+    && readVideoNumbers({ data: { videoSheet: { tracked: { label: 'Trybe tracking' } } } }).trackedWords === 'Trybe tracking')
+  check('round 2: TRYBE\'s tracking words counted and said, most common first', trackingWordsLine({ 'Not tracked': 6, 'Trybe tracked': 90 }) === 'TRYBE’s tracking card on the pages read says “Trybe tracked” on 90 videos, “Not tracked” on 6 videos.' && trackingWordsLine({}) === null)
   const own = (o: Partial<OwnNumbers>): OwnNumbers => ({ clicks: null, orders: null, tracked: null, liveAds: null, windowed: true, ...o })
   const flagOwn = paidVideo(vid('o1', 'Kings Loot', { earned: 0, createdAt: old }), null, T, own({ clicks: 640, recent: 40, orders: 0 }))
   check('its own 30 days: 600 past their window, 0 orders: check the link, with TRYBE’s 0 orders said', flagOwn.state === 'check' && flagOwn.settled === 600 && /^600 link clicks more than 7 days old and not one paid order, and TRYBE counts 0 orders on it\. Check that/.test(flagOwn.text) && flagOwn.ownRead, flagOwn)

@@ -318,3 +318,11 @@ export function trybeNote(brands: PaidBrand[], now: Date): string {
     'Thank you',
   ].join('\n')
 }
+
+/** TRYBE's tracking card words, the most common first: “Trybe tracked” on 90 videos. Pure. */
+export function trackingWordsLine(words: Record<string, number>): string | null {
+  const all = Object.entries(words).sort((a, b) => b[1] - a[1])
+  if (!all.length) return null
+  const shown = all.slice(0, 4).map(([w, k]) => `“${w}” on ${k === 1 ? '1 video' : `${k.toLocaleString('en-US')} videos`}`)
+  return `TRYBE’s tracking card on the pages read says ${shown.join(', ')}${all.length > 4 ? `, and ${all.length - 4} other wordings` : ''}.`
+}

@@ -238,6 +238,8 @@ export interface VideoNumbers extends AdTotals {
   shape: string | null
   /** The video's own Trybe link ID, when its page carries one link (round 2, Seb, 2026-12-17). */
   trybeId: string | null
+  /** TRYBE's own words on the video's tracking card (videoSheet.tracked.label), as sent. */
+  trackedWords: string | null
   /** What videoSheet, byPlatform and spendSummary hold, three levels down,
    *  as field names and kinds ("tracked: yes/no"), never a value. */
   deepShape: string | null
@@ -252,9 +254,11 @@ const TRACKING_WORD_KEYS = ['trackingStatus', 'tracking', 'attributionStatus', '
 export function trackedOf(v: unknown, depth = 0): boolean | null {
   if (typeof v === 'boolean') return v
   if (typeof v === 'string') {
-    const w = v.toLowerCase().replace(/[_-]+/g, ' ').trim()
-    if (/^(not( trybe)? tracked|untracked|none|off|disabled|no|false|inactive)$/.test(w)) return false
-    if (/^((trybe )?tracked|on|enabled|active|yes|true)$/.test(w)) return true
+    // TRYBE's card says it in a few words ("Trybe tracked", "Not tracked").
+    // A title such as "Trybe tracking" says neither, and stays not known.
+    const w = v.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (/^(none|off|disabled|no|false|inactive)$/.test(w) || /\bnot\b[^.]*\btrack|\buntracked\b|\bno tracking\b|\btracking (is )?(off|paused|disabled|inactive)\b/.test(w)) return false
+    if (/^(on|enabled|active|yes|true)$/.test(w) || /\btracked\b|\btracking (is )?(on|active|live|enabled)\b/.test(w)) return true
     return null
   }
   if (isObj(v) && depth < 2) {
@@ -290,7 +294,7 @@ export function readVideoNumbers(json: unknown): VideoNumbers {
   let root = rootOf(json)
   // { analytics: {...} } or { submission: {...} }: the numbers one level in.
   if (isObj(root)) for (const k of ['analytics', 'submission', 'video', 'result']) if (isObj(root[k])) { root = { ...(root[k] as Obj), ...root }; break }
-  if (!isObj(root)) return { ...NO_TOTALS, orders: null, sales: null, tracked: null, shape: null, trybeId: null, deepShape: null }
+  if (!isObj(root)) return { ...NO_TOTALS, orders: null, sales: null, tracked: null, shape: null, trybeId: null, trackedWords: null, deepShape: null }
   const o = root
   const totals = totalsOf(o)
   // TRYBE's panel for one video keeps "Trybe tracked" and its money card in
@@ -299,12 +303,27 @@ export function readVideoNumbers(json: unknown): VideoNumbers {
   const places = [...placesOf(o), ...(sheet ? [sheet, ...['moneyCard', 'performance', 'tracked'].map((k) => sheet[k]).filter(isObj)] as Obj[] : [])]
   let tracked = trackedOf(rawAt(places, TRACKED_KEYS))
   if (tracked === null) tracked = trackedOf(rawAt(places, TRACKING_WORD_KEYS))
+  // The tracking card (Seb's page, 2026-12-17: tracked{label, detail,
+  // lastRanOn, lastSyncedAt, liveAds}): its label in TRYBE's own words, and
+  // its live ads when nothing else gave them.
+  const card = sheet && isObj(sheet.tracked) ? sheet.tracked : null
+  if (tracked === null && card) tracked = trackedOf(card.detail)
+  const trackedWords = card ? (str(card.label) || null)?.slice(0, 80) ?? null : null
+  // Orders: by name, else added up from the money card's "paid on" lines
+  // (moneyCard.paidOn[{orders}]), when they send a number.
+  let orders = num(findAt(places, ORDER_KEYS))
+  const paidOn = sheet && isObj(sheet.moneyCard) && Array.isArray(sheet.moneyCard.paidOn) ? sheet.moneyCard.paidOn.filter(isObj) as Obj[] : []
+  if (orders == null) { const each = paidOn.map((p) => num(p.orders)).filter((x): x is number => x != null); if (each.length) orders = each.reduce((a, b) => a + b, 0) }
+  // Live ads: by name, else the tracking card, else where its ads ran, else Meta's own count.
+  const ran = sheet && isObj(sheet.whereAdsRan) && Array.isArray(sheet.whereAdsRan.platforms) ? (sheet.whereAdsRan.platforms as unknown[]).filter(isObj).map((p) => num((p as Obj).liveAds)).filter((x): x is number => x != null) : []
+  const metaLive = isObj(o.byPlatform) && isObj(o.byPlatform.meta) ? num(o.byPlatform.meta.activeAds) : null
+  const liveAds = totals.liveAds ?? (card ? num(card.liveAds) : null) ?? (ran.length ? ran.reduce((a, b) => a + b, 0) : null) ?? metaLive
   const links = new Set<string>()
   linkIdsIn(o, links)
   const deep = ['videoSheet', 'byPlatform', 'spendSummary'].filter((k) => o[k] != null).map((k) => `${k}${kindsOf(o[k], 3)}`)
   return {
-    ...totals, orders: num(findAt(places, ORDER_KEYS)), sales: num(findAt(places, SALES_KEYS)), tracked, shape: shapeOf(o),
-    trybeId: links.size === 1 ? Array.from(links)[0] : null,
+    ...totals, liveAds, orders, sales: num(findAt(places, SALES_KEYS)), tracked, shape: shapeOf(o),
+    trybeId: links.size === 1 ? Array.from(links)[0] : null, trackedWords,
     deepShape: deep.length ? deep.join('; ') : null,
   }
 }
