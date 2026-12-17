@@ -11,7 +11,7 @@
  * by side, and the questions people ask before paying. While video editing is
  * off (lib/video-editing), TRYBE MVP Plus is sold at $39 a month on its brand
  * scripts instead (Seb, 2026-12-16), the four steps are the scripts' (PLUS_STEPS),
- * and the tour is TRYBE MVP Free's part alone (lib/trybe-plan TRYBE_PLUS_TOUR).
+ * and the tour is TRYBE MVP Free's part alone; with it, the whole tour (lib/trybe-plan TRYBE_PLUS_TOUR).
  *
  * IMPORTANT framing (Seb, 2026-11-23): the free thing is MVP Affiliate's TRYBE
  * FEATURE, not the TRYBE marketplace (which MVP does not own). So every headline
@@ -163,7 +163,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
   // THE TOP 100 STRIP (lib/trybe-strip): numbers only, never a name.
   const strip = await readTopStrip()
   // THE TOUR: TRYBE MVP Free alone, or with TRYBE MVP Plus after it where the plan shows.
-  // The whole tour sells the Video Builder at $45, so it plays nowhere now (TRYBE_PLUS_TOUR).
+  // The whole tour, made again for $39 without the Video Builder on 2026-12-17 (TRYBE_PLUS_TOUR).
   const fullTour = showPlan && TRYBE_PLUS_TOUR
   const tour = fullTour ? `${TOUR}-full` : TOUR
   const FAQ: Array<{ q: string; a: string }> = [
@@ -232,7 +232,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
               </video>
             </div>
             <figcaption className="mt-3 text-center text-[13.5px] inline-flex w-full items-center justify-center gap-1.5" style={{ color: C.soft }}>
-              <Play size={13} style={{ color: C.accentText }} /> {fullTour ? 'Three minute tour' : 'One minute tour'}, sound on.{fullTour ? ` TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : ''}
+              <Play size={13} style={{ color: C.accentText }} /> {fullTour ? 'Two minute tour' : 'One minute tour'}, sound on.{fullTour ? ` TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : ''}
             </figcaption>
           </figure>
         </div>

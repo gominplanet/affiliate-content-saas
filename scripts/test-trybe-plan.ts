@@ -36,7 +36,7 @@ async function main() {
   check('an env price replaces the monthly one, under its new name only, so an old value can never win', trybeIntervalOfPrice('price_env_month') === 'month' && trybeIntervalOfPrice('price_env_old') === null && trybePriceIds().month === 'price_env_month')
   delete process.env.STRIPE_PRICE_TRYBE
   delete process.env.STRIPE_PRICE_TRYBE_MONTH
-  check('the tour’s Plus part (the Video Builder at $45) plays nowhere', TRYBE_PLUS_TOUR === false)
+  check('the tour’s Plus part, made again for $39 without the Video Builder, plays with the plan', TRYBE_PLUS_TOUR === true)
 
   // ── On the account ──
   check('on while paid or a payment is retried; off when canceled, unknown or before the SQL', trybePlanOf({ trybe_plan: 'month', trybe_plan_status: 'active' }) === 'month' && trybePlanOf({ trybe_plan: 'year', trybe_plan_status: 'past_due' }) === 'year'

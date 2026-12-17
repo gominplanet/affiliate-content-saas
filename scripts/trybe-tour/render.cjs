@@ -2,10 +2,10 @@
 //
 // THE TOUR on the TRYBE sales page (app/trybe-free, checked by
 // scripts/test-trybe-tour.ts). Part 1 (video.html, TRYBE MVP Free) and part 2
-// (part2.html, TRYBE MVP) draw every moment from the time alone
+// (part2.html, TRYBE MVP Plus) draw every moment from the time alone
 // (window.render(t)), timed to Seb's own ElevenLabs voice ("Seb"):
-// voice.mp3 and voice-part2.mp3, their words timed by ElevenLabs'
-// transcriber. The picture starts 0.5 seconds before the voice (OFF).
+// voice.mp3 and voice-full.mp3 (with the lines of splice-free.json and
+// splice-full.json spliced in), their words timed by ElevenLabs' transcriber. The picture starts 0.5 seconds before the voice (OFF).
 // Part 1 was first timed to another voice; VOICE in video.html moves every
 // moment onto Seb's words, so a new take only needs its caption times.
 //
@@ -28,63 +28,49 @@
 //   the scoring frame (ffmpeg -ss 19.5 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 upright).
 // The whole tour, both plans in one voice (public/videos/trybe-free-tour-full-*):
 //   node scripts/trybe-tour/render.cjs wide <outDir> 'video.html?mode=full'   (to 53.0 s)
-//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (121.51 s)
+//   node scripts/trybe-tour/render.cjs wide <outDir> part2.html               (82.914 s)
 //   node scripts/trybe-tour/mix.cjs wide <outDir>    (joins, splices the voice, mixes, posters:
 //                                                    trybe-free-tour-full-wide.mp4 and .jpg)
-//   the sound: voice-full.mp3 0.5 s in, music.mp3 (vidIQ, royalty-free) at -17 dB, ducked
-//   under the voice (sidechaincompress threshold 0.05, ratio 3), the track's first 112 s
-//   crossfaded (4 s) into its 24-119 s so it outlasts the voice, faded in 1.2 s and out
-//   3 s, the mix at -16 LUFS; the picture: the two parts joined with a 0.4 s fade at
-//   52.5 s (xfade offset 52.5), 136.9 s in all. The third cut (2026-11-30): part 2 opens
-//   on invites, the intro video, uploads and samples, and ends on the cheeky comparison
-//   and one last card; voice-full.mp3 was voiced again from 52.13 s and from 110.69 s.
-//   The ending again (2026-12-01, Seb): "more than our competition. Others will find
-//   you brands", what MVP does, "MVP is the full package", voiced again from 110.69 s.
-//   The plan line again (2026-12-03, Seb): "250 videos a month, with a script for every
-//   one, plus 250 brand scripts for ideas", voiced again from 101.07 s to 110.69 s; it
-//   runs 2.96 s longer, so the tour was 139.86 s.
-//   The 3-day trial (2026-12-03, Seb: "the trial is now a 3-day trial with card"):
-//   "Go further with TRYBE MVP Plus. Try it free for three days, then forty-five
-//   dollars a month.", voiced again from 115.70 s to 119.70 s; it runs 2.25 s longer,
-//   so the tour was 142.11 s (the music's fade out at 139.11, poster at 139.4 s).
-//   The habits that pay on TRYBE (2026-12-07, Seb: "add it to the tour video"): the
-//   eight cards of the sales page section (components/trybe/TrybeHabits.tsx) as a
-//   recap before the plan line, each lit as it is named, said in one new take
-//   (voice-habits.mp3, eleven_v4, word for word by the transcriber): "Here's what
-//   creators who earn on TRYBE do every day, and MVP does the slow part for you. Start
-//   from what already wins in the Top 100. Pick brands that pay. Ask, then follow up.
-//   Know your core brands. Post every day without starting from scratch, follow each
-//   brand's rules, keep up with your samples, and post one video in more places."
-//   Spliced into voice-full.mp3 at 100.90 s (the quiet between "in one press." and
-//   "You get 250 videos"): 0.49 s of quiet, the take's first 22.00 s at -2.8 dB (from
-//   -18.5 to -21.2 LUFS, the voice around it is -21.0 to -21.3), 0.51 s of quiet, so
-//   23.00 s longer and the words after it moved exactly 23.00 s. Encoded VBR (-q:a 2):
-//   LAME at 128k CBR lowers the whole file about 0.45 dB. In part2.html the scene runs
-//   from 49.088 s to 72.088 s of its clock (101.588 s to 124.588 s of the tour), its
-//   captions on the transcriber's word times (two starts, "Ask" and "Post", on the sound
-//   itself, which the transcriber put 0.2 s late), and every moment and caption after it
-//   moved 23.00 s later. The tour was 165.11 s (the music's fade out at 162.11; it still
-//   outlasts the voice, its bed is 203 s), poster at 162.4 s (the same settings as below
-//   remade the poster before it byte for byte).
-//   The overlays (2026-12-08, Seb: "add overlays to sales tour"): one finished video gets
-//   its look (Story), then the Video Builder's overlays as each is named, drawn by the look
-//   kit itself (ingest-service/kit/kit.js, MVPKit.frame, the file the video server draws
-//   them with): an arrow at the product, the flashing call to action, a title. Said in one
-//   new take (voice-overlays.mp3, eleven_v4, voice "Seb", take 1 of 2): "Pick a look, and
-//   M V P adds the rest: an arrow at your product, a flashing call to action, and titles
-//   that follow what you say." splice.cjs puts it into the quiet between "and music." and
-//   "Every video is checked" at 96.02 s of voice-full.mp3: 0.34 s of quiet, the whole take
-//   (8.32 s) at -3.6 dB (from -18.2 to -21.8 LUFS, the voice either side is -21.8 and
-//   -21.7), 0.24 s of quiet, so 0.50 s and 0.53 s of quiet either side of its words (as
-//   measured in the spliced voice, -50 dB) and 8.90 s longer. It writes lossless WAV and leaves voice-full.mp3 and the take as they
-//   are: the words either side are the very same samples, moved exactly 8.90 s. The line
-//   starts at 96.36 s of the spliced voice (44.36 s of part 2's clock, 96.86 s of the
-//   video); its scene runs from 44.36 s to 53.108 s of part 2's clock, and every moment and
-//   caption from 44.02 s on moved 8.90 s later. mix.cjs puts the tour together exactly as
-//   above, with the spliced voice in place of voice-full.mp3. The tour is 174.01 s (the
-//   music's fade out at 171.01; its bed still outlasts the voice), poster at 171.3 s
-//   (ffmpeg -ss 171.3 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 for
-//   the tall one).
+//   the sound: voice-full.mp3 with the lines of splice-full.json spliced in (by
+//   ../mvp-tour/splice.cjs, lossless WAV, so the words either side are the very same
+//   samples), 0.5 s in; music.mp3 (vidIQ, royalty-free) at -17 dB, ducked under the voice
+//   (sidechaincompress threshold 0.05, ratio 3), the track's first 112 s crossfaded (4 s)
+//   into its 24-119 s so it outlasts the voice, faded in 1.2 s and out 3 s, the mix at
+//   -16 LUFS; the picture: the two parts joined with a 0.4 s fade at 52.5 s (xfade offset
+//   52.5). The tour is 135.41 s (52.5 s plus part 2's 82.914 s), the music's
+//   fade out at 132.41 s, poster at 132.70 s (mix.cjs, 2.71 s before the end: ffmpeg
+//   -ss 132.7 -i <the mp4> -frames:v 1 -vf scale=1600:900 -q:v 3, 900:1600 upright).
+//   MADE AGAIN FOR TRYBE MVP PLUS AT $39 (2026-12-17, Seb: "These videos need to be
+//   updated with the current pricing and also the current features that have been
+//   updated and removed"). Until then part 2 sold the Video Builder at $45 a month or
+//   $450 a year: the Video Builder's steps, its overlays drawn by the look kit, a plan
+//   line of 250 videos a month and a comparison that said MVP cuts your videos. Since
+//   2026-12-16 TRYBE MVP Plus is $39 a month, monthly only, 3 days free, without the
+//   Video Builder, so all of that is gone. splice-full.json takes out of voice-full.mp3
+//   the Video Builder and the habits' lead-in (65.52 to 101.07 s), the old plan line
+//   (123.73 to 136.46 s) and the old price line and comparison (141.44 to 157.886 s),
+//   and puts in four lines from the one approved take the MVP tour's price ending came
+//   from (../mvp-tour/voice-prices.mp3, eleven_v4, voice "Seb", take 1 of 2), each at the
+//   loudness of the voice around it:
+//     W at 63.87 s, -1.3 dB: "And Ad Watch finds the ads brands run with your videos,
+//       and checks they pay you through your TRYBE link." (before "All of that is free.")
+//     S at 65.52 s, -0.8 dB: "And when you want MVP to write your scripts too, there's
+//       TRYBE MVP Plus. Ten at a time, each with its hook, the lines to say, the B-roll to
+//       film, and a call to action. It suggests replies in your voice, and reads what
+//       brands tell you about how they count your sales."
+//     L at 123.73 s, -0.5 dB: "You get 500 brand scripts a month, 500 brief reads, 250
+//       suggested replies in your voice, and 200 requests a day."
+//     T at 141.44 s, -1.2 dB: "Try it free for 3 days, then $39 a month."
+//   The pauses at each join measure 0.35 to 0.75 s, as the take's own do. The spliced
+//   voice is 131.922 s. part2.html was drawn again for it: Ad Watch, the hand-over (now
+//   asking "Want MVP to write your scripts too?"), ten brand scripts with one open, a
+//   suggested reply and MVP's read of how the brand counts your sales, the eight habits
+//   (the sales page's cards as shown while video editing is off), the plan line, both
+//   plans at $39 and one last card. Its clock is the spliced voice's less 52.0 s; INS in
+//   part2.html is where each new line lands, worked out from the splice.
+//   Earlier cuts of this tour (2026-11-30 to 2026-12-08) were 136.9 s to 174.01 s long;
+//   the habits' take (voice-habits.mp3) is the one spliced into voice-full.mp3 on
+//   2026-12-07 at 100.90 s.
 //   The picture is encoded -c:v libx264 -preset slow -crf 23, the sound -c:a aac -b:a 160k.
 // Playwright comes from the machine (NODE_PATH=$(npm root -g)), not the app.
 

@@ -443,7 +443,7 @@ function TrybeFreeBand() {
             </h2>
             <p className="mt-3.5 text-[15.5px] sm:text-[16.5px] leading-relaxed max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video and tracks every dollar, free.
-              {TRYBE_PLAN_LIVE && VIDEO_EDITING_OFF ? ` ${TRYBE_PLAN_NAME} adds ${PAID_BRAND_SCRIPTS} brand scripts a month: MVP reads the brand\u2019s brief and writes ten videos at a time, each with its hook, the lines to say, the B-roll and a call to action.`
+              {TRYBE_PLAN_LIVE && VIDEO_EDITING_OFF ? ` ${TRYBE_PLAN_NAME} adds ${PAID_BRAND_SCRIPTS} brand scripts a month: MVP reads the brand\u2019s brief and writes ten scripts at a time, each with its hook, the lines to say, the B-roll and a call to action.`
                 : TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_BRAND_SCRIPTS} brand scripts a month, all free.`}
             </p>
             <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
@@ -482,7 +482,7 @@ function TrybeFreeBand() {
                 <source src={`${tour}-tall.mp4`} type="video/mp4" />
               </video>
             </div>
-            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{fullTour ? `Three minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
+            <figcaption className="mt-2.5 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{fullTour ? `Two minute tour, sound on: TRYBE MVP Free, then ${TRYBE_PLAN_NAME}.` : 'One minute tour, sound on.'}</figcaption>
           </figure>
         </div>
       </div>

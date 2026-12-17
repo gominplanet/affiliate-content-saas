@@ -74,11 +74,13 @@ export const TRYBE_MONTH_PRICE_ID: string = 'price_1UnLQS2KmjmdOzcfRCWYYn9j'
 export const TRYBE_PLAN_LIVE = TRYBE_MONTH_PRICE_ID !== ''
 
 /** THE TOUR'S TRYBE MVP Plus PART (scripts/trybe-tour/part2.html, the
- *  trybe-free-tour-full videos) shows the Video Builder and says $45 a month,
- *  250 brand scripts and $450 a year: since 2026-12-16 none of that is the
- *  plan, so it plays nowhere until it is made again. The pages play TRYBE MVP
- *  Free's part alone. */
-export const TRYBE_PLUS_TOUR = false
+ *  trybe-free-tour-full videos). It showed the Video Builder at $45 a month and
+ *  played nowhere from 2026-12-16; made again on 2026-12-17 for the plan as it
+ *  is sold now ($39 a month, 3 days free, 500 brand scripts ten at a time, 500
+ *  brief reads, 250 suggested replies, 200 requests a day, no Video Builder),
+ *  so the sales page and the homepage band play the whole tour again while the
+ *  plan is on sale. scripts/test-trybe-tour.ts checks it says these numbers. */
+export const TRYBE_PLUS_TOUR = true
 
 /** The Stripe prices: the $39 month (TRYBE_MONTH_PRICE_ID) and the $450 year
  *  on MVP AFFILIATE TRYBE ANNUAL (created 2026-11-30, no longer offered). An

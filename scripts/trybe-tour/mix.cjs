@@ -9,8 +9,9 @@
 //
 // Exactly the recipe in render.cjs's header, written down so it runs the same
 // every time: the picture is the two parts joined with a 0.4 s fade at 52.5 s
-// (xfade offset 52.5); the voice is voice-full.mp3 with the overlays line spliced
-// in (splice.cjs, lossless WAV), 0.5 s in; the music bed is music.mp3's first
+// (xfade offset 52.5); the voice is voice-full.mp3 with the lines of
+// splice-full.json spliced in (../mvp-tour/splice.cjs, lossless WAV; since
+// 2026-12-17 TRYBE MVP Plus at $39 without the Video Builder, and Ad Watch), 0.5 s in; the music bed is music.mp3's first
 // 112 s crossfaded (4 s) into its 24 s to its end (203 s, so it outlasts the
 // voice), at -17 dB, ducked under the voice (sidechaincompress threshold 0.05,
 // ratio 3), faded in 1.2 s and out 3 s before the end; the mix at -16 LUFS
@@ -44,7 +45,7 @@ const p1 = path.join(out, `silent-video-mode-full-${shape}.mp4`)
 const p2 = path.join(out, `silent-part2-${shape}.mp4`)
 for (const f of [p1, p2]) if (!fs.existsSync(f)) throw new Error(`render it first: ${f}`)
 const VOICE = path.join(out, 'voice-full-spliced.wav')
-const sp = spawnSync('node', [path.join(__dirname, 'splice.cjs'), VOICE], { encoding: 'utf8' })
+const sp = spawnSync('node', [path.join(__dirname, '..', 'mvp-tour', 'splice.cjs'), path.join(__dirname, 'splice-full.json'), VOICE], { encoding: 'utf8' })
 if (sp.status !== 0) { console.error(sp.stderr); throw new Error('splice failed') }
 console.log(sp.stdout.trim())
 
