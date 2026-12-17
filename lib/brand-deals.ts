@@ -7,13 +7,14 @@
 //   Own ad set   Brands run creator ads in ABO campaigns (a budget for each
 //                ad set) or CBO (one budget for the campaign, which Meta
 //                moves to the ad sets doing best). In ABO a creator's own ad
-//                set keeps its own spend. Seb asked a brand "CBO or ABO?
-//                I would love a dedicated slot" and it answered "ABO! If you
-//                can get 5-10 videos submitted, you will have your own ad
-//                set". So the ask is offered where the member is near that
-//                bar (the brand's own number when known, other members' next,
-//                else 5 to 10), and again once they reach the number the
-//                brand gave.
+//                set keeps its own spend. Seb's idea: ask the brand which it
+//                runs and how many videos it would take. No brand has said a
+//                number yet (the "5-10 videos" exchange Seb showed was an
+//                idea, not a brand's reply, 2026-12-17), so MVP claims none:
+//                the ask is offered from AD_SET_FROM approved videos, or near
+//                a number a brand really gave (to the member, else to other
+//                members), and again once the member reaches the number the
+//                brand gave them.
 //   Retainer     Whether the brand offers a monthly retainer for a set number
 //                of videos a month. Seb: "Ask, no amounts". The message never
 //                names a price; the brand names the terms.
@@ -51,10 +52,11 @@ export interface DealAnswer {
   shared?: boolean
 }
 
-/** The bar when neither the brand nor other members have said one: what
- *  Seb's brand said, "5-10 videos". */
-export const AD_SET_BAR = { min: 5, max: 10 } as const
-/** How far under the bar the ask is offered. */
+/** Approved videos from which the ad set ask is offered when no brand has
+ *  given a number: MVP's own choice of when to ask, never said as what
+ *  brands do. */
+export const AD_SET_FROM = 3
+/** How far under a number a brand gave the ask is offered. */
 export const AD_SET_NEAR = 2
 /** Approved videos from which a retainer is worth asking about. */
 export const RETAINER_FROM = 5
@@ -132,12 +134,12 @@ export function pooledAdSet(answers: DealAnswer[]): PooledAdSet | null {
   }
 }
 
-/** The number of videos for an own ad set: the brand's to the member, else
- *  other members', else the default. */
-export function barOf(mine: DealAnswer | null, pooled: PooledAdSet | null): { min: number; max: number | null; from: 'brand' | 'members' | 'default' } {
+/** The number of videos for an own ad set that a brand really gave: to the
+ *  member, else to other members. Null when no brand has said one. */
+export function barOf(mine: DealAnswer | null, pooled: PooledAdSet | null): { min: number; max: number | null; from: 'brand' | 'members' } | null {
   if (mine && mine.videosMin != null) return { min: mine.videosMin, max: mine.videosMax, from: 'brand' }
   if (pooled && pooled.videosMin != null) return { min: pooled.videosMin, max: pooled.videosMax, from: 'members' }
-  return { min: AD_SET_BAR.min, max: AD_SET_BAR.max, from: 'default' }
+  return null
 }
 
 export interface DealAsk { kind: DealKind; stage: DealStage; why: string }
@@ -172,11 +174,9 @@ export function planDeal(i: DealIn, now: number, open: boolean): DealAsk | null 
     const campaign = ad?.campaign && ad.campaign !== 'unknown' ? ad.campaign : i.pooled?.campaign ?? 'unknown'
     if (!ad && campaign !== 'cbo') {
       const bar = barOf(null, i.pooled)
-      if (a >= Math.max(1, bar.min - AD_SET_NEAR)) {
-        const said = bar.from === 'members'
-          ? `Other members say ${brand} gives a creator their own ad set from ${barWords(bar.min, bar.max)}.`
-          : `Some brands give a creator their own ad set at ${barWords(bar.min, bar.max)}.`
-        return { kind: 'ad_set', stage: 'ad-set-near', why: `${brand} has approved ${n(a)} of your videos. ${said} Ask whether it runs ABO and what it would take.` }
+      if (bar ? a >= Math.max(1, bar.min - AD_SET_NEAR) : a >= AD_SET_FROM) {
+        const said = bar ? ` Other members say ${brand} gives a creator their own ad set from ${barWords(bar.min, bar.max)}.` : ''
+        return { kind: 'ad_set', stage: 'ad-set-near', why: `${brand} has approved ${n(a)} of your videos.${said} Ask whether it runs ABO and whether you could have your own ad set.` }
       }
     }
   }

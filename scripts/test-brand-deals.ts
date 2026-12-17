@@ -1,14 +1,16 @@
 /**
  * YOUR OWN AD SET, AND A MONTHLY RETAINER (lib/brand-deals; Seb, 2026-12-17).
  *
- *  1. The brand's reply read by rules: Seb's real reply ("ABO! ... if you can
- *     get 5-10 videos submitted, you will have your own ad set!") is ABO, an
- *     own ad set at 5 to 10 videos; a retainer reply is yes, maybe or no, with
- *     its videos a month, and no amount is ever read out of it.
+ *  1. The brand's reply read by rules: a reply like "ABO! ... if you can get
+ *     5-10 videos submitted, you will have your own ad set!" (Seb's idea of
+ *     one, not a brand's) is ABO, an own ad set at 5 to 10 videos; a retainer
+ *     reply is yes, maybe or no, with its videos a month, and no amount is
+ *     ever read out of it.
  *  2. The messages: only TRYBE's count and what the member typed, never an
  *     amount of money, never a dash, never a year.
- *  3. When each ask is offered: near the bar, once the brand's number is
- *     reached, a retainer from five approved videos, never at a CBO brand,
+ *  3. When each ask is offered: from 3 approved videos when no brand gave a
+ *     number (and never said as what brands do), near a number a brand gave,
+ *     once the brand's number is reached, a retainer from five approved videos, never at a CBO brand,
  *     not again for 60 days when put off or unanswered, one at a time.
  *  4. Pooling: ad set facts only, one per member, never a quote; a retainer
  *     answer is never pooled.
@@ -19,7 +21,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import {
-  AD_SET_BAR, AD_SET_NEAR, NOT_NOW_DAYS, RETAINER_FROM, barOf, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal,
+  AD_SET_FROM, AD_SET_NEAR, NOT_NOW_DAYS, RETAINER_FROM, barOf, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal,
   pooledAdSet, readDealReply, stageOf, type DealAnswer, type DealIn, type DealStage,
 } from '../lib/brand-deals'
 import { isDealKind, type Request } from '../lib/attribution-check'
@@ -43,7 +45,7 @@ const deal = (o: Partial<DealIn>): DealIn => ({ brandName: 'NOBL', approved: nul
 function main() {
   console.log('\n1. The brand\'s reply, read by rules')
   const seb = readDealReply('ad_set', 'ABO! We love your content, if you can get 5-10 videos submitted, you will have your own ad set!')
-  check('Seb\'s brand: ABO, an own ad set once you reach 5 to 10 videos', seb.campaign === 'abo' && seb.ownAdSet === 'later' && seb.videosMin === 5 && seb.videosMax === 10, seb)
+  check('a reply like Seb\'s idea: ABO, an own ad set once you reach 5 to 10 videos', seb.campaign === 'abo' && seb.ownAdSet === 'later' && seb.videosMin === 5 && seb.videosMax === 10, seb)
   const cbo = readDealReply('ad_set', 'We run everything in CBO right now, so there are no dedicated ad sets per creator.')
   check('CBO with no dedicated ad sets is CBO, no', cbo.campaign === 'cbo' && cbo.ownAdSet === 'no', cbo)
   const yes = readDealReply('ad_set', 'Yes! We just set up a dedicated ad set for your videos in our ABO campaign.')
@@ -85,11 +87,12 @@ function main() {
   check('the bar in words', barWords(5, 10) === '5 to 10 videos' && barWords(8, null) === '8 videos' && barWords(1, 1) === '1 video' && barWords(null, 4) === null)
 
   console.log('\n3. When each ask is offered')
-  check(`the default bar is ${AD_SET_BAR.min} to ${AD_SET_BAR.max} videos, offered ${AD_SET_NEAR} under it`, AD_SET_BAR.min === 5 && AD_SET_BAR.max === 10 && AD_SET_NEAR === 2 && RETAINER_FROM === 5 && NOT_NOW_DAYS === 60)
+  check(`with no number from a brand the ad set ask is offered from ${AD_SET_FROM} approved, else ${AD_SET_NEAR} under the brand's number`, AD_SET_FROM === 3 && AD_SET_NEAR === 2 && RETAINER_FROM === 5 && NOT_NOW_DAYS === 60)
   check('nothing without TRYBE\'s count', planDeal(deal({}), now, false) === null)
   check('2 approved: not near yet', planDeal(deal({ approved: 2 }), now, false) === null)
   const n3 = planDeal(deal({ approved: 3 }), now, false)
-  check('3 approved: the ad set ask, saying the default bar as "some brands"', n3?.stage === 'ad-set-near' && /NOBL has approved 3 of your videos\. Some brands give a creator their own ad set at 5 to 10 videos\./.test(n3.why), n3)
+  check('3 approved: the ad set ask, with no number claimed for brands', n3?.stage === 'ad-set-near' && n3.why === 'NOBL has approved 3 of your videos. Ask whether it runs ABO and whether you could have your own ad set.', n3)
+  check('nothing says what brands in general do', !/[Ss]ome brands|[Mm]ost brands|[Bb]rands often|[Bb]rands usually/.test(read('lib/brand-deals.ts').replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '')) && !/[Ss]ome brands give|[Bb]rands often give/.test(read('components/labs/TrybeAttribution.tsx')))
   check('one open ad set or retainer ask at the brand: nothing else offered', planDeal(deal({ approved: 9 }), now, true) === null)
   const pooledBar = pooledAdSet([answer({ memberId: 'a', campaign: 'abo', ownAdSet: 'later', videosMin: 8, shared: true })])
   check('other members\' bar of 8: not offered at 5 approved, offered at 6, said as theirs', planDeal(deal({ approved: 5, pooled: pooledBar }), now, false)?.stage === 'retainer'
@@ -123,7 +126,7 @@ function main() {
   ])
   check('one latest answer per sharing member, ad sets only', pool?.reports === 2 && pool.campaign === 'abo' && pool.offered && pool.videosMin === 5 && pool.videosMax === 10, pool)
   check('the pool carries no words, no member and nothing about retainers', !!pool && !('quote' in pool) && !JSON.stringify(pool).includes('Gomin') && !/retainer|memberId/.test(JSON.stringify(pool)))
-  check('the bar: the brand\'s own, else members\', else the default', barOf(answer({ videosMin: 7 }), pool).min === 7 && barOf(null, pool).from === 'members' && barOf(null, null).min === 5)
+  check('the bar: the brand\'s own, else members\', else none at all', barOf(answer({ videosMin: 7 }), pool)?.min === 7 && barOf(null, pool)?.from === 'members' && barOf(null, null) === null)
   check('the latest answer of a kind', latestDeal([answer({ answeredAt: ago(9), campaign: 'cbo' }), answer({ answeredAt: ago(1), campaign: 'abo' }), answer({ kind: 'retainer' })], 'ad_set')?.campaign === 'abo')
   const lines = dealLines({ brandName: 'NOBL', approved: 3, mine: [later, answer({ kind: 'retainer', retainer: 'yes', videosPerMonth: 8, answeredAt: ago(1) })], pooled: null, now })
   check('the card says the brand\'s answers with their dates', /^ABO \(a budget for each ad set\), your own ad set at 5 to 10 videos \(3 approved so far\)\. NOBL told you on Nov 27\.$/.test(lines.adSet ?? '') && /^Yes, it offers a monthly retainer, 8 videos a month\. NOBL told you on Dec 16\.$/.test(lines.retainer ?? ''), lines)

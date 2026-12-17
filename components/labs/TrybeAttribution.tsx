@@ -28,7 +28,7 @@ import {
   type AdFacts, type Answer, type Ask, type DealKind, type Model, type PayBasis, type Pooled, type ProgramIn, type ReplyRead, type ReqKind, type Request, type Store,
 } from '@/lib/attribution-check'
 import {
-  CAMPAIGN_WORDS, OWN_WORDS, RETAINER_WORDS, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal, readDealReply, stageOf,
+  AD_SET_FROM, CAMPAIGN_WORDS, OWN_WORDS, RETAINER_WORDS, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal, readDealReply, stageOf,
   type Campaign, type DealAnswer, type DealAsk, type DealFacts, type DealStage, type OwnAdSet, type PooledAdSet, type RetainerSaid,
 } from '@/lib/brand-deals'
 
@@ -195,7 +195,7 @@ export default function TrybeAttribution() {
           {taskAsks.length > 6 && <button onClick={() => setShowAll((x) => !x)} className="text-[12px] font-semibold mb-4 underline" style={{ color: PURPLE }}>{showAll ? 'Show fewer' : `Show all ${n(taskAsks.length)} brands to ask`}</button>}
 
           <h3 className="text-[13px] font-semibold mb-1">Your own ad set, and retainers</h3>
-          <p className="text-[12px] mb-1.5" style={soft}>Brands run creator ads in ABO (a budget for each ad set, so your own ad set keeps its own spend) or CBO (one budget for the campaign, which Meta moves to the ad sets doing best). MVP offers the ask where you are near the number of approved videos a brand wants, and asks about monthly retainers without ever naming an amount.</p>
+          <p className="text-[12px] mb-1.5" style={soft}>Brands run creator ads in ABO (a budget for each ad set, so your own ad set keeps its own spend) or CBO (one budget for the campaign, which Meta moves to the ad sets doing best). MVP offers the ask once a brand has approved {AD_SET_FROM} of your videos, or when you near a number the brand gave you or other members, and asks about monthly retainers without ever naming an amount.</p>
           {!data.dealsReady && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>Saving a brand&rsquo;s answer about ad sets and retainers needs a database update first (migration 496). The messages still work.</p>}
           {dealFollowUps.length === 0 && dealAsks.length === 0 && <p className="text-[12.5px] mb-3" style={soft}>{rows.some((r) => r.v.approved != null) ? 'Nothing to ask right now. MVP offers these once a brand has approved a few of your videos.' : 'MVP offers these from how many of your videos each brand approved, which it reads from Trybe through SCOUT. Open Trybe in this browser and reload.'}</p>}
           <ul className="space-y-2 mb-4">
