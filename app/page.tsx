@@ -354,7 +354,9 @@ const ROLES: { id: string; gate: PreviewFeature | null; icon: React.ReactNode; r
     desc: `Drop up to ${BULK_UPLOAD_MAX_VIDEOS} videos at once and MVP sends each one everywhere it belongs, with no sitting through each export. It tells your long reviews from your vertical clips by their shape, so there is nothing to sort and nothing to label. You make three choices once, the CTA, the posting days and the products, then press launch and walk away.`,
     points: [
       'Long reviews go to YouTube and your Amazon storefront, with the title, description, thumbnail and links done',
-      'Each one also becomes a blog post, a Pinterest pin, a Facebook Group post and three short clips',
+      // Drop writes its blog posts through the blog writer, so each one counts toward the plan's posts a month
+      // (Seb, 2026-12-17: "reword it"); with none left the post, and the pin and Facebook post that ride with it, wait.
+      `Each one also gets three short clips, and can become a blog post with a Pinterest pin and a Facebook post (blog posts count toward your ${TIERS.pro.postsPerMonth} a month)`,
       'Vertical videos go to TikTok, Instagram Reels, YouTube Shorts, Facebook Reels, Pinterest and your storefront',
       'Made a video for a TRYBE brand? Send it to that brand from the same screen',
       'Pick your posting days and times once, and every drop fills the next free slot',

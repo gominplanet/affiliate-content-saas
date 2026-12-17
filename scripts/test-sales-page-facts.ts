@@ -276,6 +276,13 @@ const split = strip(SPLIT)
   check('the founding deadline self-expires',
     !hasCountdown || /end\.getTime\(\) <= Date\.now\(\) \) return null|end\.getTime\(\) <= Date\.now\(\)\) return null/.test(LANDING),
     'a countdown that keeps counting after the date is the most obvious kind of stale')
+
+  // DROP'S BLOG POSTS COUNT (2026-12-17, Seb: "reword it"): Drop writes each blog post through the blog writer, so it
+  // counts toward Pro's posts a month (20 since the $99 drop) and stops when they run out. The page said "Each one also
+  // becomes a blog post", a promise a member dropping more videos than that would see broken.
+  check('Drop says its blog posts count toward the monthly posts, the number read from the plan',
+    !/Each one also becomes a blog post/.test(LANDING) && /blog posts count toward your \$\{TIERS\.pro\.postsPerMonth\} a month/.test(LANDING),
+    'a blog post for every drop is more than the plan gives')
 }
 
 if (failures.length) {
