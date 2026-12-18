@@ -32,6 +32,7 @@ import {
   DEAL_KINDS, REPLY_SYSTEM, checkReplyRead, isDealKind, nextFollowUpAt, normKey, parseListing, pooledFacts, ruleRead, waitingOf,
   type AdFacts, type Answer, type DealKind, type Model, type PayBasis, type Pooled, type ReqKind, type Request as AskRequest, type Store,
 } from '@/lib/attribution-check'
+import { salesCountedBy, type SalesCountedBy } from '@/lib/trybe-pay'
 import { pooledAdSet, type Campaign, type DealAnswer, type OwnAdSet, type PooledAdSet, type RetainerSaid } from '@/lib/brand-deals'
 
 export const runtime = 'nodejs'
@@ -166,14 +167,27 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
       listing.set(r.brand_id, { pay: r.pay_text, words: [...(r.categories ?? []), r.about ?? '', ...(r.site_products ?? []).slice(0, 12)].join(' ').slice(0, 2000) })
     }
   }
+  // Who counts each brand's sales, Trybe or Meta, from its pay rule in MVP's
+  // copy of TRYBE's brand list (lib/trybe-pay salesCountedBy). Only the rules
+  // and the offer's name are read. A read that fails leaves it unknown.
+  const counted = new Map<string, { by: SalesCountedBy | null; program: string }>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await anyDb(db).from('trybe_directory').select('brand_id, rules:raw->program->rules, offer:raw->program->>name').in('brand_id', ids.slice(i, i + 200)).limit(2000)
+    if (error) break
+    for (const r of (data ?? []) as Array<{ brand_id: string; rules: unknown; offer: string | null }>) counted.set(r.brand_id, { by: salesCountedBy(r.rules), program: normKey(r.offer ?? '') })
+  }
 
-  const programs: Array<ProgramDb & { joinedAt: string | null; submitted: number | null; approved: number | null; words: string }> = []
+  const programs: Array<ProgramDb & { joinedAt: string | null; submitted: number | null; approved: number | null; words: string; trybeCounts: SalesCountedBy | null }> = []
   for (const w of want.values()) {
     for (const name of w.programs.slice(0, 4)) {
       const l = w.brandId ? listing.get(w.brandId) : undefined
       const up = await upsertProgram(db, { brandKey: w.brandKey, programKey: normKey(name ?? ''), brandId: w.brandId, brandName: w.brandName, name, listing: l?.pay ?? null })
       if (up.error) return { error: up.error }
-      if (up.row) programs.push({ ...up.row, joinedAt: w.joinedAt, submitted: w.submitted, approved: w.approved, words: l?.words ?? '' })
+      // The rule is the brand's listed offer: the member's when they are in
+      // one program there, or in the one of that name.
+      const c = w.brandId ? counted.get(w.brandId) : undefined
+      const trybeCounts = c && (w.programs.length <= 1 || (!!c.program && normKey(name ?? '') === c.program)) ? c.by : null
+      if (up.row) programs.push({ ...up.row, joinedAt: w.joinedAt, submitted: w.submitted, approved: w.approved, words: l?.words ?? '', trybeCounts })
     }
   }
   // Programs the member asked about that Trybe no longer lists stay too.
@@ -182,7 +196,7 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   if (extra.length) {
     const { data, error } = await anyDb(db).from('brand_programs').select('id, brand_key, program_key, brand_id, brand_name, name, pay_basis, rates_raw').in('id', extra.slice(0, 500))
     if (error) return { error }
-    for (const p of (data ?? []) as ProgramDb[]) programs.push({ ...p, joinedAt: null, submitted: null, approved: null, words: '' })
+    for (const p of (data ?? []) as ProgramDb[]) programs.push({ ...p, joinedAt: null, submitted: null, approved: null, words: '', trybeCounts: null })
   }
 
   // Everyone's shared answers for these programs: pooled here, so no member id leaves the server.
@@ -252,7 +266,7 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
     dealsReady,
     programs: programs.map((p) => ({
       programId: p.id, brandKey: p.brand_key, brandId: p.brand_id, brandName: p.brand_name, programKey: p.program_key, programName: p.name,
-      listingText: p.rates_raw, joinedAt: p.joinedAt, submitted: p.submitted, approved: p.approved, words: p.words,
+      listingText: p.rates_raw, joinedAt: p.joinedAt, submitted: p.submitted, approved: p.approved, words: p.words, trybeCounts: p.trybeCounts,
       ads: adsBy(p.brand_key),
       mine: ((myAnsQ.data ?? []) as AnswerDb[]).filter((a) => a.brand_program_id === p.id).map((a) => toAnswer(a, false)),
       requests: reqs.filter((r) => r.brand_program_id === p.id).map((r) => toRequest(r, keyOf.get(r.brand_program_id) ?? '')),

@@ -18,7 +18,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import {
   adviceFor, checkReplyRead, draftFactsOf, draftText, factLine, flagsOf, followUpText, nextFollowUpAt, parseListing, parseWindow,
-  planAsk, pooledFacts, programWords, ruleRead, slowToBuy, waitingOf, windowWords,
+  modelOf, planAsk, pooledFacts, programWords, ruleRead, slowToBuy, trybeCountsWords, waitingOf, windowWords,
   type AdFacts, type Answer, type ProgramIn, type Request,
 } from '../lib/attribution-check'
 
@@ -192,6 +192,32 @@ function main() {
   check('a Track page where it is open: Pro, TRYBE MVP Free and Plus', /\{ id: 'attribution', label: 'Sales tracking'[^\n]*group: 'track'/.test(O) && /if \(\(t === 'attribution' \|\| t === 'retainers'\) && !attribution\) return/.test(O) && /\{tab === 'attribution' && attribution && <TrybeAttribution \/>\}/.test(O)
     && /\(attribution \|\| \(!it\.tabs\.includes\('attribution'\) && !it\.tabs\.includes\('retainers'\)\)\)/.test(read('components/labs/TrybeNav.tsx')) && /attribution=\{canUseTrybePreview\('attribution_check', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /attribution=\{previewOpenToPro\('attribution_check'\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /'adwatch', 'attribution', 'retainers'\]/.test(read('lib/trybe-free.ts')))
   check('Ad Watch\'s alerts open the brand\'s question', /Draft the question for \{a\.brand\} in Sales tracking/.test(read('components/labs/TrybeAdWatch.tsx')) && /tab=attribution&brand=/.test(read('components/labs/TrybeAdWatch.tsx')) && /<TrybeAdWatch attribution=\{attribution\} \/>/.test(O))
+
+  console.log('\nThe brand\u2019s own pay rule on Trybe (Seb\u2019s count, 2026-12-18)')
+  {
+    const tr = program({ brandName: 'Hearth', trybeCounts: 'trybe' })
+    check('a rule counted by Trybe settles it: 7-day last click, nothing to ask', modelOf(tr).model === 'trybe' && modelOf(tr).from === 'trybe' && planAsk(tr, NOW, false) === null, [modelOf(tr), planAsk(tr, NOW, false)])
+    check('its advice is Trybe attribution\u2019s', /Trybe attribution/.test(adviceFor(modelOf(tr).model, 'pct_of_sales_or_gmv')?.title ?? ''))
+    const pl = program({ brandName: 'Kestrel', trybeCounts: 'platform' })
+    const plAsk = planAsk(pl, NOW, false)
+    const plDraft = draftText('confirm', draftFactsOf(pl))
+    check('a rule counted from Meta: confirm it and ask the window, which Trybe\u2019s rule does not show', plAsk?.kind === 'confirm' && plAsk.trigger === 'trybe-data' && /platform attribution \(Meta’s own numbers\)/.test(plDraft) && /which attribution window is set in Meta/.test(plDraft) && !DASH.test(plDraft), [plAsk, plDraft])
+    check('and the missing window is flagged, amber', flagsOf(pl, NOW).some((f) => f.kind === 'platform-no-window' && !f.red))
+    const plWin = program({ brandName: 'Kestrel', trybeCounts: 'platform', pooled: pooledFacts([answer({ model: 'platform', window: parseWindow('7-day click, 1-day view'), memberId: 'a' })], NOW) })
+    check('members\u2019 window joins a Meta rule when they agree', !!windowWords(modelOf(plWin).window) && /other members say its window is/.test(planAsk(plWin, NOW, false)?.why ?? '') && !/which attribution window/.test(draftText('confirm', draftFactsOf(plWin))), [modelOf(plWin), planAsk(plWin, NOW, false)])
+    check('a rule that counts both ways is still asked', planAsk(program({ trybeCounts: 'both' }), NOW, false)?.kind === 'first')
+    check('the gap question still comes first when Meta shows many untracked ads', planAsk(program({ trybeCounts: 'trybe', ads: ads({ active: 30, trybe: null }) }), NOW, false)?.kind === 'gap')
+    check('Trybe\u2019s tracking with ad links that carry no Trybe link is flagged', flagsOf(program({ trybeCounts: 'trybe', ads: ads({ active: 4, withoutId: 2 }) }), NOW).some((f) => f.kind === 'links-without-id'))
+    const differs = flagsOf(program({ brandName: 'Hearth', trybeCounts: 'platform', mine: [answer({ model: 'trybe' })] }), NOW).find((f) => f.kind === 'differs-from-trybe')
+    check('an answer that differs from the rule is two facts, amber, never the brand being wrong', !!differs && !differs.red && /Hearth told you Trybe attribution/.test(differs.text) && /counted with Meta’s numbers/.test(differs.text) && !/dishonest|lie|wrong|false/i.test(differs.text + differs.next), differs)
+    check('an answer that agrees raises nothing', !flagsOf(program({ trybeCounts: 'trybe', mine: [answer({ model: 'trybe' })] }), NOW).some((f) => f.kind === 'differs-from-trybe'))
+    check('the brand\u2019s answer still comes first', modelOf(program({ trybeCounts: 'platform', mine: [answer({ model: 'trybe' })] })).from === 'mine')
+    const words = (['trybe', 'platform', 'both'] as const).map((t) => trybeCountsWords(t, 'Hearth'))
+    check('the card says what the rule means, in plain words', /7-day last click/.test(words[0]) && /Meta’s own numbers/.test(words[1]) && /not show it|does not show/.test(words[1]) && /Ask which applies/.test(words[2]) && !words.some((w) => DASH.test(w)), words)
+    check('a fee per purchase is pay on sales', parseListing('$0.50 per purchase').basis === 'pct_of_sales_or_gmv' && parseListing('$0.50 per purchase').perOrder === 0.5)
+    const UI = read('components/labs/TrybeAttribution.tsx')
+    check('the page says the rule underneath says which, and where a reading came from', /the pay rule underneath says which, and MVP reads it for each brand/.test(UI) && /Read from its pay rule in Trybe&rsquo;s brand list, not from the brand\./.test(UI) && !/Trybe no longer shows which/.test(UI))
+  }
 
   if (failed) { console.log(`\n❌ attribution-check: ${failed} failed`); process.exit(1) }
   console.log('\n✅ attribution-check: every brand is asked how it counts sales, the member sends it, answers are kept and pooled as facts, and a label is never the answer')

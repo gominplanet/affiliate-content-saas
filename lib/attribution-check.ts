@@ -3,11 +3,13 @@
 // ATTRIBUTION CHECK (Seb, 2026-12-15: "ASK EVERY BRAND HOW IT COUNTS A
 // MEMBER'S SALES"). On Trybe a creator is paid when a sale is credited to
 // their video, and how a sale is credited is a setting the BRAND picks for its
-// program, which creators can no longer see: every program now reads "% of
-// GMV" whichever it is. So MVP drafts a short, friendly question for each
-// brand, the member sends it (MVP never sends for them), MVP keeps the answer
-// with its date and the brand's own words, follows up when nobody answers,
-// and says what the answer means for the member's videos.
+// program. Creators see "% of GMV" whichever it is, but the pay rule under the
+// words says which (lib/trybe-pay salesCountedBy, from Seb's count of TRYBE's
+// brand list on 2026-12-18), so MVP reads it for each brand first. Where the
+// rule cannot say, or Meta's window is not known, MVP drafts a short, friendly
+// question, the member sends it (MVP never sends for them), MVP keeps the
+// answer with its date and the brand's own words, follows up when nobody
+// answers, and says what it means for the member's videos.
 //
 // The two ways a program can count a sale. In Trybe's own words (the brand's
 // commission rules, "Attribution Model: Applies to every % of GMV and $ per
@@ -28,7 +30,7 @@
 
 // ── WORDS ────────────────────────────────────────────────────────────────────
 
-// per_click (Seb's count, 2026-12-18: 3,197 Trybe brands pay "$0.10 per click (max
+// per_click (Seb's count, 2026-12-18: 17 Trybe brands pay "$0.10 per click (max
 // $150.00 per submission)"): paid on clicks counted from Meta, so how sales are
 // credited does not change it.
 export type PayBasis = 'pct_of_sales_or_gmv' | 'ad_spend' | 'per_submission' | 'per_click' | 'flat_fee' | 'mixed' | 'unknown'
@@ -43,6 +45,11 @@ export const DEAL_KINDS: DealKind[] = ['ad_set', 'retainer']
 export const isDealKind = (k: unknown): k is DealKind => k === 'ad_set' || k === 'retainer'
 export type Connected = 'yes' | 'no' | 'unknown'
 export interface Store { domain: string; connected: Connected; note?: string | null }
+/** Who counts the sales a brand's pay rule on Trybe pays on, read from the
+ *  rule itself (lib/trybe-pay salesCountedBy): Trybe's own tracking (7-day
+ *  last click), Meta's numbers, or both. Not the brand's answer, and never
+ *  stored as one. */
+export type TrybeCounts = 'trybe' | 'platform' | 'both'
 
 export const MODEL_WORDS: Record<Model, string> = {
   trybe: 'Trybe attribution (last click)',
@@ -127,7 +134,7 @@ export function parseListing(text: string | null | undefined): Listing {
     if (click) { kinds.add('per_click'); perClick = Math.max(perClick ?? 0, money(click[1]) ?? 0) || null; continue }
     const sub = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:approved\s+)?(?:submission|video|approved video|post|content)/i.exec(p)
     if (sub) { kinds.add('per_submission'); perSubmission = Math.max(perSubmission ?? 0, money(sub[1]) ?? 0) || null; continue }
-    const ord = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:order|sale)/i.exec(p)
+    const ord = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:order|sale|purchase)/i.exec(p)
     if (ord) { kinds.add('sales'); perOrder = money(ord[1]); continue }
     const flat = /(?:guaranteed|flat|retainer|one[\s-]?time|fixed)[^$]*\$\s?([\d,]+(?:\.\d+)?)|\$\s?([\d,]+(?:\.\d+)?)\s*(?:flat|fixed|one[\s-]?time|retainer|fee)/i.exec(p)
     if (flat) { kinds.add('flat_fee'); flatFee = money(flat[1] || flat[2] || ''); continue }
@@ -398,14 +405,31 @@ export interface ProgramIn {
   mine: Answer[]
   requests: Request[]
   pooled: Pooled | null
+  /** What the brand's pay rule on Trybe says counts its sales; null when it
+   *  has no sales rule or MVP has no copy of it. */
+  trybeCounts?: TrybeCounts | null
 }
 
-/** What the member's own answer, else everyone's, says the model is. */
-function knownModel(p: ProgramIn): { model: Model; window: Window | null; from: 'mine' | 'pooled' | null } {
+/** What the model is: the brand's own answer to the member first, then what
+ *  its pay rule on Trybe says, then what other members were told. Members'
+ *  answers still add Meta's window when they agree with the rule. Pure. */
+export function modelOf(p: ProgramIn): { model: Model; window: Window | null; from: 'mine' | 'trybe' | 'pooled' | null } {
   const a = latestAnswer(p.mine)
   if (a && a.model !== 'unknown') return { model: a.model, window: a.window, from: 'mine' }
-  if (p.pooled && p.pooled.model !== 'unknown' && p.pooled.model !== 'no_clear_answer') return { model: p.pooled.model, window: p.pooled.window, from: 'pooled' }
+  const pooled = p.pooled && p.pooled.model !== 'unknown' && p.pooled.model !== 'no_clear_answer' ? p.pooled : null
+  const tc = p.trybeCounts === 'trybe' || p.trybeCounts === 'platform' ? p.trybeCounts : null
+  if (tc) return { model: tc, window: tc === 'platform' && pooled?.model === 'platform' ? pooled.window : null, from: 'trybe' }
+  if (pooled) return { model: pooled.model, window: pooled.window, from: 'pooled' }
   return { model: 'unknown', window: null, from: null }
+}
+const knownModel = modelOf
+
+/** What the brand's pay rule on Trybe says, in words for its card. Pure. */
+export function trybeCountsWords(tc: TrybeCounts, brand: string): string {
+  const b = clean(brand, 80) || 'This brand'
+  if (tc === 'trybe') return `Trybe attribution, 7-day last click: ${b}\u2019s sales rule on Trybe is tracked by Trybe itself, so a sale counts when your ad is the last thing the buyer clicked within 7 days.`
+  if (tc === 'platform') return `Platform attribution: ${b}\u2019s sales rule on Trybe is counted with Meta\u2019s own numbers. The window (for example 7-day click, 1-day view) is set in Meta, so Trybe\u2019s rule does not show it.`
+  return `${b}\u2019s rules on Trybe count some sales with Trybe attribution (7-day last click) and some with Meta\u2019s numbers. Ask which applies to your videos.`
 }
 
 export function basisOf(p: ProgramIn): PayBasis {
@@ -423,7 +447,7 @@ export function unconfirmedStores(p: ProgramIn): string[] {
   return (p.ads?.domains ?? []).map((d) => d.replace(/^www\./, '').toLowerCase()).filter((d) => !said.has(d))
 }
 
-export interface Ask { kind: ReqKind; why: string; trigger: 'joined' | 'before-first-video' | 'ads-running' | 'gap' | 'store' | 'window' | 'reconfirm' | 'pooled' | 'hint' | 'ad-spend' }
+export interface Ask { kind: ReqKind; why: string; trigger: 'joined' | 'before-first-video' | 'ads-running' | 'gap' | 'store' | 'window' | 'reconfirm' | 'pooled' | 'hint' | 'ad-spend' | 'trybe-data' }
 
 /** The message to draft for a program now, or null (section 3). One message
  *  per brand at a time: `openAtBrand` is true while one is drafted or waiting
@@ -452,8 +476,17 @@ export function planAsk(p: ProgramIn, now: number, openAtBrand: boolean): Ask | 
   const store = ads?.notConnected ? unconfirmedStores(p)[0] ?? null : null
   if (store) return { kind: 'store', trigger: 'store', why: `You marked a store of ${brand}’s as not connected to Trybe.` }
   const k = knownModel(p)
+  // Trybe's own rule settles it: Trybe's tracking has one window (7-day last
+  // click), so nothing to ask; Meta's numbers leave the window to ask about.
+  if (k.from === 'trybe' && k.model === 'trybe') return null
+  if (k.from === 'trybe' && k.model === 'platform') {
+    const w = windowWords(k.window)
+    return { kind: 'confirm', trigger: 'trybe-data', why: w
+      ? `${brand}’s sales rule on Trybe is counted with Meta’s numbers, and other members say its window is ${w}. Confirm it for your program.`
+      : `${brand}’s sales rule on Trybe is counted with Meta’s numbers, and the window it uses in Meta is not known.` }
+  }
   if (k.from === 'pooled') return { kind: 'confirm', trigger: 'pooled', why: `Other creators say ${brand} uses ${MODEL_WORDS[k.model].toLowerCase()}. Confirm it for your program.` }
-  if (p.listing.hint) return { kind: 'confirm', trigger: 'hint', why: p.listing.hintWhy || 'The listing hints at Meta’s numbers.' }
+  if (p.listing.hint && p.trybeCounts !== 'both') return { kind: 'confirm', trigger: 'hint', why: p.listing.hintWhy || 'The listing hints at Meta’s numbers.' }
   if (ads && ads.active > 0) return { kind: 'first', trigger: 'ads-running', why: `Ad Watch sees ${n(ads.active)} of your ${ads.active === 1 ? 'ad' : 'ads'} running at ${brand}, and how it counts sales is not known.` }
   if (!p.submitted) return { kind: 'first', trigger: 'before-first-video', why: `You haven’t asked ${brand} how it counts sales yet, and you have not sent it a video.` }
   return { kind: 'first', trigger: 'joined', why: `You work with ${brand}, and how it counts sales is not known.` }
@@ -472,7 +505,7 @@ export function draftFactsOf(p: ProgramIn, extra: Partial<DraftFacts> = {}): Dra
   }
 }
 
-export type FlagKind = 'no-answer' | 'no-clear-answer' | 'store-not-tracked' | 'links-without-id' | 'platform-no-window' | 'slow-to-buy'
+export type FlagKind = 'no-answer' | 'no-clear-answer' | 'store-not-tracked' | 'links-without-id' | 'platform-no-window' | 'slow-to-buy' | 'differs-from-trybe'
 export interface Flag { kind: FlagKind; red: boolean; text: string; next: string }
 
 /** What is wrong, said as facts, never as the brand being dishonest (section 7). Pure. */
@@ -485,6 +518,11 @@ export function flagsOf(p: ProgramIn, now: number): Flag[] {
   const lastAsk = [...p.requests].sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]
   if (!mine && lastAsk && waitingOf(lastAsk, now).state === 'no_answer') {
     out.push({ kind: 'no-answer', red: true, text: `${brand} has not said how it counts sales after your question and two follow-ups.`, next: 'A brand that will not say how sales are credited is worth being careful with. Ask once more in a different place (email or the group chat), and weigh how much work you put in until it answers.' })
+  }
+  // The brand's answer and its rule on Trybe disagree: said as two facts, never as the brand being wrong.
+  const tc = p.trybeCounts
+  if (mine && (mine.model === 'trybe' || mine.model === 'platform') && (tc === 'trybe' || tc === 'platform') && mine.model !== tc) {
+    out.push({ kind: 'differs-from-trybe', red: false, text: `${brand} told you ${mine.model === 'trybe' ? 'Trybe attribution' : 'platform attribution (Meta’s numbers)'}${dayWords(mine.answeredAt) ? ` on ${dayWords(mine.answeredAt)}` : ''}, and its sales rule on Trybe is counted ${tc === 'trybe' ? 'by Trybe (7-day last click)' : 'with Meta’s numbers'}.`, next: `The setting may have changed since. Ask ${brand} to check the Attribution Model in its Trybe settings.` })
   }
   if (mine?.model === 'no_clear_answer') out.push({ kind: 'no-clear-answer', red: true, text: `${brand} answered, but not clearly how it counts sales.`, next: 'Ask the plain question again: Trybe attribution or platform attribution?' })
   const notTracked = (mine?.stores ?? []).filter((s) => s.connected === 'no')

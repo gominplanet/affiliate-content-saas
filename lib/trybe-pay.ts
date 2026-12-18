@@ -95,12 +95,45 @@ export function programRuleLines(raw: unknown): string[] {
     if (type === 'FLAT_PER_APPROVED_SUBMISSION') out.push(`$${amountWords(amount)} per approved video`)
     else if (perOrder) out.push(`$${amountWords(amount)} per order`)
     else if (type === 'PERCENTAGE_GMV') out.push(`${amount}% of GMV`)
-    // META_ANALYTICS is pay read from the brand's Meta numbers, by its metric:
-    // most often a fee per click ("$0.10 per click"; Seb's count, 2026-12-18:
-    // 3,197 brands), else a share of sales from its ads.
+    // META_ANALYTICS is pay read from the brand's Meta numbers, by its metric
+    // (Seb's count, 2026-12-18, of 3,197 brands with such a rule): a share of
+    // purchase value (1,875), of ad spend (1,160), a fee per purchase (146),
+    // per click (17), per 1K impressions (14), per trial (10) or per custom
+    // event. Trybe writes the words, so this is only for a rule without any.
     else if (type === 'META_ANALYTICS') out.push(/click/i.test(String(r.metricType || '')) ? `$${amountWords(amount)} per click` : `${amount}% of sales from its ads`)
   }
   return out
+}
+
+// ── WHO COUNTS ITS SALES: TRYBE OR META (Seb, 2026-12-18) ───────────────────
+// A Trybe brand team showed the brand-side setting on 2026-12-18: "Attribution
+// Model: Applies to every % of GMV and $ per order rule in this offer", either
+// "Trybe | % of GMV: Server-side tracking ... a 7-day last-click model" or
+// "Meta | % of SALES: Matches your Meta campaign attribution". Creators see
+// the same "% of GMV" words either way, but the rule underneath differs, and
+// Seb's count of TRYBE's brand list the same day shows it: PERCENTAGE_GMV
+// (7,523 brands) and FLAT_PER_ORDER (201) are counted by Trybe; META_ANALYTICS
+// with a purchase value metric (1,875 brands, words still "% of GMV") or
+// "conversions" ($ per purchase, 146) are counted from Meta. A share of ad
+// spend, a fee per video, per click or per impression is no sale, so it says
+// nothing here. Meta's window (7-day click, 1-day view) is set in Meta and is
+// not in the rule.
+export type SalesCountedBy = 'trybe' | 'platform' | 'both'
+
+/** Who counts the sales a brand's active rules pay on: 'trybe' (Trybe's own
+ *  tracking, 7-day last click), 'platform' (Meta's numbers), 'both', or null
+ *  when no rule pays on sales. Takes program.rules. Pure. */
+export function salesCountedBy(rules: unknown): SalesCountedBy | null {
+  if (!Array.isArray(rules)) return null
+  let trybe = false, meta = false
+  for (const r of rules.slice(0, 24)) {
+    if (!isObj(r) || r.isActive === false || r.deactivatedAt) continue
+    const type = String(r.type || '').toUpperCase()
+    const metric = String(r.metricType || '').toLowerCase()
+    if (type === 'PERCENTAGE_GMV' || type === 'FLAT_PER_ORDER') trybe = true
+    else if (type === 'META_ANALYTICS' && (/purchase_value/.test(metric) || metric === 'conversions')) meta = true
+  }
+  return trybe && meta ? 'both' : trybe ? 'trybe' : meta ? 'platform' : null
 }
 
 /** Every pay line in a TRYBE brand entry: its commission rules (on the entry,
@@ -128,13 +161,16 @@ export function payLines(raw: unknown, kept?: string | null): string[] {
   return out.slice(0, 12)
 }
 
-// PER CLICK (Seb's count, 2026-12-18: 3,197 brands on TRYBE pay "$0.10 per
-// click (max $150.00 per submission)", read from Meta). Read before, it was a
-// flat $0.10 a video, guaranteed: wrong on every count.
-export type TermKind = 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'perClick' | 'retainer' | 'bonus'
+// PER CLICK AND PER RESULT (Seb's count, 2026-12-18: 17 brands on TRYBE pay
+// "$0.10 per click (max $150.00 per submission)", 14 "$0.50 per 1K
+// impressions", 10 "$1.00 per trial started", and a few a fee per lead or per
+// app conversion, all counted from Meta). Read before, each was a flat fee a
+// video, guaranteed: wrong on every count. A fee per click or per result
+// depends on how the brand's ads do, so it is said beside the figure, never in it.
+export type TermKind = 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'perClick' | 'perResult' | 'retainer' | 'bonus'
 export interface PayTerm {
   kind: TermKind
-  /** Dollars for flat, perOrder, perClick, retainer, bonus; a percent for gmv and adSpend. */
+  /** Dollars for flat, perOrder, perClick, perResult, retainer, bonus; a percent for gmv and adSpend. */
   amount: number
   /** "up to $100": the most this term pays per video, in dollars. */
   cap: number | null
@@ -161,6 +197,19 @@ const capIn = (s: string): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/** A fee for something the brand's ads bring in that is not a video, a click
+ *  or an order: "per 1K impressions", "per trial started", "per Lead: Salon
+ *  Suite", "per App Conversion", "per Profile & Intake Conversion". */
+const RESULT_WORD = /\b(?:impressions?|views?|trials?|leads?|installs?|sign[\s-]?ups?|subscri\w*|downloads?|registrations?|conversions?|bookings?|appointments?)\b/
+const VIDEO_WORD = /^(?:approved\s+)?(?:videos?|submissions?|posts?|pieces?|content|creatives?|ugc)\b/
+/** Read from the first "per" only, so "$50 per video with 10k views" stays a
+ *  fee per video and a cap's own "per submission" does not hide the result. */
+const isPerResult = (low: string): boolean => {
+  if (/\bcpm\b/.test(low)) return true
+  const m = low.replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\bper\s+([^(),;]{1,60})/)
+  return !!m && !VIDEO_WORD.test(m[1].trim()) && RESULT_WORD.test(m[1])
+}
+
 /** One pay line, read. Null when it has no number MVP can place. Pure. */
 export function readTerm(text: string): PayTerm | null {
   const s = clean(text, 200)
@@ -181,6 +230,7 @@ export function readTerm(text: string): PayTerm | null {
   if (usd != null && /\bper\s+(?:link\s+)?click\b|\/\s*click\b|\bcpc\b/.test(low)) return { kind: 'perClick', amount: usd, cap, videos: null, text: s }
   if (usd != null && /bonus/.test(low)) return { kind: 'bonus', amount: usd, cap, videos: null, text: s }
   if (usd != null && /per\s+(order|sale|conversion|purchase)|\/\s*(order|sale)|each (order|sale)/.test(low)) return { kind: 'perOrder', amount: usd, cap, videos: null, text: s }
+  if (usd != null && isPerResult(low)) return { kind: 'perResult', amount: usd, cap, videos: null, text: s }
   if (usd != null) return { kind: 'flat', amount: usd, cap, videos: null, text: s }
   // "50 per video" with no currency sign is still a flat fee.
   const bare = low.match(/(\d+(?:\.\d+)?)\s*(?:usd|dollars?)?\s*(?:per|\/|a|each)\s*(?:approved\s+)?(?:video|submission|post|piece|content|creative)/)
@@ -233,6 +283,14 @@ export interface PayEstimate {
 
 export const money = (n: number) => `$${n >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2).replace(/\.00$/, '')}`
 
+/** "$1.00 per trial started (Meta only)" as "$1 per trial started (Meta
+ *  only)": the brand's own words for what is counted, from "per" on, after
+ *  its cap is taken out. */
+function resultWords(t: PayTerm): string {
+  const per = t.text.replace(/\(?\s*(?:up to|max(?:imum)?(?: of)?|capped at|cap(?:ped)? of|no more than)\s*\$\s*[\d.,]+\s*k?[^)]*\)?/i, ' ').match(/\bper\b.*$/i)
+  return per ? `${money(t.amount)} ${per[0].replace(/\s+/g, ' ').replace(/[\s,;(]+$/, '').trim()}` : `${money(t.amount)} for each result (${t.text})`
+}
+
 /** The figure per approved video. `yours` and `members` are dollars per
  *  approved video from real results (yours with the brand, MVP members'
  *  pooled); they come first. Pure. */
@@ -241,7 +299,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
   const kinds = Array.from(new Set(terms.map((t) => t.kind)))
   const gmv = terms.filter((t) => t.kind === 'gmv').map((t) => t.amount)
   const percent = gmv.length ? Math.max(...gmv) : null
-  const caps = terms.filter((t) => (t.kind === 'gmv' || t.kind === 'adSpend' || t.kind === 'perOrder' || t.kind === 'perClick') && t.cap != null).map((t) => t.cap as number)
+  const caps = terms.filter((t) => (t.kind === 'gmv' || t.kind === 'adSpend' || t.kind === 'perOrder' || t.kind === 'perClick' || t.kind === 'perResult') && t.cap != null).map((t) => t.cap as number)
   const maxPer = caps.length ? Math.min(...caps) : null
   const plus: string[] = []
   const math: string[] = []
@@ -252,6 +310,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
     if (t.kind === 'adSpend') plus.push(`plus ${t.amount}% of what the brand spends running your videos as ads${cap}`)
     if (t.kind === 'perOrder') plus.push(`plus ${money(t.amount)} per order${cap}`)
     if (t.kind === 'perClick') plus.push(`plus ${money(t.amount)} for each click on your video\u2019s ad${t.cap != null ? `, up to ${money(t.cap)} a video` : ''}`)
+    if (t.kind === 'perResult') plus.push(`plus ${resultWords(t)}${t.cap != null ? `, up to ${money(t.cap)} a video` : ''}`)
     if (t.kind === 'bonus') plus.push(`a ${money(t.amount)} bonus (${t.text})`)
   }
   // The fixed part: the best flat fee (a cap holds it down) plus a retainer
@@ -281,7 +340,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
     return { dollars: fixed, basis: 'terms', short: `${money(fixed)} a video${plus.length ? ' +' : ''}`, capped, guaranteed: true, kinds, percent, maxPer, math, plus }
   }
   if (terms.length) {
-    const lead = terms.find((t) => t.kind === 'gmv') ? 'Depends on sales' : terms.find((t) => t.kind === 'adSpend') ? 'Depends on ad spend' : terms.find((t) => t.kind === 'perClick') ? 'Depends on clicks' : 'Depends on orders'
+    const lead = terms.find((t) => t.kind === 'gmv') ? 'Depends on sales' : terms.find((t) => t.kind === 'adSpend') ? 'Depends on ad spend' : terms.find((t) => t.kind === 'perClick') ? 'Depends on clicks' : terms.find((t) => t.kind === 'perResult') ? 'Depends on results' : 'Depends on orders'
     return { dollars: null, basis: 'variable', short: lead, capped, guaranteed: false, kinds, percent, maxPer,
       math: ['It pays on results only, so MVP gives no dollar figure until members have results with it.'], plus }
   }

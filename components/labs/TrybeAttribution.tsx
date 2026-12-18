@@ -24,8 +24,8 @@ import { readAds } from './useTrybeAds'
 import { TRYBE_PAY_RULE, TRYBE_PAY_RULE_FROM } from '@/lib/paid-link'
 import {
   BASIS_WORDS, MODEL_WORDS, adviceFor, basisOf, dayWords, draftFactsOf, draftText, factLine, flagsOf, followUpText, isDealKind, latestAnswer,
-  parseListing, planAsk, waitingOf, windowWords,
-  type AdFacts, type Answer, type Ask, type DealKind, type Model, type PayBasis, type Pooled, type ProgramIn, type ReplyRead, type ReqKind, type Request, type Store,
+  modelOf, parseListing, planAsk, trybeCountsWords, waitingOf, windowWords,
+  type AdFacts, type TrybeCounts, type Answer, type Ask, type DealKind, type Model, type PayBasis, type Pooled, type ProgramIn, type ReplyRead, type ReqKind, type Request, type Store,
 } from '@/lib/attribution-check'
 import {
   AD_SET_FROM, CAMPAIGN_WORDS, OWN_WORDS, RETAINER_WORDS, barWords, dealDraft, dealFollowUp, dealLines, latestDeal, planDeal, readDealReply, stageOf,
@@ -46,6 +46,8 @@ export type ProgramView = {
   programId: string; brandKey: string; brandId: string | null; brandName: string; programKey: string; programName: string | null
   listingText: string | null; joinedAt: string | null; submitted: number | null; approved: number | null; words: string
   ads: AdFacts | null; mine: Answer[]; requests: SentRequest[]; pooled: Pooled | null
+  /** Who counts its sales, from its pay rule in TRYBE's brand list (lib/trybe-pay salesCountedBy). */
+  trybeCounts?: TrybeCounts | null
   deals: { mine: DealAnswer[]; pooled: PooledAdSet | null }
 }
 export type ViewData = { share: boolean; dealsReady: boolean; programs: ProgramView[] }
@@ -58,7 +60,7 @@ const DEAL_TITLE: Record<DealStage, (b: string) => string> = {
   'ad-set-asked': (b) => `Ask ${b} for your own ad set`,
   retainer: (b) => `Ask ${b} about a monthly retainer`,
 }
-const TRIGGER_RANK: Record<Ask['trigger'], number> = { gap: 0, store: 1, window: 2, 'ad-spend': 3, 'ads-running': 4, pooled: 5, hint: 6, 'before-first-video': 7, joined: 8, reconfirm: 9 }
+const TRIGGER_RANK: Record<Ask['trigger'], number> = { gap: 0, store: 1, window: 2, 'ad-spend': 3, 'ads-running': 4, pooled: 5, 'trybe-data': 5, hint: 6, 'before-first-video': 7, joined: 8, reconfirm: 9 }
 
 export async function api<T>(body: Record<string, unknown>, ms = 60_000): Promise<{ ok: boolean; data: T | null; error: string | null }> {
   try {
@@ -77,7 +79,7 @@ const programIn = (v: ProgramView, trybe: TrybeRead | null = null): ProgramIn =>
   joinedAt: v.joinedAt, submitted: v.submitted, words: v.words, price: null,
   ads: v.ads && trybe ? { ...v.ads, trybe: trybeFactFor(trybe, { brandId: v.brandId, name: v.brandName }) } : v.ads,
   // The attribution question's lane only: an ad set or retainer ask is apart.
-  mine: v.mine, requests: v.requests.filter((r) => !isDealKind(r.kind)), pooled: v.pooled,
+  mine: v.mine, requests: v.requests.filter((r) => !isDealKind(r.kind)), pooled: v.pooled, trybeCounts: v.trybeCounts ?? null,
 })
 const dealIn = (v: ProgramView) => ({ brandName: v.brandName, approved: v.approved, mine: v.deals.mine, pooled: v.deals.pooled, requests: v.requests.filter((r) => isDealKind(r.kind)) })
 export const dealFactsOf = (v: ProgramView, extra: Partial<DealFacts> = {}): DealFacts => {
@@ -167,7 +169,7 @@ export default function TrybeAttribution() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><MessageSquareText size={16} /></span>
         <p className="min-w-[12rem] flex-1 text-[12px]" style={soft}>
-          Each brand chooses how Trybe credits your sales, and Trybe no longer shows which: every program reads &ldquo;% of GMV&rdquo;. MVP drafts a short question for each brand. You send it: MVP never sends anything from this page.
+          Each brand chooses how Trybe credits your sales: Trybe&rsquo;s own tracking (7-day last click) or Meta&rsquo;s numbers. Both read &ldquo;% of GMV&rdquo; on Trybe, but the pay rule underneath says which, and MVP reads it for each brand. Where it cannot, or Meta&rsquo;s window is not known, MVP drafts a short question. You send it: MVP never sends anything from this page.
         </p>
         {data && (
           <label className="text-[12px] inline-flex items-center gap-1.5 cursor-pointer" title="Only the facts about the brand are shared: how it counts sales, the window, its stores and the date. Never who asked, what you earn, your ads or the brand contact's name.">
@@ -258,7 +260,8 @@ function ProgramCard({ r, now, onDone, open }: { r: Row; now: number; onDone: ()
   const dealWaitingNow = r.dealWaiting?.state === 'waiting' || r.dealWaiting?.state === 'follow_up_due'
   useEffect(() => { if (open) { try { document.getElementById(`attr-${v.brandKey}`)?.scrollIntoView({ block: 'center' }) } catch { /* fine */ } } }, [open, v.brandKey])
   const basis = basisOf(p)
-  const model: Model = answer && answer.model !== 'unknown' ? answer.model : v.pooled?.model ?? 'unknown'
+  const known = modelOf(p)
+  const model: Model = known.model
   const advice = adviceFor(model, basis, v.ads ? { active: v.ads.active, brand: v.brandName } : null)
   const pooled = v.pooled ? factLine(v.pooled) : null
   const chip = statusChip(r)
@@ -273,7 +276,8 @@ function ProgramCard({ r, now, onDone, open }: { r: Row; now: number; onDone: ()
       </div>
       <p className="mt-1"><span className="font-semibold">Attribution:</span>{' '}
         {answer && answer.model !== 'unknown'
-          ? <>{MODEL_WORDS[answer.model]}{answer.model === 'platform' && windowWords(answer.window) ? `, ${windowWords(answer.window)}` : ''}. <span style={soft}>{v.brandName} told you on {dayWords(answer.answeredAt)}{now - Date.parse(answer.answeredAt) > 90 * 86_400_000 ? ' (may be out of date)' : ''}.</span></>
+          ? <>{MODEL_WORDS[answer.model]}{answer.model === 'platform' && windowWords(answer.window) ? `, ${windowWords(answer.window)}` : ''}. <span style={soft}>{v.brandName} told you on {dayWords(answer.answeredAt)}{now - Date.parse(answer.answeredAt) > 90 * 86_400_000 ? ' (may be out of date)' : ''}.{p.trybeCounts === answer.model ? ' Its sales rule on Trybe says the same.' : ''}</span></>
+          : p.trybeCounts ? <>{trybeCountsWords(p.trybeCounts, v.brandName)}{known.from === 'trybe' && windowWords(known.window) ? ` Other members were told its window is ${windowWords(known.window)}.` : ''} <span style={soft}>Read from its pay rule in Trybe&rsquo;s brand list, not from the brand.</span></>
           : pooled ? <>{pooled.model}. <span style={soft}>{pooled.reported}</span></>
             : <span style={soft}>Not known yet.</span>}
       </p>
@@ -282,7 +286,7 @@ function ProgramCard({ r, now, onDone, open }: { r: Row; now: number; onDone: ()
       {deals.adSet && <p className="mt-0.5"><span className="font-semibold">Ad set:</span> {deals.adSet}</p>}
       {deals.retainer && <p className="mt-0.5"><span className="font-semibold">Retainer:</span> {deals.retainer}</p>}
       {v.approved != null && <p className="mt-0.5" style={soft}>Trybe: {n(v.approved)} of your videos approved at {v.brandName}.</p>}
-      <p className="mt-0.5" style={soft}>Pays: {BASIS_WORDS[basis]}{v.listingText ? ` (${v.listingText.slice(0, 140)})` : ''}.{p.listing.hint && !answer ? ` ${p.listing.hintWhy}: a hint, not an answer.` : ''}{v.ads?.active ? ` Ad Watch: ${n(v.ads.active)} of your ads running${v.ads.firstStart ? ` since ${dayWords(v.ads.firstStart)}` : ''}.` : ''}</p>
+      <p className="mt-0.5" style={soft}>Pays: {BASIS_WORDS[basis]}{v.listingText ? ` (${v.listingText.slice(0, 140)})` : ''}.{p.listing.hint && !answer && !p.trybeCounts ? ` ${p.listing.hintWhy}: a hint, not an answer.` : ''}{v.ads?.active ? ` Ad Watch: ${n(v.ads.active)} of your ads running${v.ads.firstStart ? ` since ${dayWords(v.ads.firstStart)}` : ''}.` : ''}</p>
       {flags.length > 0 && (
         <ul className="mt-1.5 space-y-1">{flags.map((f) => (
           <li key={f.kind} className="rounded px-2 py-1" style={{ background: f.red ? 'rgb(220 38 38 / 0.07)' : 'rgb(180 83 9 / 0.07)' }}>

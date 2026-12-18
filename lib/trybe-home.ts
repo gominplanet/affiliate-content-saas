@@ -93,8 +93,8 @@ export function payMoves(changes: ChangeRow[], days: number, now = Date.now()): 
 }
 
 export interface PayIndexRow { kind: 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'perClick' | 'retainer'; label: string; brands: number; share: number; median: number | null; p25: number | null; p75: number | null; unit: '$' | '%' }
-/** Bumped when the reading changes, so a kept index is worked out again (2: per click, 2026-12-18). */
-export const PAY_INDEX_V = 2
+/** Bumped when the reading changes, so a kept index is worked out again (2: per click; 3: per impression, trial or lead, no longer a flat fee; both 2026-12-18). */
+export const PAY_INDEX_V = 3
 export interface PayIndex { v?: number; brands: number; read: number; rows: PayIndexRow[]; flatBands: Array<{ label: string; n: number }> }
 
 const quant = (a: number[], q: number) => (a.length ? a[Math.min(a.length - 1, Math.max(0, Math.round(q * (a.length - 1))))] : null)
@@ -112,7 +112,8 @@ export function payIndex(texts: Array<string | null>): PayIndex {
     read++
     const seen = new Set<string>()
     for (const term of terms) {
-      if (term.kind === 'bonus' || seen.has(term.kind)) continue
+      // A fee per impression, trial or lead is not on any row: too few brands, each counting something else.
+      if (term.kind === 'bonus' || term.kind === 'perResult' || seen.has(term.kind)) continue
       seen.add(term.kind)
       const k = term.kind as PayIndexRow['kind']
       // Implausible figures are left out of the middle and range.

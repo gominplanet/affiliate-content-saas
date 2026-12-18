@@ -44,6 +44,8 @@ const C = (brand_id: string, kind: string, before: string | null, after: string 
   const clicks = payIndex(['$0.10 per click (max $150.00 per submission)', '$0.05 per click', '$0.20 per click (up to $35.00 per submission)', '$40 per approved video'])
   check('a fee per click is its own row, not a flat fee', clicks.rows.find((r) => r.kind === 'perClick')?.brands === 3 && clicks.rows.find((r) => r.kind === 'perClick')?.median === 0.1 && clicks.rows.find((r) => r.kind === 'flat')?.brands === 1 && clicks.flatBands.find((b) => b.label === 'Under $25')?.n === 0)
   check('a kept index from before is worked out again', clicks.v === PAY_INDEX_V && PAY_INDEX_V >= 2 && /\?\.v === PAY_INDEX_V\) index = hit\.value/.test(read('app/api/labs/trybe/route.ts')))
+  const results = payIndex(['$0.50 per 1K impressions', '$1.00 per trial started', '$40 per approved video'])
+  check('a fee per impression or trial is no flat fee in the index', results.rows.find((r) => r.kind === 'flat')?.brands === 1 && results.rows.find((r) => r.kind === 'flat')?.median === 40 && PAY_INDEX_V >= 3)
   const pc = payMoves([C('k', 'pay', '$0.10 per click', '$0.15 per click', 1)], 14, NOW)
   check('a raise per click is said per click', pc[0]?.dir === 'up' && pc[0]?.delta === '$0.10 to $0.15 a click' && payFigures('$0.10 per click').flat === null)
   check('flat fees spread across bands', ix.flatBands.find((b) => b.label === '$25 to $50')?.n === 1 && ix.flatBands.find((b) => b.label === '$50 to $100')?.n === 1)

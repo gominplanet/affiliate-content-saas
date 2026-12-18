@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ruleText, payLines, readTerm, estimatePay, payReadOf, payCurrency, USD_PER } from '../lib/trybe-pay'
+import { ruleText, payLines, readTerm, estimatePay, payReadOf, payCurrency, USD_PER, salesCountedBy } from '../lib/trybe-pay'
 import { readDirectoryItem } from '../lib/trybe-directory'
 import { payPasses } from '../lib/trybe-outreach'
 import { crowdOf, mergeSnapshot, pickBaseline, isNewBrand, readFilters, filterCheck, readDirStats } from '../lib/trybe-finder'
@@ -130,9 +130,9 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
   check('an empty pay index is never kept for 12 hours', /if \(index\.read > 0\) \{ try \{ await admin\.from\('trybe_directory_meta'\)\.upsert\(\{ key: 'pay_index'/.test(R) && /Number\(\(hit\.value as \{ read\?: unknown \} \| null\)\?\.read\) > 0/.test(R))
 }
 
-// ── PER CLICK (Seb's count, 2026-12-18: 3,197 brands, TRYBE's META_ANALYTICS rules,
-// "$0.10 per click (max $150.00 per submission)"). Read before as a flat $0.10 a
-// video, guaranteed.
+// ── PER CLICK (Seb's count, 2026-12-18: 17 brands, TRYBE's META_ANALYTICS
+// link_clicks rules, "$0.10 per click (max $150.00 per submission)"). Read
+// before as a flat $0.10 a video, guaranteed.
 {
   const t = readTerm('$0.10 per click (max $150.00 per submission, Videos only)')
   check('a fee per click is read as per click, its cap as the most per video', t?.kind === 'perClick' && t.amount === 0.1 && t.cap === 150, JSON.stringify(t))
@@ -146,6 +146,42 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
   const entry = (rules: unknown[]) => ({ id: 'p-1', brandId: 'b-1', brand: { id: 'b-1', name: 'Kestrel', currency: 'USD' }, program: { id: 'p-1', name: 'Base', rules } })
   check('a Meta rule without words is read by its metric: per click, or a share of sales', payLines(entry([{ type: 'META_ANALYTICS', value: '0.10', isActive: true, metricType: 'link_clicks' }]))[0] === '$0.10 per click'
     && payLines(entry([{ type: 'META_ANALYTICS', value: '20', isActive: true, metricType: 'purchase_value_percentage' }]))[0] === '20% of sales from its ads')
+}
+
+// ── PER RESULT (Seb's count, 2026-12-18: "$0.50 per 1K impressions" 14
+// brands, "$1.00 per trial started" 10, and a fee per lead or per app
+// conversion). Read before as a flat fee a video, guaranteed.
+{
+  const lines = ['$0.50 per 1K impressions', '$1.00 per trial started', '$1.00 per Lead: Salon Suite', '$2.00 per App Conversion (Meta only)', '$100.00 per Profile & Intake Conversion (Meta only)', '$5 per 1,000 views (max $200 per submission)']
+  for (const l of lines) check(`"${l}" is a fee per result, not a flat fee`, readTerm(l)?.kind === 'perResult', JSON.stringify(readTerm(l)))
+  check('a fee per result keeps its cap as the most per video', readTerm('$5 per 1,000 views (max $200 per submission)')?.cap === 200)
+  check('a fee per video, per order, per purchase and per click stay what they were',
+    readTerm('$50 per video with 10k views')?.kind === 'flat' && readTerm('$100.00 per submission')?.kind === 'flat' && readTerm('$1.00 per order/purchase')?.kind === 'perOrder'
+    && readTerm('$0.50 per purchase')?.kind === 'perOrder' && readTerm('$0.10 per click')?.kind === 'perClick' && readTerm('$40 per approved video')?.kind === 'flat')
+  const only = estimatePay({ lines: ['$1.00 per trial started'] })
+  check('per result only: no dollar figure, nothing guaranteed, depends on results', only.dollars == null && only.basis === 'variable' && only.short === 'Depends on results' && !only.guaranteed && only.plus[0] === 'plus $1 per trial started', JSON.stringify(only))
+  const capd = estimatePay({ lines: ['$40 per approved video', '$5 per 1,000 views (max $200 per submission)'] })
+  check('a flat fee with a fee per result: the fee is the figure, the result is on top with its cap', capd.dollars === 40 && capd.maxPer === 200 && capd.plus[0] === 'plus $5 per 1,000 views, up to $200 a video', JSON.stringify(capd.plus))
+  const r = payReadOf(['$0.50 per 1K impressions'])
+  check('the pay filter: a fee per result is never a flat fee', r.dollars === null && !payPasses(r, 'flat') && !!r.kinds?.includes('perResult'))
+}
+
+// ── WHO COUNTS THE SALES (Seb's count of TRYBE's brand list, 2026-12-18):
+// PERCENTAGE_GMV and FLAT_PER_ORDER are Trybe's own tracking; META_ANALYTICS
+// with a purchase value metric or conversions is Meta's numbers, though both
+// read "% of GMV".
+{
+  const R = (type: string, metricType?: string, extra: Record<string, unknown> = {}) => ({ type, value: '10', displayText: '10% of GMV', isActive: true, ...(metricType ? { metricType } : {}), ...extra })
+  check('% of GMV counted by Trybe', salesCountedBy([R('PERCENTAGE_GMV')]) === 'trybe' && salesCountedBy([R('FLAT_PER_ORDER')]) === 'trybe')
+  check('the same words counted from Meta', salesCountedBy([R('META_ANALYTICS', 'purchase_value_percentage')]) === 'platform' && salesCountedBy([R('META_ANALYTICS', 'conversions')]) === 'platform'
+    && salesCountedBy([R('META_ANALYTICS', 'customEvent_appstack_purchase_value')]) === 'platform')
+  check('pay that is no sale says nothing', salesCountedBy([R('META_ANALYTICS', 'spend_percentage'), R('META_ANALYTICS', 'link_clicks'), R('META_ANALYTICS', 'impressions'), R('META_ANALYTICS', 'trials_started'), R('FLAT_PER_APPROVED_SUBMISSION')]) === null)
+  check('both kinds in one offer read as both', salesCountedBy([R('PERCENTAGE_GMV'), R('META_ANALYTICS', 'purchase_value_percentage')]) === 'both')
+  check('a switched-off rule does not count', salesCountedBy([R('PERCENTAGE_GMV', undefined, { isActive: false }), R('META_ANALYTICS', 'purchase_value_percentage')]) === 'platform'
+    && salesCountedBy([R('PERCENTAGE_GMV', undefined, { deactivatedAt: '2026-12-01T00:00:00Z' })]) === null)
+  check('no rules, or not a list, is unknown', salesCountedBy(null) === null && salesCountedBy({}) === null && salesCountedBy([]) === null)
+  const A = read('app/api/attribution/route.ts')
+  check('Sales tracking reads the rules from TRYBE\u2019s brand list, only the rules and the offer name', /from\('trybe_directory'\)\.select\('brand_id, rules:raw->program->rules, offer:raw->program->>name'\)/.test(A) && /salesCountedBy\(r\.rules\)/.test(A) && /trybeCounts: p\.trybeCounts/.test(A))
 }
 
 if (failed) { console.error(`\n${failed} TRYBE pay check(s) failed`); process.exit(1) }
