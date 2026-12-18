@@ -72,3 +72,12 @@ export function amazonFilmedLine(o: { core: string; url: string | null | undefin
   const what = product && product.length <= 50 ? `your ${product}` : brand || 'your brand'
   return `${we ? 'We' : 'I'} already made an Amazon video featuring ${what}: ${url}`
 }
+
+/** Why the page has no answer, in words: a request that dropped is not one that timed out or one MVP refused. */
+export function loadFailWords(e: unknown, waitedMs: number): string {
+  const s = Math.max(1, Math.round(waitedMs / 1000))
+  const name = e instanceof Error ? e.name : ''
+  if (name === 'TimeoutError' || name === 'AbortError') return `MVP had not answered after ${s} seconds, so the page stopped waiting. Press Match again.`
+  if (e instanceof TypeError) return `The connection to MVP dropped after ${s} seconds, before an answer came back (your browser said \u201c${e.message}\u201d). Press Match again.`
+  return `${e instanceof Error ? e.message : 'No answer came back.'}`
+}

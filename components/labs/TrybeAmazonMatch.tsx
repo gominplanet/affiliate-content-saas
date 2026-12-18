@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, ShoppingBag, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store } from 'lucide-react'
-import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type AmazonMatch, type AmazonSureness } from '@/lib/amazon-match-words'
+import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type AmazonMatch, type AmazonSureness, loadFailWords } from '@/lib/amazon-match-words'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import TrybeLink from '@/components/labs/TrybeLink'
@@ -36,7 +36,15 @@ interface Data {
   storefront: Array<{ brandId: string; name: string; products: number }>
   counts: { sure: number; likely: number; maybe: number }
   notes: string[]
+  /** How long MVP took, in all and by step (the route's `took`). */
+  tookMs?: number
+  took?: Record<string, number>
 }
+
+/** The route's steps, in words, for the line saying how long the read took. */
+const STEP_WORDS: Record<string, string> = { videos: 'videos', products: 'products', trybeBrands: 'TRYBE brands', amazonBrands: 'Amazon\u2019s brands', creatorConnections: 'Creator Connections', matching: 'matching', videoPages: 'video pages', brandDetails: 'brand details', storefront: 'storefront' }
+const secs = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
+
 
 const HOW_ICON: Record<AmazonHow, typeof Tag> = { cc: Handshake, brand: Tag, title: Type }
 const SURE_CLS: Record<AmazonSureness, string> = {
@@ -75,6 +83,7 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
 
   const load = useCallback(async () => {
     setLoading(true)
+    const t0 = Date.now()
     try {
       const res = await fetch(API, { cache: 'no-store', signal: AbortSignal.timeout(70_000) })
       const j = await res.json().catch(() => ({}))
@@ -82,7 +91,7 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
       setData(j as Data)
       setLoadError(null)
     } catch (e) {
-      setLoadError(`Match my Amazon could not be read: ${e instanceof Error ? e.message : 'no answer'}`)
+      setLoadError(`Match my Amazon could not be read. ${loadFailWords(e, Date.now() - t0)}`)
     } finally { setLoading(false) }
   }, [])
   useEffect(() => { void load() }, [load])
@@ -134,6 +143,7 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
             </>
           )}
           {(data?.notes || []).map((n) => <p key={n} className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>{n}</p>)}
+          {typeof data?.tookMs === 'number' && <p className="text-[11.5px] mt-1.5 tabular-nums" style={soft}>Read in {secs(data.tookMs)}{data.took ? `: ${Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ')}` : ''}.</p>}
         </div>
       )}
 

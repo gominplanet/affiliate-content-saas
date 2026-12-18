@@ -7,7 +7,7 @@
 
 import { readFileSync } from 'node:fs'
 import { titleStarts, brandIndex, matchAmazonVideos, asinsOf } from '../lib/amazon-trybe-match'
-import { amazonFilmedLine, shortTitle, isAmazonMatch, AMAZON_SURENESS_WORDS } from '../lib/amazon-match-words'
+import { amazonFilmedLine, shortTitle, isAmazonMatch, AMAZON_SURENESS_WORDS, loadFailWords } from '../lib/amazon-match-words'
 import { withFilmedLine } from '../lib/tiktok-match-words'
 
 const fails: string[] = []
@@ -85,16 +85,30 @@ check('the line goes after the greeting, once', withFilmedLine('Hi Audien team,\
 const R = read('app/api/labs/amazon-match/route.ts')
 check('the route is Labs (amazon_match)', /canUsePreview\('amazon_match', me\?\.tier\)/.test(R) && /amazon_match: 'admin',/.test(read('lib/labs-preview.ts')))
 check('it reads MVP\u2019s own tables and no Amazon page', /from\('amazon_video_products'\)/.test(R) && /from\('amazon_videos'\)/.test(R) && /from\('epc_catalog'\)/.test(R) && /overlaps\('asins', part\)/.test(R) && !/fetch\(/.test(R))
-check('it checks every brand still on TRYBE, paged', /from\('trybe_directory'\)\.select\('brand_id, name'\)\.is\('left_at', null\)\.order\('brand_id'\)\.range\(from, from \+ 999\)/.test(R))
+check('it checks every brand still on TRYBE, paged', /from\('trybe_directory'\)\.select\('brand_id, name', \{ count: 'exact' \}\)\.is\('left_at', null\)\.order\('brand_id'\)/.test(R) && /for \(let from = 1000; from < upTo; from \+= 1000\)/.test(R))
+// A LIBRARY OF 8,023 VIDEOS (Seb, 2026-12-18: the page's request dropped).
+check('every read has a deadline and the answer goes back inside the function\u2019s 60 seconds', (R.match(/\.abortSignal\(stop\)/g) || []).length >= 8 && /AbortSignal\.timeout\(46_000\)/.test(R) && /deadline = started \+ 38_000/.test(R) && /maxDuration = 60/.test(R) && !/admin\.from\([^)]*\)[^\n]*\.range\(from, from \+ 999\)\n/.test(R))
+check('the videos, products and TRYBE brands are read side by side, pages 4 at a time', /const \[vids, prods, dir\] = await Promise\.all\(\[/.test(R) && /inGroups\(starts\.map/.test(R))
+check('the big video read leaves out the words and pages, read only for the videos shown', /select\('aci, views, published_at, product_count, products_synced_at, synced_at', \{ count: 'exact' \}\)/.test(R) && /select\('aci, state, media_url, description'\)\.eq\('user_id', ownerId\)\.in\('aci', part\)/.test(R))
+check('a read cut short says how much was read, never a quiet smaller list', /Only \$\{prods\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{dir\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{vids\.rows\.length\.toLocaleString\(\)\} of your/.test(R))
+check('it says how long each step took', /notes, tookMs: Date\.now\(\) - started, took,/.test(R) && /timed\('creatorConnections'/.test(R))
 check('it says how many videos wait for their products, and what could not be read', /productsWaiting:/.test(R) && /notes\.push\(/.test(R) && /brandsComplete/.test(R))
 check('route.ts exports only the handler and its settings', (R.match(/^export /gm) || []).length === 4 && /export async function GET/.test(R))
 
 // ── The request line only for a sure match, only behind Labs ────────────────
 const F = read('lib/amazon-filmed.ts')
+check('the request line\u2019s reads stop after 12 seconds and the request is written without it', /AbortSignal\.timeout\(12_000\)/.test(F) && (F.match(/\.abortSignal\(stop\)/g) || []).length === 5 && /catch \{ return out \}/.test(F))
 check('the request line names a video only for a sure match from a product Amazon ties to the brand', /\.filter\(\(m\) => m\.sureness === 'sure'\)/.test(F) && /p\.how === 'cc' \|\| p\.how === 'brand'/.test(F) && /await import\('\.\/amazon-trybe-match'\)/.test(F))
 const T = read('app/api/labs/trybe/route.ts')
 check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazon(T|For)\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 2 && (T.match(/canUsePreview\('amazon_match', tier\)/g) || []).length === 2)
 check('the TRYBE route never loads the matcher at the top', !/^import .*amazon-trybe-match/m.test(T))
+
+// ── A request that dropped says so, with how long the page waited ──────────
+const drop = loadFailWords(new TypeError('Failed to fetch'), 61_400)
+check('a dropped connection is told apart from a timeout and a refusal', drop.startsWith('The connection to MVP dropped after 61 seconds') && /Failed to fetch/.test(drop) && /Press Match again/.test(drop)
+  && loadFailWords(Object.assign(new Error('signal timed out'), { name: 'TimeoutError' }), 70_000).startsWith('MVP had not answered after 70 seconds')
+  && loadFailWords(new Error('Match my Amazon is in Labs and not open on your plan yet.'), 300) === 'Match my Amazon is in Labs and not open on your plan yet.'
+  && !/[\u2013\u2014]/.test(drop))
 
 // ── The page ────────────────────────────────────────────────────────────────
 const P = read('components/labs/TrybeAmazonMatch.tsx')

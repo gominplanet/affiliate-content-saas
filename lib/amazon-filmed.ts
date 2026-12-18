@@ -27,26 +27,39 @@ const variants = (name: string): string[] => {
  *  brands given that the creator filmed for Amazon, sure matches only. */
 export async function amazonFilmedVideos(admin: Db, userId: string, brands: Array<{ id: string; name: string }>): Promise<Map<string, { url: string; product: string | null }>> {
   const out = new Map<string, { url: string; product: string | null }>()
+  // A deadline on every read (a library can hold thousands of videos): past
+  // it the request is written without the line, never held up by it.
+  const stop = AbortSignal.timeout(12_000)
+  try { return await filmed(admin, userId, brands, out, stop) } catch { return out }
+}
+
+async function filmed(admin: Db, userId: string, brands: Array<{ id: string; name: string }>, out: Map<string, { url: string; product: string | null }>, stop: AbortSignal): Promise<Map<string, { url: string; product: string | null }>> {
   const want = brands.filter((b) => b.id && b.name.trim()).slice(0, 10)
   if (!want.length) return out
   const { brandIndex, titleStarts, matchAmazonVideos } = await import('./amazon-trybe-match')
   const index = brandIndex(want)
   if (!index.size) return out
 
-  // The creator's video products, paged (one read stops at 1,000).
-  const rows: Array<{ aci: string; asin: string; title: string | null }> = []
-  for (let from = 0; from < 60_000; from += 1000) {
-    const { data, error } = await admin.from('amazon_video_products').select('aci, asin, title').eq('user_id', userId).order('aci').order('asin').range(from, from + 999)
-    if (error) return out
-    rows.push(...((data || []) as typeof rows))
-    if (!data || data.length < 1000) break
+  // The creator's video products, paged (one read stops at 1,000): the first
+  // page says how many there are, then the rest 4 pages at a time.
+  type Row = { aci: string; asin: string; title: string | null }
+  const page = (from: number, to: number) => admin.from('amazon_video_products').select('aci, asin, title', { count: 'exact' }).eq('user_id', userId).order('aci').order('asin').range(from, to).abortSignal(stop)
+  const first = await page(0, 999)
+  if (first.error) return out
+  const rows: Row[] = [...((first.data || []) as Row[])]
+  const upTo = Math.min(60_000, typeof first.count === 'number' ? first.count : rows.length)
+  const starts: number[] = []
+  for (let from = 1000; from < upTo; from += 1000) starts.push(from)
+  for (let i = 0; i < starts.length; i += 4) {
+    const got = await Promise.all(starts.slice(i, i + 4).map((from) => page(from, Math.min(upTo, from + 1000) - 1)))
+    for (const g of got) { if (g.error) return out; rows.push(...((g.data || []) as Row[])) }
   }
   if (!rows.length) return out
 
   // Creator Connections campaigns under these brands' names.
   const ccBrandsOf = new Map<string, string[]>()
   const mine = new Set(rows.map((r) => r.asin))
-  const { data: cc } = await admin.from('cc_campaign_catalog').select('brand_name, asins').in('brand_name', want.flatMap((b) => variants(b.name))).limit(2000)
+  const { data: cc } = await admin.from('cc_campaign_catalog').select('brand_name, asins').in('brand_name', want.flatMap((b) => variants(b.name))).limit(1000).abortSignal(stop)
   for (const c of (cc || []) as Array<{ brand_name: string | null; asins: string[] | null }>) {
     if (!c.brand_name) continue
     for (const a of c.asins || []) if (mine.has(a)) { const l = ccBrandsOf.get(a) || []; if (!l.includes(c.brand_name)) l.push(c.brand_name); ccBrandsOf.set(a, l) }
@@ -58,12 +71,12 @@ export async function amazonFilmedVideos(admin: Db, userId: string, brands: Arra
   const asins = Array.from(new Set(cand.map((r) => r.asin))).slice(0, 600)
   const amazonBrandOf = new Map<string, string>()
   for (let i = 0; i < asins.length; i += 300) {
-    const { data } = await admin.from('epc_catalog').select('asin, brand').in('asin', asins.slice(i, i + 300))
+    const { data } = await admin.from('epc_catalog').select('asin, brand').in('asin', asins.slice(i, i + 300)).abortSignal(stop)
     for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand) amazonBrandOf.set(r.asin, r.brand)
   }
   const left = asins.filter((a) => !amazonBrandOf.has(a))
   for (let i = 0; i < left.length; i += 300) {
-    const { data } = await admin.from('epc_products').select('asin, brand').eq('user_id', userId).in('asin', left.slice(i, i + 300))
+    const { data } = await admin.from('epc_products').select('asin, brand').eq('user_id', userId).in('asin', left.slice(i, i + 300)).abortSignal(stop)
     for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
   }
 
@@ -74,7 +87,7 @@ export async function amazonFilmedVideos(admin: Db, userId: string, brands: Arra
   const acis = Array.from(new Set(picks.flatMap((x) => x.products.flatMap((p) => p.acis)))).slice(0, 600)
   const vids = new Map<string, { url: string | null; at: string }>()
   for (let i = 0; i < acis.length; i += 200) {
-    const { data } = await admin.from('amazon_videos').select('aci, state, media_url, published_at').eq('user_id', userId).in('aci', acis.slice(i, i + 200))
+    const { data } = await admin.from('amazon_videos').select('aci, state, media_url, published_at').eq('user_id', userId).in('aci', acis.slice(i, i + 200)).abortSignal(stop)
     for (const v of (data || []) as Array<{ aci: string; state: string | null; media_url: string | null; published_at: string | null }>) {
       vids.set(v.aci, { url: amazonVideoPage(v.aci, v.media_url, v.state)?.url ?? null, at: String(v.published_at || '') })
     }
