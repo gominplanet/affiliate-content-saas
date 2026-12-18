@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
+  ScanSearch, ShoppingBag, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -33,6 +33,7 @@ import { readMetaAds, readMetaAdsAll, metaAdsWords, metaBrandOf, type MetaAdsRun
 import TrybeTabGate from '@/components/labs/TrybeTabGate'
 import TrybeStarBrands from '@/components/labs/TrybeStarBrands'
 import TrybeTikTokMatch from '@/components/labs/TrybeTikTokMatch'
+import TrybeAmazonMatch from '@/components/labs/TrybeAmazonMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
@@ -170,7 +171,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers' | 'amazonMatch'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -474,6 +475,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'top100', label: 'Top 100', icon: Trophy, group: 'brands', says: 'Who is winning TRYBE\u2019s Top 100 this month, who is climbing, and who is worth contacting, with why in one line.' },
   // MATCH MY TIKTOK (Seb, 2026-11-09): the TRYBE brands you already filmed.
   { id: 'filmed', label: 'Match my TikTok', icon: ScanSearch, group: 'brands', says: 'The TRYBE brands you already filmed: SCOUT reads your public TikTok videos and MVP matches each one, saying how it knows.' },
+  // MATCH MY AMAZON (Seb, 2026-12-18; labs-preview amazon_match): the TRYBE brands in your Amazon videos.
+  { id: 'amazonMatch', label: 'Match my Amazon', icon: ShoppingBag, group: 'brands', says: 'The TRYBE brands you already filmed for Amazon: every product in your Amazon videos matched to TRYBE, saying how MVP knows.' },
   { id: 'queue', label: 'Ready to send', icon: Send, group: 'brands', says: 'Messages written and waiting. SCOUT sends them slowly, under your daily limit.' },
   { id: 'sent', label: 'Sent', icon: Check, group: 'brands', says: 'Who you asked, who answered, and what to do next with each brand.' },
   { id: 'inbox', label: 'Inbox', icon: Inbox, group: 'brands', says: 'Your TRYBE chats, each with a suggested reply.' },
@@ -642,7 +645,7 @@ function sentShows(r: { b: { name: string; status: string }; reply: string; rq?:
 }
 
 /** `free`: TRYBE MVP Free (lib/trybe-free): the tabs in FREE_TABS open, the rest shown as Pro. */
-export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, editingOff = false, adWatch = false, attribution = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; /** Video editing switched off for this account (lib/video-editing): the Video Builder and Current edits say so, Edited videos stays. */ editingOff?: boolean; adWatch?: boolean; attribution?: boolean } = {}) {
+export default function TrybeOutreach({ preview = false, free = false, v2 = false, layout = false, topBoard = false, trybeEdit = false, studio = false, editingOff = false, adWatch = false, attribution = false, amazonMatch = false }: { preview?: boolean; free?: boolean; v2?: boolean; layout?: boolean; topBoard?: boolean; trybeEdit?: boolean; studio?: boolean; /** Video editing switched off for this account (lib/video-editing): the Video Builder and Current edits say so, Edited videos stays. */ editingOff?: boolean; adWatch?: boolean; attribution?: boolean; /** Match my Amazon (labs-preview amazon_match). */ amazonMatch?: boolean } = {}) {
   // What TRYBE MVP Free has left this month, from the server (null on Pro).
   const [freeInfo, setFreeInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; sendsPerDay: number } | null>(null)
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
@@ -700,13 +703,15 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     if (t === 'top100' && !topBoard) return
     // Ad Watch only where Labs opens it.
     if (t === 'adwatch' && !adWatch) return
+    // Match my Amazon only where Labs opens it.
+    if (t === 'amazonMatch' && !amazonMatch) return
     // Sales tracking only where Labs opens it.
     if ((t === 'attribution' || t === 'retainers') && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
     if (proOnly(t as Tab)) { setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
-  }, [proOnly, v2, topBoard, studio, adWatch, attribution])
+  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch])
   // Switched off while on the home (View as a member): back to the page's usual first tab, never a blank page.
   useEffect(() => { if (!v2 && tab === 'home') setTab(preview ? 'find' : 'create') }, [v2, tab, preview])
   const [core, setCore] = useState('')
@@ -3174,7 +3179,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} amazonMatch={amazonMatch} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
@@ -3293,6 +3298,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <TrybeTikTokMatch hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} scoutOpens={scoutOpens}
           onSend={peekActions ? (id) => peekActions.send(id) : undefined} sendBlocked={sendBlocked && !/Nothing drafted/.test(sendBlocked) ? sendBlocked : null}
           onScripts={(id, name, product) => { setScriptsFor({ id, name, product }); go('create') }} onOpenQueue={() => go('queue')} onOpenUpload={() => go('upload')} />
+      )}
+
+      {/* MATCH MY AMAZON (Seb, 2026-12-18): the TRYBE brands in your Amazon videos. */}
+      {tab === 'amazonMatch' && amazonMatch && !lockedTab && (
+        <TrybeAmazonMatch hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} scoutOpens={scoutOpens}
+          onSend={peekActions ? (id) => peekActions.send(id) : undefined} sendBlocked={sendBlocked && !/Nothing drafted/.test(sendBlocked) ? sendBlocked : null}
+          onScripts={(id, name, product) => { setScriptsFor({ id, name, product }); go('create') }} onOpenQueue={() => go('queue')} />
       )}
 
       {tab === 'top100' && topBoard && !lockedTab && (

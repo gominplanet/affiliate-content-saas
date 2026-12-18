@@ -86,6 +86,8 @@ import { evidenceOf, retainerOf } from '@/lib/trybe-evidence'
 import { dailySeries, windowTotals, adsMovers, payMoves, payIndex, PAY_INDEX_V, type ChangeRow } from '@/lib/trybe-home'
 import { TOP100, adSpendProof, samplesProof, sampleSignsByBrand, activityCounts, activityDigest, cleanProfile, pushesOf, readTop100Ask, readCatalogSamples, CATALOG_KEEP_DAYS, CATALOG_READS_MAX, CATALOG_REFRESH_CHUNK, type Activity, type CatalogSamples } from '@/lib/trybe-top100'
 import { filmedBrandIds, filmedVideos } from '@/lib/tiktok-filmed'
+import { amazonFilmedVideos } from '@/lib/amazon-filmed'
+import { amazonFilmedLine } from '@/lib/amazon-match-words'
 import { filmedLine, withFilmedLine } from '@/lib/tiktok-match-words'
 import {
   countsTowardCap, sanitizeScanned, sendUrl, tidyDraft,
@@ -3317,6 +3319,12 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (g.access === 'free' || g.access === 'paid' || body.template === true) {
       const { data: trows } = await admin.from('trybe_brands').select('brand_id, name, status').eq('user_id', ownerId).in('brand_id', ids)
       const filmedT = await filmedVideos(admin, ownerId, ids).catch(() => new Map<string, { url: string; product: string | null }>())
+      // A BRAND YOU FILMED FOR AMAZON (Match my Amazon, Labs): the same line with the
+      // Amazon video, only where no TikTok video is named and Amazon itself ties
+      // the product to the brand (lib/amazon-filmed).
+      const amazonT = canUsePreview('amazon_match', tier)
+        ? await amazonFilmedVideos(admin, ownerId, ((trows || []) as Array<{ brand_id: string; name: string | null }>).filter(r => !filmedT.has(r.brand_id)).map(r => ({ id: r.brand_id, name: String(r.name || '') }))).catch(() => new Map<string, { url: string; product: string | null }>())
+        : new Map<string, { url: string; product: string | null }>()
       const results: Array<{ brandId: string; ok: boolean; error?: string; template?: boolean }> = []
       for (const r of (trows || []) as Array<{ brand_id: string; name: string | null; status: string }>) {
         if (r.status === 'sent' || r.status === 'sending' || r.status === 'already') { results.push({ brandId: r.brand_id, ok: false, error: 'Already requested.' }); continue }
@@ -3324,6 +3332,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         let text = templateRequest(settings.coreMessage, String(r.name || ''))
         const fv = filmedT.get(r.brand_id)
         if (fv) text = withFilmedLine(text, filmedLine({ core: settings.coreMessage, url: fv.url, product: fv.product, brand: String(r.name || '') }))
+        else { const av = amazonT.get(r.brand_id); if (av) text = withFilmedLine(text, amazonFilmedLine({ core: settings.coreMessage, url: av.url, product: av.product, brand: String(r.name || '') })) }
         const { data: savedT, error: tErr } = await admin.from('trybe_brands').update({ draft: text, drafted_at: new Date().toISOString(), status: 'drafted', error: null, updated_at: new Date().toISOString() })
           .eq('user_id', ownerId).eq('brand_id', r.brand_id).in('status', ['new', 'drafted', 'failed', 'not_fit']).select('brand_id')
         if (tErr) results.push({ brandId: r.brand_id, ok: false, error: `The message was not saved: ${dbWords(tErr.message)}` })
@@ -3344,6 +3353,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // line with the video, its strongest match first (lib/tiktok-match
     // filmedLine). Nothing changes for any other brand, or before migration 465.
     const filmedFor = await filmedVideos(admin, ownerId, ids).catch(() => new Map<string, { url: string; product: string | null }>())
+    // And the Amazon video, where no TikTok video is named (Match my Amazon, Labs; lib/amazon-filmed).
+    const amazonFor = canUsePreview('amazon_match', tier)
+      ? await amazonFilmedVideos(admin, ownerId, ((rows || []) as Array<{ brand_id: string; name: string | null }>).filter(r => !filmedFor.has(r.brand_id)).map(r => ({ id: r.brand_id, name: String(r.name || '') }))).catch(() => new Map<string, { url: string; product: string | null }>())
+      : new Map<string, { url: string; product: string | null }>()
     const client = createAnthropicClient()
     const results = await Promise.all(((rows || []) as Array<Record<string, any>>).map(async (r) => { // eslint-disable-line @typescript-eslint/no-explicit-any
       if (r.status === 'sent' || r.status === 'sending' || r.status === 'already') return { brandId: r.brand_id, ok: false, error: 'Already requested.' }
@@ -3373,6 +3386,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         if (!text) throw new Error('The draft came back empty.')
         const fv = filmedFor.get(r.brand_id)
         if (fv) text = withFilmedLine(text, filmedLine({ core: settings.coreMessage, url: fv.url, product: fv.product, brand: String(r.name || '') }))
+        else { const av = amazonFor.get(r.brand_id); if (av) text = withFilmedLine(text, amazonFilmedLine({ core: settings.coreMessage, url: av.url, product: av.product, brand: String(r.name || '') })) }
         const lastHit = termsHit(text)
         if (lastHit) throw new Error(`The draft kept saying “${lastHit}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it was not kept. Try again.`)
         const { data: saved, error: upErr } = await admin.from('trybe_brands').update({

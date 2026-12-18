@@ -11,7 +11,7 @@ import { canSeeNav } from '@/lib/feature-access'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_TIERS } from '@/lib/trybe-free'
 import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
 
-export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'trybe_app_send' | 'event_packs' | 'cc_reconnect' | 'sound_effects' | 'set_eyes' | 'picture_rules' | 'long_take' | 'ad_watch' | 'attribution_check'
+export type PreviewFeature = 'on_sale' | 'amazon_live' | 'comparison' | 'shorts_mode' | 'first_comment' | 'brand_recap' | 'deal_aftercare' | 'post_refresh' | 'facebook_reels' | 'whole_video' | 'sold_campaigns' | 'liftoff_split' | 'earnings' | 'live_followup' | 'video_plan' | 'studio_upload' | 'facebook_setup' | 'group_queue' | 'trybe_outreach' | 'hashtag_trends' | 'drop' | 'video_qr' | 'deals_import' | 'product_scripts' | 'review_edit' | 'creator_look' | 'new_look' | 'trybe_v2' | 'section_nav' | 'trybe_layout' | 'menu_v2' | 'trybe_batch' | 'trybe_top_board' | 'trybe_edit' | 'live_trybe' | 'music_beds' | 'trybe_studio' | 'dead_space' | 'quick_clips' | 'look_kit' | 'intent_edit' | 'trybe_app_send' | 'event_packs' | 'cc_reconnect' | 'sound_effects' | 'set_eyes' | 'picture_rules' | 'long_take' | 'ad_watch' | 'attribution_check' | 'amazon_match'
 
 /** Who may use each preview feature: 'admin' while testing, 'labs' once open to Pro. */
 const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
@@ -244,6 +244,10 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // MVP keeps the answer, follows up, flags what is wrong and pools the facts across members. Open to Pro, TRYBE MVP
   // Free and TRYBE MVP Plus on 2026-12-15, as Sales tracking (the AI read of a brand's reply: Pro and Plus).
   attribution_check: 'labs',
+  // MATCH MY AMAZON (lib/amazon-trybe-match; Seb, 2026-12-18: "Build the match my Amazon page and see what it does"):
+  // every TRYBE brand in the creator's own Amazon videos, sure, likely or maybe, with how MVP knows. Admin while
+  // loading Amazon videos (Earnings) is admin only too: a member would find no videos to match.
+  amazon_match: 'admin',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }

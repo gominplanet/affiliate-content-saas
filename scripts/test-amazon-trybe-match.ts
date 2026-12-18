@@ -1,0 +1,113 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// MATCH MY AMAZON (Seb, 2026-12-18: "Build the match my Amazon page and see
+// what it does"): every TRYBE brand in the creator's own Amazon videos, sure,
+// likely or maybe, with how MVP knows; the request line names an Amazon video
+// only for a sure match; Labs only while loading Amazon videos is.
+
+import { readFileSync } from 'node:fs'
+import { titleStarts, brandIndex, matchAmazonVideos, asinsOf } from '../lib/amazon-trybe-match'
+import { amazonFilmedLine, shortTitle, isAmazonMatch, AMAZON_SURENESS_WORDS } from '../lib/amazon-match-words'
+import { withFilmedLine } from '../lib/tiktok-match-words'
+
+const fails: string[] = []
+const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) fails.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 400)}` : ''}`) }
+const DASH = /[\u2013\u2014]|\s-\s/
+const read = (p: string) => readFileSync(p, 'utf8')
+
+// ── The keys a product name can start with ───────────────────────────────────
+const starts = titleStarts('Audien Atom ONE Hearing Aids for Seniors')
+check('a title gives the brand keys it starts with, growing a word at a time', starts.includes('audien') && starts.includes('audienatom') && starts.includes('audienatomone') && !starts.includes('hearing'), starts)
+check('a leading "the" is also read without it', titleStarts('The Ordinary Niacinamide 10%').includes('ordinary'))
+check('nothing under 3 letters is a key', !titleStarts('Up & Up Cotton Balls').includes('up'))
+
+// ── Matching ─────────────────────────────────────────────────────────────────
+const index = brandIndex([
+  { id: 'b-audien', name: 'Audien' },
+  { id: 'b-pure', name: 'Pure' },
+  { id: 'b-glow', name: 'Glow' },
+  { id: 'b-ninja', name: 'Ninja Kitchen' },
+  { id: 'b-hum', name: 'Hum Nutrition' },
+  { id: 'b-xx', name: 'XO' },
+])
+check('a name under 3 letters is never indexed', !index.has('xo'))
+const rows = [
+  // Creator Connections lists it under Audien: sure.
+  { aci: 'v1', asin: 'A1', title: 'Atom ONE Hearing Aids' },
+  { aci: 'v2', asin: 'A1', title: 'Atom ONE Hearing Aids' },
+  // Amazon lists it under Ninja Kitchen: sure, even though its name starts otherwise.
+  { aci: 'v3', asin: 'N1', title: 'CREAMi Deluxe Ice Cream Maker' },
+  // Only the name: a distinct name is likely.
+  { aci: 'v4', asin: 'H1', title: 'HUM Nutrition Daily Cleanse Supplement' },
+  // Only the name, an everyday word: maybe.
+  { aci: 'v5', asin: 'G1', title: 'Glow Recipe Watermelon Toner' },
+  // Amazon says another brand: the title never overrules it.
+  { aci: 'v6', asin: 'P1', title: 'Pure Encapsulations Magnesium Glycinate' },
+  // A generic Amazon brand vetoes nothing.
+  { aci: 'v7', asin: 'A2', title: 'Audien Atom Pro 2 Charging Case' },
+  // Nothing.
+  { aci: 'v8', asin: 'Z1', title: 'Stainless Steel Water Bottle' },
+]
+const amazonBrandOf = new Map([['N1', 'Ninja'], ['P1', 'Pure Encapsulations'], ['A2', 'Generic']])
+// "Ninja" is not "Ninja Kitchen": give Amazon's name as TRYBE has it for the sure case.
+amazonBrandOf.set('N1', 'Ninja Kitchen')
+const ccBrandsOf = new Map([['A1', ['AUDIEN']]])
+const got = matchAmazonVideos({ rows, index, amazonBrandOf, ccBrandsOf })
+const by = new Map(got.map((m) => [m.brandId, m]))
+check('Creator Connections makes it sure, and its two videos and both products count', by.get('b-audien')?.sureness === 'sure' && by.get('b-audien')?.videos === 3 && by.get('b-audien')?.products.length === 2, by.get('b-audien'))
+check('the Creator Connections product leads its products', by.get('b-audien')?.products[0].asin === 'A1' && by.get('b-audien')?.products[0].how === 'cc')
+check('Amazon\u2019s brand makes a distinct name sure, whatever the product is called', by.get('b-ninja')?.sureness === 'sure' && by.get('b-ninja')?.products[0].how === 'brand')
+check('the name alone makes a distinct name likely', by.get('b-hum')?.sureness === 'likely' && by.get('b-hum')?.how[0].kind === 'title')
+check('the name alone makes an everyday word a maybe, kept apart', by.get('b-glow')?.sureness === 'maybe' && !isAmazonMatch(by.get('b-glow')!))
+check('Amazon listing a product under another brand stops its name matching ("Pure Encapsulations" is not "Pure")', !by.has('b-pure'))
+check('a product with no TRYBE brand matches nothing', !got.some((m) => m.products.some((p) => p.asin === 'Z1')))
+check('sure first, then likely, then maybe', got.map((m) => m.sureness).join(',') === 'sure,sure,likely,maybe', got.map((m) => `${m.name}:${m.sureness}`))
+check('within sure, most videos first', got[0].brandId === 'b-audien')
+const lines = got.flatMap((m) => m.how.map((h) => h.text))
+check('each way MVP knows is said in words, with no dashes and no prices', lines.length >= 4 && lines.every((l) => !DASH.test(l) && !/\$\d/.test(l)), lines)
+check('the Creator Connections line names the campaign\u2019s brand', /is in a Creator Connections campaign on Amazon under AUDIEN/.test(by.get('b-audien')!.how[0].text), by.get('b-audien')!.how)
+check('the brand line names Amazon\u2019s brand', /^Amazon lists \u201CCREAMi Deluxe Ice Cream Maker\u201D under the brand Ninja Kitchen$/.test(by.get('b-ninja')!.how[0].text), by.get('b-ninja')!.how)
+check('a sure match can also say its name matches', by.get('b-audien')!.how.some((h) => h.kind === 'title'))
+check('asinsOf lists each ASIN once', asinsOf(rows).length === 7)
+check('the sureness words say what each means, no dashes', Object.values(AMAZON_SURENESS_WORDS).every((w) => w.says.length > 40 && !DASH.test(w.says)))
+check('a long title is cut at a word, with no price', shortTitle('Ninja NC501 CREAMi Deluxe 11-in-1 Ice Cream & Frozen Treat Maker for Gelato, Sorbet $199.99 and more') .length <= 61 && !/\$/.test(shortTitle('Thing $19.99')))
+
+// ── The request line ─────────────────────────────────────────────────────────
+const url = 'https://www.amazon.com/vdp/0123456789abcdef0123456789abcdef'
+check('I voice, the product\u2019s own words after the brand', amazonFilmedLine({ core: 'Hi! I make honest reviews.', url, product: 'Audien Atom ONE Hearing Aids', brand: 'Audien' }) === `I already made an Amazon video featuring your Atom ONE Hearing Aids: ${url}`)
+check('we voice when the core message says we', /^We already made/.test(amazonFilmedLine({ core: 'We review gadgets for our channel.', url, product: 'Short Thing', brand: 'X' }) || ''))
+check('a long Amazon title gives way to the brand\u2019s name', amazonFilmedLine({ core: 'I', url, product: 'Atom ONE Hearing Aids for Seniors Rechargeable with Charging Case Nearly Invisible', brand: 'Audien' }) === `I already made an Amazon video featuring Audien: ${url}`)
+check('never a price', !/\$/.test(amazonFilmedLine({ core: 'I', url, product: 'Mini Fan $19.99', brand: 'Breeze' }) || '$'))
+check('no line without a public Amazon video address', amazonFilmedLine({ core: 'I', url: 'https://www.amazon.com/dp/B000', product: null, brand: 'X' }) === null && amazonFilmedLine({ core: 'I', url: null, product: null, brand: 'X' }) === null)
+check('the line goes after the greeting, once', withFilmedLine('Hi Audien team,\n\nI make videos.', amazonFilmedLine({ core: 'I', url, product: null, brand: 'Audien' })).split(url).length === 2)
+
+// ── The route: read only, from MVP's own tables, Labs ────────────────────────
+const R = read('app/api/labs/amazon-match/route.ts')
+check('the route is Labs (amazon_match)', /canUsePreview\('amazon_match', me\?\.tier\)/.test(R) && /amazon_match: 'admin',/.test(read('lib/labs-preview.ts')))
+check('it reads MVP\u2019s own tables and no Amazon page', /from\('amazon_video_products'\)/.test(R) && /from\('amazon_videos'\)/.test(R) && /from\('epc_catalog'\)/.test(R) && /overlaps\('asins', part\)/.test(R) && !/fetch\(/.test(R))
+check('it checks every brand still on TRYBE, paged', /from\('trybe_directory'\)\.select\('brand_id, name'\)\.is\('left_at', null\)\.order\('brand_id'\)\.range\(from, from \+ 999\)/.test(R))
+check('it says how many videos wait for their products, and what could not be read', /productsWaiting:/.test(R) && /notes\.push\(/.test(R) && /brandsComplete/.test(R))
+check('route.ts exports only the handler and its settings', (R.match(/^export /gm) || []).length === 4 && /export async function GET/.test(R))
+
+// ── The request line only for a sure match, only behind Labs ────────────────
+const F = read('lib/amazon-filmed.ts')
+check('the request line names a video only for a sure match from a product Amazon ties to the brand', /\.filter\(\(m\) => m\.sureness === 'sure'\)/.test(F) && /p\.how === 'cc' \|\| p\.how === 'brand'/.test(F) && /await import\('\.\/amazon-trybe-match'\)/.test(F))
+const T = read('app/api/labs/trybe/route.ts')
+check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazon(T|For)\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 2 && (T.match(/canUsePreview\('amazon_match', tier\)/g) || []).length === 2)
+check('the TRYBE route never loads the matcher at the top', !/^import .*amazon-trybe-match/m.test(T))
+
+// ── The page ────────────────────────────────────────────────────────────────
+const P = read('components/labs/TrybeAmazonMatch.tsx')
+check('an empty library says so and where to load the videos', /MVP holds none of your Amazon videos yet, so there is nothing to match\./.test(P) && /href="\/earnings"/.test(P))
+check('videos still waiting for their products are said', /are not read yet, so brands in them cannot match yet/.test(P))
+check('links say where they go', /See it on Amazon/.test(P) && /Watch on Amazon/.test(P) && !/>Buy now<|>Click here<|>Shop now</.test(P))
+check('maybes are kept apart behind a press', /possible \{maybes\.length === 1 \? 'match' : 'matches'\}/.test(P))
+check('the hover says when the request names no video, and why', /It names no video, since only the product\\u2019s name ties it to this brand\./.test(P) && /none of your videos of this brand is public on Amazon yet/.test(P))
+const O = read('components/labs/TrybeOutreach.tsx')
+check('TRYBE has the tab, shown only where Labs opens it', /\{ id: 'amazonMatch', label: 'Match my Amazon'/.test(O) && /if \(t === 'amazonMatch' && !amazonMatch\) return/.test(O) && /\{tab === 'amazonMatch' && amazonMatch && !lockedTab && \(/.test(O))
+const N = read('components/labs/TrybeNav.tsx')
+check('the menu lists it beside Match my TikTok in both menus, filtered by Labs', (N.match(/\{ label: 'Match my Amazon', icon: ShoppingBag, tabs: \['amazonMatch'\] \}/g) || []).length === 2 && /\(amazonMatch \|\| !it\.tabs\.includes\('amazonMatch'\)\)/.test(N))
+check('the TRYBE page passes the Labs switch', /amazonMatch=\{canUsePreview\('amazon_match', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+
+if (fails.length) { console.error(`amazon-trybe-match: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
+console.log('amazon-trybe-match: every TRYBE brand in your Amazon videos, sure, likely or maybe, said how; the request names a video only when Amazon ties it')
