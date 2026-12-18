@@ -209,6 +209,7 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
   const O2 = read('components/labs/TrybeOutreach.tsx')
   const entry = (O2.match(/\{ id: 'metaCounted', label: 'Meta-counted sales first', says: '[^\n]*\}/) || [''])[0]
   check('Find brands offers it by name and says the order', !!entry && /Meta\\u2019s own numbers first/.test(entry) && /then brands counting both ways, then Trybe\\u2019s own tracking \(7-day last click\), then brands paying nothing on sales\. Best match within each\./.test(entry) && !/[\u2013\u2014]|\s-\s/.test(entry), entry)
+  check('it is the default: first in the sort list, and what Find brands opens on', /const SORTS: Array<\{ id: LiveSort; label: string; says: string \}> = \[\n(?:  \/\/[^\n]*\n)*  \{ id: 'metaCounted'/.test(O2) && /useState<LiveSort>\(SORTS\[0\]\.id\)/.test(O2))
   check('the daily list names it too', /metaCounted: 'Meta-counted sales first'/.test(read('components/labs/TrybeDailyBrands.tsx')))
 }
 

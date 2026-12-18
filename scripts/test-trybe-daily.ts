@@ -21,7 +21,7 @@ const odd = readDailySearch({ payType: 'cash', sort: 'random', filters: 'x', sav
 check('a bad pay, sort, filters or date falls back safely', odd.payType === 'any' && odd.sort === 'match' && odd.filters.maxCreators === null && odd.savedAt === null)
 check('the same search in another order is the same', sameSearch({ ...s!, keywords: ['Dog Toys'] }, s!) && !sameSearch({ ...s!, payType: 'percent' }, s!) && !sameSearch({ ...s!, filters: { ...s!.filters, samples: false } }, s!))
 check('the search is said in words', searchWords(s!).join(' | ') === '"dog toys" | Pets | Pays per video | Sends samples | Up to 500 creators | Best picks first')
-check('an empty search says nothing, so the card says all of TRYBE', searchWords({ categories: [], keywords: [], payType: 'any', filters: NO_FILTERS, sort: 'match' }).length === 0)
+check('an empty search says all of TRYBE, then its order', searchWords({ categories: [], keywords: [], payType: 'any', filters: NO_FILTERS, sort: 'match' }).join(' | ') === 'All of TRYBE | Best match first' && searchWords({ categories: [], keywords: [], payType: 'any', filters: NO_FILTERS, sort: 'metaCounted' }).join(' | ') === 'All of TRYBE | Meta-counted sales first')
 
 // 2. The sweet spot
 check('under 500 creators and $10K+ paid out is the sweet spot', sweetSpot({ total_creators: 120, stats: { paidOut: 25_000 } }) && SWEET_MAX_CREATORS === 500 && SWEET_MIN_PAID === 10_000)
