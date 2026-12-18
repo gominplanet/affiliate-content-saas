@@ -36,7 +36,8 @@ export function readDailySearch(v: unknown): DailySearch | null {
   const o = v as Record<string, unknown>
   // One kind or several ("flat,percent"), as Find brands sends it.
   const payType = parsePayTypes(o.payType).join(',') || 'any'
-  const sort = (BROWSE_SORTS as readonly string[]).includes(String(o.sort)) ? o.sort as BrowseSort : 'match'
+  // No order saved: Meta-counted sales first, what Find brands opens on (Seb, 2026-12-18; migration 498).
+  const sort = (BROWSE_SORTS as readonly string[]).includes(String(o.sort)) ? o.sort as BrowseSort : 'metaCounted'
   return {
     categories: cleanTerms(o.categories), keywords: cleanTerms(o.keywords),
     payType, filters: readFilters(o.filters), sort,

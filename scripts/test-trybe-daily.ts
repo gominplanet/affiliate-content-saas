@@ -18,9 +18,10 @@ const s = readDailySearch({ categories: ['Pets'], keywords: ['dog toys', 'dog to
 check('a saved search is read back', !!s && s.categories.join() === 'Pets' && s.keywords.join() === 'dog toys' && s.payType === 'flat' && s.sort === 'picks' && s.filters.maxCreators === 500 && s.filters.samples === true && s.savedAt === '2026-11-18T10:00:00Z')
 check('nothing saved reads as none', readDailySearch(null) === null && readDailySearch('x') === null && readDailySearch([]) === null)
 const odd = readDailySearch({ payType: 'cash', sort: 'random', filters: 'x', savedAt: 'nope' })!
-check('a bad pay, sort, filters or date falls back safely', odd.payType === 'any' && odd.sort === 'match' && odd.filters.maxCreators === null && odd.savedAt === null)
+check('a bad pay, sort, filters or date falls back safely', odd.payType === 'any' && odd.sort === 'metaCounted' && odd.filters.maxCreators === null && odd.savedAt === null)
 check('the same search in another order is the same', sameSearch({ ...s!, keywords: ['Dog Toys'] }, s!) && !sameSearch({ ...s!, payType: 'percent' }, s!) && !sameSearch({ ...s!, filters: { ...s!.filters, samples: false } }, s!))
 check('the search is said in words', searchWords(s!).join(' | ') === '"dog toys" | Pets | Pays per video | Sends samples | Up to 500 creators | Best picks first')
+check('a search saved with no order reads as Meta-counted sales first, and migration 498 moves Best match ones', readDailySearch({ keywords: ['dog toys'] })!.sort === 'metaCounted' && readDailySearch({ sort: 'match' })!.sort === 'match' && readDailySearch({ sort: 'picks' })!.sort === 'picks' && /set daily_search = jsonb_set\(daily_search, '\{sort\}', '"metaCounted"', true\)/.test(readFileSync('supabase/migrations/498_daily_search_meta_counted.sql', 'utf8')) && /coalesce\(daily_search->>'sort', 'match'\) = 'match'/.test(readFileSync('supabase/migrations/498_daily_search_meta_counted.sql', 'utf8')))
 check('an empty search says all of TRYBE, then its order', searchWords({ categories: [], keywords: [], payType: 'any', filters: NO_FILTERS, sort: 'match' }).join(' | ') === 'All of TRYBE | Best match first' && searchWords({ categories: [], keywords: [], payType: 'any', filters: NO_FILTERS, sort: 'metaCounted' }).join(' | ') === 'All of TRYBE | Meta-counted sales first')
 
 // 2. The sweet spot
