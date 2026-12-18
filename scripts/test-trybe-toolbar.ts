@@ -26,16 +26,17 @@ const numbers = C.slice(C.indexOf('export const NUMBER_WORDS'), C.indexOf('expor
 // 2026-10-21: TRYBE score or more (Star brands). 18 since 2026-11-08:
 // Approves most videos and Room and pays well (the new TRYBE layout). 19
 // since 2026-11-09: Offers retainers.
-check('the finder still has all its filters (No cap the twenty first, Standing the twenty second)', keys.length === 22, keys)
+// 23 since 2026-12-18: Sales counted by (its own dropdown, like Sells).
+check('the finder still has all its filters (No cap the twenty first, Standing the twenty second, Sales counted by the twenty third)', keys.length === 23, keys)
 // Standing is a row of chips over the list (FinderStanding), with its own chip in the toolbar.
-const missing = keys.filter((k) => k !== 'sells' && k !== 'statuses' && !new RegExp(`\\b${k}:`).test(toggles) && !new RegExp(`\\b${k}:`).test(numbers))
+const missing = keys.filter((k) => k !== 'sells' && k !== 'statuses' && k !== 'countedBy' && !new RegExp(`\\b${k}:`).test(toggles) && !new RegExp(`\\b${k}:`).test(numbers))
 check('every filter has words for its chip', missing.length === 0, missing)
-const noControl = keys.filter((k) => k !== 'sells' && k !== 'statuses' && !new RegExp(`(toggle|numberBox)\\('${k}'`).test(C))
+const noControl = keys.filter((k) => k !== 'sells' && k !== 'statuses' && k !== 'countedBy' && !new RegExp(`(toggle|numberBox)\\('${k}'`).test(C))
 check('every filter has its control in the panel', noControl.length === 0, noControl)
 
 // Nothing hides.
 check('every filter that is on gets a chip with an x, the panel open or not', /for \(const k of Object\.keys\(NUMBER_WORDS\) as NumberKey\[\]\) \{ const n = filters\[k\]; if \(n\) on\.push/.test(C) && /for \(const k of Object\.keys\(TOGGLE_WORDS\) as ToggleKey\[\]\) if \(filters\[k\]\) on\.push/.test(C) && /aria-label=\{`Remove: \$\{o\.text\}`\}/.test(C))
-check('the name, sort, pay and sells show as chips too', /key: 'name'/.test(C) && /key: 'sort'/.test(C) && /key: 'pay'/.test(C) && /key: 'sells'/.test(C))
+check('the name, sort, pay, sells and who counts sales show as chips too', /key: 'name'/.test(C) && /key: 'sort'/.test(C) && /key: 'pay'/.test(C) && /key: 'sells'/.test(C) && /key: 'countedBy'/.test(C))
 check('the Filters button opens a panel it names, and counts what is on inside it', /aria-expanded=\{open\} aria-controls="finder-filters"/.test(C) && /id="finder-filters"/.test(C) && /const inPanel = panelFiltersOn\(filters\)/.test(C) && /\{inPanel > 0 && <span/.test(C))
 check('Clear all resets everything', /onFilters\(NO_FILTERS\); onName\(''\); onSort\(sorts\[0\]\.id\); onPay\(pays\[0\]\.id\)/.test(C))
 check('the dropdowns are native, labelled selects', /<select value=\{value\}/.test(C) && /<Picker label="Sort"/.test(C) && /<Picker label="Pay"/.test(C) && /<Picker label="Sells"/.test(C))

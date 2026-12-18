@@ -181,6 +181,20 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
     && salesCountedBy([R('PERCENTAGE_GMV', undefined, { deactivatedAt: '2026-12-01T00:00:00Z' })]) === null)
   check('no rules, or not a list, is unknown', salesCountedBy(null) === null && salesCountedBy({}) === null && salesCountedBy([]) === null)
   const A = read('app/api/attribution/route.ts')
+  // FIND BRANDS: the badge and the filter (Seb, 2026-12-18: "add badges and filters").
+  const row = (countedBy: 'trybe' | 'platform' | 'both' | null) => ({ perVideo: null, creators: null, stats: readDirStats(null), earningsBucket: null, amazon: null, starred: false, countedBy })
+  check('the filter is read safely', readFilters({ countedBy: 'platform' }).countedBy === 'platform' && readFilters({ countedBy: 'trybe' }).countedBy === 'trybe' && readFilters({ countedBy: 'both' }).countedBy === null && readFilters(null).countedBy === null)
+  const want = readFilters({ countedBy: 'platform' })
+  check('Meta\u2019s numbers: a Meta brand passes, a Trybe brand fails, a brand counting both passes',
+    filterCheck(row('platform'), want).pass && !filterCheck(row('trybe'), want).pass && filterCheck(row('both'), want).pass && filterCheck(row('trybe'), readFilters({ countedBy: 'trybe' })).pass)
+  const none = filterCheck(row(null), want)
+  check('a brand paying nothing on sales is left out and counted apart, never called the other kind', !none.pass && none.blank.includes('countedBy') && filterCheck(row(null), readFilters(null)).pass)
+  const T = read('app/api/labs/trybe/route.ts'), FC = read('components/labs/TrybeFinderControls.tsx'), FIN = read('lib/trybe-finder.ts')
+  check('Find brands reads it per brand from the rule and sends it with each brand', /countedBy\.set\(x\.r\.brand_id, salesCountedBy\(x\.r\.raw\?\.program\?\.rules\)\)/.test(T) && /countedBy: countedBy\.get\(x\.r\.brand_id\) \?\? null/.test(T) && /counted_by: countedBy\.get\(r\.brand_id\) \?\? null/.test(T))
+  check('the badge is on the brand cards, the brand page and the peek', /<CountedByChip by=\{b\.counted_by\} \/>/.test(read('components/labs/TrybeOutreach.tsx')) && /<CountedByChip by=\{listing\?\.counted_by\} \/>/.test(read('components/labs/TrybeDossier.tsx')) && /<CountedByChip by=\{brand\.counted_by\} \/>/.test(read('components/labs/TrybeBrandPeek.tsx')))
+  check('the filter is in the column and the toolbar, with a chip to clear it', /section\('Sales counted by'/.test(FC) && /<Picker label="Sales counted by"/.test(FC) && /key: 'countedBy'/.test(FC) && /countedBy: null \}/.test(FC))
+  const said = FIN.slice(FIN.indexOf('export const COUNTED_BY_WORDS'), FIN.indexOf('\n', FIN.indexOf('export const COUNTED_BY_FROM')))
+  check('its words say where the reading comes from, with no dashes', /the rule underneath says who counts the sales/.test(said) && /7-day last click/.test(said) && !/[\u2013\u2014]|\s-\s/.test(said))
   check('Sales tracking reads the rules from TRYBE\u2019s brand list, only the rules and the offer name', /from\('trybe_directory'\)\.select\('brand_id, rules:raw->program->rules, offer:raw->program->>name'\)/.test(A) && /salesCountedBy\(r\.rules\)/.test(A) && /trybeCounts: p\.trybeCounts/.test(A))
 }
 

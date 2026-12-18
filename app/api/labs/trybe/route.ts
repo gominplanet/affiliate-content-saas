@@ -25,7 +25,7 @@ import { outreachNiche } from '@/lib/outreach-niche'
 import { pickScore, creatorProgramOf, readTopCreatives, tallyTop, META_ADS_FRESH_MS, readPriorities, weighScore, staticsOf, bucketDollars, metaTrustOf, metaUsable, metaZeroByName } from '@/lib/trybe-pick'
 import { adsPerCreator, adsPerReview, STAR_MIN_REVIEWS } from '@/lib/brand-popularity'
 import { ratingOf, readDirStats, rawKeys, amazonOf, nameVariants, readFilters, anyFilterOn, filterCheck, spendingOf, productOnAmazon, filmedProducts, mergeSnapshot, pickBaseline, crowdOf, creatorSpendOf, roomPayOf, snapshotKey, isNewBrand, isNewWithin, mixPick, mixOf, SNAPSHOT_KEEP_DAYS, type AmazonOf, type DirStats, type AmazonFilmed, type AmazonVideoProduct, type CcCampaign, type FilterId, type Snapshot, statusOf } from '@/lib/trybe-finder'
-import { payLines, payReadOf, estimatePay, payHighlight } from '@/lib/trybe-pay'
+import { payLines, payReadOf, estimatePay, payHighlight, salesCountedBy } from '@/lib/trybe-pay'
 import { readSavedParts, readPageFacts, withPageFacts } from '@/lib/trybe-score'
 import { readTopWords, firstHook, keepHooks, readHooksBody, hooksBlock, type TopHook } from '@/lib/trybe-hooks'
 import { readRetainers } from '@/lib/trybe-retainer'
@@ -2560,6 +2560,9 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const sellsBy = new Map<string, SellsRead>()
     // Its products' names on TRYBE count with its store's (the daily refresh reads them).
     for (const x of matchedAll) sellsBy.set(x.r.brand_id, sellsOf({ name: x.r.name, categories: x.r.categories || [], about: x.r.about, siteText: x.r.site_text, products: [...(x.r.site_products || []), ...(catalogBy.get(String(x.r.brand_id))?.names || [])], samples: samplesOf(x.r.brand_id), raw: x.r.raw }))
+    // WHO COUNTS ITS SALES, Trybe or Meta, from its pay rule (lib/trybe-pay salesCountedBy).
+    const countedBy = new Map<string, ReturnType<typeof salesCountedBy>>()
+    for (const x of matchedAll) countedBy.set(x.r.brand_id, salesCountedBy(x.r.raw?.program?.rules))
     const hiddenBy: Partial<Record<FilterId, number>> = {}
     // Of those hidden, the ones hidden for having no figure at all.
     const blankBy: Partial<Record<FilterId, number>> = {}
@@ -2571,6 +2574,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         tiktokShop: tiktokShopOf(x.r), tierUp: tierLog ? !!tierLog.get(x.r.brand_id)?.up : null,
         approval: results.approval.get(x.r.brand_id) ?? null, roomPay: roomPayBy.get(x.r.brand_id) ?? null, retainer: !!retainerBy.get(x.r.brand_id), filmed: filmedBy.has(x.r.brand_id),
         categories: Array.isArray(x.r.categories) ? x.r.categories : [], capped: estBy.get(x.r.brand_id) ? !!estBy.get(x.r.brand_id)!.capped : null,
+        countedBy: countedBy.get(x.r.brand_id) ?? null,
         // A rating counts with STAR_MIN_REVIEWS reviews or more (Seb, 2026-10-24).
         rating: (ratingOf(x.r)?.reviews ?? 0) >= STAR_MIN_REVIEWS ? ratingOf(x.r)?.stars ?? null : null }, filters)
       for (const f of c.failed) hiddenBy[f] = (hiddenBy[f] ?? 0) + 1
@@ -2910,6 +2914,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           // Members' approval rate (0 to 1) and how often it answers requests.
           approval: results.approval.get(r.brand_id) ?? null,
           replies: repliesBy.get(r.brand_id) ?? null,
+          // Who counts its sales: Trybe's own tracking, Meta's numbers, both, or null (no sales rule).
+          counted_by: countedBy.get(r.brand_id) ?? null,
           // HOW MVP KNOWS (Seb, 2026-11-09: "How do we know for sure? What is
           // the data backing it up from tribe?"): each claim with its facts,
           // where each came from and when; and its retainer, with the words read.

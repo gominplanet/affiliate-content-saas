@@ -28,7 +28,7 @@ import { readTrybePublic, publicWhyWords, type PublicResult } from '@/lib/trybe-
 import { CHANGE_WORDS } from '@/lib/trybe-changes'
 import { GRADE, ui, Section, Tag, Meter, ScoreRing, Figure, AreaChart, Btn, TEST, payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
 import TrybeLink from '@/components/labs/TrybeLink'
-import { BrandProof, RetainerBadge } from '@/components/labs/TrybeFinderControls'
+import { BrandProof, CountedByChip, RetainerBadge } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 import { inTop, pointsFor, moveWords, placesWords, type BoardBrand, type BoardClip } from '@/lib/trybe-topboard'
@@ -347,6 +347,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                 {listing?.starred && <Star size={16} fill="#F59E0B" stroke="#F59E0B" aria-label="Starred" />}
                 {listing?.is_new && <Tag tone="accent">New on TRYBE</Tag>}
                 <RetainerBadge retainer={listing?.retainer} />
+                <CountedByChip by={listing?.counted_by} />
                 {(d?.brand?.left || listing?.not_listed) && <Tag tone="bad">Not on TRYBE&rsquo;s list now</Tag>}
               </div>
               <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-[12.5px]" style={ui.soft}>

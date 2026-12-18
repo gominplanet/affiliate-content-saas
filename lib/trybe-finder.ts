@@ -21,6 +21,7 @@
 // "not known", never zero. A filter says how many brands it could not check.
 
 import { readSells, type Sells, type SellsRead } from '@/lib/trybe-sells'
+import type { SalesCountedBy } from '@/lib/trybe-pay'
 import { brandKey } from '@/lib/brand-normalize'
 import { metaUsable, META_ADS_FRESH_MS } from '@/lib/trybe-pick'
 import type { Judged } from '@/lib/trybe-mybrands'
@@ -556,7 +557,29 @@ export interface FinderFilters {
   /** WHERE IT STANDS WITH YOU (Oink's Untouched, Requested, Joined, Passed):
    *  when any is picked, only brands that stand there are listed. */
   statuses?: BrandStatus[]
+  /** WHO COUNTS ITS SALES (Seb, 2026-12-18: "add badges and filters"):
+   *  Trybe's own tracking (7-day last click) or Meta's numbers, read from its
+   *  pay rule on TRYBE (lib/trybe-pay salesCountedBy). Null for either. */
+  countedBy?: 'trybe' | 'platform' | null
 }
+
+/** The badge and the filter's words, for who counts a brand's sales. */
+export const COUNTED_BY_WORDS: Record<SalesCountedBy, { chip: string; label: string; says: string }> = {
+  trybe: {
+    chip: 'Sales: Trybe, last click', label: 'Trybe (7-day last click)',
+    says: 'Trybe tracks its sales itself: a sale counts when your ad is the last thing the buyer clicked within 7 days. Videos that give a reason to tap now do best here.',
+  },
+  platform: {
+    chip: 'Sales: Meta\u2019s numbers', label: 'Meta\u2019s numbers',
+    says: 'Its sales are counted with Meta\u2019s own numbers, as in its Ads Manager, often with a 7-day click and 1-day view window, so views and later buys can count. Story-led videos can earn too. Sales tracking asks the brand for its exact window.',
+  },
+  both: {
+    chip: 'Sales: Trybe and Meta', label: 'Both',
+    says: 'Its pay rules on TRYBE count some sales with Trybe\u2019s own tracking (7-day last click) and some with Meta\u2019s numbers. Sales tracking asks the brand which applies to your videos.',
+  },
+}
+/** Where the reading comes from, said with every badge. */
+export const COUNTED_BY_FROM = 'Read from its pay rule on TRYBE: the words say \u201c% of GMV\u201d either way, but the rule underneath says who counts the sales.'
 
 /** Where a brand stands with this creator. */
 export type BrandStatus = 'untouched' | 'requested' | 'joined' | 'passed'
@@ -626,7 +649,7 @@ export const FAST_REVIEW_DAYS = 5
 /** A filter body from the page, read safely. Pure. */
 /** Whether any finder filter is on (the page's filtersOn, for the server). Pure. */
 export function anyFilterOn(f: FinderFilters): boolean {
-  return !!(f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed)
+  return !!(f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed || f.countedBy)
 }
 
 export function readFilters(v: unknown): FinderFilters {
@@ -642,6 +665,7 @@ export function readFilters(v: unknown): FinderFilters {
     approves: o.approves === true, roomAndPay: o.roomAndPay === true, retainer: o.retainer === true, filmed: o.filmed === true,
     noCap: o.noCap === true,
     newHours: (() => { const n = pos(o.newHours); return n == null ? null : Math.max(1, Math.min(336, Math.round(n))) })(),
+    countedBy: o.countedBy === 'trybe' || o.countedBy === 'platform' ? o.countedBy : null,
     statuses: Array.isArray(o.statuses) ? Array.from(new Set((o.statuses as unknown[]).filter((x): x is BrandStatus => x === 'untouched' || x === 'requested' || x === 'joined' || x === 'passed'))) : [],
   }
 }
@@ -682,8 +706,10 @@ export interface FilterRow {
   categories?: string[]
   /** Something caps what one video earns: true, false, or null when its pay is not read. */
   capped?: boolean | null
+  /** Who counts its sales, from its pay rule on TRYBE; null when no rule pays on sales. */
+  countedBy?: SalesCountedBy | null
 }
-export type FilterId = 'minPerVideo' | 'maxCreators' | 'maxVideos' | 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'sells' | 'minSpend' | 'tiktokShop' | 'tierUp' | 'minRating' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed' | 'hideCats' | 'noCap'
+export type FilterId = 'minPerVideo' | 'maxCreators' | 'maxVideos' | 'paidCreators' | 'samples' | 'onAmazon' | 'starred' | 'openOnly' | 'spending' | 'newOnly' | 'fastReview' | 'sells' | 'minSpend' | 'tiktokShop' | 'tierUp' | 'minRating' | 'approves' | 'roomAndPay' | 'retainer' | 'filmed' | 'hideCats' | 'noCap' | 'countedBy'
 
 /** Where a brand stands with each filter that is on: passes, fails, or not
  *  known (TRYBE did not say). Pure.
@@ -736,6 +762,10 @@ export function filterCheck(r: FilterRow, f: FinderFilters): { pass: boolean; un
   if (f.hideCats?.length) { const h = new Set(f.hideCats.map((c) => c.toLowerCase())); if ((r.categories ?? []).some((c) => h.has(String(c).toLowerCase()))) failed.push('hideCats') }
   // NO CAP: a brand whose pay is not read is not known, listed after.
   if (f.noCap) judge('noCap', r.capped == null ? null : !r.capped)
+  // WHO COUNTS ITS SALES: a brand with no rule paying on sales (per video, on
+  // ad spend, per click) is left out and counted apart; one counting both
+  // ways passes either.
+  if (f.countedBy) { if (!r.countedBy) { failed.push('countedBy'); blank.push('countedBy') } else judge('countedBy', r.countedBy === f.countedBy || r.countedBy === 'both') }
   return { pass: !failed.length, unknown, failed, blank }
 }
 
@@ -745,7 +775,7 @@ export const FILTER_WORDS: Record<FilterId, string> = {
   openOnly: 'how crowded', spending: 'ad spend', newOnly: 'new on TRYBE', fastReview: 'how fast it decides', sells: 'what it sells', minSpend: 'what it pays creators a month',
   tiktokShop: 'TikTok Shop', tierUp: 'payout tier', minRating: 'TRYBE rating',
   approves: 'how often it approves', roomAndPay: 'room and pay', retainer: 'retainers', filmed: 'filmed on TikTok',
-  hideCats: 'categories you hid', noCap: 'a cap on what a video earns',
+  hideCats: 'categories you hid', noCap: 'a cap on what a video earns', countedBy: 'who counts its sales',
 }
 
 // ── 4. YOUR STAGE: VOLUME FIRST, THEN DOUBLE DOWN ──────────────────────────

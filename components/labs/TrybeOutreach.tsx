@@ -98,7 +98,7 @@ import TrybeRetainersPage from '@/components/labs/TrybeRetainersPage'
 import TrybeIntroVideo from '@/components/labs/TrybeIntroVideo'
 import TrybeSampleGuard from '@/components/labs/TrybeSampleGuard'
 import { readScript, readBrandStats } from '@/lib/trybe-mybrands'
-import { FinderToolbar, FinderSidebar, FinderStanding, panelFiltersOn, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, MomentumChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
+import { FinderToolbar, FinderSidebar, FinderStanding, panelFiltersOn, CountedByChip, AdsChip, ApprovalChip, RepliesChip, RetainerBadge, FilmedChip, BrandProof, FinderFilterNote, FinderPriorities, FinderPresets, PopularityChips, RatingChip, MomentumChip, BrandExtras, StarButton, PassButton, AmazonLine, PayChip, RoomPayChip, SpendChip, SpendNote, NewChip, StaticsChip, SellsChip, VerdictChip, ReviewChip, PaidOutChip, TikTokShopChip, CompareButton, BrandMark, NO_FILTERS, filtersOn, type LiveAmazon, type LivePayEst } from '@/components/labs/TrybeFinderControls'
 import TrybeCompare from '@/components/labs/TrybeCompare'
 import { COMPARE_MAX } from '@/lib/trybe-compare'
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
@@ -177,6 +177,8 @@ interface LiveBrand {
   pay_text: string | null; pay_kind?: 'flat' | 'percent' | 'both' | null; trybe_score: number | null; total_creators: number | null; match: number
   /** % of sales (green) or % of ad spend only (red), lib/trybe-pay payHighlight. */
   pay_basis?: 'sales' | 'adSpend' | null
+  /** Who counts its sales, from its pay rule on TRYBE (lib/trybe-pay salesCountedBy). */
+  counted_by?: 'trybe' | 'platform' | 'both' | null
   first_seen_at?: string | null
   /** Looked up by name, and not seen on TRYBE's list at the last whole collection. */
   not_listed?: boolean
@@ -2752,7 +2754,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     panelExtra={sortBy === 'picks' ? undefined : finderPriorityBox}
                     compact={compact}
                     lead={compact ? (() => {
-                      const n = panelFiltersOn(filters) + (payType !== 'any' ? 1 : 0) + (filters.sells ? 1 : 0) + (cats.length ? 1 : 0)
+                      const n = panelFiltersOn(filters) + (payType !== 'any' ? 1 : 0) + (filters.sells ? 1 : 0) + (filters.countedBy ? 1 : 0) + (cats.length ? 1 : 0)
                       const badge = n > 0 && <span className="min-w-[1.25rem] rounded-full px-1.5 text-[11px] leading-5 text-center tabular-nums" style={{ background: PURPLE, color: '#fff' }}>{n}</span>
                       const look = { borderColor: n ? PURPLE : 'var(--border-2)', color: n ? PURPLE : undefined }
                       return (<>
@@ -3939,6 +3941,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         <RepliesChip replies={b.replies} />
                         <StaticsChip on={b.statics} />
                         <SellsChip sells={b.sells} />
+                        <CountedByChip by={b.counted_by} />
                         {b.trybe_score != null && <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 inline-flex items-center gap-0.5 cursor-help" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: PURPLE }} title="TRYBE's own rating of this brand, as shown on TRYBE."><Star size={10} /> TRYBE score {b.trybe_score}</span>}
                         {b.fit_score != null && <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 cursor-help" style={b.fit_score >= FIT_STRONG ? { background: 'rgba(22,163,74,0.14)', color: GREEN } : { background: 'rgba(180,83,9,0.10)', color: AMBER }}
                           title={`Fit ${b.fit_score} of 100: MVP's AI check of how well what this brand sells matches your niches and keywords, from its TRYBE profile and website. ${FIT_STRONG}+ is a strong fit.`}>Fit {b.fit_score}</span>}

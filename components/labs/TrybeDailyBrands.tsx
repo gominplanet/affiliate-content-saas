@@ -12,6 +12,7 @@
 import { CalendarClock, Check, Loader2, Play, RefreshCw } from 'lucide-react'
 import { TOGGLE_WORDS, NUMBER_WORDS } from '@/components/labs/TrybeFinderControls'
 import { sameSearch, type DailySearch } from '@/lib/trybe-daily'
+import { COUNTED_BY_WORDS } from '@/lib/trybe-finder'
 import { DAILY_FIND, type PayType, type BrowseSort } from '@/lib/trybe-outreach'
 
 const ACCENT = 'var(--accent)'
@@ -31,6 +32,7 @@ export function searchWords(s: Omit<DailySearch, 'savedAt'>): string[] {
   for (const [k, w] of Object.entries(TOGGLE_WORDS)) if ((s.filters as unknown as Record<string, unknown>)[k]) out.push(w)
   for (const [k, w] of Object.entries(NUMBER_WORDS)) { const n = (s.filters as unknown as Record<string, unknown>)[k]; if (typeof n === 'number' && n > 0) out.push(w(n)) }
   if (s.filters.sells) out.push(`Sells: ${s.filters.sells}`)
+  if (s.filters.countedBy) out.push(`Sales counted by ${COUNTED_BY_WORDS[s.filters.countedBy].label}`)
   if (SORT_WORDS[s.sort]) out.push(SORT_WORDS[s.sort]!)
   return out
 }

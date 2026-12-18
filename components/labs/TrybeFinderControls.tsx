@@ -13,8 +13,8 @@ import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight
 import { reviewWords } from '@/lib/trybe-mybrands'
 import { trendWords, longWords, LONG_AD_DAYS, type AdMomentum } from '@/lib/trybe-momentum'
 import { retainerShort, retainerSource, type ClaimProof, type RetainerRead } from '@/lib/trybe-evidence'
-import { FILTER_WORDS, CROWD_WORDS, type FilterId, type FinderFilters, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead, presetHidden, BRAND_STATUSES, type BrandStatus } from '@/lib/trybe-finder'
-import type { PayBasis } from '@/lib/trybe-pay'
+import { FILTER_WORDS, CROWD_WORDS, COUNTED_BY_WORDS, COUNTED_BY_FROM, type FilterId, type FinderFilters, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead, presetHidden, BRAND_STATUSES, type BrandStatus } from '@/lib/trybe-finder'
+import type { PayBasis, SalesCountedBy } from '@/lib/trybe-pay'
 import { SELLS, SELLS_WORDS, type SellsRead } from '@/lib/trybe-sells'
 import { webRankWords, googleWords, adsPerCreatorWords, adsPerReviewWords, type Said } from '@/lib/brand-popularity'
 
@@ -34,12 +34,19 @@ export interface LiveAmazon {
 }
 export interface FilmedLive { asin: string; title: string | null; url: string; videos: string[] }
 
-export const NO_FILTERS: FinderFilters = { minPerVideo: null, maxCreators: null, maxVideos: null, paidCreators: false, samples: false, onAmazon: false, starred: false, openOnly: false, spending: false, newOnly: false, fastReview: false, sells: null, minSpend: null, tiktokShop: false, tierUp: false, minRating: null, approves: false, roomAndPay: false, retainer: false, filmed: false, noCap: false, statuses: [] }
-export const filtersOn = (f: FinderFilters) => !!(f.noCap || f.statuses?.length || f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed)
+export const NO_FILTERS: FinderFilters = { minPerVideo: null, maxCreators: null, maxVideos: null, paidCreators: false, samples: false, onAmazon: false, starred: false, openOnly: false, spending: false, newOnly: false, fastReview: false, sells: null, minSpend: null, tiktokShop: false, tierUp: false, minRating: null, approves: false, roomAndPay: false, retainer: false, filmed: false, noCap: false, statuses: [], countedBy: null }
+export const filtersOn = (f: FinderFilters) => !!(f.noCap || f.statuses?.length || f.minPerVideo || f.maxCreators || f.maxVideos || f.paidCreators || f.samples || f.onAmazon || f.starred || f.openOnly || f.spending || f.newOnly || f.fastReview || f.sells || f.minSpend || f.tiktokShop || f.tierUp || f.minRating || f.approves || f.roomAndPay || f.retainer || f.filmed || f.countedBy)
 
 
 /** One choice of a dropdown: its words, and what it does (the hover). */
 export interface PickOption { id: string; label: string; says?: string }
+
+/** Who counts a brand's sales, as a choice. A brand counting both ways passes either. */
+const COUNTED_BY_OPTIONS: PickOption[] = [
+  { id: 'any', label: 'Anyone', says: 'Every brand, whoever counts its sales.' },
+  { id: 'trybe', label: COUNTED_BY_WORDS.trybe.label, says: `${COUNTED_BY_WORDS.trybe.says} ${COUNTED_BY_FROM} A brand that pays only per video, on ad spend or per click is left out and counted.` },
+  { id: 'platform', label: COUNTED_BY_WORDS.platform.label, says: `${COUNTED_BY_WORDS.platform.says} ${COUNTED_BY_FROM} A brand that pays only per video, on ad spend or per click is left out and counted.` },
+]
 
 /** A labelled native dropdown: familiar, keyboard friendly, one line. */
 function Picker({ label, value, options, onChange, changed }: { label: string; value: string; options: PickOption[]; onChange: (v: string) => void; changed: boolean }) {
@@ -132,6 +139,7 @@ export function FinderToolbar({ filters, onFilters, name, onName, sort, sorts, o
   if (pay !== pays[0]?.id) { const words = pay.split(',').map((id) => pays.find((x) => x.id === id)?.label).filter(Boolean); if (words.length) on.push({ key: 'pay', text: `Pay: ${words.join(' or ')}`, off: () => onPay(pays[0].id) }) }
   if (filters.statuses?.length) on.push({ key: 'statuses', text: `Standing: ${filters.statuses.map((x) => BRAND_STATUSES.find((b) => b.id === x)?.label).join(', ')}`, off: () => onFilters({ ...filters, statuses: [] }) })
   if (filters.sells) on.push({ key: 'sells', text: `Sells: ${SELLS_WORDS[filters.sells].label}`, off: () => onFilters({ ...filters, sells: null }) })
+  if (filters.countedBy) on.push({ key: 'countedBy', text: `Sales counted by ${COUNTED_BY_WORDS[filters.countedBy].label}`, off: () => onFilters({ ...filters, countedBy: null }) })
   for (const k of Object.keys(NUMBER_WORDS) as NumberKey[]) { const n = filters[k]; if (n) on.push({ key: k, text: NUMBER_WORDS[k](n), off: () => onFilters({ ...filters, [k]: null }) }) }
   for (const k of Object.keys(TOGGLE_WORDS) as ToggleKey[]) if (filters[k]) on.push({ key: k, text: TOGGLE_WORDS[k], off: () => onFilters({ ...filters, [k]: false }) })
 
@@ -157,6 +165,9 @@ export function FinderToolbar({ filters, onFilters, name, onName, sort, sorts, o
         <Picker label="Sells" value={filters.sells ?? 'any'} changed={!!filters.sells}
           options={[{ id: 'any', label: 'Anything', says: 'Every brand, whatever it sells.' }, ...SELLS.map((k) => ({ id: k, label: SELLS_WORDS[k].label, says: `${SELLS_WORDS[k].says} Read from TRYBE's categories and description, whether it sends samples, and the brand's own website. A brand MVP cannot tell is left out.` }))]}
           onChange={(v) => onFilters({ ...filters, sells: v === 'any' ? null : v as FinderFilters['sells'] })} />
+        {/* WHO COUNTS ITS SALES (lib/trybe-pay salesCountedBy): read from its pay rule on TRYBE. */}
+        <Picker label="Sales counted by" value={filters.countedBy ?? 'any'} changed={!!filters.countedBy} options={COUNTED_BY_OPTIONS}
+          onChange={(v) => onFilters({ ...filters, countedBy: v === 'trybe' || v === 'platform' ? v : null })} />
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="finder-filters"
           className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-[#7C3AED]/40 outline-none ${open || inPanel ? ON_TEXT : ''}`}
           style={open || inPanel ? { borderColor: PURPLE } : { borderColor: 'var(--border-2)' }}>
@@ -243,6 +254,10 @@ export function FinderFilterNote({ hiddenBy, blankBy, unknownBy }: { hiddenBy?: 
       return [low > 0 ? `${low.toLocaleString()} rated lower` : null, `${blank.toLocaleString()} with fewer than 3 creator reviews on TRYBE`].filter(Boolean).join(' and ')
     }
     if (f === 'filmed') return `${n.toLocaleString()} that Match my TikTok has not matched to your TikTok videos`
+    if (f === 'countedBy') {
+      const other = n - blank
+      return [other > 0 ? `${other.toLocaleString()} whose sales the other one counts` : null, blank > 0 ? `${blank.toLocaleString()} paying nothing on sales (per video, on ad spend or per click)` : null].filter(Boolean).join(' and ')
+    }
     if (f === 'retainer') return `${n.toLocaleString()} that say nothing of a retainer in their TRYBE terms or their own words (one may still offer it in chat)`
     if (f === 'sells' && blank > 0) {
       const other = n - blank
@@ -743,6 +758,16 @@ export function NewChip({ on }: { on: boolean | undefined }) {
   return <span className="text-[10.5px] font-extrabold tracking-wider rounded-md px-2 py-0.5 inline-flex items-center gap-1" style={{ background: PURPLE, color: '#fff' }} title="New on TRYBE: joined in the last 30 days, or MVP first saw it in the last 14."><Sparkles size={10} />NEW</span>
 }
 
+/** WHO COUNTS ITS SALES (Seb, 2026-12-18): Trybe's own tracking or Meta's
+ *  numbers, from its pay rule on TRYBE, with what it means in the hover.
+ *  Nothing for a brand paying nothing on sales. */
+export function CountedByChip({ by }: { by: SalesCountedBy | null | undefined }) {
+  if (!by) return null
+  const w = COUNTED_BY_WORDS[by]
+  const style = by === 'platform' ? { background: 'rgba(14,116,144,0.10)', color: '#0E7490' } : by === 'trybe' ? { background: 'rgb(var(--brand-rgb) / 0.08)', color: PURPLE } : { background: 'var(--surface-2)', color: 'var(--text-2)' }
+  return <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 cursor-help" style={style} title={`${w.says} ${COUNTED_BY_FROM}`}>{w.chip}</span>
+}
+
 /** What it sells, with why in the hover; nothing when MVP cannot tell. */
 export function SellsChip({ sells }: { sells: SellsRead | null | undefined }) {
   if (!sells?.kind) return null
@@ -990,7 +1015,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   const payCount = paySet.size + [filters.retainer, filters.minPerVideo, filters.minSpend, filters.paidCreators, filters.tierUp, filters.noCap].filter(Boolean).length
   const roomCount = [filters.openOnly, filters.newOnly, filters.roomAndPay, filters.maxCreators, filters.maxVideos].filter(Boolean).length
   const brandCount = [filters.minRating, filters.spending, filters.fastReview, filters.approves, filters.samples, filters.onAmazon, filters.filmed, filters.tiktokShop, filters.starred].filter(Boolean).length
-  const anyOn = payCount + roomCount + brandCount + (filters.sells ? 1 : 0) > 0
+  const anyOn = payCount + roomCount + brandCount + (filters.sells ? 1 : 0) + (filters.countedBy ? 1 : 0) > 0
   return (
     <div role="region" aria-label="Filters" className="text-[13.5px]">
       {section('Quick lists', preset ? 1 : 0, (
@@ -1054,6 +1079,8 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
       {section('Sells', filters.sells ? 1 : 0, radio('What it sells', filters.sells ?? 'any',
         [{ id: 'any', label: 'Anything', says: 'Every brand, whatever it sells.' }, ...SELLS.map((k) => ({ id: k, label: SELLS_WORDS[k].label, says: SELLS_WORDS[k].says }))],
         (v) => onFilters({ ...filters, sells: v === 'any' ? null : v as FinderFilters['sells'] })))}
+      {section('Sales counted by', filters.countedBy ? 1 : 0, radio('Sales counted by', filters.countedBy ?? 'any', COUNTED_BY_OPTIONS,
+        (v) => onFilters({ ...filters, countedBy: v === 'trybe' || v === 'platform' ? v : null })))}
       {extra && <div className="pt-3 border-t" style={{ borderColor: 'var(--border)' }}>{extra}</div>}
       {anyOn && (
         <button type="button" onClick={() => { onFilters(NO_FILTERS); onPay(pays[0].id) }} className={`mt-2 text-[12.5px] font-semibold underline ${ON_TEXT}`}>Clear every filter</button>
