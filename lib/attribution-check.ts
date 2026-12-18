@@ -28,7 +28,10 @@
 
 // ── WORDS ────────────────────────────────────────────────────────────────────
 
-export type PayBasis = 'pct_of_sales_or_gmv' | 'ad_spend' | 'per_submission' | 'flat_fee' | 'mixed' | 'unknown'
+// per_click (Seb's count, 2026-12-18: 3,197 Trybe brands pay "$0.10 per click (max
+// $150.00 per submission)"): paid on clicks counted from Meta, so how sales are
+// credited does not change it.
+export type PayBasis = 'pct_of_sales_or_gmv' | 'ad_spend' | 'per_submission' | 'per_click' | 'flat_fee' | 'mixed' | 'unknown'
 export type Model = 'trybe' | 'platform' | 'not_applicable' | 'unknown' | 'no_clear_answer'
 export type ReqKind = 'first' | 'confirm' | 'window' | 'gap' | 'store' | 'ad_spend' | 'reconfirm'
 /** The asks that are not about how sales are counted (lib/brand-deals): a
@@ -52,6 +55,7 @@ export const BASIS_WORDS: Record<PayBasis, string> = {
   pct_of_sales_or_gmv: 'a share of sales',
   ad_spend: 'a share of ad spend',
   per_submission: 'a fee per video',
+  per_click: 'a fee per click on the ad',
   flat_fee: 'a flat fee',
   mixed: 'a mix of sales and fees',
   unknown: 'not read',
@@ -81,6 +85,8 @@ export interface Listing {
   /** The share of sales, the highest one listed. */
   pct: number | null
   perSubmission: number | null
+  /** Dollars for each click on the ad running the video. */
+  perClick: number | null
   flatFee: number | null
   adSpendPct: number | null
   perOrder: number | null
@@ -100,7 +106,8 @@ const money = (s: string) => { const v = parseFloat(s.replace(/,/g, '')); return
 export function parseListing(text: string | null | undefined): Listing {
   const raw = String(text || '')
   const parts = raw.split(/\s*(?:·|\||;|\n|•)\s*/).map((x) => x.trim()).filter(Boolean)
-  const kinds = new Set<'sales' | 'ad_spend' | 'per_submission' | 'flat_fee'>()
+  const kinds = new Set<'sales' | 'ad_spend' | 'per_submission' | 'per_click' | 'flat_fee'>()
+  let perClick: number | null = null
   let pct: number | null = null, perSubmission: number | null = null, flatFee: number | null = null, adSpendPct: number | null = null, perOrder: number | null = null
   let hint: Listing['hint'] = null, hintWhy: string | null = null
   for (const p of parts) {
@@ -115,6 +122,9 @@ export function parseListing(text: string | null | undefined): Listing {
       }
       continue
     }
+    // "$0.10 per click (max $150.00 per submission)": a fee per click; its cap is not a fee per video.
+    const click = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:link\s+)?click\b/i.exec(p)
+    if (click) { kinds.add('per_click'); perClick = Math.max(perClick ?? 0, money(click[1]) ?? 0) || null; continue }
     const sub = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:approved\s+)?(?:submission|video|approved video|post|content)/i.exec(p)
     if (sub) { kinds.add('per_submission'); perSubmission = Math.max(perSubmission ?? 0, money(sub[1]) ?? 0) || null; continue }
     const ord = /\$\s?([\d,]+(?:\.\d+)?)\s*(?:per|\/|a)\s*(?:order|sale)/i.exec(p)
@@ -126,8 +136,9 @@ export function parseListing(text: string | null | undefined): Listing {
     : kinds.has('sales') ? 'pct_of_sales_or_gmv'
       : kinds.has('ad_spend') ? 'ad_spend'
         : kinds.has('per_submission') ? 'per_submission'
+          : kinds.has('per_click') ? 'per_click'
           : kinds.has('flat_fee') ? 'flat_fee' : 'unknown'
-  return { basis, pct, perSubmission, flatFee, adSpendPct, perOrder, hint, hintWhy, parts: parts.slice(0, 12) }
+  return { basis, pct, perSubmission, perClick, flatFee, adSpendPct, perOrder, hint, hintWhy, parts: parts.slice(0, 12) }
 }
 
 /** Whether how sales are counted changes what the member is paid at all. */
@@ -434,7 +445,7 @@ export function planAsk(p: ProgramIn, now: number, openAtBrand: boolean): Ask | 
     return null
   }
   if (basis === 'ad_spend') return { kind: 'ad_spend', trigger: 'ad-spend', why: `${brand} pays on ad spend, so ask how you will see the spend.` }
-  if (basis === 'per_submission' || basis === 'flat_fee') return null
+  if (basis === 'per_submission' || basis === 'per_click' || basis === 'flat_fee') return null
   const untracked = untrackedOf(ads)
   if (ads && untracked != null && untracked >= GAP_UNTRACKED) return { kind: 'gap', trigger: 'gap', why: `Meta shows ${n(ads.active)} of your ads running at ${brand}, and TRYBE tracks ${ads.trybe ? n(ads.trybe.count) : 'none'} of them. How it counts sales is not known.` }
   if (ads && ads.active >= GAP_ADS) return { kind: 'gap', trigger: 'gap', why: `Ad Watch sees ${n(ads.active)} of your ads running at ${brand}, and how it counts sales is not known.` }
@@ -506,6 +517,7 @@ export function adviceFor(model: Model, basis: PayBasis, ads?: { active: number;
   const out: Advice[] = []
   if (basis === 'ad_spend') out.push({ title: 'Pays on ad spend', points: ['The brand chooses which videos to put money behind, so make many distinct hooks and angles: more videos picked means more spend.'] })
   else if (basis === 'per_submission' || basis === 'flat_fee') out.push({ title: 'Pays per video', points: ['Volume and delivering exactly what the brief asks matter most here.'] })
+  else if (basis === 'per_click') out.push({ title: 'Pays per click', points: ['Each click on the ad running your video pays, whoever buys, so a clear reason to tap, early in the video, matters most.', 'Clicks come only while the brand keeps running your video as an ad, up to its most per video.'] })
   if (salesMatter(basis)) {
     if (model === 'trybe') out.push({ title: 'Trybe attribution: the click is what pays', points: [
       'Give people a reason to tap now, early in the video.',
@@ -634,7 +646,7 @@ export function ruleRead(text: string): ReplyRead {
 }
 
 const MODELS: Model[] = ['trybe', 'platform', 'not_applicable', 'unknown', 'no_clear_answer']
-const BASES: PayBasis[] = ['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'flat_fee', 'mixed', 'unknown']
+const BASES: PayBasis[] = ['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'per_click', 'flat_fee', 'mixed', 'unknown']
 
 /** The AI's read of a reply, checked against the reply itself: a window only
  *  when its numbers are in the reply ("standard settings" is no window), a
@@ -677,7 +689,7 @@ export function checkReplyRead(ai: unknown, text: string): ReplyRead {
 /** The instructions for the one AI call that reads a brand's reply. */
 export const REPLY_SYSTEM = `You read a brand's reply to a creator who asked how the brand's Trybe program counts the creator's sales. Return only JSON with these fields:
 {"attribution_model": "trybe" | "platform" | "not_applicable" | "unknown" | "no_clear_answer",
- "pay_basis": "pct_of_sales_or_gmv" | "ad_spend" | "per_submission" | "flat_fee" | "mixed" | "unknown",
+ "pay_basis": "pct_of_sales_or_gmv" | "ad_spend" | "per_submission" | "per_click" | "flat_fee" | "mixed" | "unknown",
  "platform_window_raw": string or null, "click_days": integer or null, "view_days": integer or null, "engaged_view": true | false | null,
  "channels": array of "Meta" | "TikTok" | "AppLovin" | "Other",
  "stores": array of {"domain": string, "connected": "yes" | "no" | "unknown", "note": string or null},

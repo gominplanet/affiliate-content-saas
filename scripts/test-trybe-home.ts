@@ -7,7 +7,7 @@
 // pay index reads the market kind by kind and leaves out what it cannot read,
 // and the home and its menu are the new TRYBE's, team only.
 import { readFileSync } from 'node:fs'
-import { dailySeries, windowTotals, adsMovers, payFigures, payMoves, payIndex, type ChangeRow } from '../lib/trybe-home'
+import { dailySeries, windowTotals, adsMovers, payFigures, payMoves, payIndex, PAY_INDEX_V, type ChangeRow } from '../lib/trybe-home'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined) => { if (!ok) fails.push(name) }
@@ -31,7 +31,7 @@ const C = (brand_id: string, kind: string, before: string | null, after: string 
   check('a brand that started advertising counts from zero', m.find((x) => x.brand_id === 'c')?.gain === 8)
 }
 {
-  check('pay figures read from TRYBE\'s words', JSON.stringify(payFigures('Videos: 6% of sales + $5 per approved post + 5% of ad spend')) === JSON.stringify({ flat: 5, gmv: 6, adSpend: 5, kinds: ['gmv', 'flat', 'adSpend'] }))
+  check('pay figures read from TRYBE\'s words', JSON.stringify(payFigures('Videos: 6% of sales + $5 per approved post + 5% of ad spend')) === JSON.stringify({ flat: 5, gmv: 6, adSpend: 5, click: null, kinds: ['gmv', 'flat', 'adSpend'] }))
   const p = payMoves([C('a', 'pay', '$25 per approved video', '$45 per approved video', 1), C('b', 'pay', '20% of sales', '10% of sales', 2), C('c', 'pay', '12% of sales', '12% of sales on bundles only', 3), C('z', 'pay', '$1', '$2', 30)], 14, NOW)
   check('a raise, a cut and a change told apart from the figures', p.find((x) => x.brand_id === 'a')?.dir === 'up' && p.find((x) => x.brand_id === 'a')?.delta === '$25 to $45 a video' && p.find((x) => x.brand_id === 'b')?.dir === 'down' && p.find((x) => x.brand_id === 'c')?.dir === 'changed')
   check('newest first, and only the window', p[0].brand_id === 'a' && !p.some((x) => x.brand_id === 'z'))
@@ -40,6 +40,12 @@ const C = (brand_id: string, kind: string, before: string | null, after: string 
   const ix = payIndex(['$40 per approved video', '$60 per approved video + 5% of ad spend', '10% of sales', '15% of sales', '12% of sales', null, 'call us', '900% of sales'])
   check('every kind of pay, how many brands, the middle and the typical range', ix.rows[0].kind === 'gmv' && ix.rows[0].brands === 3 && ix.rows[0].median === 12 && ix.rows.find((r) => r.kind === 'flat')?.median === 60)
   check('pay MVP cannot read is counted apart, an implausible figure kept out of the range', ix.brands === 8 && ix.read === 5 && ix.rows[0].brands === 3)
+  // Per click (Seb's count, 2026-12-18): its own row, never a $0.10 flat fee.
+  const clicks = payIndex(['$0.10 per click (max $150.00 per submission)', '$0.05 per click', '$0.20 per click (up to $35.00 per submission)', '$40 per approved video'])
+  check('a fee per click is its own row, not a flat fee', clicks.rows.find((r) => r.kind === 'perClick')?.brands === 3 && clicks.rows.find((r) => r.kind === 'perClick')?.median === 0.1 && clicks.rows.find((r) => r.kind === 'flat')?.brands === 1 && clicks.flatBands.find((b) => b.label === 'Under $25')?.n === 0)
+  check('a kept index from before is worked out again', clicks.v === PAY_INDEX_V && PAY_INDEX_V >= 2 && /\?\.v === PAY_INDEX_V\) index = hit\.value/.test(read('app/api/labs/trybe/route.ts')))
+  const pc = payMoves([C('k', 'pay', '$0.10 per click', '$0.15 per click', 1)], 14, NOW)
+  check('a raise per click is said per click', pc[0]?.dir === 'up' && pc[0]?.delta === '$0.10 to $0.15 a click' && payFigures('$0.10 per click').flat === null)
   check('flat fees spread across bands', ix.flatBands.find((b) => b.label === '$25 to $50')?.n === 1 && ix.flatBands.find((b) => b.label === '$50 to $100')?.n === 1)
 }
 

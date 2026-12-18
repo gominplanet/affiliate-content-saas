@@ -217,7 +217,7 @@ export function readPay(text: string | null | undefined): PayRead {
 
 export const BROWSE_SORTS = ['match', 'picks', 'pay', 'spend', 'roomPay', 'payouts', 'creators', 'fit', 'newest', 'adsPerCreator'] as const
 export type BrowseSort = typeof BROWSE_SORTS[number]
-export const PAY_TYPES = ['any', 'flat', 'percent', 'both', 'adspend', 'perorder', 'guaranteed'] as const
+export const PAY_TYPES = ['any', 'flat', 'percent', 'both', 'adspend', 'perorder', 'perclick', 'guaranteed'] as const
 export type PayType = typeof PAY_TYPES[number]
 
 /** Does this pay line pass the pay-type filter? 'both' passes either. */
@@ -227,6 +227,7 @@ export function payPasses(p: PayRead, want: PayType): boolean {
   if (want === 'adspend') return !!p.kinds?.includes('adSpend')
   if (want === 'guaranteed') return !!p.kinds?.includes('retainer')
   if (want === 'perorder') return !!p.kinds?.includes('perOrder')
+  if (want === 'perclick') return !!p.kinds?.includes('perClick')
   // Both: a flat fee and a % of sales together (Oink's "GMV plus flat").
   if (want === 'both') return p.kind === 'both'
   return p.kind === 'both' || p.kind === want

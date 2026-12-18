@@ -233,7 +233,7 @@ const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: st
   declined: { label: 'Declined or expired', color: RED, bg: 'rgba(220,38,38,0.10)' },
 }
 type LiveSort = 'match' | 'picks' | 'pay' | 'spend' | 'roomPay' | 'payouts' | 'creators' | 'fit' | 'newest' | 'adsPerCreator'
-type PayKind = 'any' | 'flat' | 'percent' | 'both' | 'adspend' | 'perorder' | 'guaranteed'
+type PayKind = 'any' | 'flat' | 'percent' | 'both' | 'adspend' | 'perorder' | 'perclick' | 'guaranteed'
 /** The pay filter: one kind, several joined with commas ("flat,percent"), or any. */
 type LivePay = string
 const SORTS: Array<{ id: LiveSort; label: string; says: string }> = [
@@ -255,9 +255,10 @@ const PAYS: Array<{ id: PayKind; label: string }> = [
   { id: 'both', label: '% plus a fee' },
   { id: 'adspend', label: '% of ad spend' },
   { id: 'perorder', label: 'Per order' },
+  { id: 'perclick', label: 'Per click' },
   { id: 'guaranteed', label: 'Guaranteed' },
 ]
-const PAY_WORD: Record<PayKind, string> = { any: 'anything', flat: 'a flat fee', percent: 'a % of sales', both: 'a fee and a % of sales together', adspend: 'a % of ad spend', perorder: 'a fee per order', guaranteed: 'a guaranteed retainer' }
+const PAY_WORD: Record<PayKind, string> = { any: 'anything', flat: 'a flat fee', percent: 'a % of sales', both: 'a fee and a % of sales together', adspend: 'a % of ad spend', perorder: 'a fee per order', perclick: 'a fee per click', guaranteed: 'a guaranteed retainer' }
 const PAY_SAYS: Record<PayKind, string> = {
   any: 'Every brand, whatever it pays.',
   flat: 'Brands that pay a set amount per video first.',
@@ -266,6 +267,7 @@ const PAY_SAYS: Record<PayKind, string> = {
   adspend: 'Brands that pay a % of what they spend running your videos as ads.',
   guaranteed: 'Brands that pay a guaranteed retainer for a set number of videos.',
   perorder: 'Brands that pay a set amount for each order your videos bring.',
+  perclick: 'Brands that pay a set amount for each click on the ad running your video, counted from Meta.',
 }
 /** The pay filter in words: "a flat fee or a % of sales". */
 const payWords = (v: LivePay) => String(v || 'any').split(',').map((k) => PAY_WORD[k as PayKind]).filter(Boolean).join(' or ') || PAY_WORD.any

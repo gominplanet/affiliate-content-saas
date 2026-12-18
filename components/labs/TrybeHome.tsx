@@ -51,7 +51,8 @@ const ago = (iso: string | null) => {
 }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const fmt = (n: number | null | undefined) => (n == null ? 'Not read' : n.toLocaleString())
-const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$' ? `$${Math.round(n)}` : `${Math.round(n * 10) / 10}%`)
+// Cents under $10 (a fee per click is $0.10, never "$0").
+const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$' ? (n < 10 && !Number.isInteger(n) ? `$${n.toFixed(2)}` : `$${Math.round(n)}`) : `${Math.round(n * 10) / 10}%`)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>

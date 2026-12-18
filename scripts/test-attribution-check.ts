@@ -78,6 +78,12 @@ function main() {
     check(`${name}: ads running and no answer drafts the first question`, a?.kind === 'first' && a.trigger === 'ads-running' && /in the Trybe settings for your program, is the Attribution Model set to Meta or to Trybe \(7-day last click\)\?/.test(draftText('first', draftFactsOf(p))) && /which attribution setting do you use in Ads Manager/.test(draftText('first', draftFactsOf(p))), a)
   }
 
+  // Per click (Seb's count, 2026-12-18: 3,197 Trybe brands pay "$0.10 per click (max $150.00 per submission)").
+  const pc = parseListing('$0.10 per click (max $150.00 per submission, Videos only)')
+  check('a fee per click is read as per click, never as $150 per video', pc.basis === 'per_click' && pc.perClick === 0.1 && pc.perSubmission === null, pc)
+  check('a share of sales with a fee per click is a mix', parseListing('15% of GMV · $0.10 per click').basis === 'mixed')
+  const clickOnly = program({ brandName: 'Clicky', listingText: '$0.10 per click (up to $35.00 per submission)', ads: ads({ active: 3 }) })
+  check('per click only: no question about how sales are counted, and advice about clicks', planAsk(clickOnly, NOW, false) === null && adviceFor('unknown', 'per_click')?.title === 'Pays per click')
   // Listings.
   const mixed = parseListing('30% of GMV (Videos) · $25.00 per submission (Videos) · 30% of GMV (Statics)')
   check('"30% of GMV (Videos) · $25.00 per submission (Videos) · 30% of GMV (Statics)" is mixed, 30%, $25, model unknown', mixed.basis === 'mixed' && mixed.pct === 30 && mixed.perSubmission === 25 && mixed.hint === null, mixed)

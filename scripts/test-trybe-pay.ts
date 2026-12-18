@@ -130,5 +130,23 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
   check('an empty pay index is never kept for 12 hours', /if \(index\.read > 0\) \{ try \{ await admin\.from\('trybe_directory_meta'\)\.upsert\(\{ key: 'pay_index'/.test(R) && /Number\(\(hit\.value as \{ read\?: unknown \} \| null\)\?\.read\) > 0/.test(R))
 }
 
+// ── PER CLICK (Seb's count, 2026-12-18: 3,197 brands, TRYBE's META_ANALYTICS rules,
+// "$0.10 per click (max $150.00 per submission)"). Read before as a flat $0.10 a
+// video, guaranteed.
+{
+  const t = readTerm('$0.10 per click (max $150.00 per submission, Videos only)')
+  check('a fee per click is read as per click, its cap as the most per video', t?.kind === 'perClick' && t.amount === 0.1 && t.cap === 150, JSON.stringify(t))
+  check('"up to" caps too, and a cost per click', readTerm('$0.10 per click (up to $500.00 per submission, Videos)')?.cap === 500 && readTerm('$0.25 CPC')?.kind === 'perClick')
+  const only = estimatePay({ lines: ['$0.10 per click (up to $35.00 per submission)'] })
+  check('per click only: no dollar figure, nothing guaranteed, depends on clicks, capped per video', only.dollars == null && only.basis === 'variable' && only.short === 'Depends on clicks' && !only.guaranteed && only.maxPer === 35 && only.plus.some((p) => /\$0\.10 for each click on your video’s ad, up to \$35 a video/.test(p)), JSON.stringify(only))
+  const both = estimatePay({ lines: ['$50.00 per submission', '$0.10 per click (max $150.00 per submission)'] })
+  check('a flat fee with per click: the fee is the figure, the clicks are on top', both.dollars === 50 && both.basis === 'terms' && both.plus.some((p) => /for each click/.test(p)) && both.kinds.includes('perClick'))
+  const r = payReadOf(['$0.10 per click'])
+  check('the pay filter: per click is its own kind, never a flat fee', r.kind === null && r.dollars === null && !!r.kinds?.includes('perClick') && payPasses(r, 'perclick') && !payPasses(r, 'flat') && !payPasses(payReadOf(['$50 per submission']), 'perclick'))
+  const entry = (rules: unknown[]) => ({ id: 'p-1', brandId: 'b-1', brand: { id: 'b-1', name: 'Kestrel', currency: 'USD' }, program: { id: 'p-1', name: 'Base', rules } })
+  check('a Meta rule without words is read by its metric: per click, or a share of sales', payLines(entry([{ type: 'META_ANALYTICS', value: '0.10', isActive: true, metricType: 'link_clicks' }]))[0] === '$0.10 per click'
+    && payLines(entry([{ type: 'META_ANALYTICS', value: '20', isActive: true, metricType: 'purchase_value_percentage' }]))[0] === '20% of sales from its ads')
+}
+
 if (failed) { console.error(`\n${failed} TRYBE pay check(s) failed`); process.exit(1) }
 console.log('\nALL PASS')

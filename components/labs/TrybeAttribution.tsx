@@ -469,7 +469,7 @@ function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
             <label className="inline-flex flex-col text-[11.5px]" style={soft}>Pays on
               <select value={basis} onChange={(e) => setBasis(e.target.value as PayBasis | '')} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
                 <option value="">As Trybe lists it</option>
-                {(['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'flat_fee', 'mixed'] as PayBasis[]).map((b) => <option key={b} value={b}>{BASIS_WORDS[b]}</option>)}
+                {(['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'per_click', 'flat_fee', 'mixed'] as PayBasis[]).map((b) => <option key={b} value={b}>{BASIS_WORDS[b]}</option>)}
               </select>
             </label>
             <label className="inline-flex flex-col text-[11.5px]" style={soft}>Answered by

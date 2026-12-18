@@ -83,7 +83,7 @@ import { mergeDirectory, directorySearchText, nicheScore, readCategories, siteSe
 import { samplePool, replyPool, metaSeries, timelineOf, dossierProducts, profileIdOf } from '@/lib/trybe-dossier'
 import { AD_READS_PREFIX, MOMENTUM_MAX_DAYS, addAdRead, readAdReads, readsFromChanges, momentumOf, type AdRead } from '@/lib/trybe-momentum'
 import { evidenceOf, retainerOf } from '@/lib/trybe-evidence'
-import { dailySeries, windowTotals, adsMovers, payMoves, payIndex, type ChangeRow } from '@/lib/trybe-home'
+import { dailySeries, windowTotals, adsMovers, payMoves, payIndex, PAY_INDEX_V, type ChangeRow } from '@/lib/trybe-home'
 import { TOP100, adSpendProof, samplesProof, sampleSignsByBrand, activityCounts, activityDigest, cleanProfile, pushesOf, readTop100Ask, readCatalogSamples, CATALOG_KEEP_DAYS, CATALOG_READS_MAX, CATALOG_REFRESH_CHUNK, type Activity, type CatalogSamples } from '@/lib/trybe-top100'
 import { filmedBrandIds, filmedVideos } from '@/lib/tiktok-filmed'
 import { filmedLine, withFilmedLine } from '@/lib/tiktok-match-words'
@@ -3538,7 +3538,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       const { data: hit } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', 'pay_index').maybeSingle()
       // An index that read no brand is never kept (Seb's check, 2026-11-06:
       // no pay was read at all for a while); it is worked out again.
-      if (hit?.updated_at && Date.now() - Date.parse(hit.updated_at) < 12 * 3_600_000 && Number((hit.value as { read?: unknown } | null)?.read) > 0) index = hit.value as typeof index
+      if (hit?.updated_at && Date.now() - Date.parse(hit.updated_at) < 12 * 3_600_000 && Number((hit.value as { read?: unknown } | null)?.read) > 0 && (hit.value as { v?: unknown } | null)?.v === PAY_INDEX_V) index = hit.value as typeof index
       if (!index) {
         const since = await listedSince(admin)
         const pr = await allRows<{ pay_text: string | null }>(() => { let q = admin.from('trybe_directory').select('pay_text'); if (since) q = q.gte('last_seen_at', since); return q.order('brand_id', { ascending: true }) }, 20000)

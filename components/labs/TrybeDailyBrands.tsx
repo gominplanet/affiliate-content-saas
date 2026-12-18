@@ -19,7 +19,7 @@ const AMBER = '#B45309'
 const soft = { color: 'var(--text-3)' }
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold disabled:opacity-50'
 
-const PAY_WORDS: Record<PayType, string> = { any: '', flat: 'Pays per video', percent: 'Pays a % of sales', both: 'Pays per video and a %', adspend: 'Pays a % of ad spend', perorder: 'Pays per order', guaranteed: 'Guaranteed pay' }
+const PAY_WORDS: Record<PayType, string> = { any: '', flat: 'Pays per video', percent: 'Pays a % of sales', both: 'Pays per video and a %', adspend: 'Pays a % of ad spend', perorder: 'Pays per order', perclick: 'Pays per click', guaranteed: 'Guaranteed pay' }
 const SORT_WORDS: Partial<Record<BrowseSort, string>> = { picks: 'Best picks first', pay: 'Best pay first', spend: 'Most ad spend first', roomPay: 'Room and pay first', payouts: 'Biggest payouts first', creators: 'Fewest creators first', newest: 'Newest first', adsPerCreator: 'Most ads per creator first' }
 
 /** The search in words: what is searched, then each filter, then the order. Pure. */

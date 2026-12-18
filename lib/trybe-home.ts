@@ -63,11 +63,11 @@ export function adsMovers(changes: ChangeRow[], days: number, now = Date.now(), 
 }
 
 /** A pay text's flat dollars per approved video and its percent of sales, read. */
-export function payFigures(text: string | null): { flat: number | null; gmv: number | null; adSpend: number | null; kinds: TermKind[] } {
-  if (!text) return { flat: null, gmv: null, adSpend: null, kinds: [] }
+export function payFigures(text: string | null): { flat: number | null; gmv: number | null; adSpend: number | null; click: number | null; kinds: TermKind[] } {
+  if (!text) return { flat: null, gmv: null, adSpend: null, click: null, kinds: [] }
   const { terms } = readTerms(String(text).split(/\s*[+;\n]\s*|\s+and\s+/i).filter(Boolean))
   const best = (k: TermKind) => { const a = terms.filter((t) => t.kind === k).map((t) => t.amount); return a.length ? Math.max(...a) : null }
-  return { flat: best('flat'), gmv: best('gmv'), adSpend: best('adSpend'), kinds: Array.from(new Set(terms.map((t) => t.kind))) }
+  return { flat: best('flat'), gmv: best('gmv'), adSpend: best('adSpend'), click: best('perClick'), kinds: Array.from(new Set(terms.map((t) => t.kind))) }
 }
 
 export interface PayMove { brand_id: string; before: string; after: string; dir: 'up' | 'down' | 'changed'; at: string; delta: string | null }
@@ -85,14 +85,17 @@ export function payMoves(changes: ChangeRow[], days: number, now = Date.now()): 
     let delta: string | null = null
     if (a.flat != null && b.flat != null && a.flat !== b.flat) { dir = b.flat > a.flat ? 'up' : 'down'; delta = `$${a.flat} to $${b.flat} a video` }
     else if (a.gmv != null && b.gmv != null && a.gmv !== b.gmv) { dir = b.gmv > a.gmv ? 'up' : 'down'; delta = `${a.gmv}% to ${b.gmv}% of sales` }
+    else if (a.click != null && b.click != null && a.click !== b.click) { dir = b.click > a.click ? 'up' : 'down'; delta = `$${a.click.toFixed(2)} to $${b.click.toFixed(2)} a click` }
     else if (a.flat == null && b.flat != null) { dir = 'up'; delta = `now $${b.flat} a video` }
     out.push({ brand_id: c.brand_id, before: c.before, after: c.after, dir, at: c.at, delta })
   }
   return out.sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
 }
 
-export interface PayIndexRow { kind: 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'retainer'; label: string; brands: number; share: number; median: number | null; p25: number | null; p75: number | null; unit: '$' | '%' }
-export interface PayIndex { brands: number; read: number; rows: PayIndexRow[]; flatBands: Array<{ label: string; n: number }> }
+export interface PayIndexRow { kind: 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'perClick' | 'retainer'; label: string; brands: number; share: number; median: number | null; p25: number | null; p75: number | null; unit: '$' | '%' }
+/** Bumped when the reading changes, so a kept index is worked out again (2: per click, 2026-12-18). */
+export const PAY_INDEX_V = 2
+export interface PayIndex { v?: number; brands: number; read: number; rows: PayIndexRow[]; flatBands: Array<{ label: string; n: number }> }
 
 const quant = (a: number[], q: number) => (a.length ? a[Math.min(a.length - 1, Math.max(0, Math.round(q * (a.length - 1))))] : null)
 
@@ -100,7 +103,7 @@ const quant = (a: number[], q: number) => (a.length ? a[Math.min(a.length - 1, M
  *  it and the middle and typical range of the figure; and how flat fees per
  *  video spread. Brands whose pay text MVP could not read are counted apart. Pure. */
 export function payIndex(texts: Array<string | null>): PayIndex {
-  const vals: Record<PayIndexRow['kind'], number[]> = { flat: [], gmv: [], adSpend: [], perOrder: [], retainer: [] }
+  const vals: Record<PayIndexRow['kind'], number[]> = { flat: [], gmv: [], adSpend: [], perOrder: [], perClick: [], retainer: [] }
   let read = 0
   for (const t of texts) {
     if (!t) continue
@@ -115,10 +118,11 @@ export function payIndex(texts: Array<string | null>): PayIndex {
       // Implausible figures are left out of the middle and range.
       if ((k === 'gmv' || k === 'adSpend') && (term.amount <= 0 || term.amount > 80)) continue
       if ((k === 'flat' || k === 'perOrder') && (term.amount <= 0 || term.amount > 5000)) continue
+      if (k === 'perClick' && (term.amount <= 0 || term.amount > 50)) continue
       vals[k].push(term.amount)
     }
   }
-  const LABEL: Record<PayIndexRow['kind'], string> = { flat: 'Flat fee per approved video', gmv: '% of sales', adSpend: '% of ad spend', perOrder: 'Per order', retainer: 'Monthly retainer' }
+  const LABEL: Record<PayIndexRow['kind'], string> = { flat: 'Flat fee per approved video', gmv: '% of sales', adSpend: '% of ad spend', perOrder: 'Per order', perClick: 'Per click on the ad', retainer: 'Monthly retainer' }
   const rows = (Object.keys(vals) as PayIndexRow['kind'][]).map((k) => {
     const a = vals[k].slice().sort((x, y) => x - y)
     return { kind: k, label: LABEL[k], brands: a.length, share: read ? Math.round((a.length / read) * 100) : 0, median: quant(a, 0.5), p25: quant(a, 0.25), p75: quant(a, 0.75), unit: (k === 'gmv' || k === 'adSpend' ? '%' : '$') as '$' | '%' }
@@ -126,5 +130,5 @@ export function payIndex(texts: Array<string | null>): PayIndex {
   const flat = vals.flat
   const bands = [[0, 25, 'Under $25'], [25, 50, '$25 to $50'], [50, 100, '$50 to $100'], [100, 250, '$100 to $250'], [250, Infinity, '$250 or more']] as const
   const flatBands = bands.map(([lo, hi, label]) => ({ label, n: flat.filter((v) => v >= lo && v < hi).length }))
-  return { brands: texts.length, read, rows, flatBands }
+  return { v: PAY_INDEX_V, brands: texts.length, read, rows, flatBands }
 }

@@ -95,7 +95,10 @@ export function programRuleLines(raw: unknown): string[] {
     if (type === 'FLAT_PER_APPROVED_SUBMISSION') out.push(`$${amountWords(amount)} per approved video`)
     else if (perOrder) out.push(`$${amountWords(amount)} per order`)
     else if (type === 'PERCENTAGE_GMV') out.push(`${amount}% of GMV`)
-    else if (type === 'META_ANALYTICS') out.push(`${amount}% of sales from its ads`)
+    // META_ANALYTICS is pay read from the brand's Meta numbers, by its metric:
+    // most often a fee per click ("$0.10 per click"; Seb's count, 2026-12-18:
+    // 3,197 brands), else a share of sales from its ads.
+    else if (type === 'META_ANALYTICS') out.push(/click/i.test(String(r.metricType || '')) ? `$${amountWords(amount)} per click` : `${amount}% of sales from its ads`)
   }
   return out
 }
@@ -125,10 +128,13 @@ export function payLines(raw: unknown, kept?: string | null): string[] {
   return out.slice(0, 12)
 }
 
-export type TermKind = 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'retainer' | 'bonus'
+// PER CLICK (Seb's count, 2026-12-18: 3,197 brands on TRYBE pay "$0.10 per
+// click (max $150.00 per submission)", read from Meta). Read before, it was a
+// flat $0.10 a video, guaranteed: wrong on every count.
+export type TermKind = 'flat' | 'gmv' | 'adSpend' | 'perOrder' | 'perClick' | 'retainer' | 'bonus'
 export interface PayTerm {
   kind: TermKind
-  /** Dollars for flat, perOrder, retainer, bonus; a percent for gmv and adSpend. */
+  /** Dollars for flat, perOrder, perClick, retainer, bonus; a percent for gmv and adSpend. */
   amount: number
   /** "up to $100": the most this term pays per video, in dollars. */
   cap: number | null
@@ -172,6 +178,7 @@ export function readTerm(text: string): PayTerm | null {
   }
   if (pct != null && /ad spend|ad performance|of spend|media spend/.test(low)) return { kind: 'adSpend', amount: pct, cap, videos: null, text: s }
   if (pct != null) return { kind: 'gmv', amount: pct, cap, videos: null, text: s }
+  if (usd != null && /\bper\s+(?:link\s+)?click\b|\/\s*click\b|\bcpc\b/.test(low)) return { kind: 'perClick', amount: usd, cap, videos: null, text: s }
   if (usd != null && /bonus/.test(low)) return { kind: 'bonus', amount: usd, cap, videos: null, text: s }
   if (usd != null && /per\s+(order|sale|conversion|purchase)|\/\s*(order|sale)|each (order|sale)/.test(low)) return { kind: 'perOrder', amount: usd, cap, videos: null, text: s }
   if (usd != null) return { kind: 'flat', amount: usd, cap, videos: null, text: s }
@@ -234,7 +241,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
   const kinds = Array.from(new Set(terms.map((t) => t.kind)))
   const gmv = terms.filter((t) => t.kind === 'gmv').map((t) => t.amount)
   const percent = gmv.length ? Math.max(...gmv) : null
-  const caps = terms.filter((t) => (t.kind === 'gmv' || t.kind === 'adSpend' || t.kind === 'perOrder') && t.cap != null).map((t) => t.cap as number)
+  const caps = terms.filter((t) => (t.kind === 'gmv' || t.kind === 'adSpend' || t.kind === 'perOrder' || t.kind === 'perClick') && t.cap != null).map((t) => t.cap as number)
   const maxPer = caps.length ? Math.min(...caps) : null
   const plus: string[] = []
   const math: string[] = []
@@ -244,6 +251,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
     if (t.kind === 'gmv') plus.push(`plus ${t.amount}% of the sales your videos make${cap}`)
     if (t.kind === 'adSpend') plus.push(`plus ${t.amount}% of what the brand spends running your videos as ads${cap}`)
     if (t.kind === 'perOrder') plus.push(`plus ${money(t.amount)} per order${cap}`)
+    if (t.kind === 'perClick') plus.push(`plus ${money(t.amount)} for each click on your video\u2019s ad${t.cap != null ? `, up to ${money(t.cap)} a video` : ''}`)
     if (t.kind === 'bonus') plus.push(`a ${money(t.amount)} bonus (${t.text})`)
   }
   // The fixed part: the best flat fee (a cap holds it down) plus a retainer
@@ -273,7 +281,7 @@ export function estimatePay(input: { lines: string[]; yours?: { earnings: number
     return { dollars: fixed, basis: 'terms', short: `${money(fixed)} a video${plus.length ? ' +' : ''}`, capped, guaranteed: true, kinds, percent, maxPer, math, plus }
   }
   if (terms.length) {
-    const lead = terms.find((t) => t.kind === 'gmv') ? 'Depends on sales' : terms.find((t) => t.kind === 'adSpend') ? 'Depends on ad spend' : 'Depends on orders'
+    const lead = terms.find((t) => t.kind === 'gmv') ? 'Depends on sales' : terms.find((t) => t.kind === 'adSpend') ? 'Depends on ad spend' : terms.find((t) => t.kind === 'perClick') ? 'Depends on clicks' : 'Depends on orders'
     return { dollars: null, basis: 'variable', short: lead, capped, guaranteed: false, kinds, percent, maxPer,
       math: ['It pays on results only, so MVP gives no dollar figure until members have results with it.'], plus }
   }
