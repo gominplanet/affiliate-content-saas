@@ -215,7 +215,8 @@ export function readPay(text: string | null | undefined): PayRead {
   return { kind, dollars, percent }
 }
 
-export const BROWSE_SORTS = ['match', 'picks', 'pay', 'spend', 'roomPay', 'payouts', 'creators', 'fit', 'newest', 'adsPerCreator'] as const
+// metaCounted (Seb, 2026-12-18: "sort by meta counted brands first"): lib/trybe-pay salesCountedBy.
+export const BROWSE_SORTS = ['match', 'picks', 'pay', 'spend', 'roomPay', 'payouts', 'creators', 'fit', 'newest', 'adsPerCreator', 'metaCounted'] as const
 export type BrowseSort = typeof BROWSE_SORTS[number]
 export const PAY_TYPES = ['any', 'flat', 'percent', 'both', 'adspend', 'perorder', 'perclick', 'guaranteed'] as const
 export type PayType = typeof PAY_TYPES[number]

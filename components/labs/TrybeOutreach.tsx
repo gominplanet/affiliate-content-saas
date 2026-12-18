@@ -234,7 +234,7 @@ const REQUEST_WORDS: Record<RequestState, { label: string; color: string; bg: st
   pending: { label: 'Pending', color: AMBER, bg: 'rgba(180,83,9,0.10)' },
   declined: { label: 'Declined or expired', color: RED, bg: 'rgba(220,38,38,0.10)' },
 }
-type LiveSort = 'match' | 'picks' | 'pay' | 'spend' | 'roomPay' | 'payouts' | 'creators' | 'fit' | 'newest' | 'adsPerCreator'
+type LiveSort = 'match' | 'picks' | 'pay' | 'spend' | 'roomPay' | 'payouts' | 'creators' | 'fit' | 'newest' | 'adsPerCreator' | 'metaCounted'
 type PayKind = 'any' | 'flat' | 'percent' | 'both' | 'adspend' | 'perorder' | 'perclick' | 'guaranteed'
 /** The pay filter: one kind, several joined with commas ("flat,percent"), or any. */
 type LivePay = string
@@ -248,6 +248,7 @@ const SORTS: Array<{ id: LiveSort; label: string; says: string }> = [
   { id: 'creators', label: 'Fewest creators', says: 'Fewest creators first: less competition for each brand.' },
   { id: 'fit', label: 'Best fit', says: 'Highest AI fit score for this search first. Brands not scored for it come after, then the ones the AI said do not fit it.' },
   { id: 'newest', label: 'Newest', says: 'Newest on TRYBE first, by when MVP first saw each brand.' },
+  { id: 'metaCounted', label: 'Meta-counted sales first', says: 'Brands whose sales are counted with Meta\u2019s own numbers first, where views and later buys can count, then brands counting both ways, then Trybe\u2019s own tracking (7-day last click), then brands paying nothing on sales. Best match within each. Read from each brand\u2019s pay rule on TRYBE.' },
   { id: 'adsPerCreator', label: 'Most ads per creator', says: 'Most Meta ads running for each creator it has first: a big ad budget shared by few creators. While TRYBE gives no creator counts, for each creator review instead. Brands MVP has not counted Meta ads for come after, best rated first. Star brands runs this over all of TRYBE.' },
 ]
 const PAYS: Array<{ id: PayKind; label: string }> = [

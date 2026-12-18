@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ruleText, payLines, readTerm, estimatePay, payReadOf, payCurrency, USD_PER, salesCountedBy } from '../lib/trybe-pay'
 import { readDirectoryItem } from '../lib/trybe-directory'
-import { payPasses } from '../lib/trybe-outreach'
+import { payPasses, BROWSE_SORTS } from '../lib/trybe-outreach'
 import { crowdOf, mergeSnapshot, pickBaseline, isNewBrand, readFilters, filterCheck, readDirStats } from '../lib/trybe-finder'
 import { pickScore, staticsOf, readPriorities, DEFAULT_PRIORITIES, weighScore } from '../lib/trybe-pick'
 
@@ -196,6 +196,20 @@ check('the pay figure never goes into a message to a brand', /never put a rate i
   const said = FIN.slice(FIN.indexOf('export const COUNTED_BY_WORDS'), FIN.indexOf('\n', FIN.indexOf('export const COUNTED_BY_FROM')))
   check('its words say where the reading comes from, with no dashes', /the rule underneath says who counts the sales/.test(said) && /7-day last click/.test(said) && !/[\u2013\u2014]|\s-\s/.test(said))
   check('Sales tracking reads the rules from TRYBE\u2019s brand list, only the rules and the offer name', /from\('trybe_directory'\)\.select\('brand_id, rules:raw->program->rules, offer:raw->program->>name'\)/.test(A) && /salesCountedBy\(r\.rules\)/.test(A) && /trybeCounts: p\.trybeCounts/.test(A))
+}
+
+// ── META-COUNTED SALES FIRST (Seb, 2026-12-18: "sort by meta counted brands
+// first"). Meta's numbers, then both, then Trybe's own tracking, then brands
+// paying nothing on sales, best match within each, over the wider pool.
+{
+  const R2 = read('app/api/labs/trybe/route.ts')
+  check('the sort is one the browse accepts', (BROWSE_SORTS as readonly string[]).includes('metaCounted'))
+  check('it ranks Meta, then both, then Trybe, then none, best match within each', /const COUNTED_RANK = \{ platform: 3, both: 2, trybe: 1 \} as const/.test(R2) && /sort === 'metaCounted' \? countedRank\(b\) - countedRank\(a\) \|\| byMatch\(a, b\)/.test(R2))
+  check('it reads the wider pool, like the other sorts that reorder', /sort === 'adsPerCreator' \|\| sort === 'metaCounted' \|\|[^\n]*\? 1200 : 400/.test(R2))
+  const O2 = read('components/labs/TrybeOutreach.tsx')
+  const entry = (O2.match(/\{ id: 'metaCounted', label: 'Meta-counted sales first', says: '[^\n]*\}/) || [''])[0]
+  check('Find brands offers it by name and says the order', !!entry && /Meta\\u2019s own numbers first/.test(entry) && /then brands counting both ways, then Trybe\\u2019s own tracking \(7-day last click\), then brands paying nothing on sales\. Best match within each\./.test(entry) && !/[\u2013\u2014]|\s-\s/.test(entry), entry)
+  check('the daily list names it too', /metaCounted: 'Meta-counted sales first'/.test(read('components/labs/TrybeDailyBrands.tsx')))
 }
 
 if (failed) { console.error(`\n${failed} TRYBE pay check(s) failed`); process.exit(1) }

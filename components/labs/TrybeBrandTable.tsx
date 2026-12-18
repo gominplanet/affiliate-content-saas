@@ -12,6 +12,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { readSavedParts, partWord } from '@/lib/trybe-score'
 import { ArrowDown, ArrowUp, ArrowUpRight, Trophy } from 'lucide-react'
 import { BrandMark, BrandWhat, proofTitle, MaxPerChip, MomentumChip } from '@/components/labs/TrybeFinderControls'
+import { COUNTED_BY_WORDS, COUNTED_BY_FROM } from '@/lib/trybe-finder'
 import { retainerSource } from '@/lib/trybe-evidence'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
@@ -26,7 +27,7 @@ import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
 
-type Col = 'pick' | 'brand' | 'pay' | 'retainer' | 'month' | 'paidOut' | 'meta' | 'top100' | 'rating' | 'samples' | 'tiktok' | 'room' | 'decides' | 'approves' | 'answers'
+type Col = 'pick' | 'brand' | 'pay' | 'retainer' | 'month' | 'paidOut' | 'counted' | 'meta' | 'top100' | 'rating' | 'samples' | 'tiktok' | 'room' | 'decides' | 'approves' | 'answers'
 const TIERS = ['$1K+', '$5K+', '$10K+', '$25K+', '$50K+', '$100K+', '$200K+', '$500K+', '$1M+']
 const tierRank = (b: string | null | undefined) => { if (!b) return -1; const i = TIERS.indexOf(b.trim()); if (i >= 0) return i; const n = parseFloat(String(b).replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n / 1000 : -1 }
 const metaOf = (b: Row): number | null => (typeof b.meta_ads === 'number' && b.meta_fresh && (b.meta_trust === 'own' || b.meta_trust === 'unchecked') ? b.meta_ads : null)
@@ -60,6 +61,9 @@ function key(b: Row, c: Col): number | string | null {
     // Not on TikTok Shop is the better side (less competition), so it sorts first.
     case 'tiktok': return b.tiktok_shop === false ? 1 : b.tiktok_shop === true ? 0 : null
     case 'approves': return typeof b.approval === 'number' ? b.approval : null
+    // META-COUNTED FIRST (Seb, 2026-12-18): Meta's numbers, then both ways,
+    // then Trybe's own tracking; a brand paying nothing on sales after them.
+    case 'counted': return b.counted_by === 'platform' ? 3 : b.counted_by === 'both' ? 2 : b.counted_by === 'trybe' ? 1 : null
     // Members' answer rate first, then TRYBE's own chat score, as the row shows them.
     case 'answers': return typeof b.replies?.rate === 'number' ? 1000 + b.replies.rate : readSavedParts(b.trybe_parts)?.chat ?? null
   }
@@ -72,6 +76,7 @@ const COLS: Array<{ id: Col; label: string; short: string; title: string; align?
   { id: 'retainer', label: 'Retainer', short: 'retainer', title: 'Offers creators a retainer: in its TRYBE pay terms, or its own words. Hover one to read where' },
   { id: 'month', label: 'Pays a month', short: 'a month', title: 'What it pays TRYBE creators a month, estimated: its videos approved in the last 30 days times its pay per video', align: 'right' },
   { id: 'paidOut', label: 'Paid out', short: 'paid out', title: 'TRYBE’s payout range for the brand, all time' },
+  { id: 'counted', label: 'Sales counted by', short: 'Meta-counted sales first', title: 'Who counts its sales, from its pay rule on TRYBE: Meta’s numbers first, then both ways, then Trybe’s own tracking (7-day last click)' },
   { id: 'meta', label: 'Meta ads', short: 'Meta ads', title: 'Its own Meta ads running, counted in the last four weeks', align: 'right' },
   { id: 'top100', label: 'Top 100', short: 'Top 100', title: 'Its videos seen in TRYBE’s Top 100', align: 'right' },
   { id: 'rating', label: 'Rating', short: 'rating', title: 'Creators’ stars on TRYBE', align: 'right' },
@@ -91,7 +96,7 @@ const COLS: Array<{ id: Col; label: string; short: string; title: string; align?
 // its own sort button under the group's heading.
 const GROUPS: Array<{ id: string; label: string; facts: Col[]; width: string }> = [
   { id: 'brand', label: 'Brand', facts: ['brand', 'pick'], width: '30%' },
-  { id: 'pay', label: 'Pay', facts: ['pay', 'month', 'paidOut', 'retainer'], width: '23%' },
+  { id: 'pay', label: 'Pay', facts: ['pay', 'month', 'paidOut', 'retainer', 'counted'], width: '23%' },
   { id: 'reach', label: 'Ads and reach', facts: ['meta', 'top100', 'tiktok'], width: '21%' },
   { id: 'creators', label: 'Room and creators', facts: ['room', 'rating', 'samples', 'approves', 'answers', 'decides'], width: '26%' },
 ]
@@ -102,7 +107,7 @@ const colOf = (c: Col) => COLS.find((x) => x.id === c)!
 // MVP had the value for none of the brands on screen, so every row tied and
 // the list stayed as it was, which looked exactly like a broken button.
 const NOUN: Record<Col, string> = {
-  pick: 'an MVP pick', brand: 'a name', pay: 'a pay per video', retainer: 'a retainer', month: 'a monthly pay estimate', paidOut: 'a paid out range',
+  pick: 'an MVP pick', brand: 'a name', pay: 'a pay per video', retainer: 'a retainer', month: 'a monthly pay estimate', paidOut: 'a paid out range', counted: 'a rule paying on sales',
   meta: 'a Meta ad count', top100: 'a Top 100 read', rating: 'a rating', samples: 'a samples read', tiktok: 'a TikTok Shop check',
   room: 'a room read', decides: 'a decision time', approves: 'an approval rate', answers: 'an answer rate',
 }
@@ -113,13 +118,15 @@ const WHY: Partial<Record<Col, string>> = {
   answers: 'An answer rate shows once 5 MVP members have messaged a brand, or once TRYBE\u2019s own chat score is read from its page.',
   decides: 'A decision time shows once MVP members have had videos decided by a brand, or once TRYBE\u2019s own review score is read from its page.',
   rating: 'A rating shows once creators have rated the brand on TRYBE.',
+  counted: 'They pay only per video, on ad spend or per click, so no one counts their sales for pay.',
 }
 
 /** What a sort did, in words, when it could not order every row: none known
  *  says the order did not change and why; some known says they lead. */
 export function sortNote(c: Col, known: number, total: number): string | null {
   if (!total || known >= total) return null
-  if (known === 0) return `None of these ${total} brands has ${NOUN[c]} yet, so the order did not change.${WHY[c] ? ` ${WHY[c]}` : ''}`
+  // A pay rule is not waiting to be read: a brand paying nothing on sales has no such rule, so no "yet".
+  if (known === 0) return `None of these ${total} brands has ${NOUN[c]}${c === 'counted' ? '' : ' yet'}, so the order did not change.${WHY[c] ? ` ${WHY[c]}` : ''}`
   return `${known} of ${total} brands ${known === 1 ? 'has' : 'have'} ${NOUN[c]}, so ${known === 1 ? 'it comes' : 'they come'} first. The other ${total - known} keep their order below.`
 }
 
@@ -174,13 +181,13 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
   // table says it (blank where MVP has not read it, never a zero).
   function download() {
     const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-    const head = ['Brand', 'Website', 'Categories', 'MVP pick', 'A video pays ($)', 'Pay on TRYBE', 'Retainer', 'Pays a month ($)', 'Paid out', 'Meta ads', 'Top 100 videos', 'Rating', 'Reviews', 'Samples', 'TikTok Shop', 'Room', 'Room and pay', 'Days to decide', 'Approves (%)', 'Answers (%)', 'On your list']
+    const head = ['Brand', 'Website', 'Categories', 'MVP pick', 'A video pays ($)', 'Pay on TRYBE', 'Retainer', 'Pays a month ($)', 'Paid out', 'Meta ads', 'Top 100 videos', 'Rating', 'Reviews', 'Samples', 'TikTok Shop', 'Room', 'Room and pay', 'Days to decide', 'Approves (%)', 'Answers (%)', 'On your list', 'Sales counted by']
     const lines = rows.map((b) => [
       b.name, b.website, (b.categories || []).join('; '), typeof b.pick === 'number' ? Math.round(b.pick) : '',
       b.pay_est?.dollars != null ? Math.round(b.pay_est.dollars) : '', b.pay_text || '', b.retainer ? retainerSource(b.retainer) : '', typeof b.spend?.dollars === 'number' ? Math.round(b.spend.dollars) : '', b.earnings_bucket || '', metaOf(b) ?? '',
       typeof b.top100_hits === 'number' ? b.top100_hits : '', typeof b.review_rating === 'number' ? b.review_rating : '', typeof b.review_count === 'number' ? b.review_count : '',
       b.proof?.app ? 'App, none needed' : b.stats?.samples === true ? 'Yes' : b.stats?.samples === false ? 'No' : '', b.tiktok_shop === true ? 'Yes' : b.tiktok_shop === false ? 'No' : '', b.crowd?.level || '', b.room_pay?.words || '', typeof b.review?.reviewDays === 'number' ? b.review.reviewDays : '',
-      typeof b.approval === 'number' ? Math.round(b.approval * 100) : '', typeof b.replies?.rate === 'number' ? Math.round(b.replies.rate * 100) : '', whereOf(b) || '',
+      typeof b.approval === 'number' ? Math.round(b.approval * 100) : '', typeof b.replies?.rate === 'number' ? Math.round(b.replies.rate * 100) : '', whereOf(b) || '', b.counted_by ? COUNTED_BY_WORDS[b.counted_by as 'trybe' | 'platform' | 'both'].label : '',
     ].map(cell).join(','))
     const blob = new Blob([[head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
@@ -334,6 +341,9 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                   <div className={sub} style={muted}>
                     <span title={b.spend?.why || undefined} style={hl('month')}>{typeof b.spend?.dollars === 'number' ? <><span className="font-semibold" style={{ color: b.spend.dollars > 0 ? 'var(--text)' : 'var(--text-3)' }}>${Math.round(b.spend.dollars).toLocaleString()}</span> a month</> : 'A month not known'}</span>
                     <span title={proofTitle(b.evidence?.pays)} style={hl('paidOut')}>{b.earnings_bucket ? <>Paid out <span className="font-semibold" style={{ color: 'var(--text)' }}>{b.earnings_bucket}</span>{b.tier_up && <ArrowUpRight size={11} className="inline -mt-0.5" style={{ color: GRADE.strong.color }} aria-label="Went up lately" />}</> : 'Paid out not shown'}</span>
+                    <span title={b.counted_by ? `${COUNTED_BY_WORDS[b.counted_by as 'trybe' | 'platform' | 'both'].says} ${COUNTED_BY_FROM}` : 'It pays only per video, on ad spend or per click, so no one counts sales for its pay.'} style={hl('counted')}>
+                      {b.counted_by ? <span className="font-semibold" style={{ color: b.counted_by === 'platform' ? '#0E7490' : 'var(--text)' }}>{COUNTED_BY_WORDS[b.counted_by as 'trybe' | 'platform' | 'both'].chip}</span> : 'Pays nothing on sales'}
+                    </span>
                   </div>
                 </td>
                 {/* ADS AND REACH: Meta ads, Top 100, TikTok Shop */}

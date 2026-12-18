@@ -2191,7 +2191,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // best bets) would never reach the list from 400.
     // My top 100 reads the widest pool: it is left with only the brands that
     // pass every check, so it starts from as many fits as the search gives.
-    const pool = top100 ? 2400 : sort === 'picks' || sort === 'creators' || sort === 'spend' || sort === 'roomPay' || sort === 'payouts' || sort === 'adsPerCreator' || readFilters(body.filters).minRating ? 1200 : 400
+    const pool = top100 ? 2400 : sort === 'picks' || sort === 'creators' || sort === 'spend' || sort === 'roomPay' || sort === 'payouts' || sort === 'adsPerCreator' || sort === 'metaCounted' || readFilters(body.filters).minRating ? 1200 : 400
     // FINDER (Seb, 2026-10-14, after Rob's Oink Blue video): the creator's
     // priorities, stars and filters. Priorities sent by the page win, so a
     // change ranks at once; else the saved ones.
@@ -2662,6 +2662,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     }
     const adsOrder = (a: typeof ranked[number], b: typeof ranked[number]) => { const ga = adsRank(a), gb = adsRank(b); return gb[0] - ga[0] || gb[1] - ga[1] }
     const stars = (x: typeof ranked[number]) => ratingOf(x.r)?.stars ?? 0
+    // META-COUNTED FIRST (Seb, 2026-12-18): sales counted with Meta's numbers,
+    // then both ways, then Trybe's own tracking, then no sales rule.
+    const COUNTED_RANK = { platform: 3, both: 2, trybe: 1 } as const
+    const countedRank = (x: typeof ranked[number]) => { const c = countedBy.get(x.r.brand_id); return c ? COUNTED_RANK[c] : 0 }
     ranked.sort((a, b) => knownFirst(a, b) || payKnownFirst(a, b) ||
       (sort === 'pay' ? payOrder(b) - payOrder(a) || byMatch(a, b)
         : sort === 'spend' ? spendOrder(b) - spendOrder(a) || byMatch(a, b)
@@ -2671,6 +2675,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           : sort === 'fit' ? fit(b.r.brand_id) - fit(a.r.brand_id) || byMatch(a, b)
             : sort === 'picks' ? weighed(b) - weighed(a) || byMatch(a, b)
             : sort === 'newest' ? time(b.r.first_seen_at) - time(a.r.first_seen_at) || byMatch(a, b)
+            : sort === 'metaCounted' ? countedRank(b) - countedRank(a) || byMatch(a, b)
             : sort === 'adsPerCreator' ? adsOrder(a, b) || stars(b) - stars(a) || (b.r.top100_hits ?? 0) - (a.r.top100_hits ?? 0) || creators(a.r.total_creators) - creators(b.r.total_creators) || byMatch(a, b)
               : byMatch(a, b)))
     // Passed on (skipped) leaves the list too, like Oink's Pass, until undone.

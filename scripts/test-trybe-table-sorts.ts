@@ -43,5 +43,12 @@ const T = readFileSync('components/labs/TrybeBrandTable.tsx', 'utf8')
 check('the line is a status over the table, said as Sorted by', /<p role="status"[^>]*>\s*\{note && sort \? <><span className="font-semibold">Sorted by \{colOf\(sort\.col\)\.short\}:<\/span> \{note\}<\/> : null\}/.test(T))
 check('a sort with nothing to order is dimmed, still pressable', /opacity: known === 0 && brands\.length \? 0\.55 : 1/.test(T))
 
+// Meta-counted sales first (Seb, 2026-12-18): Meta's numbers, then both, then Trybe's own tracking, then none.
+const k = (by: string | null) => sortKeyOf({ counted_by: by } as Record<string, unknown>, 'counted')
+check('counted: Meta first, then both, then Trybe, brands paying nothing on sales last', (k('platform') as number) > (k('both') as number) && (k('both') as number) > (k('trybe') as number) && k(null) === null && sortKeyOf({}, 'counted') === null)
+const noneCounted = sortNote('counted', 0, 7) || ''
+check('counted, none known: says why without a "yet", since there is no rule to wait for', noneCounted === 'None of these 7 brands has a rule paying on sales, so the order did not change. They pay only per video, on ad spend or per click, so no one counts their sales for pay.', noneCounted)
+check('counted sits under Pay and goes in the sheet', /facts: \['pay', 'month', 'paidOut', 'retainer', 'counted'\]/.test(T) && /'Sales counted by'/.test(T) && /short: 'Meta-counted sales first'/.test(T))
+
 if (fails.length) { console.error(`trybe-table-sorts: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log('trybe-table-sorts: every sort orders the rows or says why it cannot, and decides and answers sort by what the row shows')
