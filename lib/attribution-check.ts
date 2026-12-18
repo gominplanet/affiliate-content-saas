@@ -9,13 +9,18 @@
 // with its date and the brand's own words, follows up when nobody answers,
 // and says what the answer means for the member's videos.
 //
-// The two ways a program can count a sale, as the brand-side setting names
-// them (to be confirmed in Trybe's own words):
-//   Trybe attribution    server-side, 7-day last click: the creator's ad must
-//                        be the very last thing the buyer clicked.
-//   Platform attribution the ad platform's own count (Meta's for Meta ads),
-//                        with the brand's window, often 7-day click / 1-day
-//                        view: any click in the window, or a view in a day.
+// The two ways a program can count a sale. In Trybe's own words (the brand's
+// commission rules, "Attribution Model: Applies to every % of GMV and $ per
+// order rule in this offer", as a Trybe brand team showed it on 2026-12-18):
+//   "Trybe, % of GMV: Server-side tracking. Precisely matches orders to
+//    creator submissions using a 7-day last-click model. Typically lower
+//    than what Meta reports."  MVP calls it Trybe attribution: the creator's
+//    ad must be the very last thing the buyer clicked in 7 days.
+//   "Meta, % of SALES: Matches your Meta campaign attribution. Consistent
+//    with Ads Manager reporting."  MVP calls it platform attribution: Meta's
+//    own count with the brand's window, often 7-day click / 1-day view, so
+//    any click in the window, or a view in a day.
+// The question names that setting, so the brand can answer at a glance.
 //
 // Everything here is pure, so it is tested (scripts/test-attribution-check).
 // A label is a hint, never the recorded model; a draft carries only what MVP
@@ -245,7 +250,7 @@ export function draftText(kind: ReqKind, f: DraftFacts): string {
   const progIs = prog === 'your' ? 'your program' : prog
   switch (kind) {
     case 'first':
-      return `${hi(f.contact)} Quick question so I can make the right kind of content for ${brand}: does ${progIs} track sales with Trybe attribution or with platform attribution (Meta’s own numbers)? And if it’s platform attribution, which attribution setting do you use in Meta for the ads running our videos (for example 7-day click, 1-day view)? Thanks so much!`
+      return `${hi(f.contact)} Quick question so I can make the right kind of content for ${brand}: in the Trybe settings for ${progIs}, is the Attribution Model set to Meta or to Trybe (7-day last click)? And if it’s Meta, which attribution setting do you use in Ads Manager for the ads running our videos (for example 7-day click, 1-day view)? Thanks so much!`
     case 'confirm':
     case 'reconfirm': {
       const u = f.understood
@@ -253,7 +258,7 @@ export function draftText(kind: ReqKind, f: DraftFacts): string {
         const askWindow = u.model === 'platform' && !windowWords(u.window ?? null)
         return `${hi(f.contact)} Quick check so I can make the right kind of content for ${brand}: I understand ${progIs} uses ${understoodWords(u)}. Is that still right?${askWindow ? ' And which attribution window is set in Meta for the ads running our videos (click days, and whether view-through counts)?' : ''} Thanks so much!`
       }
-      if (f.hintWhy) return `${hi(f.contact)} Quick question so I can make the right kind of content for ${brand}: ${progIs === 'your program' ? 'the program' : progIs} lists its pay as a share of Purchase Value, which usually means Meta’s own numbers. Is that right, or does it use Trybe attribution? And if it’s Meta’s numbers, which attribution setting do you use for the ads running our videos (for example 7-day click, 1-day view)? Thanks so much!`
+      if (f.hintWhy) return `${hi(f.contact)} Quick question so I can make the right kind of content for ${brand}: ${progIs === 'your program' ? 'the program' : progIs} lists its pay as a share of Purchase Value, which usually means Meta’s own numbers. Is the Attribution Model in its Trybe settings set to Meta, or to Trybe (7-day last click)? And if it’s Meta, which attribution setting do you use for the ads running our videos (for example 7-day click, 1-day view)? Thanks so much!`
       return draftText('first', f)
     }
     case 'window':
@@ -599,7 +604,7 @@ export interface ReplyRead {
 }
 
 const PLATFORM_CUE = /\b(meta|facebook|fb|ads? manager|platform attribution|platform's|platform’s|tiktok's|tiktok’s|applovin|view[\s-]*through|\d{1,2}[\s-]*day[\s-]*click)\b/i
-const TRYBE_CUE = /\b(trybe(?:'s|’s)?\s+(?:attribution|tracking|tracks|pixel|links?|tracker|numbers)|(?:tracked|counted|credited) (?:by|through|with|in) trybe|trybe attribution|server[\s-]*side|last[\s-]*click)\b/i
+const TRYBE_CUE = /\b(trybe(?:'s|’s)?\s+(?:attribution|tracking|tracks|pixel|links?|tracker|numbers|model|setting)|(?:set|switched|changed) to trybe|attribution model (?:is |set to )?trybe|(?:tracked|counted|credited) (?:by|through|with|in) trybe|trybe attribution|server[\s-]*side|last[\s-]*click)\b/i
 const DOMAIN = /\b((?:[a-z0-9-]+\.)+(?:com|co|shop|store|net|io|us|ca|co\.uk|au))\b/gi
 
 /** The reply read by rules: the fallback when the AI read fails, and the
@@ -679,8 +684,8 @@ export const REPLY_SYSTEM = `You read a brand's reply to a creator who asked how
  "quote": the brand's own sentence that answers the question, copied exactly,
  "answered_by_role": string or null, "unclear_reason": string or null}
 Rules:
-- "trybe": the brand says Trybe's tracking, Trybe attribution, Trybe links or pixel, server-side, or last click.
-- "platform": the brand says sales are counted with Meta's (or another ad platform's) own numbers, Ads Manager, a click or view window.
+- "trybe": the brand says Trybe's tracking, Trybe attribution, Trybe links or pixel, server-side, last click, or that the Attribution Model in its Trybe commission rules is set to Trybe.
+- "platform": the brand says sales are counted with Meta's (or another ad platform's) own numbers, Ads Manager, a click or view window, or that the Attribution Model in its Trybe commission rules is set to Meta.
 - "not_applicable": the program pays on ad spend or per video, so sales are not counted for pay.
 - "unknown": the reply does not say which. "no_clear_answer": the brand answered but avoided saying how sales are counted.
 - Never guess a window: click_days and view_days only when the numbers are in the reply. "Standard settings" or "default" is not a window: leave them null.

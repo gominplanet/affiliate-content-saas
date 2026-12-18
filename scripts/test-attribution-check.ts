@@ -75,7 +75,7 @@ function main() {
   for (const name of ['TAO Clean', 'Coat Defense']) {
     const p = program({ brandName: name, ads: ads({ active: 3 }) })
     const a = planAsk(p, NOW, false)
-    check(`${name}: ads running and no answer drafts the first question`, a?.kind === 'first' && a.trigger === 'ads-running' && /does your program track sales with Trybe attribution or with platform attribution \(Meta’s own numbers\)\?/.test(draftText('first', draftFactsOf(p))), a)
+    check(`${name}: ads running and no answer drafts the first question`, a?.kind === 'first' && a.trigger === 'ads-running' && /in the Trybe settings for your program, is the Attribution Model set to Meta or to Trybe \(7-day last click\)\?/.test(draftText('first', draftFactsOf(p))) && /which attribution setting do you use in Ads Manager/.test(draftText('first', draftFactsOf(p))), a)
   }
 
   // Listings.
@@ -84,7 +84,7 @@ function main() {
   const pv = parseListing('12% of Purchase Value')
   const pvP = program({ brandName: 'Bloom', listingText: '12% of Purchase Value' })
   const pvAsk = planAsk(pvP, NOW, false)
-  check('"12% of Purchase Value": 12%, a hint of platform (Meta), and still asked, worded to confirm', pv.pct === 12 && pv.basis === 'pct_of_sales_or_gmv' && pv.hint === 'platform' && pvAsk?.kind === 'confirm' && /lists its pay as a share of Purchase Value, which usually means Meta’s own numbers\. Is that right/.test(draftText('confirm', draftFactsOf(pvP))), [pv, pvAsk])
+  check('"12% of Purchase Value": 12%, a hint of platform (Meta), and still asked, worded to confirm', pv.pct === 12 && pv.basis === 'pct_of_sales_or_gmv' && pv.hint === 'platform' && pvAsk?.kind === 'confirm' && /lists its pay as a share of Purchase Value, which usually means Meta’s own numbers\. Is the Attribution Model in its Trybe settings set to Meta, or to Trybe \(7-day last click\)\?/.test(draftText('confirm', draftFactsOf(pvP))), [pv, pvAsk])
   check('the label alone never sets the model: no answer, no model', flagsOf(pvP, NOW).length === 0 && adviceFor('unknown', pv.basis) === null)
 
   // "We go off Meta, standard settings."
@@ -153,6 +153,8 @@ function main() {
   check('advice is never a promise of earnings', ![lc, adviceFor('platform', 'mixed')!].some((a) => /will earn|guarantee|you'll make/i.test(a.points.join(' '))))
 
   console.log('\nReading the brand\'s reply')
+  // Trybe's own setting words (the brand's commission rules: Attribution Model, Meta or Trybe).
+  check('an answer in Trybe\'s own setting words is read', ruleRead('It\'s set to Trybe').model === 'trybe' && ruleRead('Our attribution model is Trybe').model === 'trybe' && ruleRead('We use the Trybe model').model === 'trybe' && ruleRead('Attribution model is set to Meta').model === 'platform' && ruleRead('We switched to Trybe last month').model === 'trybe')
   check('loose answers map carefully', ruleRead('we use Trybe\'s tracking').model === 'trybe' && ruleRead('Meta handles it').model === 'platform' && ruleRead('it\'s 30% of everything').model === 'unknown' && ruleRead('We pay you 1.25% of ad spend').model === 'not_applicable')
   const store = ruleRead('Orders on noblplus.com are not connected, we credit those by hand weekly. nobltravel.com is connected.')
   check('stores from the reply, with whether they are connected', store.stores.find((s) => s.domain === 'noblplus.com')?.connected === 'no' && store.stores.find((s) => s.domain === 'nobltravel.com')?.connected === 'yes', store.stores)
