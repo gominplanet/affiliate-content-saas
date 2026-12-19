@@ -88,6 +88,8 @@ import ReconnectCheckup from '@/components/dashboard/ReconnectCheckup'
 import YouTubeReturnNotice from '@/components/layout/YouTubeReturnNotice'
 import TourHost, { AppTourButton } from '@/components/tour/TourHost'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
+import { trybeOnlyFrame, frameHome, type FramePlan } from '@/lib/trybe-frame'
+import { TrybeFrameProvider, TrybeFrameBar } from '@/components/layout/TrybeFrame'
 
 // Wrapper to handle context safely
 function HelpDeskButtonWrapper() {
@@ -370,6 +372,8 @@ interface DashboardShellV2Props {
   /** TRYBE MVP Free (lib/trybe-free): an account with no plan, not a team member.
    *  Every page but TRYBE and its own account pages opens as a locked preview. */
   freeLocks?: boolean
+  /** The member's TRYBE MVP Plus plan (lib/trybe-plan-server), read only when freeLocks. */
+  trybePlan?: 'month' | 'year' | null
   children: React.ReactNode
 }
 
@@ -383,6 +387,7 @@ export default function DashboardShellV2({
   contentOnly = false,
   look = 'classic',
   freeLocks = false,
+  trybePlan = null,
   children,
 }: DashboardShellV2Props) {
   const pathname = usePathname() || ''
@@ -493,8 +498,21 @@ export default function DashboardShellV2({
   const effectiveTier: Tier = isAdmin && viewAs !== 'admin' ? viewAs : (tier as Tier)
   // TRYBE's level for the menu row; an admin viewing as Free sees TRYBE MVP Free (lib/trybe-free).
   const trybeAcc = trybeAccess(effectiveTier, { adminPreview: isAdmin })
-  // Unread TRYBE messages on the TRYBE Outreach item (upgrade 4).
-  const trybeUnread = useTrybeAlerts(canUsePreview('trybe_outreach', effectiveTier), pathname)
+  // THE TRYBE-ONLY FRAME (lib/trybe-frame; Seb, 2026-12-19): for TRYBE MVP
+  // Free and Plus the app is TRYBE, a top bar and no left menu. The team sees
+  // it viewing as Free; members once TRYBE_FRAME_FOR_MEMBERS is on.
+  const freeView = TRYBE_FREE_LIVE && (freeLocks || (isAdmin && effectiveTier === 'trial'))
+  const trybeFrame = trybeOnlyFrame({ freeView, isAdmin })
+  // The team's preview can show the Plus bar too (the bar only: TRYBE itself is drawn as Free).
+  const [framePreview, setFramePreview] = useState<FramePlan>('free')
+  const framePlan: FramePlan = isAdmin ? framePreview : trybePlan ? 'plus' : 'free'
+  useEffect(() => {
+    if (!trybeFrame) return
+    const to = frameHome(pathname)
+    if (to) router.replace(to)
+  }, [trybeFrame, pathname, router])
+  // Unread TRYBE messages on the TRYBE Outreach item (upgrade 4), and the frame's bell.
+  const trybeUnread = useTrybeAlerts(canUsePreview('trybe_outreach', effectiveTier) || trybeFrame, pathname)
   // Brands that invited the creator on TRYBE (Seb, 2026-11-30), TRYBE MVP Free and TRYBE MVP Plus too.
   const trybeInvites = useTrybeInvites(trybeAcc === 'full' || trybeAcc === 'free' || trybeAcc === 'paid', pathname)
 
@@ -907,7 +925,6 @@ export default function DashboardShellV2({
   // TRYBE MVP FREE (Seb, 2026-11-20): an account with no plan sees every row, and
   // everything but TRYBE and its own account pages is locked, a preview with
   // the way to Pro. An admin viewing as Free sees the same.
-  const freeView = TRYBE_FREE_LIVE && (freeLocks || (isAdmin && effectiveTier === 'trial'))
   const legacyView = seesProLocked(effectiveTier) || freeView
   // THE MENU REDRAWN (lib/menu-areas, labs-preview menu_v2): the same rows,
   // gates and tabs, one job per area.
@@ -1140,7 +1157,8 @@ export default function DashboardShellV2({
       // The new look takes its fonts from globals.css [data-look="teal"].
       className={cn('min-h-screen flex', !teal && 'font-[Inter,system-ui,sans-serif]')}
     >
-      {/* ── Sidebar ───────────────────────────────────────────────────── */}
+      {/* ── Sidebar (none in the TRYBE-only frame) ──────────────────────── */}
+      {!trybeFrame && <>
       {mobileOpen && (
         <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
@@ -1459,10 +1477,17 @@ export default function DashboardShellV2({
           </div>
         </div>
       </aside>
+      </>}
 
       {/* ── Main column ───────────────────────────────────────────────── */}
+      <TrybeFrameProvider on={trybeFrame} plan={framePlan}>
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
+        {trybeFrame ? (
+          <TrybeFrameBar plan={framePlan} isAdmin={isAdmin} email={email} onLogout={handleLogout} isDark={isDark} onTheme={() => setTheme(isDark ? 'light' : 'dark')}
+            bell={{ unread: trybeUnread, invites: trybeInvites.invites, due: trybeInvites.due }} extras={<ScoutTopbarButton />}
+            adminPlan={isAdmin ? framePreview : undefined} onAdminPlan={isAdmin ? setFramePreview : undefined} />
+        ) : (
         <div
           className="border-b px-3 sm:px-5 md:px-8 py-3 flex items-center gap-2 sm:gap-3 backdrop-blur-md sticky top-0 z-20"
           style={{
@@ -1622,6 +1647,7 @@ export default function DashboardShellV2({
             <NotificationBell />
           </div>
         </div>
+        )}
 
         {/* Plan-usage strip — every metered action for this plan, directly
             under the topbar so nothing capped is invisible. Self-hides on
@@ -1629,13 +1655,13 @@ export default function DashboardShellV2({
         {/* A payment that did not go through, or a plan that ended for it (lib/billing-alert). */}
         <BillingAlert />
         {/* The new look's Dashboard shows this month's usage in its own strip. */}
-        {!(teal && pathname === '/dashboard') && <UsageBar />}
+        {!(teal && pathname === '/dashboard') && !trybeFrame && <UsageBar />}
         {/* Proactive nudge when a limit is 80%+ this period. Dismissible per
             period; self-hides otherwise. */}
         <UsageNudge />
         {/* Alert when no Amazon Associates tag is set — Amazon affiliate links
             can't earn without it. Dismissible; self-hides once a tag exists. */}
-        <AmazonTagNudge />
+        {!trybeFrame && <AmazonTagNudge />}
         {/* SCOUT installed, current and working in the background, or a plain
             line saying which of those is missing. Also switches its background
             work on, so first comments post from Chrome, not the shared quota. */}
@@ -1663,11 +1689,11 @@ export default function DashboardShellV2({
           <ReconnectCheckup />
           {/* What Google answered after a YouTube trip (lib/youtube-upload-grant). */}
           <YouTubeReturnNotice />
-          <div className="max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-12">
-            {!amazonLocked && sectionNav && activeSection && !activeSection.direct && activeSection.rows.length > 0 && (
+          <div className={cn('max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-12', trybeFrame && 'mx-auto')}>
+            {!amazonLocked && !trybeFrame && sectionNav && activeSection && !activeSection.direct && activeSection.rows.length > 0 && (
               <SectionStrip section={activeSection} rows={activeSection.rows} onHub={pathname === activeSection.href} itemActive={itemActive} />
             )}
-            {!amazonLocked && tabbedItem && <SectionTabs item={tabbedItem} isActive={isActive} teal={teal} />}
+            {!amazonLocked && !trybeFrame && tabbedItem && <SectionTabs item={tabbedItem} isActive={isActive} teal={teal} />}
             {amazonLocked ? <AmazonUpgradeGate feature={amazonLocked.label} redirect={amazonLocked.redirect} />
               // A PREVIEW OF THE PAGE, under the way to Pro (Seb, 2026-11-20): seen,
               // dimmed and inert, so nothing on it can be pressed or typed in,
@@ -1685,6 +1711,7 @@ export default function DashboardShellV2({
           </div>
         </main>
       </div>
+      </TrybeFrameProvider>
     </div>
     </TourHost>
     </ShellActiveContext.Provider>

@@ -474,3 +474,11 @@ html:not(.dark) :is(.bg-black, .bg-gray-900, .bg-zinc-900, .bg-neutral-900):not(
    dark --surface is see-through, so words drawn in it vanished on the bar. */
 .trybe-map-head { background: #18181B; color: #FFFFFF; }
 .dark .trybe-map-head { background: #F4F4F5; color: #18181B; }
+/* The TRYBE-only frame's one door to Pro (components/layout/TrybeFrame): the
+   same ink as the job headings, with a gold spark. */
+.trybe-pro-ink { background: #18181B; color: #FFFFFF; }
+.dark .trybe-pro-ink { background: #F4F4F5; color: #18181B; }
+.trybe-pro-spark { color: #FBBF24; }
+.dark .trybe-pro-spark { color: #B45309; }
+.trybe-pro-badge { background: rgba(251, 191, 36, 0.16); color: #FBBF24; }
+.dark .trybe-pro-badge { background: rgba(180, 83, 9, 0.12); color: #B45309; }

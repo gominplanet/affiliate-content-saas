@@ -1,0 +1,104 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// THE TRYBE-ONLY FRAME (lib/trybe-frame; Seb, 2026-12-19: "yes build that").
+// Pinned: only the team sees it until it is switched on for members, and
+// never outside the Free view; the Dashboard opens TRYBE; the Pro panel says
+// the live prices, promises the free week only to a Free member and points
+// Free members at Plus; what Pro adds sells no video editing; the top bar
+// never says a number it did not read; the bell lists only what waits; and
+// the shell, layout and TRYBE page are wired to it.
+import { readFileSync } from 'node:fs'
+import { trybeOnlyFrame, frameHome, proOffer, PRO_ADDS, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS } from '../lib/trybe-frame'
+import { livePrice } from '../lib/price-schedule'
+import { TRYBE_PLAN_PRICE } from '../lib/trybe-plan'
+
+const fails: string[] = []
+const check = (name: string, ok: boolean | undefined) => { if (!ok) fails.push(name) }
+const read = (p: string) => readFileSync(p, 'utf8')
+const DASH = /[\u2013\u2014]| - /
+
+// Who sees it.
+check('members do not have it yet', TRYBE_FRAME_FOR_MEMBERS === false)
+check('a member in the Free view does not see it while it is off', trybeOnlyFrame({ freeView: true, isAdmin: false }) === false)
+check('the team viewing as Free sees it', trybeOnlyFrame({ freeView: true, isAdmin: true }) === true)
+check('switched on, a Free or Plus member sees it', trybeOnlyFrame({ freeView: true, isAdmin: false, forMembers: true }) === true)
+check('never outside the Free view, team or not', trybeOnlyFrame({ freeView: false, isAdmin: true, forMembers: true }) === false && trybeOnlyFrame({ freeView: false, isAdmin: false, forMembers: true }) === false)
+
+// Where it starts.
+check('the Dashboard opens TRYBE', frameHome('/dashboard') === '/trybe' && frameHome('/') === '/trybe')
+check('every other page stays where it is', frameHome('/trybe') === null && frameHome('/settings') === null && frameHome('/billing') === null && frameHome('/dashboard/x') === null)
+
+// The Pro panel.
+{
+  const free = proOffer('free'), plus = proOffer('plus')
+  const m = livePrice('pro', 'month'), y = livePrice('pro', 'year')
+  check('the live Pro prices', free.price === `$${m}` && free.year === `or $${y.toLocaleString('en-US')} a year` && plus.price === free.price && plus.year === free.year)
+  check('a Free member is promised the 7 day free week, a Plus member never', /7 days free/.test(free.note) && /Start 7 days free/.test(free.cta) && !/free/i.test(plus.note) && !/free/i.test(plus.cta))
+  check('a Plus member hears that Billing moves the plan and charges only the difference', /only the difference/.test(plus.note) && /TRYBE MVP Plus/.test(plus.note))
+  check('both go to Pro on Billing', free.href === '/billing?plan=pro' && plus.href === '/billing?plan=pro')
+  check('a Free member is shown Plus at its price, on the TRYBE page that sells it', free.plusLink?.href === '/trybe-free#plans' && free.plusLink?.text === `TRYBE MVP Plus, $${TRYBE_PLAN_PRICE.month} a month` && plus.plusLink === null)
+  const words = [free, plus].flatMap((o) => [o.price, o.year, o.note, o.cta, o.plusLink?.text || ''])
+  check('no dashes and no year in the panel', words.every((w) => !DASH.test(w) && !/\b20\d\d\b/.test(w)))
+}
+{
+  const all = PRO_ADDS.map((a) => `${a.title} ${a.line}`).join(' ')
+  check('eight groups, in the menu order', PRO_ADDS.map((a) => a.key).join(',') === 'find,make,post,social,blog,deals,trybe,assistant')
+  check('no video editing sold while it is off', !/Video Builder|Review Editor|Dead Space|editing|edit your/i.test(all))
+  check('Pro\u2019s own allowances', /20 new blog posts/.test(all) && /75 thumbnails/.test(all) && /100 Instagram designs/.test(all) && /100 pins/.test(all) && /30 X posts/.test(all) && /400 messages/.test(all))
+  check('no dashes and no year in what Pro adds', !DASH.test(all) && !/\b20\d\d\b/.test(all))
+}
+
+// The top bar's allowance.
+check('nothing read, nothing said', allowanceLines(null).length === 0)
+{
+  const l = allowanceLines({ plan: 'free', scriptsLeft: 2, scriptsMonthly: 3, sendsPerDay: 20, sentToday: 5 })
+  check('sets and requests left, as read', l[0] === '2 of 3 script sets left' && l[1] === '15 of 20 requests left today')
+  const n = allowanceLines({ plan: 'plus', scriptsLeft: null, scriptsMonthly: 50, sendsPerDay: 200, sentToday: null })
+  check('a number not read is left out, never said as 0', n.length === 0)
+  const o = allowanceLines({ plan: 'free', scriptsLeft: 0, scriptsMonthly: 1, sendsPerDay: 20, sentToday: 30 })
+  check('one set is a set, and over the cap is 0 left, not below', o[0] === '0 of 1 script set left' && o[1] === '0 of 20 requests left today')
+}
+
+// The bell.
+check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).length === 0)
+{
+  const r = bellRows({ unread: 1, invites: 2, due: 3 })
+  check('each row opens its TRYBE page', r.map((x) => x.href).join(',') === '/trybe?tab=inbox,/trybe?tab=invites,/trybe?tab=deadlines')
+  check('the rows say what waits, one and many', r[0].text === '1 brand chat waiting' && r[1].text === '2 brands invited you' && r[2].text === '3 sample videos due soon')
+}
+
+// Wiring.
+{
+  const shell = read('components/layout/DashboardShellV2.tsx')
+  check('the shell decides the frame from the Free view and the team', /const trybeFrame = trybeOnlyFrame\(\{ freeView, isAdmin \}\)/.test(shell))
+  check('no left menu in the frame', /\{!trybeFrame && <>\s*\{mobileOpen && \(/.test(shell))
+  check('the frame top bar replaces the usual one', /\{trybeFrame \? \(\s*<TrybeFrameBar /.test(shell))
+  check('the frame wraps the main column', /<TrybeFrameProvider on=\{trybeFrame\} plan=\{framePlan\}>/.test(shell))
+  check('the Dashboard is sent to TRYBE in the frame', /const to = frameHome\(pathname\)/.test(shell) && /router\.replace\(to\)/.test(shell))
+  check('the bell reads TRYBE\u2019s alerts in the frame', /useTrybeAlerts\(canUsePreview\('trybe_outreach', effectiveTier\) \|\| trybeFrame, pathname\)/.test(shell))
+  check('no usage strip, Amazon tag nudge or section strip in the frame', /!trybeFrame && <UsageBar \/>/.test(shell) && /\{!trybeFrame && <AmazonTagNudge \/>\}/.test(shell) && /!amazonLocked && !trybeFrame && sectionNav/.test(shell))
+  check('the free view is worked out once', (shell.match(/const freeView = /g) || []).length === 1)
+
+  const layout = read('app/(dashboard)/layout.tsx')
+  check('the layout reads the Plus plan safely, only for the frame', /const trybePlan = freeLocks && TRYBE_FRAME_FOR_MEMBERS \? await trybePlanFor\(supabase, user\.id\) : null/.test(layout) && /trybePlan=\{trybePlan\}/.test(layout))
+
+  const o = read('components/labs/TrybeOutreach.tsx')
+  check('a Pro page opens the Pro panel in the frame', (o.match(/if \(frame\) frame\.openPro\(\); else setLockedTab\(/g) || []).length === 2)
+  check('TRYBE tells the frame its pages and its allowance', /frame\.setPages\(navGroups\(/.test(o) && /frame\.setAllowance\(a\)/.test(o))
+  check('no Free box and no second See Pro in the frame', /\{free && !paid && !frame && \(/.test(o) && /\{!frame && <a href="\/billing\?plan=pro"/.test(o))
+
+  const nav = read('components/labs/TrybeNav.tsx')
+  check('the TRYBE menu and the page search share one list', /export function navGroups\(/.test(nav) && /const groups = navGroups\(\{ layout, topBoard, adWatch, amazonMatch, attribution, studio, editingOff \}\)/.test(nav))
+
+  const f = read('components/layout/TrybeFrame.tsx')
+  check('the Pro panel is a dialog that Escape closes', /role="dialog" aria-modal="true"/.test(f) && /e\.key === 'Escape'\) onClose\(\)/.test(f))
+  check('off, the frame is not found and draws no panel', /on \? \{ openPro, setAllowance, setPages \} : null/.test(f) && /\{on && pro && <ProPanel/.test(f))
+  check('the SCOUT link names the Chrome Web Store', /SCOUT in the Chrome Web Store/.test(f))
+  check('the team can always get back to the admin view', /Back to the admin view/.test(f) && /setViewAsTier\(null\)/.test(f))
+  check('no app tour markers in the frame (that tour describes full MVP)', !/data-tour="app-/.test(f))
+  const visible = (f.match(/>[^<>{}]*[A-Za-z][^<>{}]*</g) || []).join(' ')
+  check('no dashes in the frame\u2019s words', !DASH.test(visible))
+}
+
+if (fails.length) { console.error('trybe-frame FAILED:\n  ' + fails.join('\n  ')); process.exit(1) }
+console.log('trybe-frame: all checks passed')

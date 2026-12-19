@@ -13,6 +13,8 @@ import { Toaster } from '@/components/ui/toaster'
 import MigrationDriftBanner from '@/components/admin/MigrationDriftBanner'
 import { HelpDeskProvider, HelpDeskPanel } from '@/components/HelpDeskSidebar'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
+import { TRYBE_FRAME_FOR_MEMBERS } from '@/lib/trybe-frame'
+import { trybePlanFor } from '@/lib/trybe-plan-server'
 
 // Content-creation features that need WordPress + YouTube. An un-onboarded user
 // (nothing connected) who navigates to one of these is sent to /onboarding to
@@ -74,6 +76,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // on the owner's account, so it is never locked as a free one.
   const ownsAccount = normalizeTier(tier) === 'trial' ? (await getOwnerUserId(user.id).catch(() => user.id)) === user.id : true
   const freeLocks = TRYBE_FREE_LIVE && normalizeTier(tier) === 'trial' && ownsAccount
+  // The TRYBE-only frame says Free or Plus (lib/trybe-frame). Read apart from
+  // the plan above, and safely, so a failed read never changes anyone's plan.
+  const trybePlan = freeLocks && TRYBE_FRAME_FOR_MEMBERS ? await trybePlanFor(supabase, user.id) : null
   if (!TRYBE_FREE_LIVE && normalizeTier(tier) === 'trial' && signedUpWithoutTrial(user.created_at) && ownsAccount) {
     const pathname = (await headers()).get('x-pathname') || ''
     // TRYBE MVP FREE (lib/trybe-free): once live, TRYBE is open without a plan.
@@ -146,6 +151,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         // from the first paint.
         look={look}
         freeLocks={freeLocks}
+        trybePlan={trybePlan}
       >
         {/* Migration drift banner — admin-only sticky warning that
             recent feature-gating migrations haven't been applied on the

@@ -75,7 +75,8 @@ import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
-import TrybeNav, { pageLabelV3, pageColorV3, pageJobV3, PAGE_TOP_ID } from '@/components/labs/TrybeNav'
+import TrybeNav, { pageLabelV3, pageColorV3, pageJobV3, PAGE_TOP_ID, navGroups } from '@/components/labs/TrybeNav'
+import { useTrybeFrame } from '@/components/layout/TrybeFrame'
 import { useTrybeInvites } from '@/components/layout/useTrybeInvites'
 import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
@@ -692,11 +693,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [lockedTab, setLockedTab] = useState<Tab | null>(null)
   // The tab goes into the address too, so a reload stays on it.
   const router = useRouter()
+  // THE TRYBE-ONLY FRAME (components/layout/TrybeFrame): a Pro page opens the
+  // frame's Pro panel, the one place Pro is shown, instead of a locked page.
+  const frame = useTrybeFrame()
   const go = useCallback((t: Tab) => {
-    if (proOnly(t)) { setLockedTab(t); return }
+    if (proOnly(t)) { if (frame) frame.openPro(); else setLockedTab(t); return }
     setLockedTab(null); setTab(t)
     try { if (new URLSearchParams(window.location.search).get('tab') !== t) router.replace(`?tab=${t}`, { scroll: false }) } catch { /* no URL */ }
-  }, [proOnly, router])
+  }, [proOnly, router, frame])
   const onTabQuery = useCallback((t: string | null) => {
     if (!t || !TABS.some(x => x.id === t)) return
     // The home is the new TRYBE's: an address with it, opened without the switch, opens as before.
@@ -711,9 +715,16 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     if ((t === 'attribution' || t === 'retainers') && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
-    if (proOnly(t as Tab)) { setLockedTab(t as Tab); return }
+    if (proOnly(t as Tab)) { if (frame) frame.openPro(); else setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
-  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch])
+  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch, paid, frame])
+  // The frame's page search lists exactly the pages this menu shows.
+  useEffect(() => {
+    if (!frame) return
+    frame.setPages(navGroups({ layout, topBoard, adWatch, amazonMatch, attribution, studio: studio || paid, editingOff })
+      .flatMap((g) => g.items.map((it) => ({ tab: it.tabs[0], label: it.label, group: g.label })))
+      .filter((p) => v2 || p.tab !== 'home'))
+  }, [frame, layout, topBoard, adWatch, amazonMatch, attribution, studio, paid, editingOff, v2])
   // Switched off while on the home (View as a member): back to the page's usual first tab, never a blank page.
   useEffect(() => { if (!v2 && tab === 'home') setTab(preview ? 'find' : 'create') }, [v2, tab, preview])
   const [core, setCore] = useState('')
@@ -721,6 +732,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // The cap the server holds, for the tile and Send all; `cap` is the input.
   const [savedCap, setSavedCap] = useState(20)
   const [used, setUsed] = useState(0)
+  // The frame's top bar says what is left: this page's own read, never a guess.
+  useEffect(() => {
+    if (!frame) return
+    const a = paidInfo ? { plan: 'plus' as const, scriptsLeft: paidInfo.scriptsLeft, scriptsMonthly: paidInfo.scriptsMonthly, sendsPerDay: paidInfo.sendsPerDay, sentToday: used }
+      : freeInfo ? { plan: 'free' as const, scriptsLeft: freeInfo.scriptsLeft, scriptsMonthly: freeInfo.scriptsMonthly, sendsPerDay: freeInfo.sendsPerDay, sentToday: used }
+      : null
+    frame.setAllowance(a)
+  }, [frame, freeInfo, paidInfo, used])
   // When the next send opens up, once the cap is used: the oldest counted send
   // turning 24 hours old, never midnight (Seb, 2026-10-09).
   const [freeAt, setFreeAt] = useState<string | null>(null)
@@ -3081,12 +3100,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               )
             })()}
           </div>
-          <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
+          {!frame && <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>}
         </section>
       )}
 
-      {/* TRYBE MVP FREE: what is open, and what Pro adds (lib/trybe-free). */}
-      {free && !paid && (
+      {/* TRYBE MVP FREE: what is open, and what Pro adds (lib/trybe-free).
+          In the TRYBE-only frame its top bar says this, with the Pro button. */}
+      {free && !paid && !frame && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">TRYBE MVP Free</p>

@@ -194,10 +194,18 @@ export function groupOf(tab: Tab, layout = false): string {
   return (groups.find((g) => g.items.some((it) => it.tabs.includes(tab))) ?? groups[0]).id
 }
 
+export interface NavOpen { layout?: boolean; topBoard?: boolean; adWatch?: boolean; amazonMatch?: boolean; attribution?: boolean; studio?: boolean; editingOff?: boolean }
+
+/** The menu's groups with only the pages this account has. The TRYBE-only
+ *  frame's page search (components/layout/TrybeFrame) lists the same pages. */
+export function navGroups({ layout = false, topBoard = false, adWatch = false, amazonMatch = false, attribution = false, studio = false, editingOff = false }: NavOpen): Group[] {
+  return (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (adWatch || !it.tabs.includes('adwatch')) && (amazonMatch || !it.tabs.includes('amazonMatch')) && (attribution || (!it.tabs.includes('attribution') && !it.tabs.includes('retainers'))) && (studio && !editingOff ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && (studio || !it.tabs.includes('edited')))) }))
+}
+
 /** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
 export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, editingOff = false, adWatch = false, attribution = false, amazonMatch = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Video editing switched off (lib/video-editing): no Video Builder or Current edits; Edited videos stays, to watch, download and send. */ editingOff?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Match my Amazon, where Labs opens it (labs-preview amazon_match). */ amazonMatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
-  const groups = (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (adWatch || !it.tabs.includes('adwatch')) && (amazonMatch || !it.tabs.includes('amazonMatch')) && (attribution || (!it.tabs.includes('attribution') && !it.tabs.includes('retainers'))) && (studio && !editingOff ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && (studio || !it.tabs.includes('edited')))) }))
+  const groups = navGroups({ layout, topBoard, adWatch, amazonMatch, attribution, studio, editingOff })
   const open = groupOf(tab, layout)
   const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'edits' && studio && !editingOff ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
