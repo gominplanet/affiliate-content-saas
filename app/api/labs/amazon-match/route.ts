@@ -21,7 +21,8 @@ import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview } from '@/lib/labs-preview'
 import { getWorkedWithBrands } from '@/lib/creator-brands'
 import { amazonVideoPage } from '@/lib/brand-content'
-import { brandIndex, matchAmazonVideos, asinsOf, type AmazonVideoRow, type TrybeBrandRow } from '@/lib/amazon-trybe-match'
+import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRow, type TrybeBrandRow } from '@/lib/amazon-trybe-match'
+import { brandKey } from '@/lib/brand-normalize'
 import { isAmazonMatch } from '@/lib/amazon-match-words'
 
 export const runtime = 'nodejs'
@@ -30,6 +31,9 @@ export const maxDuration = 60
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
+
+/** Creator Connections answers kept this long before a product is read again. */
+const CC_KEEP_DAYS = 30
 
 const why = (e: unknown): string => {
   const m = String((e as { message?: string })?.message || e || '')
@@ -126,16 +130,16 @@ export async function GET() {
   const index = brandIndex(brands)
 
   // 2. Amazon's brand and name for each product (MVP's copy of Amazon's
-  //    product data), and the Creator Connections campaigns listing them, read
-  //    side by side.
+  //    product data), and what MVP already read from Creator Connections, side
+  //    by side.
   const amazonBrandOf = new Map<string, string>()
   const amazonTitleOf = new Map<string, string>()
   const ccBrandsOf = new Map<string, string[]>()
   let brandReadFailed = false
   let brandRanOut = false
   let ccFailed = false
-  let ccRanOut = false
-  let ccSlow = false
+  let noKeep = false
+  const ccRead = new Set<string>()
   const mine = new Set(asins)
   const addCc = (asin: string, brand: string | null) => {
     if (!brand || !mine.has(asin)) return
@@ -168,57 +172,81 @@ export async function GET() {
         } catch { brandReadFailed = true }
       })
     }),
-    // CREATOR CONNECTIONS IN ONE FAST READ: cc_brands_for_asins, the function
-    // migration 381 made for Brand Recap, looks each product up on the
-    // catalog's index (up to 3 campaigns each) and hands back rows of product,
-    // brand and campaign, never a campaign's whole product list. Read by
-    // overlapping lists instead, the shared catalog took 45 seconds for 7,265
-    // products on Seb's first run and still did not finish.
-    timed('creatorConnections', async () => {
-      const parts = chunks(asins, 1500)
-      let missing = false
-      await inGroups(parts, 3, async (part) => {
-        if (missing) return
-        if (late()) { ccRanOut = true; return }
+    // What MVP already read from Creator Connections (cc_asin_brands,
+    // migration 499), read again after 30 days.
+    timed('ccKept', async () => {
+      const fresh = new Date(Date.now() - CC_KEEP_DAYS * 86_400_000).toISOString()
+      await inGroups(chunks(asins, 500), 4, async (part) => {
+        if (noKeep) return
         try {
-          const { data, error } = await admin.rpc('cc_brands_for_asins', { p_asins: part }).abortSignal(stop)
-          if (error) {
-            if (/cc_brands_for_asins|PGRST202|could not find the function/i.test(`${error.code || ''} ${error.message || ''}`)) missing = true
-            else if (/abort/i.test(String(error.message || ''))) ccRanOut = true
-            else ccFailed = true
-            return
-          }
-          for (const r of (data || []) as Array<{ asin: string; brand_name: string | null }>) addCc(r.asin, r.brand_name)
-        } catch { ccFailed = true }
-      })
-      if (!missing) return
-      // Without migration 381's function: the slow way, for at most 15 seconds.
-      ccSlow = true
-      const until = Math.min(deadline, Date.now() + 15_000)
-      await inGroups(chunks(asins, 100), 6, async (part) => {
-        if (Date.now() > until) { ccRanOut = true; return }
-        try {
-          const { data, error } = await admin.from('cc_campaign_catalog').select('brand_name, asins').overlaps('asins', part).limit(1000).abortSignal(stop)
-          if (error) { if (/abort/i.test(String(error.message || ''))) ccRanOut = true; else ccFailed = true; return }
-          for (const r of (data || []) as Array<{ brand_name: string | null; asins: string[] | null }>) for (const a of r.asins || []) addCc(a, r.brand_name)
+          const { data, error } = await admin.from('cc_asin_brands').select('asin, brands').in('asin', part).gte('checked_at', fresh).abortSignal(stop)
+          if (error) { if (/cc_asin_brands|PGRST205|does not exist|schema cache/i.test(`${error.code || ''} ${error.message || ''}`)) noKeep = true; else ccFailed = true; return }
+          for (const r of (data || []) as Array<{ asin: string; brands: string[] | null }>) { ccRead.add(r.asin); for (const b of r.brands || []) addCc(r.asin, b) }
         } catch { ccFailed = true }
       })
     }),
   ])
   if (brandReadFailed) notes.push('The brand Amazon lists some products under could not be read, so those were matched by their names only.')
   if (brandRanOut) notes.push('MVP ran out of time reading the brand Amazon lists some products under, so those were matched by their names only. Press Match again.')
-  if (ccSlow) notes.push('Creator Connections is read the slow way until migration 381 is in Supabase, so only part of it was read.')
-  if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches it would make sure show as likely or are missing.')
-  if (ccRanOut && !ccSlow) notes.push('MVP ran out of time reading Creator Connections, so some matches it would make sure show as likely or are missing. Press Match again.')
 
   // A product the video list gave no name keeps Amazon's own name for it.
   const named = rows.map((r) => (r.title || !amazonTitleOf.has(r.asin) ? r : { ...r, title: amazonTitleOf.get(r.asin) || null }))
+
+  // 3. CREATOR CONNECTIONS, A PART AT A TIME, KEPT AS IT COMES. The catalog
+  //    holds about 800,000 campaigns and cc_brands_for_asins (migration 381)
+  //    looks products up one at a time on its index, so 7,265 products do not
+  //    fit in one page load (Seb, 2026-12-19: the SQL editor gave up too).
+  //    The products not read yet go in 100 at a time, most useful first, until
+  //    the time is up; each part is kept (migration 499), so the next Match
+  //    reads on from there and the page carries on by itself.
+  //    Most useful first: a name that starts with a TRYBE brand Amazon has not
+  //    confirmed (Creator Connections can make it sure), then a product with no
+  //    brand from Amazon, then one under a brand not on TRYBE, last one Amazon
+  //    already ties to a TRYBE brand (sure already).
+  const keys = new Set(index.keys())
+  const startsOf = new Map<string, string[]>()
+  for (const r of named) if (!startsOf.has(r.asin)) startsOf.set(r.asin, titleStarts(r.title))
+  const usefulness = (a: string): number => {
+    const ab = amazonBrandOf.get(a)
+    const k = ab ? brandKey(ab) : ''
+    if (k && keys.has(k)) return 3
+    if ((startsOf.get(a) || []).some((x) => keys.has(x))) return 0
+    return ab ? 2 : 1
+  }
+  const todo = asins.filter((a) => !ccRead.has(a)).sort((a, b) => usefulness(a) - usefulness(b))
+  let missingFn = false
+  await timed('creatorConnections', () => inGroups(chunks(todo, 100), 5, async (part) => {
+    if (missingFn || late()) return
+    try {
+      const { data, error } = await admin.rpc('cc_brands_for_asins', { p_asins: part }).abortSignal(stop)
+      if (error) {
+        if (/cc_brands_for_asins|PGRST202|could not find the function/i.test(`${error.code || ''} ${error.message || ''}`)) missingFn = true
+        else if (!/abort/i.test(String(error.message || ''))) ccFailed = true
+        return
+      }
+      const got = new Map<string, string[]>()
+      for (const r of (data || []) as Array<{ asin: string; brand_name: string | null }>) {
+        addCc(r.asin, r.brand_name)
+        if (r.brand_name) { const l = got.get(r.asin) || []; if (!l.includes(r.brand_name)) l.push(r.brand_name); got.set(r.asin, l) }
+      }
+      for (const a of part) ccRead.add(a)
+      if (!noKeep) {
+        const at = new Date().toISOString()
+        const { error: keepErr } = await admin.from('cc_asin_brands').upsert(part.map((a) => ({ asin: a, brands: got.get(a) || [], checked_at: at })), { onConflict: 'asin' }).abortSignal(stop)
+        if (keepErr && /cc_asin_brands|PGRST205|does not exist|schema cache/i.test(`${keepErr.code || ''} ${keepErr.message || ''}`)) noKeep = true
+      }
+    } catch { /* cut off by the time limit: read again next time */ }
+  }))
+  const ccLeft = asins.filter((a) => !ccRead.has(a)).length
+  if (missingFn) notes.push('Creator Connections cannot be read until migration 381 is in Supabase, so no match says Creator Connections.')
+  if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches it would make sure show as likely or are missing.')
+  if (noKeep) notes.push('MVP cannot keep what it reads from Creator Connections until migration 499 is in Supabase, so each Match starts that read over.')
 
   const t = Date.now()
   const matches = matchAmazonVideos({ rows: named, index, amazonBrandOf, ccBrandsOf }).slice(0, 600)
   took.matching = Date.now() - t
 
-  // 3. The videos the matches point at, newest first, 6 a product.
+  // 4. The videos the matches point at, newest first, 6 a product.
   const byAci = new Map(videoRows.map((v) => [v.aci, v]))
   const showAcis = new Set<string>()
   for (const m of matches) for (const p of m.products) {
@@ -226,7 +254,7 @@ export async function GET() {
     for (const aci of p.acis.slice(0, 6)) showAcis.add(aci)
   }
 
-  // 4. Those videos' public pages and words, the brands' TRYBE details, where
+  // 5. Those videos' public pages and words, the brands' TRYBE details, where
   //    the creator stands with each, and the storefront, read side by side.
   const videos: Record<string, { aci: string; url: string | null; words: string | null; views: number | null; publishedAt: string | null }> = {}
   const ids = matches.map((m) => m.brandId)
@@ -278,7 +306,7 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
-    library: { ...library, brandsChecked: brands.length, brandsComplete, amazonBrands: amazonBrandOf.size, ccProducts: ccBrandsOf.size },
+    library: { ...library, brandsChecked: brands.length, brandsComplete, amazonBrands: amazonBrandOf.size, ccProducts: ccBrandsOf.size, ccRead: library.products - ccLeft, ccLeft, ccKept: !noKeep && !missingFn },
     matches, videos, brands: details, storefront: storefront.slice(0, 300),
     counts: { sure: matches.filter((m) => m.sureness === 'sure').length, likely: matches.filter((m) => m.sureness === 'likely').length, maybe: matches.filter((m) => !isAmazonMatch(m)).length },
     notes, tookMs: Date.now() - started, took,

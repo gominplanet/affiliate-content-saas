@@ -12,7 +12,7 @@
 // not be read, so "no brands" from an empty library never looks like "none of
 // your products is on TRYBE".
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, ShoppingBag, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store } from 'lucide-react'
 import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type AmazonMatch, type AmazonSureness, loadFailWords } from '@/lib/amazon-match-words'
@@ -27,7 +27,9 @@ const AMBER = '#B45309'
 const RED = '#B91C1C'
 
 interface Video { aci: string; url: string | null; words: string | null; views: number | null; publishedAt: string | null }
-interface Library { videos: number; productsRead: number; productsWaiting: number; lastLoadedAt: string | null; productRows: number; products: number; brandsChecked: number; brandsComplete: boolean; amazonBrands: number; ccProducts: number }
+interface Library { videos: number; productsRead: number; productsWaiting: number; lastLoadedAt: string | null; productRows: number; products: number; brandsChecked: number; brandsComplete: boolean; amazonBrands: number; ccProducts: number
+  /** Creator Connections is read a part at a time and kept (migration 499): products read so far, products left, and whether MVP keeps them. */
+  ccRead?: number; ccLeft?: number; ccKept?: boolean }
 interface Data {
   library: Library
   matches: AmazonMatch[]
@@ -42,7 +44,9 @@ interface Data {
 }
 
 /** The route's steps, in words, for the line saying how long the read took. */
-const STEP_WORDS: Record<string, string> = { videos: 'videos', products: 'products', trybeBrands: 'TRYBE brands', amazonBrands: 'Amazon\u2019s brands', creatorConnections: 'Creator Connections', matching: 'matching', videoPages: 'video pages', brandDetails: 'brand details', storefront: 'storefront' }
+const STEP_WORDS: Record<string, string> = { videos: 'videos', products: 'products', trybeBrands: 'TRYBE brands', amazonBrands: 'Amazon\u2019s brands', ccKept: 'Creator Connections already read', creatorConnections: 'Creator Connections', matching: 'matching', videoPages: 'video pages', brandDetails: 'brand details', storefront: 'storefront' }
+/** Rounds the page reads Creator Connections on by itself, at most, while each one gets further. */
+const CC_ROUNDS = 30
 const secs = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
 
 
@@ -81,20 +85,52 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [writing, setWriting] = useState(false)
 
-  const load = useCallback(async () => {
+  // Creator Connections does not fit in one read of 7,000 products, so each
+  // Match reads a part and MVP keeps it; the page then matches again by itself
+  // while each round gets further, and says plainly when one did not.
+  const [carrying, setCarrying] = useState(false)
+  const [stalled, setStalled] = useState(false)
+  const rounds = useRef(0)
+  const lastLeft = useRef<number | null>(null)
+  const next = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const gone = useRef(false)
+
+  const load = useCallback(async function load(auto = false) {
+    if (next.current) { clearTimeout(next.current); next.current = null }
+    if (!auto) { rounds.current = 0; lastLeft.current = null; setStalled(false) }
     setLoading(true)
     const t0 = Date.now()
+    let again = false
     try {
       const res = await fetch(API, { cache: 'no-store', signal: AbortSignal.timeout(70_000) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok || j.ok === false) throw new Error(j.error || `MVP answered ${res.status}`)
-      setData(j as Data)
+      const d = j as Data
+      if (gone.current) return
+      setData(d)
       setLoadError(null)
+      const left = d.library?.ccLeft ?? 0
+      if (left > 0 && d.library?.ccKept) {
+        const moved = lastLeft.current == null || left < lastLeft.current
+        lastLeft.current = left
+        if (moved && rounds.current < CC_ROUNDS) { rounds.current += 1; again = true }
+        else setStalled(true)
+      } else { lastLeft.current = left; setStalled(false) }
     } catch (e) {
-      setLoadError(`Match my Amazon could not be read. ${loadFailWords(e, Date.now() - t0)}`)
-    } finally { setLoading(false) }
+      if (!gone.current) setLoadError(`Match my Amazon could not be read. ${loadFailWords(e, Date.now() - t0)}${auto ? ' Creator Connections stopped there: press Match again to carry on.' : ''}`)
+    } finally {
+      if (!gone.current) {
+        setLoading(false)
+        setCarrying(again)
+        if (again) next.current = setTimeout(() => { void load(true) }, 600)
+      }
+    }
   }, [])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    gone.current = false
+    void load()
+    return () => { gone.current = true; if (next.current) clearTimeout(next.current) }
+  }, [load])
 
   const matches = data?.matches ?? []
   const shown = useMemo(() => matches.filter(isAmazonMatch), [matches])
@@ -138,7 +174,14 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
           ) : (
             <>
               <p className="text-[13.5px]"><span className="font-semibold tabular-nums">{plural(lib.videos, 'Amazon video')}</span> held by MVP, <span className="tabular-nums">{lib.productsRead.toLocaleString()}</span> with their products read: <span className="font-semibold tabular-nums">{plural(lib.products, 'product')}</span> checked against <span className="tabular-nums">{lib.brandsChecked.toLocaleString()}</span> brands on TRYBE.</p>
-              <p className="text-[12px] mt-1" style={soft}>{lib.lastLoadedAt ? `Videos last loaded ${day(lib.lastLoadedAt)}. ` : ''}Amazon&rsquo;s brand known for {lib.amazonBrands.toLocaleString()} of the products, and {lib.ccProducts.toLocaleString()} in a Creator Connections campaign.</p>
+              <p className="text-[12px] mt-1" style={soft}>{lib.lastLoadedAt ? `Videos last loaded ${day(lib.lastLoadedAt)}. ` : ''}Amazon&rsquo;s brand known for {lib.amazonBrands.toLocaleString()} of the products, and {lib.ccProducts.toLocaleString()} in a Creator Connections campaign{(lib.ccLeft ?? 0) > 0 ? ` of the ${(lib.ccRead ?? 0).toLocaleString()} looked up there so far` : ''}.</p>
+              {(lib.ccLeft ?? 0) > 0 && lib.ccKept && (carrying || (loading && !stalled)) && (
+                <p className="text-[12.5px] mt-1.5 inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0" /> Reading the rest of Creator Connections: {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')} looked up. MVP keeps each part and carries on by itself, so more matches can turn sure.</p>
+              )}
+              {(lib.ccLeft ?? 0) > 0 && lib.ccKept && stalled && !carrying && !loading && (
+                <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }} role="status">Creator Connections stopped at {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')}: the last read added none. {plural(lib.ccLeft ?? 0, 'product')} not looked up there yet can still turn sure. Press Match again to carry on.</p>
+              )}
+              {lib.ccLeft === 0 && (lib.ccRead ?? 0) > 0 && <p className="text-[12px] mt-1" style={soft}>All {plural(lib.products, 'product')} looked up in Creator Connections.</p>}
               {lib.productsWaiting > 0 && <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>The products of {plural(lib.productsWaiting, 'video')} are not read yet, so brands in them cannot match yet. <a href="/earnings" className="font-semibold underline">Read them on Earnings</a>.</p>}
             </>
           )}
