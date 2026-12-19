@@ -25,6 +25,9 @@ import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRo
 import { brandKey } from '@/lib/brand-normalize'
 import { isAmazonMatch } from '@/lib/amazon-match-words'
 import { brandFactsOf, FACT_COLS, FACT_COLS_BASE, type AmazonBrandFacts } from '@/lib/amazon-match-facts'
+import { amazonAskText, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
+import { amazonPickedVideos, type PickRefusal } from '@/lib/amazon-filmed'
+import { termsHits, termsHit, quoteHits } from '@/lib/trybe-outreach'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -315,6 +318,15 @@ export async function GET() {
     }),
   ])
   for (const id of ids) details[id] = { website: site[id]?.website ?? null, categories: site[id]?.categories ?? [], requested: status[id] ?? null, facts: facts[id] ?? null }
+  // THE AMAZON REQUEST (migration 500, lib/amazon-request): the member's own
+  // words, and whether MVP can keep them yet.
+  const ask = await (async () => {
+    try {
+      const { data, error } = await admin.from('trybe_outreach_settings').select('*').eq('user_id', ownerId).maybeSingle().abortSignal(last)
+      if (error || !data) return { message: null, kept: null as boolean | null }
+      return { message: typeof data.amazon_message === 'string' && data.amazon_message.trim() ? data.amazon_message as string : null, kept: Object.prototype.hasOwnProperty.call(data, 'amazon_message') }
+    } catch { return { message: null, kept: null as boolean | null } }
+  })()
   if (factsFailed) notes.push('Some brands’ TRYBE facts (pay, creators, payouts, ads) could not be read just now, so those cards show none. Press Match again.')
   if (videosFailed) notes.push('Some of your videos\u2019 Amazon pages could not be read just now, so they show as not read. Press Match again.')
   if (detailsFailed) notes.push('Some brands\u2019 TRYBE details, or whether you already asked them, could not be read just now.')
@@ -323,8 +335,87 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     library: { ...library, brandsChecked: brands.length, brandsComplete, amazonBrands: amazonBrandOf.size, ccProducts: ccBrandsOf.size, ccRead: library.products - ccLeft, ccLeft, ccKept: !noKeep && !missingFn },
-    matches, videos, brands: details, storefront: storefront.slice(0, 300),
+    matches, videos, brands: details, storefront: storefront.slice(0, 300), ask,
     counts: { sure: matches.filter((m) => m.sureness === 'sure').length, likely: matches.filter((m) => m.sureness === 'likely').length, maybe: matches.filter((m) => !isAmazonMatch(m)).length },
     notes, tookMs: Date.now() - started, took,
   })
+}
+
+// THE AMAZON REQUEST (Seb, 2026-12-19): keep the member's words, and write
+// the request for brands they filmed for Amazon. The member's own message, no
+// AI, the same way TRYBE MVP Free writes from the core message.
+//   save_message  { message }                         kept in migration 500's column
+//   draft         { brandIds, message, videos: { [brandId]: aci[] } }
+// A video is linked only when it is one of the member's own public Amazon
+// videos of a product Amazon ties to that brand (lib/amazon-filmed
+// amazonTiedVideos), whatever the page sends; none ticked is the most watched.
+export async function POST(req: Request) {
+  const supabase = await createServerClient()
+  const auth = await getAuthAndOwner(supabase)
+  if ('error' in auth && auth.error) return auth.error
+  const { user, ownerId } = auth as { user: { id: string }; ownerId: string }
+  const admin = createAdminClient() as Db
+  const { data: me } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+  if (!canUsePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is in Labs and not open on your plan yet.' }, { status: 403 })
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>
+  const message = String(body.message ?? '').replace(/\r\n/g, '\n').slice(0, AMAZON_ASK_MAX).trim()
+  // NEVER RATES (house rule): the message is refused before anything is kept
+  // or written, naming the words.
+  const hits = termsHits(message)
+  if (hits.length) return NextResponse.json({ error: `Your Amazon message says ${quoteHits(hits)}, which reads as talk about pay or rates. TRYBE brands set the pay, so nothing was ${body.action === 'save_message' ? 'saved' : 'written'}. Take ${hits.length === 1 ? 'that part' : 'those parts'} out and try again.` }, { status: 400 })
+
+  if (body.action === 'save_message') {
+    const { error } = await admin.from('trybe_outreach_settings').upsert({ user_id: ownerId, amazon_message: message || null, updated_at: new Date().toISOString() })
+    if (error) {
+      const missing = /amazon_message|does not exist|schema cache/i.test(error.message || '')
+      return NextResponse.json({ error: missing ? 'MVP cannot keep your Amazon message until migration 500 is in Supabase. Requests still use the words in the box.' : `Your Amazon message was not saved: ${error.message}`, missing }, { status: missing ? 409 : 500 })
+    }
+    return NextResponse.json({ ok: true })
+  }
+
+  if (body.action === 'draft') {
+    if (!message) return NextResponse.json({ error: 'Write your Amazon message first.' }, { status: 400 })
+    const ids = (Array.isArray(body.brandIds) ? body.brandIds : []).map(String).slice(0, 4)
+    if (!ids.length) return NextResponse.json({ ok: true, results: [] })
+    const picks = (body.videos && typeof body.videos === 'object' ? body.videos : {}) as Record<string, unknown>
+    const { data: settings } = await admin.from('trybe_outreach_settings').select('core_message').eq('user_id', ownerId).maybeSingle()
+    const core = String(settings?.core_message || '')
+    const { data: trows } = await admin.from('trybe_brands').select('brand_id, name, status').eq('user_id', ownerId).in('brand_id', ids)
+    const rows = (trows || []) as Array<{ brand_id: string; name: string | null; status: string }>
+    const want: Record<string, string[]> = {}
+    for (const r of rows) want[r.brand_id] = Array.isArray(picks[r.brand_id]) ? (picks[r.brand_id] as unknown[]).map(String).slice(0, AMAZON_ASK_MAX_VIDEOS) : []
+    const checked = await amazonPickedVideos(admin, ownerId, rows.map((r) => ({ id: r.brand_id, name: String(r.name || '') })), want)
+    // Why nothing was linked, in words (lib/amazon-filmed PickRefusal).
+    const WHY: Record<PickRefusal, (n: string) => string> = {
+      none_ticked: (n) => `No video was ticked for ${n}, so the Amazon message was not written. Tick one on its card.`,
+      not_yours: (n) => `The videos ticked for ${n} are not among your Amazon videos in MVP, so the Amazon message was not written. Press Match again.`,
+      not_public: (n) => `Amazon does not show the videos ticked for ${n} publicly, so there was nothing to link and the Amazon message was not written.`,
+      not_tied: (n) => `Amazon does not tie the products in the videos ticked to ${n} (by its Creator Connections campaign or the brand it lists them under), so the Amazon message was not written. Request partnership with your usual message instead.`,
+      everyday_only: (n) => `Amazon ties the videos ticked to ${n} only by a brand name that is also an everyday word, so MVP is not sure they are this brand\u2019s and the Amazon message was not written. Tick a video of a product in its Creator Connections campaign, or use your usual message.`,
+      not_read: (n) => `MVP could not check the videos ticked for ${n} just now, so the Amazon message was not written. Try again.`,
+    }
+    const results: Array<{ brandId: string; ok: boolean; error?: string; videos?: number }> = []
+    for (const r of rows) {
+      if (r.status === 'sent' || r.status === 'sending' || r.status === 'already') { results.push({ brandId: r.brand_id, ok: false, error: 'Already requested.' }); continue }
+      if (r.status === 'removed' || r.status === 'skipped') { results.push({ brandId: r.brand_id, ok: false, error: 'You took this brand off your list.' }); continue }
+      // NEVER A GUESS IN A MEMBER'S MESSAGE: only ticked videos Amazon ties to the brand, and public.
+      const got = checked.get(r.brand_id) ?? 'not_read'
+      if (typeof got === 'string') { results.push({ brandId: r.brand_id, ok: false, error: WHY[got](r.name || 'this brand') }); continue }
+      const chosen = got.slice(0, AMAZON_ASK_MAX_VIDEOS)
+      const text = amazonAskText({ message, brand: String(r.name || ''), core, videos: chosen })
+      const hit = termsHit(text)
+      if (hit) { results.push({ brandId: r.brand_id, ok: false, error: `The message for ${r.name || 'this brand'} says \u201c${hit}\u201d, which reads as talk about pay or rates, so it was not written.` }); continue }
+      const at = new Date().toISOString()
+      const { data: saved, error } = await admin.from('trybe_brands').update({ draft: text, drafted_at: at, status: 'drafted', error: null, updated_at: at })
+        .eq('user_id', ownerId).eq('brand_id', r.brand_id).in('status', ['new', 'drafted', 'failed', 'not_fit']).select('brand_id')
+      if (error) results.push({ brandId: r.brand_id, ok: false, error: `The message was not saved: ${error.message}` })
+      else if (!(saved || []).length) results.push({ brandId: r.brand_id, ok: false, error: 'This brand was sent or changed just now, so the message was not saved.' })
+      else results.push({ brandId: r.brand_id, ok: true, videos: chosen.length })
+    }
+    const got = new Set(rows.map((r) => r.brand_id))
+    for (const id of ids) if (!got.has(id)) results.push({ brandId: id, ok: false, error: 'That brand is not on your list, so it was not written. Load the page again and pick it again.' })
+    return NextResponse.json({ ok: true, results })
+  }
+
+  return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
 }

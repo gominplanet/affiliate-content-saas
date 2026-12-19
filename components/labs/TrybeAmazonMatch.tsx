@@ -19,6 +19,7 @@ import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type 
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import { COUNTED_BY_WORDS, COUNTED_BY_FROM } from '@/lib/trybe-finder'
 import type { AmazonBrandFacts } from '@/lib/amazon-match-facts'
+import { amazonAskDefault, amazonAskText, productWords, topVideo, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import TrybeLink from '@/components/labs/TrybeLink'
 
@@ -40,6 +41,8 @@ interface Data {
   storefront: Array<{ brandId: string; name: string; products: number }>
   counts: { sure: number; likely: number; maybe: number }
   notes: string[]
+  /** The member's Amazon message (migration 500): null when not written yet; kept false before 500. */
+  ask?: { message: string | null; kept: boolean | null }
   /** How long MVP took, in all and by step (the route's `took`). */
   tookMs?: number
   took?: Record<string, number>
@@ -66,6 +69,11 @@ const day = (at: string | null) => { const t = at ? Date.parse(at) : NaN; return
 const compact = (n: number | null) => (n == null ? null : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K` : String(n))
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
+/** A public Amazon video of a product Amazon ties to the brand: one the Amazon message can link. */
+interface Tied { aci: string; url: string; views: number | null; publishedAt: string | null; product: string | null }
+/** What a card needs for the Amazon message: the videos it can link, the ones ticked, and the words it writes. */
+interface CardAsk { tied: Tied[]; picks: string[]; toggle: (aci: string, on: boolean) => void; preview: string }
+
 interface Actions {
   request: (id: string) => Promise<void>
   send?: (id: string) => Promise<void>
@@ -74,8 +82,8 @@ interface Actions {
   openQueue?: () => void
 }
 
-export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false, onSend, sendBlocked = null, onScripts, onOpenQueue }: {
-  hasCore: boolean; onWrite: (ids: string[]) => Promise<string[] | void>; scoutOpens?: boolean
+export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpens = false, onSend, sendBlocked = null, onScripts, onOpenQueue }: {
+  hasCore: boolean; core?: string; onWrite: (ids: string[], ask?: { message: string; videos: Record<string, string[]> }) => Promise<string[] | void>; scoutOpens?: boolean
   onSend?: (id: string) => Promise<void>; sendBlocked?: string | null
   onScripts?: (id: string, name: string, product: string | null) => void; onOpenQueue?: () => void
 }) {
@@ -139,17 +147,90 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
   const maybes = useMemo(() => matches.filter((m) => !isAmazonMatch(m)), [matches])
   const askable = (id: string) => !data?.brands?.[id]?.requested
   const pickable = shown.filter((m) => askable(m.brandId))
+
+  // THE AMAZON REQUEST (Seb, 2026-12-19; lib/amazon-request): for a brand
+  // Amazon ties to the member's videos, Request partnership writes their
+  // Amazon message with the videos ticked on its card, the most watched one
+  // ticked first. Every other brand gets the usual message.
+  const [askMsg, setAskMsg] = useState('')
+  const [askSaved, setAskSaved] = useState<string | null>(null)
+  const [askKept, setAskKept] = useState<boolean | null>(null)
+  const [askSaving, setAskSaving] = useState(false)
+  const [askNote, setAskNote] = useState<string | null>(null)
+  const [useAsk, setUseAsk] = useState(true)
+  const [vidPicks, setVidPicks] = useState<Record<string, string[]>>({})
+  const askInit = useRef(false)
+  useEffect(() => { try { if (window.localStorage.getItem('mvp.amazonAsk.off') === '1') setUseAsk(false) } catch { /* the default stands */ } }, [])
+  useEffect(() => {
+    if (!data || askInit.current) return
+    askInit.current = true
+    setAskMsg(data.ask?.message || amazonAskDefault(core))
+    setAskSaved(data.ask?.message ?? null)
+    setAskKept(data.ask?.kept ?? null)
+  }, [data, core])
+  const tiedOf = useCallback((m: AmazonMatch): Tied[] => {
+    // Sure matches only, from products Amazon itself ties to the brand, and only videos Amazon shows publicly (the server checks the same).
+    if (m.sureness !== 'sure') return []
+    const out: Tied[] = []
+    for (const p of m.products) {
+      if (p.how !== 'cc' && p.how !== 'brand') continue
+      for (const aci of p.acis) { const v = data?.videos?.[aci]; if (v?.url && !out.some((x) => x.aci === aci)) out.push({ aci, url: v.url, views: v.views, publishedAt: v.publishedAt, product: p.title }) }
+    }
+    return out
+  }, [data])
+  const picksOf = (m: AmazonMatch): string[] => {
+    const t = tiedOf(m)
+    const mine = (vidPicks[m.brandId] || []).filter((a) => t.some((x) => x.aci === a))
+    if (mine.length) return mine
+    const top = topVideo(t)
+    return top ? [top] : []
+  }
+  const askFor = (m: AmazonMatch) => useAsk && !!askMsg.trim() && tiedOf(m).length > 0
+  const askOf = (m: AmazonMatch): CardAsk | null => {
+    if (!askFor(m)) return null
+    const tied = tiedOf(m), picks = picksOf(m)
+    return {
+      tied, picks,
+      toggle: (aci, on) => {
+        if (!on && picks.length <= 1 && picks.includes(aci)) { toast.message('The Amazon message links at least one video. Tick another one first, or turn the Amazon message off above.'); return }
+        if (on && picks.length >= AMAZON_ASK_MAX_VIDEOS) { toast.message(`One request links ${AMAZON_ASK_MAX_VIDEOS} videos at most. Untick one first.`); return }
+        setVidPicks((p) => ({ ...p, [m.brandId]: on ? [...picks.filter((x) => x !== aci), aci] : picks.filter((x) => x !== aci) }))
+      },
+      preview: amazonAskText({ message: askMsg, brand: m.name, core, videos: picks.map((a) => tied.find((t) => t.aci === a)).filter((t): t is Tied => !!t) }),
+    }
+  }
+  const askBody = (ms: AmazonMatch[]) => ({ message: askMsg, videos: Object.fromEntries(ms.filter(askFor).map((m) => [m.brandId, picksOf(m)])) })
+  const askCount = shown.filter((m) => tiedOf(m).length > 0).length
+  function turnAsk(on: boolean) { setUseAsk(on); try { window.localStorage.setItem('mvp.amazonAsk.off', on ? '0' : '1') } catch { /* this visit only */ } }
+  async function saveAsk() {
+    setAskSaving(true); setAskNote(null)
+    try {
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_message', message: askMsg }), signal: AbortSignal.timeout(20_000) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { if (d.missing) setAskKept(false); setAskNote(d.error || `MVP answered ${res.status}, so your Amazon message was not saved.`); return }
+      setAskSaved(askMsg.trim()); setAskKept(true); toast.success('Amazon message saved')
+    } catch (e) { setAskNote(`Your Amazon message was not saved: ${loadFailWords(e, 20_000)}`) } finally { setAskSaving(false) }
+  }
+
   const actions: Actions = {
-    request: async (id) => { if (!hasCore) { toast.error('Write your core message in Find brands first: requests are written from it.'); return } await onWrite([id]); await load() },
+    request: async (id) => {
+      const m = matches.find((x) => x.brandId === id)
+      const viaAmazon = !!m && askFor(m)
+      if (!viaAmazon && !hasCore) { toast.error('Write your core message in Find brands first: requests are written from it.'); return }
+      await onWrite([id], viaAmazon && m ? askBody([m]) : undefined); await load()
+    },
     send: onSend ? async (id) => { await onSend(id); await load() } : undefined,
     sendBlocked, scripts: onScripts, openQueue: onOpenQueue,
   }
   async function writeRequests() {
     const ids = Array.from(picked)
     if (!ids.length) return
+    const ask = askBody(matches.filter((m) => picked.has(m.brandId)))
+    if (!hasCore && ids.some((id) => !(id in ask.videos))) { toast.error('Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request.'); return }
     setWriting(true)
-    try { await onWrite(ids); setPicked(new Set()); await load() } finally { setWriting(false) }
+    try { await onWrite(ids, Object.keys(ask.videos).length ? ask : undefined); setPicked(new Set()); await load() } finally { setWriting(false) }
   }
+  const pickedNeedCore = !hasCore && matches.some((m) => picked.has(m.brandId) && !askFor(m))
   const lib = data?.library ?? null
   const onPick = (id: string) => (on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n })
 
@@ -193,6 +274,43 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
       )}
 
       {lib && lib.videos > 0 && (
+        <div className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border)' }} aria-label="Your Amazon request">
+          <div className="flex flex-wrap items-center gap-2">
+            <Handshake size={15} style={{ color: ACCENT }} />
+            <h3 className="text-[14.5px] font-bold">Your Amazon request</h3>
+            <span className="text-[12px] tabular-nums" style={soft}>{askCount} of the {plural(shown.length, 'brand')} here can get it</span>
+            <span className="flex-1" />
+            <label className="inline-flex items-center gap-1.5 text-[12.5px] cursor-pointer" style={{ color: 'var(--text-2)' }}>
+              <input type="checkbox" className="accent-[#7C3AED]" checked={useAsk} onChange={(e) => turnAsk(e.target.checked)} /> Use it for Request partnership
+            </label>
+          </div>
+          <p className="text-[12.5px] mt-1 max-w-[80ch]" style={{ color: 'var(--text-2)' }}>
+            For a brand Amazon ties to your videos (a sure match with a public Amazon video), Request partnership writes this message instead of your usual one. {'{brand}'} becomes the brand&rsquo;s name, and the videos ticked on its card go at the end, each with its Amazon link. Each card starts with your most watched video ticked. Every other brand gets your usual message. Nothing is sent until you send it from Ready to send.
+          </p>
+          {useAsk && (
+            <>
+              <textarea value={askMsg} onChange={(e) => setAskMsg(e.target.value)} rows={4} maxLength={AMAZON_ASK_MAX} aria-label="Your Amazon message"
+                className="mt-2 w-full rounded-lg border p-2.5 text-[13px] leading-relaxed" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }} />
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button type="button" onClick={() => void saveAsk()} disabled={askSaving || !askMsg.trim() || askMsg.trim() === (askSaved ?? '')}
+                  className="rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+                  {askSaving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save message
+                </button>
+                <button type="button" onClick={() => setAskMsg(amazonAskDefault(core))} className="text-[12.5px] underline" style={soft}>Start from MVP&rsquo;s words</button>
+                <span className="text-[12px]" role="status" style={{ color: askKept === false ? AMBER : 'var(--text-3)' }}>
+                  {askKept === false ? 'MVP cannot keep it until migration 500 is in Supabase. Requests still use the words in the box.'
+                    : !askMsg.trim() ? 'Write a message first: with none, every brand gets your usual message.'
+                      : askSaved == null ? 'These are MVP\u2019s starting words: change them and press Save message.'
+                        : askMsg.trim() === askSaved ? 'Saved.' : 'Changed, not saved yet. Requests use the words in the box.'}
+                </span>
+              </div>
+              {askNote && <p className="text-[12.5px] mt-1.5" style={{ color: RED }}>{askNote}</p>}
+            </>
+          )}
+        </div>
+      )}
+
+      {lib && lib.videos > 0 && (
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <h3 className="text-[15px] font-bold">TRYBE brands you filmed for Amazon</h3>
@@ -202,19 +320,19 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
             {pickable.length > 0 && (
               <button type="button" onClick={() => setPicked(picked.size ? new Set() : new Set(pickable.map((m) => m.brandId)))} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>{picked.size ? 'Clear picks' : `Pick all ${pickable.length} not asked yet`}</button>
             )}
-            <button type="button" onClick={() => void writeRequests()} disabled={!picked.size || writing || !hasCore} title={hasCore ? undefined : 'Write your core message in Find brands first.'}
+            <button type="button" onClick={() => void writeRequests()} disabled={!picked.size || writing || pickedNeedCore} title={pickedNeedCore ? 'Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request.' : undefined}
               className="rounded-lg px-3.5 py-1.5 text-[13px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
               {writing ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Write requests{picked.size ? ` to ${picked.size}` : ''}
             </button>
           </div>
-          {!hasCore && picked.size > 0 && <p className="text-[12.5px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: requests are written from it.</p>}
+          {pickedNeedCore && <p className="text-[12.5px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request, written from it.</p>}
           {shown.length === 0 ? (
             <p className="text-[13px] rounded-lg px-3 py-2.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
               None of the {plural(lib.products, 'product')} in your Amazon videos is a TRYBE brand&rsquo;s, by Creator Connections, the brand Amazon lists it under, or its name.{lib.productsWaiting > 0 ? ' Videos whose products are not read yet were not checked.' : ''}{maybes.length ? ' The possible matches below need a look.' : ''}
             </p>
           ) : (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              {shown.map((m) => <AmazonCard key={m.brandId} m={m} videos={data?.videos ?? {}} brand={data?.brands?.[m.brandId]} picked={picked.has(m.brandId)} onPick={onPick(m.brandId)} scoutOpens={scoutOpens} actions={actions} />)}
+              {shown.map((m) => <AmazonCard key={m.brandId} m={m} videos={data?.videos ?? {}} brand={data?.brands?.[m.brandId]} picked={picked.has(m.brandId)} onPick={onPick(m.brandId)} scoutOpens={scoutOpens} actions={actions} ask={askOf(m)} askOn={useAsk && !!askMsg.trim()} />)}
             </div>
           )}
           {maybes.length > 0 && (
@@ -224,7 +342,7 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
               </button>
               {showMaybe && (
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3 mt-3">
-                  {maybes.map((m) => <AmazonCard key={m.brandId} m={m} videos={data?.videos ?? {}} brand={data?.brands?.[m.brandId]} picked={picked.has(m.brandId)} onPick={onPick(m.brandId)} scoutOpens={scoutOpens} actions={actions} />)}
+                  {maybes.map((m) => <AmazonCard key={m.brandId} m={m} videos={data?.videos ?? {}} brand={data?.brands?.[m.brandId]} picked={picked.has(m.brandId)} onPick={onPick(m.brandId)} scoutOpens={scoutOpens} actions={actions} ask={askOf(m)} askOn={useAsk && !!askMsg.trim()} />)}
                 </div>
               )}
             </div>
@@ -302,8 +420,9 @@ function TrybeFacts({ f }: { f: AmazonBrandFacts | null }) {
   )
 }
 
-function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { m: AmazonMatch; videos: Record<string, Video>; brand?: { website: string | null; requested: string | null; facts?: AmazonBrandFacts | null }; picked: boolean; onPick: (on: boolean) => void; scoutOpens: boolean; actions: Actions }) {
+function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask = null, askOn = false }: { ask?: CardAsk | null; askOn?: boolean; m: AmazonMatch; videos: Record<string, Video>; brand?: { website: string | null; requested: string | null; facts?: AmazonBrandFacts | null }; picked: boolean; onPick: (on: boolean) => void; scoutOpens: boolean; actions: Actions }) {
   const [busy, setBusy] = useState<'request' | 'send' | null>(null)
+  const [preview, setPreview] = useState(false)
   const status = brand?.requested ?? null
   const asked = status ? ASKED[status] || 'On your TRYBE list' : null
   const gone = !!status && GONE.has(status)
@@ -343,7 +462,9 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
                   const when = day(v?.publishedAt ?? null)
                   const label = `${p.acis.length > 1 ? `Video ${i + 1}` : 'Your video'}${when ? `, ${when}` : ''}`
                   return v?.url
-                    ? <a key={aci} href={v.url} target="_blank" rel="noopener noreferrer" title={v.words || undefined} className="inline-flex items-center gap-1 underline" style={{ color: 'var(--text-2)' }}>Watch on Amazon ({label}){v.views != null && <span className="inline-flex items-center gap-0.5 no-underline" style={soft}><Eye size={10} />{compact(v.views)}</span>}</a>
+                    ? (ask && ask.tied.some((t) => t.aci === aci)
+                      ? <span key={aci} className="inline-flex items-center gap-1"><input type="checkbox" className="accent-[#7C3AED]" checked={ask.picks.includes(aci)} onChange={(e) => ask.toggle(aci, e.target.checked)} aria-label={`Link ${label} in your Amazon message`} title="Link this video in your Amazon message" /><a href={v.url} target="_blank" rel="noopener noreferrer" title={v.words || undefined} className="inline-flex items-center gap-1 underline" style={{ color: 'var(--text-2)' }}>Watch on Amazon ({label}){v.views != null && <span className="inline-flex items-center gap-0.5 no-underline" style={soft}><Eye size={10} />{compact(v.views)}</span>}</a></span>
+                      : <a key={aci} href={v.url} target="_blank" rel="noopener noreferrer" title={v.words || undefined} className="inline-flex items-center gap-1 underline" style={{ color: 'var(--text-2)' }}>Watch on Amazon ({label}){v.views != null && <span className="inline-flex items-center gap-0.5 no-underline" style={soft}><Eye size={10} />{compact(v.views)}</span>}</a>)
                     : !v
                       ? <span key={aci} style={soft} title="MVP ran out of time before reading this video&rsquo;s Amazon page. Press Match again.">{label}, page not read</span>
                       : <span key={aci} style={soft} title="Amazon does not show this video publicly yet (still processing, or not approved), so there is no link to it.">{label}, not public on Amazon</span>
@@ -357,7 +478,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {!gone && !drafted && (
             <button type="button" onClick={() => void run('request', () => actions.request(m.brandId))} disabled={!!busy} className={btn} style={{ background: ACCENT, color: '#fff' }}
-              title={namesVideo ? 'MVP writes your request from your core message and adds a line with your Amazon video of this brand. It waits in Ready to send for you to read or send.' : m.sureness === 'sure' ? 'MVP writes your request from your core message. It names no video: none of your videos of this brand is public on Amazon yet. It waits in Ready to send for you to read or send.' : 'MVP writes your request from your core message. It names no video, since only the product\u2019s name ties it to this brand. It waits in Ready to send for you to read or send.'}>
+              title={ask ? 'MVP writes your Amazon message with the videos ticked, each with its Amazon link. It waits in Ready to send for you to read or send.' : namesVideo ? 'MVP writes your request from your core message and adds a line with your Amazon video of this brand. It waits in Ready to send for you to read or send.' : m.sureness === 'sure' ? 'MVP writes your request from your core message. It names no video: none of your videos of this brand is public on Amazon yet. It waits in Ready to send for you to read or send.' : 'MVP writes your request from your core message. It names no video, since only the product\u2019s name ties it to this brand. It waits in Ready to send for you to read or send.'}>
               {busy === 'request' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Request partnership
             </button>
           )}
@@ -377,6 +498,19 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
           )}
           {drafted && actions.sendBlocked && <span className="text-[12px]" style={{ color: AMBER }}>{actions.sendBlocked}</span>}
         </div>
+        {/* WHAT REQUEST PARTNERSHIP WRITES HERE (lib/amazon-request): the Amazon message and the videos it links, or why this brand gets the usual one. */}
+        {!gone && !drafted && ask && (
+          <div className="mt-2 text-[12px]" style={soft}>
+            <span>Request partnership writes your Amazon message with {ask.picks.length === 1 ? 'this video' : `these ${ask.picks.length} videos`} linked: </span>
+            {ask.picks.map((a, i) => { const t = ask.tied.find((x) => x.aci === a); return t ? <span key={a} style={{ color: 'var(--text-2)' }}>{i ? ', ' : ''}{productWords(t.product, m.name) || 'your video'}{t.views != null ? ` (${compact(t.views)} views)` : ''}</span> : null })}
+            <span>. {ask.tied.length > 1 ? `Tick up to ${AMAZON_ASK_MAX_VIDEOS} beside the videos above. ` : ''}</span>
+            <button type="button" onClick={() => setPreview((v) => !v)} className="underline font-semibold" style={{ color: ACCENT }}>{preview ? 'Hide the message' : 'Preview the message'}</button>
+            {preview && <p className="mt-1.5 whitespace-pre-wrap rounded-lg p-2.5 text-[12.5px] leading-relaxed [overflow-wrap:anywhere]" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{ask.preview}</p>}
+          </div>
+        )}
+        {!gone && !drafted && !ask && askOn && (
+          <p className="mt-2 text-[12px]" style={soft}>{m.sureness === 'sure' ? 'Gets your usual request: none of your videos of its products is public on Amazon, so there is nothing to link.' : 'Gets your usual request: it matched by its product\u2019s name, and Amazon does not tie the product to it, so MVP does not say you filmed for it.'}</p>
+        )}
       </div>
     </div>
   )

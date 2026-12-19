@@ -27,13 +27,26 @@ const variants = (name: string): string[] => {
  *  brands given that the creator filmed for Amazon, sure matches only. */
 export async function amazonFilmedVideos(admin: Db, userId: string, brands: Array<{ id: string; name: string }>): Promise<Map<string, { url: string; product: string | null }>> {
   const out = new Map<string, { url: string; product: string | null }>()
+  for (const [id, list] of Array.from((await tiedVideos(admin, userId, brands)).entries())) {
+    const best = list.slice().sort((a, b) => b.at.localeCompare(a.at))[0]
+    if (best) out.set(id, { url: best.url, product: best.product })
+  }
+  return out
+}
+
+/** One public Amazon video of a product Amazon ties to the brand. */
+export interface AmazonTiedVideo { aci: string; url: string; product: string | null; views: number | null; at: string }
+
+/** Brand id to every public video of the products Amazon itself ties to it (sure matches only). */
+async function tiedVideos(admin: Db, userId: string, brands: Array<{ id: string; name: string }>): Promise<Map<string, AmazonTiedVideo[]>> {
+  const out = new Map<string, AmazonTiedVideo[]>()
   // A deadline on every read (a library can hold thousands of videos): past
-  // it the request is written without the line, never held up by it.
+  // it the request is written without the videos, never held up by them.
   const stop = AbortSignal.timeout(12_000)
   try { return await filmed(admin, userId, brands, out, stop) } catch { return out }
 }
 
-async function filmed(admin: Db, userId: string, brands: Array<{ id: string; name: string }>, out: Map<string, { url: string; product: string | null }>, stop: AbortSignal): Promise<Map<string, { url: string; product: string | null }>> {
+async function filmed(admin: Db, userId: string, brands: Array<{ id: string; name: string }>, out: Map<string, AmazonTiedVideo[]>, stop: AbortSignal): Promise<Map<string, AmazonTiedVideo[]>> {
   const want = brands.filter((b) => b.id && b.name.trim()).slice(0, 10)
   if (!want.length) return out
   const { brandIndex, titleStarts, matchAmazonVideos } = await import('./amazon-trybe-match')
@@ -70,9 +83,10 @@ async function filmed(admin: Db, userId: string, brands: Array<{ id: string; nam
   if (!cand.length) return out
   const asins = Array.from(new Set(cand.map((r) => r.asin))).slice(0, 600)
   const amazonBrandOf = new Map<string, string>()
+  const amazonTitleOf = new Map<string, string>()
   for (let i = 0; i < asins.length; i += 300) {
-    const { data } = await admin.from('epc_catalog').select('asin, brand').in('asin', asins.slice(i, i + 300)).abortSignal(stop)
-    for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand) amazonBrandOf.set(r.asin, r.brand)
+    const { data } = await admin.from('epc_catalog').select('asin, brand, title').in('asin', asins.slice(i, i + 300)).abortSignal(stop)
+    for (const r of (data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) { if (r.brand) amazonBrandOf.set(r.asin, r.brand); if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title) }
   }
   const left = asins.filter((a) => !amazonBrandOf.has(a))
   for (let i = 0; i < left.length; i += 300) {
@@ -80,25 +94,100 @@ async function filmed(admin: Db, userId: string, brands: Array<{ id: string; nam
     for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
   }
 
-  const sure = matchAmazonVideos({ rows: cand, index, amazonBrandOf, ccBrandsOf }).filter((m) => m.sureness === 'sure')
+  // A product the video list gave no name keeps Amazon's own name for it.
+  const named = cand.map((r) => (r.title || !amazonTitleOf.has(r.asin) ? r : { ...r, title: amazonTitleOf.get(r.asin) || null }))
+  const sure = matchAmazonVideos({ rows: named, index, amazonBrandOf, ccBrandsOf }).filter((m) => m.sureness === 'sure')
   if (!sure.length) return out
   // The videos of each brand's Amazon-confirmed products, newest public one first.
   const picks = sure.map((m) => ({ m, products: m.products.filter((p) => p.how === 'cc' || p.how === 'brand') }))
   const acis = Array.from(new Set(picks.flatMap((x) => x.products.flatMap((p) => p.acis)))).slice(0, 600)
-  const vids = new Map<string, { url: string | null; at: string }>()
+  const vids = new Map<string, { url: string | null; at: string; views: number | null }>()
   for (let i = 0; i < acis.length; i += 200) {
-    const { data } = await admin.from('amazon_videos').select('aci, state, media_url, published_at').eq('user_id', userId).in('aci', acis.slice(i, i + 200)).abortSignal(stop)
-    for (const v of (data || []) as Array<{ aci: string; state: string | null; media_url: string | null; published_at: string | null }>) {
-      vids.set(v.aci, { url: amazonVideoPage(v.aci, v.media_url, v.state)?.url ?? null, at: String(v.published_at || '') })
+    const { data } = await admin.from('amazon_videos').select('aci, state, media_url, published_at, views').eq('user_id', userId).in('aci', acis.slice(i, i + 200)).abortSignal(stop)
+    for (const v of (data || []) as Array<{ aci: string; state: string | null; media_url: string | null; published_at: string | null; views: number | null }>) {
+      vids.set(v.aci, { url: amazonVideoPage(v.aci, v.media_url, v.state)?.url ?? null, at: String(v.published_at || ''), views: typeof v.views === 'number' ? v.views : null })
     }
   }
   for (const { m, products } of picks) {
-    let best: { url: string; at: string; product: string | null } | null = null
+    const list: AmazonTiedVideo[] = []
     for (const p of products) for (const aci of p.acis) {
       const v = vids.get(aci)
-      if (v?.url && (!best || v.at > best.at)) best = { url: v.url, at: v.at, product: p.title }
+      if (v?.url && !list.some((x) => x.aci === aci)) list.push({ aci, url: v.url, product: p.title, views: v.views, at: v.at })
     }
-    if (best) out.set(m.brandId, { url: best.url, product: best.product })
+    if (list.length) out.set(m.brandId, list)
   }
   return out
+}
+
+// THE VIDEOS AN AMAZON REQUEST LINKS (lib/amazon-request). Whatever the page
+// sends, each ticked video is checked on its own: it is the member's, Amazon
+// shows it publicly, and its product is tied to the brand by Amazon itself
+// (its Creator Connections campaign, or the brand Amazon lists it under), as a
+// sure match. Products with no name in the video list are checked the same
+// way, by Amazon's brand for them.
+
+/** Why a brand's ticked videos were not linked, in words, or null when some were. */
+export type PickRefusal = 'none_ticked' | 'not_yours' | 'not_public' | 'not_tied' | 'everyday_only' | 'not_read'
+
+/** Brand id to the ticked videos MVP can link, in the order ticked, or why none. */
+export async function amazonPickedVideos(admin: Db, userId: string, brands: Array<{ id: string; name: string }>, picks: Record<string, string[]>): Promise<Map<string, AmazonTiedVideo[] | PickRefusal>> {
+  const out = new Map<string, AmazonTiedVideo[] | PickRefusal>()
+  const want = brands.filter((b) => b.id && b.name.trim())
+  for (const b of want) out.set(b.id, (picks[b.id] || []).length ? 'not_read' : 'none_ticked')
+  const acis = Array.from(new Set(want.flatMap((b) => (picks[b.id] || []).slice(0, 10)))).slice(0, 200)
+  if (!acis.length) return out
+  const stop = AbortSignal.timeout(12_000)
+  try {
+    const { brandIndex, matchAmazonVideos } = await import('./amazon-trybe-match')
+    type Row = { aci: string; asin: string; title: string | null }
+    const [prods, vids] = await Promise.all([
+      admin.from('amazon_video_products').select('aci, asin, title').eq('user_id', userId).in('aci', acis).abortSignal(stop),
+      admin.from('amazon_videos').select('aci, state, media_url, published_at, views').eq('user_id', userId).in('aci', acis).abortSignal(stop),
+    ])
+    if (prods.error || vids.error) return out
+    const rows = (prods.data || []) as Row[]
+    const video = new Map<string, { url: string | null; at: string; views: number | null }>()
+    for (const v of (vids.data || []) as Array<{ aci: string; state: string | null; media_url: string | null; published_at: string | null; views: number | null }>) {
+      video.set(v.aci, { url: amazonVideoPage(v.aci, v.media_url, v.state)?.url ?? null, at: String(v.published_at || ''), views: typeof v.views === 'number' ? v.views : null })
+    }
+    const asins = Array.from(new Set(rows.map((r) => r.asin))).slice(0, 600)
+    // Amazon's brand and name for each product, and its Creator Connections
+    // brands: what MVP kept (migration 499), then 381's function for the rest.
+    const amazonBrandOf = new Map<string, string>(), amazonTitleOf = new Map<string, string>(), ccBrandsOf = new Map<string, string[]>()
+    const addCc = (a: string, n: string | null) => { if (!n) return; const l = ccBrandsOf.get(a) || []; if (!l.includes(n)) l.push(n); ccBrandsOf.set(a, l) }
+    const [cat, kept] = await Promise.all([
+      asins.length ? admin.from('epc_catalog').select('asin, brand, title').in('asin', asins).abortSignal(stop) : { data: [] },
+      asins.length ? admin.from('cc_asin_brands').select('asin, brands').in('asin', asins).abortSignal(stop) : { data: [] },
+    ])
+    for (const r of ((cat as { data: unknown }).data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) { if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand); if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title) }
+    const read = new Set<string>()
+    for (const r of ((kept as { data: unknown }).data || []) as Array<{ asin: string; brands: string[] | null }>) { read.add(r.asin); for (const n of r.brands || []) addCc(r.asin, n) }
+    const noBrand = asins.filter((a) => !amazonBrandOf.has(a))
+    const rest = asins.filter((a) => !read.has(a))
+    const [own, cc] = await Promise.all([
+      noBrand.length ? admin.from('epc_products').select('asin, brand, title').eq('user_id', userId).in('asin', noBrand).abortSignal(stop) : { data: [] },
+      rest.length ? admin.rpc('cc_brands_for_asins', { p_asins: rest }).abortSignal(stop) : { data: [] },
+    ])
+    for (const r of ((own as { data: unknown }).data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) { if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand); if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title) }
+    for (const r of ((cc as { data: unknown }).data || []) as Array<{ asin: string; brand_name: string | null }>) addCc(r.asin, r.brand_name)
+
+    for (const b of want) {
+      const ticked = (picks[b.id] || []).slice(0, 10)
+      if (!ticked.length) continue
+      const mine = rows.filter((r) => ticked.includes(r.aci)).map((r) => (r.title || !amazonTitleOf.has(r.asin) ? r : { ...r, title: amazonTitleOf.get(r.asin) || null }))
+      if (!mine.length) { out.set(b.id, 'not_yours'); continue }
+      const m = matchAmazonVideos({ rows: mine, index: brandIndex([b]), amazonBrandOf, ccBrandsOf }).find((x) => x.brandId === b.id)
+      const tiedProducts = (m?.products || []).filter((p) => p.how === 'cc' || p.how === 'brand')
+      if (!m || !tiedProducts.length) { out.set(b.id, 'not_tied'); continue }
+      if (m.sureness !== 'sure') { out.set(b.id, 'everyday_only'); continue }
+      const list: AmazonTiedVideo[] = []
+      for (const aci of ticked) {
+        const p = tiedProducts.find((x) => x.acis.includes(aci))
+        const v = video.get(aci)
+        if (p && v?.url && !list.some((x) => x.aci === aci)) list.push({ aci, url: v.url, product: p.title, views: v.views, at: v.at })
+      }
+      out.set(b.id, list.length ? list : 'not_public')
+    }
+    return out
+  } catch { return out }
 }

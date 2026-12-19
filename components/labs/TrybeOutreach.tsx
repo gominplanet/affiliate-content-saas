@@ -1992,22 +1992,49 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** Draft the brands ticked in the live list into Ready to send. */
   /** Put these brands on the list and write their requests. Returns the ids
    *  written, so a list they leave (Star brands) can say where they went. */
-  async function draftPicked(only?: string[]): Promise<string[]> {
+  /** THE AMAZON REQUEST (Match my Amazon, lib/amazon-request): the member's
+   *  Amazon message with the videos ticked for each brand, written by the
+   *  Match my Amazon route, four at a time, counted like draftIds. */
+  async function draftAmazon(ids: string[], ask: { message: string; videos: Record<string, string[]> }): Promise<{ ok: number; failed: number; reasons: string[]; okIds: string[] }> {
+    let ok = 0, failed = 0
+    const reasons: string[] = [], okIds: string[] = []
+    setFinding({ stage: 'Writing your Amazon message for each brand', done: 0, total: ids.length })
+    for (let i = 0; i < ids.length; i += 4) {
+      const chunk = ids.slice(i, i + 4)
+      try {
+        const res = await fetch('/api/labs/amazon-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'draft', brandIds: chunk, message: ask.message, videos: Object.fromEntries(chunk.map((id) => [id, ask.videos[id] || []])) }), signal: AbortSignal.timeout(45_000) })
+        const d = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(d.error || `MVP answered ${res.status}`)
+        for (const r of (d.results || []) as Array<{ brandId: string; ok: boolean; error?: string }>) { if (r.ok) { ok++; okIds.push(r.brandId) } else { failed++; if (r.error) reasons.push(r.error) } }
+      } catch (e) { failed += ids.length - i; reasons.push(e instanceof Error ? e.message : 'Writing stopped.'); break }
+      setFinding({ stage: 'Writing your Amazon message for each brand', done: Math.min(ids.length, i + 4), total: ids.length })
+    }
+    return { ok, failed, reasons, okIds }
+  }
+
+  async function draftPicked(only?: string[], ask?: { message: string; videos: Record<string, string[]> }): Promise<string[]> {
     const asked = only || Array.from(livePick)
     // NEVER A SECOND REQUEST (lib/trybe-standing): a brand you work with, that
     // invited you, or that you already asked on TRYBE is never written to.
     const ids = asked.filter((id) => !noNewRequest(standingOf({ brand_id: id, name: '' }, myStanding)))
     if (ids.length < asked.length) toast.message(`${asked.length - ids.length} left out: you already work with ${asked.length - ids.length === 1 ? 'it, it invited you, or you already asked it' : 'them, they invited you, or you already asked them'} on TRYBE.`)
     if (!ids.length) { if (!asked.length) toast.message('Tick the brands to draft first.'); return [] }
-    if (!core.trim()) { toast.error('Write your core message first'); return [] }
-    if (!(await saveSettings(true))) return []
+    // The Amazon message stands on its own: the core message is needed only for the usual one.
+    if (!core.trim() && !(ask && ids.every((id) => id in ask.videos))) { toast.error('Write your core message first'); return [] }
+    if (core.trim() && !(await saveSettings(true))) return []
     unsavedCoreSaid()
     let written: string[] = []
     try {
       setFinding({ stage: 'Putting the brands you picked on your list' })
       const a = await api({ action: 'adopt', brandIds: ids })
       const ready: string[] = a.ready || []
-      const r = ready.length ? await draftIds(ready) : { ok: 0, failed: 0, reasons: [], okIds: [] }
+      // From Match my Amazon: the brands given videos get the Amazon message, the rest the usual one.
+      const viaAmazon = ask ? ready.filter((id) => id in ask.videos) : []
+      const usual = ready.filter((id) => !viaAmazon.includes(id))
+      const none = { ok: 0, failed: 0, reasons: [] as string[], okIds: [] as string[] }
+      const ra = ask && viaAmazon.length ? await draftAmazon(viaAmazon, ask) : none
+      const ru = usual.length ? await draftIds(usual) : none
+      const r = { ok: ra.ok + ru.ok, failed: ra.failed + ru.failed, reasons: [...ra.reasons, ...ru.reasons], okIds: [...ra.okIds, ...ru.okIds] }
       written = r.okIds
       if (r.failed) toast.error(notWritten(r.failed, r.reasons), { duration: 15000 })
       // Written from a list that stays open (Star brands, a brand's details):
@@ -3302,7 +3329,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* MATCH MY AMAZON (Seb, 2026-12-18): the TRYBE brands in your Amazon videos. */}
       {tab === 'amazonMatch' && amazonMatch && !lockedTab && (
-        <TrybeAmazonMatch hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} scoutOpens={scoutOpens}
+        <TrybeAmazonMatch hasCore={!!core.trim()} core={core} onWrite={(ids, ask) => draftPicked(ids, ask)} scoutOpens={scoutOpens}
           onSend={peekActions ? (id) => peekActions.send(id) : undefined} sendBlocked={sendBlocked && !/Nothing drafted/.test(sendBlocked) ? sendBlocked : null}
           onScripts={(id, name, product) => { setScriptsFor({ id, name, product }); go('create') }} onOpenQueue={() => go('queue')} />
       )}
