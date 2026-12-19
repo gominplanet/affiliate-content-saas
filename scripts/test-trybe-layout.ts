@@ -11,7 +11,7 @@
 // while the switch is off.
 import { readFileSync } from 'node:fs'
 import { canUsePreview } from '../lib/labs-preview'
-import { GROUPS_V3, groupOf, pageLabelV3 } from '../components/labs/TrybeNav'
+import { GROUPS_V3, groupOf, pageLabelV3, PAGE_LINES, pageColorV3 } from '../components/labs/TrybeNav'
 import { filterCheck, readFilters, anyFilterOn } from '../lib/trybe-finder'
 
 const fails: string[] = []
@@ -26,25 +26,36 @@ const shape = GROUPS_V3.map((g) => `${g.label}: ${g.items.map((it) => `${it.labe
 check('six jobs in the order a creator works', GROUPS_V3.map((g) => g.label).join() === 'Home,Find brands,What\u2019s working,Messages,Videos,Earnings')
 // DEADLINES UNDER HOME (Seb, 2026-12-02), carrying the red number for samples due;
 // INVITES right after Today (Seb, 2026-12-03), carrying the brands that invited you.
-check('Home holds what is happening, invites second, deadlines third', shape[0] === 'Home: Today[home] Invites[invites] Deadlines[deadlines] This week[week] What changed[changes]' && GROUPS_V3[0].items[1].count === 'invites' && GROUPS_V3[0].items[2].count === 'due')
+check('Home holds what is happening, invites second, deadlines third', shape[0] === 'Home: Today[home] Brand invites[invites] Deadlines[deadlines] This week[week] What changed[changes]' && GROUPS_V3[0].items[1].count === 'invites' && GROUPS_V3[0].items[2].count === 'due')
 check('Find brands holds the searching, the Top 100 board, and the brands you already filmed on TikTok and Amazon', shape[1] === 'Find brands: Find brands[find] Star brands[stars] Top 100[top100] Match my TikTok[filmed] Match my Amazon[amazonMatch]')
 // Top creators on a row of its own (Seb, 2026-12-19: "where is top creators?", "yes add both").
 check('What\u2019s working is its own job, with Top creators on a row of its own', shape[2] === 'What\u2019s working: What\u2019s working[working] Top creators[creators]')
-check('Messages holds every word to and from a brand', shape[3] === 'Messages: Inbox[inbox] Ready to send[queue] Sent[sent]')
+check('Messages holds every word to and from a brand', shape[3] === 'Messages: Inbox[inbox] Ready to send[queue] Sent requests[sent]')
 // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
 // Video Builder's place only where Labs has not opened it, so every account can still write scripts.
 // SCRIPT WRITER FOR EVERYONE, beside the Video Builder (Seb, 2026-12-02).
-check('Videos holds Current edits, the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Current edits[edits] Video Builder[studio] Edited videos[edited] Script writer[create] Upload[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
+check('Videos holds Current edits, the Video Builder, Script writer, the upload and the submissions', shape[4] === 'Videos: Current edits[edits] Video Builder[studio] Edited videos[edited] Script writer[create] Upload videos[upload] Submissions[submissions]' && GROUPS_V3[4].items.every((it) => !it.noStudio))
 // AD WATCH under Earnings (Seb, 2026-12-14; labs-preview ad_watch, so the menu shows it only where Labs opens it).
 // RETAINERS beside Sales tracking (Seb, 2026-12-17), shown where Sales tracking is.
-check('Earnings holds what came of it, Ad Watch, Sales tracking and Retainers', shape[5] === 'Earnings: Earnings[analytics] By brand[brands] Ad Watch[adwatch] Sales tracking[attribution] Retainers[retainers]')
+check('Earnings holds what came of it, Ad Watch, Sales tracking and Retainers', shape[5] === 'Earnings: Earnings[analytics] Earnings by brand[brands] Ad Watch[adwatch] Sales tracking[attribution] Retainers[retainers]')
 const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'amazonMatch', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits', 'edited', 'invites', 'adwatch', 'attribution', 'retainers', 'creators']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
 check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')
 check('a page opens its own job', groupOf('working', true) === 'working' && groupOf('creators', true) === 'working' && groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
-check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Script writer' && pageLabelV3('brands') === 'By brand')
+check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Script writer' && pageLabelV3('brands') === 'Earnings by brand')
 check('short hints, no dashes', GROUPS_V3.every((g) => g.hint.length <= 20 && !/[–—]/.test(g.hint)))
+
+// ── EVERY PAGE AS A CARD (Seb, 2026-12-19: "hard to follow.. let's have all pages show in
+// colorful cards easy to see and easy to pick with proper titles stating what they are") ──
+const NAVSRC = read('components/labs/TrybeNav.tsx')
+check('every page in the menu has one short line saying what it is, with no dashes and no year', seen.every((t) => { const l = PAGE_LINES[t]; return !!l && l.length <= 48 && !/[\u2013\u2014]| - |\b20\d\d\b/.test(l) }))
+check('every job has its own colour, each dark enough for white words', GROUPS_V3.every((g) => /^#[0-9A-F]{6}$/.test(g.color ?? '')) && new Set(GROUPS_V3.map((g) => g.color)).size === GROUPS_V3.length)
+check('the header above a page takes its job\u2019s colour', pageColorV3('inbox') === GROUPS_V3[3].color && pageColorV3('analytics') === GROUPS_V3[5].color && /const color = \(layout && pageColorV3\(t\.id\)\) \|\| tile\?\.color \|\| PURPLE/.test(read('components/labs/TrybeOutreach.tsx')))
+check('titles say what the page is', pageLabelV3('invites') === 'Brand invites' && pageLabelV3('sent') === 'Sent requests' && pageLabelV3('upload') === 'Upload videos')
+check('the new menu draws every page as a card under its job, the tour\u2019s names on each job', /if \(layout\) return <CardMenu /.test(NAVSRC) && /<section key=\{g\.id\} data-tour=\{`nav-\$\{g\.id\}`\}/.test(NAVSRC) && /aria-current=\{on \? 'page' : undefined\} onClick=\{\(\) => open\(t\)\}/.test(NAVSRC) && /repeat\(auto-fill, minmax\(min\(100%, max\(14rem, calc\(\(100% - 1\.5rem\) \/ 3\)\)\), 1fr\)\)/.test(NAVSRC) && /const line = PAGE_LINES\[it\.tabs\[0\]\]/.test(NAVSRC))
+check('folded, it keeps the six jobs with their red numbers and the tour\u2019s names, remembered on this browser only, a phone starting folded', /if \(folded\) \{[\s\S]{0,500}data-tour=\{`nav-\$\{g\.id\}`\}/.test(NAVSRC) && /try \{ saved = localStorage\.getItem\(FOLD_KEY\) \} catch \{\}/.test(NAVSRC) && /saved != null \? saved === '1' : [^\n]*matchMedia\?\.\('\(max-width: 639px\)'\)/.test(NAVSRC) && /try \{ localStorage\.setItem\(FOLD_KEY/.test(NAVSRC) && /Show all pages/.test(NAVSRC) && /Hide pages/.test(NAVSRC))
+check('counts, locks and the red numbers stay on the cards', /locked\?\.\(t\) && <Lock/.test(NAVSRC) && /it\.count === 'unread' \? <UnreadDot n=\{n\} \/> : it\.count === 'due' \? <UnreadDot n=\{n\} what="due" \/>/.test(NAVSRC))
 
 // ── THE PAGE ──
 const O = read('components/labs/TrybeOutreach.tsx')

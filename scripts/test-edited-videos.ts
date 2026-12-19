@@ -61,7 +61,7 @@ check('videos by their set, the set with the newest video first, newest first in
 
 // ── WIRED ──
 const videos = GROUPS_V3.find((x) => x.id === 'videos')!
-check('Edited videos sits under Videos, after the Video Builder', videos.items.map((i) => i.label).join() === 'Current edits,Video Builder,Edited videos,Script writer,Upload,Submissions' && /!it\.tabs\.includes\('edited'\)/.test(read('components/labs/TrybeNav.tsx')))
+check('Edited videos sits under Videos, after the Video Builder', videos.items.map((i) => i.label).join() === 'Current edits,Video Builder,Edited videos,Script writer,Upload videos,Submissions' && /!it\.tabs\.includes\('edited'\)/.test(read('components/labs/TrybeNav.tsx')))
 const API = read('app/api/review-edit/route.ts')
 check('the list: every Video Builder video of this creator, not its clips, with its set and its takes', /searchParams\.get\('builder'\) === 'all'/.test(API) && /\.eq\('user_id', g\.userId\)\.not\('studio_brand_id', 'is', null\)\s*\.or\('studio_role\.is\.null,studio_role\.neq\.clip'\)/.test(API) && /r\.studio_role === 'combo' \? \(r\.studio_parts \?\? \[\]\)\.map\(\(id\) => clips\.get\(id\)\)/.test(API) && /takes: takesWindow\(from\)/.test(API))
 const PAGE = read('components/labs/TrybeEditedVideos.tsx')

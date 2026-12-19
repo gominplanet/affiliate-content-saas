@@ -75,7 +75,7 @@ import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
-import TrybeNav, { pageLabelV3 } from '@/components/labs/TrybeNav'
+import TrybeNav, { pageLabelV3, pageColorV3, PAGE_TOP_ID } from '@/components/labs/TrybeNav'
 import { useTrybeInvites } from '@/components/layout/useTrybeInvites'
 import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
@@ -3214,10 +3214,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // The new menu (trybe_layout) gives every page its own button, so
         // no page carries a second switch.
         const tile = TILES.find((x) => x.tabs.includes(t.id))
-        const color = tile?.color ?? PURPLE
+        // The card menu's job colour, so the header matches the card just pressed.
+        const color = (layout && pageColorV3(t.id)) || tile?.color || PURPLE
         const pair = !layout && tile && tile.tabs.length > 1 ? tile.tabs : null
         return (
-          <div className="flex flex-wrap items-start gap-3 -mt-1">
+          <div id={PAGE_TOP_ID} className="flex flex-wrap items-start gap-3 -mt-1 scroll-mt-24">
             <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: `${color}1f`, color }}><Icon size={18} /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-[20px] font-bold leading-tight">{(layout && pageLabelV3(t.id)) || t.label}</h2>
