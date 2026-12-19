@@ -322,8 +322,14 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
           const Icon = g.icon
           return (
             <section key={g.id} data-tour={`nav-${g.id}`} aria-label={g.label} className="min-w-0">
-              <h3 className="flex items-center gap-2 pb-2 mb-1.5 text-[13px] font-bold" style={{ borderBottom: '1px solid var(--border-2, var(--border))' }}>
-                <span className="w-6 h-6 shrink-0 rounded-md grid place-items-center" style={{ background: tint(c, 14), color: c }}><Icon size={14} aria-hidden="true" /></span>
+              {/* THE SIX JOBS, BOLD ON A DARK BAR (Seb, 2026-12-19: "Can we have that
+                  top a little bit more bolder with a darker background, more
+                  contrasty background, so we can actually see the difference?").
+                  The bar takes the text colour, so it is near black on the light
+                  look and near white on the dark one; the job's colour stays on
+                  its icon. */}
+              <h3 className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 mb-2 text-[13.5px] font-extrabold" style={{ background: 'var(--text)', color: 'var(--surface)' }} title={g.label}>
+                <span className="w-5 h-5 shrink-0 rounded-md grid place-items-center" style={{ background: c, color: '#fff' }}><Icon size={12} aria-hidden="true" /></span>
                 <span className="truncate">{g.label}</span>
               </h3>
               <ul className="space-y-0.5">
