@@ -213,13 +213,9 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
 
   return (
     <section className="rounded-2xl border p-4 sm:p-5 mb-4" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Match my TikTok">
-      <div className="flex flex-wrap items-start gap-3 mb-4">
-        <span className="w-9 h-9 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}><ScanSearch size={18} /></span>
-        <div className="min-w-[14rem] flex-1">
-          <h2 className="text-[17px] font-extrabold leading-tight">Match my TikTok</h2>
-          <p className="text-[13px] mt-0.5 max-w-[68ch]" style={{ color: 'var(--text-2)' }}>Find the TRYBE brands you already filmed. SCOUT reads your public TikTok videos out of sight, and MVP matches each one by its TikTok Shop tag, your @tags, and the brand or product named in your caption. Nothing is posted.</p>
-        </div>
-      </div>
+      {/* The page's name and line are in the TRYBE header above (Seb, 2026-12-19,
+          a screenshot with the title twice): the card says only how it works. */}
+      <p className="text-[13px] mb-4 max-w-[68ch]" style={{ color: 'var(--text-2)' }}>SCOUT reads your public TikTok videos out of sight, and MVP matches each one by its TikTok Shop tag, your @tags, and the brand or product named in your caption. Nothing is posted.</p>
 
       {loadError && <p className="text-[13px] mb-3" style={{ color: RED }}>{loadError}</p>}
 

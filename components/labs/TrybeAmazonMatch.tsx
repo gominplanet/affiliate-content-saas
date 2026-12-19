@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Loader2, ShoppingBag, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store, Users, Wallet, Megaphone, Trophy, Star, Film } from 'lucide-react'
+import { Loader2, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store, Users, Wallet, Megaphone, Trophy, Star, Film } from 'lucide-react'
 import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type AmazonMatch, type AmazonSureness, loadFailWords } from '@/lib/amazon-match-words'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import { COUNTED_BY_WORDS, COUNTED_BY_FROM } from '@/lib/trybe-finder'
@@ -312,12 +312,10 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
 
   return (
     <section className="rounded-2xl border p-4 sm:p-5 mb-4" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Match my Amazon">
+      {/* The page's name and line are in the TRYBE header above (Seb, 2026-12-19,
+          a screenshot with the title twice): the card says only how it works. */}
       <div className="flex flex-wrap items-start gap-3 mb-4">
-        <span className="w-9 h-9 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}><ShoppingBag size={18} /></span>
-        <div className="min-w-[14rem] flex-1">
-          <h2 className="text-[17px] font-extrabold leading-tight">Match my Amazon</h2>
-          <p className="text-[13px] mt-0.5 max-w-[68ch]" style={{ color: 'var(--text-2)' }}>The TRYBE brands you already filmed for Amazon. MVP takes every product in your Amazon videos, which SCOUT loads from your own Amazon account, and finds each TRYBE brand among them: by Amazon&rsquo;s Creator Connections list, the brand Amazon lists the product under, or the product&rsquo;s name. Matching reads nothing from Amazon and sends nothing.</p>
-        </div>
+        <p className="min-w-[14rem] flex-1 text-[13px] max-w-[68ch]" style={{ color: 'var(--text-2)' }}>SCOUT loads the products in your Amazon videos from your own Amazon account, and MVP finds each TRYBE brand among them: by Amazon&rsquo;s Creator Connections list, the brand Amazon lists the product under, or the product&rsquo;s name. Matching reads nothing from Amazon and sends nothing.</p>
         <button type="button" onClick={() => void load()} disabled={loading} className="text-[12.5px] inline-flex items-center gap-1 underline disabled:opacity-60" style={soft}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Match again
         </button>
@@ -346,7 +344,8 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
           )}
           <VideoLoad lib={lib} step={videoStep} status={videoStatus} report={videoReport} hubUrl={hubUrl} setHubUrl={setHubUrl} onLoad={() => void loadVideos()} onProducts={() => void loadVideos(true)} />
           {(data?.notes || []).map((n) => <p key={n} className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>{n}</p>)}
-          {typeof data?.tookMs === 'number' && <p className="text-[11.5px] mt-1.5 tabular-nums" style={soft}>Read in {secs(data.tookMs)}{data.took ? `: ${Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ')}` : ''}.</p>}
+          {/* Open to every member now: the total on the page, each step's time on hover. */}
+          {typeof data?.tookMs === 'number' && <p className="text-[11.5px] mt-1.5 tabular-nums" style={soft} title={data.took ? Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ') : undefined}>Matched in {secs(data.tookMs)}.</p>}
         </div>
       )}
 
