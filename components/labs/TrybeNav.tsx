@@ -325,10 +325,13 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
               {/* THE SIX JOBS, BOLD ON A DARK BAR (Seb, 2026-12-19: "Can we have that
                   top a little bit more bolder with a darker background, more
                   contrasty background, so we can actually see the difference?").
-                  The bar takes the text colour, so it is near black on the light
-                  look and near white on the dark one; the job's colour stays on
-                  its icon. */}
-              <h3 className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 mb-2 text-[13.5px] font-extrabold" style={{ background: 'var(--text)', color: 'var(--surface)' }} title={g.label}>
+                  Black with white words on the light look, near white with black
+                  words on the dark one (.trybe-map-head in globals.css). Fixed
+                  colours, never the page's own: the dashboard's dark surface is
+                  see-through, and words drawn in it vanished on the light bar
+                  (Seb, 2026-12-19: "in dark mode.. we need the font text to be
+                  visible"). The job's colour stays on its icon. */}
+              <h3 className="trybe-map-head flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 mb-2 text-[13.5px] font-extrabold" title={g.label}>
                 <span className="w-5 h-5 shrink-0 rounded-md grid place-items-center" style={{ background: c, color: '#fff' }}><Icon size={12} aria-hidden="true" /></span>
                 <span className="truncate">{g.label}</span>
               </h3>

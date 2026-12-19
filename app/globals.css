@@ -469,3 +469,8 @@ html:not(.dark) :is(.bg-black, .bg-gray-900, .bg-zinc-900, .bg-neutral-900):not(
 .trybe-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 470px) { .trybe-map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 880px) { .trybe-map-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* Its six job headings: black with white words on the light look, near white
+   with black words on the dark one. Fixed colours on purpose: the dashboard's
+   dark --surface is see-through, so words drawn in it vanished on the bar. */
+.trybe-map-head { background: #18181B; color: #FFFFFF; }
+.dark .trybe-map-head { background: #F4F4F5; color: #18181B; }
