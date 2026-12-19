@@ -231,6 +231,14 @@ export const TRYBE_TRIAL_CHECKOUT_NOTE =`You pay $0 today. ${TRYBE_PLAN_NAME} is
 /** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */
 export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply'])
 
+/** The TRYBE pages TRYBE MVP Plus opens beyond TRYBE MVP Free's (lib/trybe-free
+ *  FREE_TABS). Star brands and What changed since 2026-12-19 (Seb: "If I'm on
+ *  TRYBE MVP Free ... I should only be asked to upgrade to the $39 one"): both
+ *  read MVP's own copy of TRYBE with no AI, and with them Plus has every TRYBE
+ *  page, so each lock a Free member meets can truthfully offer Plus. The Video
+ *  Builder's three stay listed for when video editing is back on. */
+export const PLUS_TABS: readonly string[] = ['stars', 'changes', 'studio', 'edits', 'edited']
+
 /** The AI actions TRYBE MVP Plus may call a number of times a billing month
  *  (plusCountWindow), counted from the AI use MVP records under `feature`. */
 export const PAID_CAPPED: Record<string, { feature: string; monthly: number; words: string }> = {
@@ -301,6 +309,9 @@ export const TRYBE_PLAN_INCLUDES: readonly string[] = [
   `${PAID_BRAND_SCRIPTS} brand scripts a month, ${SCRIPTS_PER_SET} at a time, each with its hook, lines, B-roll and call to action`,
   // Seb, 2026-12-19 ("yes go"): the whole What's working tab (TRYBE MVP Free has its Top creators).
   'What\u2019s working: how TRYBE\u2019s Top 100 videos open, with examples to watch, how long they run, who made them, the ads TRYBE brands run longest on Meta and the hook library',
+  // Seb, 2026-12-19: Plus holds every TRYBE page (PLUS_TABS).
+  'Star brands: the top rated TRYBE brands running the most Meta ads per review',
+  'What changed: new brands, pay changes and more Meta ads on TRYBE, day by day',
   `${PAID_BRIEF_READS_MONTHLY} brief reads a month, so the scripts follow each brand\u2019s brief`,
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,

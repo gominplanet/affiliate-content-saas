@@ -147,7 +147,7 @@ const PLUS_STEPS = [
 const PRO_ADDS = [
   'A different message written for each brand, in your voice',
   '20 best-fit brands found and written for you every day',
-  'The planner and Star brands',
+  'The planner PDF, and each brand\u2019s fit checked from its website',
   VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 

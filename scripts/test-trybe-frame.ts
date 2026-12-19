@@ -7,10 +7,15 @@
 // Free members at Plus; what Pro adds sells no video editing; the top bar
 // never says a number it did not read; the bell lists only what waits; and
 // the shell, layout and TRYBE page are wired to it.
+// ONE STEP UP (Seb, 2026-12-19: "I should only be asked to upgrade to the $39
+// one"): a Free member is offered TRYBE MVP Plus while it is on sale, a Plus
+// member Pro; Plus opens every TRYBE page, so a lock on Free offers Plus
+// truthfully; the Plus list says Plus's own numbers and no video editing.
 import { readFileSync } from 'node:fs'
-import { trybeOnlyFrame, frameHome, proOffer, PRO_ADDS, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS } from '../lib/trybe-frame'
+import { trybeOnlyFrame, frameHome, proOffer, PRO_ADDS, PLUS_ADDS, frameUpgrade, upgradeButton, lockedLine, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS } from '../lib/trybe-frame'
 import { livePrice } from '../lib/price-schedule'
-import { TRYBE_PLAN_PRICE } from '../lib/trybe-plan'
+import { TRYBE_PLAN_PRICE, TRYBE_PLAN_LIVE, PLUS_TABS, PAID_SCRIPTS_MONTHLY, PAID_DAILY_SENDS, PAID_REPLIES_MONTHLY, TRYBE_PLAN_INCLUDES } from '../lib/trybe-plan'
+import { FREE_TABS, FREE_SCRIPTS_MONTHLY, FREE_DAILY_SENDS } from '../lib/trybe-free'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined) => { if (!ok) fails.push(name) }
@@ -49,6 +54,32 @@ check('every other page stays where it is', frameHome('/trybe') === null && fram
   check('no dashes and no year in what Pro adds', !DASH.test(all) && !/\b20\d\d\b/.test(all))
 }
 
+// One step up.
+check('Plus is on sale, so a Free member is offered Plus', TRYBE_PLAN_LIVE === true && frameUpgrade('free') === 'plus')
+check('a Plus member is offered Pro', frameUpgrade('plus') === 'pro' && frameUpgrade('plus', true) === 'pro')
+check('while Plus is not on sale, Free is offered Pro', frameUpgrade('free', false) === 'pro')
+check('the button names the plan it offers', upgradeButton('plus').label === 'TRYBE MVP Plus' && upgradeButton('plus').short === 'Plus' && upgradeButton('pro').label === 'MVP Affiliate Pro' && upgradeButton('pro').short === 'Pro')
+{
+  const ui = read('components/labs/TrybeOutreach.tsx')
+  const tabIds = [...ui.slice(ui.indexOf('const TABS: Array<'), ui.indexOf('const TABS: Array<') + 8000).matchAll(/\{ id: '([a-zA-Z0-9]+)', label: '/g)].map((m) => m[1])
+  check('the TRYBE tabs were read', tabIds.length >= 20 && tabIds.includes('stars') && tabIds.includes('changes'))
+  check('Plus opens every TRYBE page Free does not, so every lock on Free can offer Plus', tabIds.every((t) => FREE_TABS.includes(t) || PLUS_TABS.includes(t)))
+  check('Star brands and What changed open on Plus (Seb, 2026-12-19)', PLUS_TABS.includes('stars') && PLUS_TABS.includes('changes'))
+}
+check('a lock on Free says the page comes with Plus', lockedLine({ plan: 'free', tab: 'stars', label: 'Star brands', plusOnSale: true }) === 'Star brands comes with TRYBE MVP Plus.')
+check('a lock on Free while Plus is not on sale says Pro', lockedLine({ plan: 'free', tab: 'stars', label: 'Star brands', plusOnSale: false }) === 'Star brands comes with MVP Affiliate Pro.')
+check('the Pro panel never claims a page Plus already has', lockedLine({ plan: 'plus', tab: 'changes', label: 'What changed', plusOnSale: true }) === null)
+check('no page named, no line', lockedLine({ plan: 'free', tab: 'stars', label: '' }) === null)
+{
+  const all = PLUS_ADDS.map((a) => `${a.title} ${a.line}`).join(' ')
+  check('what Plus adds, with Plus\u2019s own numbers beside Free\u2019s', all.includes(`${PAID_SCRIPTS_MONTHLY} sets a month`) && all.includes(`instead of ${FREE_SCRIPTS_MONTHLY}`) && all.includes(`Up to ${PAID_DAILY_SENDS} requests a day`) && all.includes(`instead of ${FREE_DAILY_SENDS}`) && all.includes(`${PAID_REPLIES_MONTHLY} replies`))
+  check('Star brands, What changed and all of What\u2019s working are in the Plus list', /Star brands/.test(all) && /What changed/.test(all) && /What\u2019s working/.test(all))
+  check('no video editing sold in the Plus list', !/Video Builder|Review Editor|Dead Space|editing|edit your/i.test(all))
+  check('no dashes and no year in what Plus adds', !DASH.test(all) && !/\b20\d\d\b/.test(all))
+  check('the plan\u2019s own list says Star brands and What changed too', TRYBE_PLAN_INCLUDES.some((l) => /^Star brands/.test(l)) && TRYBE_PLAN_INCLUDES.some((l) => /^What changed/.test(l)))
+  check('Pro no longer claims Star brands or What changed', !/Star brands|What changed/.test(PRO_ADDS.map((a) => a.line).join(' ')))
+}
+
 // The top bar's allowance.
 check('nothing read, nothing said', allowanceLines(null).length === 0)
 {
@@ -85,7 +116,9 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
   check('the layout reads the Plus plan safely, only for the frame', /const trybePlan = freeLocks && TRYBE_FRAME_FOR_MEMBERS \? await trybePlanFor\(supabase, user\.id\) : null/.test(layout) && /trybePlan=\{trybePlan\}/.test(layout))
 
   const o = read('components/labs/TrybeOutreach.tsx')
-  check('a Pro page opens the Pro panel in the frame', (o.match(/if \(frame\) frame\.openPro\(\); else setLockedTab\(/g) || []).length === 2)
+  check('a locked page opens the upgrade panel in the frame, naming the page', (o.match(/if \(frame\) openUp\(t( as Tab)?\); else setLockedTab\(/g) || []).length === 2 && /frame\?\.openUpgrade\(\{ tab: t, label: TABS\.find\(\(x\) => x\.id === t\)\?\.label \|\| '' \}\)/.test(o))
+  check('Plus opens its pages on the TRYBE page', /!\(paid && PLUS_TABS\.includes\(t\)\)/.test(o))
+  check('outside the frame, a Plus page on Free offers Plus', /const plusOpens = !!lockedTab && free && !paid && TRYBE_PLAN_LIVE && PLUS_TABS\.includes\(lockedTab\)/.test(o) && /comes with \$\{TRYBE_PLAN_NAME\}/.test(o))
   check('TRYBE tells the frame its pages and its allowance', /frame\.setPages\(navGroups\(/.test(o) && /frame\.setAllowance\(a\)/.test(o))
   check('no Free box and no second See Pro in the frame', /\{free && !paid && !frame && \(/.test(o) && /\{!frame && <a href="\/billing\?plan=pro"/.test(o))
 
@@ -93,8 +126,10 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
   check('the TRYBE menu and the page search share one list', /export function navGroups\(/.test(nav) && /const groups = navGroups\(\{ layout, topBoard, adWatch, amazonMatch, attribution, studio, editingOff \}\)/.test(nav))
 
   const f = read('components/layout/TrybeFrame.tsx')
-  check('the Pro panel is a dialog that Escape closes', /role="dialog" aria-modal="true"/.test(f) && /e\.key === 'Escape'\) onClose\(\)/.test(f))
-  check('off, the frame is not found and draws no panel', /on \? \{ openPro, setAllowance, setPages \} : null/.test(f) && /\{on && pro && <ProPanel/.test(f))
+  check('the upgrade panel is a dialog that Escape closes', /role="dialog" aria-modal="true"/.test(f) && /e\.key === 'Escape'\) onClose\(\)/.test(f))
+  check('off, the frame is not found and draws no panel', /on \? \{ openUpgrade, setAllowance, setPages \} : null/.test(f) && /\{on && panel && <UpgradePanel /.test(f))
+  check('the Plus panel checks out through Plus\u2019s own button (its free days and what the card pays)', /kind === 'plus' \? <PlusFooter \/> : <ProFooter /.test(f) && /<TrybePlanButton /.test(f))
+  check('the top bar button names the plan one step up', /const up = upgradeButton\(frameUpgrade\(plan\)\)/.test(f) && /\{up\.label\}/.test(f))
   check('the SCOUT link names the Chrome Web Store', /SCOUT in the Chrome Web Store/.test(f))
   check('the team can always get back to the admin view, and switch views, with no left menu', /Back to the admin view/.test(f) && /chooseViewAs\('admin'\)/.test(f) && /VIEW_AS_OPTIONS\.map\(\(o\) => <option/.test(f))
   check('no app tour markers in the frame (that tour describes full MVP)', !/data-tour="app-/.test(f))

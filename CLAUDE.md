@@ -74,8 +74,10 @@ TRYBE_FREE_ALSO). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
 said as TRYBE MVP Free, never as a plan beside Pro. Since 2026-12-19 TRYBE MVP
 Free and Plus members see MVP as the **TRYBE-only app** (lib/trybe-frame,
-components/layout/TrybeFrame): no left menu, a top bar, and one MVP Affiliate
-Pro button whose panel lists what Pro adds. **TRYBE MVP Plus** (named so on
+components/layout/TrybeFrame): no left menu, a top bar, and one button up
+to the next plan, never two: a Free member is offered TRYBE MVP Plus, a Plus
+member MVP Affiliate Pro (Seb: "I should only be asked to upgrade to the $39
+one"). **TRYBE MVP Plus** (named so on
 2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is priced
 since 2026-12-16 at **$39/month, monthly only**: no yearly plan, no sale price
 (Seb: "just straight up priced at $39/month"). It goes back on sale the moment
@@ -91,8 +93,10 @@ scripts, 10 brief reads, 10 suggested replies, 10 AI reads of brand replies and
 Video Builder** while video editing is off: TRYBE MVP Free plus 50 sets of
 brand scripts a month (500 scripts, 10 at a time; lib/trybe-plan
 PAID_BRAND_SCRIPTS), 500 brief reads, 250 suggested replies, 100 AI reads of
-what brands answer about how they count sales, and 200 requests a day from the
-creator's own message (AI-written requests stay Pro). Its AI has a monthly
+what brands answer about how they count sales, 200 requests a day from the
+creator's own message (AI-written requests stay Pro), and since 2026-12-19
+every TRYBE page, Star brands and What changed included (lib/trybe-plan
+PLUS_TABS). Its AI has a monthly
 ceiling (TRYBE_PLAN_AI_CEILING_USD, $30) that every Plus action counts against,
 its sets and brief reads included, so a member never costs more than they pay;
 full use is about $22.50. It stays $39 when Pro's price changes.

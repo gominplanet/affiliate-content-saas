@@ -8,9 +8,17 @@
 // A TRYBE MVP Free or Plus member has TRYBE and their own account pages, and
 // nothing else in MVP. So for them the app is TRYBE: no left menu of locked
 // tools, a top bar with the plan, what is left this month, the bell, their
-// account, and one MVP Affiliate Pro button that opens a panel listing what
-// Pro adds. A locked TRYBE page (Star brands, What changed) opens that same
-// panel. Pro members and the legacy plans keep the menu as it is.
+// account, and one button up to the next plan. Pro members and the legacy
+// plans keep the menu as it is.
+//
+// ONE STEP UP AT A TIME (Seb, 2026-12-19: "If I'm on TRYBE MVP Free and only
+// seeing that part and not even MVP Affiliate Pro, then I should only be asked
+// to upgrade to the $39 one ... I think you've forgotten the Plus"). A TRYBE
+// MVP Free member is offered TRYBE MVP Plus: the button says so, and a locked
+// TRYBE page (Star brands, What changed, which Plus opens: lib/trybe-plan
+// PLUS_TABS) opens the Plus panel. A Plus member, who has every TRYBE page, is
+// offered MVP Affiliate Pro. While Plus is not on sale (TRYBE_PLAN_LIVE), Free
+// is offered Pro, as before.
 //
 // Out of Labs (Seb, 2026-12-19: "turn it on for members"): every TRYBE MVP
 // Free and Plus member has it. The team sees it on View as's TRYBE MVP Free
@@ -19,7 +27,8 @@
 
 import { livePrice } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_LIVE, PLUS_TABS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_REPLY_READS_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { FREE_SCRIPTS_MONTHLY, FREE_DAILY_SENDS } from '@/lib/trybe-free'
 
 /** Members on TRYBE MVP Free and Plus get the frame (on since 2026-12-19). Off: only the team, previewing it. */
 export const TRYBE_FRAME_FOR_MEMBERS = true
@@ -42,6 +51,46 @@ export function frameHome(pathname: string): string | null {
 
 export type FramePlan = 'free' | 'plus'
 
+/** The plan one step up: TRYBE MVP Plus for a Free member while it is on
+ *  sale, MVP Affiliate Pro for a Plus member (and for Free while Plus is not
+ *  on sale). Pure. */
+export type FrameUpgrade = 'plus' | 'pro'
+export function frameUpgrade(plan: FramePlan, plusOnSale: boolean = TRYBE_PLAN_LIVE): FrameUpgrade {
+  return plan === 'free' && plusOnSale ? 'plus' : 'pro'
+}
+
+/** The top bar's upgrade button, by the plan it offers. Pure. */
+export function upgradeButton(up: FrameUpgrade): { label: string; short: string } {
+  return up === 'plus' ? { label: TRYBE_PLAN_NAME, short: 'Plus' } : { label: 'MVP Affiliate Pro', short: 'Pro' }
+}
+
+/** The line at the top of the panel when a locked TRYBE page opened it, or
+ *  null when it would not be true: the Plus panel names only a page Plus
+ *  opens, and the Pro panel never claims a page the member's Plus plan
+ *  already has (the team's Plus view draws the page under the bar as Free).
+ *  Pure. */
+export function lockedLine(o: { plan: FramePlan; tab: string; label: string; plusOnSale?: boolean }): string | null {
+  if (!o.label) return null
+  const up = frameUpgrade(o.plan, o.plusOnSale ?? TRYBE_PLAN_LIVE)
+  const onPlus = PLUS_TABS.includes(o.tab)
+  if (up === 'plus') return onPlus ? `${o.label} comes with ${TRYBE_PLAN_NAME}.` : null
+  if (o.plan === 'plus' && onPlus) return null
+  return `${o.label} comes with MVP Affiliate Pro.`
+}
+
+/** What TRYBE MVP Plus adds to TRYBE MVP Free, read from lib/trybe-plan and
+ *  lib/trybe-free so the numbers match the plan. Only what works: no Video
+ *  Builder while video editing is off. */
+export const PLUS_ADDS: ReadonlyArray<{ key: string; title: string; line: string }> = [
+  { key: 'scripts', title: 'Brand scripts', line: `${PAID_SCRIPTS_MONTHLY} sets a month (${PAID_BRAND_SCRIPTS} scripts) instead of ${FREE_SCRIPTS_MONTHLY}, each following the brand\u2019s brief, with ${PAID_BRIEF_READS_MONTHLY} brief reads` },
+  { key: 'requests', title: 'More requests', line: `Up to ${PAID_DAILY_SENDS} requests a day in your own words instead of ${FREE_DAILY_SENDS}` },
+  { key: 'replies', title: 'Suggested replies', line: `${PAID_REPLIES_MONTHLY} replies to brands a month, suggested in your voice` },
+  { key: 'sales', title: 'Sales answers, read', line: `${PAID_REPLY_READS_MONTHLY} AI reads a month of what brands answer about how they count your sales` },
+  { key: 'working', title: 'All of What\u2019s working', line: 'How the Top 100 videos open, examples to watch, how long they run, the longest running Meta ads and the hook library' },
+  { key: 'stars', title: 'Star brands', line: 'The top rated TRYBE brands running the most Meta ads per review' },
+  { key: 'changes', title: 'What changed', line: 'New brands, pay changes and more Meta ads on TRYBE, day by day' },
+]
+
 /** What Pro adds, in the order of MVP's own menu (lib/menu-areas). Only what
  *  Pro does today: no video editing while it is off (lib/video-editing). */
 export const PRO_ADDS: ReadonlyArray<{ key: string; title: string; line: string }> = [
@@ -51,7 +100,7 @@ export const PRO_ADDS: ReadonlyArray<{ key: string; title: string; line: string 
   { key: 'social', title: 'Social', line: '100 Instagram designs, 100 pins and 30 X posts a month, Instagram Auto-DM, Link in Bio' },
   { key: 'blog', title: 'Blog', line: '20 new blog posts a month, unlimited updates in your own words, SEO and indexing' },
   { key: 'deals', title: 'Brand deals', line: 'Brand pitches and one inbox for every brand you work with' },
-  { key: 'trybe', title: 'More in TRYBE', line: 'Star brands, What changed, and requests MVP writes for you' },
+  { key: 'trybe', title: 'More in TRYBE', line: `All of ${TRYBE_PLAN_NAME}, requests and follow-ups MVP writes for each brand, and the planner PDF` },
   { key: 'assistant', title: 'Your assistant', line: '400 messages a month, about your own channel and numbers' },
 ]
 

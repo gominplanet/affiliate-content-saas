@@ -43,7 +43,7 @@ for (const t of ['stars', 'changes']) check(`the ${t} tab shows what Pro adds`, 
   check('the Plus link names where it goes', /See \{TRYBE_PLAN_NAME\} on MVP&rsquo;s TRYBE page/.test(work))
   check('the note never sells Why the Top 100 wins, which Free has under Brand scripts', WORKING_PLUS_PARTS.length >= 3 && !WORKING_PLUS_PARTS.some((t) => /why the top 100 wins/i.test(t)) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')))
   check('Plus lists What\u2019s working, the TRYBE page and pricing list the top creators on Free', TRYBE_PLAN_INCLUDES.some((t) => /^What\u2019s working: /.test(t)) && /'Top creators in TRYBE’s Top 100, with their brands and videos'/.test(read('app/trybe-free/page.tsx')) && /see the top creators in TRYBE&rsquo;s Top 100/.test(read('app/pricing/page.tsx')))
-  check('the Plus locked-tab line no longer offers the Video Builder', !/the Video Builder, \$\{PAID_VIDEOS_MONTHLY\} videos a month/.test(outreach) && /everything in TRYBE MVP Free, What\\u2019s working, \$\{PAID_BRAND_SCRIPTS\} brand scripts a month/.test(outreach))
+  check('the Plus locked-tab line no longer offers the Video Builder', !/the Video Builder, \$\{PAID_VIDEOS_MONTHLY\} videos a month/.test(outreach) && /everything in TRYBE MVP Free, What\\u2019s working, Star brands, What changed, \$\{PAID_BRAND_SCRIPTS\} brand scripts a month/.test(outreach))
 }
 // Seb, 2026-12-19: "match my tiktok should also be open to all users", and Match my Amazon with it.
 for (const t of ['filmed', 'amazonMatch']) check(`the ${t} tab is open on TRYBE MVP Free and Plus`, FREE_TABS.includes(t))
@@ -77,7 +77,7 @@ check('samples and alerts are open to Free', /trybeAccess\(intg\?\.tier\) !== 'f
 
 // 5. The page mirrors it
 const O = read('components/labs/TrybeOutreach.tsx')
-check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && (t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
+check('a Pro tab opens as what Pro adds, with a lock in the menu', /\(free && !FREE_TABS\.includes\(t\)( && !\(paid && (PLUS_TABS\.includes\(t\)|t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\))?\)/.test(O) && /locked=\{free \? proOnly : undefined\}/.test(O) && /\{locked\?\.\(firstOf\(it\)\) && <Lock/.test(read('components/labs/TrybeNav.tsx')))
 check('no daily find and no fit check on Free', /if \(preview \|\| free \|\| loading/.test(O) && /if \(free\) return \{ fit, no, failed \}/.test(O) && /\{!preview && !free && \(\n          <TrybeDailyBrands/.test(O))
 check('the banner says what Free has and what Pro adds', /<p className="text-\[15px\] font-bold">TRYBE MVP Free<\/p>/.test(O) && /href="\/billing\?plan=pro"/.test(O))
 check('the inbox answers by hand on Free', /free=\{free\}( canSuggest=\{paid\})? \/>\}/.test(O) && /\{!free && <TrybeBrandLinks/.test(read('components/labs/TrybeInbox.tsx')) && /Suggested replies are on Pro/.test(read('components/labs/TrybeInbox.tsx')))

@@ -202,7 +202,7 @@ export function navGroups({ layout = false, topBoard = false, adWatch = false, a
   return (layout ? GROUPS_V3 : GROUPS).map((g) => ({ ...g, items: g.items.filter((it) => (topBoard || !it.tabs.includes('top100')) && (adWatch || !it.tabs.includes('adwatch')) && (amazonMatch || !it.tabs.includes('amazonMatch')) && (attribution || (!it.tabs.includes('attribution') && !it.tabs.includes('retainers'))) && (studio && !editingOff ? !it.noStudio : !it.tabs.includes('studio') && !it.tabs.includes('edits') && (studio || !it.tabs.includes('edited')))) }))
 }
 
-/** `locked`: a tab that is Pro on this plan (TRYBE MVP Free), drawn with a lock. */
+/** `locked`: a tab not on this plan (TRYBE MVP Free), drawn with a lock. */
 export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, editingOff = false, adWatch = false, attribution = false, amazonMatch = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Video editing switched off (lib/video-editing): no Video Builder or Current edits; Edited videos stays, to watch, download and send. */ editingOff?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Match my Amazon, where Labs opens it (labs-preview amazon_match). */ amazonMatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
   const groups = navGroups({ layout, topBoard, adWatch, amazonMatch, attribution, studio, editingOff })
@@ -279,7 +279,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invit
                   : { background: 'var(--surface)', color: 'var(--text)', border: '1px solid rgb(var(--brand-rgb) / 0.30)', outlineColor: 'var(--accent)' }}>
                 <Icon size={16} style={on ? undefined : { color: 'var(--accent-text, var(--accent))' }} />
                 {it.label}
-                {locked?.(firstOf(it)) && <Lock size={12} aria-label="Pro" style={on ? undefined : { color: 'var(--text-3)' }} />}
+                {locked?.(firstOf(it)) && <Lock size={12} aria-label="Not on your plan" style={on ? undefined : { color: 'var(--text-3)' }} />}
                 {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
                   : <span className="text-[11px] font-bold rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color: 'var(--accent)' } : { background: 'var(--accent)', color: '#fff' }}>{n}</span>)}
               </button>
@@ -359,7 +359,7 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
                         className="w-full h-8 flex items-center gap-1.5 rounded-lg px-2 text-left text-[13.5px] leading-tight transition-colors hover:bg-[var(--surface-2)] focus-visible:outline focus-visible:outline-2"
                         style={on ? { background: tint(c, 12), color: ink(c), fontWeight: 700, outlineColor: c } : { color: 'var(--text-2)', fontWeight: 500, outlineColor: c }}>
                         <span className="truncate">{it.label}</span>
-                        {locked?.(t) && <Lock size={12} aria-label="Pro" className="shrink-0" style={{ color: 'var(--text-3)' }} />}
+                        {locked?.(t) && <Lock size={12} aria-label="Not on your plan" className="shrink-0" style={{ color: 'var(--text-3)' }} />}
                         {line && <span className="sr-only">: {line}</span>}
                         <span className="ml-auto shrink-0 inline-flex">{badge(it, countOf(it))}</span>
                       </button>

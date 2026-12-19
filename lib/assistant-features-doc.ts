@@ -111,8 +111,12 @@ On TRYBE MVP Free and TRYBE MVP Plus (since 2026-12-19) there is no left
 sidebar: the app is TRYBE. A top bar holds the plan, what is left this month
 and today, the bell, a "Find a TRYBE page" search, the account menu
 (Settings, Plan and billing, SCOUT, the page's tour, Help and support, dark
-mode, Sign out) and one MVP Affiliate Pro button that lists what Pro adds.
-Directions for those members go through TRYBE's own menu, never the sidebar.
+mode, Sign out) and one button up to the next plan: TRYBE MVP Plus ($39 a
+month, 3 days free) for a Free member, MVP Affiliate Pro for a Plus member.
+Each lists what that plan adds. TRYBE MVP Plus has every TRYBE page, Star
+brands and What changed included; on Free those two show a lock that opens
+the Plus panel. Directions for those members go through TRYBE's own menu,
+never the sidebar.
 
 What sits under each area (renamed tools and areas show their old name once,
 since members may still use it):

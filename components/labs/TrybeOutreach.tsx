@@ -37,7 +37,7 @@ import TrybeAmazonMatch from '@/components/labs/TrybeAmazonMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
@@ -659,7 +659,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** Has TRYBE MVP Plus: on the plan, or on Pro (which includes it). Not TRYBE MVP Free, nor the Amazon preview. */
   const hasPlus = paid || (!free && !preview)
   /** A tab that is Pro on this plan. */
-  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && (t === 'studio' || t === 'edits' || t === 'edited'))), [preview, free, paid])
+  // TRYBE MVP Plus opens every TRYBE page (lib/trybe-plan PLUS_TABS: Star
+  // brands and What changed since 2026-12-19, and the Video Builder's three).
+  const proOnly = useCallback((t: Tab) => (preview && t !== 'find') || (free && !FREE_TABS.includes(t) && !(paid && PLUS_TABS.includes(t))), [preview, free, paid])
   // THE NEW TRYBE (Seb, 2026-11-06): team only first (labs-preview
   // 'trybe_v2'), so members keep the page they know until it is opened to them.
   const [dossierOf, setDossierOf] = useState<{ id: string; name: string } | null>(null)
@@ -691,16 +693,20 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   useTourPlace(v2 && !preview ? `trybe:${tab}` : null)
   // A Pro tab opened on the Amazon plan: said, with the way to Pro.
   const [lockedTab, setLockedTab] = useState<Tab | null>(null)
+  /** The locked page is one TRYBE MVP Plus opens, offered to a Free member while Plus is on sale. */
+  const plusOpens = !!lockedTab && free && !paid && TRYBE_PLAN_LIVE && PLUS_TABS.includes(lockedTab)
   // The tab goes into the address too, so a reload stays on it.
   const router = useRouter()
-  // THE TRYBE-ONLY FRAME (components/layout/TrybeFrame): a Pro page opens the
-  // frame's Pro panel, the one place Pro is shown, instead of a locked page.
+  // THE TRYBE-ONLY FRAME (components/layout/TrybeFrame): a locked page opens the
+  // frame's panel for the plan one step up (TRYBE MVP Plus on Free, Pro on
+  // Plus), the one place an upgrade is shown, instead of a locked page.
   const frame = useTrybeFrame()
+  const openUp = useCallback((t: Tab) => frame?.openUpgrade({ tab: t, label: TABS.find((x) => x.id === t)?.label || '' }), [frame])
   const go = useCallback((t: Tab) => {
-    if (proOnly(t)) { if (frame) frame.openPro(); else setLockedTab(t); return }
+    if (proOnly(t)) { if (frame) openUp(t); else setLockedTab(t); return }
     setLockedTab(null); setTab(t)
     try { if (new URLSearchParams(window.location.search).get('tab') !== t) router.replace(`?tab=${t}`, { scroll: false }) } catch { /* no URL */ }
-  }, [proOnly, router, frame])
+  }, [proOnly, router, frame, openUp])
   const onTabQuery = useCallback((t: string | null) => {
     if (!t || !TABS.some(x => x.id === t)) return
     // The home is the new TRYBE's: an address with it, opened without the switch, opens as before.
@@ -715,9 +721,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     if ((t === 'attribution' || t === 'retainers') && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
-    if (proOnly(t as Tab)) { if (frame) frame.openPro(); else setLockedTab(t as Tab); return }
+    if (proOnly(t as Tab)) { if (frame) openUp(t as Tab); else setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
-  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch, paid, frame])
+  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch, paid, frame, openUp])
   // The frame's page search lists exactly the pages this menu shows.
   useEffect(() => {
     if (!frame) return
@@ -3402,13 +3408,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion} part="creators" newToTop={null} />
       )}
 
-      {/* A Pro tab opened on the Amazon plan. */}
+      {/* A Pro tab opened on the Amazon plan, or on TRYBE MVP Free outside the
+          frame: a page Plus opens offers Plus while it is on sale. */}
       {lockedTab && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
-          <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} is on the Pro plan</p>
-          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, What\u2019s working, ${PAID_BRAND_SCRIPTS} brand scripts a month, brief reads and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100 and its top creators, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
+          <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} {plusOpens ? `comes with ${TRYBE_PLAN_NAME}` : 'is on the Pro plan'}</p>
+          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, What\u2019s working, Star brands, What changed, ${PAID_BRAND_SCRIPTS} brand scripts a month, brief reads and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100 and its top creators, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
-            <a href={free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
+            <a href={plusOpens ? '/trybe-free#plans' : free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>{plusOpens ? `See ${TRYBE_PLAN_NAME}` : 'See Pro'} <ArrowRight size={13} /></a>
             <button onClick={() => go('find')} className="rounded-lg px-4 py-2 text-[13px] font-semibold border" style={{ borderColor: 'var(--border-2)' }}>Back to Find brands</button>
           </div>
         </section>

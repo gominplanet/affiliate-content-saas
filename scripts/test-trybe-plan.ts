@@ -9,7 +9,7 @@
 import * as React from 'react'
 import { readFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_MONTH_PRICE_ID, TRYBE_PLUS_TOUR, TRYBE_TRIAL_HOLDS, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, trybePlanLine, videoBuilderOpen, videoBuilderHad } from '../lib/trybe-plan'
+import { trybePlanOf, trybeIntervalOfPrice, trybePriceIds, paidAllows, trybeCheckoutRefusal, PAID_CAPPED, PAID_VIDEOS_MONTHLY, PAID_SCRIPTS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_BRIEF_READS_MONTHLY, PAID_DAILY_SENDS, PAID_MUSIC_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_MONTH_PRICE_ID, TRYBE_PLUS_TOUR, TRYBE_TRIAL_HOLDS, TRYBE_PLAN_INCLUDES, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_LIVE, TRYBE_PLAN_AI_CEILING_USD, PLUS_TABS, trybePlanLine, videoBuilderOpen, videoBuilderHad } from '../lib/trybe-plan'
 import { trybeAccess } from '../lib/labs-preview'
 import { VIDEO_EDITING_OFF } from '../lib/video-editing'
 
@@ -78,7 +78,7 @@ async function main() {
 
   // ── The pages ──
   const O = read('components/labs/TrybeOutreach.tsx')
-  check('TRYBE says TRYBE MVP Plus, opens its Video Builder and replies, and shows its own numbers', /setPaidInfo\(d\.access === 'paid' && d\.paid \? d\.paid : null\)/.test(O) && /!\(paid && (t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\)/.test(O) && /canSuggest=\{paid\}/.test(O) && /plan: TRYBE_PLAN_NAME/.test(O) && /\{free && !paid( && !frame)? && \(/.test(O))
+  check('TRYBE says TRYBE MVP Plus, opens its Video Builder and replies, and shows its own numbers', /setPaidInfo\(d\.access === 'paid' && d\.paid \? d\.paid : null\)/.test(O) && /!\(paid && (PLUS_TABS\.includes\(t\)|t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\)/.test(O) && PLUS_TABS.includes('studio') && /canSuggest=\{paid\}/.test(O) && /plan: TRYBE_PLAN_NAME/.test(O) && /\{free && !paid( && !frame)? && \(/.test(O))
   check('Billing shows the plan, its manage button, and that Pro replaces it with the difference', /trybePlanLine\(trybePlan\)/.test(read('app/(dashboard)/billing/page.tsx')) && /charges only the difference/.test(read('app/(dashboard)/billing/page.tsx')) && /trybePlan \}\)/.test(read('app/api/stripe/plan-status/route.ts')))
   const P = read('app/trybe-free/page.tsx')
   check('the sales page shows TRYBE MVP Plus once on sale, or to the team with ?preview=mvp', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /\{showPlan && \(/.test(P))
