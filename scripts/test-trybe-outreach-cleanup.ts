@@ -32,7 +32,7 @@ const OUT = read('lib/trybe-outreach.ts')
 for (const t of ['Love that you pay $50 per video', 'Is payment handled through TRYBE?', 'The 20% commission works great', 'What is the price per video?', 'your monthly ad budget', 'We charge $150 per video']) check(`"${t}" is money talk`, talksTerms(t))
 check('a voice sample that talks pay is never learned', asksMoney('We charge $150 per video'))
 check('budget-friendly is not money talk', !talksTerms('Budget-friendly and sturdy.'))
-check('kickoff, follow up and join requests are checked, written once more, then refused, with no exception', /const moneyOk = \(t: string\) => !talksTerms\(t\)/.test(ROUTE) && /The message kept saying \u201c\$\{termsHit\(text\)\}\u201d/.test(ROUTE) && /if \(firstHit\) text = await write\(/.test(ROUTE) && /The draft kept saying \u201c\$\{lastHit\}\u201d/.test(ROUTE))
+check('kickoff, follow up and join requests are checked, written once more, then refused, with no exception', /const moneyOk = \(t: string\) => !talksTerms\(t, named\)/.test(ROUTE) && /The message kept saying \u201c\$\{termsHit\(text, named\)\}\u201d/.test(ROUTE) && /if \(firstHit\) text = await write\(/.test(ROUTE) && /The draft kept saying \u201c\$\{lastHit\}\u201d/.test(ROUTE))
 check('a core message that talks pay is said on save', /const coreHits = coreMessage \? termsHits\(coreMessage\) : \[\]/.test(ROUTE) && /if \(d\.warning\) toast\.warning\(d\.warning/.test(UI))
 
 // WHY A REQUEST WAS NOT WRITTEN (Seb, 2026-10-24: "draft could not be

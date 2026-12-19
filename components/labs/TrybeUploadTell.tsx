@@ -77,7 +77,8 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
   // brand, unless the creator already changed the words.
   useEffect(() => { if (showing && !edited.current) void write() }, [showing, ask]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const payWords = termsHits(text)
+  // The brand's own name and its products' names are never pay talk ("Rush Charge").
+  const payWords = termsHits(text, { names: [brandName, ...products] })
   const send = async () => {
     if (!chat || payWords.length) return
     setSending(true); setResult(null)

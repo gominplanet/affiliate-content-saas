@@ -468,9 +468,9 @@ const BUDGET = /\bbudgets?\b(?!-)|\bspend(s|ing)?\b[^.?!\n]{0,20}\bon ads\b|\bad
  *  around it so a person can find it, in order, at most `max`. The core
  *  message check lists them all, so a creator fixes them in one go instead
  *  of one refusal at a time. Pure. */
-export function termsHits(text: string, o: { adSpendQuestion?: boolean; max?: number } = {}): string[] {
+export function termsHits(text: string, o: TermsOptions & { max?: number } = {}): string[] {
   const src = String(text || '')
-  let t = src
+  let t = blankNames(src, o.names)
   for (const re of NOT_TERMS) t = t.replace(re, (m) => ' '.repeat(m.length))
   const found: Array<{ at: number; len: number }> = []
   for (const m of t.matchAll(new RegExp(TERMS.source, 'gi'))) found.push({ at: m.index ?? 0, len: m[0].length })
@@ -489,8 +489,26 @@ export function termsHits(text: string, o: { adSpendQuestion?: boolean; max?: nu
   return spans.slice(0, o.max ?? 5).map(([a, b]) => src.slice(a, b).replace(/\s+/g, ' ').trim().slice(0, 100))
 }
 
+/** How a message is checked. `names`: the brand's own name and the product
+ *  names the message carries, which are never pay talk however they read
+ *  (Seb, 2026-12-19, on "Hi Rush Charge team!" refused for "charge": "some
+ *  brands have in their name what we ban.. let's lift that ban"). */
+export interface TermsOptions { adSpendQuestion?: boolean; names?: Array<string | null | undefined> }
+
+/** The names blanked out, whole words only, any case. Pure. */
+function blankNames(text: string, names?: Array<string | null | undefined>): string {
+  let t = text
+  const list = Array.from(new Set((names || []).map((n) => String(n || '').replace(/\s+/g, ' ').trim()).filter((n) => n.length >= 2)))
+    .sort((a, b) => b.length - a.length)
+  for (const n of list) {
+    const word = n.replace(/[.*+?^$|()[\]{}\\]/g, (c) => '\\' + c).replace(/ /g, '\\s+')
+    t = t.replace(new RegExp('(?<![A-Za-z0-9])' + word + '(?![A-Za-z0-9])', 'gi'), (m) => ' '.repeat(m.length))
+  }
+  return t
+}
+
 /** The first place a message talks pay or terms, or null. Pure. */
-export function termsHit(text: string, o: { adSpendQuestion?: boolean } = {}): string | null {
+export function termsHit(text: string, o: TermsOptions = {}): string | null {
   return termsHits(text, { ...o, max: 1 })[0] ?? null
 }
 
@@ -502,7 +520,7 @@ export function quoteHits(hits: string[]): string {
 
 /** A reply that talks money or terms, which a TRYBE reply never should: the
  *  brand sets the pay on TRYBE (Seb, 2026-10-14). Pure. */
-export function talksTerms(text: string, o: { adSpendQuestion?: boolean } = {}): boolean {
+export function talksTerms(text: string, o: TermsOptions = {}): boolean {
   return termsHit(text, o) != null
 }
 

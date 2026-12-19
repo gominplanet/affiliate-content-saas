@@ -54,7 +54,7 @@ check('the most watched public video is ticked first; one Amazon does not show i
 const R = read('app/api/labs/amazon-match/route.ts')
 const post = R.slice(R.indexOf('export async function POST'))
 check('POST checks the same door as the page does', /canUseTrybePreview\('amazon_match', me\?\.tier\)/.test(post))
-check('pay talk is refused before anything is kept or written, naming the words', /const hits = termsHits\(message\)/.test(post) && post.indexOf('const hits = termsHits(message)') < post.indexOf("body.action === 'save_message'") && /termsHit\(text\)/.test(post))
+check('pay talk is refused before anything is kept or written, naming the words', /const hits = termsHits\(message\)/.test(post) && post.indexOf('const hits = termsHits(message)') < post.indexOf("body.action === 'save_message'") && /termsHit\(text, \{ names:/.test(post))
 check('the message is kept in migration 500\u2019s column, and a database without it says so', /upsert\(\{ user_id: ownerId, amazon_message: message \|\| null/.test(post) && /until migration 500 is in Supabase/.test(post))
 check('each ticked video is checked on the server, whatever the page sends', /const checked = await amazonPickedVideos\(admin, ownerId/.test(post) && /if \(typeof got === 'string'\) \{ results\.push\(\{ brandId: r\.brand_id, ok: false, error: WHY\[got\]/.test(post))
 check('every way a ticked video can fail says why, and the usual request is named where it helps', ['none_ticked', 'not_yours', 'not_public', 'not_tied', 'everyday_only', 'not_read'].every((k) => new RegExp(`${k}: \\(n\\) => \``).test(post)) && /Request partnership with your usual message instead/.test(post))
@@ -86,6 +86,24 @@ check('{brand} in page text is written as a JS string, never bare JSX', /\{'\{br
 const O = read('components/labs/TrybeOutreach.tsx')
 check('the write path sends the Amazon message only for brands given videos, the usual one for the rest', /async function draftAmazon\(/.test(O) && /fetch\('\/api\/labs\/amazon-match', \{ method: 'POST'/.test(O) && /const viaAmazon = ask \? ready\.filter\(\(id\) => id in ask\.videos\) : \[\]/.test(O) && /onWrite=\{\(ids, ask\) => draftPicked\(ids, ask\)\}/.test(O))
 check('no user-facing dash in the new words', ![P.slice(P.indexOf('Your Amazon request'), P.indexOf('Your Amazon request') + 3000), post.slice(0, 6000)].some((t) => /[\u2013\u2014]/.test(t)))
+
+// A BRAND'S NAME IS NEVER PAY TALK (Seb, 2026-12-19: "Hi Rush Charge team!" was refused for "charge":
+// "some brands have in their name what we ban.. let's lift that ban").
+{
+  const rush = 'Hi Rush Charge team! We\u2019ve already made videos of your products for Amazon.\n\nHere is our video of your Universe 3 in 1 Portable Charger on Amazon: https://www.amazon.com/vdp/0da56daf5f8f4a2d902cdddd279bb8d8'
+  check('without its name the brand trips the check, as before', termsHit(rush) != null)
+  check('with its name the brand\u2019s own name is not pay talk', termsHit(rush, { names: ['Rush Charge'] }) === null)
+  check('the name is skipped in any case and spacing', termsHit('Hi RUSH  charge team!', { names: ['Rush Charge'] }) === null)
+  check('real pay talk is still caught beside the name', termsHit('Hi Rush Charge team! We charge $150 per video.', { names: ['Rush Charge'] }) != null)
+  check('only the whole name is skipped, not the word on its own', termsHit('Hi Rush Charge team! What do you charge?', { names: ['Rush Charge'] }) != null)
+  check('a name with dots or brackets is matched as written', termsHit('Hi Pay.Me (US) team!', { names: ['Pay.Me (US)'] }) === null && termsHit('Hi Pay Me (US) team!', { names: ['Pay.Me (US)'] }) != null)
+  check('a product name in the message is skipped too', termsHit('My video of your Paid In Full Hoodie on Amazon', { names: ['Some Brand', 'Paid In Full Hoodie'] }) === null)
+  const R2 = read('app/api/labs/amazon-match/route.ts')
+  check('the Amazon request passes the brand and product names', /termsHit\(text, \{ names: \[r\.name, \.\.\.chosen\.map\(\(v\) => v\.product\)/.test(R2))
+  const T2 = read('app/api/labs/trybe/route.ts')
+  check('every request writer in the TRYBE route passes the names, none checks without them', (T2.match(/const named = \{ names: \[/g) || []).length === 4 && !/termsHit\(text\)|talksTerms\(text\)|talksTerms\(t\)/.test(T2))
+  check('the upload note box passes the brand and its products', /termsHits\(text, \{ names: \[brandName, \.\.\.products\] \}\)/.test(read('components/labs/TrybeUploadTell.tsx')))
+}
 
 if (fails.length) { console.error(`amazon-request: ${fails.length} failed`); for (const f of fails) console.error(`  ${f}`); process.exit(1) }
 console.log('amazon-request: the member\u2019s own Amazon message, Amazon-tied public videos only, the most watched first, never an amount')

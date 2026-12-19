@@ -25,7 +25,7 @@ import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRo
 import { brandKey } from '@/lib/brand-normalize'
 import { isAmazonMatch } from '@/lib/amazon-match-words'
 import { brandFactsOf, FACT_COLS, FACT_COLS_BASE, type AmazonBrandFacts } from '@/lib/amazon-match-facts'
-import { amazonAskText, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
+import { amazonAskText, productWords, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
 import { amazonPickedVideos, type PickRefusal } from '@/lib/amazon-filmed'
 import { termsHits, termsHit, quoteHits } from '@/lib/trybe-outreach'
 
@@ -403,7 +403,8 @@ export async function POST(req: Request) {
       if (typeof got === 'string') { results.push({ brandId: r.brand_id, ok: false, error: WHY[got](r.name || 'this brand') }); continue }
       const chosen = got.slice(0, AMAZON_ASK_MAX_VIDEOS)
       const text = amazonAskText({ message, brand: String(r.name || ''), core, videos: chosen })
-      const hit = termsHit(text)
+      // The brand's own name and its products' names are never pay talk ("Rush Charge").
+      const hit = termsHit(text, { names: [r.name, ...chosen.map((v) => v.product), ...chosen.map((v) => productWords(v.product, String(r.name || '')))] })
       if (hit) { results.push({ brandId: r.brand_id, ok: false, error: `The message for ${r.name || 'this brand'} says \u201c${hit}\u201d, which reads as talk about pay or rates, so it was not written.` }); continue }
       const at = new Date().toISOString()
       const { data: saved, error } = await admin.from('trybe_brands').update({ draft: text, drafted_at: at, status: 'drafted', error: null, updated_at: at })

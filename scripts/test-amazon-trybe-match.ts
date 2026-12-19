@@ -125,7 +125,7 @@ const F = read('lib/amazon-filmed.ts')
 check('the request line\u2019s reads stop after 12 seconds and the request is written without it', /AbortSignal\.timeout\(12_000\)/.test(F) && (F.match(/\.abortSignal\(stop\)/g) || []).length === 11 && (F.match(/AbortSignal\.timeout\(12_000\)/g) || []).length === 2 && (F.match(/catch \{ return out \}/g) || []).length === 2)
 check('the request line names a video only for a sure match from a product Amazon ties to the brand', /\.filter\(\(m\) => m\.sureness === 'sure'\)/.test(F) && /p\.how === 'cc' \|\| p\.how === 'brand'/.test(F) && /await import\('\.\/amazon-trybe-match'\)/.test(F))
 const T = read('app/api/labs/trybe/route.ts')
-check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazon(T|For)\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 2 && (T.match(/canUseTrybePreview\('amazon_match', tier\)/g) || []).length === 2)
+check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazonT\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 1 && /const av = fv \? undefined : amazonFor\.get\(r\.brand_id\)/.test(T) && /else if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/.test(T) && (T.match(/canUseTrybePreview\('amazon_match', tier\)/g) || []).length === 2)
 check('the TRYBE route never loads the matcher at the top', !/^import .*amazon-trybe-match/m.test(T))
 
 // ── A request that dropped says so, with how long the page waited ──────────

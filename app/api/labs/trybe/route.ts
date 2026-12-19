@@ -1719,10 +1719,12 @@ export async function POST(request: Request) {
     }
     try {
       let text = await write()
-      const hit = text ? termsHit(text) : null
+      // The brand's own name and its products' names are never pay talk ("Rush Charge").
+      const named = { names: [brandName, ...products] }
+      const hit = text ? termsHit(text, named) : null
       if (hit) text = await write(`\n\n(Your last try said “${hit}”, which talks about pay, rates or prices. Write it again without that or anything like it.)`)
       if (!text) return NextResponse.json({ error: 'The message came back empty. Try again.' }, { status: 502 })
-      if (talksTerms(text)) return NextResponse.json({ error: `The message kept saying “${termsHit(text)}”, which reads as talk about pay. It is not shown.` }, { status: 502 })
+      if (talksTerms(text, named)) return NextResponse.json({ error: `The message kept saying “${termsHit(text, named)}”, which reads as talk about pay. It is not shown.` }, { status: 502 })
       return NextResponse.json({ ok: true, text, voiced: voice.length > 0 })
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? `MVP could not write it: ${e.message}` : 'MVP could not write it.' }, { status: 502 })
@@ -1756,8 +1758,10 @@ export async function POST(request: Request) {
       // NEVER RATES (house rule): a message that talks pay or a brand's ad
       // budget is written once more, then refused. No exception: Seb took the
       // first message's ad spend question out (2026-10-24).
-      const moneyOk = (t: string) => !talksTerms(t)
-      const firstHit = text ? termsHit(text) : null
+      // The brand's own name and its products' names are never pay talk ("Rush Charge").
+      const named = { names: [row.name, ...(f.products || []).map((p: unknown) => (typeof p === 'string' ? p : (p as { name?: string; title?: string } | null)?.name || (p as { title?: string } | null)?.title || ''))] }
+      const moneyOk = (t: string) => !talksTerms(t, named)
+      const firstHit = text ? termsHit(text, named) : null
       if (firstHit) {
         const again = await createAnthropicClient().messages.create({
           model: MODEL, max_tokens: 500,
@@ -1769,7 +1773,7 @@ export async function POST(request: Request) {
         text = tidyDraft(scrubBanned((again.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1500)
       }
       if (!text) return NextResponse.json({ error: 'The message came back empty. Try again.' }, { status: 502 })
-      if (!moneyOk(text)) return NextResponse.json({ error: `The message kept saying “${termsHit(text)}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it is not shown. Press it again.` }, { status: 502 })
+      if (!moneyOk(text)) return NextResponse.json({ error: `The message kept saying “${termsHit(text, named)}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it is not shown. Press it again.` }, { status: 502 })
       // Kept so it is there next visit; before migration 425 it is only shown.
       try { await admin.from('trybe_brands').update({ kickoff_draft: text, updated_at: now }).eq('user_id', ownerId).eq('brand_id', brandId) } catch { /* shown either way */ }
       return NextResponse.json({ ok: true, text, researched: !!(f.summary || f.products.length) })
@@ -3381,13 +3385,16 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         }
         let text = await write()
         // NEVER RATES (house rule): once more, told the words, then refused, saying which.
-        const firstHit = text ? termsHit(text) : null
+        // The brand's own name and the product names in its lines are never pay talk ("Rush Charge").
+        const fv = filmedFor.get(r.brand_id)
+        const av = fv ? undefined : amazonFor.get(r.brand_id)
+        const named = { names: [r.name, fv?.product, av?.product, ...(products || []).map((p: unknown) => (typeof p === 'string' ? p : (p as { name?: string } | null)?.name || ''))] }
+        const firstHit = text ? termsHit(text, named) : null
         if (firstHit) text = await write(`\n\n(Your last try said “${firstHit}”, which talks about pay, rates or prices. On TRYBE the brand sets the pay. Write it again without that or anything like it.)`)
         if (!text) throw new Error('The draft came back empty.')
-        const fv = filmedFor.get(r.brand_id)
         if (fv) text = withFilmedLine(text, filmedLine({ core: settings.coreMessage, url: fv.url, product: fv.product, brand: String(r.name || '') }))
-        else { const av = amazonFor.get(r.brand_id); if (av) text = withFilmedLine(text, amazonFilmedLine({ core: settings.coreMessage, url: av.url, product: av.product, brand: String(r.name || '') })) }
-        const lastHit = termsHit(text)
+        else if (av) text = withFilmedLine(text, amazonFilmedLine({ core: settings.coreMessage, url: av.url, product: av.product, brand: String(r.name || '') }))
+        const lastHit = termsHit(text, named)
         if (lastHit) throw new Error(`The draft kept saying “${lastHit}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it was not kept. Try again.`)
         const { data: saved, error: upErr } = await admin.from('trybe_brands').update({
           draft: text, drafted_at: new Date().toISOString(), status: 'drafted', error: null,
@@ -4361,13 +4368,15 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         return tidyDraft(scrubBanned((msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1200)
       }
       let text = await ask('')
-      const firstHit = text ? termsHit(text) : null
+      // The brand's own name is never pay talk ("Rush Charge").
+      const named = { names: [brandName] }
+      const firstHit = text ? termsHit(text, named) : null
       if (firstHit) text = await ask(`\n\n(Your last try said “${firstHit}”, which talks about rates, pay, deliverables or terms. On TRYBE the brand sets the pay. Write it again without that or anything like it.)`)
       // NEVER SAYS A STEP IS DONE THAT WAS NOT TICKED: written again once, then refused.
       const claimed = (t: string) => claimsUnticked(t, steps).map(k => REPLY_STEPS.find(s => s.id === k)!.done.toLowerCase())
       if (text && claimed(text).length) text = await ask(`\n\n(Your last try said the creator ${claimed(text).join(' and ')}, which they have not ticked. Do not say that. If it is the next step, say they will do it next.)`)
       if (!text) return NextResponse.json({ error: 'The suggestion came back empty. Try again.' }, { status: 502 })
-      if (talksTerms(text)) return NextResponse.json({ error: `The suggestion kept saying “${termsHit(text)}”, which reads as talk about rates or terms. TRYBE brands set those, so it is not shown. Press Suggest another.` }, { status: 502 })
+      if (talksTerms(text, named)) return NextResponse.json({ error: `The suggestion kept saying “${termsHit(text, named)}”, which reads as talk about rates or terms. TRYBE brands set those, so it is not shown. Press Suggest another.` }, { status: 502 })
       if (claimed(text).length) return NextResponse.json({ error: `The suggestion kept saying you ${claimed(text).join(' and ')}, which you have not ticked, so it is not shown. Tick it if it is true, or press Suggest another.` }, { status: 502 })
       return NextResponse.json({ ok: true, text, blanks: replyBlanks(text) })
     } catch (e) {
