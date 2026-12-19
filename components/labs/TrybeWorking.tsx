@@ -20,9 +20,13 @@
 // from MVP in one answer, and the tab says how many of the 100 had words.
 //
 // ON TRYBE MVP FREE, TOP CREATORS (Seb, 2026-12-19, "yes go" to: Plus gets
-// the whole tab, Free its Top creators only). With creatorsOnly the tab
-// reads the Top 100 for its creators alone, skips the words, and says what
-// the rest shows (lib/trybe-free WORKING_PLUS_PARTS) and where Plus is.
+// the whole tab, Free its Top creators only). `part`:
+//   'all'      the whole tab (TRYBE MVP Plus and Pro);
+//   'free'     Why the Top 100 wins, Top creators, and what the rest shows
+//              (lib/trybe-free WORKING_PLUS_PARTS) with where Plus is;
+//   'creators' Top creators alone, its own row in the menu (Seb: "where is
+//              top creators?", then "yes add both"), on every plan.
+// Without the whole tab the Top 100 is read for its creators alone, no words.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, AlertTriangle, RotateCcw, Play, Users, X, Lock } from 'lucide-react'
@@ -57,11 +61,11 @@ function cached(key: string): Read | null {
 type Brief = { categories: string[]; website: string | null }
 const CREATORS_SHOWN = 10
 
-export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion = null, creatorsOnly = false }: {
+export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion = null, part = 'all' }: {
   /** SCOUT 1.46.0+ allowed on TRYBE. */
   canRead: boolean
-  /** TRYBE MVP Free: Top creators only, and what the rest of the tab shows. */
-  creatorsOnly?: boolean
+  /** Which part of the tab shows (above). */
+  part?: 'all' | 'free' | 'creators'
   isAdmin: boolean
   /** Brands that entered the Top 100 in the last days, from What changed. */
   newToTop: Array<{ id: string; name: string }> | null
@@ -77,6 +81,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const [pick, setPick] = useState<HookType | null>(null)
   const [playing, setPlaying] = useState<TopVideoEntry | null>(null)
 
+  const creatorsOnly = part !== 'all'
   const cacheKey = creatorsOnly ? CREATORS_CACHE_KEY : CACHE_KEY
   const load = useCallback(async (fresh = false) => {
     if (!fresh) { const c = cached(cacheKey); if (c) { setData(c); return } }
@@ -164,11 +169,11 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       {TRYBE_PLAN_LIVE && <a href="/trybe-free#trybe-mvp" className="mt-2 inline-block text-[13px] font-semibold" style={{ color: PURPLE }}>See {TRYBE_PLAN_NAME} on MVP&rsquo;s TRYBE page</a>}
     </section>
   )
-  const gallery = creatorsOnly ? plusNote : <><TrybeAdsGallery isAdmin={isAdmin} scoutVersion={scoutVersion} canRead={canRead} topBrands={topBrands} category={data ? cat : null} /><TrybeHookLibrary /></>
+  const gallery = part === 'creators' ? null : part === 'free' ? plusNote : <><TrybeAdsGallery isAdmin={isAdmin} scoutVersion={scoutVersion} canRead={canRead} topBrands={topBrands} category={data ? cat : null} /><TrybeHookLibrary /></>
   if (!canRead) {
     return (
       <div className="space-y-7">
-        <div className={tile} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}><p className="text-[14px] font-semibold">What&rsquo;s working needs SCOUT on TRYBE</p><p className="text-[13px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this browser. MVP then reads TRYBE&rsquo;s Top 100, how those videos open and who made them.</p></div>
+        <div className={tile} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}><p className="text-[14px] font-semibold">{part === 'creators' ? 'Top creators' : <>What&rsquo;s working</>} needs SCOUT on TRYBE</p><p className="text-[13px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this browser. MVP then reads TRYBE&rsquo;s Top 100, how those videos open and who made them.</p></div>
         {gallery}
       </div>
     )
@@ -191,7 +196,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   return (
     <div className="space-y-7">
       {/* WHY THE TOP 100 WINS: the templates every script writer uses (lib/trybe-templates). */}
-      <TrybeTemplates />
+      {part !== 'creators' && <TrybeTemplates />}
       {playing && <ExamplePlayer entry={playing} isAdmin={isAdmin} onClose={() => setPlaying(null)} />}
       <div data-tour="work-bar" className="flex flex-wrap items-center gap-2">
         {!creatorsOnly && <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">

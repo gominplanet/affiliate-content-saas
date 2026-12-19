@@ -25,7 +25,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, ShoppingBag, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
+  ScanSearch, ShoppingBag, Users, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -171,7 +171,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers' | 'amazonMatch'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers' | 'amazonMatch' | 'creators'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -467,6 +467,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'brands', says: 'Every sample video you owe a brand, soonest first: what is late, what is due in the next 3 days, and the next 14 days at a glance.' },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', says: 'Your samples, ticked as they arrive, and your next 7 days planned from them.' },
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', says: 'Check your own hook, then see how the videos in TRYBE\u2019s Top 100 open, with examples to watch.' },
+  // TOP CREATORS ON A ROW OF ITS OWN (Seb, 2026-12-19: "where is top creators?", "yes add both").
+  { id: 'creators', label: 'Top creators', icon: Users, group: 'create', says: 'The creators with the most videos in TRYBE\u2019s Top 100 right now, with their brands and their videos.' },
   { id: 'find', label: 'Find brands', icon: Search, group: 'brands', says: 'Brands that fit your channel, and a first message to each, in your words.' },
   // STAR BRANDS (Seb, 2026-10-21: "a fourth button that basically has a new
   // page ... find the next big opportunity, MVP's star brand of the week").
@@ -508,7 +510,7 @@ const TILES: Tile[] = [
   { id: 'upload', label: 'Upload videos', icon: UploadCloud, group: 'create', color: '#DB2777', line: 'Send what you filmed to its brand', tabs: ['upload'] },
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'create', color: '#DC2626', line: 'Every sample video owed, soonest first', tabs: ['deadlines'] },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', color: '#EA580C', line: 'Your samples and a 7 day plan', tabs: ['week'] },
-  { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', color: '#D97706', line: 'Your hook next to the Top 100', tabs: ['working'] },
+  { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', color: '#D97706', line: 'Your hook next to the Top 100', tabs: ['working', 'creators'] },
   { id: 'find', label: 'Find brands', icon: Search, group: 'brands', color: '#7C3AED', line: 'Brands that fit, first message written', tabs: ['find'] },
   { id: 'stars', label: 'Star brands', icon: Rocket, group: 'brands', color: '#C026D3', line: 'Top rated, most Meta ads per review', tabs: ['stars'] },
   { id: 'filmed', label: 'Match my TikTok', icon: ScanSearch, group: 'brands', color: '#0D9488', line: 'TRYBE brands you already filmed', tabs: ['filmed'] },
@@ -3350,8 +3352,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {tab === 'working' && (
         // TRYBE MVP Free sees Top creators; TRYBE MVP Plus and Pro the whole tab (Seb, 2026-12-19).
-        <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion} creatorsOnly={free && !paid}
+        <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion} part={free && !paid ? 'free' : 'all'}
           newToTop={changes ? Array.from(new Map(changes.changes.filter((c) => c.kind === 'top100').map((c) => [c.brand_id, { id: c.brand_id, name: c.name || 'A brand' }])).values()) : null} />
+      )}
+      {/* Top creators on its own, open on every plan with TRYBE (FREE_TABS). */}
+      {tab === 'creators' && !lockedTab && (
+        <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion} part="creators" newToTop={null} />
       )}
 
       {/* A Pro tab opened on the Amazon plan. */}

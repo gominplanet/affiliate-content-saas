@@ -12,7 +12,7 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { Mail, Smartphone, Film, LayoutDashboard, Search, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
+import { Mail, Smartphone, Film, LayoutDashboard, Search, Users, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
 type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits' | 'invites'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
@@ -36,6 +36,9 @@ const GROUPS: Group[] = [
     { label: 'Upload', icon: UploadCloud, tabs: ['upload'] },
     { label: 'This week', icon: CalendarDays, tabs: ['week'] },
     { label: 'What’s working', icon: Lightbulb, tabs: ['working'] },
+    // TOP CREATORS (Seb, 2026-12-19: "where is top creators?", then "yes add
+    // both"): the section of What's working on a row of its own.
+    { label: 'Top creators', icon: Users, tabs: ['creators'] },
   ] },
   { id: 'track', label: 'Track', icon: BarChart3, hint: 'Earnings and what changed', items: [
     { label: 'Earnings', icon: BarChart3, tabs: ['analytics', 'brands'] },
@@ -92,6 +95,7 @@ export const GROUPS_V3: Group[] = [
   // be in the top menu ... between find brands and messages").
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, hint: 'What wins on TRYBE', items: [
     { label: 'What\u2019s working', icon: Lightbulb, tabs: ['working'] },
+    { label: 'Top creators', icon: Users, tabs: ['creators'] },
   ] },
   { id: 'messages', label: 'Messages', icon: MessageCircle, hint: 'Replies, requests', items: [
     { label: 'Inbox', icon: Inbox, tabs: ['inbox'], count: 'unread' },

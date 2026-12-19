@@ -51,6 +51,9 @@ export const APP_SEARCH_INDEX: AppSearchEntry[] = [
   { label: 'TRYBE', href: '/trybe', group: 'Find products', keywords: 'trybe brands brand deals ad videos ugc join requests outreach inbox paid' },
   { label: 'Match my TikTok', href: '/trybe?tab=filmed', group: 'Find products', keywords: 'match my tiktok scan tiktok videos already filmed brands trybe library product tags' },
   { label: 'Match my Amazon', href: '/trybe?tab=amazonMatch', group: 'Find products', keywords: 'match my amazon videos already filmed brands trybe creator connections products request partnership' },
+  // Seb, 2026-12-19: "where is top creators?", then "yes add both".
+  { label: 'What\u2019s working', href: '/trybe?tab=working', group: 'Find products', keywords: 'whats working what is working trybe top 100 hooks openings video length longest running meta ads hook library winning videos' },
+  { label: 'Top creators', href: '/trybe?tab=creators', group: 'Find products', keywords: 'top creators trybe top 100 best creators who made winning videos brands sales range' },
   { label: 'Idea lists', href: '/idea-lists', group: 'Find products', keywords: 'idea list amazon storefront shopping guide list to blog roundup shoppable list top picks curated products' },
 
   // ── Make videos ──────────────────────────────────────────────────────────

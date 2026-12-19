@@ -78,8 +78,9 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
 // What's working joined on 2026-12-19 (Seb, "yes go" to: Plus gets the whole tab, Free its
 // Top creators only): no AI per member. TRYBE MVP Free sees Top creators, Why the Top 100 wins
 // (already open to it under Brand scripts) and what the rest is (WORKING_PLUS_PARTS); TRYBE MVP
-// Plus and Pro see all of it.
-export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers', 'filmed', 'amazonMatch', 'working']
+// Plus and Pro see all of it. Top creators also has a row of its own ('creators', same day:
+// "where is top creators?", "yes add both"), open on every plan.
+export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers', 'filmed', 'amazonMatch', 'working', 'creators']
 
 /** The part of What's working open on TRYBE MVP Free: Top creators in
  *  TRYBE's Top 100 (Seb, 2026-12-19). TRYBE MVP Plus and Pro see the whole tab. */

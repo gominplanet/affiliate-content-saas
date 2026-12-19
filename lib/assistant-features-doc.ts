@@ -147,6 +147,8 @@ since members may still use it):
   range TRYBE itself shows, never an MVP estimate), the ads TRYBE brands have
   run longest on Meta, and the hook library. Pro and TRYBE MVP Plus see the
   whole tab; TRYBE MVP Free sees the top creators and Why the Top 100 wins.
+  Top creators also has a row of its own under What's working, open on every
+  plan, and the search box finds both by name.
 - Find products: Product research (tabs: Catalog search, Amazon research),
   Deal Radar, CC campaigns (tabs: All CC campaigns, Joined, Saved, Best
   paying), Partner programs (tabs: Levanta, PartnerBoost and Walmart,

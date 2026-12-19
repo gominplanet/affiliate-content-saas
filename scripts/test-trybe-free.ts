@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { WORKING_PLUS_PARTS, templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
 import { trybeAccess } from '../lib/labs-preview'
 import { paidAllows, TRYBE_PLAN_INCLUDES } from '../lib/trybe-plan'
+import { searchApp } from '../lib/app-search-index'
 import { lockAllBut, freeOpenPath, proLockedBody, lockedPageAt } from '../lib/pro-locked-nav'
 
 const failures: string[] = []
@@ -31,8 +32,13 @@ for (const t of ['stars', 'changes']) check(`the ${t} tab shows what Pro adds`, 
   const outreach = read('components/labs/TrybeOutreach.tsx')
   check('the working tab opens on TRYBE MVP Free and Plus', FREE_TABS.includes('working'))
   check('the brand read What\u2019s working needs is open on Free and Plus (a read, no AI)', freeAllows('brands_brief').ok && paidAllows('brands_brief').ok && FREE_ACTIONS.has('top_lines') && FREE_ACTIONS.has('meta_gallery') && FREE_ACTIONS.has('hook_library'))
-  check('Free gets Top creators only, Plus and Pro the whole tab', /creatorsOnly=\{free && !paid\}/.test(outreach))
-  check('on Free the tab skips the words, hides the other sections and says what the rest shows', /if \(creatorsOnly\) \{/.test(work) && /\{!creatorsOnly && \(<>/.test(work) && /const gallery = creatorsOnly \? plusNote/.test(work) && /WORKING_PLUS_PARTS\.map/.test(work) && /\{!creatorsOnly && <nav/.test(work))
+  check('Free gets Top creators only, Plus and Pro the whole tab', /part=\{free && !paid \? 'free' : 'all'\}/.test(outreach))
+  check('on Free the tab skips the words, hides the other sections and says what the rest shows', /const creatorsOnly = part !== 'all'/.test(work) && /if \(creatorsOnly\) \{/.test(work) && /\{!creatorsOnly && \(<>/.test(work) && /const gallery = part === 'creators' \? null : part === 'free' \? plusNote/.test(work) && /WORKING_PLUS_PARTS\.map/.test(work) && /\{!creatorsOnly && <nav/.test(work))
+  // Seb, 2026-12-19: "where is top creators?", then "yes add both".
+  check('Top creators has a row of its own in both menus, open on every plan with TRYBE', FREE_TABS.includes('creators') && (read('components/labs/TrybeNav.tsx').match(/\{ label: 'Top creators', icon: Users, tabs: \['creators'\] \}/g) || []).length === 2)
+  check('its page shows Top creators alone: no templates, no note, no other section', /\{tab === 'creators' && !lockedTab && \(\s*<TrybeWorking [^>]*part="creators"/.test(outreach) && /\{part !== 'creators' && <TrybeTemplates \/>\}/.test(work))
+  check('the search box finds What\u2019s working and Top creators, whatever the apostrophe', ["what's working", 'whats working', 'what\u2019s working', 'hooks'].every((q) => searchApp(q, { limit: 5 })[0]?.href === '/trybe?tab=working') && ['top creators', 'top 100 creators', 'creators'].every((q) => searchApp(q, { limit: 5 })[0]?.href === '/trybe?tab=creators'))
+  check('the SCOUT note names the page it is on', /\{part === 'creators' \? 'Top creators' : <>What&rsquo;s working<\/>\} needs SCOUT on TRYBE/.test(work))
   check('the Free read is kept apart from the whole tab\u2019s, so an upgrade never shows a tab with no words', /const cacheKey = creatorsOnly \? CREATORS_CACHE_KEY : CACHE_KEY/.test(work))
   check('the Plus link names where it goes', /See \{TRYBE_PLAN_NAME\} on MVP&rsquo;s TRYBE page/.test(work))
   check('the note never sells Why the Top 100 wins, which Free has under Brand scripts', WORKING_PLUS_PARTS.length >= 3 && !WORKING_PLUS_PARTS.some((t) => /why the top 100 wins/i.test(t)) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')))

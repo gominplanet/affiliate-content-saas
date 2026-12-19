@@ -28,7 +28,8 @@ check('six jobs in the order a creator works', GROUPS_V3.map((g) => g.label).joi
 // INVITES right after Today (Seb, 2026-12-03), carrying the brands that invited you.
 check('Home holds what is happening, invites second, deadlines third', shape[0] === 'Home: Today[home] Invites[invites] Deadlines[deadlines] This week[week] What changed[changes]' && GROUPS_V3[0].items[1].count === 'invites' && GROUPS_V3[0].items[2].count === 'due')
 check('Find brands holds the searching, the Top 100 board, and the brands you already filmed on TikTok and Amazon', shape[1] === 'Find brands: Find brands[find] Star brands[stars] Top 100[top100] Match my TikTok[filmed] Match my Amazon[amazonMatch]')
-check('What\u2019s working is its own job', shape[2] === 'What\u2019s working: What\u2019s working[working]')
+// Top creators on a row of its own (Seb, 2026-12-19: "where is top creators?", "yes add both").
+check('What\u2019s working is its own job, with Top creators on a row of its own', shape[2] === 'What\u2019s working: What\u2019s working[working] Top creators[creators]')
 check('Messages holds every word to and from a brand', shape[3] === 'Messages: Inbox[inbox] Ready to send[queue] Sent[sent]')
 // VIDEOS: VIDEO BUILDER, UPLOAD, SUBMISSIONS (Seb, 2026-11-30). Brand scripts shows in the
 // Video Builder's place only where Labs has not opened it, so every account can still write scripts.
@@ -37,11 +38,11 @@ check('Videos holds Current edits, the Video Builder, Script writer, the upload 
 // AD WATCH under Earnings (Seb, 2026-12-14; labs-preview ad_watch, so the menu shows it only where Labs opens it).
 // RETAINERS beside Sales tracking (Seb, 2026-12-17), shown where Sales tracking is.
 check('Earnings holds what came of it, Ad Watch, Sales tracking and Retainers', shape[5] === 'Earnings: Earnings[analytics] By brand[brands] Ad Watch[adwatch] Sales tracking[attribution] Retainers[retainers]')
-const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'amazonMatch', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits', 'edited', 'invites', 'adwatch', 'attribution', 'retainers']
+const ALL = ['home', 'create', 'upload', 'find', 'stars', 'top100', 'filmed', 'amazonMatch', 'queue', 'sent', 'inbox', 'analytics', 'submissions', 'brands', 'week', 'changes', 'working', 'studio', 'deadlines', 'edits', 'edited', 'invites', 'adwatch', 'attribution', 'retainers', 'creators']
 const seen = GROUPS_V3.flatMap((g) => g.items.flatMap((it) => it.tabs))
 check('every page is in exactly one job, and each is its own button', ALL.every((t) => seen.filter((x) => x === t).length === 1) && seen.length === ALL.length && GROUPS_V3.every((g) => g.items.every((it) => it.tabs.length === 1)))
 check('the red number sits on the Inbox, the queue count on Ready to send', GROUPS_V3[3].items[0].count === 'unread' && GROUPS_V3[3].items[1].count === 'queue')
-check('a page opens its own job', groupOf('working', true) === 'working' && groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
+check('a page opens its own job', groupOf('working', true) === 'working' && groupOf('creators', true) === 'working' && groupOf('inbox', true) === 'messages' && groupOf('submissions', true) === 'videos' && groupOf('week', true) === 'home' && groupOf('inbox') === 'get')
 check('the header above a page uses the menu’s own name', pageLabelV3('create') === 'Script writer' && pageLabelV3('brands') === 'By brand')
 check('short hints, no dashes', GROUPS_V3.every((g) => g.hint.length <= 20 && !/[–—]/.test(g.hint)))
 
