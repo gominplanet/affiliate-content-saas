@@ -461,3 +461,11 @@ html:not(.dark) :is(.bg-black, .bg-gray-900, .bg-zinc-900, .bg-neutral-900):not(
     font-size: 16px !important;
   }
 }
+
+/* TRYBE's page map (components/labs/TrybeNav, Seb 2026-12-19): six columns of
+   pages where the menu's own width holds them, three, then two, narrower. It
+   follows the menu's width, not the screen's, as the app sidebar takes a share. */
+.trybe-map { container-type: inline-size; }
+.trybe-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 470px) { .trybe-map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 880px) { .trybe-map-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

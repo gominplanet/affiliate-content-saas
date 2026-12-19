@@ -12,8 +12,7 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { useEffect, useState } from 'react'
-import { Mail, Smartphone, Film, LayoutDashboard, Search, Users, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, ChevronUp, LayoutGrid, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
+import { Mail, Smartphone, Film, LayoutDashboard, Search, Users, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
 type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits' | 'invites'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
@@ -279,32 +278,22 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invit
   )
 }
 
-// EVERY PAGE AS A CARD (Seb, 2026-12-19: "we also need to change the way the
-// menu and submenu is laid out.. hard to follow.. let's have all pages show in
-// colorful cards easy to see and easy to pick with proper titles stating what
-// they are"). No more six job buttons with a second row of pages under the
-// open one: every page is a card, in its job's colour, with its title and one
-// line saying what it is, grouped under its job. The page you are on is the
-// solid card. The jobs sit three side by side where the page's own width
-// holds them with each line on one row (the app's sidebar takes a share of the
-// screen, so the width decides, not the screen), two or one when narrower. Pressing a card opens its page
-// and brings that page's title into view when it sits low on the screen.
-// "Hide pages" folds it to one row of the six jobs, remembered on this browser
-// only; the jobs keep their red numbers and the tour's names there. A phone
-// starts folded until its member chooses, as every page would sit under a
-// screen and a half of cards.
-const FOLD_KEY = 'mvp.trybe.menuFolded'
+// EVERY PAGE ON ONE QUIET MAP (Seb, 2026-12-19). First "hard to follow..
+// let's have all pages show in colorful cards easy to see and easy to pick
+// with proper titles stating what they are"; the cards that came of it were
+// "extremely ugly.. other visuals are needed", and of three drawings he chose
+// "A": every page at once as a plain title under its job's heading, six
+// columns where the page's own width holds them (three, then two, narrower:
+// the .trybe-map container rules in globals.css), colour only on each job's
+// icon and on the page you are on. A page's one line (PAGE_LINES) shows when
+// the pointer rests on it, and the header under the menu says what the open
+// page is. Red numbers and Pro locks stay on their titles. Pressing a title
+// opens its page and brings that page's title into view when it sits low on
+// the screen. The tour lights each job by its name.
 /** Where the page under the menu starts (TrybeOutreach's header above each page). */
 export const PAGE_TOP_ID = 'trybe-page'
 
 function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group[]; tab: Tab; go: (t: Tab) => void; countOf: (it: Item) => number; firstOf: (it: Item) => Tab; locked?: (t: Tab) => boolean }) {
-  const [folded, setFolded] = useState(false)
-  useEffect(() => {
-    let saved: string | null = null
-    try { saved = localStorage.getItem(FOLD_KEY) } catch {}
-    setFolded(saved != null ? saved === '1' : typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 639px)').matches)
-  }, [])
-  const fold = (v: boolean) => { setFolded(v); try { localStorage.setItem(FOLD_KEY, v ? '1' : '0') } catch {} }
   // Open the page, then bring its title up when it sits in the lower part of the screen.
   const open = (t: Tab) => {
     go(t)
@@ -318,86 +307,44 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
       }
     }))
   }
-  const badge = (it: Item, n: number, on: boolean, color: string) => n <= 0 ? null
+  const tint = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`
+  // The job's colour pulled toward the text colour, so it reads on light and dark alike.
+  const ink = (c: string) => `color-mix(in srgb, ${c} 82%, var(--text))`
+  const badge = (it: Item, n: number) => n <= 0 ? null
     : it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
-    : <span className="text-[11px] font-bold tabular-nums rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color } : { background: color, color: '#fff' }}>{n}</span>
-  // Red numbers (replies, deadlines, invites, sets) add up on a job; the queue's own count does not.
-  const redOf = (g: Group) => g.items.reduce((n, it) => n + (it.count && it.count !== 'queue' ? countOf(it) : 0), 0)
-  const headColor = (c: string) => `color-mix(in srgb, ${c} 78%, var(--text))`
-
-  if (folded) {
-    return (
-      <nav aria-label="TRYBE" className="rounded-2xl p-2 flex flex-wrap items-center gap-1.5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-        {groups.map((g) => {
-          const c = g.color ?? 'var(--accent)'
-          const here = g.items.some((it) => it.tabs.includes(tab))
-          const red = redOf(g)
-          const Icon = g.icon
-          return (
-            <button key={g.id} type="button" data-tour={`nav-${g.id}`} aria-current={here ? 'true' : undefined} onClick={() => fold(false)}
-              title={`Show every ${g.label} page`}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-bold transition hover:brightness-[1.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={here ? { background: c, color: '#fff', border: `1px solid ${c}`, outlineColor: c } : { background: `${c}14`, color: headColor(c), border: `1px solid ${c}40`, outlineColor: c }}>
-              <Icon size={14} /> {g.label}{red > 0 && <UnreadDot n={red} />}
-            </button>
-          )
-        })}
-        <button type="button" onClick={() => fold(false)}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2"
-          style={{ background: 'var(--surface-2)', color: 'var(--text)', outlineColor: 'var(--accent)' }}>
-          <LayoutGrid size={14} /> Show all pages
-        </button>
-      </nav>
-    )
-  }
+    : <span className="text-[11px] font-bold tabular-nums rounded-full px-1.5 min-w-[20px] text-center" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{n}</span>
 
   return (
-    <nav aria-label="TRYBE" className="rounded-2xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-3">
-        <p className="text-[12.5px] font-semibold" style={{ color: 'var(--text-3)' }}>Every TRYBE page. Press a card to open it.</p>
-        <button type="button" onClick={() => fold(true)}
-          className="shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold focus-visible:outline focus-visible:outline-2"
-          style={{ background: 'var(--surface-2)', color: 'var(--text-2)', outlineColor: 'var(--accent)' }}>
-          <ChevronUp size={14} /> Hide pages
-        </button>
-      </div>
-      <div className="grid gap-x-3 gap-y-4 p-3.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, max(14rem, calc((100% - 1.5rem) / 3))), 1fr))' }}>
+    <nav aria-label="TRYBE" className="trybe-map rounded-2xl px-4 sm:px-5 py-4" style={{ background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
+      <div className="trybe-map-grid grid gap-x-3 gap-y-5">
         {groups.map((g) => {
           const c = g.color ?? 'var(--accent)'
           const Icon = g.icon
           return (
             <section key={g.id} data-tour={`nav-${g.id}`} aria-label={g.label} className="min-w-0">
-              <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase mb-2 px-0.5" style={{ color: headColor(c), letterSpacing: '0.06em' }}>
-                <Icon size={14} aria-hidden="true" /> {g.label}
+              <h3 className="flex items-center gap-2 pb-2 mb-1.5 text-[13px] font-bold" style={{ borderBottom: '1px solid var(--border-2, var(--border))' }}>
+                <span className="w-6 h-6 shrink-0 rounded-md grid place-items-center" style={{ background: tint(c, 14), color: c }}><Icon size={14} aria-hidden="true" /></span>
+                <span className="truncate">{g.label}</span>
               </h3>
-              <div className="grid gap-1.5">
+              <ul className="space-y-0.5">
                 {g.items.map((it) => {
                   const on = it.tabs.includes(tab)
                   const t = firstOf(it)
-                  const n = countOf(it)
                   const line = PAGE_LINES[it.tabs[0]]
-                  const PageIcon = it.icon
                   return (
-                    <button key={it.label} type="button" aria-current={on ? 'page' : undefined} onClick={() => open(t)}
-                      className="w-full h-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition motion-safe:hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                      style={on
-                        ? { background: c, color: '#fff', border: `1px solid ${c}`, boxShadow: `0 4px 14px ${c}55`, outlineColor: c }
-                        : { background: `${c}12`, color: 'var(--text)', border: `1px solid ${c}38`, outlineColor: c }}>
-                      <span className="shrink-0 grid place-items-center w-7 h-7 rounded-lg" style={on ? { background: 'rgba(255,255,255,0.22)', color: '#fff' } : { background: c, color: '#fff' }}>
-                        <PageIcon size={15} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-bold leading-tight">
-                          {it.label}
-                          {locked?.(t) && <Lock size={12} aria-label="Pro" style={on ? undefined : { color: 'var(--text-3)' }} />}
-                          {badge(it, n, on, c)}
-                        </span>
-                        {line && <span className="block text-[11.5px] leading-snug mt-0.5" style={{ color: on ? 'rgba(255,255,255,0.9)' : 'var(--text-3)' }}>{line}</span>}
-                      </span>
-                    </button>
+                    <li key={it.label}>
+                      <button type="button" aria-current={on ? 'page' : undefined} onClick={() => open(t)} title={line}
+                        className="w-full h-8 flex items-center gap-1.5 rounded-lg px-2 text-left text-[13.5px] leading-tight transition-colors hover:bg-[var(--surface-2)] focus-visible:outline focus-visible:outline-2"
+                        style={on ? { background: tint(c, 12), color: ink(c), fontWeight: 700, outlineColor: c } : { color: 'var(--text-2)', fontWeight: 500, outlineColor: c }}>
+                        <span className="truncate">{it.label}</span>
+                        {locked?.(t) && <Lock size={12} aria-label="Pro" className="shrink-0" style={{ color: 'var(--text-3)' }} />}
+                        {line && <span className="sr-only">: {line}</span>}
+                        <span className="ml-auto shrink-0 inline-flex">{badge(it, countOf(it))}</span>
+                      </button>
+                    </li>
                   )
                 })}
-              </div>
+              </ul>
             </section>
           )
         })}

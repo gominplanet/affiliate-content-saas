@@ -110,13 +110,12 @@ MVP" box jumps straight to any tool by name.
 What sits under each area (renamed tools and areas show their old name once,
 since members may still use it):
 - TRYBE: its own page, right under the Dashboard. Its menu shows every page
-  as a coloured card with its title and one line saying what it is, grouped
-  under six jobs: Home (Today, Brand invites, Deadlines, This week, What
-  changed), Find brands, What's working, Messages (Inbox, Ready to send, Sent
-  requests), Videos (Script writer, Upload videos, Submissions) and Earnings
-  (Earnings, Earnings by brand, Ad Watch, Sales tracking, Retainers). Press a
-  card to open its page. "Hide pages" folds the menu to one row of the six
-  jobs (a phone starts folded); "Show all pages" opens it again. Find brands holds Find brands, Star
+  at once by title, under six headings: Home (Today, Brand invites,
+  Deadlines, This week, What changed), Find brands, What's working, Messages
+  (Inbox, Ready to send, Sent requests), Videos (Script writer, Upload
+  videos, Submissions) and Earnings (Earnings, Earnings by brand, Ad Watch,
+  Sales tracking, Retainers). Press a title to open its page; resting the
+  pointer on it says what the page is for. Find brands holds Find brands, Star
   brands and Match my TikTok: the member types their TikTok handle, SCOUT
   reads their public TikTok videos in its own minimized window (it asks Chrome
   once to read tiktok.com), and MVP lists the TRYBE brands they already
