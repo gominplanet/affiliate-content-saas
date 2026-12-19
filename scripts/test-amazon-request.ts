@@ -53,7 +53,7 @@ check('the most watched public video is ticked first; one Amazon does not show i
 // ── The server: only Amazon-tied public videos, never a guess ──
 const R = read('app/api/labs/amazon-match/route.ts')
 const post = R.slice(R.indexOf('export async function POST'))
-check('POST checks the Labs door like the page does', /canUsePreview\('amazon_match', me\?\.tier\)/.test(post))
+check('POST checks the same door as the page does', /canUseTrybePreview\('amazon_match', me\?\.tier\)/.test(post))
 check('pay talk is refused before anything is kept or written, naming the words', /const hits = termsHits\(message\)/.test(post) && post.indexOf('const hits = termsHits(message)') < post.indexOf("body.action === 'save_message'") && /termsHit\(text\)/.test(post))
 check('the message is kept in migration 500\u2019s column, and a database without it says so', /upsert\(\{ user_id: ownerId, amazon_message: message \|\| null/.test(post) && /until migration 500 is in Supabase/.test(post))
 check('each ticked video is checked on the server, whatever the page sends', /const checked = await amazonPickedVideos\(admin, ownerId/.test(post) && /if \(typeof got === 'string'\) \{ results\.push\(\{ brandId: r\.brand_id, ok: false, error: WHY\[got\]/.test(post))

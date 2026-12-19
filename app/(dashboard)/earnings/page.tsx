@@ -19,12 +19,12 @@ import { useCallback, useEffect, useState } from 'react'
 import PageHero from '@/components/layout/PageHero'
 import { Loader2, RefreshCw, TrendingUp, Store, Globe, Video, Package } from 'lucide-react'
 import { toast } from 'sonner'
-import { requestEarningsSync, requestEarningsStatus, startCreatorHubVideosScan, getVideoScanStatus, type EarningsSyncStatus, type VideoScanStatus } from '@/lib/extension-frame'
+import { requestEarningsSync, requestEarningsStatus, type EarningsSyncStatus } from '@/lib/extension-frame'
+import { loadAmazonVideoLibrary, loadAmazonVideoProducts, type VideoLoadReport } from '@/lib/amazon-video-load'
 import ProductBreakdown from '@/components/earnings/ProductBreakdown'
 import SoldCampaigns from '@/components/earnings/SoldCampaigns'
 import VideoInsights from '@/components/earnings/VideoInsights'
 import VideoProducts from '@/components/earnings/VideoProducts'
-import { readAllVideoProducts, readVideoProductsViaScout } from '@/lib/amazon-video-products-client'
 import { useRouter } from 'next/navigation'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { canUsePreview } from '@/lib/labs-preview'
@@ -88,6 +88,14 @@ const isQuiet = (r: Row) =>
 
 // In Labs, admin only (lib/labs-preview earnings). Anyone else is sent to the
 // dashboard rather than shown a page that reads nothing.
+
+/** The toast a video or product load asked for (lib/amazon-video-load). */
+function showLoadToast(t: VideoLoadReport['toast']) {
+  if (!t) return
+  if (t.kind === 'success') toast.success(t.text)
+  else if (t.kind === 'error') toast.error(t.text)
+  else toast(t.text)
+}
 export default function EarningsPage() {
   const tier = useEffectiveTier()
   const router = useRouter()
@@ -223,130 +231,14 @@ function Earnings() {
   async function loadAmazonVideos() {
     setScanningVideos(true)
     try {
-      let have = 0
-      try { have = (await fetch('/api/amazon-videos').then(x => x.json()))?.count || 0 } catch { /* start from zero */ }
-      // A library stored without Amazon's metrics has no lengths and no product
-      // counts, and resuming from its count would read nothing and change
-      // nothing. When that is the case, start again from the top so the rows are
-      // rewritten with the figures Amazon only sends when asked.
-      try {
-        const ins = await fetch('/api/amazon-videos/insights').then(x => x.json())
-        const known = ins?.deadWeight?.durationKnown ?? 0
-        if (have > 0 && known === 0) {
-          have = 0
-          setVideoScan('Re-reading your library from the start, so Amazon sends the video lengths and product counts it withholds unless asked.')
-        }
-      } catch { /* resume as normal */ }
-
-      // Start it, watch it, and restart it from its own checkpoint if Chrome
-      // reclaims the extension's worker mid-crawl. Every reply is a short call
-      // that cannot outlive the worker, so an interruption shows up as a job
-      // with its position intact rather than as silence, and the creator gets
-      // one click rather than an instruction to keep clicking.
-      let status: VideoScanStatus | null = null
-      let from = have
-      for (let attempt = 0; attempt < 6; attempt++) {
-        const started = await startCreatorHubVideosScan(hubUrl.trim() || undefined, from)
-        if (!started.ok) {
-          const human =
-            started.error === 'not-installed' ? 'Install SCOUT and sign in to Amazon to read your videos.'
-            : started.error === 'needs-update' ? 'Your SCOUT is too old to run this. Reinstall it from the link above, then try again.'
-            : 'Could not start reading your Amazon videos.'
-          setVideoScan(human)
-          toast.error(human)
-          return
-        }
-        setVideoScan(from ? `Resuming from ${from.toLocaleString()} videos.` : 'Opening your Amazon video list.')
-        status = null
-        for (let tick = 0; tick < 900; tick++) {
-          await new Promise(r => setTimeout(r, 2000))
-          status = await getVideoScanStatus()
-          if (!status) continue
-          if (status.done || status.interrupted) break
-          const read = status.offset || from
-          setVideoScan(
-            `Reading your Amazon video library: ${read.toLocaleString()}` +
-            `${status.total ? ` of ${status.total.toLocaleString()}` : ''} so far` +
-            `${status.variant ? ` (${status.variant})` : ''}.`
-          )
-        }
-        if (!status?.interrupted) break
-        // Only worth restarting if it actually moved. A run interrupted at the
-        // same place it started would loop forever on whatever is blocking it.
-        if (status.offset <= from) break
-        from = status.offset
-        setVideoScan(`Chrome paused SCOUT at ${from.toLocaleString()} videos. Picking up from there.`)
-      }
-
-      const stored = await (async () => {
-        try {
-          const d = await fetch('/api/amazon-videos').then(x => x.json())
-          return { count: d?.count || 0, pending: d?.pendingProducts || 0 }
-        } catch { return { count: 0, pending: 0 } }
-      })()
+      // The steps and their words live in lib/amazon-video-load, shared with
+      // Match my Amazon in TRYBE.
+      const r = await loadAmazonVideoLibrary({ hubUrl, onStatus: setVideoScan })
+      setVideoScan(r.text)
+      if (r.sample) setVideoSample(r.sample)
       setDataVersion(v => v + 1)
       void load()
-      if (status?.sample) setVideoSample(status.sample)
-
-      if (!status) {
-        setVideoScan('SCOUT stopped answering, so there is nothing to report. Reload the page and try again.')
-        toast.error('SCOUT stopped answering.')
-        return
-      }
-
-      // Still going when the watch ran out. Saying nothing here would let a
-      // half-read library fall through to the success message below and be
-      // reported as complete, which is the one mistake this page must not make.
-      if (!status.done && !status.interrupted) {
-        setVideoScan(`Still reading, at ${status.offset.toLocaleString()} videos, and it has taken longer than expected. ${stored.count.toLocaleString()} are stored so far and are kept. Leave this page open, or run it again later to carry on.`)
-        toast(`${stored.count.toLocaleString()} videos stored so far, still reading.`)
-        return
-      }
-
-      // A reclaimed worker is not a failed read. Everything it had reached is
-      // saved, and the only thing needed is another run from that point.
-      if (status.interrupted) {
-        setVideoScan(`Chrome stopped SCOUT part way through, at ${status.offset.toLocaleString()} videos. ${stored.count.toLocaleString()} are stored and kept. Run it again to carry on from there.`)
-        toast(`${stored.count.toLocaleString()} videos stored. Run it again to continue.`)
-        return
-      }
-
-      if (status.error) {
-        if (status.error === 'wrong-page') {
-          // Better to read nothing than to read the wrong page. An earlier
-          // version harvested a shopping cart and filed it as the video library.
-          setVideoScan(`SCOUT opened ${status.landedOn || 'that page'} and it is not your video list${status.pageTitle ? ` (it says "${status.pageTitle}")` : ''}, so nothing was saved. Open your video list in Chrome, copy the URL from the address bar, paste it in the box and run this again.${status.probe ? ` What was on the page: ${status.probe}` : ''}`)
-          toast.error('That page is not your video list, so nothing was saved.')
-          return
-        }
-        // Never put a raw error code on screen. "no-videos" told you nothing
-        // about whether the library was empty or the page was unreadable.
-        const human =
-          status.error === 'signed-out' ? 'Amazon signed SCOUT out. Sign in to Amazon in this browser and try again.'
-          : status.error === 'no-videos' ? 'That page loaded but SCOUT could not find any videos on it, so nothing was saved.'
-          : status.error === 'list-api-empty' ? 'Amazon served your video list but SCOUT could not read it, so nothing was saved rather than saving something wrong.'
-          : status.error === 'no-result' ? 'That page did not respond in a way SCOUT could read, so nothing was saved.'
-          : 'Could not finish reading your Amazon videos.'
-        setVideoScan(status.probe ? `${human} What was on the page: ${status.probe}` : human)
-        toast.error(human)
-        return
-      }
-
-      // Say what is STORED, not only what this run added. A run that adds
-      // nothing because the library is already complete otherwise looks
-      // identical to a run that failed.
-      if (status.partial) {
-        setVideoScan(`Read ${status.saved.toLocaleString()} videos across ${status.pages.toLocaleString()} pages, then stopped: ${status.stopped || 'no reason given'}. ${stored.count.toLocaleString()} are stored. Run it again to carry on.${status.scoutVersion ? ` SCOUT ${status.scoutVersion}.` : ''}`)
-        toast(`${stored.count.toLocaleString()} videos stored. The crawl stopped early.`)
-      } else {
-        setVideoScan(
-          `${stored.count.toLocaleString()} videos stored${status.saved ? `, ${status.saved.toLocaleString()} read this run` : ' (nothing new to add)'}` +
-          `${stored.pending ? `. ${stored.pending.toLocaleString()} still need their products read.` : '.'}` +
-          `${status.variant ? ` Amazon answered with ${status.variant}.` : ''}` +
-          `${status.scoutVersion ? ` SCOUT ${status.scoutVersion}.` : ''}`
-        )
-        toast.success(`${stored.count.toLocaleString()} Amazon videos stored.`)
-      }
+      showLoadToast(r.toast)
     } finally { setScanningVideos(false) }
   }
 
@@ -365,33 +257,11 @@ function Earnings() {
   async function loadVideoProducts() {
     setScanningProducts(true)
     try {
-      setProductScan('Checking which of your videos still need their products read.')
-      const out = await readAllVideoProducts((p) => {
-        const total = p.total ?? 0
-        const done = Math.max(0, total - (p.remaining ?? total))
-        setProductScan(`Reading products: ${done.toLocaleString()} of ${total.toLocaleString()} videos done. ${p.withProducts.toLocaleString()} matched to a product this run.`)
-      }, () => false)
+      const r = await loadAmazonVideoProducts(setProductScan)
+      setProductScan(r.text)
       setDataVersion(v => v + 1)
       void load()
-      const p = out.p
-      const tally = `${p.withProducts.toLocaleString()} videos matched to their products this run${p.noProducts ? `, ${p.noProducts.toLocaleString()} name no product on Amazon` : ''}${p.notFound ? `, ${p.notFound.toLocaleString()} have no page on Amazon any more` : ''}${p.errors ? `, ${p.errors.toLocaleString()} did not answer and are tried again later` : ''}.`
-      if (out.kind === 'done') { setProductScan(`Every video is matched. ${tally}`); toast.success('Every video now has its products.') }
-      else if (out.kind === 'no-library') setProductScan('Read your video library first (the step above), then this.')
-      else if (out.kind === 'blocked' || out.kind === 'scout-only') {
-        // SCOUT reads the video pages from this computer's connection, with no
-        // tab: MVP's server reads no Amazon page (owner's decision 2026-12-07).
-        const via = await readVideoProductsViaScout((q) => {
-          const total = q.total ?? 0
-          setProductScan(`SCOUT is reading your video pages from your connection, in the background with no tabs (MVP's server does not read Amazon pages): ${Math.max(0, total - (q.remaining ?? total)).toLocaleString()} of ${total.toLocaleString()} done, ${q.withProducts.toLocaleString()} matched.`)
-        }, () => false, p)
-        setDataVersion(v => v + 1)
-        void load()
-        if (via.kind === 'done') { setProductScan(`Every video is matched. ${via.p.withProducts.toLocaleString()} videos matched this run.`); toast.success('Every video now has its products.') }
-        else if (via.kind === 'old-scout') setProductScan(`SCOUT reads your video pages (MVP's server does not read Amazon pages). Update SCOUT to 1.21.20 or later and it finishes the read in the background. ${tally}`)
-        else if (via.kind === 'no-scout') setProductScan(`SCOUT reads your video pages (MVP's server does not read Amazon pages), and SCOUT is not installed. Install SCOUT to match your videos to their products. ${tally}`)
-        else setProductScan(`The read stopped${via.kind === 'blocked' ? ': Amazon is pausing reads from your connection' : via.kind === 'stopped' ? '' : `: ${'error' in via ? via.error : ''}`}. What was read is kept; press again later to carry on.`)
-      }
-      else if (out.kind === 'stuck') { setProductScan(`The read stopped: ${out.error}. ${tally} What was read is kept; press again to carry on.`); toast.error('The product read stopped early.') }
+      showLoadToast(r.toast)
     } finally { setScanningProducts(false) }
   }
 

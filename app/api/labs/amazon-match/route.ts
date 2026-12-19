@@ -12,13 +12,13 @@
 //         videos, the brands' TRYBE details, and the storefront brands on
 //         TRYBE that no video shows
 //
-// Labs (labs-preview amazon_match) while loading Amazon videos is Labs too.
+// Open to Pro, TRYBE MVP Plus and TRYBE MVP Free since 2026-12-19 (labs-preview amazon_match, TRYBE_FREE_ALSO).
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { canUsePreview } from '@/lib/labs-preview'
+import { canUseTrybePreview } from '@/lib/labs-preview'
 import { getWorkedWithBrands } from '@/lib/creator-brands'
 import { amazonVideoPage } from '@/lib/brand-content'
 import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRow, type TrybeBrandRow } from '@/lib/amazon-trybe-match'
@@ -82,7 +82,7 @@ export async function GET() {
   const { user, ownerId } = auth as { user: { id: string }; ownerId: string }
   const admin = createAdminClient() as Db
   const { data: me } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is in Labs and not open on your plan yet.' }, { status: 403 })
+  if (!canUseTrybePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is part of TRYBE. Open TRYBE MVP Free (free, no card) to use it.' }, { status: 403 })
 
   // THE TIME IT MAY TAKE (Seb, 2026-12-18: the page's request dropped on a
   // library of 8,023 videos). No new batch of reads starts after `deadline`,
@@ -356,7 +356,7 @@ export async function POST(req: Request) {
   const { user, ownerId } = auth as { user: { id: string }; ownerId: string }
   const admin = createAdminClient() as Db
   const { data: me } = await admin.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-  if (!canUsePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is in Labs and not open on your plan yet.' }, { status: 403 })
+  if (!canUseTrybePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is part of TRYBE. Open TRYBE MVP Free (free, no card) to use it.' }, { status: 403 })
   const body = await req.json().catch(() => ({})) as Record<string, unknown>
   const message = String(body.message ?? '').replace(/\r\n/g, '\n').slice(0, AMAZON_ASK_MAX).trim()
   // NEVER RATES (house rule): the message is refused before anything is kept

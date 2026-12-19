@@ -21,6 +21,7 @@ import { COUNTED_BY_WORDS, COUNTED_BY_FROM } from '@/lib/trybe-finder'
 import type { AmazonBrandFacts } from '@/lib/amazon-match-facts'
 import { amazonAskDefault, amazonAskText, productWords, topVideo, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
+import { loadAmazonVideoLibrary, loadAmazonVideoProducts, type VideoLoadReport } from '@/lib/amazon-video-load'
 import TrybeLink from '@/components/labs/TrybeLink'
 
 const API = '/api/labs/amazon-match'
@@ -82,6 +83,41 @@ interface Actions {
   openQueue?: () => void
 }
 
+/** Load my Amazon videos, and Read their products when some wait. Says what
+ *  each run stored, in amber or red when it stopped short, never as success. */
+function VideoLoad({ lib, step, status, report, hubUrl, setHubUrl, onLoad, onProducts }: {
+  lib: { videos: number; productsWaiting: number }; step: 'library' | 'products' | null; status: string | null; report: VideoLoadReport | null
+  hubUrl: string; setHubUrl: (v: string) => void; onLoad: () => void; onProducts: () => void
+}) {
+  const busy = !!step
+  const b = 'rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50'
+  return (
+    <div className="mt-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onLoad} disabled={busy} className={b} style={lib.videos === 0 ? { background: ACCENT, color: '#fff' } : { border: '1px solid var(--border-2)', color: 'var(--text)' }}
+          title="SCOUT reads your Amazon video list in your own Amazon account in this Chrome, then which products are in each video.">
+          {step === 'library' ? <Loader2 size={13} className="animate-spin" /> : <Film size={13} />} {lib.videos === 0 ? 'Load my Amazon videos' : 'Load new Amazon videos'}
+        </button>
+        {lib.videos > 0 && lib.productsWaiting > 0 && (
+          <button type="button" onClick={onProducts} disabled={busy} className={b} style={{ background: ACCENT, color: '#fff' }}
+            title="SCOUT reads each video's public page on Amazon from your own connection, with no tabs. MVP's server reads no Amazon page.">
+            {step === 'products' ? <Loader2 size={13} className="animate-spin" /> : <Tag size={13} />} Read their products
+          </button>
+        )}
+      </div>
+      {busy && status && <p className="text-[12.5px] mt-1.5 inline-flex items-start gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0 mt-0.5" /> <span>{status} Keep this page open; what is read is kept as it goes.</span></p>}
+      {!busy && report && <p className="text-[12.5px] mt-1.5" style={{ color: report.tone === 'good' ? 'var(--text-2)' : report.tone === 'warn' ? AMBER : RED }} role="status">{report.tone === 'good' && <Check size={12} className="inline mr-1" />}{report.text}</p>}
+      {!busy && report?.wrongPage && (
+        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+          <input value={hubUrl} onChange={(e) => setHubUrl(e.target.value)} placeholder="Your Amazon video list address" aria-label="Your Amazon video list address"
+            className="px-2.5 py-1.5 rounded-lg border text-[12.5px] bg-transparent min-w-[16rem] flex-1" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+          <button type="button" onClick={onLoad} disabled={!hubUrl.trim()} className={b} style={{ background: ACCENT, color: '#fff' }}>Try again</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpens = false, onSend, sendBlocked = null, onScripts, onOpenQueue }: {
   hasCore: boolean; core?: string; onWrite: (ids: string[], ask?: { message: string; videos: Record<string, string[]> }) => Promise<string[] | void>; scoutOpens?: boolean
   onSend?: (id: string) => Promise<void>; sendBlocked?: string | null
@@ -94,6 +130,15 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
   const [showStore, setShowStore] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [writing, setWriting] = useState(false)
+
+  // LOADING YOUR AMAZON VIDEOS HERE (Seb, 2026-12-19: "open it up to all
+  // users"): Earnings is team only, so the two SCOUT steps it ran (your video
+  // list, then the products in each video) run from this page too
+  // (lib/amazon-video-load), and Match runs again when they finish.
+  const [videoStep, setVideoStep] = useState<'library' | 'products' | null>(null)
+  const [videoStatus, setVideoStatus] = useState<string | null>(null)
+  const [videoReport, setVideoReport] = useState<VideoLoadReport | null>(null)
+  const [hubUrl, setHubUrl] = useState('')
 
   // Creator Connections does not fit in one read of 7,000 products, so each
   // Match reads a part and MVP keeps it; the page then matches again by itself
@@ -231,6 +276,37 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
     try { await onWrite(ids, Object.keys(ask.videos).length ? ask : undefined); setPicked(new Set()); await load() } finally { setWriting(false) }
   }
   const pickedNeedCore = !hasCore && matches.some((m) => picked.has(m.brandId) && !askFor(m))
+  const loadToast = (t: VideoLoadReport['toast']) => { if (!t) return; if (t.kind === 'success') toast.success(t.text); else if (t.kind === 'error') toast.error(t.text); else toast(t.text) }
+  // Your video list, then (when it stored any) their products, then Match again.
+  async function loadVideos(productsOnly = false) {
+    if (videoStep) return
+    setVideoReport(null)
+    try {
+      let r: VideoLoadReport | null = null
+      if (!productsOnly) {
+        setVideoStep('library')
+        setVideoStatus('Asking SCOUT to open your Amazon video list.')
+        r = await loadAmazonVideoLibrary({ hubUrl, onStatus: setVideoStatus })
+        if (gone.current) return
+        setVideoReport(r)
+        if (r.tone === 'bad' || r.stored.count === 0) { loadToast(r.toast); return }
+      }
+      if (productsOnly || (r && r.stored.pending > 0)) {
+        setVideoStep('products')
+        setVideoStatus('Reading which products are in each video.')
+        const p = await loadAmazonVideoProducts(setVideoStatus)
+        if (gone.current) return
+        // Both steps said, the products second.
+        r = r ? { ...p, text: `${r.text} ${p.text}`, tone: r.tone === 'good' ? p.tone : r.tone } : p
+        setVideoReport(r)
+      }
+      loadToast(r?.toast ?? null)
+    } catch (e) {
+      if (!gone.current) setVideoReport({ text: `Loading your Amazon videos stopped: ${e instanceof Error ? e.message : String(e)}. What was stored is kept; press again to carry on.`, tone: 'bad', toast: null, sample: null, wrongPage: false, stored: { count: 0, pending: 0 } })
+    } finally {
+      if (!gone.current) { setVideoStep(null); setVideoStatus(null); void load() }
+    }
+  }
   const lib = data?.library ?? null
   const onPick = (id: string) => (on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n })
 
@@ -240,7 +316,7 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
         <span className="w-9 h-9 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}><ShoppingBag size={18} /></span>
         <div className="min-w-[14rem] flex-1">
           <h2 className="text-[17px] font-extrabold leading-tight">Match my Amazon</h2>
-          <p className="text-[13px] mt-0.5 max-w-[68ch]" style={{ color: 'var(--text-2)' }}>The TRYBE brands you already filmed for Amazon. MVP takes every product in your Amazon videos, as loaded on Earnings, and finds each TRYBE brand among them: by Amazon&rsquo;s Creator Connections list, the brand Amazon lists the product under, or the product&rsquo;s name. Nothing is read from Amazon and nothing is sent.</p>
+          <p className="text-[13px] mt-0.5 max-w-[68ch]" style={{ color: 'var(--text-2)' }}>The TRYBE brands you already filmed for Amazon. MVP takes every product in your Amazon videos, which SCOUT loads from your own Amazon account, and finds each TRYBE brand among them: by Amazon&rsquo;s Creator Connections list, the brand Amazon lists the product under, or the product&rsquo;s name. Matching reads nothing from Amazon and sends nothing.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="text-[12.5px] inline-flex items-center gap-1 underline disabled:opacity-60" style={soft}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Match again
@@ -253,7 +329,7 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
       {lib && (
         <div className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border)' }}>
           {lib.videos === 0 ? (
-            <p className="text-[13px]" style={{ color: AMBER }}>MVP holds none of your Amazon videos yet, so there is nothing to match. <a href="/earnings" className="font-semibold underline">Load your Amazon videos and their products on Earnings</a>, then come back and press Match again.</p>
+            <p className="text-[13px]" style={{ color: AMBER }}>MVP holds none of your Amazon videos yet, so there is nothing to match. Press Load my Amazon videos: SCOUT reads your video list in your Amazon account in this Chrome, then which products are in each video, and MVP matches them. Nothing is posted or changed on Amazon.</p>
           ) : (
             <>
               <p className="text-[13.5px]"><span className="font-semibold tabular-nums">{plural(lib.videos, 'Amazon video')}</span> held by MVP, <span className="tabular-nums">{lib.productsRead.toLocaleString()}</span> with their products read: <span className="font-semibold tabular-nums">{plural(lib.products, 'product')}</span> checked against <span className="tabular-nums">{lib.brandsChecked.toLocaleString()}</span> brands on TRYBE.</p>
@@ -265,9 +341,10 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
                 <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }} role="status">Creator Connections stopped at {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')}: the last read added none. {plural(lib.ccLeft ?? 0, 'product')} not looked up there yet can still turn sure. Press Match again to carry on.</p>
               )}
               {lib.ccLeft === 0 && (lib.ccRead ?? 0) > 0 && <p className="text-[12px] mt-1" style={soft}>All {plural(lib.products, 'product')} looked up in Creator Connections.</p>}
-              {lib.productsWaiting > 0 && <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>The products of {plural(lib.productsWaiting, 'video')} are not read yet, so brands in them cannot match yet. <a href="/earnings" className="font-semibold underline">Read them on Earnings</a>.</p>}
+              {lib.productsWaiting > 0 && <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>The products of {plural(lib.productsWaiting, 'video')} are not read yet, so brands in them cannot match yet. Press Read their products below.</p>}
             </>
           )}
+          <VideoLoad lib={lib} step={videoStep} status={videoStatus} report={videoReport} hubUrl={hubUrl} setHubUrl={setHubUrl} onLoad={() => void loadVideos()} onProducts={() => void loadVideos(true)} />
           {(data?.notes || []).map((n) => <p key={n} className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>{n}</p>)}
           {typeof data?.tookMs === 'number' && <p className="text-[11.5px] mt-1.5 tabular-nums" style={soft}>Read in {secs(data.tookMs)}{data.took ? `: ${Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ')}` : ''}.</p>}
         </div>

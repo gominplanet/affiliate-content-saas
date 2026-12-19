@@ -130,6 +130,17 @@ since members may still use it):
   short, say or show, avoid), and Brand scripts for that brand follow it. A
   Canva deck gives MVP only its title, so the creator can download it from
   Canva as a PDF and add it there. Booking pages and invites are not read.
+  Find brands also holds Match my Amazon: Load my Amazon videos has SCOUT
+  read the member's Amazon video list and the products in each video from
+  their own Amazon account in their Chrome (MVP's server reads no Amazon
+  page), and MVP lists the TRYBE brands among those products, each Sure,
+  Likely or Maybe with how MVP knows (Creator Connections, the brand Amazon
+  lists the product under, or the product's name), and what TRYBE shows of
+  the brand: creators, how it pays, payouts, Meta ads. Request partnership
+  there can send the member's own "we already made videos of your products
+  on Amazon" message with up to 3 of their public Amazon videos linked, the
+  most watched first. No AI and no amounts. Match my TikTok and Match my
+  Amazon are open on Pro, TRYBE MVP Plus and TRYBE MVP Free.
 - Find products: Product research (tabs: Catalog search, Amazon research),
   Deal Radar, CC campaigns (tabs: All CC campaigns, Joined, Saved, Best
   paying), Partner programs (tabs: Levanta, PartnerBoost and Walmart,

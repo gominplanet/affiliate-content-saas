@@ -245,9 +245,11 @@ const OPEN_TO: Record<PreviewFeature, 'admin' | 'labs'> = {
   // Free and TRYBE MVP Plus on 2026-12-15, as Sales tracking (the AI read of a brand's reply: Pro and Plus).
   attribution_check: 'labs',
   // MATCH MY AMAZON (lib/amazon-trybe-match; Seb, 2026-12-18: "Build the match my Amazon page and see what it does"):
-  // every TRYBE brand in the creator's own Amazon videos, sure, likely or maybe, with how MVP knows. Admin while
-  // loading Amazon videos (Earnings) is admin only too: a member would find no videos to match.
-  amazon_match: 'admin',
+  // every TRYBE brand in the creator's own Amazon videos, sure, likely or maybe, with how MVP knows. Admin first,
+  // while loading Amazon videos was on Earnings only (team only). OPEN since 2026-12-19 (Seb: "once it's done,
+  // open it up to all users"): Pro, TRYBE MVP Plus and TRYBE MVP Free (TRYBE_FREE_ALSO), with the video load on
+  // the page itself (lib/amazon-video-load). No AI: the match and the Amazon request are the member's own words.
+  amazon_match: 'labs',
   // ONE-CLICK BLOG THEMES left Labs on 2026-12-07 (Seb: "launch it public"):
   // the Themes picker in Blog design is for every member (lib/blog-looks).
 }
@@ -301,9 +303,10 @@ export function hadPreview(feature: PreviewFeature, rawTier: unknown): boolean {
 
 /** TRYBE features open to TRYBE MVP Free and TRYBE MVP Plus as well as Pro
  *  (Seb, 2026-12-15: "open all latest features to free mvp trybe users and
- *  pro"): Ad Watch with the Paid link check, and Sales tracking. Only a
- *  feature open to Pro; one still 'admin' stays admin. */
-const TRYBE_FREE_ALSO: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>(['ad_watch', 'attribution_check'])
+ *  pro"): Ad Watch with the Paid link check, and Sales tracking; Match my
+ *  Amazon since 2026-12-19 ("open it up to all users"). Only a feature open
+ *  to Pro; one still 'admin' stays admin. */
+const TRYBE_FREE_ALSO: ReadonlySet<PreviewFeature> = new Set<PreviewFeature>(['ad_watch', 'attribution_check', 'amazon_match'])
 
 /** Pro, or a TRYBE MVP Free or Plus account where the feature is open to it.
  *  Used on the page and on the server alike. */

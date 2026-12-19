@@ -72,7 +72,9 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
  *  a locked Invites tab was a free feature shown as Pro. */
 // Retainers joined on 2026-12-17 with Sales tracking, whose asks and answers it shares.
 // Ad Watch (with the Paid link check) and Sales tracking joined on 2026-12-15 (Seb: "open all latest features to free mvp trybe users and pro").
-export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers']
+// Match my TikTok and Match my Amazon joined on 2026-12-19 (Seb: "match my tiktok should also be open to all users",
+// "open it up to all users"): no AI, SCOUT reads the member's own videos and MVP matches them.
+export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers', 'filmed', 'amazonMatch']
 
 /** The server actions TRYBE MVP Free may call (POST). The GET that loads the
  *  page is allowed too. Everything else answers that it is on Pro. */

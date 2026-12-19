@@ -36,7 +36,7 @@ export default function TrybeOutreachPage() {
   const access = tier !== null ? trybeAccess(tier, { adminPreview: getViewAsTier() !== null }) : null
   if (phone === null && tier !== null) return <div className="flex items-center justify-center py-24 text-sm text-[#86868b] dark:text-[#8e8e93]"><Loader2 size={16} className="animate-spin" /></div>
   if (phone && (access === 'full' || access === 'free')) return <TrybePhone onFull={openFull} />
-  if (access === 'full') return <TrybeOutreach v2={canUsePreview('trybe_v2', tier)} layout={canUsePreview('trybe_layout', tier)} topBoard={canUsePreview('trybe_top_board', tier)} adWatch={canUseTrybePreview('ad_watch', tier)} attribution={canUseTrybePreview('attribution_check', tier)} amazonMatch={canUsePreview('amazon_match', tier)} trybeEdit={canUsePreview('trybe_edit', tier)} studio={videoBuilderHad(tier, null)} editingOff={!videoEditingOpen(tier)} />
+  if (access === 'full') return <TrybeOutreach v2={canUsePreview('trybe_v2', tier)} layout={canUsePreview('trybe_layout', tier)} topBoard={canUsePreview('trybe_top_board', tier)} adWatch={canUseTrybePreview('ad_watch', tier)} attribution={canUseTrybePreview('attribution_check', tier)} amazonMatch={canUseTrybePreview('amazon_match', tier)} trybeEdit={canUsePreview('trybe_edit', tier)} studio={videoBuilderHad(tier, null)} editingOff={!videoEditingOpen(tier)} />
   // The Amazon plan: Find brands to browse, the rest shown as Pro (Seb, 2026-10-14).
   if (access === 'preview') return <TrybeOutreach preview />
   // TRYBE MVP FREE (Seb, 2026-11-19): the same TRYBE as Pro, with what costs AI

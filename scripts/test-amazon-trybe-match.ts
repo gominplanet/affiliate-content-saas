@@ -90,7 +90,7 @@ check('the line goes after the greeting, once', withFilmedLine('Hi Audien team,\
 
 // ── The route: read only, from MVP's own tables, Labs ────────────────────────
 const R = read('app/api/labs/amazon-match/route.ts')
-check('the route is Labs (amazon_match)', /canUsePreview\('amazon_match', me\?\.tier\)/.test(R) && /amazon_match: 'admin',/.test(read('lib/labs-preview.ts')))
+check('the route opens to Pro, TRYBE MVP Plus and TRYBE MVP Free (Seb: \u201copen it up to all users\u201d)', (R.match(/canUseTrybePreview\('amazon_match', me\?\.tier\)/g) || []).length === 2 && !/canUsePreview\('amazon_match'/.test(R) && /amazon_match: 'labs',/.test(read('lib/labs-preview.ts')) && /new Set<PreviewFeature>\(\['ad_watch', 'attribution_check', 'amazon_match'\]\)/.test(read('lib/labs-preview.ts')))
 check('it reads MVP\u2019s own tables and no Amazon page', /from\('amazon_video_products'\)/.test(R) && /from\('amazon_videos'\)/.test(R) && /from\('epc_catalog'\)/.test(R) && /from\('cc_asin_brands'\)/.test(R) && !/fetch\(/.test(R))
 check('it checks every brand still on TRYBE, paged', /from\('trybe_directory'\)\.select\('brand_id, name', \{ count: 'exact' \}\)\.is\('left_at', null\)\.order\('brand_id'\)/.test(R) && /for \(let from = 1000; from < upTo; from \+= 1000\)/.test(R))
 // A LIBRARY OF 8,023 VIDEOS (Seb, 2026-12-18: the page's request dropped).
@@ -125,7 +125,7 @@ const F = read('lib/amazon-filmed.ts')
 check('the request line\u2019s reads stop after 12 seconds and the request is written without it', /AbortSignal\.timeout\(12_000\)/.test(F) && (F.match(/\.abortSignal\(stop\)/g) || []).length === 11 && (F.match(/AbortSignal\.timeout\(12_000\)/g) || []).length === 2 && (F.match(/catch \{ return out \}/g) || []).length === 2)
 check('the request line names a video only for a sure match from a product Amazon ties to the brand', /\.filter\(\(m\) => m\.sureness === 'sure'\)/.test(F) && /p\.how === 'cc' \|\| p\.how === 'brand'/.test(F) && /await import\('\.\/amazon-trybe-match'\)/.test(F))
 const T = read('app/api/labs/trybe/route.ts')
-check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazon(T|For)\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 2 && (T.match(/canUsePreview\('amazon_match', tier\)/g) || []).length === 2)
+check('both request writers add it, only where no TikTok video is named, only in Labs', (T.match(/else \{ const av = amazon(T|For)\.get\(r\.brand_id\); if \(av\) text = withFilmedLine\(text, amazonFilmedLine\(/g) || []).length === 2 && (T.match(/canUseTrybePreview\('amazon_match', tier\)/g) || []).length === 2)
 check('the TRYBE route never loads the matcher at the top', !/^import .*amazon-trybe-match/m.test(T))
 
 // ── A request that dropped says so, with how long the page waited ──────────
@@ -137,7 +137,7 @@ check('a dropped connection is told apart from a timeout and a refusal', drop.st
 
 // ── The page ────────────────────────────────────────────────────────────────
 const P = read('components/labs/TrybeAmazonMatch.tsx')
-check('an empty library says so and where to load the videos', /MVP holds none of your Amazon videos yet, so there is nothing to match\./.test(P) && /href="\/earnings"/.test(P))
+check('an empty library says so and offers to load the videos right there', /MVP holds none of your Amazon videos yet, so there is nothing to match\./.test(P) && /Press Load my Amazon videos/.test(P) && !/href="\/earnings"/.test(P))
 check('videos still waiting for their products are said', /are not read yet, so brands in them cannot match yet/.test(P))
 check('links say where they go', /See it on Amazon/.test(P) && /Watch on Amazon/.test(P) && !/>Buy now<|>Click here<|>Shop now</.test(P))
 check('maybes are kept apart behind a press', /possible \{maybes\.length === 1 \? 'match' : 'matches'\}/.test(P))
@@ -146,7 +146,16 @@ const O = read('components/labs/TrybeOutreach.tsx')
 check('TRYBE has the tab, shown only where Labs opens it', /\{ id: 'amazonMatch', label: 'Match my Amazon'/.test(O) && /if \(t === 'amazonMatch' && !amazonMatch\) return/.test(O) && /\{tab === 'amazonMatch' && amazonMatch && !lockedTab && \(/.test(O))
 const N = read('components/labs/TrybeNav.tsx')
 check('the menu lists it beside Match my TikTok in both menus, filtered by Labs', (N.match(/\{ label: 'Match my Amazon', icon: ShoppingBag, tabs: \['amazonMatch'\] \}/g) || []).length === 2 && /\(amazonMatch \|\| !it\.tabs\.includes\('amazonMatch'\)\)/.test(N))
-check('the TRYBE page passes the Labs switch', /amazonMatch=\{canUsePreview\('amazon_match', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+check('the TRYBE page opens it on Pro and on TRYBE MVP Free and Plus', /amazonMatch=\{canUseTrybePreview\('amazon_match', tier\)\}/.test(read('app/(dashboard)/trybe/page.tsx')) && /amazonMatch=\{previewOpenToPro\('amazon_match'\)\}/.test(read('app/(dashboard)/trybe/page.tsx')))
+{
+  // Earnings is team only, so the page loads the videos itself (lib/amazon-video-load).
+  const PAGE = read('components/labs/TrybeAmazonMatch.tsx')
+  const VL = read('lib/amazon-video-load.ts')
+  check('Match my Amazon loads your Amazon videos and their products itself, and never sends you to Earnings', /await loadAmazonVideoLibrary\(\{ hubUrl, onStatus: setVideoStatus \}\)/.test(PAGE) && /await loadAmazonVideoProducts\(setVideoStatus\)/.test(PAGE) && /Load my Amazon videos/.test(PAGE) && /Read their products/.test(PAGE) && !/href="\/earnings"/.test(PAGE) && /void load\(\) \}/.test(PAGE))
+  check('a load that stopped short is amber or red, never a success', /report\.tone === 'good' \? 'var\(--text-2\)' : report\.tone === 'warn' \? AMBER : RED/.test(PAGE) && /if \(!status\.done && !status\.interrupted\)/.test(VL) && /'warn', \{ kind: 'info'/.test(VL))
+  check('a wrong page asks for the video list address instead of saving it', /wrongPage: true/.test(VL) && /report\?\.wrongPage/.test(PAGE))
+  check('Earnings uses the same steps', /loadAmazonVideoLibrary\(\{ hubUrl, onStatus: setVideoScan \}\)/.test(read('app/(dashboard)/earnings/page.tsx')))
+}
 
 if (fails.length) { console.error(`amazon-trybe-match: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log('amazon-trybe-match: every TRYBE brand in your Amazon videos, sure, likely or maybe, said how; the request names a video only when Amazon ties it')

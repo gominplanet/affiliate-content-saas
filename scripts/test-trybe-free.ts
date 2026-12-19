@@ -23,7 +23,10 @@ check('Pro keeps all of it, the Amazon plan its preview', trybeAccess('pro') ===
 
 // 2. What is open
 for (const t of ['find', 'top100', 'queue', 'sent', 'inbox', 'upload', 'create', 'analytics', 'brands', 'submissions', 'week', 'home', 'deadlines', 'invites']) check(`the ${t} tab is open`, FREE_TABS.includes(t))
-for (const t of ['stars', 'filmed', 'working', 'changes']) check(`the ${t} tab shows what Pro adds`, !FREE_TABS.includes(t))
+for (const t of ['stars', 'working', 'changes']) check(`the ${t} tab shows what Pro adds`, !FREE_TABS.includes(t))
+// Seb, 2026-12-19: "match my tiktok should also be open to all users", and Match my Amazon with it.
+for (const t of ['filmed', 'amazonMatch']) check(`the ${t} tab is open on TRYBE MVP Free and Plus`, FREE_TABS.includes(t))
+check('Match my TikTok refuses only an account with no TRYBE', /if \(trybeAccess\(me\?\.tier\) === 'none'\) return/.test(readFileSync('app/api/labs/tiktok-library/route.ts', 'utf8')) && !/=== 'free'\) return \{ error/.test(readFileSync('app/api/labs/tiktok-library/route.ts', 'utf8')))
 for (const a of ['browse', 'adopt', 'draft', 'claim', 'result', 'settings', 'top_board', 'my_stats', 'upload_note', 'video_plan']) check(`${a} is allowed`, freeAllows(a).ok)
 for (const a of ['match', 'suggest_reply', 'kickoff', 'followup', 'message_links', 'top100_profile', 'intro_script', 'daily_refresh', 'directory_refresh', 'meta_ads']) check(`${a} is Pro`, !freeAllows(a).ok && !FREE_ACTIONS.has(a))
 const no = freeAllows('suggest_reply')
@@ -110,7 +113,7 @@ check('the free scripts get past the trial spend gate, the daily backstop still 
 // TRYBE MVP PLUS HAS A REAL TOP (2026-12-16): its counted sets and brief reads
 // also pass its monthly ceiling, and its pause says the 1st, never a free trial.
 check('Plus sets and brief reads pass the Plus ceiling, and its pause comes back on the 1st', !/counted: [^}]*'paid'/.test(R) && /if \(status\.plus && !status\.trialOver\) \{\s*return NextResponse\.json\(\{\s*error: `MVP has paused AI writing on your \$\{TRYBE_PLAN_NAME\} account until the 1st\./.test(read('lib/ai-spend.ts')) && read('lib/ai-spend.ts').indexOf('if (status.plus && !status.trialOver)') < read('lib/ai-spend.ts').indexOf("if (status.tier === 'trial') {") && /plus: onTrybePlan \}/.test(read('lib/ai-spend.ts')))
-check('Match my TikTok stays Pro on the server too', /trybeAccess\(me\?\.tier\) === 'free'\) return/.test(read('app/api/labs/tiktok-library/route.ts')))
+check('Match my TikTok is open on the server too, to TRYBE MVP Free and Plus (Seb, 2026-12-19)', /if \(trybeAccess\(me\?\.tier\) === 'none'\) return/.test(read('app/api/labs/tiktok-library/route.ts')))
 check('the pricing page says TRYBE is free, under the plan, with the no-card sign-up', /Only here for TRYBE\? TRYBE is free\./.test(read('app/pricing/page.tsx')) && /href=\{TRYBE_FREE_SIGNUP\}/.test(read('app/pricing/page.tsx')))
 check('Billing tells an account without a plan that TRYBE is free', /TRYBE is free without a plan: <a href="\/trybe"/.test(read('app/(dashboard)/billing/page.tsx')))
 

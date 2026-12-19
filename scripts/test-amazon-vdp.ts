@@ -46,15 +46,18 @@ ${'x'.repeat(9000)}
   check('the empty two-minute cron is gone', !existsSync('app/api/cron/amazon-video-products/route.ts'))
   const K = read('lib/amazon-video-products-client.ts')
   check('the page loop turns a scout-only answer into the SCOUT read', /if \(j\.stoppedFor === 'scout-only'\) return \{ kind: 'scout-only', p \}/.test(K))
-  for (const f of ['components/brand-recap/BrandRecap.tsx', 'components/amazon/YouTubeAmazonGaps.tsx', 'app/(dashboard)/earnings/page.tsx']) {
+  for (const f of ['components/brand-recap/BrandRecap.tsx', 'components/amazon/YouTubeAmazonGaps.tsx']) {
     const T = read(f)
     check(`${f} hands a scout-only answer to SCOUT and no longer blames Amazon for pausing MVP's server`, /out\.kind === 'blocked' \|\| out\.kind === 'scout-only'/.test(T) && !/Amazon paused MVP/.test(T))
   }
+  // Earnings and Match my Amazon load the same way (lib/amazon-video-load).
+  const VL = read('lib/amazon-video-load.ts')
+  check('the shared Amazon video load hands a scout-only answer to SCOUT and no longer blames Amazon for pausing MVP\u2019s server', /first\.kind === 'blocked' \|\| first\.kind === 'scout-only'/.test(VL) && /await readVideoProductsViaScout\(/.test(VL) && !/Amazon paused MVP/.test(VL))
   check('the cron is no longer scheduled', !/"\/api\/cron\/amazon-video-products"/.test(read('vercel.json')))
   const B = read('components/brand-recap/BrandRecap.tsx')
   check('Brand recap asks the server what is unread, then SCOUT reads it, and the per-product lookup stays the last resort',
     /const out = await readAllVideoProducts/.test(B) && /if \(fallback\) await findAmazonVideosWithScout\(fallback\)/.test(B))
-  check('Earnings no longer depends on the SCOUT per-video replay', /readAllVideoProducts\(/.test(read('app/(dashboard)/earnings/page.tsx')) && !/startVideoProductsScan\(/.test(read('app/(dashboard)/earnings/page.tsx')))
+  check('Earnings no longer depends on the SCOUT per-video replay', /await readAllVideoProducts\(/.test(VL) && /loadAmazonVideoProducts\(/.test(read('app/(dashboard)/earnings/page.tsx')) && !/startVideoProductsScan\(/.test(read('app/(dashboard)/earnings/page.tsx')) && !/startVideoProductsScan\(/.test(VL))
   const X = read('extension/background.js')
   check('SCOUT\'s product-page lookups share one background tab', /chrome\.tabs\.create\(\{ url, active: false \}\)[\s\S]{0,200}AMZ_VIDEO_TAB_KEY/.test(X) && /async function scanAmazonVideoInBackground/.test(X))
 }

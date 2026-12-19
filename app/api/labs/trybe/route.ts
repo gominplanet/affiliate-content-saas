@@ -65,7 +65,7 @@ import { catalogTodo } from '@/lib/trybe-catalog-refresh'
 import { keepTrybePublic, readPublicItem, PUBLIC_BATCH_MAX } from '@/lib/trybe-public'
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { trybeAccess, canUsePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
+import { trybeAccess, canUsePreview, canUseTrybePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
 import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
 import { introCap } from '@/lib/intro-allowance'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
@@ -3319,10 +3319,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (g.access === 'free' || g.access === 'paid' || body.template === true) {
       const { data: trows } = await admin.from('trybe_brands').select('brand_id, name, status').eq('user_id', ownerId).in('brand_id', ids)
       const filmedT = await filmedVideos(admin, ownerId, ids).catch(() => new Map<string, { url: string; product: string | null }>())
-      // A BRAND YOU FILMED FOR AMAZON (Match my Amazon, Labs): the same line with the
+      // A BRAND YOU FILMED FOR AMAZON (Match my Amazon): the same line with the
       // Amazon video, only where no TikTok video is named and Amazon itself ties
       // the product to the brand (lib/amazon-filmed).
-      const amazonT = canUsePreview('amazon_match', tier)
+      const amazonT = canUseTrybePreview('amazon_match', tier)
         ? await amazonFilmedVideos(admin, ownerId, ((trows || []) as Array<{ brand_id: string; name: string | null }>).filter(r => !filmedT.has(r.brand_id)).map(r => ({ id: r.brand_id, name: String(r.name || '') }))).catch(() => new Map<string, { url: string; product: string | null }>())
         : new Map<string, { url: string; product: string | null }>()
       const results: Array<{ brandId: string; ok: boolean; error?: string; template?: boolean }> = []
@@ -3354,7 +3354,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // filmedLine). Nothing changes for any other brand, or before migration 465.
     const filmedFor = await filmedVideos(admin, ownerId, ids).catch(() => new Map<string, { url: string; product: string | null }>())
     // And the Amazon video, where no TikTok video is named (Match my Amazon, Labs; lib/amazon-filmed).
-    const amazonFor = canUsePreview('amazon_match', tier)
+    const amazonFor = canUseTrybePreview('amazon_match', tier)
       ? await amazonFilmedVideos(admin, ownerId, ((rows || []) as Array<{ brand_id: string; name: string | null }>).filter(r => !filmedFor.has(r.brand_id)).map(r => ({ id: r.brand_id, name: String(r.name || '') }))).catch(() => new Map<string, { url: string; product: string | null }>())
       : new Map<string, { url: string; product: string | null }>()
     const client = createAnthropicClient()
