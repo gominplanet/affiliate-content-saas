@@ -16,7 +16,8 @@
 import { rankScoutCopies, type ScoutCopy } from '@/lib/scout-copies'
 import { isMvpApp, sendToNative } from '@/lib/mvp-app'
 import { trybeTabError, TRYBE_NOT_OPEN, trybeDropped, trybeDroppedWords, TRYBE_DROP_WAITS_MS, type TrybeTabState } from '@/lib/trybe-tab'
-import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION, SCOUT_AD_WATCH_MIN_VERSION, SCOUT_AD_PICTURES_MIN_VERSION } from '@/lib/scout-version'
+import { scoutAtLeast, SCOUT_LATEST_VERSION, SCOUT_FB_GROUP_MIN_VERSION, SCOUT_FB_GROUP_MEDIA_MIN_VERSION, SCOUT_FB_GROUP_WATCH_MIN_VERSION, SCOUT_FB_ACCESS_MIN_VERSION, SCOUT_FB_GROUP_CLIP_MIN_VERSION, SCOUT_TRYBE_MIN_VERSION, SCOUT_TRYBE_TAB_OPEN_MIN_VERSION, SCOUT_HASHTAG_TRENDS_MIN_VERSION, SCOUT_FB_REEL_JOB_MIN_VERSION, SCOUT_FB_GROUP_SEARCH_MIN_VERSION, SCOUT_TIKTOK_LIBRARY_MIN_VERSION, SCOUT_TIKTOK_DOWNLOAD_MIN_VERSION, SCOUT_TIKTOK_DL_PROGRESS_MIN_VERSION, SCOUT_TIKTOK_VISIBLE_MIN_VERSION, SCOUT_AD_WATCH_MIN_VERSION, SCOUT_AD_PICTURES_MIN_VERSION, SCOUT_WINDOW_MIN_VERSION } from '@/lib/scout-version'
+import type { ScoutWindowResult } from '@/lib/scout-window'
 
 export const SCOUT_EXTENSION_ID = process.env.NEXT_PUBLIC_SCOUT_EXTENSION_ID || ''
 
@@ -1134,6 +1135,19 @@ async function pingScout(): Promise<{ ok?: boolean; version?: string } | null> {
     if (resp?.ok) return resp
   }
   return null
+}
+
+/** SCOUT's own window, brought up at the member's press (SCOUT 1.74.1; the
+ *  SCOUT button in the top bar, lib/scout-window). SCOUT opens it again if it
+ *  was closed. Says what happened: no SCOUT, a SCOUT too old to do it, the
+ *  window up (and whether it had to be opened again), or SCOUT's refusal. */
+export async function showScoutWindow(): Promise<ScoutWindowResult> {
+  const status = await getScoutStatus()
+  if (!status.installed) return { state: 'none' }
+  if (!scoutAtLeast(status.version, SCOUT_WINDOW_MIN_VERSION)) return { state: 'old', version: status.version }
+  const r = await sendToExtension<{ ok?: boolean; reopened?: boolean; working?: number; error?: string }>({ type: 'MVP_SCOUT_WINDOW' }, 8000)
+  if (!r?.ok) return { state: 'failed', version: status.version, error: r?.error ? String(r.error).slice(0, 160) : null }
+  return { state: 'shown', version: status.version, reopened: !!r.reopened, working: Math.max(0, Number(r.working) || 0) }
 }
 
 /** True if the helper extension is installed and responds to a ping. */

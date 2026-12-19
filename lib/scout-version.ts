@@ -8,7 +8,12 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.74.0'
+export const SCOUT_LATEST_VERSION = '1.74.1'
+
+/** THE SCOUT BUTTON IN MVP'S TOP BAR (lib/scout-window): SCOUT brings its own window up when the member
+ *  presses it, opening it again if it was closed (Seb, 2026-12-19). An older SCOUT still opens the window
+ *  by itself for its next job; the button says so. */
+export const SCOUT_WINDOW_MIN_VERSION = '1.74.1'
 
 /** AD WATCH (lib/ad-watch): SCOUT reads every card on a brand's Meta Ad Library Page, then a search for its name. */
 // 1.73.1 (Seb's first scan, 2026-12-15): 1.73.0 found no brand's page, so it

@@ -596,9 +596,9 @@ async function main() {
   check('only a page SCOUT found itself and read, carrying the brand\'s name, is shared', /\(pageFrom === 'cards' \|\| pageFrom === 'suggestion'\) && cls\.counts\.byPage > 0 && pageNameIsBrand\(pageName, name\)/.test(AR) && /pageFrom: res\.pageFrom \?\? null/.test(read('components/labs/TrybeAdWatch.tsx')))
   check('Settings say pages need not be added, and show the one MVP found', /You do not need to add pages\./.test(read('components/labs/TrybeAdWatch.tsx')) && /found by MVP, read at the next scan/.test(read('components/labs/TrybeAdWatch.tsx')) && /foundPageId:/.test(AR))
   const MF = JSON.parse(read('extension/manifest.json'))
-  check('SCOUT 1.74.0: manifest, the app and the news agree; Ad Watch still needs 1.73.2, pictures need 1.74.0', MF.version === SCOUT_LATEST_VERSION && (SCOUT_LATEST_VERSION as string) === '1.74.0' && SCOUT_AD_WATCH_MIN_VERSION === '1.73.2' && SCOUT_RELEASES[0].version === '1.74.0' && SCOUT_RELEASES[0].notes.some((n) => n.gate === 'ad_watch'), MF.version)
+  check('SCOUT 1.74.0: manifest, the app and the news agree; Ad Watch still needs 1.73.2, pictures need 1.74.0', MF.version === SCOUT_LATEST_VERSION && SCOUT_RELEASES[0].version === SCOUT_LATEST_VERSION && SCOUT_AD_WATCH_MIN_VERSION === '1.73.2' && !!SCOUT_RELEASES.find((r) => r.version === '1.74.0')?.notes.some((n) => n.gate === 'ad_watch'), MF.version)
   const STORE = read('extension/CHROME-WEB-STORE.md')
-  check('the store notes say what 1.74.0, 1.73.2, 1.73.1 and 1.73.0 read, and that it never signs in', /Latest release: \*\*1\.74\.0\*\*/.test(STORE) && /Previous: \*\*1\.73\.2\*\*/.test(STORE) && /Previous: \*\*1\.73\.1\*\*/.test(STORE) && /\*\*1\.73\.0\*\*: Ad Watch/.test(STORE) && /never signs in to Facebook/.test(STORE))
+  check('the store notes say what 1.74.0, 1.73.2, 1.73.1 and 1.73.0 read, and that it never signs in', /(Latest release|Previous): \*\*1\.74\.0\*\*/.test(STORE) && /Previous: \*\*1\.73\.2\*\*/.test(STORE) && /Previous: \*\*1\.73\.1\*\*/.test(STORE) && /\*\*1\.73\.0\*\*: Ad Watch/.test(STORE) && /never signs in to Facebook/.test(STORE))
 
   if (failed) { console.log(`\n❌ ad-watch: ${failed} failed`); process.exit(1) }
   console.log('\n✅ ad-watch: SCOUT reads the Ad Library brand by brand, only the member\'s ads are kept, a scan that did not finish says so, and Library IDs stay exact')

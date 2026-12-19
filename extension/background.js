@@ -12844,6 +12844,30 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: true, version: chrome.runtime.getManifest().version })
     return // sync response
   }
+  // 1.74.1 (Seb, 2026-12-19: "how do we load scout window if its gone.. we
+  // should have a launch scout button manually on MVP"): MVP's SCOUT button
+  // shows SCOUT's own window. If it was closed (by hand, or after an hour with
+  // nothing to do) SCOUT opens it again. The member asked to see it, so this is
+  // the one time it comes to the front. The answer says what was true: whether
+  // it had to be opened again, and how many tabs are working in it.
+  if (msg.type === 'MVP_SCOUT_WINDOW') {
+    (async () => {
+      let had = false
+      try {
+        const got = await chrome.storage.session.get(SCOUT_WORK_KEY)
+        const was = got ? got[SCOUT_WORK_KEY] : null
+        if (was != null) { try { const w = await chrome.windows.get(was); had = !!(w && w.id != null) } catch (e) {} }
+      } catch (e) {}
+      const id = await scoutWorkWindowId()
+      scoutWorkTouch()
+      await chrome.windows.update(id, { state: 'normal', focused: true })
+      const page = chrome.runtime.getURL('scout-working.html')
+      const tabs = await chrome.tabs.query({ windowId: id })
+      const working = tabs.filter((t) => (t.url || t.pendingUrl || '') !== page).length
+      sendResponse({ ok: true, reopened: !had, working, version: chrome.runtime.getManifest().version })
+    })().catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }))
+    return true // async
+  }
   if (msg.type === 'MVP_SCOUT_QUIET') {
     // Which jobs run out of sight (1.50.2). MVP decides, SCOUT keeps it, and
     // the answer is what SCOUT now holds, not what was asked.

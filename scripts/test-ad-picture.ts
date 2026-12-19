@@ -29,7 +29,7 @@ import {
 } from '../lib/ad-picture'
 import { adWatchView, idCheckLine, pictureInputs, type AdRow, type BrandRow, type MyVideo, type AdCardIn } from '../lib/ad-watch'
 import { metaLine } from '../lib/paid-link'
-import { SCOUT_AD_PICTURES_MIN_VERSION, SCOUT_LATEST_VERSION } from '../lib/scout-version'
+import { SCOUT_AD_PICTURES_MIN_VERSION, SCOUT_LATEST_VERSION, scoutAtLeast as scoutAtLeastV } from '../lib/scout-version'
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -194,7 +194,7 @@ function main() {
 
   console.log('\n5. The wiring')
   const MF = JSON.parse(read('extension/manifest.json')) as { version: string; optional_host_permissions: string[]; host_permissions: string[]; permissions: string[] }
-  check('SCOUT 1.74.0 everywhere, and pictures need it', MF.version === '1.74.0' && SCOUT_LATEST_VERSION === MF.version && SCOUT_AD_PICTURES_MIN_VERSION === '1.74.0')
+  check('SCOUT 1.74.0 or newer everywhere, and pictures need 1.74.0', SCOUT_LATEST_VERSION === MF.version && scoutAtLeastV(MF.version, '1.74.0') && SCOUT_AD_PICTURES_MIN_VERSION === '1.74.0')
   check('Facebook\'s image server is optional, asked for, never assumed', MF.optional_host_permissions.includes('https://*.fbcdn.net/*') && !MF.host_permissions.some((h) => /fbcdn/.test(h)) && !MF.permissions.includes('<all_urls>'))
   const PA = read('extension/pics-allow.js')
   check('the allow window asks only for hosts the manifest lists as optional, on a click', /optional_host_permissions/.test(PA) && /LISTED\.indexOf\(o\) >= 0/.test(PA) && /chrome\.permissions\.request\(\{ origins: ORIGINS \}/.test(PA) && /SCOUT_PICS_ALLOW_RESULT/.test(PA) && /pics-allow\.html/.test(B))
@@ -213,7 +213,7 @@ function main() {
   check('the thumbnails action hands back one per video, at most 400, by brand', /if \(action === 'thumbs'\)/.test(AR) && /thumbs\.length >= 400/.test(AR) && /seen\.has\(r\.submission_id\)/.test(AR))
   check('a video\'s thumbnail as TRYBE gave it on the latest read comes before one a picture match saved', /const fresh = \(r: \{ id_from: string \}\) => \(r\.id_from === 'picture' \|\| r\.id_from === 'ad' \? 1 : 0\)/.test(AR) && /for \(const r of \[\.\.\.v\.rows\]\.sort\(\(x, y\) => fresh\(x\) - fresh\(y\)\)\)/.test(AR))
   check('TRYBE\'s image server (cdn.jointrybe.com) is covered by the TRYBE access SCOUT already asks for, so only Facebook\'s needs a new OK', MF.optional_host_permissions.includes('https://*.jointrybe.com/*'))
-  check('the store notes say what 1.74.0 reads and that no picture leaves the browser', /Latest release: \*\*1\.74\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')) && /no picture leaves the browser and none is kept/.test(read('extension/CHROME-WEB-STORE.md')))
+  check('the store notes say what 1.74.0 reads and that no picture leaves the browser', /(Latest release|Previous): \*\*1\.74\.0\*\*/.test(read('extension/CHROME-WEB-STORE.md')) && /no picture leaves the browser and none is kept/.test(read('extension/CHROME-WEB-STORE.md')))
 
   if (failed) { console.log(`\n❌ ad-picture: ${failed} failed`); process.exit(1) }
   console.log('\n✅ ad-picture: SCOUT fingerprints pictures in the browser, a copy of one of your videos matches it and nothing else does, and a picture match is amber, never confirmed')
