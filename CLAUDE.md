@@ -72,7 +72,10 @@ since 2026-12-15 Ad Watch with the Paid link check and Sales tracking, whose
 AI read of a brand's reply stays Pro and Plus; lib/labs-preview
 TRYBE_FREE_ALSO). It
 is the one free part of MVP (sign up at `/signup?for=trybe`; lib/trybe-free),
-said as TRYBE MVP Free, never as a plan beside Pro. **TRYBE MVP Plus** (named so on
+said as TRYBE MVP Free, never as a plan beside Pro. Since 2026-12-19 TRYBE MVP
+Free and Plus members see MVP as the **TRYBE-only app** (lib/trybe-frame,
+components/layout/TrybeFrame): no left menu, a top bar, and one MVP Affiliate
+Pro button whose panel lists what Pro adds. **TRYBE MVP Plus** (named so on
 2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is priced
 since 2026-12-16 at **$39/month, monthly only**: no yearly plan, no sale price
 (Seb: "just straight up priced at $39/month"). It goes back on sale the moment

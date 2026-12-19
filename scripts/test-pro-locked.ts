@@ -106,13 +106,17 @@ check('an area page shows the lock, says Get it with Pro, counts them, and has n
   check('the dropdown says legacy for the old plans', viewAsLabel('creator') === 'Creator (legacy)' && viewAsLabel('studio') === 'Studio (legacy)' && viewAsLabel('pro') === 'Pro' && viewAsLabel('admin') === 'My view (Admin)')
   // THE VIEWS (Seb, 2026-12-19: "i should also get a preview view of MVP users (free and pro)").
   const values = VIEW_AS_OPTIONS.map((o) => o.value)
-  check('View as offers your view, MVP Pro, MVP Free with the full menu, the TRYBE-only app as Free and as Plus, and the legacy plans, in that order',
-    values.join(',') === 'admin,pro,trial,trybe-free,trybe-plus,creator,studio' && VIEW_AS_OPTIONS.find((o) => o.value === 'trial')?.label === 'MVP Free (full menu)' && VIEW_AS_OPTIONS.find((o) => o.value === 'pro')?.label === 'MVP Pro')
-  check('every tier View as knows has a view', VIEW_AS_TIERS.every((t) => values.includes(t)))
+  // The TRYBE-only app is on for members (Seb, 2026-12-19: "turn it on for
+  // members"), so MVP Free is that app: the full menu view went with it.
+  check('View as offers your view, MVP Pro, MVP Free as members see it (the TRYBE-only app), TRYBE MVP Plus, and the legacy plans, in that order',
+    values.join(',') === 'admin,pro,trybe-free,trybe-plus,creator,studio' && VIEW_AS_OPTIONS.find((o) => o.value === 'trybe-free')?.label === 'MVP Free (TRYBE MVP Free)' && VIEW_AS_OPTIONS.find((o) => o.value === 'pro')?.label === 'MVP Pro' && !values.includes('trial'))
+  check('every tier View as knows has a view', VIEW_AS_TIERS.every((t) => t === 'admin' ? values.includes('admin') : VIEW_AS_OPTIONS.some((o) => o.tier === t)))
   const lostView = VIEW_AS_OPTIONS.filter((o) => { chooseViewAs(o.value); return viewAsValue(getViewAsTier(), getViewAsFrame()) !== o.value || effectiveTier('admin') !== (o.tier ?? 'admin') })
   check('every view reads back as itself after the reload, gated as its plan', lostView.length === 0)
-  chooseViewAs('trybe-plus'); chooseViewAs('trial')
-  check('MVP Free with the full menu drops the app preview', getViewAsFrame() === null && getViewAsTier() === 'trial')
+  chooseViewAs('trybe-plus'); chooseViewAs('trybe-free')
+  check('picking MVP Free after Plus shows the Free app', getViewAsFrame() === 'free' && getViewAsTier() === 'trial')
+  store.set('mvp_view_as_tier', 'trial'); store.delete('mvp_view_as_frame')
+  check('a Free view stored before the switch opens as the app members see, never an option the dropdown lacks', getViewAsFrame() === 'free' && viewAsValue(getViewAsTier(), getViewAsFrame()) === 'trybe-free')
   chooseViewAs('trybe-free'); setViewAsTier('pro')
   check('any other plan drops it, and so does going back to your own view', getViewAsFrame() === null && !store.has('mvp_view_as_frame') && (chooseViewAs('trybe-free'), chooseViewAs('admin'), getViewAsTier() === null && !store.has('mvp_view_as_frame')))
   store.set('mvp_view_as_frame', 'plus'); store.set('mvp_view_as_tier', 'pro')

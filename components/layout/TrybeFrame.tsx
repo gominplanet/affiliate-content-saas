@@ -12,7 +12,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, Settings, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare } from 'lucide-react'
-import { PRO_ADDS, proOffer, allowanceLines, bellRows, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
+import { PRO_ADDS, proOffer, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
 import { navGroups, PAGE_LINES } from '@/components/labs/TrybeNav'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
@@ -150,7 +150,7 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
     <>
       {isAdmin && (
         <div className="px-4 py-1.5 text-[12px] font-semibold flex flex-wrap items-center gap-x-3 gap-y-1" style={{ background: '#FFF7E6', color: '#7A4B00', borderBottom: '1px solid #F2D59B' }}>
-          <span>Team view: the TRYBE-only app as {plus ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} members will see it{plus ? ' (the page under the bar is drawn as Free)' : ''}. Members do not have it yet.</span>
+          <span>Team view: MVP as {plus ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} members see it{plus ? ' (the page under the bar is drawn as Free)' : ''}.{TRYBE_FRAME_FOR_MEMBERS ? '' : ' Members do not have it yet.'}</span>
           <label className="inline-flex items-center gap-1.5">View as
             <select value={viewAs ?? 'admin'} onChange={(e) => { chooseViewAs(e.target.value); window.location.reload() }} className="rounded-md px-1.5 py-0.5 text-[12px] font-semibold" style={{ background: '#fff', color: '#7A4B00', border: '1px solid #E8C77E' }}>
               {VIEW_AS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

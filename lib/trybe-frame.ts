@@ -12,17 +12,17 @@
 // Pro adds. A locked TRYBE page (Star brands, What changed) opens that same
 // panel. Pro members and the legacy plans keep the menu as it is.
 //
-// Behind Labs first: the team sees it when View as is on one of the two
-// TRYBE-only app views (lib/view-as); members get it when
-// TRYBE_FRAME_FOR_MEMBERS is switched on. Pure, tested
+// Out of Labs (Seb, 2026-12-19: "turn it on for members"): every TRYBE MVP
+// Free and Plus member has it. The team sees it on View as's TRYBE MVP Free
+// and Plus views (lib/view-as). Pure, tested
 // (scripts/test-trybe-frame.ts).
 
 import { livePrice } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 
-/** Members on TRYBE MVP Free and Plus get the frame. Off: only the team, previewing it. */
-export const TRYBE_FRAME_FOR_MEMBERS = false
+/** Members on TRYBE MVP Free and Plus get the frame (on since 2026-12-19). Off: only the team, previewing it. */
+export const TRYBE_FRAME_FOR_MEMBERS = true
 
 /** Whether this account sees the TRYBE-only frame. `freeView`: the shell's
  *  TRYBE MVP Free view (a member with no plan or on Plus, or the team viewing

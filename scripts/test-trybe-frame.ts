@@ -18,10 +18,10 @@ const read = (p: string) => readFileSync(p, 'utf8')
 const DASH = /[\u2013\u2014]| - /
 
 // Who sees it.
-check('members do not have it yet', TRYBE_FRAME_FOR_MEMBERS === false)
-check('a member in the Free view does not see it while it is off', trybeOnlyFrame({ freeView: true, isAdmin: false }) === false)
+check('every TRYBE MVP Free and Plus member has it (Seb, 2026-12-19: "turn it on for members")', TRYBE_FRAME_FOR_MEMBERS === true && trybeOnlyFrame({ freeView: true, isAdmin: false }) === true)
+check('switched off again, a member in the Free view would not see it', trybeOnlyFrame({ freeView: true, isAdmin: false, forMembers: false }) === false)
 check('the team sees it on a TRYBE-only app view', trybeOnlyFrame({ freeView: true, isAdmin: true, adminPreview: true }) === true)
-check('the team on MVP Free with the full menu sees what members see today, even once members have it', trybeOnlyFrame({ freeView: true, isAdmin: true }) === false && trybeOnlyFrame({ freeView: true, isAdmin: true, adminPreview: false, forMembers: true }) === false)
+check('the team sees it only through View as, never just for being on the team', trybeOnlyFrame({ freeView: true, isAdmin: true }) === false && trybeOnlyFrame({ freeView: true, isAdmin: true, adminPreview: false, forMembers: true }) === false)
 check('switched on, a Free or Plus member sees it', trybeOnlyFrame({ freeView: true, isAdmin: false, forMembers: true }) === true)
 check('never outside the Free view, team or not', trybeOnlyFrame({ freeView: false, isAdmin: true, adminPreview: true, forMembers: true }) === false && trybeOnlyFrame({ freeView: false, isAdmin: false, forMembers: true }) === false)
 
@@ -81,6 +81,7 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
   check('the free view is worked out once', (shell.match(/const freeView = /g) || []).length === 1)
 
   const layout = read('app/(dashboard)/layout.tsx')
+  check('a member opening the Dashboard is sent to TRYBE before it draws', /if \(freeLocks && TRYBE_FRAME_FOR_MEMBERS\) \{\s*const to = frameHome\(\(await headers\(\)\)\.get\('x-pathname'\) \|\| ''\)\s*if \(to\) redirect\(to\)/.test(layout))
   check('the layout reads the Plus plan safely, only for the frame', /const trybePlan = freeLocks && TRYBE_FRAME_FOR_MEMBERS \? await trybePlanFor\(supabase, user\.id\) : null/.test(layout) && /trybePlan=\{trybePlan\}/.test(layout))
 
   const o = read('components/labs/TrybeOutreach.tsx')

@@ -12,6 +12,7 @@
 
 import { normalizeTier, SELLABLE_TIERS, TIERS, type Tier } from '@/lib/tier'
 import { seesProLocked } from '@/lib/pro-locked-nav'
+import { TRYBE_FRAME_FOR_MEMBERS } from '@/lib/trybe-frame'
 
 const KEY = 'mvp_view_as_tier'
 const EVENT = 'mvp:view-as-changed'
@@ -47,11 +48,12 @@ export function viewAsLabel(t: Tier): string {
 }
 
 // THE VIEWS (Seb, 2026-12-19: "i should also get a preview view of MVP users
-// (free and pro)"). Free is two views now: MVP as Free members see it today
-// (the full menu, every Pro page locked), and the TRYBE-only app they get
-// once it is switched on (lib/trybe-frame), as Free or as Plus. One option
-// per view, built from VIEW_AS_TIERS so no tier can go missing again. The
-// app view is the Free tier plus a second stored key.
+// (free and pro)"). Free members see the TRYBE-only app (lib/trybe-frame), as
+// TRYBE MVP Free or as Plus, so those are the Free views. Before it was on
+// for members there was a third, MVP Free with the full menu; it comes back
+// only if TRYBE_FRAME_FOR_MEMBERS is switched off, since then that is what
+// members see. One option per view, built from VIEW_AS_TIERS so no tier can
+// go missing again. The app view is the Free tier plus a second stored key.
 const FRAME_KEY = 'mvp_view_as_frame'
 /** Which TRYBE-only app the team is previewing. */
 export type FramePreview = 'free' | 'plus'
@@ -65,10 +67,14 @@ export interface ViewAsOption {
   hint: string
 }
 const tierOption = (t: Tier): ViewAsOption => ({ value: t, label: t === 'pro' ? 'MVP Pro' : viewAsLabel(t), tier: t, frame: null, hint: `Previewing as ${t === 'pro' ? 'MVP Pro' : viewAsLabel(t)}. The menu and pages are shown as that plan sees them; your access is unchanged.` })
-const freeOptions: ViewAsOption[] = [
+const plusHint = 'Previewing TRYBE MVP Plus: its top bar and Pro panel. The TRYBE page under it is drawn as Free, since Plus allowances are read from a real Plus account.'
+const freeOptions: ViewAsOption[] = TRYBE_FRAME_FOR_MEMBERS ? [
+  { value: 'trybe-free', label: 'MVP Free (TRYBE MVP Free)', tier: 'trial', frame: 'free', hint: 'Previewing TRYBE MVP Free as members see it: the TRYBE-only app, with one MVP Affiliate Pro button. Your access is unchanged.' },
+  { value: 'trybe-plus', label: 'TRYBE MVP Plus', tier: 'trial', frame: 'plus', hint: plusHint },
+] : [
   { value: 'trial', label: 'MVP Free (full menu)', tier: 'trial', frame: null, hint: 'Previewing MVP Free as members see it today: the full menu, with every Pro page locked. Your access is unchanged.' },
   { value: 'trybe-free', label: 'TRYBE MVP Free (new app)', tier: 'trial', frame: 'free', hint: 'Previewing the TRYBE-only app as a TRYBE MVP Free member. Members do not have it yet.' },
-  { value: 'trybe-plus', label: 'TRYBE MVP Plus (new app)', tier: 'trial', frame: 'plus', hint: 'Previewing the TRYBE-only app as a TRYBE MVP Plus member: its top bar and Pro panel. The TRYBE page under it is drawn as Free, since Plus allowances are read from a real Plus account.' },
+  { value: 'trybe-plus', label: 'TRYBE MVP Plus (new app)', tier: 'trial', frame: 'plus', hint: plusHint },
 ]
 /** Every view the dropdowns offer, in this order: your own, Pro, the Free
  *  views, then the legacy plans. */
@@ -79,11 +85,14 @@ export const VIEW_AS_OPTIONS: readonly ViewAsOption[] = [
   ...VIEW_AS_TIERS.filter((t) => t !== 'admin' && t !== 'trial' && seesProLocked(t)).map(tierOption),
 ]
 
-/** The TRYBE-only app being previewed, only while viewing as Free. */
+/** The TRYBE-only app being previewed, only while viewing as Free. With the
+ *  app on for members, viewing as Free is always the app (Free unless Plus
+ *  was picked), since that is what every Free member sees. */
 export function getViewAsFrame(): FramePreview | null {
   if (typeof window === 'undefined') return null
   if (getViewAsTier() !== 'trial') return null
-  try { const v = window.localStorage.getItem(FRAME_KEY); return v === 'free' || v === 'plus' ? v : null } catch { return null }
+  const none: FramePreview | null = TRYBE_FRAME_FOR_MEMBERS ? 'free' : null
+  try { const v = window.localStorage.getItem(FRAME_KEY); return v === 'free' || v === 'plus' ? v : none } catch { return none }
 }
 
 /** The dropdown value for a stored tier and app. */
