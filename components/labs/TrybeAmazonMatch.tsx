@@ -14,9 +14,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Loader2, ShoppingBag, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store } from 'lucide-react'
+import { Loader2, ShoppingBag, ExternalLink, Check, RefreshCw, Send, Clapperboard, Handshake, Tag, Type, Eye, Store, Users, Wallet, Megaphone, Trophy, Star, Film } from 'lucide-react'
 import { AMAZON_SURENESS_WORDS, isAmazonMatch, shortTitle, type AmazonHow, type AmazonMatch, type AmazonSureness, loadFailWords } from '@/lib/amazon-match-words'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
+import { COUNTED_BY_WORDS, COUNTED_BY_FROM } from '@/lib/trybe-finder'
+import type { AmazonBrandFacts } from '@/lib/amazon-match-facts'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import TrybeLink from '@/components/labs/TrybeLink'
 
@@ -34,7 +36,7 @@ interface Data {
   library: Library
   matches: AmazonMatch[]
   videos: Record<string, Video>
-  brands: Record<string, { website: string | null; categories: string[]; requested: string | null }>
+  brands: Record<string, { website: string | null; categories: string[]; requested: string | null; facts?: AmazonBrandFacts | null }>
   storefront: Array<{ brandId: string; name: string; products: number }>
   counts: { sure: number; likely: number; maybe: number }
   notes: string[]
@@ -44,7 +46,7 @@ interface Data {
 }
 
 /** The route's steps, in words, for the line saying how long the read took. */
-const STEP_WORDS: Record<string, string> = { videos: 'videos', products: 'products', trybeBrands: 'TRYBE brands', amazonBrands: 'Amazon\u2019s brands', ccKept: 'Creator Connections already read', creatorConnections: 'Creator Connections', matching: 'matching', videoPages: 'video pages', brandDetails: 'brand details', storefront: 'storefront' }
+const STEP_WORDS: Record<string, string> = { videos: 'videos', products: 'products', trybeBrands: 'TRYBE brands', amazonBrands: 'Amazon\u2019s brands', ccKept: 'Creator Connections already read', creatorConnections: 'Creator Connections', matching: 'matching', videoPages: 'video pages', brandDetails: 'brand details', brandFacts: 'TRYBE facts', storefront: 'storefront' }
 /** Rounds the page reads Creator Connections on by itself, at most, while each one gets further. */
 const CC_ROUNDS = 30
 const secs = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
@@ -251,7 +253,56 @@ export default function TrybeAmazonMatch({ hasCore, onWrite, scoutOpens = false,
   )
 }
 
-function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { m: AmazonMatch; videos: Record<string, Video>; brand?: { website: string | null; requested: string | null }; picked: boolean; onPick: (on: boolean) => void; scoutOpens: boolean; actions: Actions }) {
+// WHAT IT IS ON TRYBE (Seb, 2026-12-19: "more info from each brand matched..
+// especially number of creators and type of payment structure.. ad spend,
+// gmv"). Its pay terms as chips, green for a % of sales, red for a % of ad
+// spend, amber for a retainer, then creators, payouts, videos, Meta ads, Top
+// 100 and rating. What TRYBE did not give says so (lib/amazon-match-facts).
+const PAY_CHIP: Record<string, string> = {
+  gmv: 'bg-[rgba(22,163,74,0.14)] text-[#15803D] dark:text-[#4ADE80]',
+  adSpend: 'bg-[rgba(220,38,38,0.12)] text-[#B91C1C] dark:text-[#F87171]',
+  retainer: 'bg-[rgba(245,158,11,0.18)] text-[#92400E] dark:text-[#FBBF24]',
+}
+const PAY_TITLE: Record<string, string> = {
+  gmv: 'A share of the sales your videos make (GMV).',
+  adSpend: 'A share of what the brand spends running your videos as ads: it earns only while the brand runs them.',
+  retainer: 'A retainer set in its TRYBE pay terms.',
+  flat: 'A flat fee for each video it approves.',
+}
+function TrybeFacts({ f }: { f: AmazonBrandFacts | null }) {
+  if (!f) return <p className="text-[12px] mt-1" style={soft}>Its TRYBE pay, creators and payouts were not read just now.</p>
+  const fact = 'inline-flex items-center gap-1 whitespace-nowrap'
+  const strong = { color: 'var(--text)' }
+  const metaDay = day(f.metaAt)
+  return (
+    <div className="mt-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {f.pay.length ? f.pay.map((p, i) => (
+          <span key={`${p.kind}-${i}`} title={`${PAY_TITLE[p.kind] ?? 'Its pay on TRYBE.'} TRYBE says: \u201C${p.text}\u201D`}
+            className={`text-[11.5px] font-semibold rounded-full px-2 py-0.5 cursor-help ${PAY_CHIP[p.kind] ?? 'bg-[color:var(--surface-2)] text-[color:var(--text)]'}`}>{p.words}</span>
+        )) : <span className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>Pay not shown on TRYBE</span>}
+        {f.retainer && !f.pay.some((p) => p.kind === 'retainer') && (
+          <span title={f.retainer.says} className="text-[11.5px] font-semibold rounded-full px-2 py-0.5 cursor-help" style={{ border: '1.5px solid #F59E0B', color: 'var(--text)' }}>Retainer mentioned</span>
+        )}
+        {f.countedBy && <span title={`${COUNTED_BY_WORDS[f.countedBy].says} ${COUNTED_BY_FROM}`} className="text-[11.5px] rounded-full px-2 py-0.5 cursor-help" style={{ background: 'var(--surface-2)', color: f.countedBy === 'platform' ? '#0E7490' : 'var(--text-2)' }}>{COUNTED_BY_WORDS[f.countedBy].chip}</span>}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[12px] tabular-nums" style={soft}>
+        <span className={fact} title="Creators working with it, as TRYBE says."><Users size={11} />{f.creators != null ? <><span className="font-semibold" style={strong}>{f.creators.toLocaleString()}</span> {f.creators === 1 ? 'creator' : 'creators'}</> : 'Creators not shown'}</span>
+        <span className={fact} title="What its creators have earned with it on TRYBE, as TRYBE says it."><Wallet size={11} />{f.earned ? <>Paid out <span className="font-semibold" style={strong}>{f.earned}</span></> : f.earnedNew ? 'New on TRYBE, no payouts shown yet' : 'Payouts not shown'}</span>
+        {f.videosApproved != null && <span className={fact} title="Videos it approved on TRYBE."><Film size={11} /><span className="font-semibold" style={strong}>{f.videosApproved.toLocaleString()}</span> videos approved{f.videos30d != null ? `, ${f.videos30d.toLocaleString()} in 30 days` : ''}</span>}
+        <span className={fact} title={f.metaState === 'unclear' ? 'MVP counted ads, but not on its own Facebook Page or mostly other advertisers\u2019, so the count is not used.' : 'Ads running on Meta for this brand, as SCOUT counted them in Meta\u2019s Ad Library.'}><Megaphone size={11} />
+          {f.metaState === 'counted' ? <><span className="font-semibold" style={strong}>{(f.metaAds ?? 0).toLocaleString()}</span> Meta ads{metaDay ? ` (${metaDay})` : ''}</>
+            : f.metaState === 'old' ? <>{(f.metaAds ?? 0).toLocaleString()} Meta ads when counted{metaDay ? ` ${metaDay}` : ''}</>
+              : f.metaState === 'unclear' ? 'Meta ads unclear' : 'Meta ads not counted'}
+        </span>
+        {(f.top100 ?? 0) > 0 && <span className={fact} title="Its videos in TRYBE&rsquo;s Top 100 when MVP last read it."><Trophy size={11} style={{ color: '#F59E0B' }} /><span className="font-semibold" style={strong}>{f.top100}</span> in Top 100</span>}
+        {f.rating && <span className={fact} title="TRYBE&rsquo;s rating from creators&rsquo; reviews."><Star size={11} /><span className="font-semibold" style={strong}>{f.rating.stars}</span>{f.rating.reviews != null ? ` (${plural(f.rating.reviews, 'review')})` : ''}</span>}
+      </div>
+    </div>
+  )
+}
+
+function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { m: AmazonMatch; videos: Record<string, Video>; brand?: { website: string | null; requested: string | null; facts?: AmazonBrandFacts | null }; picked: boolean; onPick: (on: boolean) => void; scoutOpens: boolean; actions: Actions }) {
   const [busy, setBusy] = useState<'request' | 'send' | null>(null)
   const status = brand?.requested ?? null
   const asked = status ? ASKED[status] || 'On your TRYBE list' : null
@@ -274,6 +325,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
           {asked && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{asked}</span>}
           <TrybeLink brandId={m.brandId} name={m.name} scout={scoutOpens} />
         </div>
+        <TrybeFacts f={brand?.facts ?? null} />
         <ul className="mt-1.5 space-y-0.5">
           {m.how.map((h) => {
             const Icon = HOW_ICON[h.kind]

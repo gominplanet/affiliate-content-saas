@@ -24,6 +24,7 @@ import { amazonVideoPage } from '@/lib/brand-content'
 import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRow, type TrybeBrandRow } from '@/lib/amazon-trybe-match'
 import { brandKey } from '@/lib/brand-normalize'
 import { isAmazonMatch } from '@/lib/amazon-match-words'
+import { brandFactsOf, FACT_COLS, FACT_COLS_BASE, type AmazonBrandFacts } from '@/lib/amazon-match-facts'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -259,7 +260,9 @@ export async function GET() {
   //    the creator stands with each, and the storefront, read side by side.
   const videos: Record<string, { aci: string; url: string | null; words: string | null; views: number | null; publishedAt: string | null }> = {}
   const ids = matches.map((m) => m.brandId)
-  const details: Record<string, { website: string | null; categories: string[]; requested: string | null }> = {}
+  const details: Record<string, { website: string | null; categories: string[]; requested: string | null; facts: AmazonBrandFacts | null }> = {}
+  const facts: Record<string, AmazonBrandFacts> = {}
+  let factsFailed = false
   const site: Record<string, { website: string | null; categories: string[] }> = {}
   const status: Record<string, string> = {}
   const storefront: Array<{ brandId: string; name: string; products: number }> = []
@@ -289,6 +292,17 @@ export async function GET() {
         for (const r of (s.data || []) as Array<{ brand_id: string; status: string }>) status[r.brand_id] = r.status
       } catch { detailsFailed = true }
     })),
+    // WHAT EACH BRAND IS ON TRYBE (lib/amazon-match-facts): its pay terms,
+    // creators, payouts, Meta ads, Top 100 and rating, as Find brands shows.
+    timed('brandFacts', () => inGroups(chunks(ids, 150), 3, async (part) => {
+      try {
+        let f = await admin.from('trybe_directory').select(FACT_COLS).in('brand_id', part).abortSignal(last)
+        if (f.error && /does not exist|schema cache/i.test(f.error.message || '')) f = await admin.from('trybe_directory').select(FACT_COLS_BASE).in('brand_id', part).abortSignal(last)
+        if (f.error) { factsFailed = true; return }
+        const now = Date.now()
+        for (const r of (f.data || []) as unknown as Array<Record<string, any>>) facts[String(r.brand_id)] = brandFactsOf(r, now) // eslint-disable-line @typescript-eslint/no-explicit-any
+      } catch { factsFailed = true }
+    })),
     timed('storefront', async () => {
       try {
         const worked = await Promise.race([getWorkedWithBrands(admin, ownerId), new Promise<null>((r) => setTimeout(() => r(null), 8_000))])
@@ -300,7 +314,8 @@ export async function GET() {
       } catch { notes.push('Your Amazon storefront could not be read just now.') }
     }),
   ])
-  for (const id of ids) details[id] = { website: site[id]?.website ?? null, categories: site[id]?.categories ?? [], requested: status[id] ?? null }
+  for (const id of ids) details[id] = { website: site[id]?.website ?? null, categories: site[id]?.categories ?? [], requested: status[id] ?? null, facts: facts[id] ?? null }
+  if (factsFailed) notes.push('Some brands’ TRYBE facts (pay, creators, payouts, ads) could not be read just now, so those cards show none. Press Match again.')
   if (videosFailed) notes.push('Some of your videos\u2019 Amazon pages could not be read just now, so they show as not read. Press Match again.')
   if (detailsFailed) notes.push('Some brands\u2019 TRYBE details, or whether you already asked them, could not be read just now.')
   storefront.sort((a, b) => b.products - a.products || a.name.localeCompare(b.name))

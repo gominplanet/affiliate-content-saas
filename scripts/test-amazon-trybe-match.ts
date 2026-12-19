@@ -9,6 +9,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { titleStarts, brandIndex, matchAmazonVideos, asinsOf } from '../lib/amazon-trybe-match'
 import { amazonFilmedLine, shortTitle, isAmazonMatch, AMAZON_SURENESS_WORDS, loadFailWords } from '../lib/amazon-match-words'
 import { withFilmedLine } from '../lib/tiktok-match-words'
+import { brandFactsOf } from '../lib/amazon-match-facts'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean, detail?: unknown) => { if (!ok) fails.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail).slice(0, 400)}` : ''}`) }
@@ -93,7 +94,7 @@ check('the route is Labs (amazon_match)', /canUsePreview\('amazon_match', me\?\.
 check('it reads MVP\u2019s own tables and no Amazon page', /from\('amazon_video_products'\)/.test(R) && /from\('amazon_videos'\)/.test(R) && /from\('epc_catalog'\)/.test(R) && /from\('cc_asin_brands'\)/.test(R) && !/fetch\(/.test(R))
 check('it checks every brand still on TRYBE, paged', /from\('trybe_directory'\)\.select\('brand_id, name', \{ count: 'exact' \}\)\.is\('left_at', null\)\.order\('brand_id'\)/.test(R) && /for \(let from = 1000; from < upTo; from \+= 1000\)/.test(R))
 // A LIBRARY OF 8,023 VIDEOS (Seb, 2026-12-18: the page's request dropped).
-check('every read has a deadline and the answer goes back inside the function\u2019s 60 seconds', (R.match(/\.abortSignal\(stop\)/g) || []).length >= 6 && (R.match(/\.abortSignal\(last\)/g) || []).length === 3 && /AbortSignal\.timeout\(34_000\)/.test(R) && /deadline = started \+ 28_000/.test(R) && /const last = AbortSignal\.timeout\(Math\.max\(8_000, 52_000 - \(Date\.now\(\) - started\)\)\)/.test(R) && /maxDuration = 60/.test(R) && !/admin\.from\([^)]*\)[^\n]*\.range\(from, from \+ 999\)\n/.test(R))
+check('every read has a deadline and the answer goes back inside the function\u2019s 60 seconds', (R.match(/\.abortSignal\(stop\)/g) || []).length >= 6 && (R.match(/\.abortSignal\(last\)/g) || []).length === 5 && /AbortSignal\.timeout\(34_000\)/.test(R) && /deadline = started \+ 28_000/.test(R) && /const last = AbortSignal\.timeout\(Math\.max\(8_000, 52_000 - \(Date\.now\(\) - started\)\)\)/.test(R) && /maxDuration = 60/.test(R) && !/admin\.from\([^)]*\)[^\n]*\.range\(from, from \+ 999\)\n/.test(R))
 check('the videos, products and TRYBE brands are read side by side, pages 4 at a time', /const \[vids, prods, dir\] = await Promise\.all\(\[/.test(R) && /inGroups\(starts\.map/.test(R))
 check('the big video read leaves out the words and pages, read only for the videos shown', /select\('aci, views, published_at, product_count, products_synced_at, synced_at', \{ count: 'exact' \}\)/.test(R) && /select\('aci, state, media_url, description'\)\.eq\('user_id', ownerId\)\.in\('aci', part\)/.test(R))
 check('a read cut short says how much was read, never a quiet smaller list', /Only \$\{prods\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{dir\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{vids\.rows\.length\.toLocaleString\(\)\} of your/.test(R))
@@ -149,3 +150,25 @@ check('the TRYBE page passes the Labs switch', /amazonMatch=\{canUsePreview\('am
 
 if (fails.length) { console.error(`amazon-trybe-match: ${fails.length} failed\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log('amazon-trybe-match: every TRYBE brand in your Amazon videos, sure, likely or maybe, said how; the request names a video only when Amazon ties it')
+
+// WHAT EACH MATCHED BRAND IS ON TRYBE (Seb, 2026-12-19: "more info from each
+// brand matched.. especially number of creators and type of payment structure").
+{
+  const NOW = Date.parse('2026-12-19T12:00:00Z')
+  const bubs = brandFactsOf({ brand_id: 'b1', pay_text: '5% of ad spend', raw: {}, about: null, total_creators: 50, rating: null, earnings_bucket: 'New!', meta_ads: 12, meta_ads_checked_at: '2026-12-15T00:00:00Z', meta_ads_own: null, meta_ads_sample: null, meta_ads_basis: 'page', top100_hits: 2 }, NOW)
+  check('facts: a % of ad spend is its own term, with TRYBE\u2019s words kept', bubs.pay.length === 1 && bubs.pay[0].kind === 'adSpend' && bubs.pay[0].words === '5% of ad spend' && bubs.pay[0].text === '5% of ad spend', JSON.stringify(bubs.pay))
+  check('facts: creators as TRYBE says, and New! is new with no payouts, never a dollar figure', bubs.creators === 50 && bubs.earned === null && bubs.earnedNew === true, JSON.stringify(bubs))
+  check('facts: a fresh Meta count on its own Page is used, with its Top 100', bubs.metaState === 'counted' && bubs.metaAds === 12 && bubs.top100 === 2, JSON.stringify(bubs))
+  const mixed = brandFactsOf({ brand_id: 'b2', pay_text: '$50 per approved video + 10% of GMV up to $500', raw: {}, about: null, total_creators: null, rating: 4.8, earnings_bucket: '$50K+', meta_ads: 0, meta_ads_checked_at: '2026-12-15T00:00:00Z', meta_ads_basis: 'name', top100_hits: null }, NOW)
+  const words = mixed.pay.map((p) => p.words)
+  check('facts: a flat fee and a % of sales are two terms, the cap said per video', words.includes('$50 a video') && words.some((w) => /^10% of sales \(GMV\)/.test(w)), words.join(' | '))
+  check('facts: no creator count says not shown; a payout tier is TRYBE\u2019s own words', mixed.creators === null && mixed.earned === '$50K+' && !mixed.earnedNew && mixed.rating?.stars === 4.8, JSON.stringify(mixed))
+  check('facts: a 0 found by name is unclear, never \u201Cno ads\u201D', mixed.metaState === 'unclear' && mixed.metaAds === null, JSON.stringify(mixed))
+  const old = brandFactsOf({ brand_id: 'b3', pay_text: null, raw: null, about: null, total_creators: 3, meta_ads: 7, meta_ads_checked_at: '2026-10-01T00:00:00Z', meta_ads_basis: 'page' }, NOW)
+  check('facts: no pay terms is an empty list the card says as not shown; an old count is said as old', old.pay.length === 0 && old.metaState === 'old' && old.metaAds === 7, JSON.stringify(old))
+  const none = brandFactsOf({ brand_id: 'b4', pay_text: '$300/month retainer for 4 videos' }, NOW)
+  check('facts: a retainer in its terms is a retainer term, and Meta never counted says so', none.pay.some((p) => p.kind === 'retainer') && none.retainer?.source === 'terms' && none.metaState === 'none', JSON.stringify(none))
+  check('the route reads the facts for every brand matched, with a fallback for an older database, and says when they could not be read', /select\(FACT_COLS\)\.in\('brand_id', part\)/.test(R) && /select\(FACT_COLS_BASE\)/.test(R) && /facts: facts\[id\] \?\? null/.test(R) && /TRYBE facts \(pay, creators, payouts, ads\) could not be read/.test(R))
+  const PAGE = read('components/labs/TrybeAmazonMatch.tsx')
+  check('each card shows the facts, and what TRYBE did not give says not shown', /<TrybeFacts f=\{brand\?\.facts \?\? null\} \/>/.test(PAGE) && /Pay not shown on TRYBE/.test(PAGE) && /Creators not shown/.test(PAGE) && /Payouts not shown/.test(PAGE) && /Meta ads not counted/.test(PAGE) && /import type \{ AmazonBrandFacts \}/.test(PAGE))
+}
