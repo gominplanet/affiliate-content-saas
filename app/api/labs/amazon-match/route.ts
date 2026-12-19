@@ -168,11 +168,12 @@ export async function GET() {
         } catch { brandReadFailed = true }
       })
     }),
-    // CREATOR CONNECTIONS IN ONE FAST READ (migration 499, cc_brands_for_asins):
-    // the database hands back only (product, brand) pairs, looked up product by
-    // product on the catalog's index. Read by overlapping lists instead (the
-    // way it was before 499 is in), the shared catalog took 45 seconds for
-    // 7,265 products and still did not finish.
+    // CREATOR CONNECTIONS IN ONE FAST READ: cc_brands_for_asins, the function
+    // migration 381 made for Brand Recap, looks each product up on the
+    // catalog's index (up to 3 campaigns each) and hands back rows of product,
+    // brand and campaign, never a campaign's whole product list. Read by
+    // overlapping lists instead, the shared catalog took 45 seconds for 7,265
+    // products on Seb's first run and still did not finish.
     timed('creatorConnections', async () => {
       const parts = chunks(asins, 1500)
       let missing = false
@@ -191,7 +192,7 @@ export async function GET() {
         } catch { ccFailed = true }
       })
       if (!missing) return
-      // Before migration 499: the slow way, for at most 15 seconds.
+      // Without migration 381's function: the slow way, for at most 15 seconds.
       ccSlow = true
       const until = Math.min(deadline, Date.now() + 15_000)
       await inGroups(chunks(asins, 100), 6, async (part) => {
@@ -206,7 +207,7 @@ export async function GET() {
   ])
   if (brandReadFailed) notes.push('The brand Amazon lists some products under could not be read, so those were matched by their names only.')
   if (brandRanOut) notes.push('MVP ran out of time reading the brand Amazon lists some products under, so those were matched by their names only. Press Match again.')
-  if (ccSlow) notes.push('Creator Connections is read the slow way until migration 499 is in Supabase, so only part of it was read.')
+  if (ccSlow) notes.push('Creator Connections is read the slow way until migration 381 is in Supabase, so only part of it was read.')
   if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches it would make sure show as likely or are missing.')
   if (ccRanOut && !ccSlow) notes.push('MVP ran out of time reading Creator Connections, so some matches it would make sure show as likely or are missing. Press Match again.')
 

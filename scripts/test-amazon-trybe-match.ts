@@ -5,7 +5,7 @@
 // likely or maybe, with how MVP knows; the request line names an Amazon video
 // only for a sure match; Labs only while loading Amazon videos is.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { titleStarts, brandIndex, matchAmazonVideos, asinsOf } from '../lib/amazon-trybe-match'
 import { amazonFilmedLine, shortTitle, isAmazonMatch, AMAZON_SURENESS_WORDS, loadFailWords } from '../lib/amazon-match-words'
 import { withFilmedLine } from '../lib/tiktok-match-words'
@@ -92,9 +92,9 @@ check('the videos, products and TRYBE brands are read side by side, pages 4 at a
 check('the big video read leaves out the words and pages, read only for the videos shown', /select\('aci, views, published_at, product_count, products_synced_at, synced_at', \{ count: 'exact' \}\)/.test(R) && /select\('aci, state, media_url, description'\)\.eq\('user_id', ownerId\)\.in\('aci', part\)/.test(R))
 check('a read cut short says how much was read, never a quiet smaller list', /Only \$\{prods\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{dir\.rows\.length\.toLocaleString\(\)\} of the/.test(R) && /Only \$\{vids\.rows\.length\.toLocaleString\(\)\} of your/.test(R))
 // SEB'S FIRST RUN (2026-12-19): Creator Connections took 45 of 46 seconds, found nothing, and the last step was skipped.
-check('Creator Connections is one fast database read, the slow way only before migration 499, for 15 seconds at most', /admin\.rpc\('cc_brands_for_asins', \{ p_asins: part \}\)/.test(R) && /chunks\(asins, 1500\)/.test(R) && /Date\.now\(\) \+ 15_000/.test(R) && /until migration 499 is in Supabase/.test(R))
-const M499 = read('supabase/migrations/499_cc_brands_for_asins.sql')
-check('migration 499: pairs only, on the catalog\u2019s index, for MVP\u2019s server alone, safe to run twice', /create or replace function public\.cc_brands_for_asins\(p_asins text\[\]\)/.test(M499) && /returns table\(asin text, brand_name text\)/.test(M499) && /join public\.cc_campaign_catalog c on c\.asins @> array\[a\.asin\]/.test(M499) && /grant execute on function public\.cc_brands_for_asins\(text\[\]\) to service_role/.test(M499) && /revoke all on function public\.cc_brands_for_asins\(text\[\]\) from anon, authenticated/.test(M499) && !/^\s*(insert|update|delete|drop|alter table)/im.test(M499))
+check('Creator Connections is one fast database read through migration 381\u2019s function, the slow way only without it, for 15 seconds at most', /admin\.rpc\('cc_brands_for_asins', \{ p_asins: part \}\)/.test(R) && /chunks\(asins, 1500\)/.test(R) && /Date\.now\(\) \+ 15_000/.test(R) && /until migration 381 is in Supabase/.test(R))
+const M381 = read('supabase/migrations/381_cc_brands_for_asins.sql')
+check('381\u2019s function hands back the product and brand the page reads, and no second function of that name is made', /returns table\(asin text, brand_name text, campaign_id text, campaign_name text\)/.test(M381) && /Array<\{ asin: string; brand_name: string \| null \}>/.test(R) && !existsSync('supabase/migrations/499_cc_brands_for_asins.sql'))
 check('each running out of time is said for its own read, never blamed on another', /if \(brandRanOut\) notes\.push\('MVP ran out of time reading the brand Amazon lists/.test(R) && /if \(ccRanOut && !ccSlow\) notes\.push\('MVP ran out of time reading Creator Connections/.test(R) && /if \(videosFailed\)/.test(R) && /if \(d\.error \|\| s\.error\) detailsFailed = true/.test(R))
 check('a product the video list gave no name shows Amazon\u2019s name for it', /select\('asin, brand, title'\)\.in\('asin', part\)/.test(R) && /matchAmazonVideos\(\{ rows: named, index, amazonBrandOf, ccBrandsOf \}\)/.test(R))
 check('a video whose page was not read says not read, not "not public"', /\{label\}, page not read<\/span>/.test(read('components/labs/TrybeAmazonMatch.tsx')))
