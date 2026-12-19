@@ -65,7 +65,7 @@ check('the new TRYBE opens on its home, with the new menu, and drops the old num
 check('members keep the page they know', /: <TrybeMenu tab=\{tab\}/.test(U) && /\{tab === 'home' && v2 && <TrybeHome/.test(U))
 const H = read('components/labs/TrybeHome.tsx')
 check('every brand on the home opens its page', (H.match(/<BrandName id=/g) || []).length >= 4)
-check('the home opens with best bets for the creator\'s niche, not yet on their list, each opening its page', /forYou=\{\(live\?\.brands \|\| \[\]\)\.filter\(b => !b\.status \|\| b\.status === 'new'\)/.test(U) && /Best bets for you/.test(H))
+check('the home opens with best bets for the creator\'s niche, not yet on their list, each opening its page', /const bestBets = \(live\?\.brands \|\| \[\]\)\.filter\(b => !b\.status \|\| b\.status === 'new'\)/.test(U) && /forYou=\{bestBets\}/.test(U) && /Best bets for you/.test(H))
 {
   const B = read('components/labs/TrybeBriefCheck.tsx')
   const UP = read('components/labs/TrybeUpload.tsx')

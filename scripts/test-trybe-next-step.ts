@@ -41,8 +41,13 @@ check('nothing changed and no best bets: no line', yourWeek([], 0) === null && y
 const H = readFileSync('components/labs/TrybeHome.tsx', 'utf8')
 check('Home works the steps out once the samples are read, from what it already reads', /const steps = samples === undefined \? null : nextSteps\(\{/.test(H) && /invites: inviteCount, unread: inboxRead \? unread : null, toFilm: samples \? samples\.here : null/.test(H) && /const owed = deadlineItems\(j\.samples as SavedSample\[\], null\)/.test(H))
 check('Do this next: one step big with its button, two under Then, each opening its page', /aria-label="Do this next"/.test(H) && /onClick=\{\(\) => go\(first\.tab\)\}/.test(H) && /steps\.slice\(1, 3\)\.map/.test(H) && />Then</.test(H))
-check('Your week: each count jumps to its own list', /const week = yourWeek\(yours, forYou\.length\)/.test(H) && /jump\('trybe-your-brands'\)/.test(H) && /jump\('trybe-best-bets'\)/.test(H) && /<Section id="trybe-best-bets"/.test(H) && /<Section id="trybe-your-brands"/.test(H))
-check('the jump keeps still for people who ask for less motion', /prefers-reduced-motion: reduce/.test(H))
+// One Your week bar at the top of every TRYBE page (Seb, 2026-12-19: "merge them into one bar at the top").
+const O = readFileSync('components/labs/TrybeOutreach.tsx', 'utf8')
+check('Your week is one bar at the top, never a second line on Today', (O.match(/data-tour="your-week"/g) || []).length === 1 && !/data-tour="your-week"/.test(H) && !/yourWeek/.test(H))
+check('the bar counts the best bets Today lists, from the same list', /const bestBets = \(live\?\.brands \|\| \[\]\)\.filter/.test(O) && /forYou=\{bestBets\}/.test(O) && /if \(v2 && bestBets\.length\) parts\.push\(\{ text: `\$\{bestBets\.length\} best bet/.test(O))
+check('best bets opens Today and scrolls to the list once drawn; the rest open their pages', /if \(tab !== 'home'\) go\('home'\)/.test(O) && /getElementById\('trybe-best-bets'\)/.test(O) && /open: \(\) => go\('changes'\)/.test(O) && /open: \(\) => go\('inbox'\)/.test(O) && /open: \(\) => go\('queue'\)/.test(O) && /<Section id="trybe-best-bets"/.test(H) && /<Section id="trybe-your-brands"/.test(H))
+check('each part is its own pill, so a long week wraps cleanly on a phone', /for \(const text of changesParts\(changes\)\) parts\.push/.test(O) && /aria-label="Your week" className="flex flex-wrap items-center gap-2 rounded-2xl border/.test(O) && /className="rounded-full px-3 py-1 text-\[13\.5px\] font-semibold/.test(O))
+check('the scroll keeps still for people who ask for less motion', /prefers-reduced-motion: reduce[\s\S]{0,200}behavior: still \? 'auto' : 'smooth'/.test(O))
 
 if (failures.length) { console.error(`trybe next step: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }
 console.log('trybe next step: the one thing to do first (a sample video close to its date, then chats, invites, requests, the best bet), never "caught up" on a count not read, and your week in one line')

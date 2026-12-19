@@ -63,7 +63,7 @@ import TrybeWeek from '@/components/labs/TrybeWeek'
 import TrybeDeadlines from '@/components/labs/TrybeDeadlines'
 import TrybeCurrentEdits from '@/components/labs/TrybeCurrentEdits'
 import TrybeEditedVideos from '@/components/labs/TrybeEditedVideos'
-import TrybeChanges, { fetchChanges, changesSummary, type ChangesRead } from '@/components/labs/TrybeChanges'
+import TrybeChanges, { fetchChanges, changesParts, type ChangesRead } from '@/components/labs/TrybeChanges'
 import { readJoinedBrandIds } from '@/lib/trybe-joined'
 import TrybeAdsStrip from '@/components/labs/TrybeAdsStrip'
 import { type PeekActions } from '@/components/labs/TrybeBrandPeek'
@@ -2875,6 +2875,21 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const weekAgo = Date.now() - 7 * 86_400_000
   // This week: stamped in the last seven days, or seen now and not yet stamped.
   const repliedWeek = sentRows.filter(r => r.reply === 'replied' && (r.b.replied_at ? Date.parse(r.b.replied_at) >= weekAgo : true)).length
+  // BEST BETS: brands that fit the saved categories and keywords and are not
+  // on the list yet, best pick first. Listed on Today, counted in Your week.
+  const bestBets = (live?.brands || []).filter(b => !b.status || b.status === 'new').slice().sort((a, b) => (b.pick ?? -1) - (a.pick ?? -1)).slice(0, 6)
+  // Opens Today when needed, then scrolls to the list once it is drawn.
+  const openBestBets = () => {
+    if (tab !== 'home') go('home')
+    const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let tries = 0
+    const look = () => {
+      const el = document.getElementById('trybe-best-bets')
+      if (el) el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+      else if (++tries < 60) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  }
 
   return (
     <DossierCtx.Provider value={v2 ? openDossier : null}>
@@ -3099,20 +3114,24 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           onAllowed={() => { setAccess('granted'); lookTab() }} />
       )}
 
-      {/* YOUR WEEK, in one line: each part opens its tab. */}
+      {/* YOUR WEEK, ONE BAR AT THE TOP (Seb, 2026-12-19: "merge them into one
+          bar at the top"): what changed on TRYBE, the best bets MVP found,
+          replies waiting and requests ready to go. Each part opens its page;
+          Today no longer has a second Your week line of its own. Each part is
+          its own pill, so a long week wraps cleanly on a phone. */}
       {!preview && (() => {
-        const parts: Array<{ text: string; to: Tab }> = []
-        const sum = changesSummary(changes)
-        if (sum) parts.push({ text: sum, to: 'changes' })
-        if (inbox && unread) parts.push({ text: `${unread} unread repl${unread === 1 ? 'y' : 'ies'}`, to: 'inbox' })
-        if (queue.length) parts.push({ text: `${queue.length} message${queue.length === 1 ? '' : 's'} ready to send`, to: 'queue' })
+        const parts: Array<{ text: string; open: () => void }> = []
+        for (const text of changesParts(changes)) parts.push({ text, open: () => go('changes') })
+        if (v2 && bestBets.length) parts.push({ text: `${bestBets.length} best bet${bestBets.length === 1 ? '' : 's'} for you`, open: openBestBets })
+        if (inbox && unread) parts.push({ text: `${unread} unread repl${unread === 1 ? 'y' : 'ies'}`, open: () => go('inbox') })
+        if (queue.length) parts.push({ text: `${queue.length} message${queue.length === 1 ? '' : 's'} ready to send`, open: () => go('queue') })
         if (!parts.length) return null
         return (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border px-5 py-2.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <span className="inline-flex items-center gap-2 text-[14px] font-bold" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
+          <div data-tour="your-week" aria-label="Your week" className="flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+            <span className="inline-flex items-center gap-2 text-[14px] font-bold mr-1" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
             {parts.map((x, i) => (
-              <button key={i} onClick={() => setTab(x.to)} className="text-[14px] font-semibold hover:underline" style={{ color: 'var(--text)' }}>
-                {i > 0 && <span className="mr-3" style={soft} aria-hidden>&middot;</span>}{x.text}
+              <button key={i} type="button" onClick={x.open} className="rounded-full px-3 py-1 text-[13.5px] font-semibold hover:underline focus-visible:outline focus-visible:outline-2" style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
+                {x.text}
               </button>
             ))}
           </div>
@@ -3291,7 +3310,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'home' && v2 && !preview && <TrybeBrandMemory canRead={canMyBrands} />}
 
       {tab === 'home' && v2 && <TrybeHome view={layout ? 'today' : 'all'} go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox}
-        forYou={(live?.brands || []).filter(b => !b.status || b.status === 'new').slice().sort((a, b) => (b.pick ?? -1) - (a.pick ?? -1)).slice(0, 6)}
+        forYou={bestBets}
         forYouWhy={[...cats, ...kws].slice(0, 4).join(', ')} canMoney={canMyBrands}
         yours={(changes?.changes || []).filter(c => c.yours).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at))}
         // Your stage: volume first, then double down on winners (Seb, 2026-10-14), on the home.

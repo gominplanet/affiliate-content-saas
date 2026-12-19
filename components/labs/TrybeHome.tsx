@@ -18,7 +18,7 @@ import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import { useTrybeAds } from '@/components/labs/useTrybeAds'
 import { changeLine, CHANGE_WORDS, type ChangeKind } from '@/lib/trybe-changes'
-import { nextSteps, restStep, yourWeek, type NextStep, type NextTone } from '@/lib/trybe-next-step'
+import { nextSteps, restStep, type NextStep, type NextTone } from '@/lib/trybe-next-step'
 import { deadlineItems, type SavedSample } from '@/lib/trybe-deadline-board'
 import { useTrybeWallet, walletWhyNot } from '@/components/labs/useTrybeWallet'
 import { walletLine } from '@/lib/trybe-wallet'
@@ -148,12 +148,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     queue, bestBet: forYou[0]?.name ? { name: String(forYou[0].name) } : null,
   })
   const first: NextStep | null = steps ? (steps[0] ?? restStep({ unread: inboxRead ? unread : null, invites: inviteCount, toFilm: samples ? samples.here : null })) : null
-  // YOUR WEEK, IN ONE LINE: your brands that changed, and the best bets for you.
-  const week = yourWeek(yours, forYou.length)
-  const jump = (id: string) => {
-    const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
-  }
+  // Your week is one bar at the top of every TRYBE page (TrybeOutreach), its
+  // best bets part opening the Best bets list below (Seb, 2026-12-19).
 
   const t = d?.totals || {}
   // Today's headline is what waits for the creator; the market's is the week.
@@ -186,16 +182,6 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
   return (
     <div className="flex flex-col gap-8">
-      {/* ── YOUR WEEK, IN ONE LINE: each count jumps to its list below ── */}
-      {mine && week && (
-        <div data-tour="your-week" className="rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px]" style={{ border: '1px solid rgb(var(--brand-rgb) / 0.30)', background: 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Your week">
-          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--accent)' }} aria-hidden="true" />
-          <span className="font-bold" style={{ color: 'var(--accent-text, var(--accent))' }}>Your week</span>
-          {week.brands > 0 && <button type="button" onClick={() => jump('trybe-your-brands')} className="font-semibold hover:underline" style={ui.text}>{week.brands} of your brands changed</button>}
-          {week.brands > 0 && week.picks > 0 && <span style={ui.soft} aria-hidden="true">&middot;</span>}
-          {week.picks > 0 && <button type="button" onClick={() => jump('trybe-best-bets')} className="font-semibold hover:underline" style={ui.text}>{week.picks} best bet{week.picks === 1 ? '' : 's'} for you</button>}
-        </div>
-      )}
       {mine && (
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">

@@ -61,7 +61,7 @@ check('seen or skipped is remembered, and a browser that will not keep it never 
 // ── where it is: one host for every page ──
 const H = read('components/labs/TrybeHome.tsx'), N = read('components/labs/TrybeNav.tsx'), O = read('components/labs/TrybeOutreach.tsx')
 const HOST = read('components/tour/TourHost.tsx'), HERO = read('components/layout/PageHero.tsx'), SHELL = read('components/layout/DashboardShellV2.tsx')
-check('Home marks the week line, the tiles and Do this next', ['your-week', 'home-tiles', 'do-next'].every((n) => H.includes(`data-tour="${n}"`)))
+check('Home marks the tiles and Do this next; the week line is the one bar at the top', ['home-tiles', 'do-next'].every((n) => H.includes(`data-tour="${n}"`)) && O.includes('data-tour="your-week"') && !H.includes('data-tour="your-week"'))
 check('each job in the menu is marked by its id', N.includes('data-tour={`nav-${g.id}`}'))
 check('the shell hosts the tours around the whole frame (menu included), never a page tour on a locked preview', /<ShellActiveContext\.Provider value=\{activeNav\}>[\s\S]{0,260}<TourHost off=\{!!amazonLocked \|\| !!proLocked\}>/.test(SHELL) && /<\/TourHost>\n    <\/ShellActiveContext\.Provider>/.test(SHELL))
 check('a page is its address; TRYBE names each tab, never on its preview', /placeOfPath\(pathname\)/.test(HOST) && /useTourPlace\(v2 && !preview \? `trybe:\$\{tab\}` : null\)/.test(O))

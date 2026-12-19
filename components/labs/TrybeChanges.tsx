@@ -65,14 +65,19 @@ export async function fetchChanges(days = 7, scoutOpens = false): Promise<Change
 const dayWords = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** The one-line summary for the top of the page. */
-export function changesSummary(c: ChangesRead | null): string | null {
-  if (!c) return null
+/** The week's changes as separate parts, each one a pill on the Your week bar. */
+export function changesParts(c: ChangesRead | null): string[] {
+  if (!c) return []
   const yours = new Set(c.changes.filter((x) => x.yours).map((x) => x.brand_id)).size
   const fresh = c.changes.filter((x) => x.kind === 'new').length
   // Pay terms and TRYBE's payout tier are different things, said apart.
   const pay = c.changes.filter((x) => x.kind === 'pay').length
   const tier = c.changes.filter((x) => x.kind === 'tier').length
-  return [yours ? `${yours} of your brands changed` : null, fresh ? `${fresh} new on TRYBE` : null, pay ? `${pay} pay change${pay === 1 ? '' : 's'}` : null, tier ? `${tier} payout tier change${tier === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || null
+  return [yours ? `${yours} of your brands changed` : null, fresh ? `${fresh} new on TRYBE` : null, pay ? `${pay} pay change${pay === 1 ? '' : 's'}` : null, tier ? `${tier} payout tier change${tier === 1 ? '' : 's'}` : null].filter((x): x is string => !!x)
+}
+
+export function changesSummary(c: ChangesRead | null): string | null {
+  return changesParts(c).join(' · ') || null
 }
 
 export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, actions }: { scoutOpens: boolean; initial?: ChangesRead | null; onRead?: (c: ChangesRead) => void; onSeeNew?: () => void; actions?: PeekActions }) {
