@@ -80,9 +80,13 @@ export async function GET() {
   // library of 8,023 videos). No new batch of reads starts after `deadline`,
   // every read ends when `stop` fires, and the answer goes back well inside
   // the function's 60 seconds, saying what was left unread.
+  // The last step (the videos' pages, the brands' details and the
+  // storefront) has time of its own: on Seb's first run Creator Connections
+  // took 45 of the 46 seconds and the last step was skipped, so every video
+  // read as not public.
   const started = Date.now()
-  const deadline = started + 38_000
-  const stop = AbortSignal.timeout(46_000)
+  const deadline = started + 28_000
+  const stop = AbortSignal.timeout(34_000)
   const late = () => Date.now() > deadline
   const took: Record<string, number> = {}
   const timed = async <T,>(name: string, run: () => Promise<T>): Promise<T> => { const t = Date.now(); try { return await run() } finally { took[name] = Date.now() - t } }
@@ -121,56 +125,96 @@ export async function GET() {
   if (dir.error) notes.push(`Only ${dir.rows.length.toLocaleString()} of the ${dir.total.toLocaleString()} brands on TRYBE could be read (${dir.error}), so the rest were not checked. Press Match again.`)
   const index = brandIndex(brands)
 
-  // 2. Amazon's brand for each product (MVP's copy of Amazon's product data),
-  //    and the Creator Connections campaigns listing them, read side by side.
+  // 2. Amazon's brand and name for each product (MVP's copy of Amazon's
+  //    product data), and the Creator Connections campaigns listing them, read
+  //    side by side.
   const amazonBrandOf = new Map<string, string>()
+  const amazonTitleOf = new Map<string, string>()
   const ccBrandsOf = new Map<string, string[]>()
   let brandReadFailed = false
+  let brandRanOut = false
   let ccFailed = false
-  let ranOut = false
+  let ccRanOut = false
+  let ccSlow = false
   const mine = new Set(asins)
+  const addCc = (asin: string, brand: string | null) => {
+    if (!brand || !mine.has(asin)) return
+    const l = ccBrandsOf.get(asin) || []
+    if (!l.includes(brand)) l.push(brand)
+    ccBrandsOf.set(asin, l)
+  }
   await Promise.all([
     timed('amazonBrands', async () => {
       await inGroups(chunks(asins, 300), 4, async (part) => {
-        if (late()) { ranOut = true; return }
+        if (late()) { brandRanOut = true; return }
         try {
-          const { data, error } = await admin.from('epc_catalog').select('asin, brand').in('asin', part).abortSignal(stop)
+          const { data, error } = await admin.from('epc_catalog').select('asin, brand, title').in('asin', part).abortSignal(stop)
           if (error) { brandReadFailed = true; return }
-          for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
+          for (const r of (data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) {
+            if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
+            if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title)
+          }
         } catch { brandReadFailed = true }
       })
-      await inGroups(chunks(asins.filter((a) => !amazonBrandOf.has(a)), 300), 4, async (part) => {
-        if (late()) { ranOut = true; return }
+      await inGroups(chunks(asins.filter((a) => !amazonBrandOf.has(a) || !amazonTitleOf.has(a)), 300), 4, async (part) => {
+        if (late()) { brandRanOut = true; return }
         try {
-          const { data, error } = await admin.from('epc_products').select('asin, brand').eq('user_id', ownerId).in('asin', part).abortSignal(stop)
+          const { data, error } = await admin.from('epc_products').select('asin, brand, title').eq('user_id', ownerId).in('asin', part).abortSignal(stop)
           if (error) { brandReadFailed = true; return }
-          for (const r of (data || []) as Array<{ asin: string; brand: string | null }>) if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
+          for (const r of (data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) {
+            if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand)
+            if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title)
+          }
         } catch { brandReadFailed = true }
       })
     }),
-    timed('creatorConnections', () => inGroups(chunks(asins, 100), 6, async (part) => {
-      if (late()) { ranOut = true; return }
-      try {
-        const { data, error } = await admin.from('cc_campaign_catalog').select('brand_name, asins').overlaps('asins', part).limit(1000).abortSignal(stop)
-        if (error) { ccFailed = true; return }
-        for (const r of (data || []) as Array<{ brand_name: string | null; asins: string[] | null }>) {
-          if (!r.brand_name) continue
-          for (const a of r.asins || []) {
-            if (!mine.has(a)) continue
-            const l = ccBrandsOf.get(a) || []
-            if (!l.includes(r.brand_name)) l.push(r.brand_name)
-            ccBrandsOf.set(a, l)
+    // CREATOR CONNECTIONS IN ONE FAST READ (migration 499, cc_brands_for_asins):
+    // the database hands back only (product, brand) pairs, looked up product by
+    // product on the catalog's index. Read by overlapping lists instead (the
+    // way it was before 499 is in), the shared catalog took 45 seconds for
+    // 7,265 products and still did not finish.
+    timed('creatorConnections', async () => {
+      const parts = chunks(asins, 1500)
+      let missing = false
+      await inGroups(parts, 3, async (part) => {
+        if (missing) return
+        if (late()) { ccRanOut = true; return }
+        try {
+          const { data, error } = await admin.rpc('cc_brands_for_asins', { p_asins: part }).abortSignal(stop)
+          if (error) {
+            if (/cc_brands_for_asins|PGRST202|could not find the function/i.test(`${error.code || ''} ${error.message || ''}`)) missing = true
+            else if (/abort/i.test(String(error.message || ''))) ccRanOut = true
+            else ccFailed = true
+            return
           }
-        }
-      } catch { ccFailed = true }
-    })),
+          for (const r of (data || []) as Array<{ asin: string; brand_name: string | null }>) addCc(r.asin, r.brand_name)
+        } catch { ccFailed = true }
+      })
+      if (!missing) return
+      // Before migration 499: the slow way, for at most 15 seconds.
+      ccSlow = true
+      const until = Math.min(deadline, Date.now() + 15_000)
+      await inGroups(chunks(asins, 100), 6, async (part) => {
+        if (Date.now() > until) { ccRanOut = true; return }
+        try {
+          const { data, error } = await admin.from('cc_campaign_catalog').select('brand_name, asins').overlaps('asins', part).limit(1000).abortSignal(stop)
+          if (error) { if (/abort/i.test(String(error.message || ''))) ccRanOut = true; else ccFailed = true; return }
+          for (const r of (data || []) as Array<{ brand_name: string | null; asins: string[] | null }>) for (const a of r.asins || []) addCc(a, r.brand_name)
+        } catch { ccFailed = true }
+      })
+    }),
   ])
   if (brandReadFailed) notes.push('The brand Amazon lists some products under could not be read, so those were matched by their names only.')
-  if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches that Creator Connections would make sure are missing or shown as likely.')
-  if (ranOut) notes.push('MVP ran out of time reading Amazon\u2019s product data, so some products were matched by their names only. Press Match again.')
+  if (brandRanOut) notes.push('MVP ran out of time reading the brand Amazon lists some products under, so those were matched by their names only. Press Match again.')
+  if (ccSlow) notes.push('Creator Connections is read the slow way until migration 499 is in Supabase, so only part of it was read.')
+  if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches it would make sure show as likely or are missing.')
+  if (ccRanOut && !ccSlow) notes.push('MVP ran out of time reading Creator Connections, so some matches it would make sure show as likely or are missing. Press Match again.')
+
+  // A product the video list gave no name keeps Amazon's own name for it.
+  const named = rows.map((r) => (r.title || !amazonTitleOf.has(r.asin) ? r : { ...r, title: amazonTitleOf.get(r.asin) || null }))
 
   const t = Date.now()
-  const matches = matchAmazonVideos({ rows, index, amazonBrandOf, ccBrandsOf }).slice(0, 600)
+  const matches = matchAmazonVideos({ rows: named, index, amazonBrandOf, ccBrandsOf }).slice(0, 600)
   took.matching = Date.now() - t
 
   // 3. The videos the matches point at, newest first, 6 a product.
@@ -190,29 +234,32 @@ export async function GET() {
   const status: Record<string, string> = {}
   const storefront: Array<{ brandId: string; name: string; products: number }> = []
   const matched = new Set(ids)
+  let videosFailed = false
   let detailsFailed = false
+  const last = AbortSignal.timeout(Math.max(8_000, 52_000 - (Date.now() - started)))
   await Promise.all([
     timed('videoPages', () => inGroups(chunks(Array.from(showAcis), 200), 4, async (part) => {
       try {
-        const { data } = await admin.from('amazon_videos').select('aci, state, media_url, description').eq('user_id', ownerId).in('aci', part).abortSignal(stop)
+        const { data, error } = await admin.from('amazon_videos').select('aci, state, media_url, description').eq('user_id', ownerId).in('aci', part).abortSignal(last)
+        if (error) { videosFailed = true; return }
         for (const v of (data || []) as Array<{ aci: string; state: string | null; media_url: string | null; description: string | null }>) {
           const row = byAci.get(v.aci)
           videos[v.aci] = { aci: v.aci, url: amazonVideoPage(v.aci, v.media_url, v.state)?.url ?? null, words: v.description ? v.description.replace(/\s+/g, ' ').trim().slice(0, 140) : null, views: row?.views ?? null, publishedAt: row?.published_at ?? null }
         }
-      } catch { detailsFailed = true }
+      } catch { videosFailed = true }
     })),
     timed('brandDetails', () => inGroups(chunks(ids, 200), 3, async (part) => {
       try {
         const [d, s] = await Promise.all([
-          admin.from('trybe_directory').select('brand_id, website, categories').in('brand_id', part).abortSignal(stop),
-          admin.from('trybe_brands').select('brand_id, status').eq('user_id', ownerId).in('brand_id', part).abortSignal(stop),
+          admin.from('trybe_directory').select('brand_id, website, categories').in('brand_id', part).abortSignal(last),
+          admin.from('trybe_brands').select('brand_id, status').eq('user_id', ownerId).in('brand_id', part).abortSignal(last),
         ])
+        if (d.error || s.error) detailsFailed = true
         for (const r of (d.data || []) as Array<{ brand_id: string; website: string | null; categories: string[] | null }>) site[r.brand_id] = { website: r.website ?? null, categories: r.categories || [] }
         for (const r of (s.data || []) as Array<{ brand_id: string; status: string }>) status[r.brand_id] = r.status
       } catch { detailsFailed = true }
     })),
     timed('storefront', async () => {
-      if (late()) { notes.push('MVP ran out of time before reading your Amazon storefront.'); return }
       try {
         const worked = await Promise.race([getWorkedWithBrands(admin, ownerId), new Promise<null>((r) => setTimeout(() => r(null), 8_000))])
         if (!worked) { notes.push('Your Amazon storefront took too long to read just now.'); return }
@@ -224,7 +271,8 @@ export async function GET() {
     }),
   ])
   for (const id of ids) details[id] = { website: site[id]?.website ?? null, categories: site[id]?.categories ?? [], requested: status[id] ?? null }
-  if (detailsFailed) notes.push('Some videos\u2019 Amazon pages or some brands\u2019 TRYBE details could not be read just now.')
+  if (videosFailed) notes.push('Some of your videos\u2019 Amazon pages could not be read just now, so they show as not read. Press Match again.')
+  if (detailsFailed) notes.push('Some brands\u2019 TRYBE details, or whether you already asked them, could not be read just now.')
   storefront.sort((a, b) => b.products - a.products || a.name.localeCompare(b.name))
 
   return NextResponse.json({

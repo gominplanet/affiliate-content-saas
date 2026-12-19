@@ -249,7 +249,9 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
                   const label = `${p.acis.length > 1 ? `Video ${i + 1}` : 'Your video'}${when ? `, ${when}` : ''}`
                   return v?.url
                     ? <a key={aci} href={v.url} target="_blank" rel="noopener noreferrer" title={v.words || undefined} className="inline-flex items-center gap-1 underline" style={{ color: 'var(--text-2)' }}>Watch on Amazon ({label}){v.views != null && <span className="inline-flex items-center gap-0.5 no-underline" style={soft}><Eye size={10} />{compact(v.views)}</span>}</a>
-                    : <span key={aci} style={soft} title="Amazon does not show this video publicly yet (still processing, or not approved), so there is no link to it.">{label}, not public on Amazon</span>
+                    : !v
+                      ? <span key={aci} style={soft} title="MVP ran out of time before reading this video&rsquo;s Amazon page. Press Match again.">{label}, page not read</span>
+                      : <span key={aci} style={soft} title="Amazon does not show this video publicly yet (still processing, or not approved), so there is no link to it.">{label}, not public on Amazon</span>
                 })}
                 {p.acis.length > 3 && <span style={soft}>and {p.acis.length - 3} more</span>}
               </span>
