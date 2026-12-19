@@ -177,6 +177,11 @@ export function pageColorV3(tab: Tab): string | null {
   return GROUPS_V3.find((g) => g.items.some((it) => it.tabs.includes(tab)))?.color ?? null
 }
 
+/** The job a page sits in on the new menu, named on a small line above its header. */
+export function pageJobV3(tab: Tab): string | null {
+  return GROUPS_V3.find((g) => g.items.some((it) => it.tabs.includes(tab)))?.label ?? null
+}
+
 /** What the new menu calls a page, for the header above it. */
 export function pageLabelV3(tab: Tab): string | null {
   for (const g of GROUPS_V3) for (const it of g.items) if (it.tabs.includes(tab)) return it.label

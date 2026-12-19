@@ -75,7 +75,7 @@ import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeForYou from '@/components/labs/TrybeForYou'
-import TrybeNav, { pageLabelV3, pageColorV3, PAGE_TOP_ID } from '@/components/labs/TrybeNav'
+import TrybeNav, { pageLabelV3, pageColorV3, pageJobV3, PAGE_TOP_ID } from '@/components/labs/TrybeNav'
 import { useTrybeInvites } from '@/components/layout/useTrybeInvites'
 import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
@@ -3217,12 +3217,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // The card menu's job colour, so the header matches the card just pressed.
         const color = (layout && pageColorV3(t.id)) || tile?.color || PURPLE
         const pair = !layout && tile && tile.tabs.length > 1 ? tile.tabs : null
+        // BOLDER (Seb, 2026-12-19: "Make the page header under the menu
+        // bolder"): a solid icon square in the job's colour, the title large
+        // and extra bold, its line in the stronger grey, and the job it sits
+        // in named above it when that name differs from the page's own.
+        const name = (layout && pageLabelV3(t.id)) || t.label
+        const job = layout ? pageJobV3(t.id) : null
         return (
-          <div id={PAGE_TOP_ID} className="flex flex-wrap items-start gap-3 -mt-1 scroll-mt-24">
-            <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: `${color}1f`, color }}><Icon size={18} /></span>
+          <div id={PAGE_TOP_ID} className="flex flex-wrap items-center gap-3.5 scroll-mt-24">
+            <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: color, color: '#fff', boxShadow: `0 6px 18px color-mix(in srgb, ${color} 30%, transparent)` }}><Icon size={24} aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[20px] font-bold leading-tight">{(layout && pageLabelV3(t.id)) || t.label}</h2>
-              <p className="text-[14px]" style={{ color: 'var(--text-3)' }}>{t.says}</p>
+              {job && job !== name && <p className="text-[11.5px] font-bold uppercase leading-none mb-1" style={{ color: `color-mix(in srgb, ${color} 80%, var(--text))`, letterSpacing: '0.08em' }}>{job}</p>}
+              <h2 className="text-[26px] sm:text-[28px] font-extrabold leading-tight tracking-tight">{name}</h2>
+              <p className="text-[15px] font-medium mt-0.5" style={{ color: 'var(--text-2)' }}>{t.says}</p>
             </div>
             {pair && (
               <div role="tablist" aria-label={tile!.label} className="inline-flex rounded-xl border p-1 gap-1" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
