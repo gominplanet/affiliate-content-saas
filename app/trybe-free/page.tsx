@@ -151,7 +151,7 @@ const PRO_ADDS = [
   VIDEO_EDITING_OFF ? 'The rest of MVP: your blog, YouTube, Shorts, Deal Radar and more' : 'The rest of MVP: Review Editor, your blog, YouTube, Shorts, Deal Radar and more',
 ]
 
-const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', 'Ad Watch: your clicks and earnings per video, and the Meta ads running your videos', 'Sales tracking: ask each brand how it counts your sales', 'Match my TikTok and Match my Amazon: the TRYBE brands you already filmed', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]
+const FREE_LIST = ['Find brands sorted by payouts and competition', 'Top 100 board of winning videos and hooks', 'Top creators in TRYBE’s Top 100, with their brands and videos', `Send ${FREE_DAILY_SENDS} requests a day in your own words`, 'Attach your intro video to every request', 'Every conversation in one inbox', 'Upload to TRYBE, track samples and earnings', 'Ad Watch: your clicks and earnings per video, and the Meta ads running your videos', 'Sales tracking: ask each brand how it counts your sales', 'Match my TikTok and Match my Amazon: the TRYBE brands you already filmed', `${FREE_BRAND_SCRIPTS} AI brand scripts a month`]
 
 const EYEBROW = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold uppercase tracking-[0.14em]'
 const H2 = 'text-[32px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-5'

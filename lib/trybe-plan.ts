@@ -256,7 +256,7 @@ export type PaidVerdict = { ok: true } | { ok: false; error: string }
 /** Whether TRYBE MVP Plus may run this action, before any count. Pure. */
 export function paidAllows(action: string): PaidVerdict {
   if (FREE_ACTIONS.has(action) || PAID_EXTRA_ACTIONS.has(action)) return { ok: true }
-  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. ${TRYBE_PLAN_NAME} has Find brands, your own requests, the Inbox with suggested replies, ${VIDEO_EDITING_OFF ? '' : 'the Video Builder, '}brand scripts, Upload, Earnings and the Top 100.` }
+  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. ${TRYBE_PLAN_NAME} has Find brands, your own requests, the Inbox with suggested replies, ${VIDEO_EDITING_OFF ? '' : 'the Video Builder, '}brand scripts, Upload, Earnings, the Top 100 and What\u2019s working.` }
 }
 
 const PRO_ONLY_WORDS: Record<string, string> = {
@@ -299,6 +299,8 @@ export const TRYBE_PLAN_INCLUDES: readonly string[] = [
     'Scripts for every video: the Video Builder writes the hooks, bodies and CTAs for each set',
   ]),
   `${PAID_BRAND_SCRIPTS} brand scripts a month, ${SCRIPTS_PER_SET} at a time, each with its hook, lines, B-roll and call to action`,
+  // Seb, 2026-12-19 ("yes go"): the whole What's working tab (TRYBE MVP Free has its Top creators).
+  'What\u2019s working: how TRYBE\u2019s Top 100 videos open, with examples to watch, how long they run, who made them, the ads TRYBE brands run longest on Meta and the hook library',
   `${PAID_BRIEF_READS_MONTHLY} brief reads a month, so the scripts follow each brand\u2019s brief`,
   `${PAID_REPLIES_MONTHLY} replies to brands suggested in your voice a month`,
   `Requests from your own message, up to ${PAID_DAILY_SENDS} a day`,

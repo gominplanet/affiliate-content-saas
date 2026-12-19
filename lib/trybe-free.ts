@@ -19,7 +19,8 @@
 //   - brand scripts, FREE_SCRIPTS_MONTHLY sets a month;
 // and Pro keeps what costs AI or saves the most time: messages written for
 // each brand, the daily 20 found and written, reply suggestions, batches,
-// edits, the planner, Star brands, Match my TikTok, What's working.
+// edits, the planner, Star brands. (Match my TikTok and What's working's
+// Top creators joined Free later; see FREE_TABS.)
 //
 // Off until TRYBE_FREE_LIVE is true; an admin sees it with View as Free.
 // Enforced on the server by action (FREE_ACTIONS); the page only mirrors it.
@@ -74,7 +75,25 @@ export function trybeDomainTarget(host: string, search: string, appUrl = 'https:
 // Ad Watch (with the Paid link check) and Sales tracking joined on 2026-12-15 (Seb: "open all latest features to free mvp trybe users and pro").
 // Match my TikTok and Match my Amazon joined on 2026-12-19 (Seb: "match my tiktok should also be open to all users",
 // "open it up to all users"): no AI, SCOUT reads the member's own videos and MVP matches them.
-export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers', 'filmed', 'amazonMatch']
+// What's working joined on 2026-12-19 (Seb, "yes go" to: Plus gets the whole tab, Free its
+// Top creators only): no AI per member. TRYBE MVP Free sees Top creators, Why the Top 100 wins
+// (already open to it under Brand scripts) and what the rest is (WORKING_PLUS_PARTS); TRYBE MVP
+// Plus and Pro see all of it.
+export const FREE_TABS: readonly string[] = ['home', 'deadlines', 'invites', 'find', 'top100', 'queue', 'sent', 'inbox', 'create', 'upload', 'week', 'analytics', 'submissions', 'brands', 'adwatch', 'attribution', 'retainers', 'filmed', 'amazonMatch', 'working']
+
+/** The part of What's working open on TRYBE MVP Free: Top creators in
+ *  TRYBE's Top 100 (Seb, 2026-12-19). TRYBE MVP Plus and Pro see the whole tab. */
+export const WORKING_FREE_PART = 'creators' as const
+
+/** What the rest of What's working shows, said on TRYBE MVP Free where it is
+ *  not open. Each is a section of components/labs/TrybeWorking that Free
+ *  sees nowhere else. */
+export const WORKING_PLUS_PARTS: readonly string[] = [
+  'how the Top 100 videos open, with examples to watch',
+  'how long they run in each category',
+  'the ads TRYBE brands have run longest on Meta',
+  'the hook library',
+]
 
 /** The server actions TRYBE MVP Free may call (POST). The GET that loads the
  *  page is allowed too. Everything else answers that it is on Pro. */
@@ -82,6 +101,9 @@ export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // Find brands and the brand pages
   'browse', 'star', 'pass', 'unskip', 'priorities', 'amazon_match', 'dossier', 'brand_products', 'brand_site', 'brand_top_seen',
   'directory', 'active', 'changes', 'home', 'found', 'top100', 'top_board', 'top_hooks', 'top100_hooks', 'meta_gallery',
+  // What's working: the Top 100 brands' names, websites and categories from
+  // MVP's copy of TRYBE, for Top creators and the category pick (a read, no AI).
+  'brands_brief',
   // The Top 100's winning templates, as the team worked them out (a read, no
   // AI): the "Why the Top 100 wins" card under Make videos (TrybeTemplates).
   'top100_templates_read',
@@ -112,7 +134,7 @@ export type FreeVerdict = { ok: true } | { ok: false; error: string }
 /** Whether TRYBE MVP Free may run this action, before any count. Pure. */
 export function freeAllows(action: string): FreeVerdict {
   if (FREE_ACTIONS.has(action)) return { ok: true }
-  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. TRYBE MVP Free has Find brands, your own requests, the Inbox, Upload, Earnings, the Top 100 and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` }
+  return { ok: false, error: `${PRO_ONLY_WORDS[action] || 'This part of TRYBE'} is part of MVP Pro. TRYBE MVP Free has Find brands, your own requests, the Inbox, Upload, Earnings, the Top 100 and its top creators, and ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month.` }
 }
 
 const PRO_ONLY_WORDS: Record<string, string> = {

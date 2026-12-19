@@ -6,8 +6,9 @@
 // scripts, "I know it costs AI, but let's see how we can manage that").
 
 import { readFileSync } from 'node:fs'
-import { templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
+import { WORKING_PLUS_PARTS, templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
 import { trybeAccess } from '../lib/labs-preview'
+import { paidAllows, TRYBE_PLAN_INCLUDES } from '../lib/trybe-plan'
 import { lockAllBut, freeOpenPath, proLockedBody, lockedPageAt } from '../lib/pro-locked-nav'
 
 const failures: string[] = []
@@ -23,7 +24,21 @@ check('Pro keeps all of it, the Amazon plan its preview', trybeAccess('pro') ===
 
 // 2. What is open
 for (const t of ['find', 'top100', 'queue', 'sent', 'inbox', 'upload', 'create', 'analytics', 'brands', 'submissions', 'week', 'home', 'deadlines', 'invites']) check(`the ${t} tab is open`, FREE_TABS.includes(t))
-for (const t of ['stars', 'working', 'changes']) check(`the ${t} tab shows what Pro adds`, !FREE_TABS.includes(t))
+for (const t of ['stars', 'changes']) check(`the ${t} tab shows what Pro adds`, !FREE_TABS.includes(t))
+// Seb, 2026-12-19 ("yes go"): What's working opens, the whole tab on Plus and Pro, its Top creators on Free.
+{
+  const work = read('components/labs/TrybeWorking.tsx')
+  const outreach = read('components/labs/TrybeOutreach.tsx')
+  check('the working tab opens on TRYBE MVP Free and Plus', FREE_TABS.includes('working'))
+  check('the brand read What\u2019s working needs is open on Free and Plus (a read, no AI)', freeAllows('brands_brief').ok && paidAllows('brands_brief').ok && FREE_ACTIONS.has('top_lines') && FREE_ACTIONS.has('meta_gallery') && FREE_ACTIONS.has('hook_library'))
+  check('Free gets Top creators only, Plus and Pro the whole tab', /creatorsOnly=\{free && !paid\}/.test(outreach))
+  check('on Free the tab skips the words, hides the other sections and says what the rest shows', /if \(creatorsOnly\) \{/.test(work) && /\{!creatorsOnly && \(<>/.test(work) && /const gallery = creatorsOnly \? plusNote/.test(work) && /WORKING_PLUS_PARTS\.map/.test(work) && /\{!creatorsOnly && <nav/.test(work))
+  check('the Free read is kept apart from the whole tab\u2019s, so an upgrade never shows a tab with no words', /const cacheKey = creatorsOnly \? CREATORS_CACHE_KEY : CACHE_KEY/.test(work))
+  check('the Plus link names where it goes', /See \{TRYBE_PLAN_NAME\} on MVP&rsquo;s TRYBE page/.test(work))
+  check('the note never sells Why the Top 100 wins, which Free has under Brand scripts', WORKING_PLUS_PARTS.length >= 3 && !WORKING_PLUS_PARTS.some((t) => /why the top 100 wins/i.test(t)) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')))
+  check('Plus lists What\u2019s working, the TRYBE page and pricing list the top creators on Free', TRYBE_PLAN_INCLUDES.some((t) => /^What\u2019s working: /.test(t)) && /'Top creators in TRYBE’s Top 100, with their brands and videos'/.test(read('app/trybe-free/page.tsx')) && /see the top creators in TRYBE&rsquo;s Top 100/.test(read('app/pricing/page.tsx')))
+  check('the Plus locked-tab line no longer offers the Video Builder', !/the Video Builder, \$\{PAID_VIDEOS_MONTHLY\} videos a month/.test(outreach) && /everything in TRYBE MVP Free, What\\u2019s working, \$\{PAID_BRAND_SCRIPTS\} brand scripts a month/.test(outreach))
+}
 // Seb, 2026-12-19: "match my tiktok should also be open to all users", and Match my Amazon with it.
 for (const t of ['filmed', 'amazonMatch']) check(`the ${t} tab is open on TRYBE MVP Free and Plus`, FREE_TABS.includes(t))
 check('Match my TikTok refuses only an account with no TRYBE', /if \(trybeAccess\(me\?\.tier\) === 'none'\) return/.test(readFileSync('app/api/labs/tiktok-library/route.ts', 'utf8')) && !/=== 'free'\) return \{ error/.test(readFileSync('app/api/labs/tiktok-library/route.ts', 'utf8')))

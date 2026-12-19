@@ -18,9 +18,14 @@
 // and TRYBE has words for few (4 of 25). The team's copy (trybe_top_scripts,
 // transcribed where TRYBE has none) had 85 that evening, so they are read
 // from MVP in one answer, and the tab says how many of the 100 had words.
+//
+// ON TRYBE MVP FREE, TOP CREATORS (Seb, 2026-12-19, "yes go" to: Plus gets
+// the whole tab, Free its Top creators only). With creatorsOnly the tab
+// reads the Top 100 for its creators alone, skips the words, and says what
+// the rest shows (lib/trybe-free WORKING_PLUS_PARTS) and where Plus is.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, AlertTriangle, RotateCcw, Play, Users, X } from 'lucide-react'
+import { Loader2, AlertTriangle, RotateCcw, Play, Users, X, Lock } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { keysOf } from '@/lib/trybe-mybrands'
 import { readTopEntries, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
@@ -29,17 +34,21 @@ import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
+import { WORKING_PLUS_PARTS } from '@/lib/trybe-free'
+import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
 // v3: entries carry every video link, the whole video first (2026-10-24).
 const CACHE_KEY = 'mvp.trybe.working.v3'
+// TRYBE MVP Free's read has no words, so it is kept apart from the whole tab's.
+const CREATORS_CACHE_KEY = 'mvp.trybe.working.creators.v1'
 
 interface Read { at: number; entries: TopVideoEntry[]; lines: Record<string, string>; tried: number; keys: string; waiting: number }
 
-function cached(): Read | null {
+function cached(key: string): Read | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null') as Read | null
+    const v = JSON.parse(sessionStorage.getItem(key) || 'null') as Read | null
     return v && Date.now() - v.at < 6 * 3600_000 ? v : null
   } catch { return null }
 }
@@ -48,9 +57,11 @@ function cached(): Read | null {
 type Brief = { categories: string[]; website: string | null }
 const CREATORS_SHOWN = 10
 
-export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion = null }: {
+export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion = null, creatorsOnly = false }: {
   /** SCOUT 1.46.0+ allowed on TRYBE. */
   canRead: boolean
+  /** TRYBE MVP Free: Top creators only, and what the rest of the tab shows. */
+  creatorsOnly?: boolean
   isAdmin: boolean
   /** Brands that entered the Top 100 in the last days, from What changed. */
   newToTop: Array<{ id: string; name: string }> | null
@@ -66,8 +77,9 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const [pick, setPick] = useState<HookType | null>(null)
   const [playing, setPlaying] = useState<TopVideoEntry | null>(null)
 
+  const cacheKey = creatorsOnly ? CREATORS_CACHE_KEY : CACHE_KEY
   const load = useCallback(async (fresh = false) => {
-    if (!fresh) { const c = cached(); if (c) { setData(c); return } }
+    if (!fresh) { const c = cached(cacheKey); if (c) { setData(c); return } }
     setError(null); setProgress({ done: 0, of: 0 })
     try {
       const r = await requestTrybeApi('GET', '/backend/api/creator/v2/top-creatives')
@@ -75,6 +87,13 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       const entries = readTopEntries(r.json)
       if (!entries.length) { setError(`TRYBE answered, but MVP could not read the Top 100 from it.${isAdmin ? ` (TRYBE sent: ${keysOf(r.json)})` : ''}`); return }
       const ids = entries.map((e) => e.id).filter(Boolean) as string[]
+      // Top creators needs no words: TRYBE MVP Free's read stops here.
+      if (creatorsOnly) {
+        const read: Read = { at: Date.now(), entries, lines: {}, tried: 0, keys: keysOf(r.json), waiting: 0 }
+        setData(read)
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(read)) } catch { /* read again next visit */ }
+        return
+      }
       setProgress({ done: 0, of: ids.length })
       const res = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'top_lines', ids }), signal: AbortSignal.timeout(30_000) })
       const d = await res.json().catch(() => ({})) as { lines?: Record<string, string>; asked?: number; waiting?: number; error?: string }
@@ -83,10 +102,10 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       for (const [id, words] of Object.entries(d.lines || {})) { const line = openingLine(words); if (line) lines[id] = line }
       const read: Read = { at: Date.now(), entries, lines, tried: d.asked ?? ids.length, keys: keysOf(r.json), waiting: d.waiting ?? 0 }
       setData(read)
-      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(read)) } catch { /* read again next visit */ }
+      try { sessionStorage.setItem(cacheKey, JSON.stringify(read)) } catch { /* read again next visit */ }
     } catch (e) { setError(e instanceof Error ? e.message : 'MVP could not read the Top 100.') }
     finally { setProgress(null) }
-  }, [isAdmin])
+  }, [isAdmin, creatorsOnly, cacheKey])
   useEffect(() => { if (canRead) void load() }, [canRead, load])
   // Each Top 100 brand's categories and website from MVP's copy of TRYBE, for
   // the category pick and the brand marks. Without it, the Top 100's own
@@ -133,7 +152,19 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
   // The ads gallery is MVP's own copy, so it shows even when the Top 100 cannot be read.
   // The hook library is MVP's own copy too: it shows with or without SCOUT.
-  const gallery = <><TrybeAdsGallery isAdmin={isAdmin} scoutVersion={scoutVersion} canRead={canRead} topBrands={topBrands} category={data ? cat : null} /><TrybeHookLibrary /></>
+  // On TRYBE MVP Free the gallery and hook library are not open: what they and
+  // the rest of the tab show is said instead, with where TRYBE MVP Plus is.
+  const plusNote = (
+    <section id="ww-plus" className="rounded-2xl border px-5 py-4 scroll-mt-24" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <p className="text-[14px] font-semibold inline-flex items-center gap-1.5"><Lock size={14} style={{ color: PURPLE }} /> The rest of What&rsquo;s working is on {TRYBE_PLAN_NAME} and Pro</p>
+      <p className="text-[13px] mt-1" style={soft}>TRYBE MVP Free shows the top creators. The whole tab also shows:</p>
+      <ul className="mt-1.5 space-y-0.5 text-[13px] list-disc pl-5">
+        {WORKING_PLUS_PARTS.map((t) => <li key={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</li>)}
+      </ul>
+      {TRYBE_PLAN_LIVE && <a href="/trybe-free#trybe-mvp" className="mt-2 inline-block text-[13px] font-semibold" style={{ color: PURPLE }}>See {TRYBE_PLAN_NAME} on MVP&rsquo;s TRYBE page</a>}
+    </section>
+  )
+  const gallery = creatorsOnly ? plusNote : <><TrybeAdsGallery isAdmin={isAdmin} scoutVersion={scoutVersion} canRead={canRead} topBrands={topBrands} category={data ? cat : null} /><TrybeHookLibrary /></>
   if (!canRead) {
     return (
       <div className="space-y-7">
@@ -163,11 +194,11 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       <TrybeTemplates />
       {playing && <ExamplePlayer entry={playing} isAdmin={isAdmin} onClose={() => setPlaying(null)} />}
       <div data-tour="work-bar" className="flex flex-wrap items-center gap-2">
-        <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">
+        {!creatorsOnly && <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">
           {[['ww-glance', 'At a glance'], ['ww-hooks', 'Hooks'], ['ww-lengths', 'Video lengths'], ['ww-creators', 'Top creators'], ['ww-ads', 'Longest running ads'], ['ww-library', 'Hook library']].map(([id, label]) => (
             <a key={id} href={`#${id}`} className="rounded-full px-3 py-1 text-[12.5px] font-semibold border hover:border-[#7C3AED]/50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{label}</a>
           ))}
-        </nav>
+        </nav>}
         <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1.5 text-[13px]" style={{ borderColor: cat ? PURPLE : 'var(--border)' }}>
           <span style={soft}>Category</span>
           <select value={cat ?? ''} onChange={(e) => { setCat(e.target.value || null); setCreatorsShown(CREATORS_SHOWN) }} aria-label="Category" className="bg-transparent font-semibold outline-none cursor-pointer max-w-[14rem]" style={{ color: cat ? PURPLE : 'var(--text)' }}>
@@ -175,15 +206,17 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
             {catOptions.map((c) => <option key={c.name} value={c.name} style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{c.name} ({c.n})</option>)}
           </select>
         </label>
+        {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
       </div>
 
-      <div id="ww-glance" className="flex flex-wrap items-baseline gap-2 scroll-mt-24">
+      {!creatorsOnly && <div id="ww-glance" className="flex flex-wrap items-baseline gap-2 scroll-mt-24">
         <h2 className="text-[22px] font-bold tracking-tight">TRYBE&rsquo;s Top 100 at a glance{cat ? `: ${cat}` : ''}</h2>
         <span className="text-[12.5px]" style={soft}>read {new Date(data.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
         <button onClick={() => void load(true)} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>
-      </div>
+      </div>}
       {cat && entries.length === 0 && <p className="text-[13px]" style={soft}>No Top 100 video right now is from a brand in {cat}. <button onClick={() => setCat(null)} className="font-semibold underline" style={{ color: PURPLE }}>Show all categories</button></p>}
 
+      {!creatorsOnly && (<>
       <div data-tour="work-glance" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Glance color={HOOK_TYPES.find((h) => h.type === top?.type)?.color || PURPLE} label="Most common opening"
           big={top && top.n ? `${Math.round(top.share * 100)}%` : 'Not read'}
@@ -271,6 +304,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
           </div>
         </section>
       )}
+      </>)}
       {/* TOP CREATORS (Seb, 2026-10-17: "do ... four"): who is behind the Top 100. */}
       <section id="ww-creators" className="scroll-mt-24">
         <div className="flex flex-wrap items-baseline gap-2">

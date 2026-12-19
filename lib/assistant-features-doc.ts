@@ -141,6 +141,12 @@ since members may still use it):
   on Amazon" message with up to 3 of their public Amazon videos linked, the
   most watched first. No AI and no amounts. Match my TikTok and Match my
   Amazon are open on Pro, TRYBE MVP Plus and TRYBE MVP Free.
+  What's working (its own menu job) reads TRYBE's Top 100 through SCOUT and
+  shows how those videos open with examples to watch, how long they run by
+  category, the top creators behind them (their brands, videos and the sales
+  range TRYBE itself shows, never an MVP estimate), the ads TRYBE brands have
+  run longest on Meta, and the hook library. Pro and TRYBE MVP Plus see the
+  whole tab; TRYBE MVP Free sees the top creators and Why the Top 100 wins.
 - Find products: Product research (tabs: Catalog search, Amazon research),
   Deal Radar, CC campaigns (tabs: All CC campaigns, Joined, Saved, Best
   paying), Partner programs (tabs: Levanta, PartnerBoost and Walmart,
@@ -1169,7 +1175,7 @@ Dead Space. Where the guide below describes them, say they are switched off inst
 and never offer an upgrade for them. Clip Factory, Live follow-up, Drop's clips and burning a call to action into a
 video still work as the guide says. Uploads still work: Drop, Bulk Amazon upload, TRYBE Upload and YouTube. Videos
 MVP already made stay where they were, to watch, download and send (in TRYBE, Edited videos). Scripts, Brand
-scripts, thumbnails and the rest of MVP work as before. TRYBE MVP Plus is not on sale while this is off.
+scripts, thumbnails and the rest of MVP work as before. TRYBE MVP Plus is sold without it, on its brand scripts.
 
 `
 

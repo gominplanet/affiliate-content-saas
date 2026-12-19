@@ -37,7 +37,7 @@ import TrybeAmazonMatch from '@/components/labs/TrybeAmazonMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_VIDEOS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
@@ -3349,7 +3349,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
 
       {tab === 'working' && (
-        <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion}
+        // TRYBE MVP Free sees Top creators; TRYBE MVP Plus and Pro the whole tab (Seb, 2026-12-19).
+        <TrybeWorking canRead={canMyBrands} isAdmin={isAdmin} scoutVersion={scoutVersion} creatorsOnly={free && !paid}
           newToTop={changes ? Array.from(new Map(changes.changes.filter((c) => c.kind === 'top100').map((c) => [c.brand_id, { id: c.brand_id, name: c.name || 'A brand' }])).values()) : null} />
       )}
 
@@ -3357,7 +3358,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {lockedTab && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} is on the Pro plan</p>
-          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, the Video Builder, ${PAID_VIDEOS_MONTHLY} videos a month with a script for every one, brand scripts for ideas and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
+          <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, What\u2019s working, ${PAID_BRAND_SCRIPTS} brand scripts a month, brief reads and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100 and its top creators, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <a href={free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
             <button onClick={() => go('find')} className="rounded-lg px-4 py-2 text-[13px] font-semibold border" style={{ borderColor: 'var(--border-2)' }}>Back to Find brands</button>
