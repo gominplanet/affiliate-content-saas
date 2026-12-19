@@ -312,13 +312,15 @@ const live = (src: string) => decomment(src)
   check('the view-as list is derived, not typed',
     /VIEW_AS_TIERS: readonly Tier\[\] = \['trial', \.\.\.SELLABLE_TIERS, \.\.\.LEGACY_HELD, 'admin'\]/.test(VIEWAS) && /const LEGACY_HELD: readonly Tier\[\] = \(Object\.keys\(TIERS\) as Tier\[\]\)\.filter\(seesProLocked\)/.test(VIEWAS),
     'its own comment says the hand-written version fell out of sync twice')
+  check('and the views are built from it too (Seb, 2026-12-19: Pro, Free with the full menu, and the TRYBE-only app)',
+    /\.\.\.VIEW_AS_TIERS\.filter\(\(t\) => t !== 'admin' && t !== 'trial' && !seesProLocked\(t\)\)\.map\(tierOption\)/.test(VIEWAS) && /\.\.\.VIEW_AS_TIERS\.filter\(\(t\) => t !== 'admin' && t !== 'trial' && seesProLocked\(t\)\)\.map\(tierOption\)/.test(VIEWAS), '')
   check('and the billing preview renders that list',
-    /VIEW_AS_TIERS\.filter/.test(BILLING) && !/<option value="studio">/.test(BILLING), '')
+    /VIEW_AS_OPTIONS\.map\(\(o\) => \(/.test(BILLING) && !/<option value="[a-z-]+">/.test(BILLING), '')
   // Seb, 2026-11-08: "my view as dropdown is not working .. always kicking me
   // back to admin". The sidebar's own dropdown was still typed by hand.
   const SHELL = decomment(read('components/layout/DashboardShellV2.tsx'))
   check('and so does the sidebar’s, with no option typed by hand but Admin',
-    /VIEW_AS_TIERS\.filter\(\(t\) => t !== 'admin'\)\.map\(\(t\) => \(/.test(SHELL) && (SHELL.match(/<option value="[a-z]+">/g) || []).every((o) => o === '<option value="admin">'), '')
+    /VIEW_AS_OPTIONS\.map\(\(o\) => \(/.test(SHELL) && !/<option value="[a-z-]+">/.test(SHELL), '')
   check('a stored tier that is no longer offered is cleared, not just ignored',
     /localStorage\.removeItem\(KEY\)/.test(VIEWAS.slice(VIEWAS.indexOf('export function getViewAsTier'), VIEWAS.indexOf('export function setViewAsTier'))),
     'left in place it gates the whole UI as Studio while the dropdown reads "My view (Admin)"')

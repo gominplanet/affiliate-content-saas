@@ -12,23 +12,27 @@
 // Pro adds. A locked TRYBE page (Star brands, What changed) opens that same
 // panel. Pro members and the legacy plans keep the menu as it is.
 //
-// Behind Labs first: the team sees it when viewing as Free; members get it
-// when TRYBE_FRAME_FOR_MEMBERS is switched on. Pure, tested
+// Behind Labs first: the team sees it when View as is on one of the two
+// TRYBE-only app views (lib/view-as); members get it when
+// TRYBE_FRAME_FOR_MEMBERS is switched on. Pure, tested
 // (scripts/test-trybe-frame.ts).
 
 import { livePrice } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 
-/** Members on TRYBE MVP Free and Plus get the frame. Off: only the team, viewing as Free. */
+/** Members on TRYBE MVP Free and Plus get the frame. Off: only the team, previewing it. */
 export const TRYBE_FRAME_FOR_MEMBERS = false
 
 /** Whether this account sees the TRYBE-only frame. `freeView`: the shell's
  *  TRYBE MVP Free view (a member with no plan or on Plus, or the team viewing
- *  as Free). Pure. */
-export function trybeOnlyFrame(o: { freeView: boolean; isAdmin: boolean; forMembers?: boolean }): boolean {
+ *  as Free). `adminPreview`: the team picked a TRYBE-only app view in View
+ *  as; viewing MVP Free with the full menu, it sees what members see today.
+ *  Pure. */
+export function trybeOnlyFrame(o: { freeView: boolean; isAdmin: boolean; adminPreview?: boolean; forMembers?: boolean }): boolean {
   if (!o.freeView) return false
-  return o.isAdmin || (o.forMembers ?? TRYBE_FRAME_FOR_MEMBERS)
+  if (o.isAdmin) return !!o.adminPreview
+  return o.forMembers ?? TRYBE_FRAME_FOR_MEMBERS
 }
 
 /** Where the frame starts: the Dashboard and the bare app address open TRYBE. Pure. */

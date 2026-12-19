@@ -32,7 +32,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { getViewAsTier, setViewAsTier, VIEW_AS_TIERS, viewAsLabel } from '@/lib/view-as'
+import { getViewAsTier, getViewAsFrame, chooseViewAs, viewAsValue, viewAsOption, VIEW_AS_OPTIONS, type FramePreview } from '@/lib/view-as'
 import { tierBadge } from '@/lib/tier-badge'
 import { canUpgradeTier, TIERS } from '@/lib/tier'
 import { canSeeNav, canBrowseDealRadar, canUsePassport } from '@/lib/feature-access'
@@ -489,7 +489,11 @@ export default function DashboardShellV2({
   // stays a VISUAL preview — the real account keeps its access and every route
   // still enforces the real tier; this only changes which nav entries render.
   const [viewAs, setViewAs] = useState<Tier>('admin')
-  useEffect(() => { setViewAs(getViewAsTier() ?? 'admin') }, [])
+  // Which TRYBE-only app the team is previewing, if any (lib/view-as).
+  const [viewFrame, setViewFrame] = useState<FramePreview | null>(null)
+  useEffect(() => { setViewAs(getViewAsTier() ?? 'admin'); setViewFrame(getViewAsFrame()) }, [])
+  const viewValue = viewAsValue(viewAs, viewFrame)
+  const pickView = (v: string) => { chooseViewAs(v); window.location.reload() }
 
   // The tier the SIDEBAR is drawn for: the previewed tier when an admin is
   // "viewing as", the real tier for everyone else. isAdmin deliberately stays on
@@ -500,12 +504,11 @@ export default function DashboardShellV2({
   const trybeAcc = trybeAccess(effectiveTier, { adminPreview: isAdmin })
   // THE TRYBE-ONLY FRAME (lib/trybe-frame; Seb, 2026-12-19): for TRYBE MVP
   // Free and Plus the app is TRYBE, a top bar and no left menu. The team sees
-  // it viewing as Free; members once TRYBE_FRAME_FOR_MEMBERS is on.
+  // it on View as's TRYBE-only app views; members once TRYBE_FRAME_FOR_MEMBERS is on.
   const freeView = TRYBE_FREE_LIVE && (freeLocks || (isAdmin && effectiveTier === 'trial'))
-  const trybeFrame = trybeOnlyFrame({ freeView, isAdmin })
-  // The team's preview can show the Plus bar too (the bar only: TRYBE itself is drawn as Free).
-  const [framePreview, setFramePreview] = useState<FramePlan>('free')
-  const framePlan: FramePlan = isAdmin ? framePreview : trybePlan ? 'plus' : 'free'
+  const trybeFrame = trybeOnlyFrame({ freeView, isAdmin, adminPreview: !!viewFrame })
+  // The team's Plus view shows the Plus bar and panel (TRYBE itself is drawn as Free).
+  const framePlan: FramePlan = isAdmin ? (viewFrame ?? 'free') : trybePlan ? 'plus' : 'free'
   useEffect(() => {
     if (!trybeFrame) return
     const to = frameHome(pathname)
@@ -1411,32 +1414,27 @@ export default function DashboardShellV2({
                 Admin · view as
               </p>
               <select
-                value={viewAs}
-                onChange={(e) => {
-                  const v = e.target.value as Tier
-                  setViewAs(v)
-                  setViewAsTier(v === 'admin' ? null : v)
-                  window.location.reload()
-                }}
+                value={viewValue}
+                onChange={(e) => pickView(e.target.value)}
                 className="w-full text-[12px] rounded-md px-2 py-1.5 border"
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--border)',
                   color: 'var(--text)',
                 }}
-                title="Preview the UI as each tier sees it. Re-gates the sidebar so you see exactly what that tier sees; your real admin access is unchanged."
+                title="Preview MVP as each plan sees it. Re-gates the menu and pages so you see exactly what that plan sees; your real admin access is unchanged."
               >
-                {/* Built from VIEW_AS_TIERS, the list getViewAsTier reads back:
-                    an option typed here by hand was saved, read back as not
-                    offered, and snapped to Admin (lib/view-as). */}
-                <option value="admin">{viewAsLabel('admin')}</option>
-                {VIEW_AS_TIERS.filter((t) => t !== 'admin').map((t) => (
-                  <option key={t} value={t}>{viewAsLabel(t)}</option>
+                {/* Built from VIEW_AS_OPTIONS, derived from VIEW_AS_TIERS, the
+                    list getViewAsTier reads back: an option typed here by hand
+                    was saved, read back as not offered, and snapped to Admin
+                    (lib/view-as). */}
+                {VIEW_AS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
-              {viewAs !== 'admin' && (
+              {viewValue !== 'admin' && (
                 <p className="mt-1 text-[10px]" style={{ color: '#FF9500' }}>
-                  Previewing as {viewAsLabel(viewAs)}. The menu and pages are shown as that plan sees them; your access is unchanged.
+                  {viewAsOption(viewValue).hint}
                 </p>
               )}
             </div>
@@ -1486,7 +1484,7 @@ export default function DashboardShellV2({
         {trybeFrame ? (
           <TrybeFrameBar plan={framePlan} isAdmin={isAdmin} email={email} onLogout={handleLogout} isDark={isDark} onTheme={() => setTheme(isDark ? 'light' : 'dark')}
             bell={{ unread: trybeUnread, invites: trybeInvites.invites, due: trybeInvites.due }} extras={<ScoutTopbarButton />}
-            adminPlan={isAdmin ? framePreview : undefined} onAdminPlan={isAdmin ? setFramePreview : undefined} />
+            viewAs={isAdmin ? viewValue : undefined} />
         ) : (
         <div
           className="border-b px-3 sm:px-5 md:px-8 py-3 flex items-center gap-2 sm:gap-3 backdrop-blur-md sticky top-0 z-20"

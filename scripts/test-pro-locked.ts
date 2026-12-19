@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { lockProRows, lockedPageAt, proLockedBody, seesProLocked, type LockableGroup } from '../lib/pro-locked-nav'
 import { newsGateOpen, WHATS_NEW } from '../lib/whats-new'
-import { VIEW_AS_TIERS, getViewAsTier, setViewAsTier, effectiveTier, viewAsLabel } from '../lib/view-as'
+import { VIEW_AS_TIERS, VIEW_AS_OPTIONS, getViewAsTier, getViewAsFrame, setViewAsTier, chooseViewAs, viewAsValue, effectiveTier, viewAsLabel } from '../lib/view-as'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined) => { if (!ok) fails.push(name) }
@@ -104,6 +104,20 @@ check('an area page shows the lock, says Get it with Pro, counts them, and has n
   store.set('mvp_view_as_tier', 'nonsense')
   check('a stored value it does not offer is cleared, not left gating the screen', getViewAsTier() === null && !store.has('mvp_view_as_tier'))
   check('the dropdown says legacy for the old plans', viewAsLabel('creator') === 'Creator (legacy)' && viewAsLabel('studio') === 'Studio (legacy)' && viewAsLabel('pro') === 'Pro' && viewAsLabel('admin') === 'My view (Admin)')
+  // THE VIEWS (Seb, 2026-12-19: "i should also get a preview view of MVP users (free and pro)").
+  const values = VIEW_AS_OPTIONS.map((o) => o.value)
+  check('View as offers your view, MVP Pro, MVP Free with the full menu, the TRYBE-only app as Free and as Plus, and the legacy plans, in that order',
+    values.join(',') === 'admin,pro,trial,trybe-free,trybe-plus,creator,studio' && VIEW_AS_OPTIONS.find((o) => o.value === 'trial')?.label === 'MVP Free (full menu)' && VIEW_AS_OPTIONS.find((o) => o.value === 'pro')?.label === 'MVP Pro')
+  check('every tier View as knows has a view', VIEW_AS_TIERS.every((t) => values.includes(t)))
+  const lostView = VIEW_AS_OPTIONS.filter((o) => { chooseViewAs(o.value); return viewAsValue(getViewAsTier(), getViewAsFrame()) !== o.value || effectiveTier('admin') !== (o.tier ?? 'admin') })
+  check('every view reads back as itself after the reload, gated as its plan', lostView.length === 0)
+  chooseViewAs('trybe-plus'); chooseViewAs('trial')
+  check('MVP Free with the full menu drops the app preview', getViewAsFrame() === null && getViewAsTier() === 'trial')
+  chooseViewAs('trybe-free'); setViewAsTier('pro')
+  check('any other plan drops it, and so does going back to your own view', getViewAsFrame() === null && !store.has('mvp_view_as_frame') && (chooseViewAs('trybe-free'), chooseViewAs('admin'), getViewAsTier() === null && !store.has('mvp_view_as_frame')))
+  store.set('mvp_view_as_frame', 'plus'); store.set('mvp_view_as_tier', 'pro')
+  check('a stored app preview counts only while viewing as Free', getViewAsFrame() === null)
+  check('the views say no dashes', VIEW_AS_OPTIONS.every((o) => !/[\u2013\u2014]| - /.test(`${o.label} ${o.hint}`)))
   delete (globalThis as unknown as { window?: unknown }).window
 }
 

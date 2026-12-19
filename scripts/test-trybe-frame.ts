@@ -20,9 +20,10 @@ const DASH = /[\u2013\u2014]| - /
 // Who sees it.
 check('members do not have it yet', TRYBE_FRAME_FOR_MEMBERS === false)
 check('a member in the Free view does not see it while it is off', trybeOnlyFrame({ freeView: true, isAdmin: false }) === false)
-check('the team viewing as Free sees it', trybeOnlyFrame({ freeView: true, isAdmin: true }) === true)
+check('the team sees it on a TRYBE-only app view', trybeOnlyFrame({ freeView: true, isAdmin: true, adminPreview: true }) === true)
+check('the team on MVP Free with the full menu sees what members see today, even once members have it', trybeOnlyFrame({ freeView: true, isAdmin: true }) === false && trybeOnlyFrame({ freeView: true, isAdmin: true, adminPreview: false, forMembers: true }) === false)
 check('switched on, a Free or Plus member sees it', trybeOnlyFrame({ freeView: true, isAdmin: false, forMembers: true }) === true)
-check('never outside the Free view, team or not', trybeOnlyFrame({ freeView: false, isAdmin: true, forMembers: true }) === false && trybeOnlyFrame({ freeView: false, isAdmin: false, forMembers: true }) === false)
+check('never outside the Free view, team or not', trybeOnlyFrame({ freeView: false, isAdmin: true, adminPreview: true, forMembers: true }) === false && trybeOnlyFrame({ freeView: false, isAdmin: false, forMembers: true }) === false)
 
 // Where it starts.
 check('the Dashboard opens TRYBE', frameHome('/dashboard') === '/trybe' && frameHome('/') === '/trybe')
@@ -70,7 +71,7 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
 // Wiring.
 {
   const shell = read('components/layout/DashboardShellV2.tsx')
-  check('the shell decides the frame from the Free view and the team', /const trybeFrame = trybeOnlyFrame\(\{ freeView, isAdmin \}\)/.test(shell))
+  check('the shell decides the frame from the Free view and the team\u2019s View as', /const trybeFrame = trybeOnlyFrame\(\{ freeView, isAdmin, adminPreview: !!viewFrame \}\)/.test(shell) && /const framePlan: FramePlan = isAdmin \? \(viewFrame \?\? 'free'\)/.test(shell))
   check('no left menu in the frame', /\{!trybeFrame && <>\s*\{mobileOpen && \(/.test(shell))
   check('the frame top bar replaces the usual one', /\{trybeFrame \? \(\s*<TrybeFrameBar /.test(shell))
   check('the frame wraps the main column', /<TrybeFrameProvider on=\{trybeFrame\} plan=\{framePlan\}>/.test(shell))
@@ -94,7 +95,7 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
   check('the Pro panel is a dialog that Escape closes', /role="dialog" aria-modal="true"/.test(f) && /e\.key === 'Escape'\) onClose\(\)/.test(f))
   check('off, the frame is not found and draws no panel', /on \? \{ openPro, setAllowance, setPages \} : null/.test(f) && /\{on && pro && <ProPanel/.test(f))
   check('the SCOUT link names the Chrome Web Store', /SCOUT in the Chrome Web Store/.test(f))
-  check('the team can always get back to the admin view', /Back to the admin view/.test(f) && /setViewAsTier\(null\)/.test(f))
+  check('the team can always get back to the admin view, and switch views, with no left menu', /Back to the admin view/.test(f) && /chooseViewAs\('admin'\)/.test(f) && /VIEW_AS_OPTIONS\.map\(\(o\) => <option/.test(f))
   check('no app tour markers in the frame (that tour describes full MVP)', !/data-tour="app-/.test(f))
   const visible = (f.match(/>[^<>{}]*[A-Za-z][^<>{}]*</g) || []).join(' ')
   check('no dashes in the frame\u2019s words', !DASH.test(visible))

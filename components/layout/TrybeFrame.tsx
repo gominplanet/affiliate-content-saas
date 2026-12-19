@@ -18,7 +18,7 @@ import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { SCOUT_STORE_LISTING_URL } from '@/lib/scout-version'
 import { useTour } from '@/components/tour/TourHost'
-import { setViewAsTier } from '@/lib/view-as'
+import { chooseViewAs, VIEW_AS_OPTIONS } from '@/lib/view-as'
 
 /** A page the TRYBE menu shows this account, for the page search. */
 export interface FramePage { tab: string; label: string; group: string }
@@ -124,7 +124,7 @@ function PageSearch() {
   )
 }
 
-export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme, bell, extras, adminPlan, onAdminPlan }: {
+export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme, bell, extras, viewAs }: {
   plan: FramePlan
   isAdmin: boolean
   email: string | null | undefined
@@ -134,9 +134,8 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
   bell: { unread: number; invites: number; due: number }
   /** Shown only when there is something to do (Get or Update SCOUT). */
   extras?: ReactNode
-  /** The team's preview of the Plus bar (team only). */
-  adminPlan?: FramePlan
-  onAdminPlan?: (p: FramePlan) => void
+  /** The team's View as choice (lib/view-as): with no left menu, the strip carries the dropdown. */
+  viewAs?: string
 }) {
   const frame = useTrybeFrame()
   const { allowance } = useContext(ReadCtx)
@@ -151,15 +150,13 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
     <>
       {isAdmin && (
         <div className="px-4 py-1.5 text-[12px] font-semibold flex flex-wrap items-center gap-x-3 gap-y-1" style={{ background: '#FFF7E6', color: '#7A4B00', borderBottom: '1px solid #F2D59B' }}>
-          <span>Team view: the TRYBE-only app as {plus ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} members will see it. Members do not have it yet.</span>
-          {onAdminPlan && (
-            <span className="inline-flex rounded-md overflow-hidden" style={{ border: '1px solid #E8C77E' }}>
-              {(['free', 'plus'] as const).map((p) => (
-                <button key={p} type="button" onClick={() => onAdminPlan(p)} className="px-2 py-0.5" style={adminPlan === p ? { background: '#7A4B00', color: '#fff' } : undefined}>{p === 'free' ? 'Free bar' : 'Plus bar'}</button>
-              ))}
-            </span>
-          )}
-          <button type="button" className="underline" onClick={() => { setViewAsTier(null); window.location.reload() }}>Back to the admin view</button>
+          <span>Team view: the TRYBE-only app as {plus ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} members will see it{plus ? ' (the page under the bar is drawn as Free)' : ''}. Members do not have it yet.</span>
+          <label className="inline-flex items-center gap-1.5">View as
+            <select value={viewAs ?? 'admin'} onChange={(e) => { chooseViewAs(e.target.value); window.location.reload() }} className="rounded-md px-1.5 py-0.5 text-[12px] font-semibold" style={{ background: '#fff', color: '#7A4B00', border: '1px solid #E8C77E' }}>
+              {VIEW_AS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
+          <button type="button" className="underline" onClick={() => { chooseViewAs('admin'); window.location.reload() }}>Back to the admin view</button>
         </div>
       )}
       <header className="sticky top-0 z-30" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border-2, var(--border))' }}>
