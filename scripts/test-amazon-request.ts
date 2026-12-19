@@ -54,7 +54,8 @@ check('the most watched public video is ticked first; one Amazon does not show i
 const R = read('app/api/labs/amazon-match/route.ts')
 const post = R.slice(R.indexOf('export async function POST'))
 check('POST checks the same door as the page does', /canUseTrybePreview\('amazon_match', me\?\.tier\)/.test(post))
-check('pay talk is refused before anything is kept or written, naming the words', /const hits = termsHits\(message\)/.test(post) && post.indexOf('const hits = termsHits(message)') < post.indexOf("body.action === 'save_message'") && /termsHit\(text, \{ names:/.test(post))
+// The pay word ban is lifted (Seb, 2026-12-19: "lift the pay word ban"): the member’s own Amazon message is never refused for it.
+check('the member\u2019s own Amazon message is never refused for pay words', !/termsHits?\(/.test(post) && !/reads as talk about pay/.test(post) && !/from '@\/lib\/trybe-outreach'/.test(post))
 check('the message is kept in migration 500\u2019s column, and a database without it says so', /upsert\(\{ user_id: ownerId, amazon_message: message \|\| null/.test(post) && /until migration 500 is in Supabase/.test(post))
 check('each ticked video is checked on the server, whatever the page sends', /const checked = await amazonPickedVideos\(admin, ownerId/.test(post) && /if \(typeof got === 'string'\) \{ results\.push\(\{ brandId: r\.brand_id, ok: false, error: WHY\[got\]/.test(post))
 check('every way a ticked video can fail says why, and the usual request is named where it helps', ['none_ticked', 'not_yours', 'not_public', 'not_tied', 'everyday_only', 'not_read'].every((k) => new RegExp(`${k}: \\(n\\) => \``).test(post)) && /Request partnership with your usual message instead/.test(post))
@@ -98,11 +99,7 @@ check('no user-facing dash in the new words', ![P.slice(P.indexOf('Your Amazon r
   check('only the whole name is skipped, not the word on its own', termsHit('Hi Rush Charge team! What do you charge?', { names: ['Rush Charge'] }) != null)
   check('a name with dots or brackets is matched as written', termsHit('Hi Pay.Me (US) team!', { names: ['Pay.Me (US)'] }) === null && termsHit('Hi Pay Me (US) team!', { names: ['Pay.Me (US)'] }) != null)
   check('a product name in the message is skipped too', termsHit('My video of your Paid In Full Hoodie on Amazon', { names: ['Some Brand', 'Paid In Full Hoodie'] }) === null)
-  const R2 = read('app/api/labs/amazon-match/route.ts')
-  check('the Amazon request passes the brand and product names', /termsHit\(text, \{ names: \[r\.name, \.\.\.chosen\.map\(\(v\) => v\.product\)/.test(R2))
-  const T2 = read('app/api/labs/trybe/route.ts')
-  check('every request writer in the TRYBE route passes the names, none checks without them', (T2.match(/const named = \{ names: \[/g) || []).length === 4 && !/termsHit\(text\)|talksTerms\(text\)|talksTerms\(t\)/.test(T2))
-  check('the upload note box passes the brand and its products', /termsHits\(text, \{ names: \[brandName, \.\.\.products\] \}\)/.test(read('components/labs/TrybeUploadTell.tsx')))
+  // Since the ban was lifted (same day) no writer checks pay words at all: scripts/test-trybe-pay-words.ts.
 }
 
 if (fails.length) { console.error(`amazon-request: ${fails.length} failed`); for (const f of fails) console.error(`  ${f}`); process.exit(1) }

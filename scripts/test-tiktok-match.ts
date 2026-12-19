@@ -149,7 +149,7 @@ check('each card wears the Filmed on TikTok chip', /<FilmedChip filmed=\{b\.film
   check('the line goes right after the greeting, and the rest is kept as written', out.split('\n\n')[1] === line && out.endsWith('Speak soon,\nSeb') && out.startsWith('Hi Ninja Kitchen'))
   check('it is never added twice', withFilmedLine(out, line) === out)
   const R2 = read('app/api/labs/trybe/route.ts')
-  check('the request writer adds it for matched brands only, after the pay check', /const filmedFor = await filmedVideos\(admin, ownerId, ids\)/.test(R2) && /if \(fv\) text = withFilmedLine\(text, filmedLine\(/.test(R2) && R2.indexOf('withFilmedLine(text') < R2.indexOf('const lastHit = termsHit(text, named)'))
+  check('the request writer adds it for matched brands only, before the last amount check', /const filmedFor = await filmedVideos\(admin, ownerId, ids\)/.test(R2) && /if \(fv\) text = withFilmedLine\(text, filmedLine\(/.test(R2) && R2.indexOf('withFilmedLine(text') < R2.indexOf('const lastHit = madeUpAmount(text, own)'))
   const P2 = read('components/labs/TrybeTikTokMatch.tsx')
   check('each match has Request partnership, then Send request now and a way to read it first, and Write scripts', /Request partnership/.test(P2) && /Send request now/.test(P2) && /Read it first in Ready to send/.test(P2) && /Write scripts/.test(P2))
   check('a request already gone shows where it stands instead of a second request', /\{!gone && !drafted && \(/.test(P2))

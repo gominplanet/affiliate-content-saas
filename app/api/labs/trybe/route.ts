@@ -94,7 +94,7 @@ import {
   DRAFT_SYSTEM, draftUserPrompt, type ScannedBrand,
   cleanTerms, prefsKey, nicheOfKey, notFitNow, FIT_SYSTEM, fitUserPrompt, parseFit,
   readPay, payPasses, payRank, BROWSE_SORTS, PAY_TYPES, type BrowseSort, type PayType,
-  REPLY_SYSTEM, replyUserPrompt, replyBlanks, talksTerms, termsHit, termsHits, quoteHits, MIN_SEND_GAP_MS,
+  REPLY_SYSTEM, replyUserPrompt, replyBlanks, madeUpAmount, AMOUNT_RETRY, MIN_SEND_GAP_MS,
   nextFreeAt, MAX_DAILY_CAP, readReplySteps, claimsUnticked, REPLY_STEPS, parsePayTypes, payPassesAny } from '@/lib/trybe-outreach'
 
 export const runtime = 'nodejs'
@@ -934,11 +934,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: missing ? setupWords(tier, 'The niche settings need migration 416 in Supabase first.') : error.message }, { status: 500 })
     }
     if (coreChanged) { try { await admin.from('trybe_outreach_settings').update({ core_saved_at: now }).eq('user_id', ownerId) } catch { /* before 457: no drafts are marked */ } }
-    // A core message that talks pay is saved, and said: every message is
-    // written from it, and TRYBE messages never talk rates.
-    const coreHits = coreMessage ? termsHits(coreMessage) : []
-    const warning = coreHits.length ? `Your core message says ${quoteHits(coreHits)}, which reads as talk about pay, rates or prices. TRYBE brands set the pay, so MVP will not write requests from it until ${coreHits.length === 1 ? 'that part is' : 'those parts are'} out.` : null
-    return NextResponse.json({ ok: true, settings: await readSettings(admin, ownerId), ...(warning ? { warning } : {}) })
+    // A core message is the member's own words: no pay word is refused or
+    // warned about (Seb, 2026-12-19: "lift the pay word ban").
+    return NextResponse.json({ ok: true, settings: await readSettings(admin, ownerId) })
   }
 
   if (action === 'challenges') {
@@ -1719,12 +1717,15 @@ export async function POST(request: Request) {
     }
     try {
       let text = await write()
-      // The brand's own name and its products' names are never pay talk ("Rush Charge").
-      const named = { names: [brandName, ...products] }
-      const hit = text ? termsHit(text, named) : null
-      if (hit) text = await write(`\n\n(Your last try said “${hit}”, which talks about pay, rates or prices. Write it again without that or anything like it.)`)
+      // NEVER A SUM OF MONEY MVP MADE UP. Pay words are fine (Seb,
+      // 2026-12-19: "lift the pay word ban"); an amount none of the creator's
+      // own words hold is written once more, then not shown.
+      const own = [...creator, ...voice.map((v) => v.text)]
+      const hit = text ? madeUpAmount(text, own) : null
+      if (hit) text = await write(AMOUNT_RETRY(hit))
       if (!text) return NextResponse.json({ error: 'The message came back empty. Try again.' }, { status: 502 })
-      if (talksTerms(text, named)) return NextResponse.json({ error: `The message kept saying “${termsHit(text, named)}”, which reads as talk about pay. It is not shown.` }, { status: 502 })
+      const still = madeUpAmount(text, own)
+      if (still) return NextResponse.json({ error: `The message kept saying “${still}”, a sum of money you never wrote, and MVP never writes one. It is not shown. Try again.` }, { status: 502 })
       return NextResponse.json({ ok: true, text, voiced: voice.length > 0 })
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? `MVP could not write it: ${e.message}` : 'MVP could not write it.' }, { status: 502 })
@@ -1755,25 +1756,25 @@ export async function POST(request: Request) {
       })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_outreach_kickoff', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       let text = tidyDraft(scrubBanned((msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1500)
-      // NEVER RATES (house rule): a message that talks pay or a brand's ad
-      // budget is written once more, then refused. No exception: Seb took the
-      // first message's ad spend question out (2026-10-24).
-      // The brand's own name and its products' names are never pay talk ("Rush Charge").
-      const named = { names: [row.name, ...(f.products || []).map((p: unknown) => (typeof p === 'string' ? p : (p as { name?: string; title?: string } | null)?.name || (p as { title?: string } | null)?.title || ''))] }
-      const moneyOk = (t: string) => !talksTerms(t, named)
-      const firstHit = text ? termsHit(text, named) : null
+      // NEVER A SUM OF MONEY MVP MADE UP. Pay words are fine (Seb,
+      // 2026-12-19: "lift the pay word ban"); an amount none of the creator's
+      // own words hold (core message, facts, their messages) is written once
+      // more, then not shown.
+      const own = [settings.coreMessage, ...creator, ...voice.map((v) => v.text)]
+      const moneyOk = (t: string) => !madeUpAmount(t, own)
+      const firstHit = text ? madeUpAmount(text, own) : null
       if (firstHit) {
         const again = await createAnthropicClient().messages.create({
           model: MODEL, max_tokens: 500,
           system: (action === 'kickoff' ? KICKOFF_SYSTEM(BANNED_RULE) : FOLLOWUP_SYSTEM(BANNED_RULE)) + (voice.length ? `\n${VOICE_RULE}` : ''),
           messages: [{ role: 'user', content: (action === 'kickoff'
             ? kickoffUserPrompt({ coreMessage: settings.coreMessage, creator, brand: facts })
-            : `CREATOR FACTS:\n${creator.join('\n') || '(none)'}\n\nBRAND:\n${brandBlock(facts)}`) + voiceBlock(voice) + `\n\n(Your last try said “${firstHit}”, which talks about pay, rates or prices. On TRYBE the brand sets the pay and TRYBE pays the creator. Write it again without that or anything like it.)` }],
+            : `CREATOR FACTS:\n${creator.join('\n') || '(none)'}\n\nBRAND:\n${brandBlock(facts)}`) + voiceBlock(voice) + AMOUNT_RETRY(firstHit) }],
         })
         text = tidyDraft(scrubBanned((again.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1500)
       }
       if (!text) return NextResponse.json({ error: 'The message came back empty. Try again.' }, { status: 502 })
-      if (!moneyOk(text)) return NextResponse.json({ error: `The message kept saying “${termsHit(text, named)}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it is not shown. Press it again.` }, { status: 502 })
+      if (!moneyOk(text)) return NextResponse.json({ error: `The message kept saying “${madeUpAmount(text, own)}”, a sum of money you never wrote, and MVP never writes one. It is not shown. Press it again.` }, { status: 502 })
       // Kept so it is there next visit; before migration 425 it is only shown.
       try { await admin.from('trybe_brands').update({ kickoff_draft: text, updated_at: now }).eq('user_id', ownerId).eq('brand_id', brandId) } catch { /* shown either way */ }
       return NextResponse.json({ ok: true, text, researched: !!(f.summary || f.products.length) })
@@ -3310,12 +3311,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (!ids.length) return NextResponse.json({ ok: true, results: [] })
     const settings = await readSettings(admin, ownerId)
     if (!settings.coreMessage.trim()) return NextResponse.json({ error: 'Write your core message first.' }, { status: 400 })
-    // A request keeps the core message nearly word for word, so a core message
-    // that talks pay makes every request fail: said once, up front, naming the
-    // words, before anything is written (Seb, 2026-10-24: "draft could not be
-    // written", with no reason).
-    const coreHits = termsHits(settings.coreMessage)
-    if (coreHits.length) return NextResponse.json({ error: `Your core message says ${quoteHits(coreHits)}, which reads as talk about pay or rates. TRYBE brands set the pay, so no request was written. Take ${coreHits.length === 1 ? 'that part' : 'those parts'} out of your core message, press Save message, and write again.` }, { status: 400 })
+    // The core message is the member's own words, pay words included (Seb,
+    // 2026-12-19: "lift the pay word ban"): nothing is refused for them.
     // YOUR OWN MESSAGE, NO AI (TRYBE MVP Free; Seb, 2026-11-19: "send their
     // automatic message, not necessarily AI message"): the core message with
     // the brand's name in it (lib/trybe-free templateRequest), and the line
@@ -3384,18 +3381,18 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           return tidyDraft(scrubBanned((msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')))
         }
         let text = await write()
-        // NEVER RATES (house rule): once more, told the words, then refused, saying which.
-        // The brand's own name and the product names in its lines are never pay talk ("Rush Charge").
+        // NEVER A SUM OF MONEY MVP MADE UP: once more, told which, then not
+        // kept. Pay words are fine (Seb, 2026-12-19: "lift the pay word ban").
         const fv = filmedFor.get(r.brand_id)
         const av = fv ? undefined : amazonFor.get(r.brand_id)
-        const named = { names: [r.name, fv?.product, av?.product, ...(products || []).map((p: unknown) => (typeof p === 'string' ? p : (p as { name?: string } | null)?.name || ''))] }
-        const firstHit = text ? termsHit(text, named) : null
-        if (firstHit) text = await write(`\n\n(Your last try said “${firstHit}”, which talks about pay, rates or prices. On TRYBE the brand sets the pay. Write it again without that or anything like it.)`)
+        const own = [settings.coreMessage, ...draftVoice.map((v) => v.text)]
+        const firstHit = text ? madeUpAmount(text, own) : null
+        if (firstHit) text = await write(AMOUNT_RETRY(firstHit))
         if (!text) throw new Error('The draft came back empty.')
         if (fv) text = withFilmedLine(text, filmedLine({ core: settings.coreMessage, url: fv.url, product: fv.product, brand: String(r.name || '') }))
         else if (av) text = withFilmedLine(text, amazonFilmedLine({ core: settings.coreMessage, url: av.url, product: av.product, brand: String(r.name || '') }))
-        const lastHit = termsHit(text, named)
-        if (lastHit) throw new Error(`The draft kept saying “${lastHit}”, which reads as talk about pay or rates. TRYBE brands set the pay, so it was not kept. Try again.`)
+        const lastHit = madeUpAmount(text, own)
+        if (lastHit) throw new Error(`The draft kept saying “${lastHit}”, a sum of money you never wrote, and MVP never writes one, so it was not kept. Try again.`)
         const { data: saved, error: upErr } = await admin.from('trybe_brands').update({
           draft: text, drafted_at: new Date().toISOString(), status: 'drafted', error: null,
           site_summary: summary || null, site_products: products, site_error: siteError, site_fetched_at: fresh ? r.site_fetched_at : sf.fetchedAt,
@@ -4354,9 +4351,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const steps = readReplySteps(body.steps)
     try {
       // NO RATES ON TRYBE (Seb, 2026-10-14: "we should not ask for rates and
-      // such when replying to trybe brands.. this is not like amazon"). The
-      // brand sets the pay on TRYBE; a suggestion that still talks money or
-      // terms is written again once, then refused rather than shown.
+      // such when replying to trybe brands.. this is not like amazon"): the
+      // writer is told so. Pay words are no longer refused (Seb, 2026-12-19:
+      // "lift the pay word ban"); a sum of money that neither the creator nor
+      // the brand wrote is written again once, then not shown.
       const ask = async (extra: string) => {
         const msg = await createAnthropicClient().messages.create({
           model: MODEL,
@@ -4368,15 +4366,15 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         return tidyDraft(scrubBanned((msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1200)
       }
       let text = await ask('')
-      // The brand's own name is never pay talk ("Rush Charge").
-      const named = { names: [brandName] }
-      const firstHit = text ? termsHit(text, named) : null
-      if (firstHit) text = await ask(`\n\n(Your last try said “${firstHit}”, which talks about rates, pay, deliverables or terms. On TRYBE the brand sets the pay. Write it again without that or anything like it.)`)
+      const own = [settings.coreMessage, ...creator, ...voice.map((v) => v.text), ...messages.map((m) => m.text)]
+      const firstHit = text ? madeUpAmount(text, own) : null
+      if (firstHit) text = await ask(AMOUNT_RETRY(firstHit))
       // NEVER SAYS A STEP IS DONE THAT WAS NOT TICKED: written again once, then refused.
       const claimed = (t: string) => claimsUnticked(t, steps).map(k => REPLY_STEPS.find(s => s.id === k)!.done.toLowerCase())
       if (text && claimed(text).length) text = await ask(`\n\n(Your last try said the creator ${claimed(text).join(' and ')}, which they have not ticked. Do not say that. If it is the next step, say they will do it next.)`)
       if (!text) return NextResponse.json({ error: 'The suggestion came back empty. Try again.' }, { status: 502 })
-      if (talksTerms(text, named)) return NextResponse.json({ error: `The suggestion kept saying “${termsHit(text, named)}”, which reads as talk about rates or terms. TRYBE brands set those, so it is not shown. Press Suggest another.` }, { status: 502 })
+      const still = madeUpAmount(text, own)
+      if (still) return NextResponse.json({ error: `The suggestion kept saying “${still}”, a sum of money neither you nor the brand wrote, and MVP never writes one. It is not shown. Press Suggest another.` }, { status: 502 })
       if (claimed(text).length) return NextResponse.json({ error: `The suggestion kept saying you ${claimed(text).join(' and ')}, which you have not ticked, so it is not shown. Tick it if it is true, or press Suggest another.` }, { status: 502 })
       return NextResponse.json({ ok: true, text, blanks: replyBlanks(text) })
     } catch (e) {

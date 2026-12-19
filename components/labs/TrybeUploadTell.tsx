@@ -9,14 +9,14 @@
 // the box says which one it is showing and why. Send
 // puts it in the brand's TRYBE chat through SCOUT and says Sent only once it
 // shows in the chat (trybe-chat-send); Open the chat opens it in the Inbox.
-// No chat yet, telling them already today, a message that talks pay: each is
-// said, so a box that did nothing never looks like one that sent.
+// No chat yet, telling them already today: each is said, so a box that did
+// nothing never looks like one that sent. The words are the creator's to
+// send, pay words included (Seb, 2026-12-19: "lift the pay word ban").
 
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, Send, MessageCircle, Check, AlertTriangle, ExternalLink } from 'lucide-react'
+import { Loader2, Send, MessageCircle, Check, ExternalLink } from 'lucide-react'
 import type { Conversation } from '@/components/labs/TrybeInbox'
 import { sendInTrybeChat } from '@/components/labs/trybe-chat-send'
-import { termsHits } from '@/lib/trybe-outreach'
 import { uploadNoteText, readTold, rememberTold, toldToday } from '@/lib/trybe-upload-note'
 import { brandPageUrl } from '@/lib/trybe-brand-page'
 import { readVoice, rememberMvpText } from '@/components/labs/useTrybeVoice'
@@ -77,10 +77,8 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
   // brand, unless the creator already changed the words.
   useEffect(() => { if (showing && !edited.current) void write() }, [showing, ask]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The brand's own name and its products' names are never pay talk ("Rush Charge").
-  const payWords = termsHits(text, { names: [brandName, ...products] })
   const send = async () => {
-    if (!chat || payWords.length) return
+    if (!chat) return
     setSending(true); setResult(null)
     try {
       const r = await sendInTrybeChat(chat.id, text.trim(), me, myName)
@@ -123,9 +121,6 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
               </p>
             </>
           )}
-          {payWords.length > 0 && (
-            <p className="text-[12.5px] mt-1 inline-flex items-start gap-1.5" style={{ color: '#B45309' }}><AlertTriangle size={13} className="mt-0.5 flex-shrink-0" /> <span>TRYBE messages never talk pay. Take out: {payWords.join(', ')}.</span></p>
-          )}
           {!canChat ? (
             <p className="text-[12.5px] mt-2" style={soft}>Sending in TRYBE chats needs SCOUT with TRYBE chats switched on. You can copy the message and send it on TRYBE.</p>
           ) : !chatsRead ? (
@@ -137,7 +132,7 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
             </p>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void send()} disabled={sending || made.by === 'writing' || !text.trim() || payWords.length > 0}
+              <button type="button" onClick={() => void send()} disabled={sending || made.by === 'writing' || !text.trim()}
                 className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50" style={{ background: 'var(--accent)' }}>
                 {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send in {brandName} chat
               </button>

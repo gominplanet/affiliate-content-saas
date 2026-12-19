@@ -26,7 +26,8 @@ check('told today is said; told yesterday is not', toldToday({ b1: new Date('202
 const U = read('components/labs/TrybeUpload.tsx'), T = read('components/labs/TrybeUploadTell.tsx'), O = read('components/labs/TrybeOutreach.tsx')
 check('one box per brand, for videos confirmed in its review', /if \(v\.stage !== 'in_review' \|\| !v\.choice\.brandId\) continue/.test(U) && /<TrybeUploadTell key=\{brandId\}/.test(U) && /chat=\{inbox \? chatFor\(g\.brandName, inbox\.convos\) : null\}/.test(U))
 check('sent only by a tap, through the send that confirms it in the chat', /onClick=\{\(\) => void send\(\)\}/.test(T) && /await sendInTrybeChat\(chat\.id, text\.trim\(\), me, myName\)/.test(T) && !/useEffect\([^)]*send\(/.test(T))
-check('pay words block the send and are named', /const payWords = termsHits\(text, \{ names: \[brandName, \.\.\.products\] \}\)/.test(T) && /disabled=\{sending \|\| made\.by === 'writing' \|\| !text\.trim\(\) \|\| payWords\.length > 0\}/.test(T) && /TRYBE messages never talk pay/.test(T))
+// The pay word ban is lifted (Seb, 2026-12-19: "lift the pay word ban"): the creator sends their own words.
+check('pay words never block the send', !/termsHits/.test(T) && /disabled=\{sending \|\| made\.by === 'writing' \|\| !text\.trim\(\)\}/.test(T) && !/TRYBE messages never talk pay/.test(T))
 check('no chat, still reading, no SCOUT and told today are each said', /You do not have a chat with \{brandName\} on TRYBE yet/.test(T) && /Reading your TRYBE chats/.test(T) && /Sending in TRYBE chats needs SCOUT/.test(T) && /You told \$\{brandName\} at \$\{time\(told\)\} today/.test(T))
 check('Open the chat opens that chat in the Inbox', /<TrybeUpload inbox=\{inbox\} canChat=\{canInbox\} onOpenChat=\{\(id\) => \{ setOpenChat\(o => \(\{ id, n: \(o\?\.n \?\? 0\) \+ 1 \}\)\); setTab\('inbox'\) \}\} \/>/.test(O))
 
@@ -35,7 +36,7 @@ const R = read('app/api/labs/trybe/route.ts')
 const writer = R.slice(R.indexOf("if (action === 'upload_note')"), R.indexOf("if (action === 'kickoff' || action === 'followup')"))
 check('the server writes it from the creator\'s own messages', writer.length > 200 && /readVoiceBody\(body\.voice\)/.test(writer) && /VOICE_RULE/.test(writer) && /voiceBlock\(voice\)/.test(writer))
 check('it is spend gated and counted', /spendGate\(userId, tier\)/.test(writer) && /feature: 'trybe_upload_note'/.test(writer))
-check('pay talk is written once more, then refused, never shown', /termsHit\(text, named\)/.test(writer) && /if \(talksTerms\(text, named\)\) return NextResponse\.json\(\{ error/.test(writer) && /BANNED_RULE/.test(writer))
+check('a sum of money MVP made up is written once more, then refused, never shown', /const hit = text \? madeUpAmount\(text, own\) : null/.test(writer) && /if \(hit\) text = await write\(AMOUNT_RETRY\(hit\)\)/.test(writer) && /if \(still\) return NextResponse\.json\(\{ error/.test(writer) && /BANNED_RULE/.test(writer))
 check('no dashes reach the box', /replace\(\/\\s\*\[–—\]\\s\*\/g, ', '\)/.test(writer))
 check('any brand they sent to, joined through MVP or not', !/from\('trybe_brands'\)/.test(writer))
 check('the box asks for it with the voice samples', /action: 'upload_note'/.test(T) && /const voice = readVoice\(\)/.test(T))

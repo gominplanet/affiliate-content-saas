@@ -25,9 +25,8 @@ import { brandIndex, matchAmazonVideos, asinsOf, titleStarts, type AmazonVideoRo
 import { brandKey } from '@/lib/brand-normalize'
 import { isAmazonMatch } from '@/lib/amazon-match-words'
 import { brandFactsOf, FACT_COLS, FACT_COLS_BASE, type AmazonBrandFacts } from '@/lib/amazon-match-facts'
-import { amazonAskText, productWords, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
+import { amazonAskText, AMAZON_ASK_MAX, AMAZON_ASK_MAX_VIDEOS } from '@/lib/amazon-request'
 import { amazonPickedVideos, type PickRefusal } from '@/lib/amazon-filmed'
-import { termsHits, termsHit, quoteHits } from '@/lib/trybe-outreach'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -359,10 +358,9 @@ export async function POST(req: Request) {
   if (!canUseTrybePreview('amazon_match', me?.tier)) return NextResponse.json({ error: 'Match my Amazon is part of TRYBE. Open TRYBE MVP Free (free, no card) to use it.' }, { status: 403 })
   const body = await req.json().catch(() => ({})) as Record<string, unknown>
   const message = String(body.message ?? '').replace(/\r\n/g, '\n').slice(0, AMAZON_ASK_MAX).trim()
-  // NEVER RATES (house rule): the message is refused before anything is kept
-  // or written, naming the words.
-  const hits = termsHits(message)
-  if (hits.length) return NextResponse.json({ error: `Your Amazon message says ${quoteHits(hits)}, which reads as talk about pay or rates. TRYBE brands set the pay, so nothing was ${body.action === 'save_message' ? 'saved' : 'written'}. Take ${hits.length === 1 ? 'that part' : 'those parts'} out and try again.` }, { status: 400 })
+  // The member's own words: no pay word is refused (Seb, 2026-12-19: "lift
+  // the pay word ban"). MVP writes no words of its own here, so no amount is
+  // MVP's either.
 
   if (body.action === 'save_message') {
     const { error } = await admin.from('trybe_outreach_settings').upsert({ user_id: ownerId, amazon_message: message || null, updated_at: new Date().toISOString() })
@@ -403,9 +401,6 @@ export async function POST(req: Request) {
       if (typeof got === 'string') { results.push({ brandId: r.brand_id, ok: false, error: WHY[got](r.name || 'this brand') }); continue }
       const chosen = got.slice(0, AMAZON_ASK_MAX_VIDEOS)
       const text = amazonAskText({ message, brand: String(r.name || ''), core, videos: chosen })
-      // The brand's own name and its products' names are never pay talk ("Rush Charge").
-      const hit = termsHit(text, { names: [r.name, ...chosen.map((v) => v.product), ...chosen.map((v) => productWords(v.product, String(r.name || '')))] })
-      if (hit) { results.push({ brandId: r.brand_id, ok: false, error: `The message for ${r.name || 'this brand'} says \u201c${hit}\u201d, which reads as talk about pay or rates, so it was not written.` }); continue }
       const at = new Date().toISOString()
       const { data: saved, error } = await admin.from('trybe_brands').update({ draft: text, drafted_at: at, status: 'drafted', error: null, updated_at: at })
         .eq('user_id', ownerId).eq('brand_id', r.brand_id).in('status', ['new', 'drafted', 'failed', 'not_fit']).select('brand_id')

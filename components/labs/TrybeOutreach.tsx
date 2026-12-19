@@ -40,7 +40,7 @@ import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, 
 import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, plusAllowances } from '@/lib/trybe-plan'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
-import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP, termsHits, quoteHits } from '@/lib/trybe-outreach'
+import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
 import TrybeInbox, { fetchTrybeInbox, lastIsMine, readConversation, listOf as chatListOf, type Conversation } from '@/components/labs/TrybeInbox'
 import { CHAT_PAGE, CHAT_PAGES_MAX } from '@/lib/trybe-inbox-search'
 import { reportTrybeInbox, inboxSnapshot, reportTrybeInvites, invitesSnapshot, whoWrote } from '@/lib/trybe-alerts'
@@ -2817,11 +2817,6 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // working, and a draft never touches a brand being sent (the server writes
   // drafts only to brands still waiting).
   const busy = !!finding || pageRunning
-  // Said on the card as you type: the server writes no request from a core
-  // message that talks pay, and names the same words (lib/trybe-outreach).
-  // A plain call, never a hook: this is below the loading return, and a hook
-  // here crashed the page (2026-10-24).
-  const coreHits = termsHits(core)
   // WHAT CHANGED CAN MESSAGE TOO (Seb, 2026-10-16): the same draft and send
   // steps as Find brands and Ready to send, handed to the brand details there.
   // Not on the Amazon plan's preview, which only shows the details.
@@ -3548,7 +3543,6 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               {saved?.core.trim() && <button onClick={() => { setCore(saved.core); setEditingCore(false) }} className="text-[12px] font-semibold" style={soft}>Cancel</button>}
             </div>
           </>)}
-          {coreHits.length > 0 && <p className="text-[12px] mt-2 font-semibold" style={{ color: '#B45309' }}>Your core message says {quoteHits(coreHits)}, which reads as talk about pay or rates. TRYBE brands set the pay, so MVP will not write requests from it until {coreHits.length === 1 ? 'that part is' : 'those parts are'} out.</p>}
         </div>}
           </>)
           if (!(v2 && !preview && core.trim() && !editingCore)) return setup

@@ -518,11 +518,57 @@ export function quoteHits(hits: string[]): string {
   return q.length <= 1 ? (q[0] || '') : `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}`
 }
 
-/** A reply that talks money or terms, which a TRYBE reply never should: the
- *  brand sets the pay on TRYBE (Seb, 2026-10-14). Pure. */
+/** Whether a message talks money or terms. Since the pay word ban was
+ *  lifted (Seb, 2026-12-19: "lift the pay word ban") nothing is refused for
+ *  it: it only keeps a member's money asks out of their learned everyday
+ *  voice (asksMoney). Pure. */
 export function talksTerms(text: string, o: TermsOptions = {}): boolean {
   return termsHit(text, o) != null
 }
+
+// AN AMOUNT MVP MADE UP (Seb, 2026-12-19: "lift the pay word ban"). The words
+// about pay are refused nowhere now: a member's own message may say pay,
+// rates, charge or commission, and MVP's drafts are not refused for them.
+// What stays is that MVP never writes a price ("Ask, no amounts"): a sum of
+// money in a draft MVP wrote that none of the member's own words hold (their
+// core message, their messages, the conversation it answers).
+const MONEY = /\$\s?\d[\d,]*(?:\.\d+)?(?:\s*(?:million|billion|thousand)\b|(?:mm|bn|k|m|b)\b)?|\b\d[\d,]*(?:\.\d+)?\s*(?:dollars|bucks|usd)\b/gi
+
+/** One sum of money written any way, as its value: "$2,500", "2500 dollars",
+ *  "$2.5k" and "$2500" are the same, and so are "$250K" and "$250 thousand". Pure. */
+function amountKey(m: string): string {
+  const t = m.toLowerCase().replace(/[$,\s]/g, '').replace(/dollars|bucks|usd/g, '')
+  const n = parseFloat(t)
+  if (!Number.isFinite(n)) return t
+  const times = /(million|mm|m)$/.test(t) ? 1e6 : /(billion|bn|b)$/.test(t) ? 1e9 : /(thousand|k)$/.test(t) ? 1e3 : 1
+  return String(Math.round(n * times * 100) / 100)
+}
+
+/** Each sum of money in `text` that none of `own` holds, with a word or two
+ *  around it so a person can find it, at most `max`. Pure. */
+export function madeUpAmounts(text: string, own: Array<string | null | undefined> = [], max = 5): string[] {
+  const owned = new Set<string>()
+  for (const o of own) for (const m of String(o || '').matchAll(MONEY)) owned.add(amountKey(m[0]))
+  const src = String(text || '')
+  const out: string[] = []
+  for (const m of src.matchAll(MONEY)) {
+    if (owned.has(amountKey(m[0]))) continue
+    const at = m.index ?? 0
+    const pre = src.slice(0, at).match(/([^\s.!?]+\s+)?$/)?.[0] || ''
+    const post = (src.slice(at + m[0].length).match(/^\S*(\s+\S+){0,2}/)?.[0] || '').replace(/([.!?])(\s[\s\S]*)?$/, '$1')
+    out.push(src.slice(at - pre.length, at + m[0].length + post.length).replace(/\s+/g, ' ').trim().slice(0, 100))
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/** The first sum of money MVP made up, or null. Pure. */
+export function madeUpAmount(text: string, own: Array<string | null | undefined> = []): string | null {
+  return madeUpAmounts(text, own, 1)[0] ?? null
+}
+
+/** What MVP tells its writer when a try made up an amount. */
+export const AMOUNT_RETRY = (hit: string) => `\n\n(Your last try said \u201c${hit}\u201d, a sum of money the creator never wrote. Never write an amount of money. Write it again without it.)`
 
 /** A message about money the creator raised themselves (a retainer ask:
  *  lib/trybe-retainer), never learned as their everyday voice. Replies may
