@@ -240,7 +240,8 @@ export async function GET() {
   const ccLeft = asins.filter((a) => !ccRead.has(a)).length
   if (missingFn) notes.push('Creator Connections cannot be read until migration 381 is in Supabase, so no match says Creator Connections.')
   if (ccFailed) notes.push('Amazon\u2019s Creator Connections list could not all be read just now, so some matches it would make sure show as likely or are missing.')
-  if (noKeep) notes.push('MVP cannot keep what it reads from Creator Connections until migration 499 is in Supabase, so each Match starts that read over.')
+  // Said only when it cost something: products left unread this time.
+  if (noKeep && ccLeft > 0) notes.push(`MVP ran out of time with ${ccLeft.toLocaleString()} products not looked up in Creator Connections, and cannot keep what it read until migration 499 is in Supabase, so each Match starts that read over.`)
 
   const t = Date.now()
   const matches = matchAmazonVideos({ rows: named, index, amazonBrandOf, ccBrandsOf }).slice(0, 600)

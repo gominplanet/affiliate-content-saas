@@ -112,11 +112,14 @@ export function matchAmazonVideos(input: {
     const everyday = nameForm(f.brand.name).strength === 'everyday'
     const sureness: AmazonSureness = kinds.has('cc') || (kinds.has('brand') && !everyday) ? 'sure'
       : kinds.has('brand') || !everyday ? 'likely' : 'maybe'
-    const first = (k: AmazonHow) => products.find((p) => p.how === k)
+    // The example is a product MVP holds a name for when there is one; a
+    // product with none is called by its ASIN, never quoted as if it were a name.
+    const first = (k: AmazonHow) => products.find((p) => p.how === k && shortTitle(p.title)) || products.find((p) => p.how === k)
+    const call = (p: { asin: string; title: string | null }, start: boolean) => { const t = shortTitle(p.title); return t ? `\u201C${t}\u201D` : `${start ? 'The' : 'the'} product ${p.asin}` }
     const how: AmazonMatch['how'] = []
     const cc = first('cc'), br = first('brand'), ti = first('title')
-    if (cc) how.push({ kind: 'cc', text: `\u201C${shortTitle(cc.title) || cc.asin}\u201D is in a Creator Connections campaign on Amazon under ${f.ccName || f.brand.name}` })
-    if (br) how.push({ kind: 'brand', text: `Amazon lists \u201C${shortTitle(br.title) || br.asin}\u201D under the brand ${f.amazonName || f.brand.name}` })
+    if (cc) how.push({ kind: 'cc', text: `${call(cc, true)} is in a Creator Connections campaign on Amazon under ${f.ccName || f.brand.name}` })
+    if (br) how.push({ kind: 'brand', text: `Amazon lists ${call(br, false)} under the brand ${f.amazonName || f.brand.name}` })
     if (ti) how.push({ kind: 'title', text: `The product\u2019s name on Amazon starts with ${f.brand.name}: \u201C${shortTitle(ti.title)}\u201D` })
     out.push({ brandId: f.brand.id, name: f.brand.name, sureness, how, products, videos: new Set(products.flatMap((p) => p.acis)).size })
   }

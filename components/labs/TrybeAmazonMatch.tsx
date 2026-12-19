@@ -283,7 +283,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: {
         <ul className="mt-2 space-y-1.5">
           {products.map((p) => (
             <li key={p.asin} className="text-[12.5px] rounded-lg px-2.5 py-1.5" style={{ background: 'var(--surface-2)' }}>
-              <span className="block leading-snug [overflow-wrap:anywhere]" style={{ color: 'var(--text)' }}>{shortTitle(p.title, 110) || p.asin}</span>
+              <span className="block leading-snug [overflow-wrap:anywhere]" style={{ color: 'var(--text)' }}>{shortTitle(p.title, 110) || <>Product {p.asin} <span style={soft}>(MVP holds no name for it)</span></>}</span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <a href={`https://www.amazon.com/dp/${p.asin}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline font-semibold" style={{ color: ACCENT }}>See it on Amazon <ExternalLink size={10} /></a>
                 {p.acis.slice(0, 3).map((aci, i) => {
