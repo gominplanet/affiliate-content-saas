@@ -6,8 +6,19 @@
 // balance falls back to the standard voice when it hits zero, so dubbing never
 // blocks. Admin is unlimited (null).
 
+import { createAdminClient } from '@/lib/supabase/admin'
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = any
+
+// THE LEDGER IS SERVER ONLY. The balance function takes the grant and the
+// period from its caller, so a member holding their own client could grant
+// themselves any number of credits, and the spend function takes any account
+// id. Migration 502 closes both to members; they are called with the service
+// key here, whatever client the caller passes (kept in the signature so the
+// callers did not change).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ledger = (): any => createAdminClient()
 
 /** Monthly cloned-voice credit grant per tier. Pro is the only paid tier that
  *  can dub (the route gates to pro/admin). Tune here as plans evolve. */
@@ -34,7 +45,8 @@ export async function dubCreditBalance(sb: Sb, userId: string, tier: string, per
   const grant = dubCreditsForTier(tier)
   if (grant === null) return null
   try {
-    const { data } = await sb.rpc('dub_credits_balance', { p_user: userId, p_period: dubPeriodKey(periodStart), p_grant: grant })
+    void sb
+    const { data } = await ledger().rpc('dub_credits_balance', { p_user: userId, p_period: dubPeriodKey(periodStart), p_grant: grant })
     return typeof data === 'number' ? data : 0
   } catch { return 0 }
 }
@@ -45,7 +57,8 @@ export async function spendDubCredit(sb: Sb, userId: string, tier: string, perio
   const grant = dubCreditsForTier(tier)
   if (grant === null) return { spent: true, balance: null }
   try {
-    const { data } = await sb.rpc('dub_credits_spend', { p_user: userId, p_period: dubPeriodKey(periodStart), p_grant: grant })
+    void sb
+    const { data } = await ledger().rpc('dub_credits_spend', { p_user: userId, p_period: dubPeriodKey(periodStart), p_grant: grant })
     const n = typeof data === 'number' ? data : -1
     return n >= 0 ? { spent: true, balance: n } : { spent: false, balance: 0 }
   } catch {
