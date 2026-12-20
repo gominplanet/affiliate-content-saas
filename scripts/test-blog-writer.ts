@@ -198,6 +198,21 @@ const env = (v?: string): NodeJS.ProcessEnv =>
     cacheReadRatio('claude-haiku-4-5-20251001') === 0.1)
   check('an answer with no model counts at 0.1x, the dearer side', cacheReadRatio(undefined) === 0.1)
 
+  // The social launch kit moved with the writer (Seb, 2026-12-20).
+  const KIT = readFileSync('app/api/social-launch-kit/generate/route.ts', 'utf8')
+  const kitCode = KIT.split('\n').filter(l => !l.trim().startsWith('//')).join('\n')
+  check('the social launch kit is written by Opus 5.5',
+    /const KIT_MODEL = 'claude-opus-5-5'/.test(KIT) && !/claude-opus-4-8/.test(KIT))
+  check('the kit keeps adaptive thinking with its effort set, and forces no tool',
+    /thinking: \{ type: 'adaptive' \}/.test(kitCode) && /output_config: \{ effort: 'medium' \}/.test(kitCode) &&
+    !/type: 'disabled'|budget_tokens|tool_choice/.test(kitCode))
+  check('the kit has room for thinking and the JSON', /max_tokens: 16000/.test(kitCode))
+  check('a declined kit is written on Opus 5, and a second decline is said as one',
+    /if \(writerDeclined\(msg\)\.retry\)[\s\S]{0,80}model = KIT_FALLBACK_MODEL/.test(kitCode) &&
+    /if \(writerDeclined\(msg\)\.declined\)[\s\S]{0,200}safety check flagged the topic/.test(kitCode))
+  check('the kit\u2019s cost is logged under the model that ran',
+    (kitCode.match(/feature: 'social-launch-kit', model \}/g) ?? []).length === 2)
+
   const ROUTE2 = readFileSync('app/api/blog/generate/route.ts', 'utf8')
   const CAMP = readFileSync('app/api/campaigns/generate/route.ts', 'utf8')
   check('blog_posts.ai_model says the real writer on blog posts',

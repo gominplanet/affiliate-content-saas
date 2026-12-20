@@ -18,6 +18,7 @@ import { spendGate } from '@/lib/ai-spend'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { scrubBanned, BANNED_RULE } from '@/lib/scrub'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
+import { writerDeclined } from '@/lib/blog-writer'
 import { toUserMessage } from '@/lib/friendly-error'
 import { LAUNCH_PLATFORMS, kitSlot, cleanNiche, NICHE_KIT_PLATFORMS, type LaunchPlatform, type SocialKit } from '@/lib/social-launch-kit'
 import { tierAllowsFinders, type Tier } from '@/lib/tier'
@@ -25,6 +26,12 @@ import { getDefaultSite } from '@/lib/wordpress-sites'
 import { nicheKitUsage, nicheKitLimitMessage, recordNicheKit, NICHE_KITS_PER_MONTH } from '@/lib/niche-kit-limit'
 
 export const maxDuration = 120
+
+// Opus 5.5 since 2026-12-20 (Seb), moved from Opus 4.8 with the blog writer:
+// $4/$20 against $5/$25. Opus 5 writes the kit when Opus 5.5 declines it (its
+// biology safety check can trip on a supplement or skincare niche by mistake).
+const KIT_MODEL = 'claude-opus-5-5'
+const KIT_FALLBACK_MODEL = 'claude-opus-5'
 
 export async function POST(request: Request) {
   const supabase = await createServerClient()
@@ -131,18 +138,32 @@ Everything must be specific to THIS brand and ${niche ? `the ${niche} niche` : '
   let raw = ''
   try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-    const stream = client.messages.stream({
-      model: 'claude-opus-4-8',
-      // Headroom so adaptive-thinking tokens + the Pinterest boards array can't
-      // truncate the JSON mid-object (you only pay for tokens actually used).
-      max_tokens: 6000,
+    const write = (model: string) => client.messages.stream({
+      model,
+      // A ceiling, not a cost: thinking counts toward it, and at 6000 a long
+      // think plus the Pinterest boards array could cut the JSON off mid-object.
+      // Only the tokens actually used are paid for.
+      max_tokens: 16000,
+      // Adaptive is the only thinking mode Opus 5.5 accepts ('disabled' and a
+      // fixed budget 400). Effort set on purpose: Opus 5.5 defaults to medium
+      // where Opus 4.8 ran at high, and medium on 5.5 is the stronger of the two.
       thinking: { type: 'adaptive' },
+      output_config: { effort: 'medium' },
       system,
       messages: [{ role: 'user', content: userMsg }],
-    })
-    const msg = await stream.finalMessage()
+    }).finalMessage()
+    let model = KIT_MODEL
+    let msg = await write(model)
+    recordAnthropicUsage(msg, { userId: user.id, tier, feature: 'social-launch-kit', model })
+    if (writerDeclined(msg).retry) {
+      model = KIT_FALLBACK_MODEL
+      msg = await write(model)
+      recordAnthropicUsage(msg, { userId: user.id, tier, feature: 'social-launch-kit', model })
+    }
+    if (writerDeclined(msg).declined) {
+      return NextResponse.json({ error: 'The AI writer turned this kit down because its safety check flagged the topic, so trying again will give the same answer. Try a different niche for this kit.' }, { status: 422 })
+    }
     raw = msg.content.filter(c => c.type === 'text').map(c => (c as Anthropic.TextBlock).text).join('')
-    recordAnthropicUsage(msg, { userId: user.id, tier, feature: 'social-launch-kit', model: 'claude-opus-4-8' })
   } catch (e) {
     console.error('[social-launch-kit/generate]', e instanceof Error ? e.message : e)
     return NextResponse.json({ error: toUserMessage(e, 'Couldn’t generate that just now. Please try again in a moment.') }, { status: 502 })
