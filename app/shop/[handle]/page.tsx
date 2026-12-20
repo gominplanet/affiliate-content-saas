@@ -77,7 +77,7 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   if (!data) return { title: 'Page not found' }
   const title = data.page.title || `@${data.page.handle}`
   return {
-    title: `${title} — Shop my picks`,
+    title: `${title}: Shop my picks`,
     description: data.page.bio || `Shop ${title}'s picks and deals.`,
     robots: { index: true, follow: true },
     openGraph: { title, description: data.page.bio || undefined, images: data.page.avatar_url ? [data.page.avatar_url] : undefined },
@@ -167,7 +167,7 @@ export default async function BioPage({ params }: { params: Promise<{ handle: st
         )}
 
         {items.length === 0 && (
-          <p style={{ textAlign: 'center', color: t.sub, fontSize: 14, marginTop: 40 }}>No picks yet — check back soon.</p>
+          <p style={{ textAlign: 'center', color: t.sub, fontSize: 14, marginTop: 40 }}>No picks yet. Check back soon.</p>
         )}
 
         {/* Current deals — live in the creator's story right now (24h). */}

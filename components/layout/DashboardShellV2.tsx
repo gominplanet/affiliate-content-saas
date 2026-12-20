@@ -66,6 +66,7 @@ import ScoutTopbarButton from './ScoutTopbarButton'
 import SocialHealthTopbarButton from './SocialHealthTopbarButton'
 import UsageBar from './UsageBar'
 import UsageNudge from './UsageNudge'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import AmazonTagNudge from './AmazonTagNudge'
 import ScoutRequired from './ScoutRequired'
 import ScoutQuietSync from '@/components/scout/ScoutQuietSync'
@@ -563,7 +564,7 @@ export default function DashboardShellV2({
     let cancelled = false
     const load = async () => {
       try {
-        const res = await fetch('/api/admin/support-tickets/open-count')
+        const res = await fetch('/api/admin/support-tickets/open-count', { signal: AbortSignal.timeout(20_000) })
         if (!res.ok || cancelled) return
         const d = await res.json()
         if (!cancelled) setOpenTickets(Number(d?.count) || 0)
@@ -586,7 +587,7 @@ export default function DashboardShellV2({
     let cancelled = false
     const load = async () => {
       try {
-        const res = await fetch('/api/brand-inquiries?count=1')
+        const res = await fetch('/api/brand-inquiries?count=1', { signal: AbortSignal.timeout(20_000) })
         if (!res.ok || cancelled) return
         const d = await res.json()
         if (!cancelled) setUnreadBrand(Number(d?.unread) || 0)
@@ -912,7 +913,9 @@ export default function DashboardShellV2({
         { href: '/admin/scout-quiet', icon: <ShieldCheck size={15} />, label: 'SCOUT out of sight (try)' },
         { href: '/admin/encrypt-secrets', icon: <ShieldCheck size={15} />, label: 'Encrypt Secrets' },
         { href: '/admin/cc-import', icon: <Database size={15} />, label: 'CC Catalog Import' },
-        { href: '/admin/music-beds', icon: <Clapperboard size={15} />, label: 'Music beds (Video Builder test)' },
+        // Dormant with the Video Builder, the team included (lib/video-editing;
+        // overnight audit, 2026-12-20).
+        ...(VIDEO_EDITING_OFF ? [] : [{ href: '/admin/music-beds', icon: <Clapperboard size={15} />, label: 'Music beds (Video Builder test)' }]),
       ],
     }] : []),
     ]
@@ -1460,7 +1463,10 @@ export default function DashboardShellV2({
                     {email || 'Account'}
                   </p>
                   <p className="text-[11px] font-medium truncate" style={{ color: 'var(--text-faint)' }}>
-                    {String(tier).charAt(0).toUpperCase() + String(tier).slice(1)} plan
+                    {/* The plan by the name MVP sells it under (overnight audit,
+                        2026-12-20): "Trial plan", "Creator plan" and "Studio
+                        plan" named plans that are not sold. */}
+                    {tier === 'pro' ? 'MVP Affiliate Pro' : tier === 'admin' ? 'MVP team' : tier === 'amazon' ? 'MVP Affiliate' : 'TRYBE MVP Free'}
                   </p>
                 </div>
                 <button
@@ -1656,7 +1662,10 @@ export default function DashboardShellV2({
         {!(teal && pathname === '/dashboard') && !trybeFrame && <UsageBar />}
         {/* Proactive nudge when a limit is 80%+ this period. Dismissible per
             period; self-hides otherwise. */}
-        <UsageNudge />
+        {/* Not in the TRYBE-only app: its "Upgrade" led to Pro's pricing, and
+            every TRYBE cap already says what Plus gives in place
+            (lib/trybe-upsell; overnight audit, 2026-12-20). */}
+        {!trybeFrame && <UsageNudge />}
         {/* Alert when no Amazon Associates tag is set — Amazon affiliate links
             can't earn without it. Dismissible; self-hides once a tag exists. */}
         {!trybeFrame && <AmazonTagNudge />}

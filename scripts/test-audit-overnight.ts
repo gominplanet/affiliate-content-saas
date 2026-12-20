@@ -125,6 +125,24 @@ check('scheduled cancel: social posts still queued are said, never a quiet succe
 for (const f of ['app/api/blog/twitter-post/route.ts', 'app/api/clip-factory/publish-kit/route.ts', 'app/api/youtube/shorts/hooks/route.ts', 'app/api/video-plan/route.ts', 'app/api/deals/refresh-price/route.ts'])
   check(`AI ceiling: ${f} stops at the month\u2019s AI ceiling`, /await spendGate\(/.test(read(f)))
 
+// ── MVP Affiliate Pro: screens that say what is so ──────────────────────────
+const BILLING_PAGE = read('app/(dashboard)/billing/page.tsx')
+check('TRYBE-only app: no Settings row into a page that does not exist', !/href="\/settings"/.test(read('components/layout/TrybeFrame.tsx')))
+check('webhook: a $99 Pro checkout is not reported as too cheap', /pro: 9900 \}/.test(read('app/api/stripe/webhook/route.ts')))
+check('billing: a member who joined at $199 is shown the $99 checkout charges', /\(t === 'pro' && !PRO_99_LIVE\)/.test(BILLING_PAGE))
+check('billing: no struck price unless it is higher, and no empty "Change plan" card for Pro', /plan\.regularPrice > plan\.price &&/.test(BILLING_PAGE) && /planDetails\.some\(p => p\.tier !== tier\) &&/.test(BILLING_PAGE))
+check('usage bar and nudge: Pro, the top plan, is not sent to Upgrade', /data\?\.tier !== 'pro' && <Link href="\/billing"/.test(read('components/layout/UsageBar.tsx')) && /data\.tier === 'pro' \? '\/usage' : '\/pricing'/.test(read('components/layout/UsageNudge.tsx')))
+check('usage nudge: not shown in the TRYBE-only app, where it led to Pro', /\{!trybeFrame && <UsageNudge \/>\}/.test(read('components/layout/DashboardShellV2.tsx')))
+check('music beds: dormant with the Video Builder, menu and search', /\.\.\.\(VIDEO_EDITING_OFF \? \[\] : \[\{ href: '\/admin\/music-beds'/.test(read('components/layout/DashboardShellV2.tsx')) && /\.\.\.\(VIDEO_EDITING_OFF \? \[\] : \[\{ label: 'Music beds \(admin\)'/.test(read('lib/app-search-index.ts')))
+check('search: the placeholder suggests nothing that is switched off', !/Try: edit a review/.test(read('components/layout/TopbarSearch.tsx')))
+check('plan read: a failed read is tried again before Pro is shown as a trial', /for \(let attempt = 0; attempt < 3; attempt\+\+\)/.test(read('lib/useEffectiveTier.ts')))
+check('brand profile: a failed load holds Save, never writes a blank form over the profile', /disabled=\{saving \|\| !!loadError\}/.test(read('app/(dashboard)/brand/page.tsx')) && /if \(loadError\) \{ setSaveError\(loadError\); return \}/.test(read('app/(dashboard)/brand/page.tsx')))
+check('connections: a failed load is said and holds Save, and a bad stored list cannot hang the page', /disabled=\{saving \|\| !!loadError\}/.test(read('app/(dashboard)/setup/_components.tsx')) && /const pages = list\(row\.facebook_pages_json\)/.test(read('app/(dashboard)/setup/_components.tsx')))
+check('notifications: a failed read is not "No events yet", and every poll has a deadline', /MVP could not read your activity just now/.test(read('components/layout/NotificationBell.tsx')) && /fetch\('\/api\/notifications', \{ signal: AbortSignal\.timeout\(20_000\) \}\)/.test(read('components/layout/NotificationBell.tsx')))
+check('account menu and dashboard: Creator, Studio and Trial are never named as plans', !/String\(tier\)\.slice\(1\)\} plan/.test(read('components/layout/DashboardShellV2.tsx')) && !/`\$\{plan\.label\} plan`/.test(read('app/(dashboard)/dashboard/page.tsx')))
+for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts', 'lib/wp-preflight.ts', 'lib/cc-intelligence.ts', 'lib/accept-campaign.ts'])
+  check(`no dash in member copy: ${f}`, !/'[^'\n]*[\u2014\u2013][^'\n]*'/.test(read(f).split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n')))
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

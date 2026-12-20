@@ -77,7 +77,7 @@ export async function acceptCampaignViaScout(p: AcceptParams): Promise<boolean> 
         ? 'SCOUT extension not detected. Install/enable it and open Amazon Creator Connections, then try again.'
         : res.error === 'timeout'
           ? 'SCOUT timed out. Make sure you’re logged into Amazon, then try again.'
-          : res.reason || res.error || 'Couldn’t accept automatically — open it on Amazon.'
+          : res.reason || res.error || 'Couldn’t accept automatically. Open it on Amazon.'
       toast.error(msg, { id: tId, duration: 8_000 })
       return false
     }

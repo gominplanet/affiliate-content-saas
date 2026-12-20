@@ -45,9 +45,11 @@ export default function UsageBar() {
         <span className="flex items-center gap-2 text-[10px]" style={{ color: 'var(--text-faint)' }}>
           {data?.resetLabel && <span>resets {data.resetLabel}</span>}
           <Link href="/usage" className="underline" style={{ color: 'var(--text-soft)' }}>Details</Link>
-          <Link href="/billing" className="rounded-md px-2 py-0.5 font-semibold text-white" style={{ background: 'var(--accent)' }}>
+          {/* Pro is the top plan: an Upgrade button led to a page with no plan
+              to pick (overnight audit, 2026-12-20). */}
+          {data?.tier !== 'pro' && <Link href="/billing" className="rounded-md px-2 py-0.5 font-semibold text-white" style={{ background: 'var(--accent)' }}>
             Upgrade
-          </Link>
+          </Link>}
         </span>
       </div>
 

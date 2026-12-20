@@ -48,7 +48,7 @@ export function brandTrust(a: BrandAgg): BrandTrust {
       score: 50,
       tier: 'unknown',
       spendRatio: null,
-      reasons: ['No budget data yet — payout reliability unknown'],
+      reasons: ['No budget data yet, so payout reliability is unknown'],
     }
   }
 

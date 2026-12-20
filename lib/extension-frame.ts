@@ -193,7 +193,7 @@ export async function requestStorefrontDelivery(
   // take minutes; thirty minutes was shorter than a full batch, and the page
   // then gave up and recorded nothing while SCOUT was still uploading.
   const res = await sendToExtension<StorefrontDeliverResult>({ type: 'MVP_STOREFRONT_DELIVER', items }, 10_800_000)
-  return res || { ok: false, error: 'SCOUT not reachable — is the extension installed and are you signed into Amazon?' }
+  return res || { ok: false, error: 'SCOUT is not reachable. Is the extension installed, and are you signed into Amazon?' }
 }
 
 /** Per-marketplace sign-in / enrollment status ahead of an upload.

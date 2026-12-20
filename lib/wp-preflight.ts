@@ -66,7 +66,7 @@ export async function preflightWpPublish(
       // HTML block; surface it verbatim, else a generic actionable line.
       error: probe.detail && /Connection Doctor/.test(probe.detail)
         ? probe.detail
-        : "Your WordPress connection is currently blocked, so this can't publish. Run the Connection Doctor to fix it, then try again — no generation was used.",
+        : "Your WordPress connection is currently blocked, so this can't publish. Run the Connection Doctor to fix it, then try again. No generation was used.",
       reason: 'wp_connection',
       doctorUrl: '/setup/wp-doctor',
     }

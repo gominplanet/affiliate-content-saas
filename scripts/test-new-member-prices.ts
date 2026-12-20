@@ -111,7 +111,10 @@ async function main() {
   check('plan-status reports the live price and whether it is locked in', /lockedIn: isLockedInPrice\(livePrice\.id\)/.test(PS))
   const BP = r('app/(dashboard)/billing/page.tsx')
   check('billing shows that amount', /paying \? ` · \$\$\{paying\.amountUsd\.toLocaleString\('en-US'\)\}\/\$\{paying\.interval\}` : ''/.test(BP))
-  check('and a locked-in member’s plan picker shows their locked prices', /price: paying\?\.lockedIn && \(t === 'amazon' \|\| t === 'pro'\) \? PRICES_BEFORE\[t\]\.month : TIERS\[t\]\.price/.test(BP))
+  // Pro is $99 for everyone once its prices are live, members who joined at
+  // $199 included (checkout charges them $99), so only Amazon keeps a locked
+  // price there (overnight audit, 2026-12-20).
+  check('and a locked-in member’s plan picker shows the price checkout charges', /price: paying\?\.lockedIn && \(t === 'amazon' \|\| \(t === 'pro' && !PRO_99_LIVE\)\) \? PRICES_BEFORE\[t\]\.month : TIERS\[t\]\.price/.test(BP))
 
   // ── the sales pages count down and explain the lock ───────────────────────
   const C = r('components/landing/PriceLockCountdown.tsx')

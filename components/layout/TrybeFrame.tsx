@@ -14,7 +14,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, Settings, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket } from 'lucide-react'
+import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket } from 'lucide-react'
 import { PRO_ADDS, PLUS_ADDS, proOffer, frameUpgrade, upgradeButton, lockedLine, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { PLUS_TOPBAR_LINE } from '@/lib/trybe-upsell'
@@ -218,7 +218,8 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
                     {lines.map((l) => <p key={l} className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-2, var(--text-soft))' }}>{l}</p>)}
                     {upKind === 'plus' && <button type="button" onClick={() => { acct.setOpen(false); frame?.openUpgrade() }} className="mt-2 text-left text-[12.5px] font-semibold leading-snug" style={{ color: 'var(--accent-text, var(--accent))' }}>{PLUS_TOPBAR_LINE}</button>}
                   </div>
-                  <Link href="/settings" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><Settings size={16} aria-hidden="true" /> Settings</Link>
+                  {/* No Settings row (overnight audit, 2026-12-20): /settings is no
+                      page, so it opened a 404. Plan and billing is the account's page. */}
                   <Link href="/billing" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><CreditCard size={16} aria-hidden="true" /> Plan and billing</Link>
                   <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className={row} style={{ color: 'var(--text)' }}><Puzzle size={16} aria-hidden="true" /> SCOUT in the Chrome Web Store</a>
                   {tour?.tour && <button type="button" onClick={() => { acct.setOpen(false); tour.start() }} className={row} style={{ color: 'var(--text)' }}><Compass size={16} aria-hidden="true" /> Take the tour of this page</button>}

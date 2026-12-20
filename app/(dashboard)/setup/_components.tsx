@@ -128,6 +128,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [reconnectToken, setReconnectToken] = useState('')
   const [reconnecting, setReconnecting] = useState(false)
@@ -142,9 +143,16 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await supabase.from('integrations').select('*').eq('user_id', user.id).single()
+    // A failed read is said, and Save is held (overnight audit, 2026-12-20):
+    // every card showed "not connected", and Save then wrote the blank Amazon
+    // tag and channel over the member's own. No row yet is no error.
+    const { data, error: readErr } = await supabase.from('integrations').select('*').eq('user_id', user.id).maybeSingle()
+    setLoadError(readErr ? `Your connections did not load (${readErr.message}), so what shows below may be wrong and Save is off. Reload the page.` : null)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const row = data as any
+    // Stored lists that do not read as JSON are taken as empty, never left to
+    // throw and keep the page on "Loading" for ever.
+    const list = (v: unknown): any[] => { try { const x = JSON.parse(typeof v === 'string' && v ? v : '[]'); return Array.isArray(x) ? x : [] } catch { return [] } }
     // Card visibility for Meta integrations: ALWAYS render the cards now —
     // gating moved to the Connect button itself so non-admin users see the
     // feature exists (and that it's locked) instead of it being silently
@@ -177,7 +185,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
       // routes that need it.
       setWpAppPassword('')
       setWpAppPasswordSaved(!!row.wordpress_app_password)
-      const pages = JSON.parse(row.facebook_pages_json || '[]')
+      const pages = list(row.facebook_pages_json)
       setFacebook({ connected: !!row.facebook_page_id, pageName: row.facebook_page_name ?? '', pageId: row.facebook_page_id ?? '', pages })
       // Verify the stored token is actually alive (not just present). Best-effort;
       // a transient failure (expired:false) is not treated as "reconnect".
@@ -187,7 +195,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
           .then(d => { if (d?.ok && d.connected) setFbHealth({ checked: true, live: !!d.live, expired: !!d.expired, reason: d.reason || null }) })
           .catch(() => { /* leave optimistic */ })
       }
-      const boards = JSON.parse(row.pinterest_boards_json || '[]')
+      const boards = list(row.pinterest_boards_json)
       // Connected = we hold a token. A board is NOT required: fresh
       // accounts (and the API sandbox) have zero boards, and we
       // auto-create a per-category board on publish. Gating on board_id
@@ -332,6 +340,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
   useEffect(() => { load() }, [load])
 
   async function save() {
+    if (loadError) { setError(loadError); return }
     setSaving(true); setError(null)
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
@@ -641,10 +650,12 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
         </div>
         {/* Top save — mirrors the Save button at the bottom so users can save
             without scrolling the whole integrations list. */}
-        <button onClick={save} disabled={saving} className="btn-primary flex-shrink-0 self-start">
+        <button onClick={save} disabled={saving || !!loadError} className="btn-primary flex-shrink-0 self-start">
           {saved ? <><Check size={14} /> Saved!</> : saving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : <><Save size={14} /> Save</>}
         </button>
       </div>
+
+      {loadError && <p className="text-sm text-[#ff3b30] bg-[#ff3b30]/5 border border-[#ff3b30]/20 rounded-lg px-3 py-2">{loadError}</p>}
 
       {/* Security notice */}
       <div className="rounded-xl border border-[#34c759]/30 bg-[#34c759]/5 px-4 py-3.5 flex gap-3">
@@ -1614,7 +1625,7 @@ export function IntegrationsPanel({ onLoad, mode = 'all' }: { onLoad: () => void
 
       {error && <p className="text-sm text-[#ff3b30] bg-[#ff3b30]/5 border border-[#ff3b30]/20 rounded-lg px-3 py-2">{error}</p>}
 
-      <button onClick={save} disabled={saving} className="btn-primary self-start">
+      <button onClick={save} disabled={saving || !!loadError} className="btn-primary self-start">
         {saved ? <><Check size={14} /> Saved!</> : saving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : <><Save size={14} /> Save</>}
       </button>
     </div>

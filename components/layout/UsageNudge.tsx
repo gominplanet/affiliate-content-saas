@@ -66,13 +66,15 @@ export default function UsageNudge() {
           ? <>You’ve used all <b>{hot.limit}</b> {hot.label.toLowerCase()} this period{data.resetLabel ? ` (resets ${data.resetLabel})` : ''}.</>
           : <>You’re at <b>{hot.used}/{hot.limit}</b> {hot.label.toLowerCase()} this period. You’ll run out soon.</>}
       </span>
+      {/* Pro is the top plan, so it is shown its usage, not an Upgrade that
+          leads to a plan it already has (overnight audit, 2026-12-20). */}
       <Link
-        href="/pricing"
+        href={data.tier === 'pro' ? '/usage' : '/pricing'}
         onClick={close}
         className="ml-auto flex-shrink-0 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold text-white"
         style={{ background: accent }}
       >
-        Upgrade <ArrowRight size={12} />
+        {data.tier === 'pro' ? 'See usage' : 'Upgrade'} <ArrowRight size={12} />
       </Link>
       <button onClick={close} aria-label="Dismiss" className="flex-shrink-0" style={{ color: 'var(--text-faint)' }}>
         <X size={14} />

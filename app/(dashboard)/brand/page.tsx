@@ -370,6 +370,7 @@ export default function BrandPage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   // ── ONE NOTICE PER THING THAT HAPPENED, EACH CARRYING ITS OWN HEADLINE ────
   //
   // This was a single `wpPushNote: string | null` written by three unrelated
@@ -659,11 +660,19 @@ export default function BrandPage() {
       })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: row } = await supabase
+    // A failed read is said, and Save is held until the profile loads: the
+    // form stayed blank, and saving it wrote the blanks over the member's
+    // whole profile (overnight audit, 2026-12-20). No row yet is no error.
+    const { data: row, error: rowErr } = await supabase
       .from('brand_profiles')
       .select('*')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
+    if (rowErr) {
+      const msg = `Your brand profile did not load (${rowErr.message}), so Save is off: saving now would replace it with this blank form. Reload the page.`
+      setLoadError(msg)
+      setSaveError(msg)
+    } else setLoadError(null)
     if (row) {
       setData({
         name: row.name ?? '',
@@ -732,6 +741,7 @@ export default function BrandPage() {
   useEffect(() => { load() }, [load])
 
   async function save() {
+    if (loadError) { setSaveError(loadError); return }
     setSaving(true)
     setSaveError(null)
     setNotices([])
@@ -990,7 +1000,7 @@ export default function BrandPage() {
                 : <><RefreshCw size={14} /> Clear Site Cache</>
               }
             </button>
-            <button onClick={save} disabled={saving} className="btn-primary">
+            <button onClick={save} disabled={saving || !!loadError} className="btn-primary">
               {saved
                 ? <><Check size={14} /> Saved!</>
                 : saving
@@ -1004,7 +1014,7 @@ export default function BrandPage() {
 
       {saveError && (
         <div className="mb-4 rounded-xl border border-[#ff3b30]/30 bg-[#ff3b30]/5 px-4 py-3">
-          <p className="text-xs font-semibold text-[#ff3b30] mb-0.5">Save failed</p>
+          <p className="text-xs font-semibold text-[#ff3b30] mb-0.5">{loadError ? 'Profile not loaded' : 'Save failed'}</p>
           <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{saveError}</p>
         </div>
       )}
@@ -2277,7 +2287,7 @@ export default function BrandPage() {
           scroll back up to save a long form. */}
       <div data-tour="bp-save" className="mt-8 flex items-center justify-end gap-3 border-t border-gray-200 dark:border-white/10 pt-5">
         {saved && <span className="text-xs text-[#34c759] font-medium">Saved!</span>}
-        <button onClick={save} disabled={saving} className="btn-primary">
+        <button onClick={save} disabled={saving || !!loadError} className="btn-primary">
           {saved
             ? <><Check size={14} /> Saved!</>
             : saving

@@ -67,17 +67,22 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  // Whether the last read worked (overnight audit, 2026-12-20): a failed read
+  // showed "No events yet", the same as a quiet week, and a hung request was
+  // never given up. null until the first answer.
+  const [readOk, setReadOk] = useState<boolean | null>(null)
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/notifications')
-      if (!res.ok) return
+      const res = await fetch('/api/notifications', { signal: AbortSignal.timeout(20_000) })
+      if (!res.ok) { setReadOk(false); return }
       const json = await res.json()
       const list: NotificationEvent[] = Array.isArray(json.events) ? json.events : []
+      setReadOk(true)
       setEvents(list)
       const lastSeen = getLastSeen()
       const unread = list.filter(e => new Date(e.updated_at).getTime() > lastSeen).length
       setUnreadCount(unread)
-    } catch { /* non-fatal */ }
+    } catch { setReadOk(false) }
   }, [])
 
   useEffect(() => {
@@ -160,7 +165,9 @@ export default function NotificationBell() {
             {events.length === 0 ? (
               <div className="px-4 py-6 text-center">
                 <p className="text-xs" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>
-                  No events yet. Schedule a post to see results here.
+                  {readOk === false
+                    ? 'MVP could not read your activity just now. It tries again every minute.'
+                    : readOk === null ? 'Loading your activity.' : 'No events yet. Schedule a post to see results here.'}
                 </p>
               </div>
             ) : (

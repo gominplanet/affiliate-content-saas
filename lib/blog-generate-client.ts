@@ -90,7 +90,7 @@ export async function generateBlogRequest(body: Record<string, any>, signal?: Ab
       return {
         ok: false,
         status: syncRes.status,
-        json: async () => ({ error: `Server error (${syncRes.status}) — check Vercel logs or try again.` }),
+        json: async () => ({ error: `Server error (${syncRes.status}). Try again in a moment.` }),
       }
     }
     return syncRes
@@ -114,7 +114,7 @@ export async function generateBlogRequest(body: Record<string, any>, signal?: Ab
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     if (Date.now() - startedAt > MAX_POLL_MS) {
       return { ok: false, status: 504, json: async () => ({
-        error: 'This is taking longer than usual — the post is still being generated in the background. Check your Library in a few minutes; it’ll appear when it’s ready.',
+        error: 'This is taking longer than usual. The post is still being generated in the background. Check your Library in a few minutes; it’ll appear when it’s ready.',
       }) }
     }
     await new Promise(r => setTimeout(r, POLL_INTERVAL_MS))

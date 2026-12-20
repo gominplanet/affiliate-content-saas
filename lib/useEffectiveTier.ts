@@ -28,10 +28,17 @@ export function useEffectiveTier(): Tier | null {
         const supabase = createBrowserClient()
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) { realTier = 'trial'; apply(); return }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data } = await (supabase as any)
-          .from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
-        realTier = (data as { tier?: string } | null)?.tier ?? 'trial'
+        // A failed read is tried again before the account is taken as having
+        // no plan: one dropped request showed a paying Pro member every
+        // paywall as if on a trial (overnight audit, 2026-12-20).
+        for (let attempt = 0; attempt < 3; attempt++) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const { data, error } = await (supabase as any)
+            .from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+          if (!error) { realTier = (data as { tier?: string } | null)?.tier ?? 'trial'; break }
+          if (cancelled) return
+          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
+        }
         apply()
       } catch { realTier = 'trial'; apply() }
     })()

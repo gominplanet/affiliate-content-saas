@@ -102,7 +102,7 @@ export default function TopbarSearch({ isAdmin = false, wide = false }: { isAdmi
           onChange={e => { setQuery(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={wide ? 'What do you want to do? Try: edit a review, find deals, write a post' : 'Search MVP…'}
+          placeholder={wide ? 'What do you want to do? Try: find brands, find deals, write a post' : 'Search MVP…'}
           aria-label="Search MVP for a page or section"
           className="flex-1 bg-transparent outline-none placeholder:text-[var(--text-faint)]"
           style={{ color: 'var(--text)' }}

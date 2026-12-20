@@ -113,14 +113,14 @@ export function scorePostSeo(input: SeoScoreInput): SeoScoreResult {
 
   const checks: SeoCheck[] = [
     {
-      id: 'title_length', label: 'Title is a good length (30–65 chars)',
+      id: 'title_length', label: 'Title is a good length (30 to 65 characters)',
       pass: title.length >= 30 && title.length <= 65, weight: 10,
-      hint: title.length < 30 ? 'Title is short — add the product + a benefit/year.' : 'Title is long — trim to ~60 chars so it isn’t cut off in results.',
+      hint: title.length < 30 ? 'Title is short. Add the product and a benefit.' : 'Title is long. Trim it to about 60 characters so it isn’t cut off in results.',
     },
     {
       id: 'word_count', label: 'Enough depth (600+ words)',
       pass: words >= 600, weight: 12,
-      hint: 'Add more first-hand detail — testing notes, specs, who it’s for.',
+      hint: 'Add more first-hand detail: testing notes, specs, who it’s for.',
     },
     {
       id: 'headings', label: 'Clear H2 structure (2+ sections)',
@@ -130,17 +130,17 @@ export function scorePostSeo(input: SeoScoreInput): SeoScoreResult {
     {
       id: 'answer_first', label: 'Answer-first intro (AI Overview signal)',
       pass: answerFirst, weight: 14,
-      hint: 'Open with a direct 2–3 sentence answer before the first section — this is what AI Overviews quote.',
+      hint: 'Open with a direct 2 to 3 sentence answer before the first section: this is what AI Overviews quote.',
     },
     {
       id: 'keyword_title', label: 'Primary keyword in the title',
       pass: hasKw ? kwInTitle : true, weight: hasKw ? 10 : 0,
-      hint: 'Work your target search phrase into the title — it’s the strongest on-page ranking signal.',
+      hint: 'Work your target search phrase into the title: it’s the strongest on-page ranking signal.',
     },
     {
       id: 'keyword_intro', label: 'Primary keyword in the opening',
       pass: hasKw ? kwInIntro : true, weight: hasKw ? 8 : 0,
-      hint: 'Use the target phrase in the first sentence / lead — Google and AI Overviews weight it heavily.',
+      hint: 'Use the target phrase in the first sentence or lead: Google and AI Overviews weight it heavily.',
     },
     {
       id: 'keyword_subhead', label: 'Primary keyword in a subhead',
@@ -160,7 +160,7 @@ export function scorePostSeo(input: SeoScoreInput): SeoScoreResult {
     {
       id: 'faq', label: 'FAQ section (rich-result + AEO)',
       pass: hasFaq, weight: 12,
-      hint: 'Add 3–5 FAQs with direct answers — strong for AI Overviews + FAQ rich results.',
+      hint: 'Add 3 to 5 FAQs with direct answers: strong for AI Overviews and FAQ rich results.',
     },
     {
       id: 'disclosure', label: 'Affiliate disclosure present',
@@ -171,7 +171,7 @@ export function scorePostSeo(input: SeoScoreInput): SeoScoreResult {
       id: 'comparison_table', label: isComparison ? 'Comparison table present' : 'Comparison/spec table',
       // Only weighted for comparison/guide posts; informational for single reviews.
       pass: isComparison ? hasTable : true, weight: isComparison ? 8 : 0,
-      hint: 'Add a feature/spec comparison table — tables get cited heavily in AI Overviews.',
+      hint: 'Add a feature/spec comparison table: tables get cited heavily in AI Overviews.',
     },
   ]
 

@@ -70,14 +70,14 @@ export function scoreAio(input: AioInput): AioScore {
       label: 'Answer-first opening',
       weight: 20,
       pass: lead.length >= 40 && lead.length <= 700,
-      hint: 'Open with a tight 2–3 sentence direct answer before the first heading — the block AI engines quote.',
+      hint: 'Open with a tight 2 to 3 sentence direct answer before the first heading: the block AI engines quote.',
     },
     {
       key: 'faq',
       label: 'Q&A the engine can lift',
       weight: 18,
       pass: (input.faqCount ?? 0) >= 2,
-      hint: 'Add a FAQ section (2+ real questions) — it ships as FAQPage schema, the exact shape AI answers pull from.',
+      hint: 'Add a FAQ section (2+ real questions): it ships as FAQPage schema, the exact shape AI answers pull from.',
     },
     {
       key: 'headings',
@@ -91,14 +91,14 @@ export function scoreAio(input: AioInput): AioScore {
       label: 'Machine-readable product facts',
       weight: 14,
       pass: !!input.hasProductSchema && (hasTable || hasSpecList),
-      hint: 'Include a visible specs / pros-cons table mirrored in Product schema — engines extract structured facts first.',
+      hint: 'Include a visible specs / pros-cons table mirrored in Product schema: engines extract structured facts first.',
     },
     {
       key: 'author',
       label: 'Author authority (E-E-A-T)',
       weight: 12,
       pass: !!input.hasAuthorAuthority,
-      hint: 'Set an author with a short bio + expertise (Voice Training / Brand Profile) — engines weight authored, expert content.',
+      hint: 'Set an author with a short bio + expertise (Voice Training / Brand Profile). Engines weight authored, expert content.',
     },
     {
       key: 'freshness',
@@ -112,7 +112,7 @@ export function scoreAio(input: AioInput): AioScore {
       label: 'Sourced claims',
       weight: 8,
       pass: hasCitation,
-      hint: 'Cite a source or link out to authoritative references — sourced content is quoted more often.',
+      hint: 'Cite a source or link out to authoritative references: sourced content is quoted more often.',
     },
     {
       key: 'depth',

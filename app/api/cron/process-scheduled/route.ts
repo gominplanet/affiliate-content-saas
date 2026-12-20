@@ -755,7 +755,7 @@ async function publishOne(
       // Persist a freshly-refreshed token pair (encrypted) so the next tick
       // and any 401-retry reuse it. Returns the new access token.
       const doRefresh = async (): Promise<string> => {
-        if (!refreshToken) throw new Error('X needs reconnecting — no refresh token on file.')
+        if (!refreshToken) throw new Error('X needs reconnecting: no refresh token on file.')
         const refreshed = await refreshTwitterToken(refreshToken)
         refreshToken = refreshed.refresh_token ?? refreshToken
         const { error: saveErr } = await admin.from('integrations').update(encryptIntegrationWrite({

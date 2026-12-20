@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
       'Stripe price env misconfigured — paid signup blocked',
       `Tier "${tier}" resolved to a non-price value ("${String(priceId).slice(0, 10)}…"). STRIPE_PRICE_* must be a price_… id. Fix it in Vercel and redeploy.`,
     )
-    return NextResponse.json({ error: 'Billing for this plan is temporarily unavailable. Our team has been alerted — please try again shortly or contact support.' }, { status: 503 })
+    return NextResponse.json({ error: 'Billing for this plan is temporarily unavailable. Our team has been alerted. Please try again shortly or contact support.' }, { status: 503 })
   }
 
   // And it must charge the price the page showed (lib/price-guard). Checked

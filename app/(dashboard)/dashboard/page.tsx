@@ -159,7 +159,9 @@ export default async function DashboardPage() {
   // to get started" elsewhere).
   // The trial's tier label is "Free", and there is no Free plan to sell, so a
   // new account reads "Free trial" rather than "Free plan".
-  const planLabel = tier === 'trial' ? 'Free trial' : `${plan.label} plan`
+  // Creator and Studio are legacy names, never shown as plans: those members
+  // have TRYBE MVP Free (overnight audit, 2026-12-20).
+  const planLabel = tier === 'pro' ? 'MVP Affiliate Pro' : tier === 'admin' ? 'MVP team' : tier === 'amazon' ? 'MVP Affiliate' : 'TRYBE MVP Free'
   const wpHostname = int?.wordpress_url
     ? String(int.wordpress_url).replace(/^https?:\/\//, '').replace(/\/+$/, '')
     : null

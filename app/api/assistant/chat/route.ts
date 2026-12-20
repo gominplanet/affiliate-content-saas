@@ -206,7 +206,7 @@ export async function POST(request: Request) {
         recordAnthropicUsage(finalMsg, { userId: user.id, tier, feature: 'assistant_message', model: MODEL })
       } catch (err) {
         console.error('[assistant/chat]', err instanceof Error ? err.message : err)
-        if (!full) controller.enqueue(encoder.encode(toUserMessage(err, "I couldn't answer that just now — please try again in a moment.")))
+        if (!full) controller.enqueue(encoder.encode(toUserMessage(err, "I couldn't answer that just now. Please try again in a moment.")))
       } finally {
         // Persist the assistant reply (best-effort).
         if (full.trim()) {

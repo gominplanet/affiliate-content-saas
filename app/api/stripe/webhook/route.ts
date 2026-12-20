@@ -91,7 +91,10 @@ const PRICE_TO_TIER: Record<string, Tier> = Object.fromEntries(
 // LIST amount (unit_amount), which discounts never change. Set below the real
 // list prices ($49 / $99 / $199) so normal prices never trip it, only a price
 // that's cheaper than the tier BENEATH it.
-const TIER_MIN_CENTS: Partial<Record<Tier, number>> = { creator: 4000, amazon: 6000, studio: 8000, pro: 15000 }
+// Pro is $99 a month since 2026-12-16 (lib/price-schedule PRO_99_PRICE_IDS):
+// at 15000 every $99 checkout sent a false "too cheap" alert (overnight
+// audit, 2026-12-20).
+const TIER_MIN_CENTS: Partial<Record<Tier, number>> = { creator: 4000, amazon: 6000, studio: 8000, pro: 9900 }
 
 /** Best-effort alert when a paid tier is granted from a suspiciously cheap price
  *  (e.g. Pro on a $49 price). Never throws — a guard here must not fail the
@@ -106,7 +109,7 @@ async function alertIfTierPriceTooCheap(stripe: any, tier: Tier, priceId: string
     if (amount == null || amount >= min) return
     await alertOps(
       `Paid tier "${tier}" granted from a too-cheap price ($${(amount / 100).toFixed(2)})`,
-      `Price ${priceId} lists at $${(amount / 100).toFixed(2)}, but "${tier}" expects at least $${(min / 100).toFixed(0)}. This grants ${tier} for less than intended — check STRIPE_PRICE_* in Vercel and the Stripe product prices (a duplicate/mispriced tier). Customer: ${customer || 'unknown'}.`,
+      `Price ${priceId} lists at $${(amount / 100).toFixed(2)}, but "${tier}" expects at least $${(min / 100).toFixed(0)}. This grants ${tier} for less than intended. Check STRIPE_PRICE_* in Vercel and the Stripe product prices (a duplicate/mispriced tier). Customer: ${customer || 'unknown'}.`,
     )
   } catch { /* alerting is best-effort */ }
 }

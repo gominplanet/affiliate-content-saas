@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
         `Tier "${tier}" has no STRIPE_PRICE_* value set. Set it in Vercel and redeploy; until then this plan cannot be bought.`,
       )
       return NextResponse.json({
-        error: 'Billing for this plan is temporarily unavailable. Our team has been alerted — please try again shortly or contact support.',
+        error: 'Billing for this plan is temporarily unavailable. Our team has been alerted. Please try again shortly or contact support.',
       }, { status: 503 })
     }
     return NextResponse.json({ error: 'Invalid tier' }, { status: 400 })
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       'Stripe price env misconfigured — checkout blocked',
       `Tier "${tier}" resolved to a non-price value ("${String(priceId).slice(0, 10)}…"). STRIPE_PRICE_* must be a price_… id. Fix it in Vercel and redeploy.`,
     )
-    return NextResponse.json({ error: 'Billing for this plan is temporarily unavailable. Our team has been alerted — please try again shortly or contact support.' }, { status: 503 })
+    return NextResponse.json({ error: 'Billing for this plan is temporarily unavailable. Our team has been alerted. Please try again shortly or contact support.' }, { status: 503 })
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL!
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
           promotionCodeId = found.data[0]?.id ?? null
           if (!promotionCodeId) {
             return NextResponse.json({
-              error: `"${typedCode}" isn't an active promo code. Check for typos — and note it's the short code (like SAVE20), not the promo_… id from Stripe.`,
+              error: `"${typedCode}" isn't an active promo code. Check for typos, and note it's the short code (like SAVE20), not the promo_… id from Stripe.`,
             }, { status: 400 })
           }
         }

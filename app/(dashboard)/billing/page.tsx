@@ -9,6 +9,7 @@ import { Zap, CheckCircle, Loader2, PartyPopper } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { trackMeta } from '@/lib/meta-pixel'
 import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, type Tier } from '@/lib/tier'
+import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { effectiveTier, getViewAsTier, getViewAsFrame, chooseViewAs, viewAsValue, viewAsOption, VIEW_AS_OPTIONS } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
@@ -229,7 +230,10 @@ export default function BillingPage() {
       : `${TIERS[t].thumbnailsPerMonth} designs / month`,
     // A member who joined before the March 15 change switches plans at the
     // price they locked in, which is what checkout charges them (lib/stripe).
-    price: paying?.lockedIn && (t === 'amazon' || t === 'pro') ? PRICES_BEFORE[t].month : TIERS[t].price,
+    // Pro is $99 for everyone since 2026-12-16, members who joined at $199
+    // included, and checkout charges $99 (lib/stripe): showing them $199 here
+    // was a price nobody is charged (overnight audit, 2026-12-20).
+    price: paying?.lockedIn && (t === 'amazon' || (t === 'pro' && !PRO_99_LIVE)) ? PRICES_BEFORE[t].month : TIERS[t].price,
     regularPrice: TIERS[t].regularPrice,
   }))
 
@@ -587,7 +591,10 @@ export default function BillingPage() {
           </div>
 
           {/* Plans */}
-          {tier !== 'admin' && !awaitingWebhook && (
+          {/* Not for Pro, the one plan sold: the card was a "Change plan"
+              heading over an empty list and a promo box for a plan it could not
+              pick (overnight audit, 2026-12-20). */}
+          {tier !== 'admin' && !awaitingWebhook && planDetails.some(p => p.tier !== tier) && (
             <div ref={planPickerRef} data-tour="bill-plans" className="card p-6">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-4">
                 {isPaid ? 'Change plan' : 'Upgrade your plan'}
@@ -600,7 +607,8 @@ export default function BillingPage() {
                         <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{TIERS[plan.tier].label}</p>
                         <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">
                           {plan.limit} ·{' '}
-                          <span className="line-through text-[#86868b]">${plan.regularPrice}</span>{' '}
+                          {/* Struck only when it is higher: "$99 $99" read as a sale that is not one. */}
+                          {plan.regularPrice > plan.price && <><span className="line-through text-[#86868b]">${plan.regularPrice}</span>{' '}</>}
                           <span className="text-[#34c759] font-semibold">${plan.price}/month</span>
                         </p>
                       </div>

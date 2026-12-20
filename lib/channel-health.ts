@@ -75,7 +75,7 @@ function classify(platform: string, err: string): { reason: DeadReason; message:
   if (/not connected|no .*account|account not found|missing .*(token|account)/.test(e)) {
     return {
       reason: 'not_connected',
-      message: `${name} isn't connected, but it's still part of your publishing schedule. Connect it — or remove it from your schedule — so your posts stop failing.`,
+      message: `${name} isn't connected, but it's still part of your publishing schedule. Connect it, or remove it from your schedule, so your posts stop failing.`,
     }
   }
   // A LIMIT IS NOT A LOGIN (Seb, 2026-12-07, Alejandro: "I do still see the
@@ -265,5 +265,5 @@ export async function clearChannelFailures(
 /** Message stored on an auto-skipped row (prefixed so it's excluded from the
  *  streak and obvious in the failures list). */
 export function autoSkipMessage(platform: string): string {
-  return `${AUTO_SKIP_PREFIX} ${platformLabel(platform)} needs reconnecting — we paused repeat attempts. Reconnect it in Connect Socials and it resumes automatically.`
+  return `${AUTO_SKIP_PREFIX} ${platformLabel(platform)} needs reconnecting, so we paused repeat attempts. Reconnect it in Connect Socials and it resumes automatically.`
 }
