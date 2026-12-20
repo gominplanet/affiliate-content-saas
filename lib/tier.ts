@@ -1394,11 +1394,15 @@ export async function checkArticlesUsage(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: ig } = await supabase
     .from('integrations')
-    .select('tier,subscription_period_start,subscription_period_end')
+    // '*' so subscribed_at (migration 439) is read when present.
+    .select('*')
     .eq('user_id', userId)
     .single()
   const tier = normalizeTier(ig?.tier)
-  const cap = TIERS[tier].articlesPerMonth
+  // A quarter in the member's first 7 days, like every other monthly
+  // allowance (lib/intro-allowance; overnight audit, 2026-12-20).
+  const subscribedAt = ((ig as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
+  const cap = introCap(TIERS[tier].articlesPerMonth, subscribedAt)
   const { startISO, resetLabel } = billingWindow({
     periodStart: ig?.subscription_period_start ?? null,
     periodEnd: ig?.subscription_period_end ?? null,
@@ -1431,7 +1435,7 @@ export async function checkArticlesUsage(
   if (used >= cap) {
     return {
       allowed: false,
-      reason: `You've used all ${cap} articles this month on the ${TIERS[tier].label} plan. Resets ${resetLabel}.`,
+      reason: withIntroNote(`You've used all ${cap} articles this billing month on the ${TIERS[tier].label} plan. Resets ${resetLabel}.`, subscribedAt),
       tier,
       used,
       cap,

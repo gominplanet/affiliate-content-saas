@@ -24,6 +24,13 @@ export default function BillingPage() {
   // Current view-as override (admin only). null = "My view (Admin)".
   const [viewAs, setViewAsState] = useState<string>('admin')
   const [postsUsed, setPostsUsed] = useState(0)
+  // The blog post allowance as the gate counts it (/api/usage/summary): the
+  // billing month, the stepped cap and the first week's quarter. The page's
+  // own count below is only the fallback when that read fails, because it
+  // counts the calendar month against the plan's full number and named
+  // the 1st as the reset day to members whose month starts on their billing day
+  // (overnight audit, 2026-12-20).
+  const [genBucket, setGenBucket] = useState<{ used: number; limit: number; resetLabel: string | null; lifetime: boolean; tier: string; introNote: string | null } | null>(null)
   const [socialCounts, setSocialCounts] = useState({ facebook: 0, threads: 0, pinterest: 0 })
   const [loading, setLoading] = useState(true)
   const [upgraded, setUpgraded] = useState(false)
@@ -105,6 +112,19 @@ export default function BillingPage() {
         supabase.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id).not('pinterest_pin_id', 'is', null).gte('published_at', monthStart),
       ])
       setSocialCounts({ facebook: fbRes.count ?? 0, threads: thRes.count ?? 0, pinterest: pinRes.count ?? 0 })
+
+      try {
+        const ctl = new AbortController()
+        const timer = setTimeout(() => ctl.abort(), 15000)
+        const sum = await fetch('/api/usage/summary', { signal: ctl.signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .finally(() => clearTimeout(timer))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const g = Array.isArray(sum?.buckets) ? sum.buckets.find((b: any) => b?.key === 'generations') : null
+        setGenBucket(g && typeof g.used === 'number' && typeof g.limit === 'number'
+          ? { used: g.used, limit: g.limit, resetLabel: typeof sum.resetLabel === 'string' ? sum.resetLabel : null, lifetime: !!sum.lifetime, tier: String(sum.tier ?? ''), introNote: typeof sum.introNote === 'string' ? sum.introNote : null }
+          : null)
+      } catch { setGenBucket(null) }
 
       // Any queued end-of-period downgrade? (read live from Stripe, best-effort)
       try {
@@ -201,11 +221,18 @@ export default function BillingPage() {
 
   const currentTier = TIERS[tier]
   const isPaid = tier !== 'trial' && tier !== 'admin'
-  const limit = currentTier.postsPerMonth ?? currentTier.lifetimeMax ?? null
-  const usagePct = limit ? Math.min((postsUsed / limit) * 100, 100) : 0
+  // The gate's own numbers when they were read for this same plan (a team
+  // member previewing another plan keeps the plan's numbers).
+  const gate = genBucket && genBucket.tier === tier ? genBucket : null
+  const limit = gate ? gate.limit : (currentTier.postsPerMonth ?? currentTier.lifetimeMax ?? null)
+  const postsShown = gate ? gate.used : postsUsed
+  const planLimit = currentTier.postsPerMonth ?? currentTier.lifetimeMax ?? null
+  const usagePct = limit ? Math.min((postsShown / limit) * 100, 100) : 0
   const usageLabel = currentTier.lifetimeMax
     ? 'posts used (lifetime)'
-    : `posts used this month · resets the 1st`
+    : gate
+      ? `posts used this billing month · resets ${gate.resetLabel ?? 'with your next billing date'}`
+      : 'posts used this month'
 
   // Read from lib/tier.ts rather than restated here. This was the third hand-kept
   // copy of the price list (homepage, /pricing, and this), and the homepage copy
@@ -529,7 +556,7 @@ export default function BillingPage() {
               <div>
                 <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{currentTier.label}</p>
                 <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">
-                  {limit ? `${limit} posts / ${currentTier.lifetimeMax ? 'lifetime' : 'month'}` : 'Unlimited'}
+                  {planLimit ? `${planLimit} posts / ${currentTier.lifetimeMax ? 'lifetime' : 'month'}` : 'Unlimited'}
                   {paying ? ` · $${paying.amountUsd.toLocaleString('en-US')}/${paying.interval}` : ''}
                 </p>
               </div>
@@ -539,7 +566,7 @@ export default function BillingPage() {
             {limit !== null && tier !== 'admin' && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{postsUsed} of {limit} {usageLabel}</span>
+                  <span className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{postsShown} of {limit} {usageLabel}</span>
                   <span className={`text-xs font-semibold ${usagePct >= 90 ? 'text-[#ff3b30]' : usagePct >= 70 ? 'text-[#ff9500]' : 'text-[#34c759]'}`}>
                     {Math.round(usagePct)}%
                   </span>
@@ -552,9 +579,18 @@ export default function BillingPage() {
                     style={{ width: `${usagePct}%` }}
                   />
                 </div>
+                {gate?.introNote && (
+                  <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] mt-2">{gate.introNote}</p>
+                )}
                 {usagePct >= 90 && (
                   <p className="text-xs text-[#ff3b30] mt-2">
-                    {usagePct >= 100 ? 'You\'ve used every post on this plan. Upgrade to keep generating.' : 'You\'re close to your cap. Upgrade now to avoid being blocked mid-generation.'}
+                    {tier === 'pro'
+                      // Pro is the top plan: there is nothing to upgrade to,
+                      // so say when new posts open again instead.
+                      ? (usagePct >= 100
+                        ? `You've written every new post for this billing month. New posts open again ${gate?.resetLabel ? `on ${gate.resetLabel}` : 'with your next billing month'}; updating your posts in your own words has no limit.`
+                        : 'You are close to this month\'s new posts. Updating your posts in your own words has no limit.')
+                      : (usagePct >= 100 ? 'You\'ve used every post on this plan. Upgrade to keep generating.' : 'You\'re close to your cap. Upgrade now to avoid being blocked mid-generation.')}
                   </p>
                 )}
 

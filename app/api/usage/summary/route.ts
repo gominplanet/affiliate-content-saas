@@ -310,7 +310,7 @@ export async function GET() {
         allowedNewsletterBroadcasts(tier, { legacyCreatorNewsletter: !!(ig as { legacy_creator_newsletter?: boolean } | null)?.legacy_creator_newsletter }))
     }
     push('cascade', 'Scheduled', preview(cascade, 12), refPlan.cascadeOnlySchedulesPerMonth)
-    push('articles', 'Articles', preview(articles, 3), refPlan.articlesPerMonth)
+    push('articles', 'Articles', preview(articles, 3), ic(refPlan.articlesPerMonth))
   } catch {
     return NextResponse.json({ tier, buckets: [], resetLabel: null, lifetime })
   }

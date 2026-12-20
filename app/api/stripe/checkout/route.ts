@@ -219,7 +219,11 @@ export async function POST(request: NextRequest) {
         // Upgrade or downgrade? Compare real Stripe amounts rather than
         // assuming tier order, so a future price change can't invert this.
         const newPrice = await stripe.prices.retrieve(changePriceId)
-        const isUpgrade = (newPrice.unit_amount ?? 0) > (item.price?.unit_amount ?? 0)
+        // The same price is a move sideways, not a downgrade: nothing was paid
+        // for that has to run out first, so it applies now (a $0 proration).
+        // Queued to period end, a legacy $99 member who chose Pro at $99 was
+        // told their plan would change next month (overnight audit, 2026-12-20).
+        const isUpgrade = (newPrice.unit_amount ?? 0) >= (item.price?.unit_amount ?? 0)
         const canSchedule = ['active', 'trialing'].includes(live.status)
 
         // ── DOWNGRADE (on a healthy sub) → take effect at PERIOD END ──────────

@@ -204,6 +204,18 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('multi-product posts: a product name is linked as a whole word, never inside another word', linkFirstMention('<p>Echoes. The Echo Dot.</p>', 'Echo', 'https://x.test').startsWith('<p>Echoes. The <a href="https://x.test"'))
 }
 
+// ── MVP Affiliate Pro: billing and allowances said as enforced ───────────────
+{
+  const BP = read('app/(dashboard)/billing/page.tsx')
+  check('billing: the posts bar reads the gate\u2019s own count, limit and reset day', /fetch\('\/api\/usage\/summary'/.test(BP) && /b\?\.key === 'generations'/.test(BP) && /\{postsShown\} of \{limit\} \{usageLabel\}/.test(BP))
+  check('billing: no "resets the 1st" for a month that starts on the billing day', !/resets the 1st/.test(BP))
+  check('billing: Pro at its limit is not told to upgrade', /tier === 'pro'\s*\n\s*\/\/ Pro is the top plan/.test(BP))
+  const T = read('lib/tier.ts')
+  const art = T.slice(T.indexOf('export async function checkArticlesUsage'), T.indexOf('export async function checkArticlesUsage') + 2500)
+  check('articles: a quarter in the first 7 days, like every other allowance', /introCap\(TIERS\[tier\]\.articlesPerMonth, subscribedAt\)/.test(art) && /ic\(refPlan\.articlesPerMonth\)/.test(read('app/api/usage/summary/route.ts')))
+  check('plan change: the same price applies now, never queued as a downgrade', /const isUpgrade = \(newPrice\.unit_amount \?\? 0\) >= \(item\.price\?\.unit_amount \?\? 0\)/.test(read('app/api/stripe/checkout/route.ts')))
+}
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)
