@@ -4,8 +4,13 @@
 //
 // Phase 2 (2026-06-09) ships VA resource sharing. Every API route that
 // loads/writes user-scoped resources needs to:
-//   1. Auth-gate on the actual logged-in user (audit / caps / tracking)
+//   1. Auth-gate on the actual logged-in user (audit / tracking)
 //   2. Look up resources under the OWNER's user_id when the caller is a VA
+//   3. Count allowances on the OWNER (Seb, 2026-12-20; lib/team-allowance):
+//      the owner's plan, caps and AI ceiling, never one of the VA's own.
+//      Usage recorded under user.id is moved to the owner by lib/ai-usage, and
+//      checkUsageCap / spendGate count the owner's; read the plan row with
+//      ownerId. TRYBE is the exception: a VA stays on their own plan there.
 //
 // Doing those two steps inline in every route is noisy and easy to
 // inconsistently mix up. This helper folds them into one call:
@@ -16,7 +21,7 @@
 //     // resource queries → ownerId
 //     .eq('user_id', ownerId)
 //
-//     // audit / caps / generation tracking → user.id
+//     // audit / generation tracking → user.id (usage lands on the owner)
 //     await recordUsage(user.id, ...)
 //
 // `ownerId === user.id` when the caller IS the owner — no extra DB hit
@@ -28,8 +33,8 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { getOwnerUserId } from '@/lib/agency'
 
 export interface AuthAndOwner {
-  /** The actually-logged-in user. Use for: audit trail, usage caps,
-   *  tracking who triggered an action, notifications, billing. */
+  /** The actually-logged-in user. Use for: audit trail, tracking who
+   *  triggered an action, notifications. Allowances count on ownerId. */
   user: User
   /** The user_id whose resources should be queried. For owners this
    *  equals user.id; for accepted VAs this is the parent owner's id. */
@@ -60,9 +65,10 @@ export interface AuthError {
  *     if (auth.error) return auth.error
  *     const { user, ownerId, isOwner } = auth
  *
- * Use `ownerId` for resource lookups so VAs see the parent's data.
- * Use `user.id` for audit / caps so the action is logged against the
- * person who actually performed it.
+ * Use `ownerId` for resource lookups so VAs see the parent's data, and for
+ * the plan row a cap reads: a VA uses the owner's allowance (lib/team-allowance).
+ * Use `user.id` for audit so the action is logged against the person who
+ * actually performed it.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getAuthAndOwner(supabase: SupabaseClient<any, any, any>): Promise<AuthAndOwner | AuthError> {

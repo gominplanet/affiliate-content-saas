@@ -693,7 +693,7 @@ export async function POST(request: Request) {
     // 2026-06-15) — off the content-piece quota, bounded by the monthly
     // $-ceiling instead. Pre-flight so we never fire the 5-agent swarm when a
     // user has already blown their spend ceiling.
-    const spendBlocked = await spendGate(user.id, tier)
+    const spendBlocked = await spendGate(ownerId, tier)
     if (spendBlocked) return spendBlocked
 
     // Hard monthly cap for Co-Pilot metadata generations — its OWN bucket,
@@ -701,9 +701,11 @@ export async function POST(request: Request) {
     // it NEVER touches the blog-post / thumbnail quotas. Sits under the spend
     // ceiling as a clean, communicable number (Pro 250, Studio 100).
     // A quarter in the member's first 7 days (lib/intro-allowance).
-    const subscribedAt = await subscribedAtFor(user.id)
+    // The owner's: a team member's runs count in the owner's allowance (Seb,
+    // 2026-12-20; lib/team-allowance), as the plan read above already is.
+    const subscribedAt = await subscribedAtFor(ownerId)
     const metaCap = await checkUsageCap(
-      supabase, user.id, PRIMARY_FEATURE.metadata, introCap(TIERS[tier].metadataGensPerMonth, subscribedAt),
+      supabase, ownerId, PRIMARY_FEATURE.metadata, introCap(TIERS[tier].metadataGensPerMonth, subscribedAt),
       intRow?.subscription_period_start ?? null, intRow?.subscription_period_end ?? null,
     )
     if (metaCap?.exceeded) {

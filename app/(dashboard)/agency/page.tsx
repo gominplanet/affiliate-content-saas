@@ -335,8 +335,9 @@ export default function AgencyPage() {
           migration nobody reads. */}
       <div data-tour="team-sharing" className="bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg p-3 text-xs text-emerald-900 dark:text-emerald-100">
         <b>Workspace sharing is live:</b> VAs you invite see your videos, posts, WordPress sites,
-        brand voice and face library, so they can ship content. Usage caps and AI cost bill
-        against your single Pro plan. VAs cannot reach your brand profile editor, billing,
+        brand voice and face library, so they can ship content. Everything they make counts in
+        your Pro allowances and AI limit, Co-Pilot included, never in an allowance of their own.
+        In TRYBE each VA stays on their own TRYBE plan. VAs cannot reach your brand profile editor, billing,
         integrations setup, or this page, and they can no longer read your stored API keys.
       </div>
 

@@ -135,7 +135,9 @@ interface CapCheck {
 
 /**
  * Count how many `features` calls a user has made in their current
- * billing period and compare against `limit`.
+ * billing period and compare against `limit`. For a team member the count is
+ * the owner's (lib/team-allowance), so `limit` and the billing period must be
+ * the owner's too: read the plan row with lib/billing-owner allowanceOwnerOf.
  *
  * Counts with the service role whatever client is passed (ai_usage has no
  * member read policy). Returns null on DB error — callers should treat that as "not over
@@ -169,11 +171,17 @@ export async function checkUsageCap(
     // `supabase` stays in the signature for the callers; it is not used here.
     void supabase
     const { createAdminClient } = await import('@/lib/supabase/admin')
+    // A TEAM MEMBER COUNTS ON THE OWNER'S ALLOWANCE (Seb, 2026-12-20): their
+    // uses are recorded under the account they work in (lib/ai-usage), so the
+    // count is read there too. TRYBE's own allowances stay on their own plan.
+    const { allowanceOwnerOf } = await import('@/lib/billing-owner')
+    const { allCountOnOwnPlan } = await import('@/lib/team-allowance')
+    const countUser = allCountOnOwnPlan(features) ? userId : await allowanceOwnerOf(userId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count } = await (createAdminClient() as any)
       .from('ai_usage')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
+      .eq('user_id', countUser)
       .in('feature', features)
       .gte('created_at', startISO)
 

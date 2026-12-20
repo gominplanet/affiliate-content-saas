@@ -17,7 +17,9 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
-  const { data: row } = await admin.from('integrations').select('tier, subscription_status, stripe_customer_id').eq('user_id', user.id).maybeSingle()
+  // '*' so TRYBE MVP Plus's own status (trybe_plan_status) is read where the
+  // column exists: a failed Plus payment is said too (Seb, 2026-12-20).
+  const { data: row } = await admin.from('integrations').select('*').eq('user_id', user.id).maybeSingle()
   const status = (row?.subscription_status as string | null) ?? null
   let endedReason: string | null = null
   let endedAt: string | null = null
@@ -34,5 +36,5 @@ export async function GET() {
       if (status === 'canceled' && endedReason === 'payment_failed') await admin.from('integrations').update({ subscription_status: ENDED_UNPAID }).eq('user_id', user.id).eq('subscription_status', 'canceled')
     } catch { /* Stripe did not answer: an ended plan MVP kept the reason for is still said */ }
   }
-  return NextResponse.json({ alert: billingAlertOf({ status, tier: row?.tier ?? null, endedReason, endedAt }) })
+  return NextResponse.json({ alert: billingAlertOf({ status, tier: row?.tier ?? null, endedReason, endedAt, trybePlan: row?.trybe_plan ?? null, trybePlanStatus: row?.trybe_plan_status ?? null }) })
 }

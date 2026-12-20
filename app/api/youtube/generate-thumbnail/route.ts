@@ -19,6 +19,7 @@ import { pooledDesignCap, freeTrialImageBlock, freeTrialExpiredBlock, freeTrialW
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { spendGate } from '@/lib/ai-spend'
 import { checkUsageCap, PRIMARY_FEATURE, PIN_FEATURES } from '@/lib/usage-cap'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { pickBestFrame } from '@/lib/thumbnail-score'
 import { stripDesignBrands } from '@/lib/image-guard'
 import { getOrCreateBriefs } from '@/lib/art-director-cache'
@@ -1206,12 +1207,14 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
     memo.db = supabase
     memo.userId = user.id
 
-    // Tier + billing window for usage-cap check + telemetry.
+    // Tier + billing window for usage-cap check + telemetry. A team member
+    // uses the owner's plan and allowance (Seb, 2026-12-20; lib/team-allowance).
+    const allowanceId = await allowanceOwnerOf(user.id)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: tierRow } = await supabase
       .from('integrations')
       .select('*') // '*' so limits_cohort (migration 405) is read when present
-      .eq('user_id', user.id)
+      .eq('user_id', allowanceId)
       .single()
     const tier = normalizeTier(tierRow?.tier)
     TELEMETRY.set({ userId: user.id, tier })
@@ -1232,7 +1235,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
     // account got five thumbnails and five designs again every month forever.
     // They now run for FREE_TRIAL.trialDays from signup and do not renew. Only
     // looked up for a trial: no paying account pays for this call.
-    const trialSignupISO = tier === 'trial' ? await accountSignupISO(user.id) : null
+    const trialSignupISO = tier === 'trial' ? await accountSignupISO(allowanceId) : null
     {
       const over = freeTrialExpiredBlock({ tier, signupISO: trialSignupISO })
       if (over) {
@@ -1759,7 +1762,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
         // designs and had five more three days later.
         const tw = tier === 'trial' ? freeTrialWindow(trialSignupISO) : null
         const cap = await checkUsageCap(
-          supabase, user.id, capFeatures, capLimit,
+          supabase, allowanceId, capFeatures, capLimit,
           tw ? tw.startISO : (tierRow?.subscription_period_start ?? null),
           tw ? tw.endISO : (tierRow?.subscription_period_end ?? null),
         )

@@ -23,6 +23,7 @@ import { normalizeTier, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { recordUsage } from '@/lib/ai-usage'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import {
   composeWithGptImage, composeWithNanoBananaPro, rehostAll, removeBackground,
   GPT_IMAGE_COMPOSE_COST_MODEL, NANO_BANANA_PRO_COST_MODEL,
@@ -128,8 +129,10 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // A team member uses the owner's plan and allowance (lib/team-allowance).
+    const allowanceId = await allowanceOwnerOf(user.id)
     const { data: intRow } = await supabase
-      .from('integrations').select('tier,subscription_period_start,subscription_period_end').eq('user_id', user.id).single()
+      .from('integrations').select('tier,subscription_period_start,subscription_period_end').eq('user_id', allowanceId).single()
     const tier = normalizeTier(intRow?.tier) as Tier
     if (tier !== 'pro' && tier !== 'admin') {
       return NextResponse.json({
@@ -139,7 +142,7 @@ export async function POST(request: Request) {
       }, { status: 403 })
     }
 
-    const spendBlocked = await spendGate(user.id, tier)
+    const spendBlocked = await spendGate(allowanceId, tier)
     if (spendBlocked) return spendBlocked
 
     // Per-period cap on AI CTA-box generation (admin = unlimited). Counts
@@ -148,7 +151,7 @@ export async function POST(request: Request) {
     // and uncapped — only fresh generation counts.
     const capLimit = tier === 'admin' ? null : CTA_BOX_MONTHLY_CAP
     const capCheck = await checkUsageCap(
-      supabase, user.id, PRIMARY_FEATURE.ctaBox, capLimit,
+      supabase, allowanceId, PRIMARY_FEATURE.ctaBox, capLimit,
       (intRow?.subscription_period_start as string | null) ?? null,
       (intRow?.subscription_period_end as string | null) ?? null,
     )

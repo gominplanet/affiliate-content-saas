@@ -20,6 +20,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordUsageNow } from '@/lib/ai-usage'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { normalizeTier, billingWindow, LEGACY_PRO_COHORT, PRO_CAPS, PRO_199_CAPS, windowBeganBeforePro99 } from '@/lib/tier'
 import { introCap, withIntroNote, introStart } from '@/lib/intro-allowance'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
@@ -46,13 +47,17 @@ export function findMomentsAllowance(cohort: string | null | undefined, tier?: s
     : { limit: FIND_MOMENTS_PER_MONTH, per: 'month' }
 }
 
-export async function findMomentsLimit(userId: string, rawTier: unknown): Promise<NextResponse | null> {
-  if (normalizeTier(rawTier) === 'admin') return null
+export async function findMomentsLimit(callerId: string, callerTier: unknown): Promise<NextResponse | null> {
   try {
+    // A team member searches from the owner's allowance, on the owner's plan
+    // (Seb, 2026-12-20; lib/team-allowance).
+    const userId = await allowanceOwnerOf(callerId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = createAdminClient() as any
     // '*' so limits_cohort (migration 405) is read when present.
     const { data: row } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
+    const rawTier = userId !== callerId ? row?.tier : callerTier
+    if (normalizeTier(rawTier) === 'admin') return null
     const win = billingWindow({ periodStart: row?.subscription_period_start ?? null, periodEnd: row?.subscription_period_end ?? null })
     const allowance = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier), win.startISO)
     const per = allowance.per

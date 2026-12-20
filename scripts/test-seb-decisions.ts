@@ -25,7 +25,8 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { introStart, YEARLY_PERIOD_MIN_DAYS } from '../lib/intro-allowance'
 import { TIERS, articlesCapFor, NOT_ARTICLE, ARTICLES_10_FROM_ISO, proAiCeilingUsd } from '../lib/tier'
-import { pastDueLimits, billingAlertOf, billingAlertWords, PAST_DUE_PAUSE } from '../lib/billing-alert'
+import { pastDueLimits, billingAlertOf, billingAlertWords, PAST_DUE_PAUSE, PLUS_PAST_DUE_PAUSE, plusPastDue } from '../lib/billing-alert'
+import { countsOnOwnPlan, allCountOnOwnPlan } from '../lib/team-allowance'
 import { plusToProMonthly, onlyPlusBefore, freeWeekEnd } from '../lib/plus-pro-week'
 import { TRYBE_MONTH_PRICE_ID, PLUS_TO_PRO_WORDS } from '../lib/trybe-plan'
 import { PIN_FEATURES } from '../lib/usage-cap'
@@ -70,7 +71,7 @@ check('the yearly line sits well above a month and well below a year', YEARLY_PE
 // ── The AI ceiling counts by the billing month ───────────────────────────
 {
   const S = read('lib/ai-spend.ts')
-  check('spendStatus reads the billing window from the member’s row', /const row = await integrationsRowFor\(userId\)/.test(S) && /const win = billingWindow\(\{/.test(S))
+  check('spendStatus reads the billing window from the member’s row', /const row = await integrationsRowFor\(billUser\)/.test(S) && /const win = billingWindow\(\{/.test(S))
   check('paid tiers sum their spend from the billing window, the free trial keeps its own window',
     /let since: string \| undefined = t === 'trial' \? undefined : win\.startISO/.test(S))
   check('TRYBE MVP Plus sums from its billing window too', /if \(onTrybePlan\) \{\s*ceiling = TRYBE_PLAN_AI_CEILING_USD\s*since = win\.startISO/.test(S))
@@ -123,7 +124,7 @@ check('the pause names Billing and keeps what was made', /Update your card under
 {
   const S = read('lib/ai-spend.ts')
   check('the AI gate pauses a past due member before anything else',
-    /const pastDue = pastDueLimits\(\{ tier: t, status: \(row\?\.subscription_status/.test(S) && /if \(status\.pastDue\) \{\s*return NextResponse\.json\(\{ error: PAST_DUE_PAUSE/.test(S))
+    /const pastDue = pastDueLimits\(\{\s*tier: t,\s*status: \(row\?\.subscription_status/.test(S) && /if \(status\.pastDue\) \{\s*return NextResponse\.json\(\{ error: status\.plus \? PLUS_PAST_DUE_PAUSE : PAST_DUE_PAUSE/.test(S))
 }
 
 // ── Plus to Pro: Pro's free week ─────────────────────────────────────────
@@ -297,6 +298,62 @@ check('a referral or coupon id from the account is only ever a short id', metaId
     /const linkStore = tiktokProductId \|\| viaShowcase \? 'TikTok Shop'/.test(FL) && /viaShowcase && !\(brand\?\.affiliate_disclaimer as string\) \? SHOWCASE_DISCLAIMER/.test(FL))
   check('the comparison writer swaps each Amazon product to the showcase and names TikTok Shop',
     /if \(r\.store === 'Amazon'\) \{ r\.affiliateUrl = cmpShowcase; r\.store = 'TikTok Shop' \}/.test(CM) && /\$\{scrub\(shownDisclaimer\)\}/.test(CM))
+}
+
+// ── Team members use the owner's allowance; a failed card pauses any plan ──
+// (Seb, 2026-12-20: "if you invite VAs to your account, they are going to use
+// your allowance, not their own made up new allowance", "Team members stay on
+// their own plan", "The cards that are failed should be paused to any card")
+check('TRYBE uses stay on the team member\u2019s own plan',
+  countsOnOwnPlan('trybe_video_plan') && countsOnOwnPlan('trybe_brief_read') && countsOnOwnPlan('studio_scripts') && countsOnOwnPlan('review_edit_trybe') && countsOnOwnPlan('music_bed'))
+check('everything else counts on the owner: Co-Pilot, the assistant, pins, thumbnails, X posts',
+  !countsOnOwnPlan('yt_meta_title_strategist') && !countsOnOwnPlan('assistant_message') && !countsOnOwnPlan('amazon_pin') && !countsOnOwnPlan('blog_pin') && !countsOnOwnPlan('yt_thumb_gptimage') && !countsOnOwnPlan('x_post') && !countsOnOwnPlan('shorts_render') && !countsOnOwnPlan(''))
+check('a cap counts on the member only when every feature it counts is TRYBE\u2019s',
+  allCountOnOwnPlan(['trybe_video_plan']) && !allCountOnOwnPlan(['amazon_pin', 'blog_pin']) && !allCountOnOwnPlan(['trybe_brief_read', 'assistant_message']) && !allCountOnOwnPlan([]))
+{
+  const U = read('lib/ai-usage.ts')
+  check('every recorded use is written under the account it counts on',
+    /const userId = await usageUserFor\(o\.userId, o\.feature\)\s*await insertRow\(o, userId\)/.test(U) && /knownAllowanceOwner\(o\.userId\)/.test(U) && /usageUserFor\(o\.userId, o\.feature\)\s*\.then\(\(userId\) => insertRow\(o, userId\)\)/.test(U) && !/user_id: o\.userId/.test(U))
+  const B = read('lib/billing-owner.ts')
+  check('the owner is read from a seat not revoked, kept a while, and a failed read counts on the member',
+    /\.from\('agency_members'\)/.test(B) && /\.is\('revoked_at', null\)/.test(B) && /KEEP_MS = 5 \* 60_000/.test(B) && /if \(error\) return id/.test(B) && /catch \{\s*return id\s*\}/.test(B) && /if \(countsOnOwnPlan\(feature\)\) return userId/.test(B))
+  const C = read('lib/usage-cap.ts')
+  check('every cap counts the owner\u2019s uses, TRYBE\u2019s excepted',
+    /const countUser = allCountOnOwnPlan\(features\) \? userId : await allowanceOwnerOf\(userId\)/.test(C) && /\.eq\('user_id', countUser\)/.test(C))
+  const S = read('lib/ai-spend.ts')
+  check('the AI ceiling, plan, billing month and failed card are the owner\u2019s',
+    /const billUser = opts\.own \? userId : await allowanceOwnerOf\(userId\)/.test(S) && /const row = await integrationsRowFor\(billUser\)/.test(S) && /const t = forOwner \? normalizeTier\(row\?\.tier\) : normalizeTier\(tier\)/.test(S) && /monthlyAiSpendUsd\(billUser, since\)/.test(S) && /if \(forOwner && !row\)/.test(S))
+  const routes = ['app/api/labs/trybe/route.ts', 'app/api/labs/trybe-batch/route.ts', 'app/api/labs/trybe-studio/route.ts', 'app/api/music-bed/route.ts']
+  check('every TRYBE AI gate keeps the team member on their own plan',
+    routes.every((p) => { const r = read(p); const all = (r.match(/spendGate\(/g) || []).length; const own = (r.match(/spendGate\([^)]*own: true/g) || []).length; return all > 0 && all === own }))
+  const A = read('app/api/assistant/chat/route.ts')
+  check('the assistant reads the owner\u2019s plan and counts the owner\u2019s messages',
+    /const allowanceId = await allowanceOwnerOf\(user\.id\)/.test(A) && /\.eq\('user_id', allowanceId\)\.single\(\)/.test(A) && /sb, allowanceId, PRIMARY_FEATURE\.assistant/.test(A) && /spendGate\(allowanceId, tier\)/.test(A))
+  const M = read('app/api/youtube/generate-metadata/route.ts')
+  check('Co-Pilot counts a team member\u2019s runs in the owner\u2019s allowance',
+    /subscribedAtFor\(ownerId\)/.test(M) && /supabase, ownerId, PRIMARY_FEATURE\.metadata/.test(M) && /spendGate\(ownerId, tier\)/.test(M))
+  check('thumbnails, pins and designs read the owner\u2019s plan',
+    /\.eq\('user_id', allowanceId\)\s*\.single\(\)/.test(read('app/api/youtube/generate-thumbnail/route.ts')) && /supabase, allowanceId, capFeatures, capLimit/.test(read('app/api/youtube/generate-thumbnail/route.ts')) && /const userId = await allowanceOwnerOf\(callerId\)/.test(read('lib/thumb-cap.ts')))
+  check('X posts, blog pins and Find moments count on the owner',
+    (read('lib/x-cap.ts').match(/const userId = await allowanceOwnerOf\(callerId\)/g) || []).length === 2 && /const userId = await allowanceOwnerOf\(callerId\)/.test(read('lib/blog-pin-cap.ts')) && /const userId = await allowanceOwnerOf\(callerId\)/.test(read('lib/find-moments-limit.ts')))
+  const R = read('app/api/youtube/shorts/render/route.ts')
+  check('a team member\u2019s Short is checked against the owner\u2019s count, never claimed under their own',
+    /if \(teamMember\) \{\s*const used = await checkUsageCap\(supabase, allowanceId, PRIMARY_FEATURE\.short/.test(R) && /teamMember\s*\? \{ data: null, error: null \}/.test(R))
+  check('a team member\u2019s usage bar shows the owner\u2019s plan and counts',
+    /const allowanceId = await allowanceOwnerOf\(user\.id\)/.test(read('app/api/usage/summary/route.ts')) && !/'user_id', user\.id/.test(read('app/api/usage/summary/route.ts')))
+  check('the Team page says it, and that TRYBE stays on their own plan',
+    /never in an allowance of their own/.test(read('app/(dashboard)/agency/page.tsx')) && /In TRYBE each VA stays on their own TRYBE plan/.test(read('app/(dashboard)/agency/page.tsx')))
+}
+check('a TRYBE MVP Plus member whose card failed is limited',
+  pastDueLimits({ tier: 'trial', status: null, trybePlan: 'month', trybePlanStatus: 'past_due' }) && plusPastDue({ trybePlan: 'month', trybePlanStatus: 'unpaid' }))
+check('Plus paid, Free with no plan, and admin are not limited',
+  !pastDueLimits({ tier: 'trial', status: null, trybePlan: 'month', trybePlanStatus: 'active' }) && !pastDueLimits({ tier: 'trial', status: 'past_due', trybePlan: null, trybePlanStatus: null }) && !pastDueLimits({ tier: 'admin', status: null, trybePlan: 'month', trybePlanStatus: 'past_due' }))
+{
+  const a = billingAlertOf({ status: null, tier: 'trial', trybePlan: 'month', trybePlanStatus: 'past_due' })
+  check('the Plus banner names TRYBE MVP Plus and says its AI is paused',
+    !!a && a.kind === 'past_due' && a.limited === true && (a as { plus?: boolean }).plus === true && /TRYBE MVP Plus payment did not go through/.test(billingAlertWords(a!).text) && /paused until it is paid/.test(PLUS_PAST_DUE_PAUSE))
+  check('the banner reads Plus\u2019s own status',
+    /trybePlanStatus: row\?\.trybe_plan_status \?\? null/.test(read('app/api/stripe/billing-alert/route.ts')) && /select\('\*'\)/.test(read('app/api/stripe/billing-alert/route.ts')))
 }
 
 if (failures.length) {

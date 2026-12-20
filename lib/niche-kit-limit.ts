@@ -11,6 +11,7 @@
 // is not limited.
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { recordUsage } from '@/lib/ai-usage'
 
 export const NICHE_KITS_PER_MONTH = 5
@@ -27,10 +28,12 @@ export interface NicheKitUsage { used: number; limit: number; left: number }
 export async function nicheKitUsage(userId: string): Promise<NicheKitUsage> {
   let used = 0
   try {
+    // A team member's kits count in the owner's month (lib/team-allowance).
+    const countUser = await allowanceOwnerOf(userId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count } = await (createAdminClient() as any).from('ai_usage')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId).eq('feature', NICHE_KIT_FEATURE)
+      .eq('user_id', countUser).eq('feature', NICHE_KIT_FEATURE)
       .gte('created_at', utcMonthStart().toISOString())
     used = count ?? 0
   } catch { /* a counting hiccup never blocks */ }

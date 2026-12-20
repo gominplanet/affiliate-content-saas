@@ -8,6 +8,7 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { recordUsage } from '@/lib/ai-usage'
 import { normalizeTier, TIERS } from '@/lib/tier'
 
@@ -30,10 +31,12 @@ export async function partnerPostLimit(userId: string, rawTier: unknown): Promis
     return NextResponse.json({ ok: false, error: 'LTK, Levanta, Walmart and Wayward posts publish to your blog, which is part of the Pro plan.', upgrade: true }, { status: 403 })
   }
   try {
+    // A team member's posts count in the owner's day (lib/team-allowance).
+    const countUser = await allowanceOwnerOf(userId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count } = await (createAdminClient() as any).from('ai_usage')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId).eq('feature', PARTNER_POST_FEATURE)
+      .eq('user_id', countUser).eq('feature', PARTNER_POST_FEATURE)
       .gte('created_at', utcDayStart().toISOString())
     if ((count ?? 0) < PARTNER_POSTS_PER_DAY) return null
   } catch { return null } // a counting hiccup never blocks a paid action

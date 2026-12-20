@@ -119,7 +119,7 @@ async function main() {
 
   // ── 8. The usage page shows TRYBE MVP Plus its own limits ──
   check('usage: a Plus member gets the Video Builder, scripts, brief reads, replies and music, counted as the gates count them',
-    /if \(tier === 'trial' && trybePlanOf\(ig\)\) \{/.test(U) && /editAllowance\(db, user\.id, 'trial', 'trybe'\)/.test(U) && /plusCountWindow\(/.test(U)
+    /if \(tier === 'trial' && trybePlanOf\(ig\)\) \{/.test(U) && /editAllowance\(db, allowanceId, 'trial', 'trybe'\)/.test(U) && /plusCountWindow\(/.test(U)
     && /lifetime: false, introNote: trialing \? TRYBE_TRIAL_HOLDS : null/.test(U) && /if \(typeof used === 'number'\)/.test(U))
 
   // ── Hardening: invoice.payment_succeeded, the Meta value, plan-status ──

@@ -8,6 +8,8 @@
  * keep their token counts, so re-pricing is just recomputation.
  */
 import { createAdminClient } from '@/lib/supabase/admin'
+import { usageUserFor, knownAllowanceOwner } from '@/lib/billing-owner'
+import { countsOnOwnPlan } from '@/lib/team-allowance'
 
 interface Pricing {
   /** USD per 1M input tokens (text/chat models). */
@@ -246,24 +248,36 @@ export function recordAnthropicUsage(
   })
 }
 
+/** The row, for the user the use counts on. */
+function insertRow(o: RecordOpts, userId: string | null) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (createAdminClient() as any).from('ai_usage').insert({
+    user_id: userId,
+    tier: o.tier ?? null,
+    feature: o.feature,
+    model: o.model,
+    input_tokens: Math.max(0, Math.round(o.input ?? 0)),
+    output_tokens: Math.max(0, Math.round(o.output ?? 0)),
+    web_searches: Math.max(0, Math.round(o.webSearches ?? 0)),
+    images: Math.max(0, Math.round(o.images ?? 0)),
+  })
+}
+
 /** THE SAME ROW, WAITED FOR (overnight audit, 2026-12-20). For a use that a
  *  monthly allowance counts (a set of brand scripts, a suggested reply, a
  *  brief read): a serverless function can be frozen once it has answered, and
  *  a row still in flight then is never written, so the use is never counted.
- *  Waits at most 5 seconds and never throws. */
+ *  Waits at most 5 seconds and never throws.
+ *
+ *  A TEAM MEMBER'S USE COUNTS ON THE OWNER (Seb, 2026-12-20; lib/team-allowance):
+ *  the row is written under the account they work in, except TRYBE's, which
+ *  they use on their own plan. */
 export async function recordUsageNow(o: RecordOpts): Promise<void> {
   try {
-    const admin = createAdminClient()
-    const write = admin.from('ai_usage').insert({
-      user_id: o.userId ?? null,
-      tier: o.tier ?? null,
-      feature: o.feature,
-      model: o.model,
-      input_tokens: Math.max(0, Math.round(o.input ?? 0)),
-      output_tokens: Math.max(0, Math.round(o.output ?? 0)),
-      web_searches: Math.max(0, Math.round(o.webSearches ?? 0)),
-      images: Math.max(0, Math.round(o.images ?? 0)),
-    }).then(undefined, () => {})
+    const write = (async () => {
+      const userId = await usageUserFor(o.userId, o.feature)
+      await insertRow(o, userId)
+    })().then(undefined, () => {})
     await Promise.race([write, new Promise((r) => setTimeout(r, 5_000))])
   } catch {
     /* no-op: telemetry must never break generation */
@@ -271,21 +285,19 @@ export async function recordUsageNow(o: RecordOpts): Promise<void> {
 }
 
 /** Fire-and-forget. Never throws — a logging failure must not affect
- *  the user's generation. */
+ *  the user's generation. A team member's use counts on the owner, as in
+ *  recordUsageNow: sent at once when who that is is already known, after one
+ *  read of agency_members otherwise. */
 export function recordUsage(o: RecordOpts): void {
   try {
-    const admin = createAdminClient()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    void admin.from('ai_usage').insert({
-      user_id: o.userId ?? null,
-      tier: o.tier ?? null,
-      feature: o.feature,
-      model: o.model,
-      input_tokens: Math.max(0, Math.round(o.input ?? 0)),
-      output_tokens: Math.max(0, Math.round(o.output ?? 0)),
-      web_searches: Math.max(0, Math.round(o.webSearches ?? 0)),
-      images: Math.max(0, Math.round(o.images ?? 0)),
-    }).then(undefined, () => {})
+    const now = !o.userId || countsOnOwnPlan(o.feature) ? (o.userId ?? null) : knownAllowanceOwner(o.userId)
+    if (now !== undefined) {
+      void insertRow(o, now).then(undefined, () => {})
+      return
+    }
+    void usageUserFor(o.userId, o.feature)
+      .then((userId) => insertRow(o, userId))
+      .then(undefined, () => {})
   } catch {
     /* no-op: telemetry must never break generation */
   }

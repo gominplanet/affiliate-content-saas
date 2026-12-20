@@ -917,7 +917,7 @@ export async function POST(request: Request) {
     }
     if (!migrated) return NextResponse.json({ error: needs }, { status: 500 })
     if (action === 'intro_script') {
-      const spend = await spendGate(userId, tier)
+      const spend = await spendGate(userId, tier, { own: true })
       if (spend) return spend
       const settings = await readSettings(admin, ownerId)
       const inputs = cleanInputs(body.inputs)
@@ -1802,7 +1802,7 @@ export async function POST(request: Request) {
     if (!brandName) return NextResponse.json({ error: 'Which brand is it for?' }, { status: 400 })
     // TRYBE MVP Free: a short note from what was uploaded, no AI (lib/trybe-free).
     if (g.access === 'free' || g.access === 'paid') return NextResponse.json({ ok: true, text: uploadNoteTemplate({ brand: brandName, count, products }), voiced: false, template: true })
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const creator = await writerFacts(admin, ownerId)
     const voice = readVoiceBody(body.voice)
@@ -1844,7 +1844,7 @@ export async function POST(request: Request) {
     // creator from the page, through SCOUT, into the brand's own TRYBE chat.
     const { data: row } = await admin.from('trybe_brands').select('*').eq('user_id', ownerId).eq('brand_id', brandId).maybeSingle()
     if (!row) return NextResponse.json({ error: 'That brand is not on your list.' }, { status: 404 })
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const settings = await readSettings(admin, ownerId)
     const creator = await writerFacts(admin, ownerId)
@@ -1944,7 +1944,7 @@ export async function POST(request: Request) {
       || (sample ? { name: String(sample.brand_name), website: givenSite, categories: [], about: null, pay_text: null, site_summary: null, site_products: [String(sample.product), ...givenProducts] } : null)
       || (givenName ? { name: givenName, website: givenSite, categories: [], about: null, pay_text: null, site_summary: null, site_products: givenProducts } : null)
     if (!row) return NextResponse.json({ error: 'MVP could not tell which brand this is. Open the brand on TRYBE once with SCOUT on, then try again.' }, { status: 404 })
-    const spend = await spendGate(userId, tier, { counted: g.access === 'free' })
+    const spend = await spendGate(userId, tier, { counted: g.access === 'free', own: true })
     if (spend) return spend
     // COPY WHAT WINS: the words of the brand's own best videos on TRYBE.
     const winners = winnersForPlan(body.winners)
@@ -2187,7 +2187,7 @@ export async function POST(request: Request) {
   // into TRYBE's categories and the words their brands sell. The search
   // below ranks TRYBE with it (browse with top100).
   if (action === 'top100_profile') {
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     let posts: Activity['posts'] = []
     {
@@ -3320,7 +3320,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       }
       return NextResponse.json({ ok: true, results: todo.map(r => ({ brandId: r.brand_id, ok: true, fit: true, score: r.trybe_score ?? null, reason: 'No niche set yet.' })) })
     }
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const facts = await Promise.all(todo.map(r => siteFacts(r)))
     // A website read here is read for every member: kept in the shared
@@ -3456,7 +3456,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       for (const id of ids) if (!gotT.has(id)) results.push({ brandId: id, ok: false, error: 'That brand is not on your list, so it was not written. Load the page again and pick it again.' })
       return NextResponse.json({ ok: true, results, template: true })
     }
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const creator = await writerFacts(admin, ownerId)
     // The creator's own messages to brands, for their voice (lib/trybe-voice).
@@ -3907,7 +3907,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       return NextResponse.json({ ok: true, uploadUrl: data.signedUrl, path })
     }
     const brandName = typeof body.brandName === 'string' && body.brandName.trim() ? body.brandName.trim().slice(0, 120) : (kept?.brandName || 'the brand')
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const UA = 'Mozilla/5.0 (compatible; MVP Affiliate link reader)'
     // A PDF or a picture, copied out by Claude as plain words. A PDF the
@@ -4084,7 +4084,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       if (isPdf || img) {
         const capped = await capRefusal(action)
         if (capped) return capped
-        const spend = await spendGate(userId, tier, { counted: g.access === 'free' })
+        const spend = await spendGate(userId, tier, { counted: g.access === 'free', own: true })
         if (spend) return spend
         try {
           const source = { type: 'base64' as const, media_type: (isPdf ? 'application/pdf' : img) as 'application/pdf', data: bytes.toString('base64') }
@@ -4470,7 +4470,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     const brandName = typeof body.brandName === 'string' ? body.brandName.slice(0, 120) : 'the brand'
     if (!messages.length) return NextResponse.json({ error: 'There is nothing in this conversation to reply to yet.' }, { status: 400 })
     if (messages[messages.length - 1].mine === true) return NextResponse.json({ error: 'The last message is yours. MVP suggests a reply once the brand answers.' }, { status: 400 })
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const settings = await readSettings(admin, ownerId)
     const creator = await writerFacts(admin, ownerId)

@@ -11,21 +11,25 @@
 
 import { TIERS, effectiveCap, billingWindow, normalizeTier } from '@/lib/tier'
 import { introStart } from '@/lib/intro-allowance'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 
 export async function thumbnailCap(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sb: any,
-  userId: string,
-  rawTier: unknown,
+  callerId: string,
+  callerTier: unknown,
 ): Promise<{ limit: number | null; periodStart: string | null; periodEnd: string | null }> {
-  const tier = normalizeTier(rawTier)
-  const raw = TIERS[tier]?.thumbnailsPerMonth ?? null
+  // A TEAM MEMBER MAKES THUMBNAILS FROM THE OWNER'S ALLOWANCE (Seb,
+  // 2026-12-20; lib/team-allowance): the owner's plan, window and first week.
+  const userId = await allowanceOwnerOf(callerId)
   // select('*'): a column a migration has not added yet must not empty the read.
   let row: Record<string, unknown> | null = null
   try {
     const { data } = await sb.from('integrations').select('*').eq('user_id', userId).maybeSingle()
     row = (data as Record<string, unknown> | null) ?? null
   } catch { row = null }
+  const tier = normalizeTier(userId !== callerId && row ? row.tier : callerTier)
+  const raw = TIERS[tier]?.thumbnailsPerMonth ?? null
   const periodStart = (row?.subscription_period_start as string | null | undefined) ?? null
   const periodEnd = (row?.subscription_period_end as string | null | undefined) ?? null
   if (raw === null) return { limit: null, periodStart, periodEnd }

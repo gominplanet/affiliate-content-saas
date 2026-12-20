@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
     // A context that changed is read again before it is kept (once the brief
     // gave claims; a campaign still being set up is read with the rules).
     if (!c.context) c.contextPlan = null
-    else if (contextStale(c) && c.rules.approvedClaims.length && !(await spendGate(userId, tier))) c.contextPlan = await readContext(c, userId, tier)
+    else if (contextStale(c) && c.rules.approvedClaims.length && !(await spendGate(userId, tier, { own: true }))) c.contextPlan = await readContext(c, userId, tier)
     const row = { name: c.name, brand_id: c.brandId, setup: setupOf(c), updated_at: new Date().toISOString() }
     if (id) {
       const { data, error } = await db.from('trybe_campaigns').update(row).eq('id', id).eq('user_id', ownerId).select('id').maybeSingle()
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest) {
         : briefState === 'none' ? `${who} has no brief on its TRYBE page` : briefState === 'unread' ? `MVP could not read ${who}'s page on TRYBE` : 'There is no brief to read yet'
       return NextResponse.json({ error: `${why}, and MVP has no documents from your messages with them. Paste the brief, or add the PDF they sent.`, nothingToRead: true }, { status: 400 })
     }
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     try {
       const input = rulesInput({ product: c.product.name, brandName, brief: trybeBrief, briefNote, sent: sent.text, pasted, brand })
@@ -310,7 +310,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'rewrite') {
     const note = String(body.note || '').trim().slice(0, 600)
-    const spend = await spendGate(userId, tier)
+    const spend = await spendGate(userId, tier, { own: true })
     if (spend) return spend
     const slot = { idx, location: cur.location, host: cur.host, angle: cur.angle }
     // The place, host or angle may have left the campaign: a fresh slot then.

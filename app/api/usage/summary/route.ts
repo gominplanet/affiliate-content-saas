@@ -31,6 +31,7 @@ import {
 import { SHORTS_MONTHLY_CAP, X_MONTHLY_CAP, REVIEW_EDITS_MONTHLY_CAP, TRYBE_EDITS_MONTHLY_CAP, PRIMARY_FEATURE, PIN_FEATURES, shortsCapFor } from '@/lib/usage-cap'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { getStripe } from '@/lib/stripe'
 import { healBillingPeriod, needsPeriodHeal } from '@/lib/billing-period-heal'
 import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS, PRO_SCRIPTS_MONTHLY, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS } from '@/lib/trybe-plan'
@@ -65,10 +66,14 @@ export async function GET() {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
+  // A TEAM MEMBER SEES THE OWNER'S METERS (Seb, 2026-12-20; lib/team-allowance):
+  // what they do counts in the owner's allowance, so the plan, the window and
+  // every count below are the owner's.
+  const allowanceId = await allowanceOwnerOf(user.id)
   const { data: ig } = await sb
     .from('integrations')
     .select('*') // '*' reads limits_cohort (migration 405) when present
-    .eq('user_id', user.id)
+    .eq('user_id', allowanceId)
     .maybeSingle()
 
   const tier: Tier = normalizeTier(ig?.tier)
@@ -91,12 +96,12 @@ export async function GET() {
     const since = async (features: string[]): Promise<number | null> => {
       try {
         const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
-          .eq('user_id', user.id).in('feature', features).gte('created_at', win.startISO)
+          .eq('user_id', allowanceId).in('feature', features).gte('created_at', win.startISO)
         return error ? null : (count ?? 0)
       } catch { return null }
     }
     const [videos, sets, briefs, replies, music, replyReads] = await Promise.all([
-      VIDEO_EDITING_OFF ? Promise.resolve(null) : editAllowance(db, user.id, 'trial', 'trybe').catch(() => null),
+      VIDEO_EDITING_OFF ? Promise.resolve(null) : editAllowance(db, allowanceId, 'trial', 'trybe').catch(() => null),
       since([PAID_CAPPED.video_plan.feature]), since([PAID_CAPPED.brief_read.feature]), since([PAID_CAPPED.suggest_reply.feature]),
       VIDEO_EDITING_OFF ? Promise.resolve(null) : since(['music_bed']),
       since(['attribution_reply_read']),
@@ -125,7 +130,8 @@ export async function GET() {
   const admin = createAdminClient() as any
   let periodStart = (ig?.subscription_period_start as string | null) ?? null
   let periodEnd = (ig?.subscription_period_end as string | null) ?? null
-  if (needsPeriodHeal(ig)) {
+  // Healed by the owner's own visit: Stripe is matched on the owner's email.
+  if (allowanceId === user.id && needsPeriodHeal(ig)) {
     const healed = await Promise.race([
       (async () => { try { return await healBillingPeriod(admin, getStripe(), { userId: user.id, email: user.email, row: ig }) } catch { return null } })(),
       new Promise<null>((r) => setTimeout(() => r(null), 4000)),
@@ -147,7 +153,7 @@ export async function GET() {
   const countFeatures = async (features: string[]): Promise<number> => {
     try {
       let q = admin.from('ai_usage').select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id).in('feature', features)
+        .eq('user_id', allowanceId).in('feature', features)
       if (windowStart) q = q.gte('created_at', windowStart)
       const { count } = await q
       return count ?? 0
@@ -156,7 +162,7 @@ export async function GET() {
   // Count rows in an arbitrary table (collaborations, deal posts) in the window.
   const countRows = async (table: string, dateCol: string, extra?: { col: string; val: string }, notArticle = false): Promise<number> => {
     try {
-      let q = sb.from(table).select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+      let q = sb.from(table).select('id', { count: 'exact', head: true }).eq('user_id', allowanceId)
       if (extra) q = q.eq(extra.col, extra.val)
       // The new blog post allowance leaves articles out (lib/tier NOT_ARTICLE).
       if (notArticle) q = q.or(NOT_ARTICLE)
@@ -169,7 +175,7 @@ export async function GET() {
   // optionally filtered to a set of statuses (newsletter broadcasts).
   const countSince = async (table: string, dateCol: string, sinceISO: string, statusIn?: string[]): Promise<number> => {
     try {
-      let q = sb.from(table).select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte(dateCol, sinceISO)
+      let q = sb.from(table).select('id', { count: 'exact', head: true }).eq('user_id', allowanceId).gte(dateCol, sinceISO)
       if (statusIn) q = q.in('status', statusIn)
       const { count } = await q
       return count ?? 0
@@ -180,7 +186,7 @@ export async function GET() {
   const countCascade = async (): Promise<number> => {
     try {
       const { data } = await sb.from('scheduled_posts')
-        .select('blog_post_id').eq('user_id', user.id).eq('kind', 'social').is('parent_id', null)
+        .select('blog_post_id').eq('user_id', allowanceId).eq('kind', 'social').is('parent_id', null)
         .gte('created_at', calStartISO).limit(2000)
       if (!Array.isArray(data)) return 0
       return new Set((data as { blog_post_id?: string }[]).map(r => r.blog_post_id ?? '').filter(Boolean)).size
@@ -258,7 +264,7 @@ export async function GET() {
         else {
           try {
             const { count, error } = await admin.from('ai_usage').select('id', { count: 'exact', head: true })
-              .eq('user_id', user.id).eq('feature', FIND_MOMENTS_FEATURE).gte('created_at', utcDayStart().toISOString())
+              .eq('user_id', allowanceId).eq('feature', FIND_MOMENTS_FEATURE).gte('created_at', utcDayStart().toISOString())
             if (!error) push('findMomentsToday', 'Find moments today', count ?? 0, fm.limit)
           } catch { /* left out, never shown as 0 */ }
         }
@@ -287,7 +293,7 @@ export async function GET() {
       // calendar month; scripts written, not kept (lib/tier checkScriptUsage)
       Promise.all([
         countSince('video_scripts', 'created_at', calStartISO),
-        (async () => { try { const r = await admin.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('feature', 'script_generate').gte('created_at', calStartISO); return r.count ?? 0 } catch { return 0 } })(),
+        (async () => { try { const r = await admin.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', allowanceId).eq('feature', 'script_generate').gte('created_at', calStartISO); return r.count ?? 0 } catch { return 0 } })(),
       ]).then(([kept, written]) => Math.max(kept, written)),
       NEWSLETTER_FOR_MEMBERS ? countSince('newsletter_broadcasts', 'created_at', calStartISO, ['sending', 'sent', 'scheduled', 'ab_testing']) : Promise.resolve(0),
       countCascade(),                                                         // calendar month, distinct posts

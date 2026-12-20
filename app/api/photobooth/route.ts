@@ -14,6 +14,7 @@ import { freeTrialImageBlock, freeTrialExpiredBlock, freeTrialWindow } from '@/l
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { TIERS, normalizeTier, type Tier } from '@/lib/tier'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { createOpenAIService, OpenAIService, normalizeToPng } from '@/services/openai'
@@ -25,8 +26,10 @@ export const maxDuration = 300
 /** Photobooth monthly usage for the current user (Pro = 20 / mo, admin = ∞). */
 async function loadPhotoboothUsage(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: any, userId: string,
+  supabase: any, callerId: string,
 ): Promise<{ tier: Tier; limit: number | null; used: number; remaining: number | null; resetLabel: string; amazonTag: string | null; signupISO: string | null; subscribedAt: string | null }> {
+  // A team member uses the owner's plan and allowance (lib/team-allowance).
+  const userId = await allowanceOwnerOf(callerId)
   // .maybeSingle() — new trial users have no integrations row yet,
   // and normalizeTier() handles undefined cleanly. .single() would
   // throw and 500 the route. Audit fix 2026-06-02.

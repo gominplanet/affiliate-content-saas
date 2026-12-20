@@ -28,7 +28,7 @@ const DASH = /[–—]/
 // ── the ceiling itself ──────────────────────────────────────────────────────
 const SPEND = read('lib/ai-spend.ts')
 check('a trial sums its spend from signup, not the calendar month',
-  /since = freeTrialWindow\(signupISO\)\.startISO/.test(SPEND) && /monthlyAiSpendUsd\(userId, since\)/.test(SPEND))
+  /since = freeTrialWindow\(signupISO\)\.startISO/.test(SPEND) && /monthlyAiSpendUsd\(billUser, since\)/.test(SPEND))
 check('an expired trial counts as exceeded, so every gated route stops',
   /const exceeded = trialOver \|\|/.test(SPEND))
 check('an unreadable signup date never expires an account',
@@ -37,7 +37,7 @@ check('an unreadable signup date never expires an account',
 // joins free to work on the owner's Pro account. Without this they would read
 // as a trial that ended the moment they signed up.
 check('a team member made since the trial ended is not read as an expired trial',
-  /const teamMember = [\s\S]{0,160}getOwnerUserId\(userId\)/.test(SPEND) && /if \(signupISO && !teamMember\)/.test(SPEND))
+  /const teamMember = [\s\S]{0,160}allowanceOwnerOf\(billUser\)/.test(SPEND) && /if \(signupISO && !teamMember\)/.test(SPEND))
 check('and the dashboard never sends a team member to pay',
   // 2026-11-20: the owner is worked out once (ownsAccount) for the bounce and
   // for TRYBE MVP Free's locks alike; a team member is never sent to pay or locked.

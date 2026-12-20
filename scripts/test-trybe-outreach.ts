@@ -527,7 +527,7 @@ check('a late answer for another conversation is dropped', /const current = open
   check('blanks are found once each', JSON.stringify(replyBlanks('Our rate is [your rate]. Ship to [your address]. [your rate]')) === JSON.stringify(['[your rate]', '[your address]']) && replyBlanks('no blanks').length === 0)
   const ROUTE3 = readFileSync('app/api/labs/trybe/route.ts', 'utf8'), INBOX3 = readFileSync('components/labs/TrybeInbox.tsx', 'utf8')
   const sr = ROUTE3.slice(ROUTE3.indexOf("action === 'suggest_reply'"), ROUTE3.indexOf("action === 'edit'"))
-  check('suggest reply is spend-gated, recorded, and refuses when the last message is yours', /spendGate\(userId, tier\)/.test(sr) && /feature: shown \? 'trybe_outreach_reply' : 'trybe_outreach_reply_try'/.test(sr) && /await settle\(true\)/.test(sr) && /The last message is yours/.test(sr) && /blanks: replyBlanks\(text\)/.test(sr))
+  check('suggest reply is spend-gated, recorded, and refuses when the last message is yours', /spendGate\(userId, tier(, \{ own: true \})?\)/.test(sr) && /feature: shown \? 'trybe_outreach_reply' : 'trybe_outreach_reply_try'/.test(sr) && /await settle\(true\)/.test(sr) && /The last message is yours/.test(sr) && /blanks: replyBlanks\(text\)/.test(sr))
   check('the inbox will not send a suggestion with blanks left, and can go back to what you wrote', /blanksLeft\.length > 0\}/.test(INBOX3) && /Fill in before sending/.test(INBOX3) && /setBeforeSuggest\(b => b \?\? reply\)/.test(INBOX3) && /if \(openRef\.current !== id\) return \/\/ another conversation/.test(INBOX3))
 }
 

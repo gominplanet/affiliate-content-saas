@@ -23,6 +23,7 @@ import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { TIERS, normalizeTier, billingWindow, effectiveCap, type Tier } from '@/lib/tier'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { spendGate } from '@/lib/ai-spend'
 import { getAssistantMemory, saveAssistantMemory, mergeAssistantMemory } from '@/lib/assistant-memory'
 import { MVP_FEATURES_DOC } from '@/lib/assistant-features-doc'
@@ -107,10 +108,13 @@ export async function POST(request: Request) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
+  // A TEAM MEMBER USES THE OWNER'S ALLOWANCE (Seb, 2026-12-20; lib/team-allowance):
+  // the plan, its messages and its AI ceiling are the owner's.
+  const allowanceId = await allowanceOwnerOf(user.id)
   const { data: intRow } = await sb
     .from('integrations')
     .select('*') // '*' so limits_cohort (migration 405) is read when present
-    .eq('user_id', user.id).single()
+    .eq('user_id', allowanceId).single()
   const tier = normalizeTier(intRow?.tier)
 
   // ── Cap gate ──────────────────────────────────────────────────────────────
@@ -119,7 +123,7 @@ export async function POST(request: Request) {
     billingWindow({ periodStart: (intRow?.subscription_period_start as string | null) ?? null, periodEnd: (intRow?.subscription_period_end as string | null) ?? null }).startISO,
     (intRow?.limits_cohort as string | null) ?? null, introStart(intRow))
   const capCheck = await checkUsageCap(
-    sb, user.id, PRIMARY_FEATURE.assistant, cap,
+    sb, allowanceId, PRIMARY_FEATURE.assistant, cap,
     (intRow?.subscription_period_start as string | null) ?? null,
     (intRow?.subscription_period_end as string | null) ?? null,
   )
@@ -133,7 +137,7 @@ export async function POST(request: Request) {
   // THE ASSISTANT IS PAID AI LIKE ANY OTHER. It had its own message cap but no
   // spend ceiling, so it was the one route an expired free trial could still
   // use every month after its window closed.
-  const spendBlocked = await spendGate(user.id, tier)
+  const spendBlocked = await spendGate(allowanceId, tier)
   if (spendBlocked) return spendBlocked
 
   // ── Resolve / create conversation ──────────────────────────────────────────

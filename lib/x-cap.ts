@@ -23,6 +23,7 @@ import { normalizeTier, billingWindow, effectiveCap, type Tier } from '@/lib/tie
 import { introStart } from '@/lib/intro-allowance'
 import { checkUsageCap, PRIMARY_FEATURE, X_MONTHLY_CAP } from '@/lib/usage-cap'
 import { recordUsage } from '@/lib/ai-usage'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 
 export { X_MONTHLY_CAP }
 
@@ -55,8 +56,11 @@ export interface XReserveResult {
 export async function checkXPostCap(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,
-  userId: string,
+  callerId: string,
 ): Promise<XCapResult> {
+  // A team member posts from the owner's allowance (Seb, 2026-12-20;
+  // lib/team-allowance): the owner's plan, window and count.
+  const userId = await allowanceOwnerOf(callerId)
   const { data } = await supabase
     .from('integrations')
     .select('*') // '*' reads limits_cohort (migration 405) when present
@@ -95,8 +99,11 @@ export function recordXPost(userId: string, tier: Tier | string | null | undefin
 export async function reserveXPost(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,
-  userId: string,
+  callerId: string,
 ): Promise<XReserveResult> {
+  // The owner's allowance for a team member, as in checkXPostCap: the slot is
+  // claimed, and its row written, under the owner.
+  const userId = await allowanceOwnerOf(callerId)
   const { data } = await supabase
     .from('integrations')
     .select('*') // '*' reads limits_cohort (migration 405) when present

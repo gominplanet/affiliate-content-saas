@@ -18,11 +18,14 @@ import { TIERS, normalizeTier, billingWindow, effectiveCap } from '@/lib/tier'
 import { introStart } from '@/lib/intro-allowance'
 import { checkUsageCap, PIN_FEATURES } from '@/lib/usage-cap'
 import { recordUsage } from '@/lib/ai-usage'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 
 /** Why this member cannot post another blog pin this month, or null when
  *  they can. A read that fails allows the pin, as every cap here fails open. */
-export async function blogPinCapBlock(userId: string): Promise<string | null> {
+export async function blogPinCapBlock(callerId: string): Promise<string | null> {
   try {
+    // A team member's pins come out of the owner's pins (lib/team-allowance).
+    const userId = await allowanceOwnerOf(callerId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: row } = await (createAdminClient() as any).from('integrations').select('*').eq('user_id', userId).maybeSingle()
     if (!row) return null

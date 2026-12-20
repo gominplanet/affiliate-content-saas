@@ -386,7 +386,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     let text = typeof body.text === 'string' ? body.text.trim().slice(0, 40000) : ''
     let from = 'Pasted'
     const path = typeof body.path === 'string' ? body.path : ''
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     if (path) {
       if (!path.startsWith(`${g.userId}/studio-doc-`)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
@@ -419,7 +419,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const key = hashText(JSON.stringify([scripts.hooks.map((h) => h.say), scripts.bodies.map((b) => b.lines.map((l) => l.say))]))
     let check = body.again === true || (was.pairs as { key?: string } | null)?.key !== key ? null : readKeptCheck(was.pairs, scripts)
     if (!check) {
-      const spend = await spendGate(g.userId, g.tier)
+      const spend = await spendGate(g.userId, g.tier, { own: true })
       if (spend) return spend
       const { data: kept } = await db.from('trybe_directory_meta').select('value').eq('key', rulesKey(g.userId)).maybeSingle()
       check = await checkPairs({ scripts, product: project.product, who: { userId: g.userId, tier: g.tier }, rules: rulesText(readRules(kept?.value)) })
@@ -508,7 +508,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     if (!own || !/\/source-edit-/.test(own)) return NextResponse.json({ error: 'That clip is not one of your uploads. Add it again.' }, { status: 400 })
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : 'A clip'
     const bytes = Number(body.bytes) || 0
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     const r = await videoServer<{ url: string; bytes: number; seconds: number; scenes: number[]; shaky: Array<[number, number]>; handsOnly: Array<[number, number]>; stills: Array<{ at: number; jpg: string }> }>('/clip-intake', { url, userId: g.userId, stills: 8 }, 280_000)
     if (!r.ok) return NextResponse.json({ error: r.status === 404 ? 'MVP\u2019s video server is being updated. Try again in a few minutes.' : `MVP could not make ${name} ready: ${r.error}.` }, { status: 502 })
@@ -553,7 +553,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const scripts = readScripts(project.scripts)
     const cat = readCatalog(was.catalog)
     if (!scripts || !cat.clips.length) return NextResponse.json({ error: 'Add the scripts and the B-roll first.' }, { status: 400 })
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     const check = await checkCatalog({ scripts, clips: cat.clips, who: { userId: g.userId, tier: g.tier } })
     if (!check) return NextResponse.json({ error: 'MVP could not check the footage against the sheet this time. Try again.' }, { status: 502 })
@@ -655,7 +655,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const context = typeof body.context === 'string' ? body.context.slice(0, 2000) : ''
     // A NEW SCRIPT (Seb, 2026-12-02): different from the one the set has, as the creator asked.
     const fresh = body.fresh === true ? freshBlock(readScripts(project.scripts), typeof body.direction === 'string' ? body.direction : '') : ''
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     const system = scriptsSystem({ type, ...counts, bannedRule: BANNED_RULE })
     const brandName = project.brand_name || row.brand_name || 'the brand'
@@ -860,7 +860,7 @@ export async function POST(req: Request) {
         text: [words ? `Messages from ${brandName}:\n${words}` : '', sent.text].filter(Boolean).join('\n\n'), error: null, ...(lines.length ? { lines } : {}) })
     }
     if (links.length) {
-      const spend = await spendGate(g.userId, g.tier)
+      const spend = await spendGate(g.userId, g.tier, { own: true })
       if (spend) return { nothing: false, spend }
       const read = await Promise.all(links.map(async (l) => ({ l, r: await readLinkText(l.url, who).catch(() => ({ text: '', why: 'MVP could not open the link.' })) })))
       for (const { l, r } of read) {
@@ -972,7 +972,7 @@ export async function POST(req: Request) {
     const dl = await db.storage.from(BUCKET).download(path)
     if (dl.error || !dl.data) return NextResponse.json({ error: `MVP could not find the uploaded file: ${dl.error?.message || 'gone'}. Add it again.` }, { status: 400 })
     const bytes = Buffer.from(await (dl.data as Blob).arrayBuffer())
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) { await db.storage.from(BUCKET).remove([path]).catch(() => null); return spend }
     const r = await readFileBytes(bytes, typeof body.type === 'string' ? body.type : '', name, who)
     // Read, then gone: MVP keeps the words, not the brand's file.
@@ -990,7 +990,7 @@ export async function POST(req: Request) {
   if (action === 'build') {
     const usable = sources.filter((s) => s.text.trim())
     if (!usable.length) return NextResponse.json({ error: 'MVP has nothing readable for this brand yet. Add its brief, a link, a PDF or the words they sent.' }, { status: 400 })
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     try {
       const msg = await createAnthropicClient().messages.create({

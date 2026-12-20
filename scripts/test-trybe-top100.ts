@@ -107,7 +107,7 @@ check('it is a hundred', TOP100 === 100)
 // ── THE SEARCH ───────────────────────────────────────────────────────────────
 const R = read('app/api/labs/trybe/route.ts')
 check('the work is read by the strongest model, with a held answer shape, counted', /const TOP100_MODEL = 'claude-opus-5-5'/.test(R) && /if \(action === 'top100_profile'\)/.test(R) && /feature: 'trybe_top100_profile'/.test(R) && /required: \['summary', 'categories', 'keywords'\]/.test(R))
-check('it is held to the member\'s AI spend allowance', /if \(action === 'top100_profile'\) \{\s*const spend = await spendGate\(userId, tier\)/.test(R))
+check('it is held to the member\'s AI spend allowance', /if \(action === 'top100_profile'\) \{\s*const spend = await spendGate\(userId, tier(, \{ own: true \})?\)/.test(R))
 check('blog posts, social pushes, messages, TRYBE brands and samples are all read', /select\('title, seo_keyword, affiliate_keywords, social_publish_counts'\)/.test(R) && /from\('trybe_brands'\)\.select\('brand_id, status'\)/.test(R) && /body\.myBrands/.test(R) && /from\('trybe_samples'\)\.select\('brand_name, product'\)/.test(R))
 check('nothing to read is said, not guessed', /MVP has nothing of yours to read yet/.test(R))
 check('the profile stands in for the typed niches, a hundred over a wide pool', /const top100 = readTop100Ask\(body\.top100\)/.test(R) && /const want = top100 \? TOP100/.test(R) && /const pool = top100 \? 2400 :/.test(R))

@@ -54,7 +54,7 @@ async function run() {
   check('Stripe being down never throws', down === null)
 
   const S = read('app/api/usage/summary/route.ts')
-  check('the usage bar repairs the period before counting', /if \(needsPeriodHeal\(ig\)\) \{/.test(S) && /healBillingPeriod\(admin, getStripe\(\), \{ userId: user\.id, email: user\.email, row: ig \}\)/.test(S)
+  check('the usage bar repairs the period before counting', /if \(allowanceId === user\.id && needsPeriodHeal\(ig\)\) \{/.test(S) && /healBillingPeriod\(admin, getStripe\(\), \{ userId: user\.id, email: user\.email, row: ig \}\)/.test(S)
     && /const \{ startISO, resetLabel \} = billingWindow\(\{ periodStart, periodEnd \}\)/.test(S) && S.indexOf('needsPeriodHeal(ig)') < S.indexOf('billingWindow({ periodStart, periodEnd })'))
   const W = read('app/api/stripe/webhook/route.ts')
   check('checkout writes the billing month', /\.\.\.\(week\.period \? \{ subscription_period_start: week\.period\.start, subscription_period_end: week\.period\.end \} : \{\}\)/.test(W) && /period = periodOf\(ended as any\) \?\? period/.test(W))

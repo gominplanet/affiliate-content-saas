@@ -26,9 +26,9 @@ import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signed
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { introCap, introStart } from '@/lib/intro-allowance'
 import { integrationsRowFor } from '@/lib/intro-allowance-server'
-import { getOwnerUserId } from '@/lib/agency'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME, trybePlanOf } from '@/lib/trybe-plan'
-import { pastDueLimits, PAST_DUE_PAUSE } from '@/lib/billing-alert'
+import { pastDueLimits, PAST_DUE_PAUSE, PLUS_PAST_DUE_PAUSE } from '@/lib/billing-alert'
 
 /** First instant of the current calendar month, UTC, as an ISO string. */
 function startOfMonthUtcIso(): string {
@@ -162,15 +162,29 @@ export function ceilingForTier(tier: unknown, windowStartISO?: string | null): n
  * Full spend status for an account — used both by the gate (server-side
  * generation routes) and by the billing-page meter. Single round-trip.
  */
-export async function spendStatus(userId: string, tier: unknown): Promise<SpendStatus> {
-  const t = normalizeTier(tier)
+/** `own`: count on this user's own plan even when they are a team member.
+ *  Only TRYBE passes it: a team member stays on their own plan there (Seb,
+ *  2026-12-20; lib/team-allowance). */
+export async function spendStatus(userId: string, tier: unknown, opts: { own?: boolean } = {}): Promise<SpendStatus> {
+  // A TEAM MEMBER SPENDS FROM THE OWNER'S CEILING (Seb, 2026-12-20: "they are
+  // going to use your allowance, not their own made up new allowance"). Their
+  // AI use is recorded under the owner (lib/ai-usage), so the spend, the plan,
+  // the billing month and a failed payment are all read from the owner's row.
+  const billUser = opts.own ? userId : await allowanceOwnerOf(userId)
+  const forOwner = billUser !== userId
   // THE CEILING COUNTS BY THE BILLING MONTH (Seb, 2026-12-20), the window every
   // other allowance counts in: a member who joined on the 20th has a month
   // from the 20th, and a pause comes back on their billing day, not the 1st.
   // A yearly plan is sliced into months from its own start (billingWindow).
   // One read gives the period, the first week and the plan; a read that fails
   // falls back to the calendar month, as billingWindow does with no period.
-  const row = await integrationsRowFor(userId)
+  const row = await integrationsRowFor(billUser)
+  // The owner's row could not be read: let the work go, as every other read
+  // here fails open, rather than judge the owner's account by the member's.
+  if (forOwner && !row) {
+    return { spent: 0, ceiling: null, exceeded: false, fraction: 0, tier: normalizeTier(tier), trialOver: false, resetsOn: 'your next billing date' }
+  }
+  const t = forOwner ? normalizeTier(row?.tier) : normalizeTier(tier)
   const win = billingWindow({
     periodStart: (row?.subscription_period_start as string | null | undefined) ?? null,
     periodEnd: (row?.subscription_period_end as string | null | undefined) ?? null,
@@ -207,13 +221,13 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
     since = win.startISO
   }
   if (t === 'trial' && !onTrybePlan) {
-    const signupISO = await accountSignupISO(userId)
+    const signupISO = await accountSignupISO(billUser)
     // A team member joins free and works on the owner's Pro account. With no
     // trial for accounts made since NO_TRIAL_FROM, their own free window is
     // zero days, so without this every AI call a new team member made would
     // read as a trial that had already ended.
     const teamMember = signupISO != null && signedUpWithoutTrial(signupISO)
-      && (await getOwnerUserId(userId).catch(() => userId)) !== userId
+      && (await allowanceOwnerOf(billUser)) !== billUser
     if (signupISO && !teamMember) {
       since = freeTrialWindow(signupISO).startISO
       const block = freeTrialExpiredBlock({ tier: t, signupISO })
@@ -225,9 +239,16 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   // A PAID PLAN WHOSE CARD FAILED IS LIMITED UNTIL IT IS PAID (Seb,
   // 2026-12-20). Read from the same row; a row that could not be read limits
   // nobody, as every other read here fails open.
-  const pastDue = pastDueLimits({ tier: t, status: (row?.subscription_status as string | null | undefined) ?? null })
+  // TRYBE MVP Plus too (Seb, 2026-12-20: "The cards that are failed should be
+  // paused to any card"): its own status, on the same row.
+  const pastDue = pastDueLimits({
+    tier: t,
+    status: (row?.subscription_status as string | null | undefined) ?? null,
+    trybePlan: (row?.trybe_plan as string | null | undefined) ?? null,
+    trybePlanStatus: (row?.trybe_plan_status as string | null | undefined) ?? null,
+  })
 
-  const spent = await monthlyAiSpendUsd(userId, since)
+  const spent = await monthlyAiSpendUsd(billUser, since)
   const exceeded = trialOver || pastDue || (ceiling != null && spent >= ceiling)
   const fraction = trialOver ? 1 : ceiling != null && ceiling > 0 ? Math.min(1, spent / ceiling) : 0
   return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan, resetsOn: win.resetLabel, pastDue }
@@ -241,8 +262,9 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
 export async function checkSpendCeiling(
   userId: string,
   tier: unknown,
+  opts: { own?: boolean } = {},
 ): Promise<{ allowed: boolean; status: SpendStatus }> {
-  const status = await spendStatus(userId, tier)
+  const status = await spendStatus(userId, tier, opts)
   return { allowed: !status.exceeded, status }
 }
 
@@ -279,7 +301,7 @@ export function spendUpgradeFor(tier: unknown): { tier: Tier; label: string; lim
  *  daily backstop applies to it. NEVER FOR TRYBE MVP PLUS (2026-12-16): its
  *  counted sets and brief reads also pass its monthly ceiling, so what a Plus
  *  member can cost in a month has a real top, below the $39 they pay. */
-export async function spendGate(userId: string, tier: unknown, opts: { counted?: boolean } = {}): Promise<NextResponse | null> {
+export async function spendGate(userId: string, tier: unknown, opts: { counted?: boolean; own?: boolean } = {}): Promise<NextResponse | null> {
   if (!userId) return null
 
   // Platform-wide daily backstop (off unless GLOBAL_DAILY_SPEND_CEILING_USD is
@@ -299,12 +321,13 @@ export async function spendGate(userId: string, tier: unknown, opts: { counted?:
 
   if (opts.counted) return null
 
-  const status = await spendStatus(userId, tier)
+  // `own`: TRYBE, where a team member stays on their own plan (spendStatus).
+  const status = await spendStatus(userId, tier, { own: opts.own })
   if (!status.exceeded) return null
   // A failed payment is said as one, with the card to update, never as a
   // ceiling reached or an upgrade to buy.
   if (status.pastDue) {
-    return NextResponse.json({ error: PAST_DUE_PAUSE, limitReached: true, cap: 'past_due', currentTier: status.tier, upgrade: null }, { status: 403 })
+    return NextResponse.json({ error: status.plus ? PLUS_PAST_DUE_PAUSE : PAST_DUE_PAUSE, limitReached: true, cap: 'past_due', currentTier: status.tier, upgrade: null }, { status: 403 })
   }
   const next = spendUpgradeFor(status.tier)
   // NEVER surface the underlying AI cost/ceiling to the user — no dollars, no

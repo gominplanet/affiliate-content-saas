@@ -50,7 +50,7 @@ const RENDER = read('app/api/youtube/shorts/render/route.ts')
 check('Clip Factory claims renders against the cut cap',
   /const capLimit = introCap\(shortsCapFor\(tier\), subscribedAt\)/.test(RENDER) && /p_cap: capLimit/.test(RENDER) && /withIntroNote\(`You've rendered all/.test(RENDER))
 check('and its counter shows the same number',
-  /introCap\(shortsCapFor\(tier\), await subscribedAtFor\(user\.id\)\)/.test(read('app/api/youtube/shorts/usage/route.ts')))
+  /introCap\(shortsCapFor\(tier\), await subscribedAtFor\(allowanceId\)\)/.test(read('app/api/youtube/shorts/usage/route.ts')))
 const FIND = read('lib/find-moments-limit.ts')
 check('find moments cuts the monthly allowance only, never the legacy daily one',
   /per === 'month' \? \(introCap\(allowance\.limit, subscribedAt\) \?\? allowance\.limit\) : allowance\.limit/.test(FIND) && /select\('\*'\)/.test(FIND))

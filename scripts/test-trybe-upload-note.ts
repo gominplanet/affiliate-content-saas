@@ -35,7 +35,7 @@ check('Open the chat opens that chat in the Inbox', /<TrybeUpload inbox=\{inbox\
 const R = read('app/api/labs/trybe/route.ts')
 const writer = R.slice(R.indexOf("if (action === 'upload_note')"), R.indexOf("if (action === 'kickoff' || action === 'followup')"))
 check('the server writes it from the creator\'s own messages', writer.length > 200 && /readVoiceBody\(body\.voice\)/.test(writer) && /VOICE_RULE/.test(writer) && /voiceBlock\(voice\)/.test(writer))
-check('it is spend gated and counted', /spendGate\(userId, tier\)/.test(writer) && /feature: 'trybe_upload_note'/.test(writer))
+check('it is spend gated and counted', /spendGate\(userId, tier(, \{ own: true \})?\)/.test(writer) && /feature: 'trybe_upload_note'/.test(writer))
 check('a sum of money MVP made up is written once more, then refused, never shown', /const hit = text \? madeUpAmount\(text, own\) : null/.test(writer) && /if \(hit\) text = await write\(AMOUNT_RETRY\(hit\)\)/.test(writer) && /if \(still\) return NextResponse\.json\(\{ error/.test(writer) && /BANNED_RULE/.test(writer))
 check('no dashes reach the box', /replace\(\/\\s\*\[–—\]\\s\*\/g, ', '\)/.test(writer))
 check('any brand they sent to, joined through MVP or not', !/from\('trybe_brands'\)/.test(writer))

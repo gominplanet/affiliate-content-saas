@@ -147,7 +147,7 @@ export async function POST(req: Request) {
     const allowance = await allowanceOf(admin, g.userId, g.tier)
     if (allowance.left !== null && allowance.left <= 0) return NextResponse.json({ error: musicAllowanceWords(allowance), allowanceFull: true, allowance }, { status: 429 })
     // THE MONTH'S AI LIMIT (Seb, 2026-11-30): $35 on TRYBE MVP Plus, Pro's own on Pro.
-    const spend = await spendGate(g.userId, g.tier)
+    const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     // The table first, so a missing migration costs nothing.
     const probe = await admin.from('music_beds').select('id').limit(1)

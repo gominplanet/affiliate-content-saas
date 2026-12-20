@@ -24,7 +24,8 @@ import { buildCaptionChunks, isPowerWord } from '@/lib/shorts-captions'
 import { recordUsage } from '@/lib/ai-usage'
 import { rowToShort } from '@/lib/shorts-row'
 import { storagePathFromPublicUrl } from '@/lib/storage-url'
-import { shortsCapFor } from '@/lib/usage-cap'
+import { shortsCapFor, checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { allowanceOwnerOf } from '@/lib/billing-owner'
 import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { SUBTITLE_STYLES, type SubtitleStyle, type CaptionChunk } from '@/lib/shorts-types'
@@ -47,10 +48,14 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+    // A TEAM MEMBER RENDERS FROM THE OWNER'S ALLOWANCE (Seb, 2026-12-20;
+    // lib/team-allowance): the owner's plan, window and count.
+    const allowanceId = await allowanceOwnerOf(user.id)
+    const teamMember = allowanceId !== user.id
     const { data: intRow } = await supabase
       .from('integrations')
       .select('tier,subscription_period_start,subscription_period_end')
-      .eq('user_id', user.id).single()
+      .eq('user_id', allowanceId).single()
     const tier = normalizeTier(intRow?.tier) as Tier
     if (!hasVideoTools(tier)) {
       return NextResponse.json({
@@ -66,24 +71,37 @@ export async function POST(request: Request) {
     // in the finally if the render fails. Real render cost is logged separately
     // as 'shorts_render_cost' so it never double-counts the cap.
     // A quarter in the member's first 7 days (lib/intro-allowance).
-    const subscribedAt = await subscribedAtFor(user.id)
+    const subscribedAt = await subscribedAtFor(allowanceId)
     const capLimit = introCap(shortsCapFor(tier), subscribedAt)
     const { startISO, resetLabel } = billingWindow({
       periodStart: (intRow?.subscription_period_start as string | null) ?? null,
       periodEnd: (intRow?.subscription_period_end as string | null) ?? null,
     })
+    const overCap = () => NextResponse.json({
+      error: withIntroNote(`You've rendered all ${capLimit} Shorts for this billing period. Resets ${resetLabel}.`, subscribedAt),
+      limitReached: true, cap: 'shorts_studio', currentTier: tier,
+    }, { status: 429 })
+    // The claim writes its row under the signed-in user, so a team member's
+    // render is checked against the owner's count instead and recorded under
+    // the owner once it went (recordUsage, the no-reservation path below).
+    if (teamMember) {
+      const used = await checkUsageCap(supabase, allowanceId, PRIMARY_FEATURE.short, capLimit,
+        (intRow?.subscription_period_start as string | null) ?? null,
+        (intRow?.subscription_period_end as string | null) ?? null)
+      if (used?.exceeded) return overCap()
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: claimed, error: claimErr } = await (supabase as any)
-      .rpc('claim_shorts_render', { p_cap: capLimit, p_since: startISO, p_tier: tier })
-    if (claimErr) {
+    const { data: claimed, error: claimErr } = teamMember
+      ? { data: null, error: null }
+      : await (supabase as any).rpc('claim_shorts_render', { p_cap: capLimit, p_since: startISO, p_tier: tier })
+    if (teamMember) {
+      // No reservation: counted when the render went.
+    } else if (claimErr) {
       // A telemetry/claim hiccup must never hard-block a paid render — fall
       // through uncapped (matches the old fail-open) and log it.
       console.error('[shorts/render] claim', claimErr.message)
     } else if (claimed === null) {
-      return NextResponse.json({
-        error: withIntroNote(`You've rendered all ${capLimit} Shorts for this billing period. Resets ${resetLabel}.`, subscribedAt),
-        limitReached: true, cap: 'shorts_studio', currentTier: tier,
-      }, { status: 429 })
+      return overCap()
     } else {
       reservationId = claimed as string
     }
