@@ -65,6 +65,10 @@ export const FREE_BRIEF_READS_MONTHLY = 10
 export const TRYBE_DOMAINS: readonly string[] = ['trybemvp.com', 'www.trybemvp.com']
 export const TRYBE_SALES_PAGE = '/trybe-free'
 
+/** Where a creator joins TRYBE itself, free: MVP's referral link, the same one
+ *  the dashboard's Join TRYBE button and TRYBE outreach use. */
+export const TRYBE_JOIN_URL = 'https://jointrybe.com/r/HTLEJE47'
+
 /** Where a visit to TRYBE's own domain goes, or null for any other host. Pure. */
 export function trybeDomainTarget(host: string, search: string, appUrl = 'https://www.mvpaffiliate.io'): string | null {
   const h = String(host || '').toLowerCase().split(':')[0]
