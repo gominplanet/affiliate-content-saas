@@ -111,7 +111,7 @@ MVP" box jumps straight to any tool by name.
 On TRYBE MVP Free and TRYBE MVP Plus (since 2026-12-19) there is no left
 sidebar: the app is TRYBE. A top bar holds the plan, what is left this month
 and today, the bell, a "Find a TRYBE page" search, the account menu
-(Settings, Plan and billing, SCOUT, the page's tour, Help and support, dark
+(Plan and billing, SCOUT, the page's tour, Help and support, dark
 mode, Sign out) and one button up to the next plan: TRYBE MVP Plus ($39 a
 month, 3 days free) for a Free member, MVP Affiliate Pro for a Plus member.
 Each lists what that plan adds. TRYBE MVP Plus has every TRYBE page, Star
@@ -890,9 +890,12 @@ ${NEWSLETTER_FOR_MEMBERS ? `**"How do I tag subscribers?"** — /newsletter, cli
 add tags. Tags are free-text — anything you want (e.g. "paying", "lead").
 Then use them on /newsletter/compose → "Send to a segment only" → Tags.
 
-` : ''}**"Is there a free trial?"** There is no free plan. Pro is the only plan on
-sale, and every new member gets every feature from the first day.
-${FREE_WEEK_SENTENCE} To cancel, use Manage subscription on the Billing page.
+` : ''}**"Is there a free trial?"** Pro's monthly plan starts with a free week.
+${FREE_WEEK_SENTENCE} The one free part of MVP is TRYBE MVP Free (sign up at
+/signup?for=trybe): finding TRYBE brands, requests in the creator's own
+words, the inbox, upload, earnings and 3 sets of brand scripts a month. TRYBE
+MVP Plus is $39 a month (3 days free) for the TRYBE side alone. Pro includes
+everything in TRYBE MVP Plus. To cancel, use Manage subscription on the Billing page.
 Payments are not refundable, except where the law requires it. Members who
 paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day
 refund they joined with: email ${SUPPORT_EMAIL}.
@@ -905,9 +908,11 @@ trial ended are not affected. Do not work out what they have left; send them to 
 counter on [Plan and billing](/billing).
 
 **"My Trial is over, what now?"** Older accounts made while the free trial
-still existed may be on it. The next step is Pro on /billing: Stripe checkout,
-and the account switches to Pro as soon as the payment goes through. Pro is the
-only plan on sale; never offer another one.
+still existed have TRYBE MVP Free, and stay free. Their next step is TRYBE MVP
+Plus, from the button in the top bar. A member who wants the whole of MVP picks
+Pro on /billing: Stripe checkout, and the account switches to Pro as soon as
+the payment goes through. Pro and TRYBE MVP Plus are the only two plans; never
+offer another one.
 
 **"Can I connect more than one WordPress site?"** Yes on Pro (up to ${TIERS.pro.sites}).
 On the legacy Amazon plan: no site. Add via the manager view at /setup.
@@ -1149,12 +1154,12 @@ right and something needs reporting. Say so rather than explaining the gap away.
 
 ## HOW JOINING WORKS
 
-- Pro is the only plan on sale. There is no free plan. Every new member adds a card for Pro at checkout, monthly or yearly, and gets every feature from the first day.
+- MVP sells two plans: Pro and TRYBE MVP Plus ($39 a month, monthly only, 3 days free, the TRYBE side alone). Pro includes everything in TRYBE MVP Plus. A Pro member adds a card at checkout, monthly or yearly, and gets every Pro feature from the first day. The one free part of MVP is TRYBE MVP Free (/signup?for=trybe), never a plan beside Pro.
 ${priceLine}
 - Free week: ${FREE_WEEK_SENTENCE} Cancel from Manage subscription on the Billing page. Payments are not refundable, except where the law requires it. Members who paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day refund they joined with: email ${SUPPORT_EMAIL}.
 - First week: in a new member's first ${INTRO_DAYS} days each monthly allowance below runs at a quarter of its size. The full allowance opens on day ${INTRO_DAYS + 1}.
-- Never offer a free plan, any plan other than Pro, or a free week on the yearly plan.
-- Older accounts made while the free trial still existed may still be on it (Ask MVP messages: ${TIERS.trial.assistantMessagesPerMonth} per month). Their next step is Pro on /billing.
+- Never offer a plan other than Pro and TRYBE MVP Plus, a free plan beside them (TRYBE MVP Free is the free TRYBE side, not a plan), or a free week on the yearly plan.
+- Older accounts made while the free trial still existed may still be on it (Ask MVP messages: ${TIERS.trial.assistantMessagesPerMonth} per month). They have TRYBE MVP Free, and their next step is TRYBE MVP Plus.
 
 ## ${SELLABLE_TIERS.length === 1 ? 'THE ONE PLAN ON SALE' : 'PLANS ON SALE TODAY'}
 

@@ -40,40 +40,54 @@ export interface LinkPage {
 // item's `source` tag, then to an ASIN (which implies Amazon). Returns null when
 // the retailer can't be determined (e.g. a wrapped geni.us link with no ASIN) —
 // the caller shows a generic "Shop now" then.
+// Matched against the link's HOST (overnight audit, 2026-12-20): matched
+// against the whole address, "lola.co/" read as Amazon (a.co/), and any page
+// whose path or query said "amazon." did too.
 const RETAILER_HOSTS: Array<[RegExp, string]> = [
-  [/amazon\.|amzn\.|a\.co\//i, 'Amazon'],
-  [/walmart\./i, 'Walmart'],
-  [/target\.com/i, 'Target'],
-  [/bestbuy\./i, 'Best Buy'],
-  [/etsy\./i, 'Etsy'],
-  [/ebay\./i, 'eBay'],
-  [/homedepot\./i, 'Home Depot'],
-  [/lowes\./i, "Lowe's"],
-  [/wayfair\./i, 'Wayfair'],
-  [/chewy\./i, 'Chewy'],
-  [/costco\./i, 'Costco'],
-  [/macys\./i, "Macy's"],
-  [/sephora\./i, 'Sephora'],
-  [/ulta\./i, 'Ulta'],
-  [/nike\./i, 'Nike'],
-  [/newegg\./i, 'Newegg'],
+  [/(^|\.)(amazon|amzn)\.[a-z.]+$|^a\.co$/i, 'Amazon'],
+  [/(^|\.)walmart\./i, 'Walmart'],
+  [/(^|\.)target\.com$/i, 'Target'],
+  [/(^|\.)bestbuy\./i, 'Best Buy'],
+  [/(^|\.)etsy\./i, 'Etsy'],
+  [/(^|\.)ebay\./i, 'eBay'],
+  [/(^|\.)homedepot\./i, 'Home Depot'],
+  [/(^|\.)lowes\./i, "Lowe's"],
+  [/(^|\.)wayfair\./i, 'Wayfair'],
+  [/(^|\.)chewy\./i, 'Chewy'],
+  [/(^|\.)costco\./i, 'Costco'],
+  [/(^|\.)macys\./i, "Macy's"],
+  [/(^|\.)sephora\./i, 'Sephora'],
+  [/(^|\.)ulta\./i, 'Ulta'],
+  [/(^|\.)nike\./i, 'Nike'],
+  [/(^|\.)newegg\./i, 'Newegg'],
   // Added with lib/store-name (Seb, 2026-10-19: every link says where it goes).
-  [/shop\.tiktok\.com|tiktok\.com\/(view\/product|shop)/i, 'TikTok Shop'],
-  [/shopltk\.com|liketk\.it|ltk\.app/i, 'LTK'],
-  [/kohls\./i, "Kohl's"],
-  [/samsclub\./i, "Sam's Club"],
-  [/nordstrom\./i, 'Nordstrom'],
-  [/rei\.com/i, 'REI'],
-  [/dickssportinggoods\./i, "Dick's Sporting Goods"],
-  [/zappos\./i, 'Zappos'],
-  [/iherb\./i, 'iHerb'],
+  [/^shop\.tiktok\.com$/i, 'TikTok Shop'],
+  [/(^|\.)(shopltk\.com|liketk\.it|ltk\.app)$/i, 'LTK'],
+  [/(^|\.)kohls\./i, "Kohl's"],
+  [/(^|\.)samsclub\./i, "Sam's Club"],
+  [/(^|\.)nordstrom\./i, 'Nordstrom'],
+  [/(^|\.)rei\.com$/i, 'REI'],
+  [/(^|\.)dickssportinggoods\./i, "Dick's Sporting Goods"],
+  [/(^|\.)zappos\./i, 'Zappos'],
+  [/(^|\.)iherb\./i, 'iHerb'],
 ]
 
+function hostAndPath(raw: string): { host: string; path: string } {
+  const s = raw.trim()
+  if (!s) return { host: '', path: '' }
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`)
+    return { host: u.hostname.toLowerCase().replace(/^www\./, ''), path: u.pathname }
+  } catch { return { host: '', path: '' } }
+}
+
 export function retailerForItem(it: { url?: string | null; asin?: string | null; source?: string | null }): string | null {
-  const url = it.url || ''
-  for (const [re, name] of RETAILER_HOSTS) if (re.test(url)) return name
-  const src = it.source || ''
-  for (const [re, name] of RETAILER_HOSTS) if (re.test(src)) return name
+  const { host, path } = hostAndPath(it.url || '')
+  if (host) {
+    for (const [re, name] of RETAILER_HOSTS) if (re.test(host)) return name
+    // TikTok Shop product pages also live on tiktok.com itself.
+    if (/(^|\.)tiktok\.com$/.test(host) && /^\/(view\/product|shop)(\/|$)/i.test(path)) return 'TikTok Shop'
+  }
   if (it.asin) return 'Amazon' // an ASIN is always an Amazon product
   return null
 }
@@ -81,8 +95,9 @@ export function retailerForItem(it: { url?: string | null; asin?: string | null;
 /** The product-tile CTA label: "Buy now from Amazon" etc. A store page this
  *  list does not know names its own site ("Buy now from brand.com"); only a
  *  short link that hides its store, with no ASIN, is "Shop now". */
-export function shopCtaLabel(it: { url?: string | null; asin?: string | null; source?: string | null }): string {
-  const r = retailerForItem(it) || storeOf(it.url, it.asin)
+export function shopCtaLabel(it: { url?: string | null; asin?: string | null; source?: string | null; store?: string | null }): string {
+  // `store`: the store behind a short link that hides it (lib/shop-store-names).
+  const r = it.store || retailerForItem(it) || storeOf(it.url, it.asin)
   return r ? `Buy now from ${r}` : 'Shop now'
 }
 
@@ -97,6 +112,8 @@ export interface LinkPageItem {
   url: string
   asin: string | null
   source: string
+  /** Not a column: the store behind a short link, named on the shop page (lib/shop-store-names). */
+  store?: string | null
   position: number
   hidden: boolean
   in_story: boolean      // product tile is "live in my story right now"

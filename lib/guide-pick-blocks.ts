@@ -49,6 +49,10 @@ export interface GuidePick {
    *  link goes to Amazon by looking at it. The label is the only thing that
    *  makes it clear, so it is derived from the destination rather than assumed. */
   buyIsAmazon: boolean
+  /** The store a non-Amazon destination leads to (lib/store-name storeOf), so
+   *  its button names it too: every link says where it goes (Seb,
+   *  2026-10-19; overnight audit, 2026-12-20). Null when it is not known. */
+  buyStore?: string | null
 }
 
 export type Placement = 'marker' | 'heading' | 'missing'
@@ -115,7 +119,7 @@ export function pickMediaHtml(p: GuidePick): string {
 export function pickCtaHtml(p: GuidePick): string {
   const parts: string[] = []
   if (p.buyUrl) {
-    const label = p.buyIsAmazon ? `Check price on Amazon →` : `Check price →`
+    const label = p.buyIsAmazon ? `Check price on Amazon →` : p.buyStore ? `Check price on ${esc(p.buyStore)} →` : `Check price →`
     parts.push(
       `<a href="${esc(p.buyUrl)}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-flex;align-items:center;gap:8px;background:#f5a623;color:#1d1d1f;font-size:14px;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">${label}</a>`,
     )

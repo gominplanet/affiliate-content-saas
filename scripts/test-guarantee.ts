@@ -146,7 +146,7 @@ check('the home page shows the steps under the price', /<FreeWeekSteps \/>/.test
   const ASK = read('lib/assistant-features-doc.ts')
   check('the inbox is a real address', /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(SUPPORT_EMAIL), SUPPORT_EMAIL)
   check('Ask MVP gives the free week and the same inbox', /FREE_WEEK_SENTENCE/.test(ASK) && /email \$\{SUPPORT_EMAIL\}/.test(ASK) && /\$\{LEGACY_REFUND_DAYS\}-day/.test(ASK))
-  check('Ask MVP never offers a free week on the yearly plan', /Never offer a free plan, any plan other than Pro, or a free week on the yearly plan\./.test(ASK))
+  check('Ask MVP never offers a free week on the yearly plan', /Never offer a plan other than Pro and TRYBE MVP Plus, a free plan beside them \(TRYBE MVP Free is the free TRYBE side, not a plan\), or a free week on the yearly plan\./.test(ASK))
   check('no older inbox survives', !/us@gominplanet\.com/.test(read('app/terms/page.tsx') + ASK))
 }
 check('the legacy refund window is still the 7 days those members joined with', LEGACY_REFUND_DAYS === 7)

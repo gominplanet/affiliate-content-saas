@@ -8,6 +8,7 @@ import type { Metadata } from 'next'
 import { Youtube, Instagram, Facebook, Twitter, Music2, AtSign, Globe, Link2 } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { themeFor, presetFor, shopCtaLabel, type LinkPage, type LinkPageItem } from '@/lib/link-in-bio'
+import { withStoreNames } from '@/lib/shop-store-names'
 
 // Brand glyph for a link button (server component).
 function Glyph({ slug, size = 18 }: { slug: string | null; size?: number }) {
@@ -68,7 +69,8 @@ async function loadPage(handle: string): Promise<{ page: LinkPage; items: LinkPa
     .eq('page_id', page.id).eq('hidden', false).order('position', { ascending: true })
   // A card whose picture is a YouTube thumbnail, or none, gets a real one.
   const healed = await healShopTiles(admin, page.user_id as string, (items ?? []) as LinkPageItem[])
-  return { page: page as LinkPage, items: healed }
+  // A Passport short link hides its store: name it from where it leads.
+  return { page: page as LinkPage, items: await withStoreNames(admin, healed) }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {

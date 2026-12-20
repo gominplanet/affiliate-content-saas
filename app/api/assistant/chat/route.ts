@@ -151,12 +151,17 @@ export async function POST(request: Request) {
   if (!conversationId) return new Response(JSON.stringify({ error: 'Could not start conversation' }), { status: 500 })
 
   // ── Load recent history for context (cap to bound tokens) ──────────────────
+  // The NEWEST twelve, in order (overnight audit, 2026-12-20): ascending with
+  // a limit read the oldest twenty, so past twenty messages the assistant
+  // answered from the start of the chat and never saw what was just said.
   const { data: history } = await sb.from('assistant_messages')
     .select('role,content').eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true }).limit(20)
+    .order('created_at', { ascending: false }).limit(12)
   const priorMsgs = ((history as Array<{ role: 'user' | 'assistant'; content: string }>) || [])
-    .slice(-12)
+    .slice().reverse()
     .map(m => ({ role: m.role, content: m.content }))
+  // The model's turns must start with the member's own.
+  while (priorMsgs.length && priorMsgs[0].role !== 'user') priorMsgs.shift()
 
   // Persist the user's message + bump conversation timestamp — in parallel,
   // they're independent writes. Saves ~150-300ms before the stream starts.

@@ -24,16 +24,24 @@ export const dynamic = 'force-dynamic'
 /** Pull an ASIN from a pasted product link. Handles a direct /dp/ URL, an ASIN
  *  sitting in the query/text, and short links (amzn.to / a.co / geni.us) that
  *  need one redirect hop to reveal the real Amazon URL. */
+// A loose 10-character token is read as an ASIN only on an Amazon address
+// (overnight audit, 2026-12-20): a Walmart /ip/1234567890 link was taken for
+// an Amazon product, and its Passport link opened Amazon instead of Walmart.
+function onAmazon(u: string): boolean {
+  if (!/^https?:\/\//i.test(u)) return true // bare text, not a link
+  try { return /(^|\.)(amazon|amzn)\.[a-z.]+$|^a\.co$/i.test(new URL(u).hostname.replace(/^www\./i, '')) } catch { return false }
+}
+
 async function asinFromPastedUrl(raw: string): Promise<string | null> {
   const url = raw.trim()
   if (!url) return null
-  const direct = asinFromAmazonUrl(url) || extractAsin(url)
+  const direct = asinFromAmazonUrl(url) || (onAmazon(url) ? extractAsin(url) : null)
   if (direct) return direct.toUpperCase()
   // Short / cloaked link → follow it once, then re-extract from the final URL.
   if (/(amzn\.to|a\.co|geni\.us|amzn\.eu|amzn\.asia|bit\.ly|tinyurl\.com|rebrand\.ly|lddy\.no|shrsl\.|go\.magik)/i.test(url)) {
     try {
       const final = await resolveFinalUrl(url)
-      const a = asinFromAmazonUrl(final) || extractAsin(final)
+      const a = asinFromAmazonUrl(final) || (onAmazon(final) ? extractAsin(final) : null)
       if (a) return a.toUpperCase()
     } catch { /* unreachable / blocked → no ASIN */ }
   }

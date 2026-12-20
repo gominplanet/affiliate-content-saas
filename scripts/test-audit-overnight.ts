@@ -143,6 +143,19 @@ check('account menu and dashboard: Creator, Studio and Trial are never named as 
 for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts', 'lib/wp-preflight.ts', 'lib/cc-intelligence.ts', 'lib/accept-campaign.ts'])
   check(`no dash in member copy: ${f}`, !/'[^'\n]*[\u2014\u2013][^'\n]*'/.test(read(f).split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n')))
 
+// ── MVP Affiliate Pro: content and links ─────────────────────────────────────
+{
+  const LIB = read('lib/link-in-bio.ts')
+  check('assistant: answers from the newest messages of a chat, not its first twenty', /\.order\('created_at', \{ ascending: false \}\)\.limit\(12\)/.test(read('app/api/assistant/chat/route.ts')))
+  check('assistant guide: names TRYBE MVP Plus and TRYBE MVP Free, never "no free plan"', !/There is no free plan\./.test(read('lib/assistant-features-doc.ts')) && /TRYBE\s+MVP Plus is \$39 a month/.test(read('lib/assistant-features-doc.ts')))
+  check('shop page: a store is read from the link\u2019s host, so lola.co is not Amazon', /function hostAndPath\(/.test(LIB) && !/\[\/amazon\\\.\|amzn\\\.\|a\\\.co\\\/\/i, 'Amazon'\]/.test(LIB))
+  check('shop page: a Passport short link names the store it leads to', /withStoreNames\(admin, healed\)/.test(read('app/shop/[handle]/page.tsx')) && /const r = it\.store \|\| retailerForItem\(it\)/.test(LIB))
+  check('buying guide: a non-Amazon button names its store', /p\.buyStore \? `Check price on \$\{esc\(p\.buyStore\)\} \u2192`/.test(read('lib/guide-pick-blocks.ts')) && /buyStore: destination \? storeOf\(destination, asin\) : null/.test(read('app/api/buying-guides/route.ts')))
+  check('buying guide: a WordPress-only guide is deleted only on the site it was listed from, and a failed delete is said', /MVP could not be sure which of your WordPress sites this guide is on, so nothing was deleted/.test(read('app/api/buying-guides/route.ts')) && /if \(wpOnly\) return NextResponse\.json\(\{ error: `WordPress did not delete the guide/.test(read('app/api/buying-guides/route.ts')))
+  check('buying guide: topic ideas are counted and stop at the AI ceiling', /feature: 'buying_guide_topics'/.test(read('app/api/buying-guides/route.ts')) && /if \(await spendGate\(who\.userId, who\.tier\)\) return suggestTopicsNgram\(reviews\)/.test(read('app/api/buying-guides/route.ts')))
+  check('Passport: a Walmart number is never taken for an Amazon ASIN', /\(onAmazon\(url\) \? extractAsin\(url\) : null\)/.test(read('app/api/passport/link/route.ts')))
+}
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

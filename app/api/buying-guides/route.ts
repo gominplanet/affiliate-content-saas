@@ -25,6 +25,7 @@
 // Images come from youtube_videos.thumbnail_url joined via video_id since
 // blog_posts has no featured_image_url column.
 
+import { storeOf } from '@/lib/store-name'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
@@ -84,8 +85,12 @@ interface SuggestionItem { topic: string; count: number }
  *  are distinct (which they usually are on an affiliate review site).
  *
  *  Falls back to the n-gram suggester if the AI call fails. */
-async function suggestTopicsAI(reviews: ReviewRow[]): Promise<SuggestionItem[]> {
+async function suggestTopicsAI(reviews: ReviewRow[], who: { userId: string; tier: string }): Promise<SuggestionItem[]> {
   if (reviews.length < 6) return suggestTopicsNgram(reviews)
+  // Counted and held to the month's AI ceiling (overnight audit, 2026-12-20):
+  // every visit to the page ran this read uncounted. Past the ceiling the
+  // topics come from the member's own review titles instead.
+  if (await spendGate(who.userId, who.tier)) return suggestTopicsNgram(reviews)
 
   // Compact catalogue — title only is enough for clustering
   const catalogue = reviews.slice(0, 120).map((r, i) =>
@@ -120,6 +125,7 @@ Rules:
       max_tokens: 2000,
       messages: [{ role: 'user', content: prompt }],
     })
+    recordAnthropicUsage(msg, { userId: who.userId, tier: who.tier, feature: 'buying_guide_topics', model: 'claude-haiku-4-5-20251001' })
     const text = (msg.content[0] as { type: string; text: string })?.text || ''
     const m = text.match(/\{[\s\S]*\}/)
     if (!m) return suggestTopicsNgram(reviews)
@@ -334,7 +340,7 @@ export async function GET() {
   }
 
   const reviews = await loadReviews(supabase, user.id)
-  const suggestions = await suggestTopicsAI(reviews)
+  const suggestions = await suggestTopicsAI(reviews, { userId: user.id, tier: gate.tier })
 
   // ── Previously generated guides ───────────────────────────────────────────
   // Two sources, deduped by URL:
@@ -486,8 +492,23 @@ export async function DELETE(req: Request) {
   // network blip, etc.) we still continue to clean up the MVP row,
   // because leaving an orphan blog_posts row is worse than the alternative.
   if (wpPostId) {
+    const wpOnly = !mvpRowId
     try {
       const site = await getWordPressCredentials(supabase, user.id, wpSiteId)
+      // A guide MVP only found on WordPress was listed from the site in
+      // integrations.wordpress_url, and its id is a post id THERE. Deleting it
+      // on the default site, when that is another site, removed whichever post
+      // has the same number (overnight audit, 2026-12-20). Nothing is deleted
+      // unless the two are the same site.
+      if (wpOnly) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: integ } = await (supabase as any).from('integrations').select('wordpress_url').eq('user_id', user.id).maybeSingle()
+        const hostOf = (u: unknown) => { try { return new URL(String(u || '')).hostname.toLowerCase().replace(/^www\./, '') } catch { return '' } }
+        const listedOn = hostOf(integ?.wordpress_url)
+        if (!site || !listedOn || hostOf(site.wordpress_url) !== listedOn) {
+          return NextResponse.json({ error: `MVP could not be sure which of your WordPress sites this guide is on, so nothing was deleted. Delete it in WordPress${listedOn ? ` on ${listedOn}` : ''}.` }, { status: 409 })
+        }
+      }
       if (site) {
         const wpService = createWordPressService(
           site.wordpress_url,
@@ -500,6 +521,9 @@ export async function DELETE(req: Request) {
     } catch (err) {
       // Log but don't fail — let the MVP cleanup proceed.
       console.warn('[buying-guides DELETE] WP delete failed:', err instanceof Error ? err.message : err)
+      // A guide that lives only on WordPress has nothing else to clean up:
+      // its failed delete is said, never a quiet success.
+      if (wpOnly) return NextResponse.json({ error: `WordPress did not delete the guide (${err instanceof Error ? err.message : 'no answer'}). Try again, or delete it in WordPress.` }, { status: 502 })
     }
   }
 
@@ -736,6 +760,7 @@ Rules:
       // Passport or geni.us URL says nothing about where it lands, and the
       // button's words are what keep the creator inside Associates policy 6(w).
       buyIsAmazon: !!asin || isAmazonProductUrl(destination),
+      buyStore: destination ? storeOf(destination, asin) : null,
     }
   }))
 
