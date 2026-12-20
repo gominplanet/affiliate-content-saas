@@ -37,7 +37,7 @@ export const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateStri
 
 /** The saved days for what was typed (or the member's TRYBE ids), asked a
  *  moment after typing stops. With nothing typed, only when tracking started. */
-export function useCreatorDays(q: string, ids: string[]): { days: CreatorDays | null; loading: boolean; failed: string | null } {
+export function useCreatorDays(q: string, ids: string[], nonce = 0): { days: CreatorDays | null; loading: boolean; failed: string | null } {
   const [days, setDays] = useState<CreatorDays | null>(null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -62,7 +62,7 @@ export function useCreatorDays(q: string, ids: string[]): { days: CreatorDays | 
       finally { clearTimeout(deadline); if (!gone) setLoading(false) }
     }, ask ? 350 : 0)
     return () => { gone = true; clearTimeout(t); clearTimeout(deadline); ctl.abort() }
-  }, [term, idKey])
+  }, [term, idKey, nonce])
   return { days, loading, failed }
 }
 
@@ -186,7 +186,7 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
       {days?.partial && <p className="text-[12.5px]" style={soft}>So many saved days match this search that MVP read the most recent ones only. Type more of the name to see every day.</p>}
       {!nothing && loading && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Checking the days MVP saved...</p>}
 
-      <p className="text-[12px]" style={soft}>How places are counted: among the creators in TRYBE&rsquo;s Top 100 right now, the one with the most videos in it comes first, and between creators with the same number, the one whose best video is placed higher. A category place counts only the creators with a video in that category. Best place ever and days in the Top 100 come from the days MVP saved.</p>
+      {!nothing && <p className="text-[12px]" style={soft}>How places are counted: among the creators in TRYBE&rsquo;s Top 100 right now, the one with the most videos in it comes first, and between creators with the same number, the one whose best video is placed higher. A category place counts only the creators with a video in that category. Best place ever and days in the Top 100 come from the days MVP saved.</p>}
     </section>
   )
 }

@@ -40,7 +40,7 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { keysOf } from '@/lib/trybe-mybrands'
 import { readTopEntries, topEntryFields, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
 import { topCreators, placesByCategory } from '@/lib/trybe-creators'
-import { matchCreators, normalizeSearch, profileIdentity } from '@/lib/trybe-creator-search'
+import { normalizeSearch, profileIdentity, profileFields, profileReadWords } from '@/lib/trybe-creator-search'
 import CreatorResults, { useCreatorDays, TrackingLine } from '@/components/labs/TrybeCreatorSearch'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
@@ -92,7 +92,10 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const [q, setQ] = useState('')
   const [meIds, setMeIds] = useState<string[]>([])
   const [finding, setFinding] = useState(false)
-  const [findNote, setFindNote] = useState<string | null>(null)
+  const [findNote, setFindNote] = useState<{ tone: 'warn' | 'info'; text: string } | null>(null)
+  // The team's save of today's Top 100 with its creators, from this page's read.
+  const [daySaved, setDaySaved] = useState<string | null>(null)
+  const [daysNonce, setDaysNonce] = useState(0)
 
   const creatorsOnly = part !== 'all'
   const cacheKey = creatorsOnly ? CREATORS_CACHE_KEY : CACHE_KEY
@@ -104,6 +107,16 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       if (!r.ok) { setError(`MVP could not read TRYBE's Top 100: ${r.error === 'not-allowed' ? 'this needs SCOUT 1.46.0 or newer.' : r.error || 'SCOUT did not answer.'}${r.status ? ` (TRYBE answered ${r.status})` : ''}`); return }
       const entries = readTopEntries(r.json)
       if (!entries.length) { setError(`TRYBE answered, but MVP could not read the Top 100 from it.${isAdmin ? ` (TRYBE sent: ${keysOf(r.json)})` : ''}`); return }
+      // TOP CREATORS, DAY BY DAY: the team's read is saved as today's copy
+      // (the server keeps only a team member's). Said in the Admin: line.
+      if (isAdmin) {
+        fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'top100_creators', json: r.json }), signal: AbortSignal.timeout(30_000) })
+          .then((res) => res.json()).then((d: { creatorDay?: { saved?: number; day?: string; error?: string }; error?: string }) => {
+            const c = d.creatorDay
+            setDaySaved(c?.saved ? `today\u2019s Top 100 saved with its creators (${c.saved} videos, ${c.day})` : `today\u2019s Top 100 not saved with its creators: ${c?.error || d.error || 'no answer'}`)
+            if (c?.saved) setDaysNonce((n) => n + 1)
+          }).catch((e) => setDaySaved(`today\u2019s Top 100 not saved with its creators: ${e instanceof Error ? e.message : 'no answer'}`))
+      }
       const ids = entries.map((e) => e.id).filter(Boolean) as string[]
       // Top creators needs no words: TRYBE MVP Free's read stops here.
       if (creatorsOnly) {
@@ -167,30 +180,47 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const allCreators = useMemo(() => topCreators(data?.entries || [], catsOf), [data, catsOf])
   const catPlaces = useMemo(() => placesByCategory(data?.entries || [], catsOf), [data, catsOf])
   const searching = normalizeSearch(q).length > 0 || meIds.length > 0
-  const { days, loading: daysLoading, failed: daysFailed } = useCreatorDays(q, meIds)
+  const { days, loading: daysLoading, failed: daysFailed } = useCreatorDays(q, meIds, daysNonce)
   const websiteOf = useCallback((b: { id: string | null; name: string }) => (b.id && brief[b.id]?.website) || brief[`name:${b.name.toLowerCase()}`]?.website || null, [brief])
   const grouped = useMemo(() => ({ id: allCreators.filter((c) => c.keyKind === 'id').length, username: allCreators.filter((c) => c.keyKind === 'username').length, name: allCreators.filter((c) => c.keyKind === 'name').length }), [allCreators])
 
   /** FIND ME: the member's own TRYBE username, read from their TRYBE profile
    *  through SCOUT (GET /backend/api/profile, the read the Inbox already
-   *  makes), or the one remembered from last time. */
+   *  makes). When the profile gives none (Seb's screenshot, 2026-12-20), the
+   *  TikTok or Instagram username they connected to MVP, or the one used last
+   *  time, said as where it came from. A failure says why. */
   const findMe = async () => {
     setFindNote(null); setFinding(true)
     let me: { ids: string[]; handles: string[] } = { ids: [], handles: [] }
+    let why = ''
+    let fields = ''
     try {
       const r = await requestTrybeApi('GET', '/backend/api/profile')
       if (r.ok) me = profileIdentity(r.json)
-    } catch { /* the remembered one, below */ }
-    if (!me.handles.length && !me.ids.length) {
-      try { const kept = JSON.parse(localStorage.getItem(ME_KEY) || 'null') as { handle?: string | null; ids?: string[] } | null; if (kept) me = { ids: kept.ids || [], handles: kept.handle ? [kept.handle] : [] } } catch { /* nothing kept */ }
-    }
+      if (!me.handles.length) { why = profileReadWords(r); if (r.ok) fields = profileFields(r.json) }
+    } catch (e) { why = e instanceof Error ? e.message : 'SCOUT did not answer' }
+    type Mine = { tiktok: string | null; instagram: string | null }
+    const mine: Mine | null = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'creator_days', q: '', me: true }), signal: AbortSignal.timeout(15_000) })
+      .then((res) => res.json()).then((d: { mine?: Mine | null }) => d.mine ?? null)
+      .catch(() => null) // the profile and the remembered one only
+    let kept: string | null = null
+    try { kept = (JSON.parse(localStorage.getItem(ME_KEY) || 'null') as { handle?: string | null } | null)?.handle ?? null } catch { /* nothing kept */ }
     setFinding(false)
-    if (!me.handles.length && !me.ids.length) { setFindNote('MVP could not read your TRYBE username. Type it in the search box.'); return }
+    const SOURCE: Record<string, string> = { tiktok: 'the TikTok account connected to MVP', instagram: 'the Instagram account connected to MVP', kept: 'the username you searched last time' }
+    const options = [
+      ...me.handles.map((h) => ({ h, from: 'profile' })),
+      ...(mine?.tiktok ? [{ h: mine.tiktok, from: 'tiktok' }] : []),
+      ...(mine?.instagram ? [{ h: mine.instagram, from: 'instagram' }] : []),
+      ...(kept ? [{ h: kept, from: 'kept' }] : []),
+    ]
     // The username that is in the Top 100, when one of them is.
-    const handle = me.handles.find((h) => matchCreators(allCreators, h).some((c) => normalizeSearch(c.handle || '') === normalizeSearch(h))) ?? me.handles[0] ?? null
-    setMeIds(me.ids); setQ(handle ? `@${handle}` : '')
-    if (!handle) setFindNote('MVP could not read your TRYBE username, so it looked for your TRYBE account instead.')
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle, ids: me.ids })) } catch { /* asked again next time */ }
+    const pick = options.find((o) => allCreators.some((c) => normalizeSearch(c.handle || '') === normalizeSearch(o.h))) ?? options[0] ?? null
+    const admin = isAdmin && fields ? ` Admin: the TRYBE profile has ${fields}.` : ''
+    setMeIds(me.ids); setQ(pick ? `@${pick.h}` : '')
+    if (!pick && !me.ids.length) { setFindNote({ tone: 'warn', text: `MVP could not read your TRYBE username (${why}). Type it in the search box.${admin}` }); return }
+    if (!pick) setFindNote({ tone: 'info', text: `MVP could not read your TRYBE username (${why}), so it looked for your TRYBE account instead.${admin}` })
+    else if (pick.from !== 'profile') setFindNote({ tone: 'info', text: `Searched @${pick.h}, ${SOURCE[pick.from]}${me.handles.length ? '' : `, because MVP could not read a username from your TRYBE profile (${why})`}. If your TRYBE username is different, type it in the search box.${admin}` })
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: pick?.h ?? null, ids: me.ids })) } catch { /* asked again next time */ }
   }
   const clearSearch = () => { setQ(''); setMeIds([]); setFindNote(null) }
   const topBrands = useMemo(() => Array.from(new Map((data?.entries || []).filter((e) => e.brandId && e.brandName).map((e) => [e.brandId as string, { brandId: e.brandId as string, name: e.brandName as string }])).values()), [data])
@@ -259,7 +289,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
         </label>
         {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
       </div>
-      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: AMBER }}>{findNote}</p>}
+      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: findNote.tone === 'warn' ? AMBER : 'var(--text-soft)' }}>{findNote.text}</p>}
       {searching && (
         <CreatorResults q={q} ids={meIds} creators={allCreators} catPlaces={catPlaces} entries={data.entries} days={days} loading={daysLoading}
           websiteOf={websiteOf} onPlay={setPlaying} onClear={clearSearch} />
@@ -418,7 +448,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
       {gallery}
 
-      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}. Top creators grouped by TRYBE&rsquo;s creator id: {grouped.id}, by username: {grouped.username}, by name: {grouped.name}{grouped.id === 0 && allCreators.length ? ' (TRYBE sent no creator id MVP could find)' : ''}.{data.fields ? ` First entry fields: ${data.fields}.` : ''}{daysFailed ? ` Saved days not read: ${daysFailed}.` : days?.note ? ` Saved days: ${days.note}` : ''}</p>}
+      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}. Top creators grouped by TRYBE&rsquo;s creator id: {grouped.id}, by username: {grouped.username}, by name: {grouped.name}{grouped.id === 0 && allCreators.length ? ' (TRYBE sent no creator id MVP could find)' : ''}.{data.fields ? ` First entry fields: ${data.fields}.` : ''}{daysFailed ? ` Saved days not read: ${daysFailed}.` : days?.note ? ` Saved days: ${days.note}` : ''}{daySaved ? ` This read: ${daySaved}.` : ''}</p>}
     </div>
   )
 }

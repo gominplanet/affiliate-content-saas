@@ -1289,6 +1289,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ...board, brands: board.brands.map(b => ({ ...b, status: statusBy.get(b.brand_id) ?? null })) })
   }
 
+  if (action === 'top100_creators') {
+    // TOP CREATORS, DAY BY DAY, FROM THE PAGE ITSELF (Seb's screenshot,
+    // 2026-12-20): a team member opening Top creators saves the day too, not
+    // only the daily brand count. The team's read only, as every shared copy
+    // of the Top 100: a member's read is never saved for everyone.
+    if (tier !== 'admin') return NextResponse.json({ ok: true, kept: true })
+    const raw = body.json
+    if (JSON.stringify(raw ?? null).length > 600_000) return NextResponse.json({ error: 'That list is too large.' }, { status: 400 })
+    return NextResponse.json({ ok: true, creatorDay: await saveCreatorDay(admin, raw, now, tier) })
+  }
+
   if (action === 'creator_days') {
     // FIND A CREATOR IN TRYBE'S TOP 100 (Seb, 2026-12-20). The days MVP saved
     // (migration 505) for a name, @username or TRYBE id: when they were last
@@ -1321,7 +1332,23 @@ export async function POST(request: Request) {
       rows = got.rows.filter(r => (r.creator_id && idSet.has(r.creator_id)) || (q.length >= 2 && matchScore({ name: r.creator_name, handle: r.creator_username }, q) > 0))
     }
     const { summary, creators } = creatorHistory(rows, days, since, today)
-    return NextResponse.json({ ok: true, since, summary, creators: creators.slice(0, 30), more: Math.max(0, creators.length - 30), partial })
+    // FIND ME, WHEN THE TRYBE PROFILE GIVES NO USERNAME (Seb's screenshot,
+    // 2026-12-20): the TikTok and Instagram usernames the member connected to
+    // MVP, their own, said on the page as where they came from.
+    let mine: { tiktok: string | null; instagram: string | null } | null = null
+    if (body.me === true) {
+      const { data: mi } = await admin.from('integrations').select('tiktok_username, instagram_username').eq('user_id', userId).maybeSingle()
+      const h = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().replace(/^@/, '').slice(0, 60) : null)
+      mine = { tiktok: h(mi?.tiktok_username), instagram: h(mi?.instagram_username) }
+    }
+    // The team is told when the saved days cannot start: migration 505 not run.
+    let note: string | null = null
+    if (tier === 'admin' && !days.length) {
+      const probe = await admin.from('trybe_top100_days').select('day', { count: 'exact', head: true })
+      if (probe.error) note = /does not exist|schema cache/i.test(probe.error.message) ? setupWords(tier, 'Saving the Top 100 each day needs migration 505 in Supabase first.') : probe.error.message
+      else note = `Migration 505 is in (${probe.count ?? 0} rows). The first day is saved the next time a team member opens Top creators or the team\u2019s daily Top 100 read runs.`
+    }
+    return NextResponse.json({ ok: true, since, summary, creators: creators.slice(0, 30), more: Math.max(0, creators.length - 30), partial, mine, note })
   }
 
   if (action === 'top_board') {

@@ -7,7 +7,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { readTopEntries } from '../lib/trybe-working'
 import { topCreators, placesByCategory, creatorKey } from '../lib/trybe-creators'
-import { normalizeSearch, searchTerm, matchScore, matchCreators, profileIdentity, topDayRows, creatorHistory, liveMove, moveWords, dayBefore, type SavedTopRow } from '../lib/trybe-creator-search'
+import { normalizeSearch, searchTerm, matchScore, matchCreators, profileIdentity, profileFields, profileReadWords, topDayRows, creatorHistory, liveMove, moveWords, dayBefore, type SavedTopRow } from '../lib/trybe-creator-search'
 import { FREE_ACTIONS } from '../lib/trybe-free'
 
 const failures: string[] = []
@@ -54,6 +54,11 @@ const me = profileIdentity({ data: { id: 'u-9999', firstName: 'Zoë', username: 
 check('Find me reads the member’s ids and usernames from their own profile', me.ids.includes('u-9999') && me.handles.includes('zoe_park') && me.handles.includes('zoepark'))
 check('an id far down the profile (a brand, an address) is never taken for theirs', !me.ids.includes('not-mine-1'))
 check('a profile with no username gives none', profileIdentity({ data: { name: 'A B' } }).handles.length === 0)
+check('a username under other names is found (socialHandle, tiktokUserName)', profileIdentity({ data: { socialHandle: 'one_a' } }).handles[0] === 'one_a' && profileIdentity({ data: { creator: { tiktokUserName: '@two.b' } } }).handles[0] === 'two.b')
+check('a TikTok or Instagram link in the profile gives its username, a post link does not', profileIdentity({ data: { socials: { tiktokUrl: 'https://www.tiktok.com/@three_c', instagram: 'https://instagram.com/four.d/' } } }).handles.join(',') === 'three_c,four.d' && profileIdentity({ data: { instagramUrl: 'https://instagram.com/p/xyz' } }).handles.length === 0)
+check('a display name with spaces is never taken for a username', profileIdentity({ data: { username: 'Jane Doe' } }).handles.length === 0)
+check('profile fields are names only, never values', (() => { const f = profileFields({ data: { id: 'u-123456', email: 'secret@example.com', socials: { tiktok: 'x' } } }); return f === 'id, email, socials.{tiktok}' && !/secret|u-123456/.test(f) })())
+check('why the profile gave nothing is said in words', profileReadWords({ ok: true }) === 'your TRYBE profile has no username MVP could find' && /update SCOUT/.test(profileReadWords({ ok: false, error: 'not-allowed' })) && /refused it \(401\)/.test(profileReadWords({ ok: false, status: 401 })) && profileReadWords({ ok: false }) === 'SCOUT did not answer')
 
 // ── 4. The copy MVP saves each day ──────────────────────────────────────────
 const rowsToday = topDayRows(entries, '2026-12-20')
@@ -114,7 +119,11 @@ const R = read('app/api/labs/trybe/route.ts')
 const M = existsSync('supabase/migrations/505_trybe_top100_days.sql') ? read('supabase/migrations/505_trybe_top100_days.sql') : ''
 check('the search box sits beside Category, with its own words', /placeholder="Search a creator by name or @username"/.test(W) && W.indexOf('placeholder="Search a creator by name or @username"') < W.indexOf('aria-label="Category"'))
 check('the search looks through all of the Top 100, whatever category is picked', /const allCreators = useMemo\(\(\) => topCreators\(data\?\.entries \|\| \[\], catsOf\)/.test(W) && /creators=\{allCreators\}/.test(W) && /entries=\{data\.entries\}/.test(W))
-check('Find me reads the member’s own TRYBE profile through SCOUT, and says when it cannot', /requestTrybeApi\('GET', '\/backend\/api\/profile'\)/.test(W) && /MVP could not read your TRYBE username\. Type it in the search box\./.test(W) && /Find me/.test(W))
+check('Find me reads the member’s own TRYBE profile through SCOUT, and says why when it cannot', /requestTrybeApi\('GET', '\/backend\/api\/profile'\)/.test(W) && /MVP could not read your TRYBE username \(\$\{why\}\)\. Type it in the search box\./.test(W) && /why = profileReadWords\(r\)/.test(W) && /Find me/.test(W))
+check('Find me falls back to the usernames connected to MVP, and says where one came from', /action: 'creator_days', q: '', me: true/.test(W) && /the TikTok account connected to MVP/.test(W) && /If your TRYBE username is different, type it in the search box\./.test(W) && /from\('integrations'\)\.select\('tiktok_username, instagram_username'\)\.eq\('user_id', userId\)/.test(R))
+check('the profile’s field names are shown to the team only', /const admin = isAdmin && fields \?/.test(W))
+check('a team member opening Top creators saves the day; a member’s read is never saved', /action: 'top100_creators', json: r\.json/.test(W) && /if \(isAdmin\) \{\s*fetch\('\/api\/labs\/trybe'/.test(W) && /if \(action === 'top100_creators'\) \{[\s\S]{0,600}if \(tier !== 'admin'\) return NextResponse\.json\(\{ ok: true, kept: true \}\)/.test(R))
+check('the team is told when migration 505 is missing', /needs migration 505 in Supabase first/.test(R) && /days\?\.note \? ` Saved days: \$\{days\.note\}`/.test(W))
 check('nobody found says exactly "Not in TRYBE’s Top 100 right now."', /Not in TRYBE&rsquo;s Top 100 right now\./.test(S) && !/doing badly|not on TRYBE|isn&rsquo;t on TRYBE/i.test(code(S)))
 check('each result shows place overall and in each category, clearly labelled', /label="Overall" value=\{`#\$\{c\.place\} of \$\{creators\.length\} top creators`\}/.test(S) && /In \{cat\}:/.test(S) && /label="Best video"/.test(S) && /label="Videos in the Top 100"/.test(S))
 check('each result shows photo, @username, brands, categories and videos to watch', /function Head\(/.test(S) && /@\{handle\}/.test(S) && /<Brands brands=\{c\.brands\}/.test(S) && /<Clips /.test(S))

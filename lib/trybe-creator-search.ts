@@ -62,26 +62,63 @@ export function matchCreators(list: TopCreator[], q: string, ids: string[] = [])
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 const ID_KEY = /^(id|_id|userId|user_id|creatorId|creator_id|profileId|profile_id|creatorProfileId|uuid)$/
-const HANDLE_KEY = /^(username|userName|user_name|handle|creatorHandle|creator_handle|tiktokHandle|tiktok_handle|tiktokUsername|tiktok_username|instagramHandle|instagram_handle|instagramUsername|instagram_username)$/
+// A username under any of the names TRYBE may give it: username, userName,
+// handle, tiktokHandle, socialHandle, instagram_username...
+const HANDLE_KEY = /(user_?name|handle)$/i
+// A link to the member's own TikTok or Instagram, under a social or link name.
+const SOCIAL_KEY = /tiktok|instagram|social|link|url/i
+const SOCIAL_URL = /(?:tiktok\.com\/@|instagram\.com\/)([A-Za-z0-9._]{2,30})/i
+
+const cleanHandle = (w: string): string | null => {
+  const h = w.trim().replace(/^@/, '')
+  return h && h.length <= 60 && /^[\p{L}\p{N}._-]+$/u.test(h) ? h : null
+}
 
 /** Who the member is on TRYBE, from their own profile (GET /backend/api/profile
  *  through SCOUT): its ids (two levels deep, so an id further down, of a brand
  *  or an address, is never taken for theirs) and every username it carries
- *  (three levels deep). Only the member's own profile, read in their browser. */
+ *  (three levels deep), a TikTok or Instagram link included. Only the
+ *  member's own profile, read in their browser. */
 export function profileIdentity(json: unknown): { ids: string[]; handles: string[] } {
   const ids = new Set<string>(), handles = new Set<string>()
   const walk = (v: unknown, depth: number) => {
     if (depth > 3) return
-    if (Array.isArray(v)) { v.slice(0, 5).forEach((x) => walk(x, depth + 1)); return }
+    if (Array.isArray(v)) { v.slice(0, 8).forEach((x) => walk(x, depth + 1)); return }
     if (!isObj(v)) return
     for (const [k, w] of Object.entries(v)) {
       if (ID_KEY.test(k) && (typeof w === 'string' || typeof w === 'number') && String(w).length >= 4) { if (depth <= 2) ids.add(String(w).slice(0, 80)) }
-      else if (HANDLE_KEY.test(k) && typeof w === 'string') { const h = w.trim().replace(/^@/, ''); if (h && h.length <= 60 && !/\s/.test(h)) handles.add(h) }
+      else if (HANDLE_KEY.test(k) && typeof w === 'string') { const h = cleanHandle(w); if (h) handles.add(h) }
+      else if (SOCIAL_KEY.test(k) && typeof w === 'string') { const m = w.match(SOCIAL_URL); if (m && m[1].toLowerCase() !== 'p' && m[1].toLowerCase() !== 'reel') handles.add(m[1]) }
       else if (isObj(w) || Array.isArray(w)) walk(w, depth + 1)
     }
   }
   walk(json, 0)
-  return { ids: Array.from(ids).slice(0, 10), handles: Array.from(handles).slice(0, 5) }
+  return { ids: Array.from(ids).slice(0, 10), handles: Array.from(handles).slice(0, 6) }
+}
+
+/** The field names of the member's TRYBE profile, nested ones as
+ *  `socials.{tiktok, instagram}`, never their values: for the team, when Find
+ *  me found no username in it. Pure. */
+export function profileFields(json: unknown): string {
+  const root = isObj(json) && isObj(json.data) ? json.data : json
+  if (!isObj(root)) return Array.isArray(root) ? '(a list)' : '(nothing)'
+  return Object.entries(root).slice(0, 40).map(([k, v]) => {
+    const inner = isObj(v) ? v : Array.isArray(v) && isObj(v[0]) ? v[0] : null
+    return inner ? `${k}${Array.isArray(v) ? '[]' : ''}.{${Object.keys(inner).slice(0, 12).join(', ')}}` : k
+  }).join(', ')
+}
+
+/** Why SCOUT's read of the profile gave nothing, in words. Pure. */
+export function profileReadWords(r: { ok: boolean; status?: number | null; error?: string | null }): string {
+  if (r.ok) return 'your TRYBE profile has no username MVP could find'
+  const e = r.error || ''
+  if (e === 'no-access') return 'SCOUT is not allowed on TRYBE yet'
+  if (e === 'not-allowed') return 'this SCOUT does not read the TRYBE profile; update SCOUT'
+  if (e === 'could-not-open-trybe') return 'SCOUT could not open TRYBE in this Chrome'
+  if (e === 'timeout') return 'TRYBE took too long to answer'
+  if (r.status === 401 || r.status === 403) return `TRYBE refused it (${r.status}); sign in to TRYBE in this Chrome`
+  if (e) return e.slice(0, 120)
+  return r.status ? `TRYBE answered ${r.status}` : 'SCOUT did not answer'
 }
 
 // ── The copy MVP saves once a day ───────────────────────────────────────────
