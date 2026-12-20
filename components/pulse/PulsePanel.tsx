@@ -23,6 +23,8 @@ interface PlatformRow {
   platform: string; label: string
   posted: number; measured: number; waiting: number; noResults: number; failed: number
   sharesResults: boolean; measuredBy: string | null; noResultsWhy: string | null
+  /** The platform's own reason it refused the newest post MVP could not read. */
+  failWhy?: string | null
   top: TagStat[]
   /** Of the tags MVP posted here since it began reading live data: how many
    *  the platform's own numbers vouch for, and dead ends (null: no reading here). */
@@ -146,6 +148,10 @@ export default function PulsePanel({ alwaysShow = false }: { alwaysShow?: boolea
                     </p>
                   ) : (
                     <p className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">Tags recorded, results not available: {p.noResultsWhy || 'this platform does not share post results with MVP.'}</p>
+                  )}
+                  {/* Why the newest refused read failed, in the platform's own words (2026-12-20). */}
+                  {p.sharesResults && p.failWhy && (
+                    <p className="text-[11px] mt-0.5" style={{ color: '#c93400' }}>Last read refused. {p.failWhy}</p>
                   )}
                   {p.research && p.research.used > 0 && (
                     <p className="text-[11px] mt-1" style={{ color: p.research.dead ? '#c93400' : '#248a3d' }}>

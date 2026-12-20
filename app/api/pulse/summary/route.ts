@@ -65,10 +65,16 @@ export async function GET(request: NextRequest) {
   // platform does not share results, why. A platform with no results never
   // reads as one whose tags did nothing.
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString()
-  const { data: recentRows } = await admin.from('reach_samples').select('platform,status,hashtags,posted_at')
+  let { data: recentRows, error: recentErr } = await admin.from('reach_samples').select('platform,status,hashtags,posted_at,note,attempts')
     .eq('user_id', user.id).gte('posted_at', since).limit(3000)
+  // Before migration 434 there is no note: the counts still show.
+  if (recentErr) ({ data: recentRows } = await admin.from('reach_samples').select('platform,status,hashtags,posted_at')
+    .eq('user_id', user.id).gte('posted_at', since).limit(3000))
   const tally = new Map<string, { posted: number; measured: number; waiting: number; noResults: number; failed: number }>()
-  for (const r of (recentRows ?? []) as Array<{ platform: string | null; status: string | null }>) {
+  // WHY THE LAST READ FAILED (2026-12-20), per platform: the platform's own
+  // reason from the newest post it refused, so "could not be read" says why.
+  const failWhy = new Map<string, { at: string; why: string }>()
+  for (const r of (recentRows ?? []) as Array<{ platform: string | null; status: string | null; posted_at: string | null; note?: string | null; attempts?: number | null }>) {
     const k = r.platform || 'instagram'
     const t = tally.get(k) || { posted: 0, measured: 0, waiting: 0, noResults: 0, failed: 0 }
     t.posted++
@@ -77,6 +83,8 @@ export async function GET(request: NextRequest) {
     else if (r.status === 'recorded') t.noResults++
     else if (r.status === 'failed') t.failed++
     tally.set(k, t)
+    const refused = r.status === 'failed' || (r.status === 'pending' && (r.attempts ?? 0) > 0)
+    if (refused && r.note && (!failWhy.has(k) || (r.posted_at || '') > failWhy.get(k)!.at)) failWhy.set(k, { at: r.posted_at || '', why: r.note })
   }
   // IS MVP USING THE RESEARCH (Seb, 2026-10-16: "the whole idea here is, is
   // MVP creating its content using the correct hashtag research"). For the
@@ -115,6 +123,7 @@ export async function GET(request: NextRequest) {
       sharesResults: RESULTS_FROM.has(p.key),
       measuredBy: MEASURED_BY[p.key] || null,
       noResultsWhy: RESULTS_FROM.has(p.key) ? null : NO_RESULTS_WHY[p.key] || null,
+      failWhy: RESULTS_FROM.has(p.key) ? failWhy.get(p.key)?.why ?? null : null,
       top,
       research: await researchOf(p.key),
     }

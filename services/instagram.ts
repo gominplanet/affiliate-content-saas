@@ -201,30 +201,50 @@ export interface MediaInsights {
  * omits a metric. `views` replaced `plays` in the Graph API — we request both
  * and take whichever comes back.
  */
-export async function getMediaInsights(opts: { mediaId: string; accessToken: string }): Promise<MediaInsights | null> {
+/** One read of a post's results, or Instagram's own reason it gave none
+ *  (2026-12-20: Instagram reads failed for days with no reason kept, so the
+ *  collector could only say "could not be read"). The reason never carries
+ *  the token. */
+export type InsightsRead = { ok: true; insights: MediaInsights } | { ok: false; why: string }
+
+export async function readMediaInsights(opts: { mediaId: string; accessToken: string }): Promise<InsightsRead> {
   try {
     const metrics = 'reach,likes,comments,saved,shares,views'
     const res = await fetchWithTimeout(
       `${GRAPH_BASE}/${GRAPH_VERSION}/${encodeURIComponent(opts.mediaId)}/insights?metric=${metrics}&access_token=${encodeURIComponent(opts.accessToken)}`,
     )
-    const data = await res.json() as { data?: Array<{ name: string; values?: Array<{ value: number }> }>; error?: { message?: string } }
-    if (!res.ok || !Array.isArray(data.data)) return null
+    const data = await res.json().catch(() => ({})) as { data?: Array<{ name: string; values?: Array<{ value: number }> }>; error?: { message?: string; code?: number; error_subcode?: number } }
+    if (!res.ok || !Array.isArray(data.data)) {
+      const e = data.error
+      const said = (e?.message || `it answered ${res.status} with no message`).split(opts.accessToken).join('[token]').slice(0, 240)
+      const code = e?.code ? ` (code ${e.code}${e.error_subcode ? `, ${e.error_subcode}` : ''})` : ''
+      return { ok: false, why: `Instagram said: ${said}${code}` }
+    }
     const val = (name: string): number | null => {
       const row = data.data!.find(d => d.name === name)
       const v = row?.values?.[0]?.value
       return typeof v === 'number' ? v : null
     }
     return {
-      reach: val('reach'),
-      plays: val('views'),
-      likes: val('likes'),
-      comments: val('comments'),
-      saves: val('saved'),
-      shares: val('shares'),
+      ok: true,
+      insights: {
+        reach: val('reach'),
+        plays: val('views'),
+        likes: val('likes'),
+        comments: val('comments'),
+        saves: val('saved'),
+        shares: val('shares'),
+      },
     }
-  } catch {
-    return null
+  } catch (err) {
+    const name = err instanceof Error ? err.name : ''
+    return { ok: false, why: name === 'TimeoutError' || name === 'AbortError' ? 'Instagram did not answer in time.' : 'MVP could not reach Instagram.' }
   }
+}
+
+export async function getMediaInsights(opts: { mediaId: string; accessToken: string }): Promise<MediaInsights | null> {
+  const r = await readMediaInsights(opts)
+  return r.ok ? r.insights : null
 }
 
 export async function getMediaCount(opts: { userId: string; accessToken: string }): Promise<number | null> {

@@ -14,7 +14,8 @@
  */
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getMediaInsights } from '@/services/instagram'
+import { readMediaInsights } from '@/services/instagram'
+import { looksLikeDeadToken } from '@/lib/meta-error'
 import { createYouTubeService } from '@/services/youtube'
 import { maybeDecrypt } from '@/lib/secrets'
 
@@ -83,9 +84,16 @@ export async function GET(request: Request) {
     }
     for (const row of igRows) {
       const token = tokenByUser.get(row.user_id) || null
-      if (!token) { await bumpAttempt(admin, row.id); retried++; continue }
-      const ins = await getMediaInsights({ mediaId: row.media_id, accessToken: token })
-      if (!ins || ins.reach == null) { const f = await bumpAttempt(admin, row.id); f ? failed++ : retried++; continue }
+      if (!token) { const f = await bumpAttempt(admin, row.id, 'This account has no Instagram connection to read it with. Connect Instagram under Setup, Socials.'); f ? failed++ : retried++; continue }
+      // WHY A READ FAILED IS KEPT ON THE POST (2026-12-20): Instagram reads
+      // failed every day from Dec 15 and all MVP could say was "could not be
+      // read". Instagram's own reason now goes in the row's note, and Pulse shows it.
+      const read = await readMediaInsights({ mediaId: row.media_id, accessToken: token })
+      const ins = read.ok ? read.insights : null
+      if (!ins || ins.reach == null) {
+        const why = read.ok ? 'Instagram answered without a reach number for this post.' : read.why + (looksLikeDeadToken(read.why) ? ' Reconnect Instagram under Setup, Socials.' : '')
+        const f = await bumpAttempt(admin, row.id, why); f ? failed++ : retried++; continue
+      }
       await admin.from('reach_samples').update({
         reach: ins.reach, plays: ins.plays, likes: ins.likes, comments: ins.comments,
         saves: ins.saves, shares: ins.shares, platform: 'instagram',
@@ -225,13 +233,15 @@ export async function GET(request: Request) {
 
 /** attempts++ ; mark 'failed' once we hit the ceiling. Returns true if it flipped to failed. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function bumpAttempt(admin: any, id: string): Promise<boolean> {
+async function bumpAttempt(admin: any, id: string, why?: string): Promise<boolean> {
   const { data } = await admin.from('reach_samples').select('attempts').eq('id', id).maybeSingle()
   const attempts = ((data?.attempts as number | undefined) ?? 0) + 1
   const failed = attempts >= MAX_ATTEMPTS
-  await admin.from('reach_samples')
-    .update({ attempts, ...(failed ? { status: 'failed' } : {}) })
-    .eq('id', id)
+  const change = { attempts, ...(failed ? { status: 'failed' } : {}) }
+  // The reason this read failed, in the platform's own words, when known.
+  const { error } = await admin.from('reach_samples').update(why ? { ...change, note: why } : change).eq('id', id)
+  // Before migration 434 there is no note column: the attempt still counts.
+  if (error && why) await admin.from('reach_samples').update(change).eq('id', id)
   return failed
 }
 
