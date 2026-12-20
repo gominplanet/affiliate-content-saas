@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { rowToShort } from '@/lib/shorts-row'
+import { sliceCuesToWindow } from '@/lib/shorts-captions'
 
 export async function PATCH(request: Request) {
   const supabase = await createServerClient()
@@ -26,7 +27,7 @@ export async function PATCH(request: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
   const { data: short } = await sb.from('youtube_shorts')
-    .select('id,start_sec,end_sec').eq('id', shortId).eq('user_id', user.id).maybeSingle()
+    .select('id,start_sec,end_sec,video_id,subtitles').eq('id', shortId).eq('user_id', user.id).maybeSingle()
   if (!short) return NextResponse.json({ error: 'Clip not found.' }, { status: 404 })
 
   // Only write fields that were actually provided. Trim is validated together so
@@ -45,6 +46,37 @@ export async function PATCH(request: Request) {
     if (len > 180) return NextResponse.json({ error: 'Clip must be under 3 minutes.' }, { status: 400 })
     patch.start_sec = start
     patch.end_sec = end
+    // THE CAPTIONS FOLLOW THE NEW WINDOW. Subtitles are saved clip-relative
+    // for the window the planner picked, so a moved start or end burned the
+    // old words at the wrong times, and a longer clip had no words on its new
+    // part (overnight audit, 2026-12-20). They are cut again from the video's
+    // saved transcript, the planner's own way; with no transcript saved, the
+    // words already held are shifted onto the new start and the ones outside
+    // the new window dropped.
+    const oldStart = Number(short.start_sec)
+    if (start !== oldStart || end !== Number(short.end_sec)) {
+      let recut: { startSec: number; endSec: number; text: string }[] | null = null
+      if (short.video_id) {
+        const { data: vid } = await sb.from('youtube_videos').select('transcript_cues').eq('id', short.video_id).eq('user_id', user.id).maybeSingle()
+        const raw: unknown[] = Array.isArray(vid?.transcript_cues) ? vid.transcript_cues : []
+        const cues = raw.flatMap((c) => {
+          const r = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>
+          const cs = Number(r.start), ce = Number(r.end), text = typeof r.text === 'string' ? r.text : ''
+          return Number.isFinite(cs) && Number.isFinite(ce) && ce >= cs && text.trim() ? [{ start: cs, end: ce, text }] : []
+        })
+        if (cues.length) recut = sliceCuesToWindow(cues, start, end).map((c) => ({ startSec: c.start, endSec: c.end, text: c.text }))
+      }
+      if (!recut && Array.isArray(short.subtitles)) {
+        const shift = oldStart - start
+        const len = end - start
+        recut = (short.subtitles as { startSec?: number; endSec?: number; text?: string }[]).flatMap((w) => {
+          const ws = Number(w.startSec) + shift, we = Number(w.endSec) + shift
+          if (!Number.isFinite(ws) || !Number.isFinite(we) || we <= 0 || ws >= len || typeof w.text !== 'string') return []
+          return [{ startSec: Math.round(Math.max(0, ws) * 10) / 10, endSec: Math.round(Math.min(len, we) * 10) / 10, text: w.text }]
+        })
+      }
+      if (recut) patch.subtitles = recut
+    }
   }
   if (typeof body.hook === 'string') patch.hook = body.hook.slice(0, 90).trim()
   if (typeof body.caption === 'string') patch.caption = body.caption.slice(0, 600).trim()

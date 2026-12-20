@@ -17,7 +17,7 @@ import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { createOpenAIService, OpenAIService, normalizeToPng } from '@/services/openai'
-import { recordUsage } from '@/lib/ai-usage'
+import { recordUsageNow } from '@/lib/ai-usage'
 import { spendGate } from '@/lib/ai-spend'
 
 export const maxDuration = 300
@@ -295,7 +295,9 @@ Do NOT render any text, captions, watermarks, or logos.`
     const openai = createOpenAIService()
     const b64 = await openai.generateWithReferences({ prompt, images: refImages, size, quality: 'high', model: imageModel })
 
-    recordUsage({
+    // Awaited: the photobooth allowance counts this row, so it is written
+    // before the answer (overnight audit, 2026-12-20).
+    await recordUsageNow({
       userId: user.id, tier,
       feature: 'photobooth_image', model: imageModel, images: 1,
     })

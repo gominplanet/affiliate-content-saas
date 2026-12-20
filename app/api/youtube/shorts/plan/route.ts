@@ -385,7 +385,7 @@ export async function POST(request: Request) {
       telemetry: { userId: user.id, tier },
     })
     // A search that found moments counts toward today's ten.
-    if (clips.length > 0) recordFindMoments(user.id, tier)
+    if (clips.length > 0) await recordFindMoments(user.id, tier)
     if (clips.length === 0) {
       return NextResponse.json({ error: 'No strong Short-worthy moments were found in this video.', noClips: true }, { status: 422 })
     }

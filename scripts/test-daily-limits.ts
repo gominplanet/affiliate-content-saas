@@ -63,7 +63,7 @@ check('find moments: admin is not limited', /normalizeTier\(rawTier\) === 'admin
 check('find moments: the refusal carries its own cap', /cap: 'shorts_find'/.test(F))
 const PL = read('app/api/youtube/shorts/plan/route.ts')
 check('find moments: posting the whole video is not a search', /whole !== true\) \{\s*const daily = await findMomentsLimit\(user\.id, tier\)/.test(PL))
-check('find moments: counted only when moments were found', /if \(clips\.length > 0\) recordFindMoments\(user\.id, tier\)/.test(PL))
+check('find moments: counted only when moments were found', /if \(clips\.length > 0\) (await )?recordFindMoments\(user\.id, tier\)/.test(PL))
 const SC = read('components/vertical/ShortsCreatePanel.tsx')
 check('find moments: the limit shows as a reason, not an upgrade prompt', /data\.cap === 'shorts_find'\) throw new Error/.test(SC) &&
   SC.indexOf("data.cap === 'shorts_find'") < SC.indexOf('dispatchCapReached(data.error'))

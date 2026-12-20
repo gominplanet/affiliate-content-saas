@@ -19,7 +19,7 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { recordUsage } from '@/lib/ai-usage'
+import { recordUsageNow } from '@/lib/ai-usage'
 import { normalizeTier, billingWindow, LEGACY_PRO_COHORT, PRO_CAPS, PRO_199_CAPS, windowBeganBeforePro99 } from '@/lib/tier'
 import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
@@ -74,6 +74,10 @@ export async function findMomentsLimit(userId: string, rawTier: unknown): Promis
   } catch { return null } // a counting hiccup never blocks a paid action
 }
 
-export function recordFindMoments(userId: string, rawTier: unknown): void {
-  recordUsage({ userId, tier: normalizeTier(rawTier), feature: FIND_MOMENTS_FEATURE, model: 'counter', images: 0 })
+/** Awaited (lib/ai-usage recordUsageNow): the counted row is written before
+ *  the answer goes back. Fire-and-forget, the write could be lost when the
+ *  function froze after replying, and a second search pressed right after
+ *  read the old count (overnight audit, 2026-12-20). */
+export async function recordFindMoments(userId: string, rawTier: unknown): Promise<void> {
+  await recordUsageNow({ userId, tier: normalizeTier(rawTier), feature: FIND_MOMENTS_FEATURE, model: 'counter', images: 0 })
 }

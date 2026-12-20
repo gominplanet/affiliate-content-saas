@@ -250,6 +250,15 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   ].every(([f, needle]) => read(f).split('\n').filter((l) => l.includes(needle)).every((l) => !DASH.test(l))))
 }
 
+// ── MVP Affiliate Pro, part 9 ────────────────────────────────────────────────
+{
+  const SU = read('app/api/youtube/shorts/update/route.ts')
+  check('find moments and Photobooth: the counted row is written before the answer', /await recordFindMoments\(user\.id, tier\)/.test(read('app/api/youtube/shorts/plan/route.ts')) && /await recordUsageNow\(\{ userId, tier: normalizeTier\(rawTier\), feature: FIND_MOMENTS_FEATURE/.test(read('lib/find-moments-limit.ts')) && /await recordUsageNow\(\{\s*\n\s*userId: user\.id, tier,\s*\n\s*feature: 'photobooth_image'/.test(read('app/api/photobooth/route.ts')))
+  const RI = read('app/api/cron/refresh-indexing/route.ts')
+  check('indexing refresh: members, posts and cache rows read page by page in a fixed order', /\.order\('user_id'\)\s*\n\s*\.range\(from, from \+ 999\)/.test(RI) && (RI.match(/\.range\(from, from \+ 999\)/g) || []).length === 3)
+  check('Shorts: a moved start or end cuts the captions again for the new window', /sliceCuesToWindow\(cues, start, end\)/.test(SU) && /if \(recut\) patch\.subtitles = recut/.test(SU))
+}
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

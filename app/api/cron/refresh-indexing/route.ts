@@ -51,14 +51,26 @@ export async function GET(request: Request) {
 
   // Users with GSC connected AND WordPress wired (we need wp_url to build the
   // canonical post URL).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: usersRaw } = await supabase
-    .from('integrations')
-    .select('user_id,gsc_property,wordpress_url')
-    .not('gsc_oauth_access_token', 'is', null)
-    .not('gsc_property', 'is', null)
-    .not('wordpress_url', 'is', null)
-  const allUsers = (usersRaw ?? []) as Array<{ user_id: string; gsc_property: string; wordpress_url: string }>
+  // PAGED AND IN A FIXED ORDER (overnight audit, 2026-12-20). One unordered
+  // read stopped at 1,000 rows and came back in any order, so the daily
+  // rotation below walked a list that changed under it and some members were
+  // never checked. Ordered by user_id, read 1,000 at a time.
+  const usersRaw: Array<{ user_id: string; gsc_property: string; wordpress_url: string }> = []
+  for (let from = 0; from < 20_000; from += 1000) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: page, error: usersErr } = await (supabase as any)
+      .from('integrations')
+      .select('user_id,gsc_property,wordpress_url')
+      .not('gsc_oauth_access_token', 'is', null)
+      .not('gsc_property', 'is', null)
+      .not('wordpress_url', 'is', null)
+      .order('user_id')
+      .range(from, from + 999)
+    if (usersErr) return NextResponse.json({ ok: false, error: 'Could not read who has Search Console connected.' }, { status: 500 })
+    usersRaw.push(...((page ?? []) as typeof usersRaw))
+    if (!page || page.length < 1000) break
+  }
+  const allUsers = usersRaw
 
   // P2: the old loop was serial + unbounded (~15s/user under maxDuration=300 →
   // ~20 users/tick), so everyone past the first ~20 was silently skipped every
@@ -100,21 +112,37 @@ export async function GET(request: Request) {
       const defaultSiteBase = (userSites.find(s => s.isDefault)?.url ?? userSites[0]?.url ?? u.wordpress_url).replace(/\/$/, '')
 
       // Published posts + their existing cache rows.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: postsRaw } = await supabase
-        .from('blog_posts')
-        .select('id,slug,wordpress_site_id')
-        .eq('user_id', u.user_id)
-        .not('wordpress_post_id', 'is', null)
-        .not('slug', 'is', null)
-      const posts = (postsRaw ?? []) as Array<{ id: string; slug: string; wordpress_site_id: string | null }>
+      // Every post and every cache row, page by page: a creator past 1,000
+      // posts had the rest never checked, and their cache rows past 1,000
+      // read as "never checked" so the same posts were inspected again.
+      const posts: Array<{ id: string; slug: string; wordpress_site_id: string | null }> = []
+      for (let from = 0; from < 10_000; from += 1000) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: page } = await (supabase as any)
+          .from('blog_posts')
+          .select('id,slug,wordpress_site_id')
+          .eq('user_id', u.user_id)
+          .not('wordpress_post_id', 'is', null)
+          .not('slug', 'is', null)
+          .order('id')
+          .range(from, from + 999)
+        posts.push(...((page ?? []) as typeof posts))
+        if (!page || page.length < 1000) break
+      }
       if (posts.length === 0) return
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: cacheRowsRaw } = await supabase
-        .from('post_seo')
-        .select('post_id,indexed_state,checked_at')
-        .eq('user_id', u.user_id)
+      const cacheRowsRaw: Array<{ post_id: string; indexed_state: string | null; checked_at: string | null }> = []
+      for (let from = 0; from < 10_000; from += 1000) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: page } = await (supabase as any)
+          .from('post_seo')
+          .select('post_id,indexed_state,checked_at')
+          .eq('user_id', u.user_id)
+          .order('post_id')
+          .range(from, from + 999)
+        cacheRowsRaw.push(...((page ?? []) as typeof cacheRowsRaw))
+        if (!page || page.length < 1000) break
+      }
       const cache = new Map<string, { indexed_state: string | null; checked_at: string | null }>(
         ((cacheRowsRaw ?? []) as Array<{ post_id: string; indexed_state: string | null; checked_at: string | null }>)
           .map(r => [r.post_id, { indexed_state: r.indexed_state, checked_at: r.checked_at }]),
