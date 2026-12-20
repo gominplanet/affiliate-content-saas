@@ -56,7 +56,7 @@ check('a creator\'s own store link names that store on the blog buttons', /const
 check('each shop-everything row names its store', /primaryStore/.test(BLOG) && /store: opts\.primaryStore \?\? storeOf\(primaryUrl\)/.test(MULTI))
 check('comparison buttons name the store', /priceCta\(wProd\.store\)/.test(CMP) && /See \$\{btnName\} on \$\{scrub\(p\.store\)\}/.test(CMP) && /recProduct\.store \? ` on \$\{scrub\(recProduct\.store\)\}`/.test(CMP))
 check('the comparison never says "price on" a product name', !/Check today's price on \$\{recName\}/.test(CMP))
-check('from-link buttons name the store', /const linkStore = tiktokProductId \? 'TikTok Shop' : asin \? 'Amazon' : storeOf\(/.test(FROM) && /See it on \$\{linkStore\}/.test(FROM))
+check('from-link buttons name the store', /const linkStore = tiktokProductId(?: \|\| viaShowcase)? \? 'TikTok Shop' : asin \? 'Amazon' : storeOf\(/.test(FROM) && /See it on \$\{linkStore\}/.test(FROM))
 check('the writer is told to name the store in its own links', /const linkStoreWord = retailerLabel \|\| \(isAmazon \? 'Amazon' : null\)/.test(CLAUDE) && /The words of every link say it opens \$\{linkStoreWord\}/.test(CLAUDE))
 check('and not to guess one it does not know', /Do not name a store: this link's store is not known/.test(CLAUDE))
 check('a pin says where it goes', /const store = asin \? 'Amazon' : storeOf\(opts\.productUrl\)/.test(PIN) && /See it on \$\{store\}\./.test(PIN))

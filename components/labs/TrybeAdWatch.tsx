@@ -29,7 +29,7 @@ import { readBrandStats } from '@/lib/trybe-mybrands'
 import { adGaps, gapAlerts, trybeReadOf, trybeRank, trybeWords, TRYBE_GAP_DAYS, TRYBE_LIST_MAX, type AdGap, type TrybeRead } from '@/lib/ad-gap'
 import { readAds } from './useTrybeAds'
 import TrybePaidLink, { type PageLink } from './TrybePaidLink'
-import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, pictureInputs, type AdWatchView, type ShownAd, type MyVideo, type AdCardIn } from '@/lib/ad-watch'
+import { myVideosOf, submissionsIn, submissionIdOf, submissionShape, pageStep, TRYBE_PAGE, TRYBE_PAGES_MAX, adLibraryAdUrl, landingPage, withoutTrybeId, slimCards, scanNote, emptyScanLine, heldBack, scoutWhyWords, idCheckLine, nothingFoundLine, normName, pictureInputs, type AdWatchView, type BrandSummary, type ShownAd, type MyVideo, type AdCardIn } from '@/lib/ad-watch'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -388,7 +388,9 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       )}
       {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
       {v && pane !== 'paid' && !v.totals.active && !scanning && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
+        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{v.totals.stoppedBrands > 0
+          ? `None of your videos runs in an ad now. ${v.totals.stopped === 1 ? 'The 1 ad' : `The ${n(v.totals.stopped)} ads`} MVP saw running them at ${v.totals.stoppedBrands === 1 ? '1 brand' : `${n(v.totals.stoppedBrands)} brands`} ${v.totals.stopped === 1 ? 'has' : 'have'} stopped. By brand marks each of them Stopped.`
+          : nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
       )}
       {/* Whether the IDs read from TRYBE are the IDs in your links, said once an ad with your name shows one. */}
       {v && pane !== 'paid' && v.totals.active > 0 && idCheckLine(v.idCheck) && (
@@ -484,8 +486,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
               const info = state!.brands.find((x) => x.brandKey === b.brandKey)
               return (
                 <tr key={b.brandKey} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
-                  <td className="py-1.5 pr-3 font-semibold">{b.name}<p className="font-normal text-[11.5px] max-w-[28ch]" style={soft}>{b.note}</p></td>
-                  <td className="py-1.5 pr-3 tabular-nums">{n(b.active)}{b.brandPage ? <span style={soft}> ({n(b.brandPage)} from its page)</span> : null}</td>
+                  <td className="py-1.5 pr-3 font-semibold">{b.name} <StatePill state={b.state} /><p className="font-normal text-[11.5px] max-w-[28ch]" style={soft}>{b.note}</p></td>
+                  <td className="py-1.5 pr-3 tabular-nums">{n(b.active)}{b.brandPage ? <span style={soft}> ({n(b.brandPage)} from its page)</span> : null}{b.stopped ? <p className="text-[11px]" style={soft}>{n(b.stopped)} stopped</p> : null}</td>
                   <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.active && b.withMyId < b.active ? AMBER : undefined }}>{b.active ? `${n(b.withMyId)} of ${n(b.active)}` : ''}{b.learned ? <p className="text-[11px]">{n(b.learned)} seen only on your ads</p> : null}{b.hidden ? <p className="text-[11px]">{n(b.hidden)} link{b.hidden === 1 ? '' : 's'} not visible</p> : null}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.firstStart ?? ''}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.lastStart ?? ''}</td>
@@ -563,6 +565,20 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 /** Ads running the member's videos whose link is seen and does not carry their ID. */
+/** Where a brand stands, said in a word beside its name: running, stopped,
+ *  none found, or not scanned (Seb, 2026-12-20). Colour and words both, so it
+ *  reads without colour too. */
+function StatePill({ state }: { state: BrandSummary['state'] }) {
+  const look: Record<BrandSummary['state'], { words: string; color: string; bg: string }> = {
+    running: { words: 'Running', color: GREEN, bg: 'rgb(22 163 74 / 0.10)' },
+    stopped: { words: 'Stopped', color: AMBER, bg: 'rgb(180 83 9 / 0.10)' },
+    none: { words: 'No ads found', color: 'var(--text-2)', bg: 'var(--surface-2, rgb(127 127 127 / 0.10))' },
+    'not scanned': { words: 'Not scanned', color: 'var(--text-2)', bg: 'var(--surface-2, rgb(127 127 127 / 0.10))' },
+  }
+  const l = look[state] ?? look.none
+  return <span className="inline-block align-middle text-[10.5px] font-semibold rounded px-1.5 py-px ml-1 whitespace-nowrap" style={{ color: l.color, background: l.bg }}>{l.words}</span>
+}
+
 const noIdAds = (v: AdWatchView): number => Math.max(0, v.totals.active - v.totals.withMyId - v.totals.learned - v.totals.pictured - v.totals.hidden)
 
 function AdLine({ a }: { a: ShownAd }) {

@@ -303,8 +303,15 @@ export async function POST(req: Request) {
       bullets = p.bullets || []
       productImageUrl = p.imageUrl || p.images?.[0] || null
     } catch { /* fall back to research / provided name */ }
+    // A CREATOR WHO SELLS FROM THEIR TIKTOK SHOP SHOWCASE (Brand page, "Where
+    // your links send people"): every product link points at the showcase, as
+    // in the video to blog writer. It was looked up here and never used, so
+    // these posts still sent readers to Amazon (overnight audit; Seb,
+    // 2026-12-20: "I think it should be used"). Never the ASIN: Passport would
+    // geo-route it to Amazon.
+    if (flShowcase) affiliateUrl = flShowcase
     // LEVANTA WHEN IT PAYS MORE (lib/levanta-first): null unless turned on.
-    const flLevanta = await resolveLevantaLink(supabase, ownerId, flStyle, asin, { source: 'blog', channel: 'blog', label: productName || 'product', destination: finalUrl })
+    const flLevanta = affiliateUrl ? null : await resolveLevantaLink(supabase, ownerId, flStyle, asin, { source: 'blog', channel: 'blog', label: productName || 'product', destination: finalUrl })
     if (flLevanta) affiliateUrl = flLevanta.url
     // Passport Links (geo-routing) wins WHEN ON; else Geniuslink, else tag.
     const passport = affiliateUrl ? null : await passportLinkForUser(supabase, ownerId, asin, { source: 'blog', title: productName || 'product' })
@@ -540,13 +547,17 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
   // and asserting hands-on use would be us making a claim on the creator's
   // behalf rather than disclosing one.
   const ownLine = tiktokProductId ? ownershipDisclosure(ownership) : null
-  const disclosureHtml = [scrub(disclaimer), ownLine ? scrub(ownLine) : ''].filter(Boolean).join(' ')
+  // A showcase post earns through TikTok too: the line naming Amazon
+  // Associates would be untrue on it. The creator's own line still wins.
+  const viaShowcase = !tiktokProductId && !!asin && !!flShowcase && affiliateUrl === flShowcase
+  const shownDisclaimer = viaShowcase && !(brand?.affiliate_disclaimer as string) ? SHOWCASE_DISCLAIMER : disclaimer
+  const disclosureHtml = [scrub(shownDisclaimer), ownLine ? scrub(ownLine) : ''].filter(Boolean).join(' ')
   bodyHtml += `<!-- wp:group {"style":{"color":{"background":"#fffbe6"},"spacing":{"padding":{"top":"16px","bottom":"16px","left":"20px","right":"20px"}},"border":{"left":{"color":"#FFC200","width":"4px"}}},"layout":{"type":"constrained"}} -->\n<div class="wp-block-group has-background" style="border-left-color:#FFC200;border-left-width:4px;background-color:#fffbe6;padding:16px 20px"><!-- wp:paragraph {"style":{"typography":{"fontSize":"13px"}}} --><p style="font-size:13px">${disclosureHtml}</p><!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n`
   bodyHtml += `${scrub(parsed.intro_html)}\n`
 
   // THE STORE THE BUTTONS NAME (lib/store-name): a reader knows where the
   // button goes before pressing it.
-  const linkStore = tiktokProductId ? 'TikTok Shop' : asin ? 'Amazon' : storeOf(finalUrl || link)
+  const linkStore = tiktokProductId || viaShowcase ? 'TikTok Shop' : asin ? 'Amazon' : storeOf(finalUrl || link)
   // Top CTA button (if we have an affiliate link).
   const ctaButton = (label: string) => affiliateUrl
     ? `<!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"backgroundColor":"vivid-amber"} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="${affiliateUrl}" target="_blank" rel="nofollow sponsored noopener">${scrub(label)}</a></div><!-- /wp:button --></div><!-- /wp:buttons -->\n`

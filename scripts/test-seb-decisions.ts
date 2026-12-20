@@ -16,7 +16,10 @@
 //   - every Amazon link in a post says "(Amazon affiliate link)" unless its
 //     own words or the words right after it already name Amazon,
 //   - every tool that rewrites a published post reads the live post first,
-//     and changes nothing when it cannot (never MVP's older copy).
+//     and changes nothing when it cannot (never MVP's older copy),
+//   - Ad Watch marks a brand Stopped when ads ran there and none runs now,
+//   - the TikTok Shop showcase link is used by the link and comparison
+//     writers, as it already was by the video to blog writer.
 //
 // Run: npx tsx scripts/test-seb-decisions.ts
 import { readFileSync, existsSync } from 'node:fs'
@@ -30,6 +33,7 @@ import { PAID_SIGNUP_CONFIRMS_EMAIL, paidCheckoutPath, checkoutFromQuery, metaId
 import { noteAmazonLinks, isAmazonHref, AMAZON_LINK_NOTE } from '../lib/amazon-link-note'
 import { injectInlineAffiliateLinks } from '../lib/inline-affiliate'
 import { linkFirstMention } from '../lib/multi-product'
+import { adWatchView, brandStateOf, type AdRow, type BrandRow } from '../lib/ad-watch'
 
 const failures: string[] = []
 let passed = 0
@@ -259,6 +263,40 @@ check('a referral or coupon id from the account is only ever a short id', metaId
     /original = liveRead\.content/.test(FX) && /could not read the post as it is on WordPress now/.test(FX) && /await postCtx\.wpService\.updatePost\(/.test(FX))
   check('the picture rehost (button and sweep) reads each live post',
     /readLive: async \(id\) =>/.test(at('lib/rehost-sweep.ts')) && /readLive: async \(id\) =>/.test(at('app/api/blog/rehost-images/route.ts')) && /html = live\.content/.test(at('lib/rehost-run.ts')))
+}
+
+// ── Ad Watch: a brand whose ads all stopped says Stopped ─────────────────
+{
+  const now = Date.parse('2026-12-20T12:00:00Z')
+  const brand = (key: string, name: string): BrandRow => ({ brandKey: key, brandId: key.slice(2), name, pageIds: ['1'], lastScannedAt: '2026-12-20T10:00:00Z', prevScannedAt: '2026-12-18T10:00:00Z', read: 40, expected: null, complete: true, incompleteWhy: null, creatorAds: 0, creatorAdsWithId: 0, paysOnSpend: false, notConnected: false, otherAdvertisers: [] })
+  const ad = (id: string, key: string, name: string, stoppedOn: string | null): AdRow => ({ libraryId: id, brandKey: key, brandName: name, pageId: '1', header: `Gomin Planet with ${name}`, kind: 'partnership-mine', startedOn: '2026-12-01', firstSeenAt: '2026-12-05T10:00:00Z', lastSeenAt: stoppedOn ? `${stoppedOn}T10:00:00Z` : '2026-12-20T10:00:00Z', stoppedOn, landingUrl: 'https://shop.example/?trybe=a1a1a1a1', landingDomain: 'shop.example', trybeVideoId: 'a1a1a1a1', adText: null, cta: null, mediaUrl: null, foundBy: 'page', grouped: null })
+  const v = adWatchView(
+    [ad('100000000000001', 't:a', 'Alpha', null), ad('100000000000002', 't:b', 'Bravo', '2026-12-18'), ad('100000000000003', 't:b', 'Bravo', '2026-12-18')],
+    [brand('t:a', 'Alpha'), brand('t:b', 'Bravo'), brand('t:c', 'Charlie'), { ...brand('t:d', 'Delta'), lastScannedAt: null, prevScannedAt: null }],
+    [], { memberNames: ['Gomin Planet'], now })
+  const by = (name: string) => v.brands.find((b) => b.name === name)
+  check('a brand with ads running is Running', by('Alpha')?.state === 'running')
+  check('a brand whose ads all stopped is Stopped, with how many and when', by('Bravo')?.state === 'stopped' && by('Bravo')?.stopped === 2 && by('Bravo')?.lastStopped === '2026-12-18')
+  check('its note says Stopped and none runs now, never "no ads were found"', /^Stopped: all 2 ads that ran your videos here have stopped, the last seen running on Dec 18\. None runs now\.$/.test(by('Bravo')?.note || ''))
+  check('a brand with no ads ever is "none", and an unread one "not scanned"', by('Charlie')?.state === 'none' && by('Delta')?.state === 'not scanned')
+  check('running brands come first, then stopped ones', v.brands.map((b) => b.name).join(',') === 'Alpha,Bravo,Charlie,Delta')
+  check('the totals count the stopped brands', v.totals.stoppedBrands === 1)
+  const alert = v.alerts.find((a) => a.kind === 'stopped' && a.brand === 'Bravo')
+  check('the alert says the brand stopped and none runs now', !!alert && /Bravo stopped: all 2 ads running your videos there stopped since the last scan, and none runs now\./.test(alert.text))
+  check('the state rule', brandStateOf({ scanned: true, running: 0, stopped: 3 }) === 'stopped' && brandStateOf({ scanned: true, running: 1, stopped: 3 }) === 'running' && brandStateOf({ scanned: false, running: 0, stopped: 3 }) === 'not scanned')
+  const UI = read('components/labs/TrybeAdWatch.tsx')
+  check('the By brand table shows the state beside each brand, and the empty line names stopped ads', /<StatePill state=\{b\.state\} \/>/.test(UI) && /stopped: \{ words: 'Stopped'/.test(UI) && /v\.totals\.stoppedBrands > 0/.test(UI))
+}
+
+// ── The TikTok Shop showcase link is used ────────────────────────────────
+{
+  const FL = read('app/api/blog/from-link/route.ts'), CM = read('app/api/blog/comparison/route.ts')
+  check('the link writer sends an Amazon product to the showcase, ahead of Levanta and Passport',
+    /if \(flShowcase\) affiliateUrl = flShowcase/.test(FL) && FL.indexOf('if (flShowcase) affiliateUrl = flShowcase') < FL.indexOf('const flLevanta = affiliateUrl ? null'))
+  check('its buttons then name TikTok Shop and its disclosure stops naming Amazon Associates',
+    /const linkStore = tiktokProductId \|\| viaShowcase \? 'TikTok Shop'/.test(FL) && /viaShowcase && !\(brand\?\.affiliate_disclaimer as string\) \? SHOWCASE_DISCLAIMER/.test(FL))
+  check('the comparison writer swaps each Amazon product to the showcase and names TikTok Shop',
+    /if \(r\.store === 'Amazon'\) \{ r\.affiliateUrl = cmpShowcase; r\.store = 'TikTok Shop' \}/.test(CM) && /\$\{scrub\(shownDisclaimer\)\}/.test(CM))
 }
 
 if (failures.length) {

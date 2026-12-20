@@ -37,6 +37,7 @@ import { composeWithGptImage, composeWithNanoBanana, rehostToFal, GPT_IMAGE_COMP
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import { passportLinkForUser } from '@/lib/passport-links'
 import { getLinkStyle, resolveShowcaseLink, resolveLevantaLink } from '@/lib/link-cloak'
+import { SHOWCASE_DISCLAIMER } from '@/lib/post-destination'
 import { geniuslinkCreds } from '@/lib/link-style'
 import { shortenBitly } from '@/lib/bitly'
 import { preflightWpPublish } from '@/lib/wp-preflight'
@@ -613,6 +614,19 @@ export async function POST(request: Request) {
   if (resolved.length < 2) {
     return NextResponse.json({ error: 'Could not resolve enough products from those videos. Make sure each links to a clear product.' }, { status: 422 })
   }
+  // THE SHOWCASE, USED (overnight audit; Seb, 2026-12-20: "I think it should
+  // be used"). It was resolved above and never applied, so a creator whose
+  // links go to their TikTok Shop showcase still sent every reader to Amazon.
+  // Each Amazon product's link becomes the showcase, as in the video to blog
+  // writer, and its buttons name TikTok Shop. A product on another store keeps
+  // its own link: the creator's showcase is their Amazon replacement.
+  if (cmpShowcase) {
+    for (const r of resolved) if (r.store === 'Amazon') { r.affiliateUrl = cmpShowcase; r.store = 'TikTok Shop' }
+  }
+  // The line naming Amazon Associates is untrue once no link goes to Amazon.
+  // The creator's own saved line still wins.
+  const shownDisclaimer = !(brand?.affiliate_disclaimer as string) && cmpShowcase && !resolved.some((r) => r.store === 'Amazon') && resolved.some((r) => r.store === 'TikTok Shop')
+    ? SHOWCASE_DISCLAIMER : disclaimer
 
   // ── The creator's own review post for each product, when one exists ────────
   //
@@ -756,7 +770,7 @@ For "feature_table": pick features that actually DIFFERENTIATE these products. F
 
   let body = ''
   // Affiliate disclaimer banner
-  body += `<!-- wp:group {"style":{"color":{"background":"#fffbe6"},"spacing":{"padding":{"top":"16px","bottom":"16px","left":"20px","right":"20px"}},"border":{"left":{"color":"#FFC200","width":"4px"}}},"layout":{"type":"constrained"}} -->\n<div class="wp-block-group has-background" style="border-left-color:#FFC200;border-left-width:4px;background-color:#fffbe6;padding:16px 20px"><!-- wp:paragraph {"style":{"typography":{"fontSize":"13px"}}} --><p style="font-size:13px">${scrub(disclaimer)}</p><!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n`
+  body += `<!-- wp:group {"style":{"color":{"background":"#fffbe6"},"spacing":{"padding":{"top":"16px","bottom":"16px","left":"20px","right":"20px"}},"border":{"left":{"color":"#FFC200","width":"4px"}}},"layout":{"type":"constrained"}} -->\n<div class="wp-block-group has-background" style="border-left-color:#FFC200;border-left-width:4px;background-color:#fffbe6;padding:16px 20px"><!-- wp:paragraph {"style":{"typography":{"fontSize":"13px"}}} --><p style="font-size:13px">${scrub(shownDisclaimer)}</p><!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n`
   body += `${scrub(parsed.intro_html)}\n` // intro — already <p> blocks
 
   // ── Quick-verdict winner box (comparison mode) ──────────────────────────────

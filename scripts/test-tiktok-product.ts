@@ -408,7 +408,7 @@ const p = parseTikTokProduct(HTML, URL)
     && /const stripHandsOn = !mayClaim/.test(f3),
     'rewriting a real owner\'s "I tested this" would be MVP inventing a limitation they do not have')
 
-  check('the two disclosures are separate sentences', /\[scrub\(disclaimer\), ownLine \? scrub\(ownLine\) : ''\]/.test(f3),
+  check('the two disclosures are separate sentences', /\[scrub\((?:disclaimer|shownDisclaimer)\), ownLine \? scrub\(ownLine\) : ''\]/.test(f3),
     'one discloses a commission and the other a gift; a reader is entitled to both')
   check('and the ownership line is TikTok-only', /tiktokProductId \? ownershipDisclosure\(ownership\) : null/.test(f3),
     'an Amazon post has its own disclosure and this must not leak into it')

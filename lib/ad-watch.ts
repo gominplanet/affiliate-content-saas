@@ -606,6 +606,32 @@ export interface BrandSummary {
   lastScannedAt: string | null
   complete: boolean
   note: string
+  /** Where the brand stands (Seb, 2026-12-20: "we should have a stopped state
+   *  when ads stop for a brand"). running: ads with the member's videos run
+   *  now. stopped: some ran, a complete scan found none now. none: none seen
+   *  yet. not scanned: never read. */
+  state: BrandState
+  /** The member's ads at this brand that stopped, and the day the last did. */
+  stopped: number
+  lastStopped: string | null
+}
+
+export type BrandState = 'running' | 'stopped' | 'none' | 'not scanned'
+
+/** Running brands first, then stopped ones, then the rest. */
+const STATE_ORDER: Record<BrandState, number> = { running: 0, stopped: 1, none: 2, 'not scanned': 3 }
+
+/** A brand's state, from its scan and the member's ads there. Pure. */
+export function brandStateOf(o: { scanned: boolean; running: number; stopped: number }): BrandState {
+  if (!o.scanned) return 'not scanned'
+  if (o.running > 0) return 'running'
+  return o.stopped > 0 ? 'stopped' : 'none'
+}
+
+/** A day as words without the year ("Dec 18"). */
+const dayWords = (d: string): string => {
+  const t = Date.parse(`${d.slice(0, 10)}T00:00:00Z`)
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : d.slice(0, 10)
 }
 
 export type AlertKind = 'no-id' | 'other-id' | 'hidden-link' | 'not-connected' | 'brand-page' | 'new' | 'stopped' | 'low-tracking' | 'other-pages' | 'incomplete'
@@ -619,7 +645,7 @@ export interface AdWatchView {
   alerts: Alert[]
   /** myVideoIds: the member's Trybe IDs MVP knows, guesses left out; guessedIds: the
    *  starts of TRYBE video ids not proven to be link IDs; picturedIds: IDs known by picture. */
-  totals: { active: number; withMyId: number; learned: number; pictured: number; hidden: number; brands: number; brandPage: number; stopped: number; myVideoIds: number; guessedIds: number; picturedIds: number }
+  totals: { /** Brands where the member's ads ran and none runs now. */ stoppedBrands: number; active: number; withMyId: number; learned: number; pictured: number; hidden: number; brands: number; brandPage: number; stopped: number; myVideoIds: number; guessedIds: number; picturedIds: number }
   /** Whether the IDs read from TRYBE are the IDs in the ads' links: the IDs on
    *  ads with the member's name, and how many of them TRYBE's read also had. */
   idCheck: IdCheck
@@ -774,6 +800,9 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
 
   const summaries: BrandSummary[] = brands.map((b) => {
     const mineHere = active.filter((a) => a.brandKey === b.brandKey)
+    const stoppedHere = mine.filter((a) => a.brandKey === b.brandKey && a.stoppedOn)
+    const lastStopped = stoppedHere.map((a) => a.stoppedOn as string).sort().pop() ?? null
+    const state = brandStateOf({ scanned: !!b.lastScannedAt, running: mineHere.length, stopped: stoppedHere.length })
     const starts = mineHere.map((a) => a.startedOn).filter((x): x is string => !!x).sort()
     const land = new Map<string, number>()
     for (const a of mineHere) { const p = landingPage(a.landingUrl, a.landingDomain); land.set(p, (land.get(p) ?? 0) + 1) }
@@ -786,6 +815,7 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     const brandPage = mineHere.filter((a) => a.kind === 'brand-only').length
     const store: BrandSummary['store'] = b.notConnected ? 'not connected' : b.paysOnSpend ? 'pays on ad spend' : 'not checked'
     const note = !b.lastScannedAt ? 'Not scanned yet.'
+      : state === 'stopped' ? `Stopped: ${stoppedHere.length === 1 ? 'the 1 ad' : `all ${n(stoppedHere.length)} ads`} that ran your videos here ${stoppedHere.length === 1 ? 'has' : 'have'} stopped, the last seen running on ${dayWords(lastStopped as string)}. None runs now${b.complete ? '' : `, as far as the last scan read (${b.incompleteWhy || 'it stopped early'})`}.`
       : !mineHere.length ? `No ads running your videos were found${b.complete ? '' : `, but the scan was not complete (${b.incompleteWhy || 'it stopped early'})`}.`
         : b.notConnected ? `${plural(mineHere.length, 'ad')} send buyers to a store you marked as not connected to Trybe, so their sales may not be credited to you.`
           : withMyId === mineHere.length ? `${plural(mineHere.length, 'ad')}, and every link carries your Trybe ID.`
@@ -801,8 +831,9 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
       landings: Array.from(land.entries()).map(([page, k]) => ({ page, ads: k })).sort((x, y) => y.ads - x.ads),
       store, tracking: { creatorAds: b.creatorAds, withId: b.creatorAdsWithId, share, low: share != null && share < LOW_TRACKING && !b.paysOnSpend },
       lastScannedAt: b.lastScannedAt, complete: b.complete, note,
+      state, stopped: stoppedHere.length, lastStopped,
     }
-  }).sort((x, y) => y.active - x.active || x.name.localeCompare(y.name))
+  }).sort((x, y) => STATE_ORDER[x.state] - STATE_ORDER[y.state] || y.active - x.active || x.name.localeCompare(y.name))
 
   const alerts: Alert[] = []
   for (const b of brands) {
@@ -830,7 +861,12 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     const fresh = here.filter((a) => a.isNew)
     if (fresh.length) alerts.push({ brandKey: b.brandKey, kind: 'new', brand: name, ids: fresh.map((a) => a.libraryId), text: `${name} started ${plural(fresh.length, 'new ad')} with your videos since the last scan.`, next: 'Nothing to do. Watch the earnings on Trybe for this brand.' })
     const ended = mine.filter((a) => a.brandKey === b.brandKey && a.stoppedOn && b.lastScannedAt && a.stoppedOn >= (b.prevScannedAt ?? '').slice(0, 10))
-    if (ended.length && b.prevScannedAt) alerts.push({ brandKey: b.brandKey, kind: 'stopped', brand: name, ids: ended.map((a) => a.libraryId), text: `${plural(ended.length, 'ad')} at ${name} stopped running since the last scan.`, next: 'Nothing to do, unless the brand told you it would keep running them.' })
+    if (ended.length && b.prevScannedAt) {
+      const allGone = !here.length
+      alerts.push({ brandKey: b.brandKey, kind: 'stopped', brand: name, ids: ended.map((a) => a.libraryId),
+        text: allGone ? `${name} stopped: ${ended.length === 1 ? 'the ad' : `all ${n(ended.length)} ads`} running your videos there stopped since the last scan, and none runs now.` : `${plural(ended.length, 'ad')} at ${name} stopped running since the last scan.`,
+        next: allGone ? 'Nothing to do, unless the brand told you it would keep running them. If it did, ask whether the ads are paused or ended.' : 'Nothing to do, unless the brand told you it would keep running them.' })
+    }
     const sum = summaries.find((x) => x.brandKey === b.brandKey)
     if (sum?.tracking.low) alerts.push({ brandKey: b.brandKey, kind: 'low-tracking', brand: name, ids: [], text: `Only ${n(b.creatorAdsWithId)} of ${n(b.creatorAds)} creators' ads at ${name} carry a Trybe ID.`, next: 'Before you make more for this brand, ask how it credits sales from ads that do not carry a Trybe link.' })
     if (b.otherAdvertisers.length) alerts.push({ brandKey: b.brandKey, kind: 'other-pages', brand: name, ids: [], text: `${b.otherAdvertisers.map((x) => x.name).join(', ')} also advertise${b.otherAdvertisers.length === 1 ? 's' : ''} for ${name}'s store and ${b.otherAdvertisers.length === 1 ? 'was' : 'were'} not read page by page.`, next: 'Add those pages to this brand in Settings so the next scan reads them too.' })
@@ -855,7 +891,7 @@ export function adWatchView(rows: AdRow[], brands: BrandRow[], videos: MyVideo[]
     ads, brands: summaries, idCheck,
     unmatched: Array.from(unmatchedBy.values()).map((u) => ({ brand: u.brand, trybeIds: Array.from(u.ids).sort(), ads: u.ads })),
     alerts,
-    totals: { active: active.length, withMyId: active.filter((a) => a.idState === 'mine').length, learned: active.filter((a) => a.idState === 'learned').length, pictured: active.filter((a) => a.idState === 'picture').length, hidden: active.filter((a) => a.idState === 'hidden').length, brands: summaries.filter((x) => x.active > 0).length, brandPage: active.filter((a) => a.kind === 'brand-only').length, stopped: mine.filter((a) => a.stoppedOn).length, myVideoIds: Math.max(0, myIds.size - guessedIds), guessedIds, picturedIds: picIds.size },
+    totals: { stoppedBrands: summaries.filter((x) => x.state === 'stopped').length, active: active.length, withMyId: active.filter((a) => a.idState === 'mine').length, learned: active.filter((a) => a.idState === 'learned').length, pictured: active.filter((a) => a.idState === 'picture').length, hidden: active.filter((a) => a.idState === 'hidden').length, brands: summaries.filter((x) => x.active > 0).length, brandPage: active.filter((a) => a.kind === 'brand-only').length, stopped: mine.filter((a) => a.stoppedOn).length, myVideoIds: Math.max(0, myIds.size - guessedIds), guessedIds, picturedIds: picIds.size },
   }
 }
 
