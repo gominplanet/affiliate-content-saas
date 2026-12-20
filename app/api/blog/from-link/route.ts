@@ -31,6 +31,7 @@ import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { researchProductFromUrl, researchProductByWebSearch, fetchProductImageFromPage } from '@/services/research'
 import { checkUsageLimit, checkGenerationLimit, normalizeTier } from '@/lib/tier'
 import { scrubBanned, BANNED_RULE } from '@/lib/scrub'
+import { stripTitleYear } from '@/lib/title-year'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { pingIndexNowForUrl } from '@/lib/seo-on-publish'
@@ -514,7 +515,8 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
   // prompt): if the model's title dropped the brand AND the product's core
   // words, fall back to a clean "<canonical> Review". Keeps every review title
   // matching how shoppers search, without the keyword-stuffed tail.
-  let title = scrub(parsed.title) || ''
+  // No year in a generated title (CLAUDE.md; overnight audit, 2026-12-20).
+  let title = stripTitleYear(scrub(parsed.title) || '').trim()
   if (pn.canonical) {
     const lt = title.toLowerCase()
     const coreWords = pn.shortName.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 2)

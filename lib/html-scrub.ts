@@ -103,6 +103,10 @@ export function scrubEmDashes(html: string): string {
 
 function scrubText(s: string): string {
   return s
+    // A range between numbers reads "10 to 20", never "10, 20" (overnight
+    // audit, 2026-12-20): "$10–$20" became "$10, $20", and "2–3 cups" read as
+    // two amounts. Only digits on both sides, so prose dashes are untouched.
+    .replace(/(\d)\s*(?:&ndash;|&#8211;|&#x2013;|&mdash;|&#8212;|&#x2014;|[\u2013\u2014])\s*(?=[$£€]?\d)/gi, '$1 to ')
     // HTML entities first — easiest case.
     .replace(/&mdash;/gi, ', ')
     .replace(/&ndash;/gi, ', ')

@@ -5,6 +5,7 @@
 // mutates a working {title, content} and reports whether it applied; we push
 // only what changed to WordPress, then re-score.
 
+import { stripTitleYear } from '@/lib/title-year'
 import { pickRelatedPosts, renderRelatedLinksBlock, insertRelatedLinks, type LinkCandidate } from '@/lib/internal-links'
 import { scorePostSeo } from '@/lib/seo-score'
 import { createAnthropicClient } from '@/lib/anthropic'
@@ -126,7 +127,9 @@ Current title: ${state.title}
 Article (for grounding): ${plain}` }],
     })
     recordAnthropicUsage(resp, { userId, tier, feature: 'seo_fix_title', model: 'claude-haiku-4-5-20251001' })
-    let next = scrubBanned((resp.content[0] as { type: string; text: string }).text || '').trim().replace(/^["']+|["']+$/g, '')
+    // The prompt asks for no year; the stripper makes sure (overnight audit,
+    // 2026-12-20: CLAUDE.md, never the current year in a generated title).
+    let next = stripTitleYear(scrubBanned((resp.content[0] as { type: string; text: string }).text || '').trim().replace(/^["']+|["']+$/g, '')).trim()
     if (next.length > 65) next = next.slice(0, 63).replace(/\s+\S*$/, '').trim()
     const lengthOk = next.length >= 30 && next.length <= 65
     const kwOk = !kw || kwSatisfied(next, kw)

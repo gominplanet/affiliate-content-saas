@@ -21,6 +21,7 @@
 //   publish falsy → { ok, title, html }              (preview only, no WP write)
 //   publish true  → { ok, title, html, url, postId } (published to WordPress)
 
+import { stripTitleYear } from '@/lib/title-year'
 import { shortSlug } from '@/lib/short-slug'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -671,7 +672,8 @@ ${repetitionBlock ? `\n${repetitionBlock}` : ''}`
     html = scrubAiHtml(bodyRaw)
     // Belt-and-braces: strip any stray delimiter tokens that survived.
     html = html.replace(/###TITLE###.*$/m, '').replace(/###META###.*$/m, '').replace(/###TAKEAWAYS###[\s\S]*?(?=<)/m, '').replace(/###ARTICLE###/g, '').trim()
-    title = scrubAiHtml(title)
+    // No year in a generated title (CLAUDE.md; overnight audit, 2026-12-20).
+    title = stripTitleYear(scrubAiHtml(title)).trim() || title
     metaDesc = scrubAiHtml(metaDesc)
   } catch (err) {
     console.error('[articles] writer', err instanceof Error ? err.message : err)

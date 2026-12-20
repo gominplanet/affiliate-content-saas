@@ -7,6 +7,7 @@
 import { readFileSync } from 'fs'
 import { madeUpAmount } from '@/lib/trybe-outreach'
 import { BATCHES_CLOSED } from '@/lib/trybe-batch'
+import { scrubAiHtml } from '@/lib/html-scrub'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -154,6 +155,13 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('buying guide: a WordPress-only guide is deleted only on the site it was listed from, and a failed delete is said', /MVP could not be sure which of your WordPress sites this guide is on, so nothing was deleted/.test(read('app/api/buying-guides/route.ts')) && /if \(wpOnly\) return NextResponse\.json\(\{ error: `WordPress did not delete the guide/.test(read('app/api/buying-guides/route.ts')))
   check('buying guide: topic ideas are counted and stop at the AI ceiling', /feature: 'buying_guide_topics'/.test(read('app/api/buying-guides/route.ts')) && /if \(await spendGate\(who\.userId, who\.tier\)\) return suggestTopicsNgram\(reviews\)/.test(read('app/api/buying-guides/route.ts')))
   check('Passport: a Walmart number is never taken for an Amazon ASIN', /\(onAmazon\(url\) \? extractAsin\(url\) : null\)/.test(read('app/api/passport/link/route.ts')))
+}
+
+// ── MVP Affiliate Pro: generated words ───────────────────────────────────────
+{
+  check('dash scrub: a range between numbers reads "to", not a comma', scrubAiHtml('<p>$10\u2013$20 a month, 2\u20133 cups, pages 10&ndash;20</p>') === '<p>$10 to $20 a month, 2 to 3 cups, pages 10 to 20</p>')
+  check('dash scrub: a dash in a sentence still becomes a comma', scrubAiHtml('<p>It works \u2014 really well.</p>') === '<p>It works, really well.</p>')
+  check('titles: a decorative year is taken out of SEO fix, link-to-post and article titles', /stripTitleYear\(scrubBanned\(/.test(read('lib/seo-fix.ts')) && /let title = stripTitleYear\(scrub\(parsed\.title\)/.test(read('app/api/blog/from-link/route.ts')) && /title = stripTitleYear\(scrubAiHtml\(title\)\)/.test(read('app/api/articles/generate/route.ts')))
 }
 
 if (failures.length) {
