@@ -27,6 +27,7 @@ import {
   pickBlogWriter, blogWriterTrialPct,
   BLOG_WRITER_DEFAULT, BLOG_WRITER_TRIAL,
   BLOG_WRITER_FALLBACK, writerDeclined, WRITER_DECLINED_MESSAGE,
+  BLOG_WRITER_TRIAL_STOPPED,
 } from '../lib/blog-writer'
 import { PRICING, usageFromAnthropic, cacheReadRatio } from '../lib/ai-usage'
 
@@ -37,18 +38,36 @@ const check = (name: string, cond: boolean, detail?: string) => {
 const env = (v?: string): NodeJS.ProcessEnv =>
   (v === undefined ? {} : { BLOG_WRITER_TRIAL_PCT: v }) as NodeJS.ProcessEnv
 
+// ── the trial is stopped (Seb, 2026-12-20): Sonnet 5's posts had fewer product numbers ──
+{
+  check('the Sonnet trial is stopped', BLOG_WRITER_TRIAL_STOPPED === true)
+  for (const v of ['20', '50', '100']) {
+    const c = pickBlogWriter('vid-x', env(v))
+    check(`BLOG_WRITER_TRIAL_PCT=${v} on Vercel still writes every post on the default writer`,
+      c.arm === 'default' && c.model === BLOG_WRITER_DEFAULT,
+      'a Vercel setting left over from the trial must not send posts back to Sonnet 5')
+    check(`and the trial share reads 0 at ${v}`, blogWriterTrialPct(env(v)) === 0)
+  }
+  // Every seed, not one: the hash would put some videos in the trial arm.
+  const seeds = Array.from({ length: 500 }, (_, i) => `video-${i}`)
+  check('no video lands in the trial arm', seeds.every(s => pickBlogWriter(s, env('100')).arm === 'default'))
+}
+
+// The mechanics below are tested with the stop lifted (the third argument),
+// so the next trial starts from a split that is still known to work.
+
 // ── off by default, and off on anything malformed ───────────────────────────
 {
   for (const v of [undefined, '', '   ', '0', '-5', 'abc', 'NaN', 'ten', '1e1000']) {
-    const pct = blogWriterTrialPct(env(v))
+    const pct = blogWriterTrialPct(env(v), false)
     const label = v === undefined ? '(unset)' : JSON.stringify(v)
     check(`${label} means no trial`, pct === 0 || v === '1e1000',
       `got ${pct}; an unreadable env var must fail CLOSED, never roll everyone onto the trial model`)
   }
   check('the default arm is the model we already trust',
-    pickBlogWriter('any-video-id', env()).model === BLOG_WRITER_DEFAULT)
+    pickBlogWriter('any-video-id', env(), false).model === BLOG_WRITER_DEFAULT)
   check('and shipping this file changes nothing on its own',
-    pickBlogWriter('any-video-id', env()).arm === 'default',
+    pickBlogWriter('any-video-id', env(), false).arm === 'default',
     'the trial starts when somebody sets an env var, not when the code deploys')
 }
 
@@ -59,7 +78,7 @@ const env = (v?: string): NodeJS.ProcessEnv =>
 {
   const e = env('50')
   for (const seed of ['vid-1', 'vid-2', 'abc123XYZ', 'e3b0c442-98fc-1fc1-9afb-f4c8996fb924']) {
-    const runs = new Set(Array.from({ length: 25 }, () => pickBlogWriter(seed, e).arm))
+    const runs = new Set(Array.from({ length: 25 }, () => pickBlogWriter(seed, e, false).arm))
     check(`"${seed}" is stable across retries`, runs.size === 1,
       `got ${[...runs].join(' and ')} for one post — a retry that changes arms lets a failing model hide its failures in the other arm`)
   }
@@ -68,7 +87,7 @@ const env = (v?: string): NodeJS.ProcessEnv =>
 // ── an empty seed takes the safe side, it does not gamble ───────────────────
 {
   for (const seed of [null, undefined, '', '   ']) {
-    const c = pickBlogWriter(seed, env('100'))
+    const c = pickBlogWriter(seed, env('100'), false)
     check(`a ${JSON.stringify(seed)} seed falls back to the default writer`,
       c.arm === 'default' && c.model === BLOG_WRITER_DEFAULT,
       'with nothing stable to hash there is no way to keep a retry in one arm, so the trusted writer wins')
@@ -81,13 +100,13 @@ const env = (v?: string): NodeJS.ProcessEnv =>
   const seeds = Array.from({ length: N }, (_, i) => `video-${i}-${(i * 2654435761) % 1000003}`)
   for (const pct of [10, 25, 50]) {
     const e = env(String(pct))
-    const trial = seeds.filter(s => pickBlogWriter(s, e).arm === 'trial').length
+    const trial = seeds.filter(s => pickBlogWriter(s, e, false).arm === 'trial').length
     const got = (trial / N) * 100
     check(`a ${pct}% slice lands near ${pct}%`, Math.abs(got - pct) < 3,
       `got ${got.toFixed(1)}% — a slice that is not the size you asked for makes both arms' numbers unreadable`)
   }
-  check('100 means everyone', pickBlogWriter('vid-x', env('100')).arm === 'trial')
-  check('and over 100 is clamped, not wrapped', blogWriterTrialPct(env('250')) === 100,
+  check('100 means everyone', pickBlogWriter('vid-x', env('100'), false).arm === 'trial')
+  check('and over 100 is clamped, not wrapped', blogWriterTrialPct(env('250'), false) === 100,
     'a wrap would turn "250%" into a tiny slice, which is the opposite of what was typed')
 }
 

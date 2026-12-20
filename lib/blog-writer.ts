@@ -60,6 +60,16 @@ export const WRITER_DECLINED_MESSAGE =
 /** The cheaper writer under trial. $2/$10, half of Opus 5.5 on both rates. */
 export const BLOG_WRITER_TRIAL = 'claude-sonnet-5'
 
+/** THE TRIAL IS STOPPED (Seb, 2026-12-20). Over 30 days Sonnet 5 made no more
+ *  writing slips than Opus 5 (3.0 against 2.9 caught, 0.2 left unfixed each),
+ *  but its posts carried fewer real product numbers: 3.0 a post against 4.6,
+ *  and 45% reached the 3 the prompt asks for against 69%, on 93 posts against
+ *  350. That is what makes a review useful, and the saving was a few dollars a
+ *  month. So every post goes to the default writer whatever
+ *  BLOG_WRITER_TRIAL_PCT says on Vercel. A later trial (Sonnet 5.5 is the one
+ *  to try) starts by setting this to false in code, not by an env var alone. */
+export const BLOG_WRITER_TRIAL_STOPPED = true
+
 export type WriterArm = 'default' | 'trial'
 
 export interface WriterChoice {
@@ -75,7 +85,11 @@ export interface WriterChoice {
  * a typo in an env var must fail CLOSED (everyone on the default writer), never
  * open. Clamped to 100 at the top.
  */
-export function blogWriterTrialPct(env: NodeJS.ProcessEnv = process.env): number {
+export function blogWriterTrialPct(
+  env: NodeJS.ProcessEnv = process.env,
+  stopped: boolean = BLOG_WRITER_TRIAL_STOPPED,
+): number {
+  if (stopped) return 0
   const raw = (env.BLOG_WRITER_TRIAL_PCT ?? '').trim()
   if (!raw) return 0
   const n = Number(raw)
@@ -94,8 +108,9 @@ export function blogWriterTrialPct(env: NodeJS.ProcessEnv = process.env): number
 export function pickBlogWriter(
   seed: string | null | undefined,
   env: NodeJS.ProcessEnv = process.env,
+  stopped: boolean = BLOG_WRITER_TRIAL_STOPPED,
 ): WriterChoice {
-  const pct = blogWriterTrialPct(env)
+  const pct = blogWriterTrialPct(env, stopped)
   if (pct <= 0) return { model: BLOG_WRITER_DEFAULT, arm: 'default' }
   const s = (seed ?? '').trim()
   if (!s) return { model: BLOG_WRITER_DEFAULT, arm: 'default' }
