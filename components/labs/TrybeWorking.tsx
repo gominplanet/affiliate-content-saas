@@ -43,6 +43,7 @@ import { topCreators, placesByCategory } from '@/lib/trybe-creators'
 import { normalizeSearch, profileIdentity, profileFields, profileReadWords } from '@/lib/trybe-creator-search'
 import CreatorResults, { useCreatorDays, TrackingLine } from '@/components/labs/TrybeCreatorSearch'
 import TrybeRankCheck from '@/components/labs/TrybeRankCheck'
+import TrybeRanking from '@/components/labs/TrybeRanking'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
@@ -446,6 +447,8 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
         )}
         {creators.length > creatorsShown && <button onClick={() => setCreatorsShown((n) => n + 25)} className="mt-2 text-[13px] font-semibold" style={{ color: PURPLE }}>Show more ({creators.length - creatorsShown} left)</button>}
       </section>
+
+      {part !== 'free' && <TrybeRanking canRead={canRead} />}
 
       {gallery}
 
