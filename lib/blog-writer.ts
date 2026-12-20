@@ -28,11 +28,36 @@
 //   starts when somebody sets an env var, not when this file ships.
 import { createHash } from 'node:crypto'
 
-/** The production writer. Opus 5 is the current generation at exactly the same
- *  list price as the 4.8 it replaced ($5/$25), so this move cost nothing. */
-export const BLOG_WRITER_DEFAULT = 'claude-opus-5'
+/** The production writer. Opus 5.5 since 2026-12-20 (Seb, after the Anthropic
+ *  bill showed blog posts as 70% of spend): $4/$20 against Opus 5's $5/$25, and
+ *  cached prompt reads at 0.05x instead of 0.1x, so a post drops from about
+ *  $0.43 to about $0.30. The request needed no change: adaptive thinking at
+ *  effort 'low', no forced tool choice, text read by block type. */
+export const BLOG_WRITER_DEFAULT = 'claude-opus-5-5'
 
-/** The cheaper writer under trial. $2/$10 — 0.4x Opus on both rates. */
+/** Who writes the post when Opus 5.5 turns it down. Opus 5.5 runs a biology
+ *  safety check Opus 5 does not, and a supplement, skincare or pest control
+ *  review can trip it by mistake. The answer is then stop_reason 'refusal' and
+ *  no post, so the default writer's post is written once more on Opus 5
+ *  rather than failed. Not used for the trial arm: that would mix the arms. */
+export const BLOG_WRITER_FALLBACK = 'claude-opus-5'
+
+/** True when the model declined the request (its safety check), as opposed to
+ *  running out of room or finishing. A reasoning_extraction decline is about the
+ *  prompt, not the topic, so another model would decline it too. */
+export function writerDeclined(message: { stop_reason?: string | null; stop_details?: unknown }): { declined: boolean; retry: boolean } {
+  if (message.stop_reason !== 'refusal') return { declined: false, retry: false }
+  const d = message.stop_details as { category?: unknown } | null | undefined
+  const category = d && typeof d.category === 'string' ? d.category : ''
+  return { declined: true, retry: category !== 'reasoning_extraction' }
+}
+
+/** What the member reads when the writer declined even after the fallback.
+ *  Pressing Retry gives the same answer, so it must not say "Hit Retry". */
+export const WRITER_DECLINED_MESSAGE =
+  'The AI writer turned this post down because its safety check flagged the topic, so pressing Retry will give the same answer. Try a different video or product for this post.'
+
+/** The cheaper writer under trial. $2/$10, half of Opus 5.5 on both rates. */
 export const BLOG_WRITER_TRIAL = 'claude-sonnet-5'
 
 export type WriterArm = 'default' | 'trial'

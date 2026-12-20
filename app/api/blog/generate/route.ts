@@ -2433,7 +2433,9 @@ async function handleGenerate(request: Request) {
     // on legacy integrations.wordpress_* with no wordpress_sites row yet,
     // and writing 'legacy' to a uuid column would error.
     ...(site.site_id !== 'legacy' ? { wordpress_site_id: site.site_id } : {}),
-    ai_model: 'claude-opus-4-8', // matches the #248 writer upgrade (was stale 'claude-sonnet-4-6')
+    // The model that really wrote it (lib/blog-writer), not a fixed label: this
+    // said Opus 4.8 through two writer changes.
+    ai_model: generated.writerModel ?? 'unknown',
     generation_prompt_version: 'v3.0',
     // THE FIRST PUBLICATION STAYS THE FIRST PUBLICATION. A rebuild used to
     // stamp now here, and this value is the schema's datePublished, so every

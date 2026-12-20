@@ -9,7 +9,7 @@ import { repetitionGuardBlock } from '@/lib/repetition-guard'
 import { resolveNicheScaffold, nicheScaffoldToPrompt, type NicheScaffold } from '@/lib/niche-scaffold'
 import { deriveProductName } from '@/lib/product-name'
 import { asinPathRegex } from '@/lib/asin'
-import { pickBlogWriter, BLOG_WRITER_DEFAULT, type WriterArm } from '@/lib/blog-writer'
+import { pickBlogWriter, BLOG_WRITER_DEFAULT, BLOG_WRITER_FALLBACK, writerDeclined, WRITER_DECLINED_MESSAGE, type WriterArm } from '@/lib/blog-writer'
 import { planSourceBudget, planFaqCount, type SourceBudget } from '@/lib/source-budget'
 import { planPostStructure, structureToPrompt, type StructurePlan } from '@/lib/post-structure'
 import { buildSignalBrief, type KeepaFacts } from '@/lib/product-signals-brief'
@@ -2403,14 +2403,15 @@ ${video.transcript ? video.transcript.slice(0, sourceBudget.transcriptChars) : '
     // response can be cut off by the network/edge, which surfaces as an
     // undici "terminated" / "fetch failed" / socket error. One clean retry
     // recovers the common case rather than failing the whole generation.
-    // WHICH MODEL WRITES THIS POST. Default is Opus 5; a slice may be routed to
+    // WHICH MODEL WRITES THIS POST. Default is Opus 5.5; a slice may be routed to
     // Sonnet 5 for the cost trial (lib/blog-writer.ts). Chosen once, above the
     // retry below, so a transient stream drop re-runs in the SAME arm — a model
     // that fails more often must not launder its failures into the other arm's
-    // numbers.
+    // numbers. writeModel changes only when Opus 5.5 declines (below).
     const writer = pickBlogWriter(ctx?.writerSeed ?? null)
+    let writeModel = writer.model
     const runGeneration = () => this.client.messages.stream({
-      model: writer.model,
+      model: writeModel,
       // Safety CEILING, not the cost control — adaptive thinking tokens count
       // toward max_tokens, so 10000 was truncating real posts (heavy thinking
       // ate the budget before the META/CONTENT blocks finished → "invalid JSON").
@@ -2422,18 +2423,13 @@ ${video.transcript ? video.transcript.slice(0, sourceBudget.transcriptChars) : '
       // tokens generated, so the real cost cap stays the per-account $ ceiling.
       max_tokens: 24000,  // raised from 16000 on 2026-06-26 for the uncapped length tiers
       // Writer upgraded Sonnet 4.6 → Opus 4.8 (2026-06-09) for prose quality,
-      // then 4.8 → Opus 5 (2026-09-14). Opus 5 is the CURRENT generation at the
-      // same list price as 4.8 ($5/$25), so that second move cost nothing and
-      // the model is a better writer at the same effort.
+      // then 4.8 → Opus 5 (2026-09-14) at the same $5/$25, then Opus 5 → Opus
+      // 5.5 (2026-12-20) at $4/$20 with cheaper cache reads.
       //
-      // Thinking config is unchanged and still correct on Opus 5: the fixed
-      // `budget_tokens` budget 400s on both, ADAPTIVE is the only on-mode we
-      // want, and on Opus 5 thinking is on by default anyway. Note that
-      // `{type:'disabled'}` IS accepted on Opus 5 at effort 'high' or below —
-      // do not reach for it here. It saves ~$0.09/post and Anthropic's guidance
-      // is that a disabled-thinking Opus writes its reasoning into the VISIBLE
-      // response, which on a route that returns publishable HTML is a far worse
-      // outcome than the money is worth.
+      // Thinking config: ADAPTIVE is the only mode Opus 5.5 accepts. Both
+      // `{type:'disabled'}` and a fixed `budget_tokens` 400 on it at every
+      // effort, so neither may ever be added here. Forced tool_choice
+      // ('any' / 'tool') 400s too; this call uses no tools.
       // effort:'medium' was the latency governor: the whole publish pipeline
       // (generation + body images + fact/citation/self-critique passes) shares
       // ONE 300s function, Opus is slower per token than Sonnet, and we were
@@ -2481,6 +2477,28 @@ ${video.transcript ? video.transcript.slice(0, sourceBudget.transcriptChars) : '
       const u = usageFromAnthropic(message)
       recordUsage({ userId: ctx?.userId, tier: ctx?.tier, feature: 'blog_generate', model: writer.model, input: u.input, output: u.output })
     }
+    // Opus 5.5 declined (its safety check, see BLOG_WRITER_FALLBACK): write the
+    // post once more on Opus 5. Only for the default arm, so the trial's numbers
+    // stay its own. A second decline is said as a decline, never as "the draft
+    // came back incomplete, hit Retry", because Retry would give the same answer.
+    {
+      const first = writerDeclined(message)
+      if (first.declined && first.retry && writer.arm === 'default' && writeModel !== BLOG_WRITER_FALLBACK) {
+        console.warn('[blog-writer] declined on', writeModel, 'so writing it on', BLOG_WRITER_FALLBACK)
+        writeModel = BLOG_WRITER_FALLBACK
+        try {
+          message = await runGeneration()
+        } catch (err) {
+          const m = err instanceof Error ? err.message : String(err)
+          if (!/terminated|fetch failed|socket|ECONNRESET|network|aborted|overloaded|529|503|502|timeout/i.test(m)) throw err
+          await new Promise(r => setTimeout(r, 2500))
+          message = await runGeneration()
+        }
+        const u = usageFromAnthropic(message)
+        recordUsage({ userId: ctx?.userId, tier: ctx?.tier, feature: 'blog_generate', model: writeModel, input: u.input, output: u.output })
+      }
+      if (writerDeclined(message).declined) throw new Error(WRITER_DECLINED_MESSAGE)
+    }
 
     // Filter out thinking blocks — only keep text output
     const raw = message.content
@@ -2508,7 +2526,7 @@ ${video.transcript ? video.transcript.slice(0, sourceBudget.transcriptChars) : '
         }
       }
       parsed.content = parsed.content.replace(/{VIDEO_ID}/g, video.videoId)
-      parsed.writerModel = writer.model
+      parsed.writerModel = writeModel
       parsed.writerArm = writer.arm
       return parsed
     }
@@ -2530,7 +2548,7 @@ ${video.transcript ? video.transcript.slice(0, sourceBudget.transcriptChars) : '
     // three other paths since the deal hub was built.
     const rawContent = contentMatch[1].replace(/{VIDEO_ID}/g, video.videoId)
     const parsed: BlogGenerationOutput = {
-      writerModel: writer.model,
+      writerModel: writeModel,
       writerArm: writer.arm,
       structureSignature: structurePlan.signature,
       experienceSource: experience.source,
@@ -2642,12 +2660,12 @@ STRUCTURE REQUIREMENTS (in addition to your normal brand-voice rules):
 
 Return in the same %%META_START%% / %%META_END%% then %%CONTENT_START%% / %%CONTENT_END%% format you always use.`
 
-    const stream = this.client.messages.stream({
+    const writeCampaign = (model: string) => this.client.messages.stream({
       // Campaign copy stays on the default writer. It is not in the A/B: 117
       // calls a quarter against the blog's 1,037, so a slice of it would take
       // years to say anything, and a brand-campaign brief is the last place to
-      // experiment cheaply.
-      model: BLOG_WRITER_DEFAULT,
+      // experiment cheaply. The fallback writes it when Opus 5.5 declines.
+      model,
       // Safety CEILING, not the cost control — adaptive thinking tokens count
       // toward max_tokens, so 10000 was truncating real posts (heavy thinking
       // ate the budget before the META/CONTENT blocks finished → "invalid JSON").
@@ -2658,9 +2676,10 @@ Return in the same %%META_START%% / %%META_END%% then %%CONTENT_START%% / %%CONT
       // block into "invalid JSON". max_tokens is a CEILING: you only pay for
       // tokens generated, so the real cost cap stays the per-account $ ceiling.
       max_tokens: 24000,  // raised from 16000 on 2026-06-26 for the uncapped length tiers
-      // Opus 4.8 writer + adaptive thinking, effort-capped to stay inside the
-      // shared 300s pipeline budget (see generateBlogPost for the full
-      // rationale — campaign generation runs the same passes downstream).
+      // Opus 5.5 writer + adaptive thinking (the only mode it accepts), effort-
+      // capped to stay inside the shared 300s pipeline budget (see
+      // generateBlogPost for the full rationale; campaign generation runs the
+      // same passes downstream).
       thinking: { type: 'adaptive' },
       // effort:'low' (lowered from 'medium' 2026-06-12): Opus's quality comes
       // from it being the better WRITER, not from deep thinking about a blog
@@ -2671,13 +2690,24 @@ Return in the same %%META_START%% / %%META_END%% then %%CONTENT_START%% / %%CONT
       output_config: { effort: 'low' },
       system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userMessage }],
-    })
+    }).finalMessage()
 
-    const message = await stream.finalMessage()
+    let campaignModel = BLOG_WRITER_DEFAULT
+    let message = await writeCampaign(campaignModel)
     {
       const u = usageFromAnthropic(message)
-      recordUsage({ userId: ctx?.userId, tier: ctx?.tier, feature: 'campaign_generate', model: BLOG_WRITER_DEFAULT, input: u.input, output: u.output })
+      recordUsage({ userId: ctx?.userId, tier: ctx?.tier, feature: 'campaign_generate', model: campaignModel, input: u.input, output: u.output })
     }
+    // Same as the video path: one more go on Opus 5 when Opus 5.5 declines,
+    // and a second decline said as a decline.
+    if (writerDeclined(message).retry) {
+      console.warn('[campaign-writer] declined on', campaignModel, 'so writing it on', BLOG_WRITER_FALLBACK)
+      campaignModel = BLOG_WRITER_FALLBACK
+      message = await writeCampaign(campaignModel)
+      const u = usageFromAnthropic(message)
+      recordUsage({ userId: ctx?.userId, tier: ctx?.tier, feature: 'campaign_generate', model: campaignModel, input: u.input, output: u.output })
+    }
+    if (writerDeclined(message).declined) throw new Error(WRITER_DECLINED_MESSAGE)
     const raw = message.content
       .filter(block => block.type === 'text')
       .map(block => (block as Anthropic.TextBlock).text)
@@ -2691,10 +2721,10 @@ Return in the same %%META_START%% / %%META_END%% then %%CONTENT_START%% / %%CONT
       const end = raw.lastIndexOf('}')
       const extracted = start >= 0 && end > start ? raw.slice(start, end + 1) : raw.trim()
       try {
-        return JSON.parse(extracted) as BlogGenerationOutput
+        return { ...(JSON.parse(extracted) as BlogGenerationOutput), writerModel: campaignModel }
       } catch {
         try {
-          return JSON.parse(jsonrepair(extracted)) as BlogGenerationOutput
+          return { ...(JSON.parse(jsonrepair(extracted)) as BlogGenerationOutput), writerModel: campaignModel }
         } catch {
           throw new Error(`MVP couldn't finish this post (the draft came back incomplete). Hit Retry — it usually works on the next pass.`)
         }
@@ -2717,6 +2747,7 @@ Return in the same %%META_START%% / %%META_END%% then %%CONTENT_START%% / %%CONT
     // weeks of use" ships under a real person's byline.
     return {
       ...meta,
+      writerModel: campaignModel,
       experienceSource: experience.source,
       content: experience.mustScrub ? scrubReviewLanguage(contentMatch[1]) : contentMatch[1],
     }
