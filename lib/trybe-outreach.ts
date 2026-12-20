@@ -532,12 +532,28 @@ export function talksTerms(text: string, o: TermsOptions = {}): boolean {
 // What stays is that MVP never writes a price ("Ask, no amounts"): a sum of
 // money in a draft MVP wrote that none of the member's own words hold (their
 // core message, their messages, the conversation it answers).
-const MONEY = /\$\s?\d[\d,]*(?:\.\d+)?(?:\s*(?:million|billion|thousand)\b|(?:mm|bn|k|m|b)\b)?|\b\d[\d,]*(?:\.\d+)?\s*(?:dollars|bucks|usd)\b/gi
+// Every way a sum is written (overnight audit, 2026-12-20: "£150", "€150",
+// "150$", "USD 150", "150 euros" and "fifty dollars" went through before):
+// a currency sign before or after the number, a currency code before or
+// after it, a currency word after it, and a number spelled out before a
+// currency word. "Pounds" is left out on purpose: "I lost 10 pounds" is
+// weight, and "£" catches the money.
+const NUM_RE = String.raw`\d[\d,]*(?:\.\d+)?`
+const SCALE_RE = String.raw`(?:\s*(?:million|billion|thousand)\b|(?:mm|bn|k|m|b)\b)?`
+const CODES_RE = 'usd|eur|gbp|cad|aud|inr|jpy|chf'
+const CURRENCY_WORDS_RE = 'dollars?|bucks|euros?|quid|rupees|yen'
+const SPELLED_RE = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand'
+const MONEY = new RegExp([
+  String.raw`[$\u20ac\u00a3\u00a5\u20b9]\s?${NUM_RE}${SCALE_RE}`,
+  String.raw`\b(?:${CODES_RE})\s?${NUM_RE}${SCALE_RE}`,
+  String.raw`\b${NUM_RE}${SCALE_RE}\s*(?:[$\u20ac\u00a3\u00a5\u20b9]|(?:${CODES_RE}|${CURRENCY_WORDS_RE})\b)`,
+  String.raw`\b(?:(?:a|and|${SPELLED_RE})[\s-]+)*(?:${SPELLED_RE})\s+(?:dollars|bucks|euros|quid)\b`,
+].join('|'), 'gi')
 
 /** One sum of money written any way, as its value: "$2,500", "2500 dollars",
  *  "$2.5k" and "$2500" are the same, and so are "$250K" and "$250 thousand". Pure. */
 function amountKey(m: string): string {
-  const t = m.toLowerCase().replace(/[$,\s]/g, '').replace(/dollars|bucks|usd/g, '')
+  const t = m.toLowerCase().replace(/[$\u20ac\u00a3\u00a5\u20b9,\s]/g, '').replace(new RegExp(`${CODES_RE}|${CURRENCY_WORDS_RE}`, 'g'), '')
   const n = parseFloat(t)
   if (!Number.isFinite(n)) return t
   const times = /(million|mm|m)$/.test(t) ? 1e6 : /(billion|bn|b)$/.test(t) ? 1e9 : /(thousand|k)$/.test(t) ? 1e3 : 1

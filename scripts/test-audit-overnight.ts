@@ -1,0 +1,67 @@
+// © 2026 Gominplanet / MVP Affiliate — proprietary & confidential.
+//
+// THE OVERNIGHT AUDIT (2026-12-20): what was found broken in TRYBE MVP and MVP
+// Affiliate Pro and fixed, each pinned so it does not come back.
+// npm run test:audit-overnight
+
+import { readFileSync } from 'fs'
+import { madeUpAmount } from '@/lib/trybe-outreach'
+import { BATCHES_CLOSED } from '@/lib/trybe-batch'
+
+const failures: string[] = []
+const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
+const read = (p: string) => readFileSync(p, 'utf8')
+const DASH = /[\u2013\u2014]/
+
+const BATCH = read('app/api/labs/trybe-batch/route.ts')
+const BATCH_UI = read('components/labs/TrybeBatchScripts.tsx')
+const R = read('app/api/labs/trybe/route.ts')
+const ATT = read('app/api/attribution/route.ts')
+const USAGE = read('lib/ai-usage.ts')
+
+// ── The batch door, closed on the server too ─────────────────────────────────
+check('batch: a new batch is refused (save with no id answers 410)', /if \(!id\) return NextResponse\.json\(\{ error: BATCHES_CLOSED, closed: true \}, \{ status: 410 \}\)/.test(BATCH))
+check('batch: no round is written into a batch (write answers 410)', /if \(action === 'write'\) \{[\s\S]{0,300}return NextResponse\.json\(\{ error: BATCHES_CLOSED, closed: true, scripts: \[\], total: scripts\.length \}, \{ status: 410 \}\)/.test(BATCH) && !/runRound\(/.test(BATCH))
+check('batch: the list counts scripts page by page, past 1,000 rows', /\.range\(from, from \+ 999\)/.test(BATCH) && !/\.limit\(20000\)/.test(BATCH))
+check('batch page: no Keep writing, Write N scripts or Start writing button, the closed line in their place', !/Keep writing/.test(BATCH_UI) && !/`Write \$\{c\.target\} scripts`/.test(BATCH_UI) && !/<Play size=\{15\} \/>\} Start writing/.test(BATCH_UI) && (BATCH_UI.match(/\{BATCHES_CLOSED\}/g) || []).length >= 2 && !/call\('write'/.test(BATCH_UI))
+check('batch: the closed line has no dashes and names 10 at a time', !DASH.test(BATCHES_CLOSED) && /10 at a time/.test(BATCHES_CLOSED))
+
+// ── Shared TRYBE data a member could break for everyone ──────────────────────
+check('directory: a member\u2019s "whole collection" stamp is checked against what was really seen', /const memberWhole = tier !== 'admin'[\s\S]{0,300}&& await wholeRunSeen\(admin, hasLeft, now\)/.test(R) && /\(tier === 'admin' \|\| memberWhole\)\) \{/.test(R) && /seen\.count >= Math\.ceil\(listed\.count \* 0\.85\)/.test(R))
+check('live facts: a member\u2019s read moves a kept score or creator count only as far as a real page could', /const near = \(fresh: number, had: number \| null \| undefined/.test(R) && /a <= b \* 2 \+ 50 && a >= Math\.floor\(b \/ 2\)/.test(R) && /Math\.abs\(a - b\) <= 40/.test(R))
+
+// ── Server fetches of links members send ─────────────────────────────────────
+check('brief read: safeFetch (every hop resolved), never an Amazon page, stopped past 12 MB', /const res = await safeFetch\(next,/.test(R) && /if \(isAmazonPageUrl\(url\)\) return NextResponse\.json/.test(R) && /const bytes = await bodyUpTo\(res, 12 \* 1024 \* 1024\)/.test(R))
+check('message links: every hop resolved and never an Amazon page, stopped past 12 MB', /if \(isAmazonPageUrl\(next\)\) throw new Error/.test(R) && /await assertPublicHttpUrlResolved\(next\)/.test(R) && (R.match(/await bodyUpTo\(res, 12 \* 1024 \* 1024\)/g) || []).length === 2 && !/Buffer\.from\(await res\.arrayBuffer\(\)\)/.test(R))
+check('brief cache: kept under the brand and the link (without its signature), not the brand alone', /const cacheKey = brandId \? briefCacheKey\(brandId, url\) : null/.test(R) && /`\$\{u\.hostname\.toLowerCase\(\)\}\$\{u\.pathname\}`/.test(R))
+check('brief read: the month\u2019s cap is checked just before the AI reads a PDF or picture, not for a kept or plain page', /const capLater = action === 'brief_read'/.test(R) && /if \(isPdf \|\| img\) \{\s*const capped = await capRefusal\(action\)/.test(R))
+
+// ── Allowances counted on what was delivered ─────────────────────────────────
+check('usage: a counted use can be waited for (recordUsageNow), bounded at 5 seconds', /export async function recordUsageNow\(o: RecordOpts\): Promise<void>/.test(USAGE) && /setTimeout\(r, 5_000\)/.test(USAGE))
+check('brand scripts: a set is counted only when a plan was read, and the count is waited for', /await recordUsageNow\(\{ userId, tier, feature: parsed \? 'trybe_video_plan' : 'trybe_video_plan_context'/.test(R) && !/recordUsage\(\{ userId, tier, feature: 'trybe_video_plan', /.test(R))
+check('suggested reply: one press counts once, and only when a reply is shown', /feature: shown \? 'trybe_outreach_reply' : 'trybe_outreach_reply_try'/.test(R) && /await settle\(true\)\s*return NextResponse\.json\(\{ ok: true, text, blanks/.test(R) && (R.match(/await settle\(false\)/g) || []).length >= 4)
+check('kickoff and follow up: the second try is recorded toward the AI ceiling', /The second try costs too[\s\S]{0,200}recordUsage\(\{ userId, tier, feature: 'trybe_outreach_kickoff'/.test(R))
+check('brief read: the counted read is waited for', /await recordUsageNow\(\{ userId, tier, feature: 'trybe_brief_read'/.test(R))
+
+// ── Sales tracking ───────────────────────────────────────────────────────────
+check('sales tracking: "a fee per click" is a basis it keeps', /const BASES: PayBasis\[\] = \[[^\]]*'per_click'/.test(ATT))
+check('sales tracking: the AI read of a brand reply stops at the month\u2019s AI ceiling', /if \(aiOpen && await spendGate\(ownerId, tier\)\) \{ aiOpen = false;/.test(ATT) && /await recordUsageNow\(\{ userId: ownerId, tier, feature: 'attribution_reply_read'/.test(ATT))
+check('sales tracking: pay words come from the shared copy, the member\u2019s own row only as a fill', /from\('trybe_directory'\)\.select\('brand_id, pay_text, categories, about, site_products'\)/.test(ATT) && /from\('trybe_brands'\)\.select\('brand_id, pay_text, categories, about, site_products'\)\.eq\('user_id', ownerId\)/.test(ATT))
+check('sales tracking: a view with no pay words never blanks the shared listing', /const pay = p\.listing && p\.listing\.trim\(\) \? \{/.test(ATT) && /updated_at: new Date\(\)\.toISOString\(\), \.\.\.pay,/.test(ATT))
+check('sales tracking: reads past 1,000 rows are paged', /async function allPages<T>/.test(ATT) && !/\.limit\(5000\)/.test(ATT) && !/\.limit\(2000\)/.test(ATT))
+
+// ── No amount MVP made up, however it is written ─────────────────────────────
+for (const [text, caught] of [
+  ['My rate is \u00a3150 per video.', true], ['My rate is \u20ac150 per video.', true], ['My rate is 150$ per video.', true],
+  ['My rate is USD 150.', true], ['My rate is 150 USD.', true], ['My rate is 150 euros.', true],
+  ['I charge one hundred fifty dollars.', true], ['That is $2.5k.', true], ['I usually charge $150 per video.', true],
+  ['I lost 10 pounds with it.', false], ['Up to 50% off for 3 months.', false], ['It holds 2.5k mAh.', false], ['I made 3 videos.', false],
+] as Array<[string, boolean]>) check(`money: ${caught ? 'catches' : 'leaves'} "${text}"`, (madeUpAmount(text, []) != null) === caught)
+check('money: the creator\u2019s own sum is never refused, in another form', madeUpAmount('I charge \u00a3150.', ['my rate is 150 gbp']) === null && madeUpAmount('That is $2,500.', ['2500 dollars']) === null)
+
+if (failures.length) {
+  console.error(`overnight audit: ${failures.length} failed`)
+  for (const f of failures) console.error(`  ${f}`)
+  process.exit(1)
+}
+console.log('overnight audit: all checks passed')

@@ -26,7 +26,8 @@ import { canUsePreview, canUseTrybePreview } from '@/lib/labs-preview'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { plusCountWindow, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { createAnthropicClient } from '@/lib/anthropic'
-import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
+import { recordUsageNow, usageFromAnthropic } from '@/lib/ai-usage'
+import { spendGate } from '@/lib/ai-spend'
 import { brandKeyOf, linkHidden } from '@/lib/ad-watch'
 import {
   DEAL_KINDS, REPLY_SYSTEM, checkReplyRead, isDealKind, nextFollowUpAt, normKey, parseListing, pooledFacts, ruleRead, waitingOf,
@@ -52,7 +53,9 @@ const dbError = (e: DbErr) => NextResponse.json({ error: missingTable(e) ? NOT_S
 const READ_MODEL = 'claude-opus-5-5'
 const KINDS: ReqKind[] = ['first', 'confirm', 'window', 'gap', 'store', 'ad_spend', 'reconfirm']
 const MODELS: Model[] = ['trybe', 'platform', 'not_applicable', 'unknown', 'no_clear_answer']
-const BASES: PayBasis[] = ['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'flat_fee', 'mixed', 'unknown']
+// Every basis lib/attribution-check knows, "a fee per click" included (a member's
+// pick or an AI read of it was dropped before; overnight audit, 2026-12-20).
+const BASES: PayBasis[] = ['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'per_click', 'flat_fee', 'mixed', 'unknown']
 const CHANNELS = ['trybe', 'email', 'group', 'other']
 const CAMPAIGNS: Campaign[] = ['abo', 'cbo', 'both', 'unknown']
 const OWN: OwnAdSet[] = ['yes', 'later', 'no', 'unknown']
@@ -114,10 +117,16 @@ const toRequest = (r: RequestDb, programKey: string): AskRequest & { id: string;
 /** A program, created when first seen; its listing kept fresh. */
 async function upsertProgram(db: Db, p: { brandKey: string; programKey: string; brandId: string | null; brandName: string; name: string | null; listing: string | null }): Promise<{ row: ProgramDb | null; error: DbErr }> {
   const parsed = parseListing(p.listing)
+  // SHARED BY EVERY MEMBER, SO NEVER BLANKED: a view with no pay words for the
+  // brand (MVP's copy had none to hand) keeps the listing already there and
+  // only refreshes the names (overnight audit, 2026-12-20).
+  const pay = p.listing && p.listing.trim() ? {
+    pay_basis: parsed.basis, rates_raw: p.listing,
+    rates: { pct: parsed.pct, perSubmission: parsed.perSubmission, flatFee: parsed.flatFee, adSpendPct: parsed.adSpendPct, perOrder: parsed.perOrder, hint: parsed.hint },
+  } : {}
   const row = {
     brand_key: p.brandKey, program_key: p.programKey, brand_id: p.brandId, brand_name: p.brandName, name: p.name,
-    pay_basis: parsed.basis, rates_raw: p.listing, updated_at: new Date().toISOString(),
-    rates: { pct: parsed.pct, perSubmission: parsed.perSubmission, flatFee: parsed.flatFee, adSpendPct: parsed.adSpendPct, perOrder: parsed.perOrder, hint: parsed.hint },
+    updated_at: new Date().toISOString(), ...pay,
   }
   const { data, error } = await anyDb(db).from('brand_programs').upsert(row, { onConflict: 'brand_key,program_key' }).select('id, brand_key, program_key, brand_id, brand_name, name, pay_basis, rates_raw').maybeSingle()
   return { row: data as ProgramDb | null, error }
@@ -132,14 +141,29 @@ const brandsIn = (v: unknown): BrandIn[] | null => (Array.isArray(v) ? v.slice(0
   return [{ id, name, programs: (Array.isArray(r.programs) ? r.programs : []).map((x) => s(x, 120)).filter(Boolean).slice(0, 6), enrolledAt: s(r.enrolledAt, 40) || null, submitted: typeof r.submitted === 'number' ? r.submitted : null, approved: int(r.approved, 0, 100_000) }]
 }) : null)
 
+/** Every row a query matches, a page of 1,000 at a time: the database answers
+ *  at most 1,000 rows a read whatever .limit() asks (overnight audit,
+ *  2026-12-20). Stops at `max`. The query must be ordered for stable pages. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function allPages<T>(make: () => any, max = 20_000): Promise<{ data: T[]; error: DbErr }> {
+  const out: T[] = []
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await make().range(from, from + 999)
+    if (error) return { data: out, error }
+    out.push(...((data ?? []) as T[]))
+    if (!data || data.length < 1000) break
+  }
+  return { data: out, error: null }
+}
+
 async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   const now = Date.now()
   const [settingsQ, awBrandsQ, awAdsQ, myReqQ, myAnsQ] = await Promise.all([
     anyDb(db).from('attribution_settings').select('share').eq('user_id', ownerId).maybeSingle(),
     anyDb(db).from('ad_watch_brands').select('brand_key, brand_id, name, other_advertisers, not_connected, pays_on_spend').eq('user_id', ownerId).limit(1000),
-    anyDb(db).from('ad_watch_ads').select('brand_key, kind, rule, started_on, stopped_on, landing_domain, trybe_video_id').eq('user_id', ownerId).not('rule', 'is', null).is('stopped_on', null).limit(5000),
+    allPages(() => anyDb(db).from('ad_watch_ads').select('id, brand_key, kind, rule, started_on, stopped_on, landing_domain, trybe_video_id').eq('user_id', ownerId).not('rule', 'is', null).is('stopped_on', null).order('id', { ascending: true })),
     anyDb(db).from('attribution_requests').select('id, brand_program_id, brand_key, kind, trigger, draft_text, status, channel, created_at, sent_at, last_sent_at, follow_ups').eq('user_id', ownerId).order('created_at', { ascending: false }).limit(1000),
-    anyDb(db).from('attribution_answers').select('id, brand_program_id, user_id, attribution_model, pay_basis, platform_window_raw, click_days, view_days, engaged_view, channels, stores, quote, answered_at, superseded_by, shared').eq('user_id', ownerId).order('answered_at', { ascending: false }).limit(2000),
+    allPages<AnswerDb>(() => anyDb(db).from('attribution_answers').select('id, brand_program_id, user_id, attribution_model, pay_basis, platform_window_raw, click_days, view_days, engaged_view, channels, stores, quote, answered_at, superseded_by, shared').eq('user_id', ownerId).order('answered_at', { ascending: false }).order('id', { ascending: true })),
   ])
   if (settingsQ.error) return { error: settingsQ.error }
   if (myReqQ.error) return { error: myReqQ.error }
@@ -156,23 +180,32 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   }
   for (const b of awBrands) if (!want.has(b.brand_key)) want.set(b.brand_key, { brandKey: b.brand_key, brandId: b.brand_id, brandName: b.name, programs: [null], joinedAt: null, submitted: null, approved: null })
 
-  // Listings and words from MVP's copy of Trybe (the same for every member).
+  // Listings and words from MVP's shared copy of Trybe (the same for every
+  // member, one row a brand, kept fresh by each collection). It was read from
+  // members' own brand rows, which hold one row per member: past 1,000 rows
+  // some brands got none, and old pay words came back (overnight audit,
+  // 2026-12-20). The member's own row fills a brand the shared copy lacks.
   const ids = Array.from(want.values()).map((w) => w.brandId).filter((x): x is string => !!x)
   const listing = new Map<string, { pay: string | null; words: string }>()
+  const take = (r: { brand_id: string; pay_text: string | null; categories: string[] | null; about: string | null; site_products: string[] | null }) => {
+    if (listing.get(r.brand_id)?.pay) return
+    listing.set(r.brand_id, { pay: r.pay_text, words: [...(r.categories ?? []), r.about ?? '', ...(Array.isArray(r.site_products) ? r.site_products : []).slice(0, 12)].join(' ').slice(0, 2000) })
+  }
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await anyDb(db).from('trybe_brands').select('brand_id, pay_text, categories, about, site_products').in('brand_id', ids.slice(i, i + 200)).limit(2000)
-    for (const r of (data ?? []) as Array<{ brand_id: string; pay_text: string | null; categories: string[] | null; about: string | null; site_products: string[] | null }>) {
-      const had = listing.get(r.brand_id)
-      if (had?.pay) continue
-      listing.set(r.brand_id, { pay: r.pay_text, words: [...(r.categories ?? []), r.about ?? '', ...(r.site_products ?? []).slice(0, 12)].join(' ').slice(0, 2000) })
-    }
+    const { data } = await anyDb(db).from('trybe_directory').select('brand_id, pay_text, categories, about, site_products').in('brand_id', ids.slice(i, i + 200))
+    for (const r of (data ?? []) as Parameters<typeof take>[0][]) take(r)
+  }
+  const missingIds = ids.filter((id) => !listing.get(id)?.pay)
+  for (let i = 0; i < missingIds.length; i += 200) {
+    const { data } = await anyDb(db).from('trybe_brands').select('brand_id, pay_text, categories, about, site_products').eq('user_id', ownerId).in('brand_id', missingIds.slice(i, i + 200))
+    for (const r of (data ?? []) as Parameters<typeof take>[0][]) take(r)
   }
   // Who counts each brand's sales, Trybe or Meta, from its pay rule in MVP's
   // copy of TRYBE's brand list (lib/trybe-pay salesCountedBy). Only the rules
   // and the offer's name are read. A read that fails leaves it unknown.
   const counted = new Map<string, { by: SalesCountedBy | null; program: string }>()
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await anyDb(db).from('trybe_directory').select('brand_id, rules:raw->program->rules, offer:raw->program->>name').in('brand_id', ids.slice(i, i + 200)).limit(2000)
+    const { data, error } = await anyDb(db).from('trybe_directory').select('brand_id, rules:raw->program->rules, offer:raw->program->>name').in('brand_id', ids.slice(i, i + 200))
     if (error) break
     for (const r of (data ?? []) as Array<{ brand_id: string; rules: unknown; offer: string | null }>) counted.set(r.brand_id, { by: salesCountedBy(r.rules), program: normKey(r.offer ?? '') })
   }
@@ -204,7 +237,7 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   const pids = programs.map((p) => p.id)
   const shared: AnswerDb[] = []
   for (let i = 0; i < pids.length; i += 200) {
-    const { data, error } = await anyDb(db).from('attribution_answers').select('id, brand_program_id, user_id, attribution_model, pay_basis, platform_window_raw, click_days, view_days, engaged_view, channels, stores, quote, answered_at, superseded_by, shared').in('brand_program_id', pids.slice(i, i + 200)).is('superseded_by', null).eq('shared', true).limit(5000)
+    const { data, error } = await allPages<AnswerDb>(() => anyDb(db).from('attribution_answers').select('id, brand_program_id, user_id, attribution_model, pay_basis, platform_window_raw, click_days, view_days, engaged_view, channels, stores, quote, answered_at, superseded_by, shared').in('brand_program_id', pids.slice(i, i + 200)).is('superseded_by', null).eq('shared', true).order('id', { ascending: true }))
     if (error) return { error }
     shared.push(...((data ?? []) as AnswerDb[]))
   }
@@ -229,11 +262,11 @@ async function view(db: Db, ownerId: string, brands: BrandIn[] | null) {
   const sharedDeals: DealDb[] = []
   let dealsReady = true
   {
-    const q = await anyDb(db).from('brand_deal_answers').select(DEAL_COLS).eq('user_id', ownerId).order('answered_at', { ascending: false }).limit(2000)
+    const q = await allPages<DealDb>(() => anyDb(db).from('brand_deal_answers').select(DEAL_COLS).eq('user_id', ownerId).order('answered_at', { ascending: false }).order('id', { ascending: true }))
     if (q.error) { if (dealsMissing(q.error)) dealsReady = false; else return { error: q.error } }
     else mineDeals.push(...((q.data ?? []) as DealDb[]))
     for (let i = 0; dealsReady && i < brandKeys.length; i += 200) {
-      const { data, error } = await anyDb(db).from('brand_deal_answers').select(DEAL_COLS).in('brand_key', brandKeys.slice(i, i + 200)).eq('kind', 'ad_set').eq('shared', true).is('superseded_by', null).neq('user_id', ownerId).limit(5000)
+      const { data, error } = await allPages<DealDb>(() => anyDb(db).from('brand_deal_answers').select(DEAL_COLS).in('brand_key', brandKeys.slice(i, i + 200)).eq('kind', 'ad_set').eq('shared', true).is('superseded_by', null).neq('user_id', ownerId).order('id', { ascending: true }))
       if (error) return { error }
       sharedDeals.push(...((data ?? []) as DealDb[]))
     }
@@ -363,12 +396,16 @@ export async function POST(request: Request) {
       if (cErr) { aiOpen = false; why = 'MVP could not count your AI reads just now' }
       else if ((count ?? 0) >= monthly) { aiOpen = false; why = `You have used the ${monthly} AI reads of brand replies ${plus.trialing ? 'in your free trial' : 'this month'}` }
     }
+    // THE MONTH'S AI CEILING applies here too (Pro's, and Plus's that every
+    // Plus action counts against; overnight audit, 2026-12-20). Past it, the
+    // reply is read by MVP's rules, and the page says why.
+    if (aiOpen && await spendGate(ownerId, tier)) { aiOpen = false; why = 'MVP has paused AI reads on your account until your allowance resets' }
     if (aiOpen) try {
       const msg = await createAnthropicClient().messages.create({
         model: READ_MODEL, max_tokens: 900, system: REPLY_SYSTEM,
         messages: [{ role: 'user', content: `Brand: ${program.brand_name}\nProgram: ${program.name || program.brand_name}\nThe brand's reply, between the markers:\n<<<\n${text}\n>>>` }],
       }, { signal: AbortSignal.timeout(40_000), maxRetries: 0 })
-      try { const u = usageFromAnthropic(msg); recordUsage({ userId: ownerId, tier, feature: 'attribution_reply_read', model: READ_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
+      try { const u = usageFromAnthropic(msg); await recordUsageNow({ userId: ownerId, tier, feature: 'attribution_reply_read', model: READ_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       const out = msg.content.map((c) => (c.type === 'text' ? c.text : '')).join('')
       const m = /\{[\s\S]*\}/.exec(out)
       ai = m ? JSON.parse(m[0]) : null

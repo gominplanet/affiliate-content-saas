@@ -57,7 +57,9 @@ import { directionParts, chatRows, type DirectionParts } from '@/lib/brand-direc
 import { cleanLines } from '@/lib/studio-chat'
 import type { RuleSource } from '@/lib/studio-rules'
 import { cleanFiling, hostOf } from '@/lib/trybe-brand-scripts'
-import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
+import { assertPublicHttpUrl, assertPublicHttpUrlResolved, safeFetch } from '@/lib/ssrf-guard'
+import { isAmazonPageUrl } from '@/lib/amazon-page-guard'
+import { createHash } from 'crypto'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -74,7 +76,7 @@ import { CAP_OF_ACTION, PLUS_LOCKS, PLUS_OFFERED, PLUS_ONLY_ACTIONS, freeCapUsed
 import { normalizeTier, billingWindow } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
-import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
+import { recordUsage, recordUsageNow, usageFromAnthropic } from '@/lib/ai-usage'
 import { scrubBanned, BANNED_RULE } from '@/lib/scrub'
 import { getWorkedWithBrands } from '@/lib/creator-brands'
 import { brandKey } from '@/lib/brand-normalize'
@@ -355,6 +357,52 @@ async function allRows<T>(make: () => any, max: number): Promise<{ rows: T[]; er
     if (!data || data.length < 1000) break
   }
   return { rows, error: null }
+}
+
+/** A brief's cache key: the brand, and the link's address without its query
+ *  (TRYBE's links are signed afresh each time; the file stays the same). */
+function briefCacheKey(brandId: string, url: string): string {
+  let bare = url
+  try { const u = new URL(url); bare = `${u.hostname.toLowerCase()}${u.pathname}` } catch { /* the whole link */ }
+  return `brief:${brandId}:${createHash('sha1').update(bare).digest('hex').slice(0, 16)}`
+}
+
+/** A response's body, stopped once it passes `max` bytes (null then), so a
+ *  huge file is never held whole in memory before its size is known. */
+async function bodyUpTo(res: Response, max: number): Promise<Buffer | null> {
+  const said = Number(res.headers.get('content-length'))
+  if (Number.isFinite(said) && said > max) { try { await res.body?.cancel() } catch { /* gone */ } return null }
+  if (!res.body) return Buffer.alloc(0)
+  const reader = res.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) { try { await reader.cancel() } catch { /* gone */ } return null }
+    parts.push(value)
+  }
+  return Buffer.concat(parts)
+}
+
+/** DID THIS RUN REALLY SEE THE WHOLE LIST? The brands seen in the 3 hours
+ *  before `now` (the window listedSince trusts) against every brand MVP still
+ *  counts as on TRYBE. 85% or more: a whole collection (a few brands left
+ *  TRYBE since the last one and are not marked yet). Anything less, or a
+ *  count that failed, is not. */
+async function wholeRunSeen(admin: Db, hasLeft: boolean, now: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.parse(now) - 3 * 3600_000).toISOString()
+    let listedQ = admin.from('trybe_directory').select('brand_id', { count: 'exact', head: true })
+    if (hasLeft) listedQ = listedQ.is('left_at', null)
+    const [listed, seen] = await Promise.all([
+      listedQ,
+      admin.from('trybe_directory').select('brand_id', { count: 'exact', head: true }).gte('last_seen_at', since),
+    ])
+    if (listed.error || seen.error || listed.count == null || seen.count == null) return false
+    return listed.count > 0 && seen.count >= Math.ceil(listed.count * 0.85)
+  } catch { return false }
 }
 
 /** STILL ON TRYBE (Seb, 2026-10-13: "is this the real total of brands inside
@@ -801,15 +849,35 @@ export async function POST(request: Request) {
   // it may call a few times a month, counted before anything is spent.
   // TRYBE MVP Plus (lib/trybe-plan): Free's actions and suggested replies, the
   // AI ones counted against the month before anything is spent.
+  // A MONTH'S CAP, CHECKED BEFORE ANYTHING IS SPENT. A brief read is checked
+  // inside its handler instead, just before the AI reads a PDF or a picture:
+  // a brief kept from before, or a page read as plain words, costs nothing
+  // and is never counted, so it is never refused (overnight audit, 2026-12-20).
+  const capRefusal = async (act: string): Promise<NextResponse | null> => {
+    if (g.access === 'paid') {
+      const capped = paidCapOf(act, g.trialing)
+      if (!capped) return null
+      const left = await freeLeft(admin, userId, capped.feature, capped.monthly, g.plusSince)
+      if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
+      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing, g.plusResets), pro: true, freeCap: act }, { status: 403 })
+      return null
+    }
+    if (g.access === 'free') {
+      const capped = FREE_CAPPED[act]
+      if (!capped) return null
+      const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
+      if (left === null) return NextResponse.json({ error: `MVP could not count your free ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
+      const cap = PLUS_OFFERED ? CAP_OF_ACTION[act] : undefined
+      if (left <= 0) return NextResponse.json({ error: cap ? freeCapUsed(cap, capped.monthly) : freeLeftWords(0, capped.monthly, capped.words), pro: true, plus: !!cap, freeCap: act }, { status: 403 })
+    }
+    return null
+  }
+  const capLater = action === 'brief_read'
   if (g.access === 'paid') {
     const v = paidAllows(action)
     if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
-    const capped = paidCapOf(action, g.trialing)
-    if (capped) {
-      const left = await freeLeft(admin, userId, capped.feature, capped.monthly, g.plusSince)
-      if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
-      if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing, g.plusResets), pro: true, freeCap: action }, { status: 403 })
-    }
+    const refused = capLater ? null : await capRefusal(action)
+    if (refused) return refused
   }
   // PRO: 100 sets of brand scripts a billing month (gate proScripts). A count
   // that fails lets the set through, as Pro's other allowances do
@@ -824,13 +892,8 @@ export async function POST(request: Request) {
     // that Plus has says what Plus gives, and a used cap says Plus's number.
     const plusLock = PLUS_OFFERED ? PLUS_ONLY_ACTIONS[action] : undefined
     if (!v.ok) return NextResponse.json({ error: plusLock ? PLUS_LOCKS[plusLock].line : v.error, pro: true, plus: !!plusLock }, { status: 403 })
-    const capped = FREE_CAPPED[action]
-    if (capped) {
-      const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
-      if (left === null) return NextResponse.json({ error: `MVP could not count your free ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
-      const cap = PLUS_OFFERED ? CAP_OF_ACTION[action] : undefined
-      if (left <= 0) return NextResponse.json({ error: cap ? freeCapUsed(cap, capped.monthly) : freeLeftWords(0, capped.monthly, capped.words), pro: true, plus: !!cap, freeCap: action }, { status: 403 })
-    }
+    const refused = capLater ? null : await capRefusal(action)
+    if (refused) return refused
   }
   const brandId = typeof body.brandId === 'string' ? body.brandId.slice(0, 80) : ''
   const now = new Date().toISOString()
@@ -1086,7 +1149,15 @@ export async function POST(request: Request) {
     // The last chunk of a collection says how far SCOUT got.
     // A member may mark a WHOLE collection only (a partial one is an admin's
     // to record), so nobody can tell every member to skip a day's collection.
-    if (body.collected && typeof body.collected === 'object' && (tier === 'admin' || ((body.collected as { complete?: unknown }).complete === true && Number((body.collected as { pages?: unknown }).pages) >= 40))) {
+    // A MEMBER'S "WHOLE" IS CHECKED, NOT TAKEN ON THEIR WORD (overnight audit,
+    // 2026-12-20): the stamp hides every brand not seen in the 3 hours before
+    // it from every member's search, and marks brands as left. So a member's
+    // stamp counts only when the brands seen in those 3 hours really are most
+    // of the list (wholeRunSeen), which a short or forged list never is.
+    const memberWhole = tier !== 'admin' && body.collected && typeof body.collected === 'object'
+      && (body.collected as { complete?: unknown }).complete === true && Number((body.collected as { pages?: unknown }).pages) >= 40
+      && await wholeRunSeen(admin, hasLeft, now)
+    if (body.collected && typeof body.collected === 'object' && (tier === 'admin' || memberWhole)) {
       const c = body.collected as { complete?: unknown; pages?: unknown; totalPages?: unknown }
       await admin.from('trybe_directory_meta').upsert({ key: 'collected', value: { at: now, complete: c.complete === true, pages: Number(c.pages) || null, totalPages: Number(c.totalPages) || null }, updated_at: now })
       // The collector's joined brands are on TRYBE though their Discover list
@@ -1793,6 +1864,8 @@ export async function POST(request: Request) {
             ? kickoffUserPrompt({ coreMessage: settings.coreMessage, creator, brand: facts })
             : `CREATOR FACTS:\n${creator.join('\n') || '(none)'}\n\nBRAND:\n${brandBlock(facts)}`) + voiceBlock(voice) + AMOUNT_RETRY(firstHit) }],
         })
+        // The second try costs too, so it counts toward the month's AI ceiling.
+        try { const u = usageFromAnthropic(again); recordUsage({ userId, tier, feature: 'trybe_outreach_kickoff', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
         text = tidyDraft(scrubBanned((again.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1500)
       }
       if (!text) return NextResponse.json({ error: 'The message came back empty. Try again.' }, { status: 502 })
@@ -2019,12 +2092,16 @@ export async function POST(request: Request) {
         system: VIDEO_PLAN_SYSTEM(BANNED_RULE, !!contextText),
         messages: [{ role: 'user', content: userContent }],
       })
-      try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_video_plan', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       const answer = (msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')
       const parsed = parseVideoPlan(answer, reviewCorpus(buyerReviews))
+      // A SET IS COUNTED ONLY WHEN ONE IS SHOWN (overnight audit, 2026-12-20):
+      // an answer MVP could not read is kept as a cost (the context feature,
+      // which no allowance counts), never as one of the month's sets. The
+      // counted row is waited for, so the set is never left uncounted.
+      try { const u = usageFromAnthropic(msg); await recordUsageNow({ userId, tier, feature: parsed ? 'trybe_video_plan' : 'trybe_video_plan_context', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
       // How many videos stand on this week's winning templates, said in the answer.
       const fromTemplates = onTemplates((parsed?.videos || []) as unknown as Array<Record<string, unknown>>, templatesRead, 'frame')
-      if (!parsed) return NextResponse.json({ error: 'The plan came back in a shape MVP could not read. Try again.' }, { status: 502 })
+      if (!parsed) return NextResponse.json({ error: 'The plan came back in a shape MVP could not read. Nothing was counted. Try again.' }, { status: 502 })
       // EVERY VIDEO FOLLOWS THE CONTEXT: each one checked (the names it must
       // use, where it is filmed), and the ones that missed rewritten once. What
       // came of it is kept on the set and said on screen.
@@ -3836,10 +3913,13 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     }
     // Redirects followed by hand, each hop checked: a link in a message may
     // not bounce MVP's server onto a private address.
+    // Each hop resolved and checked, and never an Amazon page (lib/ssrf-guard
+    // safeFetch; overnight audit, 2026-12-20).
     const fetchHops = async (start: string): Promise<{ res: Response; url: string }> => {
       let next = start
       for (let hop = 0; hop < 5; hop++) {
-        assertPublicHttpUrl(next)
+        if (isAmazonPageUrl(next)) throw new Error('it leads to an Amazon page, which MVP does not open')
+        await assertPublicHttpUrlResolved(next)
         const res = await fetch(next, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': UA } })
         const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
         if (!loc) return { res, url: next }
@@ -3866,8 +3946,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
         const onSignIn = /accounts\.google\.com|ServiceLogin|\/signin/i.test(landed)
         if (onSignIn || !res.ok) return { ...base, why: answerWhy(link.kind, res.status, onSignIn) }
         const ct = res.headers.get('content-type') || ''
-        const bytes = Buffer.from(await res.arrayBuffer())
-        if (bytes.byteLength > 12 * 1024 * 1024) return { ...base, why: 'The file is over 12 MB. Open it to read it.' }
+        const bytes = await bodyUpTo(res, 12 * 1024 * 1024)
+        if (!bytes) return { ...base, why: 'The file is over 12 MB. Open it to read it.' }
         const head = bytes.subarray(0, 12).toString('latin1')
         const isPdf = /pdf/i.test(ct) || head.startsWith('%PDF')
         const img = /^image\/(png|jpeg|gif|webp)/i.exec(ct)?.[0]?.toLowerCase() || (head.startsWith('\x89PNG') ? 'image/png' : head.startsWith('\xff\xd8') ? 'image/jpeg' : null)
@@ -3954,9 +4034,14 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // is said (a PDF, an image, a page that needs signing in).
     const url = typeof body.url === 'string' ? body.url.trim().slice(0, 1000) : ''
     try { assertPublicHttpUrl(url) } catch { return NextResponse.json({ error: 'That brief link cannot be opened by MVP.' }, { status: 400 }) }
+    if (isAmazonPageUrl(url)) return NextResponse.json({ ok: true, text: null, why: 'That link is an Amazon page, which MVP does not open. Open it to read it.' })
     // A brief is the brand's, the same for every member: read once a week per
     // brand and kept (TRYBE's links are often signed and change each time).
-    const cacheKey = brandId ? `brief:${brandId}` : null
+    // Kept under the brand AND the link's address without its signature, so
+    // a brief is only ever answered for the link it was read from: a member
+    // cannot put their own page's words under a brand for everyone, and a
+    // brand's new brief link is read fresh (overnight audit, 2026-12-20).
+    const cacheKey = brandId ? briefCacheKey(brandId, url) : null
     if (cacheKey) {
       const { data: hit } = await admin.from('trybe_directory_meta').select('value, updated_at').eq('key', cacheKey).maybeSingle()
       const v = hit?.value as { text?: string } | undefined
@@ -3964,22 +4049,15 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     }
     const keep = async (text: string | null) => { if (text && cacheKey) { try { await admin.from('trybe_directory_meta').upsert({ key: cacheKey, value: { text }, updated_at: now }) } catch { /* read again next time */ } } }
     try {
-      // Redirects followed by hand, each hop checked: a public link may not
-      // bounce MVP's server onto a private address.
-      let next = briefFetchUrl(url)
-      let res: Response | null = null
-      for (let hop = 0; hop < 4; hop++) {
-        assertPublicHttpUrl(next)
-        res = await fetch(next, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': 'Mozilla/5.0 (MVP Affiliate brief reader)' } })
-        const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
-        if (!loc) break
-        next = new URL(loc, next).toString()
-      }
-      if (!res) throw new Error('no answer')
+      // Every hop resolved and checked (lib/ssrf-guard safeFetch): a public
+      // link may not bounce MVP's server onto a private address or an Amazon
+      // page, and a file over 12 MB is stopped while it arrives.
+      const next = briefFetchUrl(url)
+      const res = await safeFetch(next, { signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': 'Mozilla/5.0 (MVP Affiliate brief reader)' } })
       if (!res.ok) return NextResponse.json({ ok: true, text: null, why: `The brief link answered ${res.status}. Open it to read it.` })
       const ct = res.headers.get('content-type') || ''
-      const bytes = Buffer.from(await res.arrayBuffer())
-      if (bytes.byteLength > 12 * 1024 * 1024) return NextResponse.json({ ok: true, text: null, why: 'The brief file is over 12 MB. Open it to read it.' })
+      const bytes = await bodyUpTo(res, 12 * 1024 * 1024)
+      if (!bytes) return NextResponse.json({ ok: true, text: null, why: 'The brief file is over 12 MB. Open it to read it.' })
       // A PDF or a picture (Seb, 2026-10-13: Audien's brief is a PDF): read
       // by Claude, which reads both, and copied out as plain words.
       const head = bytes.subarray(0, 12).toString('latin1')
@@ -3987,6 +4065,8 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       const img = /^image\/(png|jpeg|gif|webp)/i.exec(ct)?.[0]?.toLowerCase()
         || (head.startsWith('\x89PNG') ? 'image/png' : head.startsWith('\xff\xd8') ? 'image/jpeg' : null)
       if (isPdf || img) {
+        const capped = await capRefusal(action)
+        if (capped) return capped
         const spend = await spendGate(userId, tier, { counted: g.access === 'free' })
         if (spend) return spend
         try {
@@ -3997,7 +4077,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             messages: [{ role: 'user', content: [isPdf ? { type: 'document', source } : { type: 'image', source: source as any }, { type: 'text', text: 'Copy out this brief.' }] as any }],
           })
-          try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_brief_read', model: FIT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
+          try { const u = usageFromAnthropic(msg); await recordUsageNow({ userId, tier, feature: 'trybe_brief_read', model: FIT_MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
           const text = (msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('').trim().slice(0, 6000)
           if (text.length < 40) return NextResponse.json({ ok: true, text: null, why: `The brief ${isPdf ? 'PDF' : 'picture'} has almost no words MVP could read. Open it to read it.` })
           await keep(text)
@@ -4044,8 +4124,18 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     // in their own column (migration 474) so a collection never undoes them.
     const page = readPageFacts({ rating: body.rating, reviews: body.reviews, earnings: body.earnings })
     const patch: Record<string, unknown> = {}
-    if (creators != null) patch.total_creators = creators
-    if (score != null) patch.trybe_score = score
+    // SHARED, SO BOUNDED FOR A MEMBER (overnight audit, 2026-12-20): every
+    // member's lists read these, so a member's page read may move a kept
+    // number only as far as a real page between two views could (creators at
+    // most double plus 50 or halve, the score at most 40 points). An admin's
+    // read changes it outright. A number outside that is not written.
+    type Kept = { total_creators?: number | null; trybe_score?: number | null }
+    const kept: Kept | null = brandId && tier !== 'admin' && (creators != null || score != null)
+      ? (((await admin.from('trybe_directory').select('total_creators, trybe_score').eq('brand_id', brandId).maybeSingle()).data || null) as Kept | null)
+      : null
+    const near = (fresh: number, had: number | null | undefined, ok: (a: number, b: number) => boolean) => had == null || ok(fresh, had)
+    if (creators != null && near(creators, kept?.total_creators, (a, b) => a <= b * 2 + 50 && a >= Math.floor(b / 2))) patch.total_creators = creators
+    if (score != null && near(score, kept?.trybe_score, (a, b) => Math.abs(a - b) <= 40)) patch.trybe_score = score
     if (!brandId || (!Object.keys(patch).length && !parts && !page)) return NextResponse.json({ ok: true, saved: false })
     const withParts: Record<string, unknown> = parts || score != null ? { ...patch, ...(parts ? { trybe_score_parts: parts } : {}), trybe_score_at: new Date().toISOString() } : { ...patch }
     if (page) withParts.trybe_page = { ...page, at: new Date().toISOString() }
@@ -4377,6 +4467,11 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       // writer is told so. Pay words are no longer refused (Seb, 2026-12-19:
       // "lift the pay word ban"); a sum of money that neither the creator nor
       // the brand wrote is written again once, then not shown.
+      // ONE PRESS, ONE REPLY COUNTED (overnight audit, 2026-12-20): the tries
+      // are added up and recorded once, as a suggested reply when one is
+      // shown, and as a cost no allowance counts when none is.
+      const spent = { input: 0, output: 0 }
+      const settle = (shown: boolean) => recordUsageNow({ userId, tier, feature: shown ? 'trybe_outreach_reply' : 'trybe_outreach_reply_try', model: MODEL, input: spent.input, output: spent.output })
       const ask = async (extra: string) => {
         const msg = await createAnthropicClient().messages.create({
           model: MODEL,
@@ -4384,9 +4479,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
           system: REPLY_SYSTEM(BANNED_RULE) + (voice.length ? `\n${VOICE_RULE}` : ''),
           messages: [{ role: 'user', content: replyUserPrompt({ coreMessage: settings.coreMessage, creator, brandName, messages, steps }) + voiceBlock(voice) + extra }],
         })
-        try { const u = usageFromAnthropic(msg); recordUsage({ userId, tier, feature: 'trybe_outreach_reply', model: MODEL, input: u.input, output: u.output }) } catch { /* best-effort */ }
+        try { const u = usageFromAnthropic(msg); spent.input += u.input; spent.output += u.output } catch { /* best-effort */ }
         return tidyDraft(scrubBanned((msg.content as Array<{ type: string; text?: string }>).map(b => b.type === 'text' ? b.text || '' : '').join('')), 1200)
       }
+      try {
       let text = await ask('')
       const own = [settings.coreMessage, ...creator, ...voice.map((v) => v.text), ...messages.map((m) => m.text)]
       const firstHit = text ? madeUpAmount(text, own) : null
@@ -4394,11 +4490,13 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       // NEVER SAYS A STEP IS DONE THAT WAS NOT TICKED: written again once, then refused.
       const claimed = (t: string) => claimsUnticked(t, steps).map(k => REPLY_STEPS.find(s => s.id === k)!.done.toLowerCase())
       if (text && claimed(text).length) text = await ask(`\n\n(Your last try said the creator ${claimed(text).join(' and ')}, which they have not ticked. Do not say that. If it is the next step, say they will do it next.)`)
-      if (!text) return NextResponse.json({ error: 'The suggestion came back empty. Try again.' }, { status: 502 })
+      if (!text) { await settle(false); return NextResponse.json({ error: 'The suggestion came back empty. Nothing was counted. Try again.' }, { status: 502 }) }
       const still = madeUpAmount(text, own)
-      if (still) return NextResponse.json({ error: `The suggestion kept saying “${still}”, a sum of money neither you nor the brand wrote, and MVP never writes one. It is not shown. Press Suggest another.` }, { status: 502 })
-      if (claimed(text).length) return NextResponse.json({ error: `The suggestion kept saying you ${claimed(text).join(' and ')}, which you have not ticked, so it is not shown. Tick it if it is true, or press Suggest another.` }, { status: 502 })
+      if (still) { await settle(false); return NextResponse.json({ error: `The suggestion kept saying “${still}”, a sum of money neither you nor the brand wrote, and MVP never writes one. It is not shown or counted. Press Suggest another.` }, { status: 502 }) }
+      if (claimed(text).length) { await settle(false); return NextResponse.json({ error: `The suggestion kept saying you ${claimed(text).join(' and ')}, which you have not ticked, so it is not shown or counted. Tick it if it is true, or press Suggest another.` }, { status: 502 }) }
+      await settle(true)
       return NextResponse.json({ ok: true, text, blanks: replyBlanks(text) })
+      } catch (e) { if (spent.input || spent.output) await settle(false); throw e }
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? `MVP could not write a suggestion: ${e.message}` : 'MVP could not write a suggestion.' }, { status: 502 })
     }

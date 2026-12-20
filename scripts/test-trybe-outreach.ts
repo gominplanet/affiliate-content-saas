@@ -527,7 +527,7 @@ check('a late answer for another conversation is dropped', /const current = open
   check('blanks are found once each', JSON.stringify(replyBlanks('Our rate is [your rate]. Ship to [your address]. [your rate]')) === JSON.stringify(['[your rate]', '[your address]']) && replyBlanks('no blanks').length === 0)
   const ROUTE3 = readFileSync('app/api/labs/trybe/route.ts', 'utf8'), INBOX3 = readFileSync('components/labs/TrybeInbox.tsx', 'utf8')
   const sr = ROUTE3.slice(ROUTE3.indexOf("action === 'suggest_reply'"), ROUTE3.indexOf("action === 'edit'"))
-  check('suggest reply is spend-gated, recorded, and refuses when the last message is yours', /spendGate\(userId, tier\)/.test(sr) && /feature: 'trybe_outreach_reply'/.test(sr) && /The last message is yours/.test(sr) && /blanks: replyBlanks\(text\)/.test(sr))
+  check('suggest reply is spend-gated, recorded, and refuses when the last message is yours', /spendGate\(userId, tier\)/.test(sr) && /feature: shown \? 'trybe_outreach_reply' : 'trybe_outreach_reply_try'/.test(sr) && /await settle\(true\)/.test(sr) && /The last message is yours/.test(sr) && /blanks: replyBlanks\(text\)/.test(sr))
   check('the inbox will not send a suggestion with blanks left, and can go back to what you wrote', /blanksLeft\.length > 0\}/.test(INBOX3) && /Fill in before sending/.test(INBOX3) && /setBeforeSuggest\(b => b \?\? reply\)/.test(INBOX3) && /if \(openRef\.current !== id\) return \/\/ another conversation/.test(INBOX3))
 }
 
@@ -610,7 +610,7 @@ check('a late answer for another conversation is dropped', /const current = open
   check('a ticked step may be said', claimsUnticked("We've read your brief and requested a sample.", { brief: true, sample: true, partnershipAds: false }).length === 0)
   const p = replyUserPrompt({ coreMessage: 'x', creator: [], brandName: 'B', messages: [{ mine: false, who: 'B', text: 'Hi' }], steps: { brief: true, sample: false, partnershipAds: false } })
   check('the writer is told what is done and what is not ticked', /WHERE THE CREATOR STANDS[\s\S]*Read the creative brief: done[\s\S]*Requested the sample: not ticked/.test(p) && /Say a step is done ONLY when it says "done"/.test(REPLY_SYSTEM('')))
-  check('a reply that still claims an unticked step is refused, not shown', /if \(text && claimed\(text\)\.length\) text = await ask\(/.test(ROUTE) && /if \(claimed\(text\)\.length\) return NextResponse\.json\(\{ error: `The suggestion kept saying you/.test(ROUTE) && /replyUserPrompt\(\{ coreMessage: settings\.coreMessage, creator, brandName, messages, steps \}\)/.test(ROUTE))
+  check('a reply that still claims an unticked step is refused, not shown', /if \(text && claimed\(text\)\.length\) text = await ask\(/.test(ROUTE) && /if \(claimed\(text\)\.length\) \{ await settle\(false\); return NextResponse\.json\(\{ error: `The suggestion kept saying you/.test(ROUTE) && /replyUserPrompt\(\{ coreMessage: settings\.coreMessage, creator, brandName, messages, steps \}\)/.test(ROUTE))
   check('the Inbox asks for the ticks before suggesting and sends them', /Before MVP suggests a reply, tick what is true/.test(INBOX) && /voice: readVoice\(\), steps,/.test(INBOX) && /REPLY_STEPS\.map\(s => \(/.test(INBOX))
 }
 

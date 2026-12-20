@@ -7,14 +7,14 @@
 // POST { action }:
 //   list                          the creator's campaigns, and the month's allowance
 //   get      { id }               one campaign: its setup and every script
-//   save     { id?, campaign }    create or update a campaign's setup
+//   save     { id, campaign }     update a campaign's setup (a new one is refused: 410)
 //   delete   { id }               a campaign and its scripts
 //   rules    { id, briefText?, trybe? }  the rules read from everything MVP has
 //                                 for the brand (TRYBE's brief, what the brand sent,
 //                                 its own description, anything pasted) and folded
 //                                 onto the setup; the answer says what was read
-//   write    { id }               the next round (up to 10): written, checked,
-//                                 broken ones rewritten up to twice, saved
+//   write    { id }               closed (410): no more rounds since the batch
+//                                 door closed on 2026-12-16 (lib/trybe-batch BATCHES_CLOSED)
 //   rewrite  { id, idx, note? }   one script written again, with the creator's note
 //   update   { id, idx, patch }   edit a script, its status or its submission link
 //   remove   { id, idx }          take one script out
@@ -38,8 +38,8 @@ import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { directionParts, directionText, directionRule } from '@/lib/brand-direction'
 import type { RuleSource } from '@/lib/studio-rules'
 import {
-  readCampaign, runRound, checkScript, planSlots, parseScripts, writerSystem, writerPrompt, rulesFromReply, notReadyWords,
-  estimateSeconds, rulesInput, claimsFromReply, contextFromReply, contextInput, contextStale, RULES_SYSTEM, CONTEXT_SYSTEM, BATCH_ROUND, MAX_PER_CAMPAIGN, SCRIPT_STATUSES, scriptFromRow,
+  readCampaign, checkScript, planSlots, parseScripts, writerSystem, writerPrompt, rulesFromReply,
+  estimateSeconds, rulesInput, claimsFromReply, contextFromReply, contextInput, contextStale, RULES_SYSTEM, CONTEXT_SYSTEM, MAX_PER_CAMPAIGN, SCRIPT_STATUSES, scriptFromRow, BATCHES_CLOSED,
   type Campaign, type Script, type ScriptStatus, type Ask, type ContextPlan,
 } from '@/lib/trybe-batch'
 
@@ -155,8 +155,16 @@ export async function POST(req: NextRequest) {
     const ids = ((data ?? []) as Array<{ id: string }>).map((r) => r.id)
     const counts = new Map<string, { all: number; accepted: number }>()
     if (ids.length) {
-      const { data: rows } = await db.from('trybe_campaign_scripts').select('campaign_id,status').in('campaign_id', ids).limit(20000)
-      for (const r of (rows ?? []) as Array<{ campaign_id: string; status: string }>) {
+      // Paged: the database answers at most 1,000 rows a read, and 50 batches
+      // can hold far more scripts than that.
+      const rows: Array<{ campaign_id: string; status: string }> = []
+      for (let from = 0; from < 20_000; from += 1000) {
+        const { data: page, error: pageErr } = await db.from('trybe_campaign_scripts').select('campaign_id,status').in('campaign_id', ids).order('id', { ascending: true }).range(from, from + 999)
+        if (pageErr) return NextResponse.json({ error: `MVP could not count the scripts in your batches: ${pageErr.message}` }, { status: 500 })
+        rows.push(...((page ?? []) as typeof rows))
+        if (!page || page.length < 1000) break
+      }
+      for (const r of rows) {
         const k = counts.get(r.campaign_id) || { all: 0, accepted: 0 }
         k.all++; if (r.status === 'accepted') k.accepted++
         counts.set(r.campaign_id, k)
@@ -173,6 +181,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'save') {
+    // No new batch since the door closed (lib/trybe-batch BATCHES_CLOSED);
+    // a batch made before is still saved when its setup changes.
+    if (!id) return NextResponse.json({ error: BATCHES_CLOSED, closed: true }, { status: 410 })
     const c = readCampaign(body.campaign, id)
     // A context that changed is read again before it is kept (once the brief
     // gave claims; a campaign still being set up is read with the rules).
@@ -270,27 +281,9 @@ export async function POST(req: NextRequest) {
   const scripts = await loadScripts(db, id)
 
   if (action === 'write') {
-    const missing = notReadyWords(c)
-    if (missing.length) return NextResponse.json({ error: `Before writing, add ${missing.join(', ')}.` }, { status: 400 })
-    const a = await allowance(db, ownerId, tier)
-    const room = Math.min(BATCH_ROUND, c.target - scripts.length, MAX_PER_CAMPAIGN - scripts.length, a.left === null ? BATCH_ROUND : a.left)
-    if (scripts.length >= c.target) return NextResponse.json({ ok: true, scripts: [], done: true, allowance: a, said: `All ${c.target} scripts are written.` })
-    if (room <= 0) return NextResponse.json({ error: `You have used all ${a.limit} batch scripts for this month${a.resetLabel ? `. More on ${a.resetLabel}` : ''}.${a.introNote ? ` ${a.introNote}` : ''}`, limitReached: true, allowance: a }, { status: 429 })
-    const spend = await spendGate(userId, tier)
-    if (spend) return spend
-    let round
-    try {
-      round = await runRound(c, scripts, room, withBrand(writerAsk(userId, tier), await brandWords(db, userId, c.brandId, c.brandName || '')), { budgetMs: 200_000 })
-    } catch (e) {
-      return NextResponse.json({ error: `MVP could not write this round: ${e instanceof Error ? e.message : 'no answer'}. Nothing was counted; press Keep writing to try again.` }, { status: 502 })
-    }
-    if (!round.scripts.length) return NextResponse.json({ error: 'The writer answered in a shape MVP could not read, so nothing was saved or counted. Press Keep writing to try again.' }, { status: 502 })
-    const now = new Date().toISOString()
-    const { error } = await db.from('trybe_campaign_scripts').insert(round.scripts.map((s) => ({ ...scriptToRow(s), campaign_id: id, user_id: ownerId, created_at: now, updated_at: now })))
-    if (error) return NextResponse.json({ error: tableMissing(error) ? NEEDS_SQL : `The scripts were written but not saved: ${error.message}` }, { status: 500 })
-    await db.from('trybe_campaigns').update({ updated_at: now }).eq('id', id).eq('user_id', ownerId)
-    const total = scripts.length + round.scripts.length
-    return NextResponse.json({ ok: true, scripts: round.scripts, missing: round.missing, done: total >= c.target, total, allowance: await allowance(db, ownerId, tier) })
+    // THE BATCH DOOR IS CLOSED (lib/trybe-batch BATCHES_CLOSED): no more rounds
+    // are written into a batch, for any plan. The scripts already written stay.
+    return NextResponse.json({ error: BATCHES_CLOSED, closed: true, scripts: [], total: scripts.length }, { status: 410 })
   }
 
   if (action === 'recheck') {

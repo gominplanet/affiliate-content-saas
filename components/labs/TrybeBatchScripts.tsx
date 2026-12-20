@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Plus, Trash2, ChevronLeft, ChevronRight, Wand2, Download, FileText, RefreshCw, Star, Pencil, Check, X, Square, Play, AlertTriangle, Search, ArrowLeft } from 'lucide-react'
 import {
-  readCampaign, seedCampaign, planSummary, paceWords, notReadyWords, suggestDeny, storySeconds, SCRIPT_STATUSES, MAX_PER_CAMPAIGN, DEFAULT_ANGLES, DEFAULT_HOOKS,
+  readCampaign, seedCampaign, planSummary, paceWords, notReadyWords, suggestDeny, storySeconds, SCRIPT_STATUSES, MAX_PER_CAMPAIGN, DEFAULT_ANGLES, DEFAULT_HOOKS, BATCHES_CLOSED,
   type Campaign, type Script, type ScriptStatus,
 } from '@/lib/trybe-batch'
 import { addBrandPdf } from '@/lib/trybe-brand-pdf-client'
@@ -540,29 +540,9 @@ export function Scripts({ c, scripts, setScripts, setAllowance, onSetup, autoSta
   const [bulk, setBulk] = useState<string | null>(null)
   const [making, setMaking] = useState<string | null>(null)
 
-  const writeAll = async () => {
-    stop.current = false; setRunning(true); setRunErr(null)
-    let total = scripts.length
-    while (!stop.current && total < c.target) {
-      setRunNote(`Writing scripts ${total + 1} to ${Math.min(c.target, total + 10)} of ${c.target}, and checking each against your rules`)
-      const r = await call('write', { id: c.id }, 295_000)
-      if (r.allowance) setAllowance(r.allowance as Allowance)
-      if (r.error) { setRunErr(r.error); break }
-      const got = (r.scripts as Script[]) || []
-      setScripts((s) => [...s, ...got])
-      total += got.length
-      if (r.done || !got.length) break
-    }
-    setRunning(false); setRunNote(null)
-  }
-  // Once only, however often the list redraws.
-  const autoRan = useRef(false)
-  useEffect(() => {
-    if (!autoStart || autoRan.current || scripts.length >= c.target) return
-    autoRan.current = true
-    void writeAll()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStart])
+  // No rounds are written any more (lib/trybe-batch BATCHES_CLOSED): the
+  // batch opens to read, change, check and download what it has.
+  void autoStart; void setAllowance; void setRunNote
   const replace = (s: Script) => setScripts((all) => all.map((x) => (x.idx === s.idx ? s : x)))
   const rewrite = async (idx: number, note = '') => {
     const r = await call('rewrite', { id: c.id, idx, note }, 200_000)
@@ -631,11 +611,13 @@ export function Scripts({ c, scripts, setScripts, setAllowance, onSetup, autoSta
       <div className="flex flex-wrap items-center gap-2">
         {running
           ? <button className={btn} style={btnSoft} onClick={() => { stop.current = true }}><Square size={14} /> Stop after this round</button>
-          : scripts.length < c.target && <button className={btn} style={btnMain} disabled={!!bulk} onClick={() => void writeAll()}><Play size={14} /> {scripts.length ? 'Keep writing' : `Write ${c.target} scripts`}</button>}
+          : null}
         <button className={btn} style={btnSoft} disabled={running || !!bulk || !scripts.length} onClick={() => void recheck()}><RefreshCw size={14} /> Check all again</button>
         {picked.size > 0 && <button className={btn} style={btnSoft} disabled={running || !!bulk} onClick={() => void rewritePicked()}><Wand2 size={14} /> Rewrite {picked.size} picked</button>}
         {reds > 0 && <button className="text-[12.5px] font-semibold" style={{ color: ACCENT }} onClick={() => setPicked(new Set(scripts.filter((s) => s.checks.state === 'red').map((s) => s.idx)))}>{reds === 1 ? 'Pick the red one' : `Pick the ${reds} red`}</button>}
       </div>
+      {/* The batch door is closed: no more rounds, said where the writing button was. */}
+      {scripts.length < c.target && !running && <p className="text-[12.5px]" style={soft}>{BATCHES_CLOSED}</p>}
       {(runNote || bulk) && <p className="text-[13px] inline-flex items-center gap-2" style={soft}><Loader2 size={14} className="animate-spin" /> {runNote || bulk}</p>}
       {runErr && <p className="text-[13px]" style={{ color: RED }}>{runErr}</p>}
       {canEdit && scripts.length > 0 && <TrybeBatchEdits c={c} scripts={scripts} onEdits={setEdits} />}
@@ -808,7 +790,8 @@ export function PlanCard({ c, read, scripts, onStart, onChange, onFix, onUsePlac
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <button className={btn} style={btnMain} disabled={!!busy || p.missing.length > 0 || p.left === 0} onClick={onStart}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Start writing</button>
+            {/* No Start writing: the batch door is closed (lib/trybe-batch BATCHES_CLOSED). */}
+            <p className="text-[12.5px] w-full" style={soft}>{BATCHES_CLOSED}</p>
             <button className={btn} style={btnSoft} disabled={!!busy} onClick={onChange}><Pencil size={14} /> Change something</button>
           </div>
         </div>

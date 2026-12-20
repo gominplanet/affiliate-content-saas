@@ -246,6 +246,30 @@ export function recordAnthropicUsage(
   })
 }
 
+/** THE SAME ROW, WAITED FOR (overnight audit, 2026-12-20). For a use that a
+ *  monthly allowance counts (a set of brand scripts, a suggested reply, a
+ *  brief read): a serverless function can be frozen once it has answered, and
+ *  a row still in flight then is never written, so the use is never counted.
+ *  Waits at most 5 seconds and never throws. */
+export async function recordUsageNow(o: RecordOpts): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const write = admin.from('ai_usage').insert({
+      user_id: o.userId ?? null,
+      tier: o.tier ?? null,
+      feature: o.feature,
+      model: o.model,
+      input_tokens: Math.max(0, Math.round(o.input ?? 0)),
+      output_tokens: Math.max(0, Math.round(o.output ?? 0)),
+      web_searches: Math.max(0, Math.round(o.webSearches ?? 0)),
+      images: Math.max(0, Math.round(o.images ?? 0)),
+    }).then(undefined, () => {})
+    await Promise.race([write, new Promise((r) => setTimeout(r, 5_000))])
+  } catch {
+    /* no-op: telemetry must never break generation */
+  }
+}
+
 /** Fire-and-forget. Never throws — a logging failure must not affect
  *  the user's generation. */
 export function recordUsage(o: RecordOpts): void {

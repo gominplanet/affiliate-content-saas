@@ -48,7 +48,7 @@ check('migration 483 is safe to run twice and server only', /create table if not
 
 // ── the allowances, where they are counted ──
 const R = read('app/api/labs/trybe/route.ts'), S = read('lib/review-edit-server.ts'), MU = read('app/api/music-bed/route.ts')
-check('the TRYBE page counts the trial’s scripts, brief reads, replies and requests a day', /const trialing = access === 'paid' && planState\.trialing/.test(R) && /const capped = paidCapOf\(action, g\.trialing\)/.test(R) && /g\.trialing \? \{ \.\.\.base, dailyCap: plusAllowances\(true\)\.dailySends \} : base/.test(R) && /trial: g\.trialing \? \{ days: TRYBE_TRIAL_DAYS, endsAt: g\.trialEndsAt \} : null/.test(R))
+check('the TRYBE page counts the trial’s scripts, brief reads, replies and requests a day', /const trialing = access === 'paid' && planState\.trialing/.test(R) && /const capped = paidCapOf\(act, g\.trialing\)/.test(R) && /g\.trialing \? \{ \.\.\.base, dailyCap: plusAllowances\(true\)\.dailySends \} : base/.test(R) && /trial: g\.trialing \? \{ days: TRYBE_TRIAL_DAYS, endsAt: g\.trialEndsAt \} : null/.test(R))
 check('the Video Builder’s videos and the music tracks follow the trial, never a quarter', /plusAllowances\(trybeTrial\)\.videos/.test(S) && /const cap = plus \? plusAllowances\(trial\)\.music : musicCapFor/.test(MU) && /const limit = cap === null \? null : plus \? cap : introCap\(cap, subscribedAt\)/.test(MU))
 
 // ── the pages ──

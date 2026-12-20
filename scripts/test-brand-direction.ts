@@ -94,7 +94,7 @@ check('Script writer: the brief from the page, else the one MVP kept; the chat r
 const IDEAS = read('components/labs/TrybeVideoIdeas.tsx')
 check('Script writer\u2019s page reads the chat through SCOUT before writing, sends it, and says what went in', /await readBrandChat\(\{ id: brandId, name \}\)/.test(IDEAS) && /\{ chat: \{ messages: chatLines \} \}/.test(IDEAS) && /planFollowedWords\(plan, name\)/.test(IDEAS))
 const BATCH = read('app/api/labs/trybe-batch/route.ts')
-check('batch scripts: every round and every rewrite get the brand\u2019s words', (BATCH.match(/withBrand\(writerAsk\(userId, tier\), await brandWords\(db, userId, c\.brandId, c\.brandName \|\| ''\)\)/g) || []).length === 2)
+check('batch scripts: every rewrite gets the brand\u2019s words (no rounds are written since the batch door closed)', (BATCH.match(/withBrand\(writerAsk\(userId, tier\), await brandWords\(db, userId, c\.brandId, c\.brandName \|\| ''\)\)/g) || []).length === 1 && /return NextResponse\.json\(\{ error: BATCHES_CLOSED, closed: true, scripts: \[\]/.test(BATCH))
 const PHONE = read('components/labs/TrybePhone.tsx')
 check('the phone says what it will follow (as last read on the computer) and what a script followed', /directionWords\(follows, brand, true\)/.test(PHONE) && /Saved to memory from your computer/.test(PHONE) && /directionWords\(followed, set\.brandName \|\| 'the brand'\)/.test(PHONE) && /onScripts\(p\.scripts, readDirectionFrom\(p\.check\?\.from\)\)/.test(PHONE))
 const VB = read('components/labs/TrybeStudioScripts.tsx')

@@ -162,6 +162,12 @@ export function scriptFromRow(r: Record<string, unknown>): Script {
 }
 
 export const BATCH_ROUND = 10
+/** THE BATCH DOOR IS CLOSED (Seb, 2026-12-16: "We should just let people do
+ *  10 quick scripts at a time"). No new batch is made and no more rounds are
+ *  written into one; a batch made before still opens to read, change, check
+ *  and download. Said by the server when asked anyway, and by the page in
+ *  place of the writing buttons. */
+export const BATCHES_CLOSED = 'Batches are closed: MVP writes brand scripts 10 at a time on the brand\u2019s page now. This batch keeps the scripts already written, to read, change and download.'
 export const MAX_PER_CAMPAIGN = 300
 export const DEFAULT_TARGET = 50
 export const DEFAULT_ANGLES = ['Stress', 'Thing nobody thinks of', 'Relief', 'Aha moment']

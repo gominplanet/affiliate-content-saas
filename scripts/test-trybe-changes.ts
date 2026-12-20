@@ -92,10 +92,10 @@ check('the middle half needs 4 lengths', middleHalf([10, 20, 30]) === null && JS
   check('an HTML brief becomes its words', !!html.text && /Everything about the Atom Air is light/.test(html.text) && /- Audien Atom Air & more/.test(html.text) && !/<|x\{\}/.test(html.text))
   check('a PDF or an empty page says why, never pretends', /PDF/.test(briefFromBody('application/pdf', '').why || '') && /almost no words/.test(briefFromBody('text/html', '<div></div>').why || ''))
   const r = read('app/api/labs/trybe/route.ts')
-  check('MVP opens a brief link with every redirect checked', /action === 'brief_read'/.test(r) && /redirect: 'manual'/.test(r) && /assertPublicHttpUrl\(next\)/.test(r))
+  check('MVP opens a brief link with every redirect checked (resolved, never an Amazon page, stopped past 12 MB)', /action === 'brief_read'/.test(r) && /const res = await safeFetch\(next, \{ signal: AbortSignal\.timeout\(15_000\)/.test(r) && /if \(isAmazonPageUrl\(url\)\) return NextResponse\.json\(\{ ok: true, text: null/.test(r) && /const bytes = await bodyUpTo\(res, 12 \* 1024 \* 1024\)/.test(r))
   check('the plan is about the product on hand', /THE PRODUCT ON HAND: \$\{product\}/.test(r))
   // Seb 2026-10-13: Audien's brief is a PDF, and MVP said it could not read it.
-  check('a PDF or picture brief is read by Claude and kept per brand for a week', /head\.startsWith\('%PDF'\)/.test(r) && /type: 'document', source/.test(r) && /cacheKey = brandId \? `brief:\$\{brandId\}`/.test(r) && /7 \* 86_400_000\) return NextResponse\.json\(\{ ok: true, text: v\.text/.test(r))
+  check('a PDF or picture brief is read by Claude and kept per brand for a week', /head\.startsWith\('%PDF'\)/.test(r) && /type: 'document', source/.test(r) && /cacheKey = brandId \? briefCacheKey\(brandId, url\)/.test(r) && /return `brief:\$\{brandId\}:\$\{createHash/.test(r) && /7 \* 86_400_000\) return NextResponse\.json\(\{ ok: true, text: v\.text/.test(r))
   // Seb 2026-10-13: "pick a brand, then the product, then the copy to start shooting... streamlined".
   const cr = read('components/labs/TrybeCreate.tsx')
   // Seb 2026-10-13: "present products from user's brand ... like trybedaily" (Audien: 8 there, 1 in Promote These).

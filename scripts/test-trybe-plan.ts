@@ -69,7 +69,7 @@ async function main() {
 
   // ── The server opens TRYBE further, and only TRYBE ──
   const R = read('app/api/labs/trybe/route.ts')
-  check('the TRYBE route reads the plan and gates TRYBE MVP Plus by action and month', /const planState = await trybePlanStateFor\(admin, user\.id\)/.test(R) && /trybeAccess\(intg\?\.tier, \{ trybePlan: planState\.plan \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = paidCapOf\(action, g\.trialing\)/.test(R))
+  check('the TRYBE route reads the plan and gates TRYBE MVP Plus by action and month', /const planState = await trybePlanStateFor\(admin, user\.id\)/.test(R) && /trybeAccess\(intg\?\.tier, \{ trybePlan: planState\.plan \}\)/.test(R) && /if \(g\.access === 'paid'\) \{\s*const v = paidAllows\(action\)/.test(R) && /const capped = paidCapOf\(act, g\.trialing\)/.test(R) && /const refused = capLater \? null : await capRefusal\(action\)/.test(R))
   check('requests from the creator’s own message on TRYBE MVP Plus, as on Free', /if \(g\.access === 'free' \|\| g\.access === 'paid' \|\| body\.template === true\) \{/.test(R))
   const E = read('app/api/review-edit/route.ts'), S = read('lib/review-edit-server.ts')
   check('the Video Builder opens; the Review Editor, batch edits and Dead Space stay Pro', /if \(g\.trybePlan && !canUsePreview\('review_edit', g\.tier\) && !\(body\.studio/.test(E) && /!videoBuilderOpen\(g\.tier, g\.trybePlan\)/.test(E) && /trybePlan \? \(kind === 'trybe' \? plusAllowances\(trybeTrial\)\.videos : 0\)/.test(S))
