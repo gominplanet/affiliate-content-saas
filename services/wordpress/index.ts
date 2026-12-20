@@ -1,6 +1,7 @@
 // WordPress REST API service
 
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
 import { WP_USER_AGENT } from '@/lib/wp-user-agent'
 import { repairCorruptedBlocks } from '@/lib/repair-blocks'
 import { planUpload, extensionFor, withExtension } from '@/lib/image-upload-prep'
@@ -134,6 +135,10 @@ export class WordPressService {
   private nonceCache: { cookies: string; nonce: string; expiry: number } | null = null
 
   constructor(siteUrl: string, username: string, appPassword: string, apiToken?: string) {
+    // The site address is the member's own: never a private address, an IP
+    // literal on a private network, or a cloud metadata host (overnight
+    // audit, 2026-12-20). A real WordPress site is none of these.
+    assertPublicHttpUrl(siteUrl, { allowHttp: true })
     this.siteUrl = siteUrl.replace(/\/$/, '')
     this.baseUrl = `${this.siteUrl}/wp-json/wp/v2`
     const cleanPassword = appPassword.replace(/\s+/g, '')

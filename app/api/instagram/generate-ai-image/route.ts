@@ -33,6 +33,7 @@ import { analyzeTextZone } from '@/lib/thumbnail-textzone'
 import { composeWithGptImage, composeWithNanoBananaPro, composeWithNanoBanana, rehostToFal, rehostFacePhotos, applyMoodyGrade, GPT_IMAGE_COMPOSE_COST_MODEL, NANO_BANANA_PRO_COST_MODEL, NANO_BANANA_COST_MODEL } from '@/lib/thumbnail-generators'
 import { NO_BRAND_IMAGE_CLAUSE } from '@/lib/image-guard'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { resolveFinalUrl } from '@/lib/product-link'
 
 /**
  * Look for an ASIN inside the FIRST TWO SENTENCES of the YouTube
@@ -67,12 +68,11 @@ async function findAsinInDescription(description: string): Promise<string | null
   const shortLink = head.match(/https?:\/\/(?:www\.)?(?:amzn\.to|geni\.us)\/[A-Za-z0-9]+/i)
   if (shortLink) {
     try {
-      const res = await fetchWithTimeout(shortLink[0], {
-        method: 'HEAD',
-        redirect: 'follow',
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      })
-      const finalUrl = res.url || ''
+      // Hop by hop, stopping at the Amazon address (lib/product-link
+      // resolveFinalUrl): following the redirects opened the Amazon product
+      // page itself, which MVP's server never fetches (overnight audit,
+      // 2026-12-20; owner's decision 2026-12-07).
+      const finalUrl = await resolveFinalUrl(shortLink[0])
       const followed = finalUrl.match(asinPathRegex('i'))
       if (followed) return followed[1].toUpperCase()
     } catch { /* unreachable — fall through */ }

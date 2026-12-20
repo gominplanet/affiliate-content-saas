@@ -24,6 +24,7 @@ import { composeWideBanner } from '@/lib/social-launch-kit-banner'
 import { tierAllowsFinders, type Tier } from '@/lib/tier'
 import { getDefaultSite } from '@/lib/wordpress-sites'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { safeFetch } from '@/lib/ssrf-guard'
 
 export const maxDuration = 180
 
@@ -39,9 +40,12 @@ function dataUrlToRef(dataUrl: string): ImgRef | null {
 
 async function urlToRef(url: string, name: string): Promise<ImgRef | null> {
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    // The logo and banner addresses are the member's own: every hop is
+    // checked against private addresses (overnight audit, 2026-12-20).
+    const r = await safeFetch(url, { signal: AbortSignal.timeout(15000) })
     if (!r.ok) return null
     const mime = r.headers.get('content-type') || 'image/png'
+    if (!/^image\//i.test(mime)) return null
     const buf = Buffer.from(await r.arrayBuffer())
     if (!buf.length || buf.length > 12 * 1024 * 1024) return null
     const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg'

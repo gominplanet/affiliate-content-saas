@@ -12,6 +12,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { fetchKeepaProductStats, buildPriceSnapshotHtml } from '@/services/keepa'
 import { replacePriceSnapshot } from '@/lib/price-snapshot-swap'
@@ -57,6 +58,12 @@ export async function POST(request: Request) {
 
     // One cheap Haiku pass: correct ONLY the money figures, keep everything else
     // byte-identical (tags, shortcodes, links, images, structure).
+    // The AI ceiling, with the member's tier, which the usage row now carries
+    // too (overnight audit, 2026-12-20).
+    const { data: tierRow } = await sb.from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
+    const tier = (tierRow?.tier as string | null) ?? null
+    const gate = await spendGate(user.id, tier)
+    if (gate) return gate
     const client = createAnthropicClient()
     const msg = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',
@@ -79,7 +86,7 @@ HTML:
 ${oldContent}`,
       }],
     })
-    recordAnthropicUsage(msg, { userId: user.id, feature: 'deal_price_refresh', model: 'claude-haiku-4-5-20251001' })
+    recordAnthropicUsage(msg, { userId: user.id, tier, feature: 'deal_price_refresh', model: 'claude-haiku-4-5-20251001' })
 
     let updated = scrubBanned((msg.content?.[0] as { type: string; text: string })?.text || '').trim()
     // Safety: the pass must return recognisable, complete HTML and preserve the

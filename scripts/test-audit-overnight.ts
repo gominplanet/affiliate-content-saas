@@ -97,6 +97,34 @@ for (const [text, caught] of [
 ] as Array<[string, boolean]>) check(`money: ${caught ? 'catches' : 'leaves'} "${text}"`, (madeUpAmount(text, []) != null) === caught)
 check('money: the creator\u2019s own sum is never refused, in another form', madeUpAmount('I charge \u00a3150.', ['my rate is 150 gbp']) === null && madeUpAmount('That is $2,500.', ['2500 dollars']) === null)
 
+// ── MVP Affiliate Pro: what the server fetches and serves ────────────────────
+const PSHORT = read('app/api/proxy-short/[videoId]/route.ts')
+check('short proxy: serves files from MVP\u2019s own storage only, never another Supabase project', /const okHost = ours \? host === ours :/.test(PSHORT))
+check('short proxy: only video goes out, never sniffed, sandboxed', /status: 415/.test(PSHORT) && /headers\['X-Content-Type-Options'\] = 'nosniff'/.test(PSHORT) && /default-src 'none'; sandbox/.test(PSHORT))
+check('WordPress: the debug probe checks every hop', /await safeFetch\(url, \{ \.\.\.init, signal: AbortSignal\.timeout\(15_000\) \}, \{ allowHttp: true \}\)/.test(read('app/api/wordpress/debug-write/route.ts')))
+check('WordPress: a site address on a private network is refused before any call', /assertPublicHttpUrl\(siteUrl, \{ allowHttp: true \}\)/.test(read('services/wordpress/index.ts')))
+check('launch kit: logo and banner addresses are checked every hop and must be pictures', /await safeFetch\(url, \{ signal: AbortSignal\.timeout\(15000\) \}\)/.test(read('app/api/social-launch-kit/image/route.ts')) && /if \(!\/\^image\\\/\/i\.test\(mime\)\) return null/.test(read('app/api/social-launch-kit/image/route.ts')))
+check('product finder: the stored WordPress address is checked every hop', /await safeFetch\(`\$\{wpBase\}\/wp-json\/wp\/v2\/posts/.test(read('app/api/blog/product-finder/route.ts')))
+check('Instagram picture: a short link is read hop by hop and stops at Amazon', /await resolveFinalUrl\(shortLink\[0\]\)/.test(read('app/api/instagram/generate-ai-image/route.ts')))
+check('Instagram DM: never fetches an Amazon page, every hop checked', /if \(isAmazonPageUrl\(url\)\) return \{ title: null, description: '' \}/.test(read('lib/ig-dm-resolve.ts')) && /await safeFetch\(url, \{/.test(read('lib/ig-dm-resolve.ts')))
+check('affiliate link read: stops at the Amazon address, never opens the page', /asinFromAmazonUrl\(await resolveFinalUrl\(top\.url\)\)/.test(read('services/claude/index.ts')))
+check('thumbnail status: only a request id and an MVP model name reach the call', /\/\^\[0-9a-f-\]\{36\}\$\/i\.test\(requestId\)/.test(read('app/api/youtube/thumbnail-status/route.ts')) && /model\.includes\('\/\/'\)/.test(read('app/api/youtube/thumbnail-status/route.ts')))
+
+// ── MVP Affiliate Pro: lists past 1,000 rows, deletes that could not check ───
+const RET = read('app/api/cron/storage-retention/route.ts')
+check('storage retention: every reference read is paged, and too many rows keeps every file', /async function pagedRefs\(/.test(RET) && (RET.match(/pagedRefs\(\(\) => /g) || []).length >= 5 && /more than \$\{max\} rows/.test(RET) && /'youtube_video_id'/.test(RET))
+const PURGE = read('app/api/cron/purge-shorts-sources/route.ts')
+check('shorts sources: kept originals are looked up by file, and a failed read deletes nothing', /\.in\('file_url', urls\.slice\(i, i \+ 50\)\)/.test(PURGE) && /Kept originals could not be read, so nothing was deleted/.test(PURGE))
+check('social tokens: every connected account is refreshed, not the first 1,000', /async function allRows\(/.test(read('app/api/cron/refresh-social-tokens/route.ts')))
+check('covered sales: every member is read, and a failed read says so', /\.order\('user_id', \{ ascending: true \}\)\.range\(from, from \+ 999\)/.test(read('app/api/cron/covered-sales/route.ts')))
+const RECON = read('app/api/cc/reconnect/route.ts')
+check('reconnect: who you already messaged is read in full, and a failed read sends nothing', /async function pagedNewest\(/.test(RECON) && /so nothing was sent\./.test(RECON) && /spendGate\(/.test(RECON))
+check('scheduled cancel: social posts still queued are said, never a quiet success', /The publish was cancelled, but the social posts queued behind it were not/.test(read('app/api/blog/scheduled-cancel/route.ts')))
+
+// ── MVP Affiliate Pro: AI that stops at the month\u2019s ceiling ─────────────
+for (const f of ['app/api/blog/twitter-post/route.ts', 'app/api/clip-factory/publish-kit/route.ts', 'app/api/youtube/shorts/hooks/route.ts', 'app/api/video-plan/route.ts', 'app/api/deals/refresh-price/route.ts'])
+  check(`AI ceiling: ${f} stops at the month\u2019s AI ceiling`, /await spendGate\(/.test(read(f)))
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

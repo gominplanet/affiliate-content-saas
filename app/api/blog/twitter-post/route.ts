@@ -6,6 +6,7 @@ import { getPublishContext } from '@/lib/agency-publish'
 import { decryptIntegrationRow, encryptIntegrationWrite } from '@/lib/integration-secrets'
 import { channelShareUrl } from '@/lib/channel-share-url'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import {
   createTweet,
@@ -176,6 +177,9 @@ export async function POST(request: NextRequest) {
     if (overrideText) {
       tweetText = overrideText
     } else {
+      // The AI ceiling, as its Bluesky, Threads and LinkedIn siblings (overnight audit, 2026-12-20).
+      const gate = await spendGate(user.id, tier)
+      if (gate) return gate
       const anthropic = createAnthropicClient()
       const plainContent = (post.content as string ?? '')
         .replace(/<[^>]+>/g, '')

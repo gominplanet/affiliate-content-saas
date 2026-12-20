@@ -91,9 +91,15 @@ async function serveProxy(
   // hostname. Without this someone could use this route as an open
   // proxy. (Service-role-fetched URLs should always match, but cheap
   // safety belt.)
+  // MVP'S OWN STORAGE ONLY (overnight audit, 2026-12-20): any *.supabase.co
+  // host was accepted, so a member could point their row at a file in a
+  // Supabase project of their own and have it served from MVP's domain.
   try {
     const host = new URL(upstreamUrl).hostname
-    if (!host.endsWith('.supabase.co') && !host.endsWith('.supabase.in')) {
+    let ours: string | null = null
+    try { ours = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : null } catch { ours = null }
+    const okHost = ours ? host === ours : host.endsWith('.supabase.co') || host.endsWith('.supabase.in')
+    if (!okHost) {
       return NextResponse.json({ error: 'Unsupported upstream host' }, { status: 400 })
     }
   } catch {
@@ -157,7 +163,18 @@ async function serveProxy(
     const v = upstream.headers.get(k)
     if (v) headers[k] = v
   }
-  if (!headers['content-type']) headers['content-type'] = 'video/mp4'
+  // A VIDEO, AND NOTHING THE BROWSER WOULD RUN (overnight audit, 2026-12-20):
+  // the upstream content type was passed through, so an HTML or SVG file
+  // would have run as a page on MVP's domain. Only video goes out, it is
+  // never sniffed as anything else, and it is sandboxed like proxy-image.
+  const upType = (headers['content-type'] || '').toLowerCase().split(';')[0].trim()
+  if (upType && !upType.startsWith('video/') && upType !== 'application/octet-stream' && upType !== 'binary/octet-stream') {
+    return NextResponse.json({ error: 'Not a video' }, { status: 415 })
+  }
+  headers['content-type'] = upType.startsWith('video/') ? upType : 'video/mp4'
+  headers['X-Content-Type-Options'] = 'nosniff'
+  headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+
 
   // HEAD: just headers, no body.
   if (headOnly) {

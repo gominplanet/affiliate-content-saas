@@ -22,7 +22,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
-import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { safeFetch } from '@/lib/ssrf-guard'
 
 export async function GET(req: Request) {
   const supabase = await createServerClient()
@@ -171,7 +171,10 @@ interface ProbeResult {
 
 async function probe(url: string, init?: RequestInit): Promise<ProbeResult> {
   try {
-    const res = await fetchWithTimeout(url, { ...init, signal: AbortSignal.timeout(15_000), redirect: 'follow' })
+    // Every hop checked (overnight audit, 2026-12-20): the site address is
+    // the member's, and a redirect to a private address was followed and
+    // its answer shown back to them.
+    const res = await safeFetch(url, { ...init, signal: AbortSignal.timeout(15_000) }, { allowHttp: true })
     const text = await res.text()
     let json: unknown
     try { json = JSON.parse(text) } catch { json = null }

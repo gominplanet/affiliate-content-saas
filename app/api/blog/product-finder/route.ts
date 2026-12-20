@@ -23,7 +23,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
-import { fetchWithTimeout } from '@/lib/fetch-timeout'
+import { safeFetch } from '@/lib/ssrf-guard'
 import { checkSpendCeiling } from '@/lib/ai-spend'
 
 export const maxDuration = 30
@@ -176,10 +176,12 @@ export async function POST(req: Request) {
   //     metadata IP. Sourcing from the DB closes that SSRF entirely.
   try {
     const wpBase = (match.wordpress_url as string).replace(/\/+$/, '')
-    const wpRes = await fetchWithTimeout(`${wpBase}/wp-json/wp/v2/posts?per_page=100&_embed=wp:featuredmedia&_fields=link,title,excerpt,_links,_embedded`, {
+    // The stored address is checked too, every hop (overnight audit,
+    // 2026-12-20): a member can change it after connecting.
+    const wpRes = await safeFetch(`${wpBase}/wp-json/wp/v2/posts?per_page=100&_embed=wp:featuredmedia&_fields=link,title,excerpt,_links,_embedded`, {
       signal: AbortSignal.timeout(8000),
       headers: { Accept: 'application/json' },
-    })
+    }, { allowHttp: true })
     if (wpRes.ok) {
       const wpPosts = await wpRes.json() as Array<{
         link: string

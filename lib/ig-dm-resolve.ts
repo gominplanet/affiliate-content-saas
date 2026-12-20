@@ -13,6 +13,8 @@
 
 import { resolveAffiliateUrl } from '@/lib/affiliate-resolve'
 import { fetchProductFacts } from '@/services/amazon'
+import { safeFetch } from '@/lib/ssrf-guard'
+import { isAmazonPageUrl } from '@/lib/amazon-page-guard'
 
 export interface CampaignProductResolve {
   /** The creator's affiliate link to DM. Null if nothing resolved. */
@@ -61,15 +63,15 @@ function nameFromUrl(url: string): string | null {
 /** Best-effort fetch of a non-Amazon product page's title + description. */
 async function fetchPageMeta(url: string): Promise<{ title: string | null; description: string }> {
   if (!isPublicHttpUrl(url)) return { title: null, description: '' }
+  // Never an Amazon page (amazon.com/shop/..., /s?k=... carry no ASIN and
+  // reached here), and every redirect hop checked for private addresses
+  // (overnight audit, 2026-12-20; owner's decision 2026-12-07).
+  if (isAmazonPageUrl(url)) return { title: null, description: '' }
   try {
-    const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), 8000)
-    const res = await fetch(url, {
-      redirect: 'follow',
-      signal: ctrl.signal,
+    const res = await safeFetch(url, {
+      signal: AbortSignal.timeout(8000),
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MVPAffiliate/1.0; +https://www.mvpaffiliate.io)' },
     })
-    clearTimeout(t)
     if (!res.ok) return { title: null, description: '' }
     const html = (await res.text()).slice(0, 200_000)
     const title = pickMeta(html, 'og:title') || pickMeta(html, 'twitter:title')

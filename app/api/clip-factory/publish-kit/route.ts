@@ -17,6 +17,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { resolveClipLinks } from '@/lib/reel-caption'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { buildYouTubeShortTitle } from '@/lib/youtube-title'
 import { buildYouTubeTags } from '@/lib/youtube-tags'
@@ -77,6 +78,9 @@ export async function POST(req: Request) {
     const hashtags = Array.isArray(body.hashtags) ? body.hashtags.map(String) : []
     const fallback = { title: buildYouTubeShortTitle(hook, hashtags), tags: buildYouTubeTags(hashtags, hook) }
     try {
+      // The AI ceiling (overnight audit, 2026-12-20): past it, the clip's own
+      // title and tags are used and the note says why.
+      if (await spendGate(user.id, tier)) throw new Error('MVP has paused AI on your account until your allowance resets')
       const anthropic = createAnthropicClient()
       const msg = await anthropic.messages.create({
         model: MODEL,

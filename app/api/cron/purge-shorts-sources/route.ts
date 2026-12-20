@@ -66,14 +66,22 @@ export async function GET(request: Request) {
   // Liftoff upload's own file is what Clip Factory cuts clips from, and
   // deleting it after a day is why clips had to come back from YouTube.
   // The pointer is still cleared; Clip Factory re-attaches the original.
+  // Asked by the files themselves, 50 at a time (overnight audit,
+  // 2026-12-20): one read of every owner's originals stopped at 1,000 rows,
+  // so a kept original past that was deleted. A read that fails, other than
+  // the table not being there, stops this run before anything is deleted.
   const kept = new Set<string>()
-  try {
-    const owners = [...new Set(((rows || []) as Array<{ user_id: string }>).map((r) => r.user_id))]
-    if (owners.length) {
-      const { data: masters } = await sb.from('video_masters').select('file_url').in('user_id', owners).limit(10000)
+  {
+    const urls = [...new Set(((rows || []) as Array<{ source_video_url: string | null }>).map((r) => r.source_video_url).filter((u): u is string => !!u))]
+    for (let i = 0; i < urls.length; i += 50) {
+      const { data: masters, error: mErr } = await sb.from('video_masters').select('file_url').in('file_url', urls.slice(i, i + 50))
+      if (mErr) {
+        if (/video_masters/.test(mErr.message) && /does not exist|schema cache/i.test(mErr.message)) break
+        return NextResponse.json({ error: `Kept originals could not be read, so nothing was deleted: ${mErr.message}` }, { status: 500 })
+      }
       for (const m of (masters || []) as Array<{ file_url: string }>) kept.add(m.file_url)
     }
-  } catch { /* table absent pre-389: nothing is kept, as before */ }
+  }
 
   let storageDeleted = 0, cloudinaryDeleted = 0, cleared = 0
   for (const r of (rows || [])) {

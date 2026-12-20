@@ -43,8 +43,16 @@ export async function GET(req: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = createAdminClient() as any
 
-  const { data: ints } = await sb.from('integrations').select('user_id,tier').not('tier', 'is', null).limit(5000)
-  const labs = ((ints ?? []) as Array<{ user_id: string; tier: string }>)
+  // Paged (overnight audit, 2026-12-20): one unordered read stopped at 1,000
+  // rows, so Pro members past it were never checked.
+  const ints: Array<{ user_id: string; tier: string }> = []
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await sb.from('integrations').select('user_id,tier').not('tier', 'is', null).order('user_id', { ascending: true }).range(from, from + 999)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    ints.push(...((data ?? []) as Array<{ user_id: string; tier: string }>))
+    if (!data || data.length < 1000) break
+  }
+  const labs = ints
     .filter((r) => canUsePreview('on_sale', r.tier)).map((r) => r.user_id)
   if (labs.length === 0) return NextResponse.json({ ok: true, users: 0 })
 

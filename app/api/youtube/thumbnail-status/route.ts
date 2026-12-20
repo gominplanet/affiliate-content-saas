@@ -19,6 +19,12 @@ export async function GET(request: Request) {
     if (!requestId) {
       return NextResponse.json({ error: 'Missing requestId' }, { status: 400 })
     }
+    // Both go into a URL sent with MVP's fal key (overnight audit,
+    // 2026-12-20): a request id is a UUID, a model a fal-ai path with no
+    // dots or other characters that could reach another endpoint.
+    if (!/^[0-9a-f-]{36}$/i.test(requestId) || !/^fal-ai\/[a-z0-9][a-z0-9/_-]{0,80}$/i.test(model) || model.includes('//')) {
+      return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    }
 
     const falKey = process.env.FAL_KEY
     if (!falKey) {

@@ -19,6 +19,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview } from '@/lib/labs-preview'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { fetchProductFacts } from '@/services/amazon'
 import { planDates, buildPlanPrompt, parsePlan, type VideoPlan } from '@/lib/video-plan'
@@ -108,6 +109,9 @@ export async function POST(req: NextRequest) {
     daysLeft: dates.daysLeft,
   })
 
+  // The AI ceiling (overnight audit, 2026-12-20).
+  const ceiling = await spendGate(g.userId, g.tier)
+  if (ceiling) return ceiling
   let plan: VideoPlan | null = null
   try {
     const msg = await createAnthropicClient().messages.create({ model: MODEL, max_tokens: 3000, system, messages: [{ role: 'user', content: user }] })

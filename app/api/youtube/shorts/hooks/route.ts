@@ -14,6 +14,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier, type Tier } from '@/lib/tier'
 import { hasVideoTools } from '@/lib/amazon-plan'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { scrubTitle } from '@/lib/scrub'
 import { cleanHookOptions } from '@/lib/shorts-hooks'
@@ -45,6 +46,9 @@ export async function POST(request: Request) {
       .map((w: { text?: string }) => String(w?.text || '')).join(' ').replace(/\s+/g, ' ').trim().slice(0, 1500)
     if (!said) return NextResponse.json({ hooks: cleanHookOptions([short.hook]), note: 'This clip has no transcript saved, so MVP cannot write more hooks for it. Write your own instead.' })
 
+    // The AI ceiling (overnight audit, 2026-12-20).
+    const gate = await spendGate(user.id, tier)
+    if (gate) return gate
     const anthropic = createAnthropicClient()
     const msg = await anthropic.messages.create({
       model: MODEL,

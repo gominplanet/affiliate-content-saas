@@ -57,6 +57,20 @@ interface Row {
   pinterest_refresh_token: string | null
 }
 
+/** Every row a read matches, 1,000 at a time, in a stable order. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function allRows(make: () => any, key: string, max = 50_000): Promise<{ data: any[]; error: { message: string } | null }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any[] = []
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await make().order(key, { ascending: true }).range(from, from + 999)
+    if (error) return { data: out, error }
+    out.push(...(data ?? []))
+    if (!data || data.length < 1000) break
+  }
+  return { data: out, error: null }
+}
+
 export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get('Authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -64,11 +78,13 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (admin as any)
+  // Paged (overnight audit, 2026-12-20): .limit(2000) still stops at 1,000
+  // rows a read, and the read was unordered, so members past the first 1,000
+  // never had their tokens refreshed and their scheduled posts failed.
+  const { data, error } = await allRows(() => (admin as any)
     .from('integrations')
     .select('user_id,threads_access_token,instagram_access_token,instagram_token_expiry,pinterest_access_token,pinterest_refresh_token')
-    .or('threads_access_token.not.is.null,instagram_access_token.not.is.null,pinterest_refresh_token.not.is.null')
-    .limit(2000)
+    .or('threads_access_token.not.is.null,instagram_access_token.not.is.null,pinterest_refresh_token.not.is.null'), 'user_id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const rows = (data ?? []) as Row[]
@@ -169,12 +185,11 @@ export async function GET(request: Request) {
   // itself; no separate refresh_token needed). token_expiry lives in `extra`.
   const META_REFRESH_WINDOW_MS = 20 * 24 * 60 * 60 * 1000 // refresh once inside 20d of expiry
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: saData } = await (admin as any)
+  const { data: saData } = await allRows(() => (admin as any)
     .from('social_accounts')
     .select('id,user_id,platform,access_token,extra')
     .in('platform', ['instagram', 'threads'])
-    .not('access_token', 'is', null)
-    .limit(5000)
+    .not('access_token', 'is', null), 'id')
 
   // Soonest-expiry first (unknown expiry = 0 sorts first, so never-stamped rows
   // get healed early) so if the budget is tight the MOST urgent tokens drain
@@ -270,11 +285,10 @@ export async function GET(request: Request) {
   const health = { facebook: { dead: 0, ok: 0 }, youtube: { dead: 0, ok: 0 } }
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: connRows } = await (admin as any)
+    const { data: connRows } = await allRows(() => (admin as any)
       .from('integrations')
       .select('user_id,facebook_page_id,facebook_page_access_token,youtube_oauth_refresh_token,youtube_oauth_access_token,connection_health')
-      .or('facebook_page_access_token.not.is.null,youtube_oauth_refresh_token.not.is.null')
-      .limit(5000)
+      .or('facebook_page_access_token.not.is.null,youtube_oauth_refresh_token.not.is.null'), 'user_id')
     const probeRows = (connRows ?? []) as Array<{ user_id: string } & Record<string, unknown>>
     await mapPool(probeRows, REFRESH_CONCURRENCY, async (r) => {
       try {

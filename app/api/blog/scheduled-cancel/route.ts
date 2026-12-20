@@ -46,13 +46,20 @@ export async function POST(request: Request) {
     let cascadedChildCount = 0
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: children } = await (supabase as any)
+      const { data: children, error: childErr } = await (supabase as any)
         .from('scheduled_posts')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('parent_id', id)
         .eq('user_id', user.id)
         .eq('status', 'pending')
         .select('id')
+      // supabase-js answers errors, it does not throw them: a failed cascade
+      // said "cancelled" while the social posts behind it still went out
+      // (overnight audit, 2026-12-20). Only a missing parent_id column (pre
+      // migration 103) is passed over, as before.
+      if (childErr && !/parent_id/.test(String(childErr.message || ''))) {
+        return NextResponse.json({ error: `The publish was cancelled, but the social posts queued behind it were not (${childErr.message}), so they can still go out. Try again.` }, { status: 500 })
+      }
       cascadedChildCount = (children ?? []).length
     } catch (e) {
       // Pre-migration-103 databases don't have a parent_id column —

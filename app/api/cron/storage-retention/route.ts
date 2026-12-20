@@ -31,6 +31,22 @@ const UID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 type Sb = any // eslint-disable-line @typescript-eslint/no-explicit-any
 type FileRow = { name: string; bytes: number; created_at: string }
 
+/** Every row a read matches, 1,000 at a time, ordered so no page repeats or
+ *  skips one. Past `max` rows it answers an error: the creator is skipped and
+ *  every file kept, never a partial list taken for the whole. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function pagedRefs(make: () => any, key = 'id', max = 20_000): Promise<{ data: any[]; error: { message: string } | null }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any[] = []
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await make().order(key, { ascending: true }).range(from, from + 999)
+    if (error) return { data: out, error }
+    out.push(...(data ?? []))
+    if (!data || data.length < 1000) return { data: out, error: null }
+  }
+  return { data: out, error: { message: `more than ${max} rows` } }
+}
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return NextResponse.json({ error: 'CRON_SECRET not set' }, { status: 500 })
@@ -60,12 +76,17 @@ export async function GET(request: Request) {
   for (const [uid, list] of byUser) {
     if (Date.now() - started > DEADLINE_MS) { stoppedForTime = true; break }
     // EVERYTHING THAT CAN POINT AT THIS CREATOR'S FILES. One read that fails skips the creator.
+    // PAGED, EVERY ROW (overnight audit, 2026-12-20): .limit(5000) still
+    // stops at 1,000 rows a read, so a creator with more than 1,000 of one
+    // kind had references missing and a file still in use could be deleted.
+    // A creator with more rows than one run reads is skipped, files kept.
     const [drops, launch, masters, yt, sync] = await Promise.all([
-      sb.from('drop_items').select('id,source_url,to_trybe,trybe_state,trybe_at,to_blog,blog_state,blog_at,to_liftoff,updated_at').eq('user_id', uid).not('source_url', 'is', null).limit(5000),
-      sb.from('launch_items').select('source_url,rendered_url,clean_url').eq('user_id', uid).or('source_url.not.is.null,rendered_url.not.is.null,clean_url.not.is.null').limit(5000),
-      sb.from('video_masters').select('file_url').eq('user_id', uid).limit(5000),
-      sb.from('youtube_videos').select('id,source_video_url').eq('user_id', uid).not('source_video_url', 'is', null).limit(5000),
-      sb.from('global_sync_targets').select('id,video_url').eq('user_id', uid).not('video_url', 'is', null).limit(5000),
+      pagedRefs(() => sb.from('drop_items').select('id,source_url,to_trybe,trybe_state,trybe_at,to_blog,blog_state,blog_at,to_liftoff,updated_at').eq('user_id', uid).not('source_url', 'is', null)),
+      pagedRefs(() => sb.from('launch_items').select('source_url,rendered_url,clean_url').eq('user_id', uid).or('source_url.not.is.null,rendered_url.not.is.null,clean_url.not.is.null')),
+      // video_masters has no id: its key is (user_id, youtube_video_id).
+      pagedRefs(() => sb.from('video_masters').select('file_url').eq('user_id', uid), 'youtube_video_id'),
+      pagedRefs(() => sb.from('youtube_videos').select('id,source_video_url').eq('user_id', uid).not('source_video_url', 'is', null)),
+      pagedRefs(() => sb.from('global_sync_targets').select('id,video_url').eq('user_id', uid).not('video_url', 'is', null)),
     ])
     const syncMissing = sync.error && /global_sync_targets/.test(sync.error.message) && /does not exist|schema cache/i.test(sync.error.message)
     if (drops.error || launch.error || masters.error || yt.error || (sync.error && !syncMissing)) { skippedUsers++; kept += list.length; continue }

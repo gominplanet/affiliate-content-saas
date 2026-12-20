@@ -23,6 +23,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview } from '@/lib/labs-preview'
 import { createAnthropicClient } from '@/lib/anthropic'
+import { spendGate } from '@/lib/ai-spend'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { outreachNiche } from '@/lib/outreach-niche'
 import { nextBrand, recordResult, sentTimes, newRunnerKey, hashKey, type RunRow } from '@/lib/reconnect-server'
@@ -108,20 +109,41 @@ async function allRowsOf(db: Db, userId: string) {
 }
 const missingReadTable = (e: { message?: string; code?: string } | null) => !!e && (e.code === '42P01' || /reconnect_brand(s|_reads)/.test(String(e.message || '')) && /does not exist|schema cache/i.test(String(e.message || '')))
 
+/** Up to 20,000 rows of a read, 1,000 at a time in the read's own order. A
+ *  page that fails throws: a partial list must not pass as the whole one,
+ *  since a brand missing from it would be messaged again. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function pagedNewest(make: () => any): Promise<unknown[]> {
+  const out: unknown[] = []
+  for (let from = 0; from < 20_000; from += 1000) {
+    const { data, error } = await make().range(from, from + 999)
+    // A table not made yet holds nothing, as before; any other failure stops.
+    if (error && /does not exist|schema cache/i.test(String(error.message || ''))) return out
+    if (error) throw new Error(`MVP could not read who you already messaged (${error.message}), so nothing was sent.`)
+    out.push(...(data ?? []))
+    if (!data || data.length < 1000) break
+  }
+  return out
+}
+
 /** When each brand was last talked with outside the campaigns table: MVP's sent messages, earlier reconnects, and the Amazon inbox the page read. */
 async function talkedOf(db: Db, userId: string, inbox: Array<{ brand?: unknown; lastMsgTs?: unknown }>): Promise<Map<string, string>> {
   const talked = new Map<string, string>()
   const note = (name: unknown, at: string | null | undefined) => { const k = brandKey(String(name || '')); if (!k || !at) return; const cur = talked.get(k); if (!cur || at > cur) talked.set(k, at) }
-  const { data: msgs } = await anyDb(db).from('brand_messages').select('brand_name,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(20_000)
-  for (const m of (msgs ?? []) as Array<{ brand_name: string | null; created_at: string }>) note(m.brand_name, m.created_at)
-  const { data: sent } = await anyDb(db).from('reconnect_targets').select('brand_name,sent_at').eq('user_id', userId).not('sent_at', 'is', null).limit(20_000)
-  for (const s of (sent ?? []) as Array<{ brand_name: string; sent_at: string }>) note(s.brand_name, s.sent_at)
+  // Paged, newest first (overnight audit, 2026-12-20): .limit(20_000) still
+  // stops at 1,000 rows, and the sent reconnects were read in no order, so a
+  // creator past 1,000 sends could have a brand messaged again inside its
+  // skip window.
+  const msgs = await pagedNewest(() => anyDb(db).from('brand_messages').select('brand_name,created_at').eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: true }))
+  for (const m of msgs as Array<{ brand_name: string | null; created_at: string }>) note(m.brand_name, m.created_at)
+  const sent = await pagedNewest(() => anyDb(db).from('reconnect_targets').select('brand_name,sent_at').eq('user_id', userId).not('sent_at', 'is', null).order('sent_at', { ascending: false }).order('id', { ascending: true }))
+  for (const s of sent as Array<{ brand_name: string; sent_at: string }>) note(s.brand_name, s.sent_at)
   for (const c of inbox.slice(0, 20_000)) { const ts = Number(c.lastMsgTs); if (ts > 0) note(c.brand, new Date(ts).toISOString()) }
   return talked
 }
 async function blockedOf(db: Db, userId: string): Promise<Set<string>> {
-  const { data } = await anyDb(db).from('reconnect_skip').select('brand_key').eq('user_id', userId)
-  return new Set(((data ?? []) as Array<{ brand_key: string }>).map((r) => r.brand_key))
+  const data = await pagedNewest(() => anyDb(db).from('reconnect_skip').select('brand_key').eq('user_id', userId).order('brand_key', { ascending: true }))
+  return new Set((data as Array<{ brand_key: string }>).map((r) => r.brand_key))
 }
 async function latestRun(db: Db, userId: string) {
   const { data, error } = await anyDb(db).from('reconnect_runs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle()
@@ -150,7 +172,7 @@ const SAVED_SQL = 'Saving messages needs one more database step first (migration
 const overDaySql = (e: { message?: string } | null) => !!e && /per_day_check/.test(String(e.message || ''))
 const OVER_500_SQL = 'More than 500 a day needs one more database step first (migration 492).'
 
-export async function GET() {
+async function getReconnect() {
   const w = await who()
   if ('error' in w) return w.error
   const { db, ownerId } = w
@@ -177,7 +199,7 @@ export async function GET() {
   })
 }
 
-export async function POST(request: Request) {
+async function postReconnect(request: Request) {
   const w = await who()
   if ('error' in w) return w.error
   const { db, ownerId, tier } = w
@@ -254,6 +276,9 @@ export async function POST(request: Request) {
     // THREE AT ONCE (Seb, 2026-12-11: "taking too long to write message"): one short call per version, side by
     // side, each opening its own way, so the wait is one short message instead of three written in a row. A call
     // that fails or does not answer in WRITE_MS is made again on the quicker model; whatever came back is shown.
+    // The AI ceiling before writing (overnight audit, 2026-12-20).
+    const gate = await spendGate(ownerId, tier)
+    if (gate) return gate
     const one = async (opening: string, model: string, ms: number): Promise<string> => {
       const msg = await createAnthropicClient().messages.create({ model, max_tokens: 400, system: sys, messages: [{ role: 'user', content: `${user}\n${opening} Write ONE version. Answer as JSON: {"message":"..."}` }] }, { signal: AbortSignal.timeout(ms), maxRetries: 0 })
       try { const u = usageFromAnthropic(msg); recordUsage({ userId: ownerId, tier, feature: 'cc_reconnect', model, input: u.input, output: u.output }) } catch { /* best effort */ }
@@ -415,3 +440,9 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
 }
+
+// A read of who was already messaged that failed stops with its reason on
+// screen (pagedNewest), never with a bare 500 and never by sending.
+const failed = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : 'MVP could not finish that.' }, { status: 500 })
+export async function GET() { try { return await getReconnect() } catch (e) { return failed(e) } }
+export async function POST(request: Request) { try { return await postReconnect(request) } catch (e) { return failed(e) } }

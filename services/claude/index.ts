@@ -1685,13 +1685,12 @@ async function resolveAffiliateUrl(
   // resolve it once to recover the real product ASIN.
   if (!asin && (SHORTENERS.test(top.url))) {
     try {
-      const res = await fetch(top.url, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: AbortSignal.timeout(6000),
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MVPAffiliate/1.0)' },
-      })
-      asin = asinFromAmazonUrl(res.url) || null
+      // Hop by hop, stopping at the Amazon address (lib/product-link
+      // resolveFinalUrl): following every redirect opened the Amazon product
+      // page itself, which MVP's server never fetches (overnight audit,
+      // 2026-12-20; owner's decision 2026-12-07).
+      const { resolveFinalUrl } = await import('@/lib/product-link')
+      asin = asinFromAmazonUrl(await resolveFinalUrl(top.url)) || null
     } catch { /* keep the short link as-is; ASIN unknown */ }
   }
 
