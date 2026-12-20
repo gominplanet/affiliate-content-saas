@@ -85,6 +85,8 @@ check('the inbox answers by hand on Free', /free=\{free\}( canSuggest=\{paid\})?
 // Seb, 2026-11-25: "we need to make sure free users understand that 3
 // scripts a month is included and only 3".
 check('Brand scripts says up front: 3 a month, and only 3', freeScriptsTitle(3) === 'TRYBE MVP Free includes 3 sets of brand scripts a month, and only 3')
+// Seb, 2026-12-20: "soften the first one, 50 sets of brand scripts a month".
+check('TRYBE MVP Plus is said softly: 50 a month, never "and only"', freeScriptsTitle(50, 'TRYBE MVP Plus') === 'TRYBE MVP Plus includes 50 sets of brand scripts a month')
 check('what is left, what a set is, and that unused sets do not carry over', /^2 of 3 left this month\. Each set is 10 shooting scripts for one product, and writing one uses 1 of your 3\./.test(freeScriptsLine(2, 3, 10)) && /do not carry over/.test(freeScriptsLine(2, 3, 10)) && /fresh 3 on the 1st/.test(freeScriptsLine(2, 3, 10)))
 check('used up says so, and when they come back', /^You have used all 3 this month\. Your next 3 come on the 1st\./.test(freeScriptsLine(0, 3, 10)))
 check('not counted (View as Free) still says the limit, never a number it does not have', !/left this month/.test(freeScriptsLine(null, 3, 10)) && /uses 1 of your 3/.test(freeScriptsLine(null, 3, 10)))
@@ -92,7 +94,7 @@ check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsL
 {
   const C = read('components/labs/TrybeCreate.tsx')
   check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label=\{`Brand scripts on \$\{free\.plan \|\| 'TRYBE MVP Free'\}`\}/.test(C))
-  check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
+  check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`\$\{free\.plan \|\| 'TRYBE MVP Free'\}: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
 check('Make videos says the scripts left, and offers no batch (2026-12-16)', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', plusMore\)/.test(read('components/labs/TrybeCreate.tsx')) && !/<TrybeBatchScripts/.test(read('components/labs/TrybeCreate.tsx')) && !/A batch, as many as the brand asks for/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))

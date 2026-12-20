@@ -170,6 +170,9 @@ export function freeLeftWords(left: number, monthly: number, words: string, more
  *  2026-11-25: "we need to make sure free users understand that 3 scripts a
  *  month is included and only 3"). Pure. */
 export function freeScriptsTitle(monthly: number, plan = 'TRYBE MVP Free'): string {
+  // TRYBE MVP PLUS IS SAID SOFTLY (Seb, 2026-12-20: "soften the first one,
+  // 50 sets of brand scripts a month"): "and only" is for Free's 3 alone.
+  if (plan !== 'TRYBE MVP Free') return `${plan} includes ${monthly} sets of brand scripts a month`
   return `${plan} includes ${monthly} sets of brand scripts a month, and only ${monthly}`
 }
 
