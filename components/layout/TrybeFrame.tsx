@@ -271,7 +271,7 @@ function UpgradePanel({ plan, page, onClose }: { plan: FramePlan; page: UpgradeW
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          {why && <p className="mx-2 mt-1 mb-2 rounded-xl px-3 py-2.5 text-[14px] font-bold flex items-center gap-2" style={{ background: 'var(--surface-2, var(--surface-hover))', color: 'var(--text)' }}><Lock size={14} aria-hidden="true" style={{ color: 'var(--accent-text, var(--accent))' }} /> {why}</p>}
+          {why && <p className="mx-2 mt-1 mb-2 rounded-xl px-3 py-2.5 text-[14px] font-bold flex items-center gap-2" style={{ background: 'var(--surface-2, var(--surface-hover))', color: 'var(--text)' }}>{page?.line ? <Sparkles size={14} aria-hidden="true" className="shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }} /> : <Lock size={14} aria-hidden="true" className="shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }} />} {why}</p>}
           <p className="px-2 pt-1 pb-2 text-[12px] font-bold uppercase" style={{ color: 'var(--text-3, var(--text-faint))', letterSpacing: '0.08em' }}>{kind === 'plus' ? 'What Plus adds' : 'What you are missing'}</p>
           <ul>
             {adds.map((m) => { const Icon = ADD_ICON[m.key] || Star; return (
