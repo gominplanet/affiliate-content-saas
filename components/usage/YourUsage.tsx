@@ -42,8 +42,12 @@ const WHAT: Record<string, string> = {
   igai: 'AI images for Instagram.',
   newsletter: 'Newsletter emails sent to your list.',
   cascade: 'Posts scheduled out to your socials.',
-  articles: 'Articles.',
+  articles: 'Long informational articles for your blog, written in Articles.',
   sale_comments: 'Comments posted on your videos from On sale comments. YouTube gives all of MVP one shared daily allowance, so each creator gets a share.',
+  trybeScripts: 'Sets of 10 shooting scripts from TRYBE Brand scripts. Each press of Write quick scripts uses 1.',
+  trybeBriefs: 'Brand briefs MVP reads for your TRYBE brand scripts.',
+  trybeReplies: 'Replies MVP suggests in your TRYBE inbox.',
+  trybe_requests: 'Requests to brands sent from TRYBE through SCOUT.',
   index_nudges: 'Asking Google to index a page now. Google gives all of MVP one small shared allowance; your pages still get indexed through your sitemap without these.',
 }
 
@@ -126,6 +130,9 @@ export default function YourUsage() {
   const out = all.filter((a) => a.lvl === 'out')
   const close = all.filter((a) => a.lvl === 'close')
   const isAdmin = summary?.tier === 'admin'
+  // PRO IS THE TOP PLAN: no "See plans with more" when one of its limits runs
+  // out, since there is no plan with more to see (Seb, 2026-12-20).
+  const morePlans = !isAdmin && summary?.tier !== 'pro'
   const monthlyReset = (key: string) => summary?.lifetime ? 'This is your trial total and does not reset'
     : CALENDAR_MONTH.has(key) ? 'Resets on the 1st of the month'
       : summary?.resetLabel ? `Resets ${summary.resetLabel}` : 'Resets on your billing date'
@@ -175,7 +182,7 @@ export default function YourUsage() {
               <div className="text-[13px]" style={{ color: 'var(--text)' }}>
                 <b>Used up: {out.map((a) => a.label).join(', ')}.</b>{' '}
                 Those pause until they reset. Everything else keeps working.{close.length ? ` Almost used up: ${close.map((a) => a.label).join(', ')}.` : ''}
-                {!isAdmin && <> <Link href="/billing" className="underline font-semibold">See plans with more</Link></>}
+                {morePlans && <> <Link href="/billing" className="underline font-semibold">See plans with more</Link></>}
               </div>
             </div>
           ) : close.length > 0 ? (
@@ -183,7 +190,7 @@ export default function YourUsage() {
               <AlertTriangle size={18} style={{ color: '#D97706' }} className="shrink-0 mt-0.5" />
               <div className="text-[13px]" style={{ color: 'var(--text)' }}>
                 <b>Almost used up: {close.map((a) => a.label).join(', ')}.</b> Over 80% used.
-                {!isAdmin && <> <Link href="/billing" className="underline font-semibold">See plans with more</Link></>}
+                {morePlans && <> <Link href="/billing" className="underline font-semibold">See plans with more</Link></>}
               </div>
             </div>
           ) : all.length > 0 ? (
@@ -215,7 +222,7 @@ export default function YourUsage() {
             <section data-tour="use-daily">
               <h2 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Every 24 hours</h2>
               <p className="text-[12.5px] mb-2" style={{ color: 'var(--text-soft)' }}>
-                These share an allowance an outside service gives all of MVP, so they count the last 24 hours, and each one comes back 24 hours after you used it.
+                These count the last 24 hours, so each one comes back 24 hours after you used it.
               </p>
               <ul className="grid gap-2">
                 {daily.map((b) => (
@@ -228,7 +235,7 @@ export default function YourUsage() {
 
           <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
             Anything not listed here has no limit on your plan, or is not part of it. When a limit runs out, only that action pauses until it resets;
-            nothing you already made is affected.{!isAdmin && <> Need more? <Link href="/billing" className="underline">Plan &amp; Billing</Link>.</>}
+            nothing you already made is affected.{morePlans && <> Need more? <Link href="/billing" className="underline">Plan &amp; Billing</Link>.</>}
           </p>
         </div>
       )}

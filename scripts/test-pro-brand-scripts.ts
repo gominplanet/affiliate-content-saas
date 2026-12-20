@@ -65,6 +65,20 @@ check('the Pro usage meter shows sets of brand scripts', /push\('trybeScripts', 
 check('the assistant knows Pro\u2019s number', /key === 'pro' \? `- TRYBE brand scripts: \$\{PRO_SCRIPTS_MONTHLY\} sets per month/.test(read('lib/assistant-features-doc.ts')))
 check('the home page says Pro\u2019s number', /\(\$\{PRO_BRAND_SCRIPTS\.toLocaleString\('en-US'\)\} a month\)`/.test(read('app/page.tsx')))
 
+// The usage page: the row says what it counts, and Pro (the top plan) is
+// never sent to "See plans with more" or "Need more?" (Seb, 2026-12-20).
+{
+  const U = read('components/usage/YourUsage.tsx')
+  check('the usage page says what a set of brand scripts is', /trybeScripts: 'Sets of 10 shooting scripts from TRYBE Brand scripts\. Each press of Write quick scripts uses 1\.'/.test(U))
+  check('the usage page says what TRYBE requests are', /trybe_requests: '[^']+'/.test(U))
+  check('Pro is offered no plan with more', /const morePlans = !isAdmin && summary\?\.tier !== 'pro'/.test(U)
+    && (U.match(/\{morePlans && <> <Link href="\/billing" className="underline font-semibold">See plans with more<\/Link><\/>\}/g) ?? []).length === 2
+    && /\{morePlans && <> Need more\?/.test(U) && !/\{!isAdmin && <>/.test(U))
+  check('the daily section does not call TRYBE requests an outside allowance', !/These share an allowance an outside service gives all of MVP/.test(U))
+  const W = (U.match(/const WHAT[\s\S]*?\n\}/) ?? [''])[0]
+  check('the usage descriptions use no dashes', !DASH.test(W))
+}
+
 if (fails.length) {
   console.error(`test-pro-brand-scripts: ${fails.length} failed:\n  ${fails.join('\n  ')}`)
   process.exit(1)
