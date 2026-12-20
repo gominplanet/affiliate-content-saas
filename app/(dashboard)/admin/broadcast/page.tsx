@@ -242,9 +242,10 @@ export default function BroadcastPage() {
           {subject === WINBACK_SUBJECT && (
             <p className="text-[11px] mt-1" style={{ color: 'var(--text-faint)' }}>
               Other subjects to try: {WINBACK_SUBJECT_OPTIONS.filter((o) => o !== WINBACK_SUBJECT).map((o, i) => (
-                <button key={o} type="button" onClick={() => setSubject(o)} className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
-                  {i ? ' · ' : ''}{o}
-                </button>
+                <span key={o}>
+                  {i ? <span aria-hidden="true">&nbsp;·&nbsp;</span> : null}
+                  <button type="button" onClick={() => setSubject(o)} className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>{o}</button>
+                </span>
               ))}
             </p>
           )}

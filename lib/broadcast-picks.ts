@@ -22,7 +22,7 @@ export type PickPlan = 'pro' | 'plus' | 'free' | 'older' | 'olderPreview'
 export const PICK_PLAN_LABEL: Record<PickPlan, string> = {
   pro: 'Pro',
   plus: 'TRYBE MVP Plus',
-  free: 'No plan (TRYBE MVP Free)',
+  free: 'No plan',
   older: 'Older paid plan',
   olderPreview: 'Older Amazon plan',
 }
