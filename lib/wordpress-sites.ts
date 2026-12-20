@@ -41,8 +41,22 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { maybeDecrypt, maybeEncrypt } from '@/lib/secrets'
 import type { Database } from '@/lib/types/database'
 import { TIERS, normalizeTier, type Tier } from '@/lib/tier'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 type Client = SupabaseClient<Database>
+
+/** THE SITE ROWS ARE READ WITH THE SERVER KEY. A team member (VA) never reads
+ *  the owner's WordPress app password or posting key (Seb, 2026-12-20: "The
+ *  VA should never see the WordPress app password and posting key").
+ *  Migration 504 closed the database read that let an accepted team member
+ *  load the owner's rows, credentials included, straight from the browser.
+ *  The server still publishes for them, so it reads the owner's sites here
+ *  with its own key, scoped by the user id the route resolved on the server,
+ *  and every route hands the browser the safe fields only (the sites list
+ *  strips appPassword and apiToken). The client passed in is kept in the
+ *  signatures so no caller changed. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const siteReader = (_sb: Client): Client => createAdminClient() as unknown as Client
 
 /** A single WordPress site connection. The shape consumers care about — we
  *  drop the timestamps + display_order that the Settings UI handles itself. */
@@ -127,7 +141,7 @@ export async function canAddSite(
   userId: string,
   tier: Tier,
 ): Promise<{ allowed: boolean; current: number; cap: number }> {
-  const { count } = await supabase
+  const { count } = await siteReader(supabase)
     .from('wordpress_sites')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
@@ -145,7 +159,7 @@ export async function listSites(
   supabase: Client,
   userId: string,
 ): Promise<WordPressSite[]> {
-  const { data, error } = await supabase
+  const { data, error } = await siteReader(supabase)
     .from('wordpress_sites')
     .select('id, label, url, username, app_password, api_token, is_default, display_order, content_only, cta_style, geniuslink_group_name')
     .eq('user_id', userId)
@@ -168,7 +182,7 @@ export async function getDefaultSite(
   userId: string,
 ): Promise<WordPressSite | null> {
   // 1. Prefer the new table — that's the post-migration source of truth.
-  const { data } = await supabase
+  const { data } = await siteReader(supabase)
     .from('wordpress_sites')
     .select('id, label, url, username, app_password, api_token, is_default, display_order, content_only, cta_style, geniuslink_group_name')
     .eq('user_id', userId)
@@ -179,7 +193,7 @@ export async function getDefaultSite(
   // 2. No default? Take whatever ONE site they have — handles the edge case
   //    where a user has sites but none is_default (shouldn't happen because
   //    backfill marks one true, but a partial restore could).
-  const { data: any1 } = await supabase
+  const { data: any1 } = await siteReader(supabase)
     .from('wordpress_sites')
     .select('id, label, url, username, app_password, api_token, is_default, display_order, content_only, cta_style, geniuslink_group_name')
     .eq('user_id', userId)
@@ -302,7 +316,7 @@ export async function getSite(
   if (siteId === 'legacy' || siteId === 'default' || !siteId) {
     return getDefaultSite(supabase, userId)
   }
-  const { data } = await supabase
+  const { data } = await siteReader(supabase)
     .from('wordpress_sites')
     .select('id, label, url, username, app_password, api_token, is_default, display_order, content_only, cta_style, geniuslink_group_name')
     .eq('user_id', userId)

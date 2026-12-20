@@ -9,7 +9,10 @@
 //   - a Pro member whose card failed is limited (new AI work paused) until paid,
 //   - a TRYBE MVP Plus member moving to Pro monthly gets Pro's free week,
 //   - pins made from blog posts count in the 100 pins a month,
-//   - there are no voice credits.
+//   - there are no voice credits,
+//   - a team member never reads the owner's WordPress app password or
+//     posting key (migration 504, server reads with its own key),
+//   - a paid signup confirms the email before checkout.
 //
 // Run: npx tsx scripts/test-seb-decisions.ts
 import { readFileSync, existsSync } from 'node:fs'
@@ -19,6 +22,7 @@ import { pastDueLimits, billingAlertOf, billingAlertWords, PAST_DUE_PAUSE } from
 import { plusToProMonthly, onlyPlusBefore, freeWeekEnd } from '../lib/plus-pro-week'
 import { TRYBE_MONTH_PRICE_ID, PLUS_TO_PRO_WORDS } from '../lib/trybe-plan'
 import { PIN_FEATURES } from '../lib/usage-cap'
+import { PAID_SIGNUP_CONFIRMS_EMAIL, paidCheckoutPath, checkoutFromQuery, metaId } from '../lib/paid-signup'
 
 const failures: string[] = []
 let passed = 0
@@ -152,6 +156,40 @@ check('the voice credit ledger is gone', !existsSync('lib/dub-credits.ts'))
     !/credits/.test(read('app/api/voice-clone/status/route.ts').replace(/NO VOICE CREDITS/g, ''))
     && !/your-voice credits|1 credit per market|Credits added to your account/.test(read('components/launchpad/StorefrontStage.tsx'))
     && !/clonedDubsRemaining|outOfCredits/.test(read('app/api/global-sync/dub/route.ts')))
+}
+
+// ── A team member never reads the WordPress app password or posting key ──
+{
+  const m = 'supabase/migrations/504_va_no_wordpress_secrets.sql'
+  const sql = existsSync(m) ? read(m) : ''
+  check('migration 504 drops the team member read of the owner\u2019s sites and keeps the owner\u2019s own',
+    /drop policy if exists "VAs see owner sites" on public\.wordpress_sites;/.test(sql)
+    && /create policy wordpress_sites_select_own on public\.wordpress_sites\s+for select\s+to authenticated\s+using \(auth\.uid\(\) = user_id\);/.test(sql)
+    && /do \$\$/.test(sql))
+  const W = read('lib/wordpress-sites.ts')
+  check('the server reads the owner\u2019s sites with its own key, so a team member still publishes',
+    /const siteReader = \(_sb: Client\): Client => createAdminClient\(\)/.test(W) && (W.match(/await siteReader\(supabase\)/g) || []).length === 5 && !/await supabase\s*\.from\('wordpress_sites'\)\s*\.select\('id, label, url, username, app_password/.test(W))
+  check('the sites list the browser gets leaves the password and posting key out',
+    /appPassword: _pw, apiToken: _tok, \.\.\.rest/.test(read('app/api/wordpress/sites/route.ts')))
+  check('the YouTube channels page reads a team member\u2019s sites with the server key', /const siteSb = isOwner \? sb : \(createAdminClient\(\) as any\)/.test(read('app/api/youtube/channels/route.ts')))
+}
+
+// ── A paid signup confirms the email first ───────────────────────────────
+check('paid signups confirm the email first', PAID_SIGNUP_CONFIRMS_EMAIL === true)
+check('the confirmation link opens the plan\u2019s checkout, yearly kept',
+  paidCheckoutPath('pro', 'year') === '/billing?checkout=pro&interval=year'
+  && JSON.stringify(checkoutFromQuery(new URLSearchParams('checkout=pro&interval=year'), ['pro'])) === '{"tier":"pro","interval":"year"}'
+  && checkoutFromQuery(new URLSearchParams('checkout=studio'), ['pro']) === null)
+check('a referral or coupon id from the account is only ever a short id', metaId('5b1d0f5e-2c1a-4f5e-9a1b-111122223333') !== null && metaId('a b') === null && metaId(42) === null)
+{
+  const F = read('components/auth/SignupForm.tsx'), R = read('app/api/auth/signup-paid/route.ts'), B = read('app/(dashboard)/billing/page.tsx'), C = read('app/api/stripe/checkout/route.ts')
+  check('the form skips the one step signup and sends the confirmation email for a paid plan',
+    /if \(paidTier && !PAID_SIGNUP_CONFIRMS_EMAIL\) \{/.test(F) && /paidTier \? paidCheckoutPath\(paidTier, annual \? 'year' : 'month'\)/.test(F) && /\.\.\.paidMeta \}/.test(F))
+  check('the one step route makes no confirmed account while the switch is on',
+    /if \(PAID_SIGNUP_CONFIRMS_EMAIL\) \{\s*return NextResponse\.json\(\{ error: PAID_SIGNUP_CONFIRM_FIRST/.test(R) && R.indexOf('if (PAID_SIGNUP_CONFIRMS_EMAIL)') < R.indexOf('email_confirm: true'))
+  check('Billing opens the asked checkout through the same preview as a button press', /void selectPlan\(ask\.tier, ask\.interval\)/.test(B) && /if \(data\.kind === 'new'\) \{ void upgrade\(t, interval\); return \}/.test(B))
+  check('checkout keeps the affiliate referral and coupon from the signup', /const refId = referral \|\| metaId\(meta\[SIGNUP_META\.referral\]\)/.test(C) && /client_reference_id: refId/.test(C) && /couponToApply\(stripe, couponId \|\| metaId\(meta\[SIGNUP_META\.coupon\]\)/.test(C))
+  check('the email step says checkout comes after the link', /MVP opens secure checkout for/.test(F))
 }
 
 if (failures.length) {

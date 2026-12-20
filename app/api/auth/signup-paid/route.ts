@@ -11,6 +11,7 @@ import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import { alertOps } from '@/lib/ops-alert'
 import { reportRegistration } from '@/lib/meta-registration'
 import { captchaEnforced, turnstileOk, requestIp, signupIpHash, paidSignupThrottled } from '@/lib/signup-guard'
+import { PAID_SIGNUP_CONFIRMS_EMAIL, PAID_SIGNUP_CONFIRM_FIRST } from '@/lib/paid-signup'
 
 /**
  * Paid signup in ONE flow: create the account + send the user straight to
@@ -37,6 +38,14 @@ const PAID_TIERS: Tier[] = ['pro']
 export async function POST(request: NextRequest) {
   if (SALES_PAUSED) {
     return NextResponse.json({ error: SALES_PAUSED_MESSAGE }, { status: 503 })
+  }
+  // A PAID SIGNUP CONFIRMS THE EMAIL FIRST (lib/paid-signup; Seb,
+  // 2026-12-20). This route makes the account already confirmed, so while the
+  // switch is on it makes nothing: the signup form uses Supabase's own signup
+  // and its confirmation email, and the link opens checkout. A page loaded
+  // before the change that still posts here is told to sign up again.
+  if (PAID_SIGNUP_CONFIRMS_EMAIL) {
+    return NextResponse.json({ error: PAID_SIGNUP_CONFIRM_FIRST, code: 'confirm_first' }, { status: 410 })
   }
 
   const { email, password, fullName, tier, referral, couponId, interval, captchaToken } = (await request.json().catch(() => ({}))) as {

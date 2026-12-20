@@ -11,6 +11,7 @@ import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import { alertOps } from '@/lib/ops-alert'
 import { sendMetaEvent, purchaseEventId } from '@/lib/meta-capi'
 import { TIERS, isSellableTier, type Tier } from '@/lib/tier'
+import { SIGNUP_META, metaId } from '@/lib/paid-signup'
 
 export async function POST(request: NextRequest) {
   // Hard stop: bulletproof gate that runs no matter how the user got
@@ -109,7 +110,13 @@ export async function POST(request: NextRequest) {
   // The Stripe price must charge what the page showed (lib/price-guard).
   const mismatch = await priceMismatch(stripe, priceId, tier as Tier, annualId ? 'year' : 'month', 'checkout')
   if (mismatch) return NextResponse.json({ error: mismatch.error }, { status: mismatch.status })
-  const approvedCoupon = await couponToApply(stripe, couponId, 'checkout')
+  // A paid signup confirms its email first (lib/paid-signup), so the
+  // affiliate referral and coupon it arrived with were saved on the account.
+  // Used when this page sent none, for instance when the confirmation email
+  // was opened on another device. The coupon is still vetted below.
+  const meta = (user.user_metadata || {}) as Record<string, unknown>
+  const refId = referral || metaId(meta[SIGNUP_META.referral])
+  const approvedCoupon = await couponToApply(stripe, couponId || metaId(meta[SIGNUP_META.coupon]), 'checkout')
 
   // Meta match-quality signals. `_fbp` is the pixel's browser id and `_fbc`
   // encodes the ad click that brought them here. Server-side Purchase events
@@ -423,7 +430,7 @@ export async function POST(request: NextRequest) {
     // Rewardful affiliate attribution — the referral UUID lives in
     // client_reference_id, which Rewardful's Stripe webhook reads to
     // attribute the conversion to the correct affiliate.
-    ...(referral ? { client_reference_id: referral } : {}),
+    ...(refId ? { client_reference_id: refId } : {}),
     // `cs` carries the Checkout session id back so the browser can derive the
     // SAME Meta event_id the webhook uses and the two Purchase events
     // deduplicate. `plan` lets the browser report a real value instead of the

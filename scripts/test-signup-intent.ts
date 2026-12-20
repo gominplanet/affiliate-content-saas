@@ -236,7 +236,7 @@ const check = (name: string, cond: boolean, detail?: string) => {
 
   check('a submitted signup reports a lead', /trackMeta\('Lead'/.test(FORM2),
     'everyone who typed an address and never confirmed was invisible')
-  check('and the lead says which door they came through', /content_category: (trybeFree \? 'trybe' : )?path/.test(FORM2))
+  check('and the lead says which door they came through', /content_category: (trybeFree \? 'trybe' : )?(paidTier \? 'paid' : )?path/.test(FORM2))
 
   // The ad landing is its own step, and its own audience.
   const JOIN = readFileSync('app/join/amazon/page.tsx', 'utf8')
@@ -303,7 +303,7 @@ const check = (name: string, cond: boolean, detail?: string) => {
   check('the signup form reads next through the shared check', /safeNextPath\(sp\.get\('next'\)\)/.test(FORM3),
     'reading it raw puts an attacker URL in the confirmation redirect')
   check('and the confirmation link carries it ahead of the onboarding landing',
-    /callback\?next=\$\{encodeURIComponent\(nextPath \?\? confirmationLandingFor/.test(FORM3),
+    /callback\?next=\$\{encodeURIComponent\(nextPath \?\? (\(paidTier \? paidCheckoutPath\(paidTier, annual \? 'year' : 'month'\) : )?confirmationLandingFor/.test(FORM3),
     'this is where the invite was dropped')
   check('the sign in link carries it to /login', /`\/login\?next=\$\{encodeURIComponent\(nextPath\)\}`/.test(FORM3))
   check('login reads it through the same check', /safeNextPath\(sp\.get\('next'\)\)/.test(LOGIN))

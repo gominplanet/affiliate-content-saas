@@ -130,9 +130,9 @@ export function CheckoutButton({
       const supabase = createBrowserClient()
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        // Logged-out + a paid plan → the combined paid signup (email+password
-        // then straight to Stripe, no email-confirmation interrupt). The signup
-        // form reads ?tier and runs /api/auth/signup-paid.
+        // Logged-out + a paid plan → the paid signup. The signup form reads
+        // ?tier, sends the confirmation email first, and the link in it opens
+        // Stripe checkout (lib/paid-signup).
         router.push(`/signup?tier=${tier}${interval === 'year' ? '&billing=annual' : ''}`)
         return
       }

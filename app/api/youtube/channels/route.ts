@@ -31,16 +31,20 @@ export async function GET() {
   const supabase = await createServerClient()
   const auth = await getAuthAndOwner(supabase)
   if ('error' in auth) return auth.error
-  const { ownerId } = auth
+  const { ownerId, isOwner } = auth
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
+  // A team member reads the owner's sites through the server key: the
+  // database no longer lets them load the owner's rows (migration 504).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const siteSb = isOwner ? sb : (createAdminClient() as any)
   // These three reads only depend on ownerId — run them together instead of
   // waterfalling (this route loads on the content page + every co-pilot visit).
   const [channels, { data: intRow }, { data: sites }] = await Promise.all([
     listYouTubeChannels(supabase, ownerId),
     sb.from('integrations').select('tier').eq('user_id', ownerId).maybeSingle(),
-    sb.from('wordpress_sites')
+    siteSb.from('wordpress_sites')
       .select('id, label, default_youtube_channel_id')
       .eq('user_id', ownerId)
       .order('display_order', { ascending: true }),

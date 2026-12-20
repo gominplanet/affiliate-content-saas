@@ -12,6 +12,7 @@ import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, NOT_ARTICLE, type 
 import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { effectiveTier, getViewAsTier, getViewAsFrame, chooseViewAs, viewAsValue, viewAsOption, VIEW_AS_OPTIONS } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, FREE_WEEK_DAYS } from '@/lib/guarantee'
+import { checkoutFromQuery, type PaidInterval } from '@/lib/paid-signup'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
 import { trybePlanLine, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_NAME, PLUS_TO_PRO_WORDS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
 
@@ -205,6 +206,28 @@ export default function BillingPage() {
     planPickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [loading, highlightPlan])
 
+  // THE CONFIRMATION LINK OPENS CHECKOUT (lib/paid-signup). A paid signup's
+  // email lands here with ?checkout=pro&interval=..., and the plan's checkout
+  // starts by itself once the page knows the member's plan. It goes through
+  // the same preview as a press of the plan's button, so a member who already
+  // has a subscription sees the confirm box instead of a charge.
+  const [askedCheckout, setAskedCheckout] = useState<{ tier: string; interval: PaidInterval } | null>(null)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const ask = checkoutFromQuery(new URLSearchParams(window.location.search), SELLABLE_TIERS as readonly string[])
+    if (ask) {
+      setAskedCheckout(ask)
+      window.history.replaceState({}, '', '/billing')
+    }
+  }, [])
+  useEffect(() => {
+    if (loading || !askedCheckout) return
+    const ask = askedCheckout
+    setAskedCheckout(null)
+    void selectPlan(ask.tier, ask.interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, askedCheckout])
+
   // BACK FROM STRIPE BEFORE THE WEBHOOK. Stripe redirects here the moment the
   // card clears, and the tier is only written when its webhook lands, usually a
   // few seconds later. Until then this page said "You're on the Free plan.
@@ -280,7 +303,7 @@ export default function BillingPage() {
 
   // Step 1 of a plan change: preview what it costs today, then show a confirm
   // box. New subscribers skip straight to Checkout (Stripe shows the price there).
-  async function selectPlan(t: string) {
+  async function selectPlan(t: string, interval?: PaidInterval) {
     setPreview(null)
     setPreviewLoading(t)
     try {
@@ -289,14 +312,14 @@ export default function BillingPage() {
       })
       const data = await res.json()
       if (data.error) { toast.error(data.error); return }
-      if (data.kind === 'new') { void upgrade(t); return }
+      if (data.kind === 'new') { void upgrade(t, interval); return }
       if (data.kind === 'same') { toast.success("You're already on this plan."); return }
       setPreview({ tier: t, kind: data.kind, chargeNow: data.chargeNow ?? null, nextPrice: data.nextPrice ?? null, effectiveAt: data.effectiveAt ?? null, interval: data.interval === 'year' ? 'year' : 'month', fellBackToMonthly: data.fellBackToMonthly === true, freeWeek: data.freeWeek === true, chargeAt: typeof data.chargeAt === 'number' ? data.chargeAt : null })
     } catch { toast.error('Something went wrong. Please try again.') }
     finally { setPreviewLoading(null) }
   }
 
-  async function upgrade(t: string) {
+  async function upgrade(t: string, interval?: PaidInterval) {
     setCheckoutLoading(t)
     try {
       const res = await fetch('/api/stripe/checkout', {
@@ -306,7 +329,7 @@ export default function BillingPage() {
         // swapped in place (no Checkout), so Stripe's own "Add promotion code"
         // field never appears. New subscribers get that field on Checkout and
         // leave this blank.
-        body: JSON.stringify({ tier: t, promoCode: promoCode.trim() || null }),
+        body: JSON.stringify({ tier: t, promoCode: promoCode.trim() || null, ...(interval ? { interval } : {}) }),
       })
       const { url, updated, alreadyOnPlan, chargedNow, discountApplied, warning, error, scheduledDowngrade, effectiveAt, downgradeCancelled, freeWeek: startedFreeWeek, chargeAt } = await res.json()
       if (error) { toast.error(error, { duration: 8_000 }); return }

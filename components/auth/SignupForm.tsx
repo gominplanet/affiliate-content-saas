@@ -17,6 +17,7 @@ import { friendlyAuthError, isExistingAccount } from '@/lib/auth-error'
 import { safeNextPath } from '@/lib/safe-next'
 import { FREE_WEEK_CTA, FREE_WEEK_ON_US } from '@/lib/guarantee'
 import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
+import { PAID_SIGNUP_CONFIRMS_EMAIL, paidCheckoutPath, SIGNUP_META } from '@/lib/paid-signup'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_LANDING } from '@/lib/trybe-free'
 
 // PRO ONLY, NO TRIAL (Seb, 2026-10-18): every signup is a Pro checkout. A
@@ -146,10 +147,11 @@ export default function SignupForm() {
     setLoading(true)
     setError(null)
 
-    // PAID PLAN — one flow: create the account already-confirmed + go straight
-    // to Stripe, no email-confirmation interrupt. The referral/coupon come from
-    // the Rewardful cookie set when the visitor arrived via an affiliate link.
-    if (paidTier) {
+    // PAID PLAN, THE OLD ONE STEP FLOW: create the account already confirmed
+    // and go straight to Stripe. Off while PAID_SIGNUP_CONFIRMS_EMAIL is on
+    // (Seb, 2026-12-20): a paid signup then takes the signup below, with its
+    // confirmation email, and the link opens checkout (lib/paid-signup).
+    if (paidTier && !PAID_SIGNUP_CONFIRMS_EMAIL) {
       try {
         const rw = (window as unknown as {
           Rewardful?: { referral?: string | null; coupon?: { id?: string } | null }
@@ -186,14 +188,28 @@ export default function SignupForm() {
       return
     }
 
-    // TRIAL — normal email-confirmation signup into the onboarding funnel.
+    // Normal email-confirmation signup: free accounts into the onboarding
+    // funnel, and paid plans too, whose link opens checkout. The plan, its
+    // interval and the affiliate referral and coupon (the Rewardful cookie set
+    // when the visitor came through an affiliate link) ride in the account's
+    // metadata, so they reach checkout even when the email is opened on
+    // another device.
+    const rwPaid = paidTier ? (window as unknown as {
+      Rewardful?: { referral?: string | null; coupon?: { id?: string } | null }
+    }).Rewardful : undefined
+    const paidMeta = paidTier ? {
+      [SIGNUP_META.plan]: paidTier,
+      [SIGNUP_META.interval]: annual ? 'year' : 'month',
+      ...(rwPaid?.referral ? { [SIGNUP_META.referral]: rwPaid.referral } : {}),
+      ...(rwPaid?.coupon?.id ? { [SIGNUP_META.coupon]: rwPaid.coupon.id } : {}),
+    } : {}
     const { data: signedUp, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         // signup_for: a TRYBE MVP Free account is sent back to TRYBE, not to Billing
         // (app/(dashboard)/layout.tsx).
-        data: { full_name: fullName, ...(trybeFree ? { signup_for: 'trybe' } : {}) },
+        data: { full_name: fullName, ...(trybeFree ? { signup_for: 'trybe' } : {}), ...paidMeta },
         captchaToken: token ?? undefined,
         // Send the confirmation link through our auth callback (which exchanges
         // the code for a session) and on to onboarding. window.origin keeps it
@@ -204,7 +220,8 @@ export default function SignupForm() {
         // sent to the default funnel meets "Connect YouTube", required, with
         // every later step locked, which is the end of the road for them.
         // An explicit ?next= (an agency invite) outranks the onboarding landing.
-        emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(nextPath ?? confirmationLandingFor(path ?? 'creator'))}`,
+        // A paid plan's link lands on Billing, which opens its checkout.
+        emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(nextPath ?? (paidTier ? paidCheckoutPath(paidTier, annual ? 'year' : 'month') : confirmationLandingFor(path ?? 'creator')))}`,
       },
     })
 
@@ -228,7 +245,7 @@ export default function SignupForm() {
       // email and a bad audience looked identical. This is the step that tells
       // those two apart, tagged with the door they came through.
       // An invited team member is not a lead from the ads.
-      if (!invited) trackMeta('Lead', { content_name: trybeFree ? 'TRYBE MVP Free signup' : path === 'amazon' ? 'Amazon signup' : 'Creator signup', content_category: trybeFree ? 'trybe' : path ?? 'creator' })
+      if (!invited) trackMeta('Lead', { content_name: trybeFree ? 'TRYBE MVP Free signup' : paidTier ? `${tierLabel || 'Pro'} signup` : path === 'amazon' ? 'Amazon signup' : 'Creator signup', content_category: trybeFree ? 'trybe' : paidTier ? 'paid' : path ?? 'creator' })
       setSuccess(true)
     }
   }
@@ -264,6 +281,7 @@ export default function SignupForm() {
           {invited
             ? 'Click it and you go straight back to your team invite to accept it.'
             : trybeFree ? <>Click it on your computer, in Google Chrome, and you land in TRYBE. The first step there is adding SCOUT, our free Chrome extension: it connects your TRYBE account.</>
+            : paidTier ? <>Click it to confirm this is your email, and MVP opens secure checkout for {tierLabel || 'Pro'}. Nothing is charged before you finish checkout.</>
             : <>Click it to finish signing in.</>}
           (Check spam if it doesn&apos;t show in a minute.)
         </p>
@@ -288,8 +306,12 @@ export default function SignupForm() {
         : trybeFree
           ? 'No card. Find TRYBE brands, request them with your own message, upload your videos and track your earnings. Confirm your email and you land in TRYBE, where MVP shows you how to add SCOUT, our free Chrome extension that connects your TRYBE account.'
         : annual
-          ? 'Create your account, then continue to secure checkout. Everything in MVP opens today, and the yearly plan is charged when you join.'
-          : `${FREE_WEEK_ON_US}. Create your account, then add your card at secure checkout. Everything in MVP opens today.`}</p>
+          ? (PAID_SIGNUP_CONFIRMS_EMAIL
+            ? 'Create your account and confirm your email, then continue to secure checkout. Everything in MVP opens today, and the yearly plan is charged when you join.'
+            : 'Create your account, then continue to secure checkout. Everything in MVP opens today, and the yearly plan is charged when you join.')
+          : PAID_SIGNUP_CONFIRMS_EMAIL
+            ? `${FREE_WEEK_ON_US}. Create your account and confirm your email, then add your card at secure checkout. Everything in MVP opens today.`
+            : `${FREE_WEEK_ON_US}. Create your account, then add your card at secure checkout. Everything in MVP opens today.`}</p>
       {!invited && !annual && !trybeFree && (
         <div className="mb-6">
           <FreeWeekSteps compact />
