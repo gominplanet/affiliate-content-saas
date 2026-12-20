@@ -27,7 +27,7 @@
 
 import { livePrice } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
-import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_LIVE, PLUS_TABS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_REPLY_READS_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PLUS_TO_PRO_WORDS, TRYBE_PLAN_PRICE, TRYBE_PLAN_LIVE, PLUS_TABS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_REPLY_READS_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import { FREE_SCRIPTS_MONTHLY, FREE_DAILY_SENDS } from '@/lib/trybe-free'
 
 /** Members on TRYBE MVP Free and Plus get the frame (on since 2026-12-19). Off: only the team, previewing it. */
@@ -105,15 +105,15 @@ export const PRO_ADDS: ReadonlyArray<{ key: string; title: string; line: string 
 ]
 
 /** The panel's price and the words under it, for the plan the member is on.
- *  A Plus member moves their plan to Pro (Billing charges only the
- *  difference), so the free week is never promised to them. Pure. */
+ *  A Plus member moves their plan to Pro, monthly with Pro's free week when
+ *  they never had Pro (lib/plus-pro-week; Seb, 2026-12-20). Pure. */
 export function proOffer(plan: FramePlan, now?: number): { price: string; year: string; note: string; cta: string; href: string; plusLink: { text: string; href: string } | null } {
   const month = livePrice('pro', 'month', now), year = livePrice('pro', 'year', now)
   const money = (n: number) => `$${n.toLocaleString('en-US')}`
   if (plan === 'plus') {
     return {
       price: money(month), year: `or ${money(year)} a year`,
-      note: `Going Pro moves your ${TRYBE_PLAN_NAME} plan to Pro, and Billing charges only the difference.`,
+      note: PLUS_TO_PRO_WORDS,
       cta: 'See Pro on Billing', href: '/billing?plan=pro', plusLink: null,
     }
   }

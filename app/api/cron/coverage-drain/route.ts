@@ -732,9 +732,8 @@ const DUB_TRIES = 3
  * between the two callers. Copying it here is what would have made it drift,
  * and nothing on any screen would have shown it.
  *
- * ALWAYS THE FREE VOICE. requestedStandard spends no cloned-voice credit, and
- * nobody is present to agree to spending one. It also makes YouTube's existing
- * track eligible, which is the cheapest outcome of all.
+ * ALWAYS THE STANDARD VOICE. There are no voice credits any more, so every
+ * dub, here and in the browser, uses the same free voice.
  */
 async function dubs(sb: Sb): Promise<{ dubbed: number; blocked: number; failed: number }> {
   const { data: cells } = await sb.from('storefront_coverage')
@@ -855,10 +854,6 @@ async function dubs(sb: Sb): Promise<{ dubbed: number; blocked: number; failed: 
       tier: normalizeTier(integ?.tier),
       jobId: c.sync_job_id,
       domain: c.domain,
-      // NEVER A CREDIT IN THE BACKGROUND. Nobody is here to agree to spending
-      // one, and the standard voice is free and unlimited.
-      requestedStandard: true,
-      periodStart: (integ?.subscription_period_start as string | null) ?? null,
     })
 
     if (res.ok) {

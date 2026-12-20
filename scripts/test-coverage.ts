@@ -280,10 +280,11 @@ const SEARCH = read('lib/app-search-index.ts')
     /await translateScript\(/.test(DUBLIB) && /synthesizeSpeech\(/.test(DUBLIB),
     'two lanes meant YouTube’s voice in France and ours in Italy on the same creator’s storefronts')
 
-  // NO CREDIT WITHOUT A PERSON. The cloned voice is the only paid lane.
-  check('the background never spends a cloned-voice credit',
-    /requestedStandard: true/.test(DRAIN),
-    'nobody is present to agree to spending one, and the standard voice is free')
+  // NO VOICE CREDITS (Seb, 2026-12-20). Every dub, background or browser, is
+  // the standard voice, so there is no credit for anyone to spend.
+  check('every dub uses the standard voice and spends no credit',
+    /await synthesizeSpeech\(script\)/.test(DUBLIB) && !/dub-credits|spendDubCredit|getClonedVoiceId/.test(DUBLIB) && !/requestedStandard/.test(DRAIN),
+    'a cloned-voice lane spends a credit nobody has any more')
 
   // READY MEANS READY. This is the actual fix.
   check('a market that needs a dub is not called ready when its job opens',

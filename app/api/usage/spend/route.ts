@@ -30,5 +30,6 @@ export async function GET() {
     exceeded: status.exceeded,
     tier: status.tier,
     resetsOn: status.resetsOn,
+    pastDue: status.pastDue === true,
   })
 }

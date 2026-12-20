@@ -94,7 +94,7 @@ async function main() {
   check('the refusal says nothing was started, with no dashes', /No second subscription was started\./.test(UNLINKED_SUBSCRIPTION_WORDS) && !DASH.test(UNLINKED_SUBSCRIPTION_WORDS))
 
   // ── 6. A TRYBE trial moving to Pro is charged now, and the preview says so ──
-  check('the move ends the TRYBE free days and charges Pro today', /const endsTrybeTrial = live\.status === 'trialing' && trybeIntervalOfPrice\(item\.price\?\.id\) != null/.test(CO) && /\.\.\.\(endsTrybeTrial \? \{ trial_end: 'now' as const \} : \{\}\)/.test(CO))
+  check('the move ends the TRYBE free days and charges Pro today', /const endsTrybeTrial = live\.status === 'trialing' && trybeIntervalOfPrice\(item\.price\?\.id\) != null/.test(CO) && /\.\.\.\((weekEnd \? \{ trial_end: weekEnd \} : )?endsTrybeTrial \? \{ trial_end: 'now' as const \} : \{\}\)/.test(CO))
   check('the preview quotes the same charge', /live\.status === 'trialing' && trybeIntervalOfPrice\(item\.price\?\.id\) != null \? \{ trial_end: 'now' \} : \{\}/.test(PV))
 
   // ── 7 and A. TRYBE MVP Plus counts in its own period ──
@@ -125,7 +125,7 @@ async function main() {
   // ── Hardening: invoice.payment_succeeded, the Meta value, plan-status ──
   check('every paid invoice writes the TRYBE plan and its status', /if \(tPlan\) paidTrybe = \{ plan: tPlan, status: String\(s\.status\) \}/.test(W) && /\.update\(\{ trybe_plan: paidTrybe\.plan, trybe_plan_status: paidTrybe\.status \}\)/.test(W))
   check('Meta’s fallback value is today’s TRYBE price, never $24 or $240', /TRYBE_PLAN_PRICE\[trybeInterval\]/.test(W) && !/\? 240 : 24/.test(W))
-  check('plan-status answers the same fields every time, TRYBE MVP Plus included', (PS.match(/\.\.\.base/g) || []).length === 4 && /const base = \{ paying, freeWeek, freeWeekRefused, plusTrialRefused, signupDeclined, freeWeekOffered: false, trybePlan \}/.test(PS))
+  check('plan-status answers the same fields every time, TRYBE MVP Plus included', (PS.match(/\.\.\.base/g) || []).length === 4 && /const base = \{ paying, freeWeek, freeWeekRefused, plusTrialRefused, signupDeclined, freeWeekOffered, trybePlan \}/.test(PS))
 
   // ── Route files export handlers only ──
   for (const [f, src] of [['webhook', W], ['checkout', CO], ['trybe-checkout', TC], ['preview-upgrade', PV], ['plan-status', PS], ['usage/summary', U], ['labs/trybe', R]] as const) {

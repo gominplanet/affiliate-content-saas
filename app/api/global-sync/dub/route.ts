@@ -59,9 +59,6 @@ export async function POST(req: Request) {
     tier,
     jobId: (body.jobId || '').trim(),
     domain: (body.domain || '').trim(),
-    // The creator can opt for the free generic voice even when they have a clone.
-    requestedStandard: body.voice === 'standard',
-    periodStart: (integ?.subscription_period_start as string | null) ?? null,
   })
 
   if (!res.ok) {
@@ -76,7 +73,5 @@ export async function POST(req: Request) {
     ...(res.audioUrl ? { audioUrl: res.audioUrl } : {}),
     voice: res.voice,
     ...(res.note ? { note: res.note } : {}),
-    clonedDubsRemaining: res.clonedDubsRemaining,
-    outOfCredits: res.outOfCredits,
   })
 }

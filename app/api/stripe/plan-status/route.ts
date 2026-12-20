@@ -28,6 +28,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe, isLockedInPrice, SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
 import type { Tier } from '@/lib/tier'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { plusToProWeek } from '@/lib/plus-pro-week'
 import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
 
 export async function GET() {
@@ -96,7 +97,17 @@ export async function GET() {
     }
     // The same fields on every answer, so the TRYBE MVP Plus card and the
     // trial notes never vanish because a subscription has a schedule.
-    const base = { paying, freeWeek, freeWeekRefused, plusTrialRefused, signupDeclined, freeWeekOffered: false, trybePlan }
+    // A TRYBE MVP Plus member whose first move to Pro monthly would start with
+    // Pro's free week (lib/plus-pro-week): the Pro button says so.
+    let freeWeekOffered = false
+    if (live && plusTrial) {
+      try {
+        freeWeekOffered = (await plusToProWeek(createAdminClient(), stripe, {
+          userId: user.id, email: user.email, customerId, subs: subs.data, live, fromPriceId: livePrice?.id, tier: 'pro', interval: 'month',
+        })).ok
+      } catch { /* the button then says Select, and Billing's preview says the rest */ }
+    }
+    const base = { paying, freeWeek, freeWeekRefused, plusTrialRefused, signupDeclined, freeWeekOffered, trybePlan }
     if (!live?.schedule) return NextResponse.json({ pendingDowngrade: null, ...base })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -45,11 +45,23 @@ export function introEndsAt(subscribedAtISO: string | null | undefined, now: Dat
  *  covered from the change. Pure. */
 export function introStart(row: unknown): string | null {
   if (!row || typeof row !== 'object') return null
-  const r = row as { subscribed_at?: unknown; subscription_period_start?: unknown; subscription_period_end?: unknown }
+  const r = row as { subscribed_at?: unknown; subscription_period_start?: unknown; subscription_period_end?: unknown; subscription_status?: unknown; tier?: unknown }
   const s = Date.parse(String(r.subscription_period_start ?? ''))
   const e = Date.parse(String(r.subscription_period_end ?? ''))
   if (Number.isFinite(s) && Number.isFinite(e) && e - s > YEARLY_PERIOD_MIN_DAYS * DAY_MS) return null
-  return typeof r.subscribed_at === 'string' && r.subscribed_at ? r.subscribed_at : null
+  const sub = typeof r.subscribed_at === 'string' && r.subscribed_at ? r.subscribed_at : null
+  // A PAID PLAN IN ITS FREE DAYS STARTS ITS FIRST WEEK WITH THEM. A TRYBE MVP
+  // Plus member who moves to Pro gets Pro's free week (lib/plus-pro-week;
+  // Seb, 2026-12-20), but the start kept on file is their Plus start, weeks
+  // before, so the week would run at full allowances. While a paid tier is
+  // trialing, the trial's own start counts when it is the later one. A Plus
+  // trial (tier 'trial') is not this: its allowances are its own.
+  const tier = String(r.tier ?? '')
+  if (r.subscription_status === 'trialing' && tier && tier !== 'trial' && tier !== 'admin' && Number.isFinite(s)) {
+    const had = sub ? Date.parse(sub) : NaN
+    if (!Number.isFinite(had) || s > had) return new Date(s).toISOString()
+  }
+  return sub
 }
 
 /** A billing period longer than this is a yearly plan. */

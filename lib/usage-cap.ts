@@ -46,10 +46,9 @@ export const PRIMARY_FEATURE = {
    *  channel with a real per-post cost to us ($0.20 on the Pay Per Use plan),
    *  so it's the only social with its own cap. Counting it = tweets this period. */
   x: ['x_post'] as string[],
-  /** Storefront Sync CLONED-voice dub — one row per premium (ElevenLabs) dub,
-   *  for cost telemetry. The premium lane is now gated by dub credits (see
-   *  lib/dub-credits), not a row-count cap; standard OpenAI dubs are free and
-   *  uncapped. Kept here so admin cost dashboards can still count premium dubs. */
+  /** Storefront Sync CLONED-voice dub, one row per premium dub. No new rows
+   *  since 2026-12-20: there are no voice credits and every dub uses the
+   *  standard voice. Kept so admin cost dashboards still count the old ones. */
   dub: ['global_sync_dub_cloned'] as string[],
   /** Review editor: one row per edited video, the first time it is read
    *  (lib/review-edit-server). Try again and Make it again never add one. */
@@ -121,6 +120,11 @@ export function shortsCapFor(tier: string): number | null {
  *  per Pro user per month (100 -> 75, Seb 2026-10-05; 30 at $99, Seb
  *  2026-12-16, lib/tier PRO_CAPS, so $6). */
 export const X_MONTHLY_CAP = PRO_CAPS.xPostsPerMonth
+
+/** EVERY PIN COUNTS IN THE PINS ALLOWANCE: product pins ('amazon_pin', the
+ *  thumbnail route) and, since 2026-12-20 (Seb), pins made from blog posts
+ *  ('blog_pin', lib/blog-pin-cap). */
+export const PIN_FEATURES = ['amazon_pin', 'blog_pin']
 
 interface CapCheck {
   used: number

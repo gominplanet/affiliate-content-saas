@@ -66,6 +66,7 @@ import { buildPinAssets, composePinDescription } from '@/lib/pin-assets'
 import { isDesignedPin, describePinDowngrade, pinDesignTag } from '@/lib/pin-design-outcome'
 import { getAccountHeadlineStyle } from '@/lib/thumbnail-style'
 import { ensureDisclaimer, rememberLinkDestination } from '@/lib/social-disclaimer'
+import { blogPinCapBlock, recordBlogPin } from '@/lib/blog-pin-cap'
 
 // Vercel cron functions run with a generous timeout but we still want
 // to cap the per-tick work — if the batch is huge we'll catch the
@@ -1091,6 +1092,11 @@ async function publishOne(
     case 'pinterest': {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if (!(integration as any).pinterest_access_token) throw new Error('Pinterest not connected')
+      // A blog pin is one of the month's pins (lib/blog-pin-cap). Used up, the
+      // pin is not posted and the member reads why, never retried.
+      const pinOwner = (((post as { user_id?: string }).user_id) || row.user_id) as string
+      const pinsLeft = await blogPinCapBlock(pinOwner)
+      if (pinsLeft) throw new Error(pinsLeft)
       // Where the pin goes, from the creator's setting (migration 382): the
       // blog post, the product's Link in Bio page, or Amazon directly. Any
       // choice that is not available falls back to the blog post.
@@ -1131,6 +1137,7 @@ async function publishOne(
           imageBase64: preImageData,
           mediaType: preMediaType ?? 'image/jpeg',
         })
+        recordBlogPin(pinOwner, (integration as { tier?: string | null }).tier ?? null)
         await admin.from('blog_posts').update({ pinterest_pin_id: pinId }).eq('id', row.blog_post_id)
         await recordSocialPermalink(admin, row.blog_post_id, 'pinterest', socialPermalink.pinterest(pinId))
         return { externalId: pinId }
@@ -1193,6 +1200,7 @@ async function publishOne(
         mediaType: assets?.mediaType ?? undefined,
         fallbackImageUrl: fallbackImage ?? undefined,
       })
+      recordBlogPin(pinOwner, (integration as { tier?: string | null }).tier ?? null)
       await admin.from('blog_posts').update({ pinterest_pin_id: pinId }).eq('id', row.blog_post_id)
       await recordSocialPermalink(admin, row.blog_post_id, 'pinterest', socialPermalink.pinterest(pinId))
       return { externalId: pinId }

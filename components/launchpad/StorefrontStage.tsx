@@ -2,7 +2,7 @@
 //
 // StorefrontStage — the Amazon geos step. One master video, localized for every
 // Amazon marketplace the creator sells in (title + description per market in
-// their voice), with an optional dub in their own cloned voice. Used inside
+// their voice), dubbed in the standard voice where dubbing is on. Used inside
 // Launchpad (with a preset video) and on the standalone Storefront Sync page
 // (with its own picker).
 'use client'
@@ -65,7 +65,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
    *  Video Launchpad passes false. It ships the four English storefronts, whose
    *  audio is already right, so there is nothing to dub and every control for it
    *  is noise on the one-click path. The dubbing CODE is untouched: the API
-   *  route, the voice cloning, the credits and the standalone Storefront Sync
+   *  route and the standalone Storefront Sync
    *  page all still work, and that page still offers all nine markets.
    *
    *  This is a switch rather than "no non-English market is selected here, so
@@ -174,13 +174,8 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
     return () => { stopped = true; clearInterval(iv) }
   }, [delivering])
 
-  const [voice, setVoice] = useState<{ enabled: boolean; hasVoice: boolean; name: string | null; credits: number | null } | null>(null)
-  const [consent, setConsent] = useState(false)
-  const [cloning, setCloning] = useState(false)
-  const [buying, setBuying] = useState(false)
-  // Optional: use the cloned voice (costs a credit) or the free generic voice.
-  const [useMyVoice, setUseMyVoice] = useState(false)
-  useEffect(() => { if (voice?.hasVoice) setUseMyVoice(true) }, [voice?.hasVoice])
+  // NO VOICE CREDITS (Seb, 2026-12-20). Every dub uses the standard voice, so
+  // there is no cloned voice to choose and no balance to show.
 
   useEffect(() => { if (presetVideoId) setPicked(presetVideoId) }, [presetVideoId])
 
@@ -244,15 +239,13 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
 
   const load = useCallback(async () => {
     try {
-      const [mr, vr] = await Promise.all([
+      const [mr] = await Promise.all([
         fetch('/api/global-sync/markets').then(r => r.json()).catch(() => ({})),
-        fetch('/api/voice-clone/status').then(r => r.json()).catch(() => ({})),
       ])
       // STORED WHOLE. The narrowing is the effect below, which re-runs when the
       // caller's allowed list changes; doing it here froze the list at whatever
       // was known when this component mounted.
       if (Array.isArray(mr?.markets)) setAllMarkets(mr.markets)
-      if (vr?.ok) setVoice({ enabled: !!vr.enabled, hasVoice: !!vr.hasVoice, name: vr.name || null, credits: typeof vr.credits === 'number' ? vr.credits : null })
       if (!presetVideoId) {
         const sb = createBrowserClient()
         const { data: { user } } = await sb.auth.getUser()
@@ -422,33 +415,6 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
     } finally { setRunning(false) }
   }
 
-  async function refreshVoice() {
-    const vr = await fetch('/api/voice-clone/status').then(r => r.json()).catch(() => ({}))
-    if (vr?.ok) setVoice({ enabled: !!vr.enabled, hasVoice: !!vr.hasVoice, name: vr.name || null, credits: typeof vr.credits === 'number' ? vr.credits : null })
-  }
-  async function cloneVoice() {
-    if (!consent) { toast.error('Please confirm you have the right to clone this voice'); return }
-    setCloning(true)
-    try {
-      const r = await fetch('/api/voice-clone/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true }) })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error || 'Voice cloning failed')
-      await refreshVoice()
-      toast.success('Your voice is ready. New dubs will sound like you.')
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Voice cloning failed') } finally { setCloning(false) }
-  }
-  async function removeVoice() {
-    setCloning(true)
-    try { await fetch('/api/voice-clone/delete', { method: 'POST' }); await refreshVoice(); setConsent(false); toast.success('Cloned voice removed') }
-    catch { /* ignore */ } finally { setCloning(false) }
-  }
-  // Returning from a successful credit purchase.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const p = new URLSearchParams(window.location.search).get('credits')
-    if (p === 'ok') { toast.success('Credits added to your account.'); void refreshVoice(); window.history.replaceState({}, '', window.location.pathname) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // Ask SCOUT which marketplaces the creator is signed in + enrolled on. Returns
   // the domain→status map (also stored in state for the per-market badges).
@@ -629,7 +595,6 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
       const needDub = allowDubbing ? readyTargets.filter(t => t.dub && !t.videoUrl && !skipDub.has(t.domain)) : []
       const dubDomains = new Set(needDub.map(t => t.domain))
       const uploadNow = readyTargets.filter(t => !dubDomains.has(t.domain))
-      const useClone = !!(voice?.hasVoice && useMyVoice)
 
       // Start the dubs and DON'T wait. Two at a time so several non-English
       // markets don't queue behind each other either.
@@ -653,7 +618,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
             try {
               const dr = await fetch('/api/global-sync/dub', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ jobId: jid, domain: t.domain, voice: useClone ? 'cloned' : 'standard' }),
+                body: JSON.stringify({ jobId: jid, domain: t.domain }),
               })
               const dj = await dr.json().catch(() => ({}))
               if (!dr.ok || !dj?.ok || !dj?.videoUrl) {
@@ -673,7 +638,6 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
         }
         await Promise.all([worker(), worker()])
         setDubbing(null)
-        if (useClone) void refreshVoice()
       })()
 
       const loadQueue = async (only: Set<string>) => {
@@ -929,19 +893,11 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
     if (!jobId) return
     setDubbing(domain)
     try {
-      const r = await fetch('/api/global-sync/dub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobId, domain, voice: voice?.hasVoice && useMyVoice ? 'cloned' : 'standard' }) })
+      const r = await fetch('/api/global-sync/dub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobId, domain }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'Dub failed')
       await refreshTargets()
-      const base = j.note === 'voiceover_only' ? 'Voiceover ready' : j.voice === 'cloned' ? 'Dubbed in your voice' : 'Dub ready'
-      if (j.voice === 'cloned' && typeof j.clonedDubsRemaining === 'number') {
-        toast.success(`${base} · ${j.clonedDubsRemaining} your-voice credits left`)
-      } else if (j.outOfCredits) {
-        toast.success(`${base} · out of your-voice credits, standard voice used`)
-      } else {
-        toast.success(base)
-      }
-      if (j.voice === 'cloned' || j.outOfCredits) void refreshVoice()
+      toast.success(j.note === 'voiceover_only' ? 'Voiceover ready' : 'Dub ready')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Dub failed'); await refreshTargets() } finally { setDubbing(null) }
   }
 
@@ -952,74 +908,6 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
         .mvp-indeterminate { animation: mvpIndeterminate 1.3s ease-in-out infinite }
         @media (prefers-reduced-motion: reduce) { .mvp-indeterminate { animation: none; width: 100% } }
       `}</style>
-      {/* Sounds like you — cloned voice for dubs */}
-      {/* Dub voice — collapsed to one line. Free generic voice is the default; the
-          cloned-voice upgrade (credits) lives behind "change" so it never clutters
-          the fast path. */}
-      {allowDubbing && voice?.enabled && (
-        <details className="card p-4 group" style={{ background: 'rgba(14,165,164,0.04)' }}>
-          <summary className="flex items-center gap-2 cursor-pointer list-none text-[12px]" style={muted}>
-            <Mic size={14} style={{ color: '#0EA5A4' }} />
-            <span>Dub voice: <span className="font-medium" style={label}>{voice.hasVoice && useMyVoice ? 'your own voice (1 credit per market)' : 'free generic voice'}</span></span>
-            <span className="ml-auto underline">change</span>
-          </summary>
-          <div className="mt-3">
-          {voice.hasVoice ? (
-            <div>
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Mic size={15} style={{ color: '#0EA5A4' }} />
-                  <span className="text-sm" style={label}>Your voice is ready{voice.name ? ` (from “${voice.name}”)` : ''}. Choose how dubs sound:</span>
-                </div>
-                <button type="button" onClick={() => void removeVoice()} disabled={cloning} className="text-[12px] underline disabled:opacity-60" style={muted}>Remove</button>
-              </div>
-              {/* Optional: my voice (credits) vs generic (free) */}
-              <div className="inline-flex rounded-lg border overflow-hidden mt-2.5" style={{ borderColor: 'var(--border)' }}>
-                <button type="button" onClick={() => setUseMyVoice(true)}
-                  className="px-3 py-1.5 text-[12px] font-medium"
-                  style={{ background: useMyVoice ? 'rgba(14,165,164,0.12)' : 'transparent', color: useMyVoice ? '#0EA5A4' : 'var(--text-2)' }}>
-                  My voice (1 credit)
-                </button>
-                <button type="button" onClick={() => setUseMyVoice(false)}
-                  className="px-3 py-1.5 text-[12px] font-medium"
-                  style={{ background: !useMyVoice ? 'rgba(14,165,164,0.12)' : 'transparent', color: !useMyVoice ? '#0EA5A4' : 'var(--text-2)' }}>
-                  Generic voice (free)
-                </button>
-              </div>
-              <p className="text-[12px] mt-1.5" style={muted}>
-                {useMyVoice
-                  ? <>Each non-English dub narrates in your voice and uses 1 credit.{typeof voice.credits === 'number' ? <> {voice.credits} left this month.</> : <> Unlimited on your plan.</>}</>
-                  : <>Dubs use a clean generic voice, free and unlimited. Your credits are untouched.</>}
-              </p>
-            </div>
-          ) : (
-            <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <Mic size={15} style={{ color: '#0EA5A4' }} />
-                <span className="text-sm font-semibold" style={label}>Make dubs sound like you <span className="font-normal" style={muted}>(optional)</span></span>
-              </div>
-              <p className="text-[12px] mb-1.5" style={muted}>Dubs work out of the box in a clean generic voice, free and unlimited. This is an optional upgrade: MVP learns your voice from a recent video and narrates every non-English dub in your own voice.</p>
-              <p className="text-[12px] mb-2.5" style={muted}>
-                Your-voice dubs use <span className="font-semibold" style={label}>1 credit per market</span>.
-                {typeof voice.credits === 'number'
-                  ? <> You have <span className="font-semibold" style={label}>{voice.credits} credits</span> this month.</>
-                  : <> Unlimited on your plan.</>}
-                {' '}Standard-voice dubs are always free.
-              </p>
-              <label className="flex items-start gap-2 text-[12px] cursor-pointer mb-2.5" style={muted}>
-                <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 accent-[#0EA5A4]" />
-                <span>I confirm this is my own voice, or I have permission to clone it.</span>
-              </label>
-              <button type="button" onClick={() => void cloneVoice()} disabled={cloning || !consent}
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium px-3 py-2 rounded-lg text-white disabled:opacity-60" style={{ background: '#0EA5A4' }}>
-                {cloning ? <><Loader2 size={14} className="animate-spin" /> Learning your voice…</> : <><Mic size={14} /> Use my voice</>}
-              </button>
-            </div>
-          )}
-          </div>
-        </details>
-      )}
-
       {/* Master video picker — only when no video was passed in */}
       {!presetVideoId && (
         <div className="card p-5">

@@ -5,9 +5,7 @@
 //   -> { ok, enabled, hasVoice, name }
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { normalizeTier } from '@/lib/tier'
 import { voiceCloneConfigured } from '@/lib/voice-clone'
-import { dubCreditBalance } from '@/lib/dub-credits'
 
 export const runtime = 'nodejs'
 
@@ -22,20 +20,12 @@ export async function GET() {
     .from('brand_profiles').select('eleven_voice_id,eleven_voice_name').eq('user_id', user.id).maybeSingle()
   const id = (data?.eleven_voice_id as string | null) || null
 
-  const { data: integ } = await sb
-    .from('integrations').select('tier,subscription_period_start').eq('user_id', user.id).maybeSingle()
-  const tier = normalizeTier(integ?.tier)
-  // Your-voice credit balance (null = unlimited for admin). Applies the period
-  // grant on read, so the card always shows the current allowance.
-  const credits = ['pro', 'admin'].includes(tier)
-    ? await dubCreditBalance(sb, user.id, tier, (integ?.subscription_period_start as string | null) ?? null)
-    : 0
+  // NO VOICE CREDITS (Seb, 2026-12-20). There is no balance to report.
 
   return NextResponse.json({
     ok: true,
     enabled: voiceCloneConfigured(),
     hasVoice: !!(id && id.trim()),
     name: (data?.eleven_voice_name as string | null) || null,
-    credits,
   })
 }

@@ -28,6 +28,7 @@ import { introCap, introStart } from '@/lib/intro-allowance'
 import { integrationsRowFor } from '@/lib/intro-allowance-server'
 import { getOwnerUserId } from '@/lib/agency'
 import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME, trybePlanOf } from '@/lib/trybe-plan'
+import { pastDueLimits, PAST_DUE_PAUSE } from '@/lib/billing-alert'
 
 /** First instant of the current calendar month, UTC, as an ISO string. */
 function startOfMonthUtcIso(): string {
@@ -142,6 +143,9 @@ export interface SpendStatus {
    *  next billing date" when Stripe gave no end. Said in every pause message,
    *  never "the 1st", since the ceiling counts by the billing month. */
   resetsOn: string
+  /** The plan's last payment failed (lib/billing-alert pastDueLimits): new AI
+   *  work is paused until it is paid, whatever is left of the ceiling. */
+  pastDue?: boolean
 }
 
 /** The tier's monthly AI-spend ceiling, or null if uncapped. */
@@ -218,10 +222,15 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
     }
   }
 
+  // A PAID PLAN WHOSE CARD FAILED IS LIMITED UNTIL IT IS PAID (Seb,
+  // 2026-12-20). Read from the same row; a row that could not be read limits
+  // nobody, as every other read here fails open.
+  const pastDue = pastDueLimits({ tier: t, status: (row?.subscription_status as string | null | undefined) ?? null })
+
   const spent = await monthlyAiSpendUsd(userId, since)
-  const exceeded = trialOver || (ceiling != null && spent >= ceiling)
+  const exceeded = trialOver || pastDue || (ceiling != null && spent >= ceiling)
   const fraction = trialOver ? 1 : ceiling != null && ceiling > 0 ? Math.min(1, spent / ceiling) : 0
-  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan, resetsOn: win.resetLabel }
+  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan, resetsOn: win.resetLabel, pastDue }
 }
 
 /**
@@ -292,6 +301,11 @@ export async function spendGate(userId: string, tier: unknown, opts: { counted?:
 
   const status = await spendStatus(userId, tier)
   if (!status.exceeded) return null
+  // A failed payment is said as one, with the card to update, never as a
+  // ceiling reached or an upgrade to buy.
+  if (status.pastDue) {
+    return NextResponse.json({ error: PAST_DUE_PAUSE, limitReached: true, cap: 'past_due', currentTier: status.tier, upgrade: null }, { status: 403 })
+  }
   const next = spendUpgradeFor(status.tier)
   // NEVER surface the underlying AI cost/ceiling to the user — no dollars, no
   // "AI usage", no spend object. Keep the pause message about generation only.

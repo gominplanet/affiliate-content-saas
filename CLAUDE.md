@@ -70,7 +70,12 @@ costs nothing. One free week per creator (matched on card and email). The
 members who paid on day one between 2026-10-18 and the free week keep the
 7-day refund they joined with. The first 7 days run at a quarter of each
 monthly allowance; a yearly member gets the full month from day 1 (Seb,
-2026-12-20; lib/intro-allowance introStart).
+2026-12-20; lib/intro-allowance introStart). A TRYBE MVP Plus member who moves to Pro
+monthly gets the same free week if they never had one (lib/plus-pro-week). A
+Pro member whose payment failed is limited until paid: new AI work pauses,
+nothing they made goes (lib/billing-alert pastDueLimits). Pins made from blog
+posts count in the 100 pins (lib/blog-pin-cap). There are no voice credits
+(Seb, 2026-12-20).
 Since 2026-11-19 there is **TRYBE MVP Free**: an account with no plan and no card,
 and a member still on the legacy Creator or Studio plan, gets TRYBE (find brands, requests from their own message, 20 a day, the inbox
 by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month, and

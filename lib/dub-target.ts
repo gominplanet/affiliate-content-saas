@@ -41,21 +41,21 @@
 //
 // The one thing this gives up is a creator who uploaded their OWN recorded
 // track in that language. Nothing in the listing distinguishes that from
-// YouTube's auto-dub, and a creator who wants to sound like themselves has the
-// cloned voice, which is explicitly theirs.
+// YouTube's auto-dub.
 //
-// So: transcribe if needed, translate the script, synthesize, mux. Free and
-// unlimited on the standard voice. The cloned voice is the only paid lane and
-// only when a creator asks for it, which is why the background caller never
-// gets one: nobody is present to authorize spending a credit.
+// So: transcribe if needed, translate the script, synthesize, mux, always in
+// the standard voice.
+//
+// NO VOICE CREDITS (Seb, 2026-12-20: "We should not have voice credit at
+// all"). The cloned "sounds like you" lane spent one credit per market from a
+// monthly grant. It went with video editing, and with it the grant, the
+// balance and every word about credits. Every dub uses the standard voice.
 
 import { DUBS_ENABLED, UPLOAD_ONLY_REASON } from '@/lib/markets'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordUsage } from '@/lib/ai-usage'
 import { marketByDomain, translateScript } from '@/lib/global-sync'
-import { synthesizeSpeech, elevenConfigured } from '@/lib/tts'
-import { getClonedVoiceId } from '@/lib/voice-clone'
-import { dubCreditBalance, spendDubCredit } from '@/lib/dub-credits'
+import { synthesizeSpeech } from '@/lib/tts'
 import { ingestYouTubeVideo, renderDub } from '@/lib/youtube-ingest'
 import { transcribeToCues, transcriptionConfigured } from '@/lib/shorts-transcribe'
 import { cuesToText } from '@/lib/shorts-transcript'
@@ -69,14 +69,6 @@ export interface DubTargetOpts {
   tier: string
   jobId: string
   domain: string
-  /** The creator chose the free generic voice over their own clone.
-   *
-   *  THE BACKGROUND LANE ALWAYS PASSES TRUE. It spends no credit, because
-   *  nobody is present to agree to it, and the standard voice is free and
-   *  unlimited. */
-  requestedStandard?: boolean
-  /** Subscription period start, for the cloned-voice credit window. */
-  periodStart?: string | null
 }
 
 export type DubTargetResult =
@@ -84,18 +76,17 @@ export type DubTargetResult =
       ok: true
       videoUrl: string | null
       audioUrl?: string
-      voice: 'cloned' | 'standard'
+      /** Always the standard voice: there are no voice credits. */
+      voice: 'standard'
       /** 'voiceover_only' when there was no source video to mux onto, so the
        *  market gets the audio track and nothing else. Named so a screen can
        *  say what actually shipped rather than reporting a full dub. */
       note?: string
-      clonedDubsRemaining: number | null
-      outOfCredits: boolean
     }
   | { ok: false; error: string; status: number; noTranscript?: boolean }
 
 export async function dubTarget(opts: DubTargetOpts): Promise<DubTargetResult> {
-  const { sb, userId, tier, jobId, domain, requestedStandard = false, periodStart = null } = opts
+  const { sb, userId, tier, jobId, domain } = opts
 
   // Dubs are off (lib/markets DUBS_ENABLED): refused before anything is
   // written, so no listing is left sitting in 'dubbing'.
@@ -144,40 +135,20 @@ export async function dubTarget(opts: DubTargetOpts): Promise<DubTargetResult> {
     const script = await translateScript(transcript, market, brand, { userId, tier })
     if (!script) throw new Error('Could not build the dub script.')
 
-    // 2) Pick the dub lane. A creator with a cloned voice gets the premium
-    // ElevenLabs "sounds like you" dub, which spends one credit; everyone else
-    // (and anyone out of credits) gets the standard OpenAI voice, which is ~7x
-    // cheaper and free/unlimited. So dubbing every geo on every video never
-    // blocks — it only drops to the standard voice when the credits run out.
-    const clonedVoiceId = await getClonedVoiceId(sb, userId)
-    const wantClone = !requestedStandard && !!clonedVoiceId && elevenConfigured()
-    let outOfCredits = false
-    if (wantClone) {
-      const bal = await dubCreditBalance(sb, userId, tier, periodStart)
-      if (bal !== null && bal < 1) outOfCredits = true // null = admin/unlimited
-    }
-    const useVoiceId = wantClone && !outOfCredits ? clonedVoiceId : undefined
-
-    // 3) Synthesize. The engine detects the language from the translated script.
-    const speech = await synthesizeSpeech(script, useVoiceId ? { voiceId: useVoiceId } : undefined)
+    // 2) Synthesize in the standard voice. The engine detects the language
+    // from the translated script.
+    const speech = await synthesizeSpeech(script)
     if (!speech) throw new Error('Voiceover engine is not available.')
     const mp3 = speech.buffer
-    const usedClone = speech.engine === 'elevenlabs' && !!useVoiceId
-    // Spend a credit only when the premium (cloned) voice actually ran.
-    let clonedRemaining: number | null = null
-    if (usedClone) {
-      const res = await spendDubCredit(sb, userId, tier, periodStart)
-      clonedRemaining = res.balance
-    }
-    // Price by the real synthesized character count so it counts accurately
-    // toward the account spend ceiling; the cloned lane also spent a credit.
+    // Priced by the real synthesized character count, so it counts toward the
+    // account spend ceiling.
     recordUsage({
       userId, tier,
-      feature: usedClone ? 'global_sync_dub_cloned' : 'global_sync_dub_std',
+      feature: 'global_sync_dub_std',
       model: speech.engine === 'elevenlabs' ? 'elevenlabs-multilingual-v2' : 'openai-tts-1',
       output: script.length,
     })
-    const voice: 'cloned' | 'standard' = usedClone ? 'cloned' : 'standard'
+    const voice = 'standard' as const
 
     // 4) Host the audio so the render service can fetch it.
     const admin = createAdminClient()
@@ -203,15 +174,15 @@ export async function dubTarget(opts: DubTargetOpts): Promise<DubTargetResult> {
     if (!/^https:\/\//i.test(sourceUrl)) {
       // No source video available — still deliver the voiceover track itself.
       await sb.from('global_sync_targets').update({ video_url: audioUrl, state: 'localized', detail: 'Voiceover ready. Add the source video in Clip Factory to mux the dub.', updated_at: new Date().toISOString() }).eq('id', target.id)
-      return { ok: true, audioUrl, videoUrl: null, note: 'voiceover_only', voice, clonedDubsRemaining: clonedRemaining, outOfCredits }
+      return { ok: true, audioUrl, videoUrl: null, note: 'voiceover_only', voice }
     }
 
     // 6) Mux the dub onto the video.
     const dubbed = await renderDub(sourceUrl, audioUrl, userId, durationSec || undefined)
     if (!dubbed) throw new Error('The dub render did not finish.')
 
-    await sb.from('global_sync_targets').update({ video_url: dubbed, state: 'localized', detail: voice === 'cloned' ? 'Dubbed in your voice' : 'Dubbed', updated_at: new Date().toISOString() }).eq('id', target.id)
-    return { ok: true, videoUrl: dubbed, voice, clonedDubsRemaining: clonedRemaining, outOfCredits }
+    await sb.from('global_sync_targets').update({ video_url: dubbed, state: 'localized', detail: 'Dubbed', updated_at: new Date().toISOString() }).eq('id', target.id)
+    return { ok: true, videoUrl: dubbed, voice }
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Dub failed.'
     await sb.from('global_sync_targets').update({ state: 'failed', detail: msg.slice(0, 200), updated_at: new Date().toISOString() }).eq('id', target.id)

@@ -126,15 +126,11 @@ const DUB_ROUTE = live(read('app/api/global-sync/dub/route.ts'))
     /source_video_url: sourceUrl/.test(DUB),
     'without the cache every market re-downloads the same master and the saving is gone')
 
-  // The cloned voice is a paid product that sounds like the creator, and it
-  // stays the only thing a credit is ever spent on.
-  check('the cloned voice is still the only paid lane',
-    /const wantClone = !requestedStandard && !!clonedVoiceId && elevenConfigured\(\)/.test(DUB)
-    && /if \(usedClone\)/.test(DUB),
-    'a credit spent on anything else is a charge the creator did not agree to')
-  check('and a credit is spent only when that voice actually ran',
-    /const usedClone = speech\.engine === 'elevenlabs' && !!useVoiceId/.test(DUB),
-    'spending on intent rather than outcome bills for a dub that fell back to the free voice')
+  // NO VOICE CREDITS (Seb, 2026-12-20: "We should not have voice credit at
+  // all"). The cloned voice, and the credit it spent, are gone.
+  check('every dub is the standard voice and spends no credit',
+    /await synthesizeSpeech\(script\)/.test(DUB) && !/spendDubCredit|dubCreditBalance|clonedVoiceId/.test(DUB),
+    'a credit lane nobody can buy into any more')
   check('the response never claims a YouTube dub any more',
     !/'youtube_dub'/.test(DUB) && !/voice: 'youtube'/.test(DUB),
     'a lane that cannot run must not have a result shape that says it did')

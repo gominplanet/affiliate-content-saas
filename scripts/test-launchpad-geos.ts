@@ -491,13 +491,15 @@ const START = live(read('app/api/global-sync/start/route.ts'))
     /!allowDubbing \|\| skipDub\.has/.test(STAGE),
     'rather than sitting in a dub queue nothing can start')
   for (const [what, re] of [
-    ['the voice card', /\{allowDubbing && voice\?\.enabled &&/],
     ['the skip-dub checkbox', /\{allowDubbing && t\.dub && t\.state !== 'delivered'/],
     ['the dub player', /\{allowDubbing && t\.dub && !skipDub\.has\(t\.domain\) && t\.videoUrl/],
     ['the generate-dub button', /\{allowDubbing && t\.dub && !skipDub\.has\(t\.domain\) && !t\.videoUrl/],
   ] as const) {
     check(`${what} is behind the switch`, re.test(STAGE))
   }
+  // NO VOICE CREDITS (Seb, 2026-12-20): the cloned voice card, with its
+  // credits, is gone, not just hidden.
+  check('the cloned voice card is gone', !/voice\?\.enabled|useMyVoice|1 credit per market/.test(STAGE))
 
   check('all nine markets still exist', MARKETS.length === 9, `${MARKETS.length} markets`)
   const SYNC = read('app/(dashboard)/global-sync/page.tsx')
@@ -519,8 +521,11 @@ const START = live(read('app/api/global-sync/start/route.ts'))
     'the stage is still the one-video path, and it must not quietly stop dubbing')
   check('the dub route still exists',
     (() => { try { return read('app/api/global-sync/dub/route.ts').length > 0 } catch { return false } })())
-  check('voice cloning and credits still exist',
-    (() => { try { return read('lib/dub-credits.ts').length > 0 && read('lib/tts.ts').length > 0 } catch { return false } })())
+  // NO VOICE CREDITS (Seb, 2026-12-20): the credit ledger is gone, the voice
+  // engine stays.
+  check('the voice engine still exists and the voice credits do not',
+    (() => { try { return read('lib/tts.ts').length > 0 } catch { return false } })()
+    && (() => { try { read('lib/dub-credits.ts'); return false } catch { return true } })())
   check('the stage can still dub when asked', /async function dubOne/.test(STAGE))
 }
 

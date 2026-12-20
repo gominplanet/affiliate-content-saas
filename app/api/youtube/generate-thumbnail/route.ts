@@ -18,7 +18,7 @@ import { TIERS, nextTierFor, normalizeTier, billingWindow, effectiveCap, type Ti
 import { pooledDesignCap, freeTrialImageBlock, freeTrialExpiredBlock, freeTrialWindow } from '@/lib/free-trial'
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { spendGate } from '@/lib/ai-spend'
-import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
+import { checkUsageCap, PRIMARY_FEATURE, PIN_FEATURES } from '@/lib/usage-cap'
 import { pickBestFrame } from '@/lib/thumbnail-score'
 import { stripDesignBrands } from '@/lib/image-guard'
 import { getOrCreateBriefs } from '@/lib/art-director-cache'
@@ -1729,7 +1729,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
         const winStart = billingWindow({ periodStart: tierRow?.subscription_period_start ?? null, periodEnd: tierRow?.subscription_period_end ?? null }).startISO
         const cohort = (tierRow as { limits_cohort?: string | null } | null)?.limits_cohort
         const subscribedAt = introStart(tierRow)
-        if (isPin) { capLimit = effectiveCap(tier, 'pinsPerMonth', T.pinsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_pin']; capLabel = 'pins' }
+        if (isPin) { capLimit = effectiveCap(tier, 'pinsPerMonth', T.pinsPerMonth, winStart, cohort, subscribedAt); capFeatures = PIN_FEATURES; capLabel = 'pins' }
         else if (isIg || isStory) { capLimit = effectiveCap(tier, 'igPostsPerMonth', T.igPostsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_ig']; capLabel = 'Instagram designs' }
         else if (isFb) { capLimit = effectiveCap(tier, 'facebookPostsPerMonth', T.facebookPostsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_fb']; capLabel = 'Facebook designs' }
         else { capLimit = effectiveCap(tier, 'thumbnailsPerMonth', T.thumbnailsPerMonth, winStart, cohort, subscribedAt); capFeatures = [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic']; capLabel = 'thumbnails' }

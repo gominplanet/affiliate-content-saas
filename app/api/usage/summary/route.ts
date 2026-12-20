@@ -28,7 +28,7 @@ import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import {
   TIERS, billingWindow, effectivePostCap, effectiveCap, allowedNewsletterBroadcasts, normalizeTier, NOT_ARTICLE, articlesCapFor, type Tier, type SteppedCap,
 } from '@/lib/tier'
-import { SHORTS_MONTHLY_CAP, X_MONTHLY_CAP, REVIEW_EDITS_MONTHLY_CAP, TRYBE_EDITS_MONTHLY_CAP, PRIMARY_FEATURE, shortsCapFor } from '@/lib/usage-cap'
+import { SHORTS_MONTHLY_CAP, X_MONTHLY_CAP, REVIEW_EDITS_MONTHLY_CAP, TRYBE_EDITS_MONTHLY_CAP, PRIMARY_FEATURE, PIN_FEATURES, shortsCapFor } from '@/lib/usage-cap'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe } from '@/lib/stripe'
@@ -213,7 +213,7 @@ export async function GET() {
     if (tier === 'amazon' || tier === 'admin') {
       const [thumb, pin, igCount, fb] = await Promise.all([
         countFeatures(THUMB_FEATURES),
-        countFeatures(['amazon_pin']),
+        countFeatures(PIN_FEATURES),
         countFeatures(['amazon_ig']),
         countFeatures(['amazon_fb']),
       ])
@@ -267,7 +267,7 @@ export async function GET() {
       // and Pro too, so show their bars (Amazon renders these in the branch
       // above). push() skips any tier where the cap is 0/null.
       const [pin, igCount, fb] = await Promise.all([
-        countFeatures(['amazon_pin']), countFeatures(['amazon_ig']), countFeatures(['amazon_fb']),
+        countFeatures(PIN_FEATURES), countFeatures(['amazon_ig']), countFeatures(['amazon_fb']),
       ])
       push('pins', 'Pins', pin, ec('pinsPerMonth', plan.pinsPerMonth))
       push('instagram', 'Instagram', igCount, ec('igPostsPerMonth', plan.igPostsPerMonth))

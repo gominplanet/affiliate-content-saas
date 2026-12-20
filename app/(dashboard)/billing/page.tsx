@@ -11,9 +11,9 @@ import { trackMeta } from '@/lib/meta-pixel'
 import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, NOT_ARTICLE, type Tier } from '@/lib/tier'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { effectiveTier, getViewAsTier, getViewAsFrame, chooseViewAs, viewAsValue, viewAsOption, VIEW_AS_OPTIONS } from '@/lib/view-as'
-import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
+import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, FREE_WEEK_DAYS } from '@/lib/guarantee'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
-import { trybePlanLine, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_NAME, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
+import { trybePlanLine, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_NAME, PLUS_TO_PRO_WORDS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
 
 export default function BillingPage() {
   const supabase = createBrowserClient()
@@ -53,7 +53,7 @@ export default function BillingPage() {
   const [promoCode, setPromoCode] = useState('')
   // Upgrade-cost preview (shown BEFORE we bill, so the charge is never a surprise).
   const [previewLoading, setPreviewLoading] = useState<string | null>(null)
-  const [preview, setPreview] = useState<{ tier: string; kind: string; chargeNow: number | null; nextPrice: number | null; effectiveAt?: number | null; interval: 'month' | 'year'; fellBackToMonthly: boolean } | null>(null)
+  const [preview, setPreview] = useState<{ tier: string; kind: string; chargeNow: number | null; nextPrice: number | null; effectiveAt?: number | null; interval: 'month' | 'year'; fellBackToMonthly: boolean; freeWeek?: boolean; chargeAt?: number | null } | null>(null)
   // A queued end-of-period downgrade (Stripe schedule), if any — shown as a note.
   const [pendingDowngrade, setPendingDowngrade] = useState<{ tier: string; effectiveAt: number } | null>(null)
   // What this member is really charged, from their live Stripe subscription.
@@ -291,7 +291,7 @@ export default function BillingPage() {
       if (data.error) { toast.error(data.error); return }
       if (data.kind === 'new') { void upgrade(t); return }
       if (data.kind === 'same') { toast.success("You're already on this plan."); return }
-      setPreview({ tier: t, kind: data.kind, chargeNow: data.chargeNow ?? null, nextPrice: data.nextPrice ?? null, effectiveAt: data.effectiveAt ?? null, interval: data.interval === 'year' ? 'year' : 'month', fellBackToMonthly: data.fellBackToMonthly === true })
+      setPreview({ tier: t, kind: data.kind, chargeNow: data.chargeNow ?? null, nextPrice: data.nextPrice ?? null, effectiveAt: data.effectiveAt ?? null, interval: data.interval === 'year' ? 'year' : 'month', fellBackToMonthly: data.fellBackToMonthly === true, freeWeek: data.freeWeek === true, chargeAt: typeof data.chargeAt === 'number' ? data.chargeAt : null })
     } catch { toast.error('Something went wrong. Please try again.') }
     finally { setPreviewLoading(null) }
   }
@@ -308,7 +308,7 @@ export default function BillingPage() {
         // leave this blank.
         body: JSON.stringify({ tier: t, promoCode: promoCode.trim() || null }),
       })
-      const { url, updated, alreadyOnPlan, chargedNow, discountApplied, warning, error, scheduledDowngrade, effectiveAt, downgradeCancelled } = await res.json()
+      const { url, updated, alreadyOnPlan, chargedNow, discountApplied, warning, error, scheduledDowngrade, effectiveAt, downgradeCancelled, freeWeek: startedFreeWeek, chargeAt } = await res.json()
       if (error) { toast.error(error, { duration: 8_000 }); return }
       // Existing subscriber → plan was switched in place (prorated), no
       // redirect. New subscriber → a Checkout URL to visit.
@@ -335,6 +335,9 @@ export default function BillingPage() {
             // landed, not "nothing to do", which is what it used to report.
             ? `Promo code applied to your ${label} plan: you'll see it on your next invoice.`
             : `You're already on ${label}.`
+          : startedFreeWeek
+            // A Plus member's first move to Pro monthly (lib/plus-pro-week).
+            ? `Switched to ${label} with ${FREE_WEEK_DAYS} days free. Your first ${label} charge is on ${chargeAt ? new Date(chargeAt * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : `day ${FREE_WEEK_DAYS + 1}`}, less your unused ${TRYBE_PLAN_NAME} time.`
           : chargedNow
             ? `Switched to ${label}: we charged $${Number(chargedNow).toFixed(2)} now for the rest of this billing period, with your unused time credited.`
             : `Switched to ${label}: your unused time is credited against your next invoice.`
@@ -389,7 +392,7 @@ export default function BillingPage() {
               </ul>
               {/* Said, not hidden: the plan's main part is off (lib/video-editing). */}
               {VIDEO_EDITING_OFF && <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">{VIDEO_EDITING_OFF_WORDS} Videos the Video Builder already made are still in TRYBE, under Edited videos.</p>}
-              <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. Going Pro moves this same subscription to Pro and charges only the difference for the rest of this {trybePlan === 'year' ? 'year' : 'month'}.</p>
+              <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. {PLUS_TO_PRO_WORDS}</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>
                 <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: '#7C3AED' }}>Open TRYBE</a>
@@ -666,7 +669,9 @@ export default function BillingPage() {
                       <div className="px-4 pb-4 pt-3 border-t border-gray-100 dark:border-white/10 bg-[#7C3AED]/[0.035]">
                         <p className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] leading-relaxed">
                           {preview.kind === 'upgrade' ? (
-                            preview.chargeNow != null ? (
+                            preview.freeWeek ? (
+                              <><strong>{TIERS[plan.tier].label} starts today with {FREE_WEEK_DAYS} days free.</strong> Nothing is charged until <strong>{preview.chargeAt ? new Date(preview.chargeAt * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : `day ${FREE_WEEK_DAYS + 1}`}</strong>. Then it&apos;s <strong>${preview.nextPrice}/{preview.interval}</strong>, and the first charge takes off your unused {TRYBE_PLAN_NAME} time. Cancel before then and nothing more is charged. One free week per creator.</>
+                            ) : preview.chargeNow != null ? (
                               <>You&apos;ll be charged <strong>about ${preview.chargeNow.toFixed(2)} today</strong>: the prorated difference for the rest of your current billing period plus your first {preview.interval} of <strong>{TIERS[plan.tier].label}</strong>. After that it&apos;s <strong>${preview.nextPrice}/{preview.interval}</strong>.</>
                             ) : (
                               <>You&apos;ll be charged the <strong>prorated difference</strong> for upgrading today, then <strong>${preview.nextPrice}/{preview.interval}</strong>.</>

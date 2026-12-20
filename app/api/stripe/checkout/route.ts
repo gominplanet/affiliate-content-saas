@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { couponToApply } from '@/lib/coupon-guard'
 import { getStripe, PRICE_IDS, PRICE_ID_LIST, isValidPriceId, annualPriceIdFor, planChangeTarget, liveSubscriptionForEmail, UNLINKED_SUBSCRIPTION_WORDS, type BillingInterval } from '@/lib/stripe'
 import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
+import { plusToProWeek, recordPlusProWeek, freeWeekEnd } from '@/lib/plus-pro-week'
 import { FREE_WEEK_DAYS, FREE_WEEK_CHECKOUT_NOTE } from '@/lib/guarantee'
 import { priceMismatch } from '@/lib/price-guard'
 import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
@@ -269,9 +270,18 @@ export async function POST(request: NextRequest) {
         // kept the trial running, so Pro opened for $0 until day 4 and a
         // cancel before then cost nothing (lib/trybe-plan TRYBE_TRIAL).
         const endsTrybeTrial = live.status === 'trialing' && trybeIntervalOfPrice(item.price?.id) != null
+        // A PLUS MEMBER'S FIRST MOVE TO PRO MONTHLY STARTS WITH PRO'S FREE WEEK
+        // (lib/plus-pro-week; Seb, 2026-12-20): Pro opens now with 7 free days,
+        // the unused Plus time is credited, and the first Pro charge is on day
+        // 8. One free week per creator, matched as a signup's is; anything that
+        // cannot be checked is charged now, as before.
+        const week = await plusToProWeek(createAdminClient(), stripe, {
+          userId: user.id, email: user.email, customerId, subs: subs.data, live, fromPriceId: item.price?.id, tier, interval: change.interval,
+        })
+        const weekEnd = week.ok ? freeWeekEnd() : null
         const updated = await stripe.subscriptions.update(live.id, {
           items: [{ id: item.id, price: changePriceId }],
-          ...(endsTrybeTrial ? { trial_end: 'now' as const } : {}),
+          ...(weekEnd ? { trial_end: weekEnd } : endsTrybeTrial ? { trial_end: 'now' as const } : {}),
           // UPGRADE → bill the difference NOW. With 'create_prorations' the
           // charge was deferred to the next invoice, so someone could move to
           // a higher plan, get the bigger limits instantly, and pay nothing
@@ -284,7 +294,9 @@ export async function POST(request: NextRequest) {
           // DOWNGRADE → keep deferring. The proration is a CREDIT; invoicing
           // it immediately would raise a negative invoice instead of simply
           // reducing what they owe next time.
-          proration_behavior: isUpgrade ? 'always_invoice' : 'create_prorations',
+          // The free week: nothing is billed now; the unused Plus time is a
+          // credit on the first Pro invoice.
+          proration_behavior: weekEnd ? 'create_prorations' : isUpgrade ? 'always_invoice' : 'create_prorations',
           // Applied in the SAME update as the price swap so the two can't land
           // half-done — Stripe either accepts both or neither.
           ...(promotionCodeId ? { discounts: [{ promotion_code: promotionCodeId }] } : {}),
@@ -299,8 +311,9 @@ export async function POST(request: NextRequest) {
         // on the new plan with an unpaid invoice and no idea, so surface it.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const inv = updated.latest_invoice as any
-        const chargeCleared = !isUpgrade || !inv || inv.status === 'paid' || (inv.amount_due ?? 0) === 0
-        const chargedAmount = isUpgrade && inv?.amount_paid ? inv.amount_paid / 100 : 0
+        const chargeCleared = !isUpgrade || !!weekEnd || !inv || inv.status === 'paid' || (inv.amount_due ?? 0) === 0
+        if (weekEnd) await recordPlusProWeek(createAdminClient(), { userId: user.id, customerId, subscriptionId: live.id, week })
+        const chargedAmount = isUpgrade && !weekEnd && inv?.amount_paid ? inv.amount_paid / 100 : 0
 
         // Reflect the new tier immediately ONLY if the upgrade charge cleared
         // (webhook re-confirms it). On a decline we DON'T grant the higher tier
@@ -345,6 +358,8 @@ export async function POST(request: NextRequest) {
           updated: true,
           tier,
           chargedNow: chargedAmount || undefined,
+          // Said on Billing: the free week and the day the first charge falls.
+          ...(weekEnd ? { freeWeek: true, chargeAt: weekEnd } : {}),
           ...(chargeCleared ? {} : {
             warning: "Your plan is switched, but the payment for the difference didn't go through. Update your card in Manage subscription so the invoice clears.",
           }),

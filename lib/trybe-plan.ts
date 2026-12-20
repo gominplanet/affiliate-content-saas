@@ -49,8 +49,16 @@ import { FREE_ACTIONS, SCRIPTS_PER_SET, PRO_SCRIPTS_MONTHLY } from '@/lib/trybe-
 import { normalizeTier, billingWindow } from '@/lib/tier'
 import { canUsePreview, previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
+import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 
 export const TRYBE_PLAN_NAME = 'TRYBE MVP Plus'
+
+/** HOW PLUS MOVES TO PRO, said wherever the move is offered (lib/plus-pro-week;
+ *  Seb, 2026-12-20: "A Plus member who upgrades to Pro should get a free
+ *  week"). The same subscription becomes Pro: on the monthly plan with Pro's
+ *  free week for a creator who never had Pro, its first charge on day 8 less
+ *  the unused Plus time; on the yearly plan charged now, less that time. */
+export const PLUS_TO_PRO_WORDS = `Going Pro moves this same subscription to Pro. Pro monthly starts with ${FREE_WEEK_DAYS} days free if you never had Pro (one free week per creator), and its first charge, on day ${FREE_WEEK_DAYS + 1}, takes off your unused ${TRYBE_PLAN_NAME} time. Pro yearly charges only the difference now.`
 /** $39 a month (2026-12-16). `year` is the yearly plan's Stripe price,
  *  $450, which is no longer offered (TRYBE_PLAN_YEARLY): kept so the checkout
  *  check and a record of it read right. */

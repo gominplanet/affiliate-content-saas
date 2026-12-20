@@ -174,7 +174,7 @@ export async function GET(request: Request) {
     const spend = await checkSpendCeiling(job.user_id, tier)
     if (!spend.allowed) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await admin.from('ig_burn_jobs').update({ status: 'failed', error_message: `Monthly usage limit reached. It comes back on ${spend.status.resetsOn}; queue this again after that.` }).eq('id', job.id)
+      await admin.from('ig_burn_jobs').update({ status: 'failed', error_message: spend.status.pastDue ? 'Your last MVP payment did not go through. Update your card under Billing, then queue this again.' : `Monthly usage limit reached. It comes back on ${spend.status.resetsOn}; queue this again after that.` }).eq('id', job.id)
       return NextResponse.json({ ok: true, processed: 0, skipped: 'over_spend_ceiling', jobId: job.id })
     }
 

@@ -14,8 +14,8 @@ const DIR = 'supabase/migrations'
 const files = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort()
 
 // None on purpose any more: the dub credit functions were closed by 502
-// (the balance one let a member grant themselves credits) and lib/dub-credits
-// calls them with the service key.
+// (the balance one let a member grant themselves credits), and since
+// 2026-12-20 nothing calls them at all (there are no voice credits).
 const KNOWN_MEMBER_CALLABLE = new Set<string>()
 
 const fns = new Map<string, { file: string; definer: boolean; body: string }>()
@@ -68,8 +68,9 @@ for (const must of ['truncate_cc_import', 'dub_credits_balance', 'dub_credits_sp
     if (!m502.includes(`'${fn}'`)) failures.push(`migration 502 no longer closes ${fn} to the public key`)
   }
   if (!/revoke execute on function %s from public, anon', r\.sig\)/.test(m502)) failures.push('migration 502 no longer revokes the member functions from anon')
-  const dc = readFileSync('lib/dub-credits.ts', 'utf8')
-  if (!/ledger\(\)\.rpc\('dub_credits_balance'/.test(dc) || !/ledger\(\)\.rpc\('dub_credits_spend'/.test(dc) || /\bsb\.rpc\(/.test(dc)) failures.push('lib/dub-credits must call the credit ledger with the service key')
+  let dcGone = false
+  try { readFileSync('lib/dub-credits.ts', 'utf8') } catch { dcGone = true }
+  if (!dcGone) failures.push('lib/dub-credits is back: there are no voice credits (Seb, 2026-12-20)')
 }
 
 if (failures.length) {

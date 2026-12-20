@@ -12,6 +12,8 @@
  *   { kind: 'new' }                              new subscriber → Checkout (price shown there)
  *   { kind: 'same' }                             already on this plan
  *   { kind: 'upgrade', chargeNow, nextPrice }    immediate prorated charge (dollars); null if preview unavailable
+ *     with { freeWeek: true, chargeAt } when a TRYBE MVP Plus member's first
+ *     move to Pro monthly starts with Pro's free week (lib/plus-pro-week)
  *   { kind: 'downgrade', nextPrice }             credit applied to next invoice, no charge today
  * Upgrade and downgrade also carry { interval, fellBackToMonthly }: the
  * interval nextPrice is per, and whether a yearly member is being moved to
@@ -23,6 +25,8 @@ import { getStripe, PRICE_IDS, PRICE_ID_LIST, planChangeTarget } from '@/lib/str
 import type { Tier } from '@/lib/tier'
 import { toUserMessage } from '@/lib/friendly-error'
 import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { plusToProWeek, freeWeekEnd } from '@/lib/plus-pro-week'
 
 export async function POST(request: NextRequest) {
   try {
@@ -76,6 +80,13 @@ export async function POST(request: NextRequest) {
     // is the prorated charge (rest-of-cycle difference + the new period, as on
     // the real invoice). Best-effort: if the preview can't be built we still let
     // the UI confirm, just without a number.
+    // A Plus member's first move to Pro monthly starts with Pro's free week
+    // (lib/plus-pro-week), checked exactly as the change itself checks it.
+    const week = await plusToProWeek(createAdminClient(), stripe, {
+      userId: user.id, email: user.email, customerId, subs: subs.data, live, fromPriceId: item.price?.id, tier, interval: change.interval,
+    })
+    if (week.ok) return NextResponse.json({ kind: 'upgrade', chargeNow: 0, nextPrice, freeWeek: true, chargeAt: freeWeekEnd(), ...billing })
+
     let chargeNow: number | null = null
     try {
       // createPreview is the modern upcoming-invoice preview (Stripe ≥ 2025).

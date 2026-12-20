@@ -21,6 +21,7 @@ import { socialPermalink } from '@/lib/brand-recap'
 import { syntheticWpPost } from '@/lib/wp-post-fallback'
 import { blogPinLink } from '@/lib/pin-product-link'
 import { spendGate } from '@/lib/ai-spend'
+import { blogPinCapBlock, recordBlogPin } from '@/lib/blog-pin-cap'
 
 export const maxDuration = 60
 
@@ -43,6 +44,9 @@ export async function POST(request: NextRequest) {
 
   const gate = await spendGate(user.id, tier)
   if (gate) return gate
+  // A blog pin is one of the month's pins (lib/blog-pin-cap).
+  const pinsLeft = await blogPinCapBlock(user.id)
+  if (pinsLeft) return NextResponse.json({ error: pinsLeft, capExceeded: true, cap: 'pins' }, { status: 429 })
 
   const { postId: rawPostId, title, description, imageBase64, mediaType, fallbackImageUrl, postUrl, linkTarget } = await request.json()
   if (!rawPostId) return NextResponse.json({ error: 'postId required' }, { status: 400 })
@@ -137,6 +141,8 @@ export async function POST(request: NextRequest) {
       imageBase64: effImageBase64, mediaType: effMediaType, fallbackImageUrl,
       linkOverride,
     })
+    // Counted once it is on Pinterest (lib/blog-pin-cap).
+    recordBlogPin(user.id, tier)
     // Persist pin id + bump the per-post cap counter — only when there's a real
     // blog_posts row (a synthetic WP-only post has no id to write to).
     if (hasRow) {

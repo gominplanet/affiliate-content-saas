@@ -5,12 +5,20 @@
 //   - the AI ceiling counts by the billing month, and its pause names the
 //     billing day, never "the 1st",
 //   - articles have their own 10 a month and no longer use one of the 20 new
-//     blog posts (the database gate, migration 503, and every meter agree).
+//     blog posts (the database gate, migration 503, and every meter agree),
+//   - a Pro member whose card failed is limited (new AI work paused) until paid,
+//   - a TRYBE MVP Plus member moving to Pro monthly gets Pro's free week,
+//   - pins made from blog posts count in the 100 pins a month,
+//   - there are no voice credits.
 //
 // Run: npx tsx scripts/test-seb-decisions.ts
 import { readFileSync, existsSync } from 'node:fs'
 import { introStart, YEARLY_PERIOD_MIN_DAYS } from '../lib/intro-allowance'
 import { TIERS, articlesCapFor, NOT_ARTICLE, ARTICLES_10_FROM_ISO, proAiCeilingUsd } from '../lib/tier'
+import { pastDueLimits, billingAlertOf, billingAlertWords, PAST_DUE_PAUSE } from '../lib/billing-alert'
+import { plusToProMonthly, onlyPlusBefore, freeWeekEnd } from '../lib/plus-pro-week'
+import { TRYBE_MONTH_PRICE_ID, PLUS_TO_PRO_WORDS } from '../lib/trybe-plan'
+import { PIN_FEATURES } from '../lib/usage-cap'
 
 const failures: string[] = []
 let passed = 0
@@ -85,6 +93,65 @@ check('the articles gate counts by the billing window’s allowance', /const cap
   check(`every count of the new blog posts leaves articles out (not yet: ${off.join(', ') || 'none'})`, off.length === 0)
   check('the usage page shows the articles allowance in force', /ic\(isAdminPreview \? refPlan\.articlesPerMonth : articlesCapFor\(tier, startISO\)\)/.test(read('app/api/usage/summary/route.ts')))
   check('the ad pricing table names blog posts and articles apart', /\['new blog posts a month', t\.postsPerMonth\]/.test(read('components/landing/AdPricingTable.tsx')) && /\['informational articles a month', t\.articlesPerMonth\]/.test(read('components/landing/AdPricingTable.tsx')))
+}
+
+// ── Past due: limited until paid ─────────────────────────────────────────
+check('a Pro member whose card failed is limited, and an unpaid one too',
+  pastDueLimits({ tier: 'pro', status: 'past_due' }) && pastDueLimits({ tier: 'pro', status: 'unpaid' }))
+check('an active Pro member, admin, and an account on no plan are not limited',
+  !pastDueLimits({ tier: 'pro', status: 'active' }) && !pastDueLimits({ tier: 'admin', status: 'past_due' }) && !pastDueLimits({ tier: 'trial', status: 'past_due' }) && !pastDueLimits({ tier: '', status: 'past_due' }))
+{
+  const a = billingAlertOf({ status: 'past_due', tier: 'pro' })
+  check('the banner says new AI work is paused until it is paid', !!a && a.kind === 'past_due' && a.limited === true && /paused until it is paid/.test(billingAlertWords(a!).text))
+}
+check('the pause names Billing and keeps what was made', /Update your card under Billing/.test(PAST_DUE_PAUSE) && /Everything you made is still here/.test(PAST_DUE_PAUSE))
+{
+  const S = read('lib/ai-spend.ts')
+  check('the AI gate pauses a past due member before anything else',
+    /const pastDue = pastDueLimits\(\{ tier: t, status: \(row\?\.subscription_status/.test(S) && /if \(status\.pastDue\) \{\s*return NextResponse\.json\(\{ error: PAST_DUE_PAUSE/.test(S))
+}
+
+// ── Plus to Pro: Pro's free week ─────────────────────────────────────────
+check('Plus to Pro monthly is the move the free week applies to',
+  plusToProMonthly({ fromPriceId: TRYBE_MONTH_PRICE_ID, tier: 'pro', interval: 'month', status: 'active' }))
+check('Pro yearly, a move from anything but Plus, and an ended subscription get no free week',
+  !plusToProMonthly({ fromPriceId: TRYBE_MONTH_PRICE_ID, tier: 'pro', interval: 'year', status: 'active' })
+  && !plusToProMonthly({ fromPriceId: 'price_not_plus', tier: 'pro', interval: 'month', status: 'active' })
+  && !plusToProMonthly({ fromPriceId: TRYBE_MONTH_PRICE_ID, tier: 'pro', interval: 'month', status: 'canceled' }))
+check('a customer who had any other plan before has had their free week chance',
+  onlyPlusBefore([{ id: 's1', status: 'active', items: { data: [{ price: { id: TRYBE_MONTH_PRICE_ID } }] } }])
+  && !onlyPlusBefore([{ id: 's1', status: 'active', items: { data: [{ price: { id: TRYBE_MONTH_PRICE_ID } }] } }, { id: 's0', status: 'canceled', items: { data: [{ price: { id: 'price_pro_old' } }] } }]))
+check('the first Pro charge is 7 days out', freeWeekEnd(0) === 7 * 86_400)
+check('the free week runs at a quarter: a trialing Pro member counts from the trial start',
+  introStart({ tier: 'pro', subscription_status: 'trialing', subscribed_at: '2026-11-01T00:00:00.000Z', subscription_period_start: '2026-12-20T00:00:00.000Z', subscription_period_end: '2026-12-27T00:00:00.000Z' }) === '2026-12-20T00:00:00.000Z'
+  && introStart({ tier: 'pro', subscription_status: 'active', subscribed_at: '2026-11-01T00:00:00.000Z', subscription_period_start: '2026-12-27T00:00:00.000Z', subscription_period_end: '2027-01-27T00:00:00.000Z' }) === '2026-11-01T00:00:00.000Z')
+check('Plus members are told about the free week once, with its conditions', /7 days free if you never had Pro/.test(PLUS_TO_PRO_WORDS) && /one free week per creator/.test(PLUS_TO_PRO_WORDS) && /unused TRYBE MVP Plus time/.test(PLUS_TO_PRO_WORDS))
+{
+  const C = read('app/api/stripe/checkout/route.ts')
+  check('the plan change starts the week, records it, and charges nothing now',
+    /trial_end: weekEnd/.test(C) && /recordPlusProWeek\(/.test(C) && /freeWeek: true/.test(C))
+  check('the preview says nothing is charged today when the week applies', /chargeNow: 0/.test(read('app/api/stripe/preview-upgrade/route.ts')) && /freeWeek: true/.test(read('app/api/stripe/preview-upgrade/route.ts')))
+}
+
+// ── Blog pins count in the pins a month ──────────────────────────────────
+check('the pins allowance counts product pins and blog pins', PIN_FEATURES.includes('amazon_pin') && PIN_FEATURES.includes('blog_pin'))
+{
+  const B = read('lib/blog-pin-cap.ts'), R = read('app/api/blog/pinterest-post/route.ts'), Q = read('app/api/cron/process-scheduled/route.ts')
+  check('a blog pin is written down as one pin', /feature: 'blog_pin'/.test(B) && /checkUsageCap\(null, userId, PIN_FEATURES/.test(B))
+  check('the Pin button refuses a blog pin once the pins are used, and counts the one it posts', /blogPinCapBlock\(/.test(R) && /recordBlogPin\(/.test(R))
+  check('a scheduled blog pin is refused the same way, and counted', /const pinsLeft = await blogPinCapBlock\(/.test(Q) && /recordBlogPin\(/.test(Q))
+  check('the usage page and the product pin gate count both', /PIN_FEATURES/.test(read('app/api/usage/summary/route.ts')) && !/countFeatures\(\['amazon_pin'\]/.test(read('app/api/usage/summary/route.ts')) && /PIN_FEATURES/.test(read('app/api/youtube/generate-thumbnail/route.ts')))
+}
+
+// ── No voice credits ─────────────────────────────────────────────────────
+check('the voice credit ledger is gone', !existsSync('lib/dub-credits.ts'))
+{
+  const D = read('lib/dub-target.ts')
+  check('every dub uses the standard voice', /await synthesizeSpeech\(script\)/.test(D) && !/clonedDubsRemaining|outOfCredits|spendDubCredit/.test(D))
+  check('no screen shows or spends a voice credit',
+    !/credits/.test(read('app/api/voice-clone/status/route.ts').replace(/NO VOICE CREDITS/g, ''))
+    && !/your-voice credits|1 credit per market|Credits added to your account/.test(read('components/launchpad/StorefrontStage.tsx'))
+    && !/clonedDubsRemaining|outOfCredits/.test(read('app/api/global-sync/dub/route.ts')))
 }
 
 if (failures.length) {

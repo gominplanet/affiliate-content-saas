@@ -193,11 +193,6 @@ create index if not exists scheduled_posts_updated_at_idx
     sql: `alter table public.brand_profiles add column if not exists eleven_voice_id text;\nalter table public.brand_profiles add column if not exists eleven_voice_name text;\nalter table public.brand_profiles add column if not exists eleven_voice_created_at timestamptz;`,
   },
   {
-    id: '305', what: 'Own-voice dub credits (dub_credits + RPCs)',
-    table: 'dub_credits', column: 'balance',
-    sql: `-- Apply migration 305: run supabase/migrations/305_dub_credits.sql in the Supabase SQL editor (it also creates the dub_credits_balance / _spend / _add RPCs).`,
-  },
-  {
     id: '306', what: 'Text-free storefront thumbnail (youtube_videos.thumbnail_clean_url)',
     table: 'youtube_videos', column: 'thumbnail_clean_url',
     sql: `alter table public.youtube_videos add column if not exists thumbnail_clean_url text;`,

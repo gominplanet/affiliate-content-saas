@@ -26,7 +26,7 @@
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import type { Metadata } from 'next'
 import { TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
-import { TRYBE_PLUS_TOUR, PAID_BRIEF_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
+import { TRYBE_PLUS_TOUR, PAID_BRIEF_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_SHORT, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_CTA, TRYBE_TRIAL_CARD, TRYBE_TRIAL_THEN, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME, PLUS_TO_PRO_WORDS, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_PLAN_INCLUDES, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS } from '@/lib/trybe-plan'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import TrybeMvpLogo from '@/components/brand/TrybeMvpLogo'
 import TopStrip from '@/components/trybe/TopStrip'
@@ -181,7 +181,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
       { q: `Is there a free trial of ${TRYBE_PLAN_NAME}?`, a: `Yes: ${TRYBE_TRIAL_DAYS} days free. ${TRYBE_TRIAL_UNDER_BUTTON} ${TRYBE_TRIAL_HOLDS}${TRYBE_PLAN_YEARLY ? ` The yearly plan, $${TRYBE_PLAN_PRICE.year} a year, has no free trial and is charged when you join.` : ''}` },
       { q: 'Why does the free trial need my card?', a: `So your plan carries on without a gap if you keep it. ${TRYBE_TRIAL_CARD} Cancel any time before then on your Billing page in MVP and you are never charged. ${TRYBE_TRIAL_ONCE}` },
       { q: `I am on Pro. Do I need ${TRYBE_PLAN_NAME}?`, a: `No. Pro already includes everything in ${TRYBE_PLAN_NAME}, with more.` },
-      { q: `Can I move from ${TRYBE_PLAN_NAME} to Pro later?`, a: `Yes. Pro replaces ${TRYBE_PLAN_NAME} on the same subscription and charges only the difference.` },
+      { q: `Can I move from ${TRYBE_PLAN_NAME} to Pro later?`, a: `Yes. ${PLUS_TO_PRO_WORDS}` },
     ] : []),
   ]
   return (

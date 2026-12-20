@@ -39,7 +39,7 @@ check('every other page stays where it is', frameHome('/trybe') === null && fram
   const free = proOffer('free'), plus = proOffer('plus')
   const m = livePrice('pro', 'month'), y = livePrice('pro', 'year')
   check('the live Pro prices', free.price === `$${m}` && free.year === `or $${y.toLocaleString('en-US')} a year` && plus.price === free.price && plus.year === free.year)
-  check('a Free member is promised the 7 day free week, a Plus member never', /7 days free/.test(free.note) && /Start 7 days free/.test(free.cta) && !/free/i.test(plus.note) && !/free/i.test(plus.cta))
+  check('a Free member is promised the 7 day free week, a Plus member only if they never had Pro', /7 days free/.test(free.note) && /Start 7 days free/.test(free.cta) && /7 days free if you never had Pro/.test(plus.note) && !/free/i.test(plus.cta))
   check('a Plus member hears that Billing moves the plan and charges only the difference', /only the difference/.test(plus.note) && /TRYBE MVP Plus/.test(plus.note))
   check('both go to Pro on Billing', free.href === '/billing?plan=pro' && plus.href === '/billing?plan=pro')
   check('a Free member is shown Plus at its price, on the TRYBE page that sells it', free.plusLink?.href === '/trybe-free#plans' && free.plusLink?.text === `TRYBE MVP Plus, $${TRYBE_PLAN_PRICE.month} a month` && plus.plusLink === null)
