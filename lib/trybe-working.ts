@@ -23,6 +23,9 @@ export interface TopVideoEntry {
   brandLogo: string | null
   category: string | null
   creator: string | null
+  /** TRYBE's own id for the creator, when it sends one: what Top creators
+   *  groups by (Seb, 2026-12-20: "group by creatorId, not by name"). */
+  creatorId?: string | null
   /** The creator's handle, picture and TRYBE's sales range for them, when TRYBE sends them. */
   creatorHandle?: string | null
   creatorAvatar?: string | null
@@ -125,6 +128,8 @@ export function readTopEntries(json: unknown): TopVideoEntry[] {
       brandLogo: url(first(brand, ['logo', 'logoUrl', 'logo_url', 'image', 'profileImage'])),
       category: (Array.isArray(cats) ? str(cats[0]) : str(isObj(cats) ? cats.name : cats)) || null,
       creator: str(first(raw, ['creatorName', 'creator_name']) ?? first(creator, ['name', 'displayName', 'username', 'handle'])) || null,
+      // Under the entry's own name first, then the creator object's id.
+      creatorId: str(first(raw, ['creatorId', 'creator_id', 'creatorProfileId', 'creator_profile_id', 'creatorUserId', 'creator_user_id']) ?? first(creator, ['id', '_id', 'creatorId', 'creator_id', 'profileId', 'profile_id', 'userId', 'user_id', 'uuid'])).slice(0, 80) || null,
       creatorHandle: str(first(raw, ['creatorHandle', 'creator_handle', 'creatorUsername']) ?? first(creator, ['handle', 'username', 'tiktokHandle', 'instagramHandle'])).replace(/^@/, '') || null,
       creatorAvatar: url(first(raw, ['creatorAvatarUrl', 'creatorImageUrl']) ?? first(creator, ['avatarUrl', 'avatar', 'profileImageUrl', 'profilePictureUrl', 'imageUrl', 'photoUrl', 'image'])),
       creatorSales: str(first(raw, ['creatorGmvBucket', 'creatorSalesBucket', 'gmvBucket']) ?? first(creator, ['gmvBucket', 'gmv30dBucket', 'salesBucket', 'gmvRange', 'estimatedGmvBucket', 'gmvLabel'])).slice(0, 40) || null,

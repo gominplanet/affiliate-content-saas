@@ -54,7 +54,9 @@ check('the Top 100 read saves the day row', /upsert\(\{ key: topDayKey\(now\), v
 check('old day rows are cleared after TOP_DAYS_KEEP days', /delete\(\)\.like\('key', 'top:%'\)\.lt\('key', topDayKey\(new Date\(Date\.now\(\) - TOP_DAYS_KEEP \* 86_400_000\)/.test(top))
 check('a failed day row never fails the read', /try \{\s*await admin\.from\('trybe_directory_meta'\)\.upsert\(\{ key: topDayKey/.test(top))
 check('only an admin read reaches the day row', top.indexOf("if (tier !== 'admin')") > -1 && top.indexOf("if (tier !== 'admin')") < top.indexOf('topDayKey(now)'))
-check('a read that matched nothing saves no day', top.indexOf('matched: 0, sample })\n    }') > -1 && top.indexOf('matched: 0, sample })\n    }') < top.indexOf('topDayKey(now)'))
+// The creators of the day (migration 505) are kept before this point on
+// purpose: they need no brand match. The brands' day row still needs one.
+check('a read that matched nothing saves no brand day', top.indexOf('matched: 0, sample, creatorDay })\n    }') > -1 && top.indexOf('matched: 0, sample, creatorDay })\n    }') < top.indexOf('topDayKey(now)'))
 
 if (failures.length) {
   console.error('❌ trybe top days guard failed:\n  - ' + failures.join('\n  - '))

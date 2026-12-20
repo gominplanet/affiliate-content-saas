@@ -27,14 +27,21 @@
 //   'creators' Top creators alone, its own row in the menu (Seb: "where is
 //              top creators?", then "yes add both"), on every plan.
 // Without the whole tab the Top 100 is read for its creators alone, no words.
+//
+// FIND A CREATOR (Seb, 2026-12-20): a search box beside Category searches all
+// of the Top 100 whatever category is picked, with each creator's place
+// overall and in each category, Find me for the member's own TRYBE username,
+// and the days MVP saved (components/labs/TrybeCreatorSearch).
 
 import { PlusLocked } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, AlertTriangle, RotateCcw, Play, Users, X } from 'lucide-react'
+import { Loader2, AlertTriangle, RotateCcw, Play, Users, X, Search, UserRound } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { keysOf } from '@/lib/trybe-mybrands'
-import { readTopEntries, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
-import { topCreators } from '@/lib/trybe-creators'
+import { readTopEntries, topEntryFields, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
+import { topCreators, placesByCategory } from '@/lib/trybe-creators'
+import { matchCreators, normalizeSearch, profileIdentity } from '@/lib/trybe-creator-search'
+import CreatorResults, { useCreatorDays, TrackingLine } from '@/components/labs/TrybeCreatorSearch'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
@@ -42,12 +49,14 @@ import TrybeTemplates from '@/components/labs/TrybeTemplates'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
-// v3: entries carry every video link, the whole video first (2026-10-24).
-const CACHE_KEY = 'mvp.trybe.working.v3'
+// v4: entries carry TRYBE's creator id, which Top creators groups by (2026-12-20).
+const CACHE_KEY = 'mvp.trybe.working.v4'
 // TRYBE MVP Free's read has no words, so it is kept apart from the whole tab's.
-const CREATORS_CACHE_KEY = 'mvp.trybe.working.creators.v1'
+const CREATORS_CACHE_KEY = 'mvp.trybe.working.creators.v2'
+// The member's own TRYBE username and ids, from Find me, for when SCOUT cannot read them.
+const ME_KEY = 'mvp.trybe.me.v1'
 
-interface Read { at: number; entries: TopVideoEntry[]; lines: Record<string, string>; tried: number; keys: string; waiting: number }
+interface Read { at: number; entries: TopVideoEntry[]; lines: Record<string, string>; tried: number; keys: string; waiting: number; fields?: string }
 
 function cached(key: string): Read | null {
   try {
@@ -79,6 +88,11 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null)
   const [pick, setPick] = useState<HookType | null>(null)
   const [playing, setPlaying] = useState<TopVideoEntry | null>(null)
+  // FIND A CREATOR: what was typed, and the member's own TRYBE ids after Find me.
+  const [q, setQ] = useState('')
+  const [meIds, setMeIds] = useState<string[]>([])
+  const [finding, setFinding] = useState(false)
+  const [findNote, setFindNote] = useState<string | null>(null)
 
   const creatorsOnly = part !== 'all'
   const cacheKey = creatorsOnly ? CREATORS_CACHE_KEY : CACHE_KEY
@@ -93,7 +107,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       const ids = entries.map((e) => e.id).filter(Boolean) as string[]
       // Top creators needs no words: TRYBE MVP Free's read stops here.
       if (creatorsOnly) {
-        const read: Read = { at: Date.now(), entries, lines: {}, tried: 0, keys: keysOf(r.json), waiting: 0 }
+        const read: Read = { at: Date.now(), entries, lines: {}, tried: 0, keys: keysOf(r.json), waiting: 0, fields: topEntryFields(r.json) }
         setData(read)
         try { sessionStorage.setItem(cacheKey, JSON.stringify(read)) } catch { /* read again next visit */ }
         return
@@ -104,7 +118,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       if (!res.ok) { setError(`MVP could not read the words of the Top 100: ${d.error || `HTTP ${res.status}`}`); return }
       const lines: Record<string, string> = {}
       for (const [id, words] of Object.entries(d.lines || {})) { const line = openingLine(words); if (line) lines[id] = line }
-      const read: Read = { at: Date.now(), entries, lines, tried: d.asked ?? ids.length, keys: keysOf(r.json), waiting: d.waiting ?? 0 }
+      const read: Read = { at: Date.now(), entries, lines, tried: d.asked ?? ids.length, keys: keysOf(r.json), waiting: d.waiting ?? 0, fields: topEntryFields(r.json) }
       setData(read)
       try { sessionStorage.setItem(cacheKey, JSON.stringify(read)) } catch { /* read again next visit */ }
     } catch (e) { setError(e instanceof Error ? e.message : 'MVP could not read the Top 100.') }
@@ -149,6 +163,36 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const brands = useMemo(() => new Set(entries.map((e) => e.brandId || e.brandName)).size, [entries])
   const examples = useMemo(() => entries.filter((e) => e.id && data?.lines[e.id] && (!pick || hookType(data.lines[e.id]) === pick)).slice(0, 6), [entries, data, pick])
   const creators = useMemo(() => topCreators(entries), [entries])
+  // The search looks through all of the Top 100, whatever category is picked.
+  const allCreators = useMemo(() => topCreators(data?.entries || [], catsOf), [data, catsOf])
+  const catPlaces = useMemo(() => placesByCategory(data?.entries || [], catsOf), [data, catsOf])
+  const searching = normalizeSearch(q).length > 0 || meIds.length > 0
+  const { days, loading: daysLoading, failed: daysFailed } = useCreatorDays(q, meIds)
+  const websiteOf = useCallback((b: { id: string | null; name: string }) => (b.id && brief[b.id]?.website) || brief[`name:${b.name.toLowerCase()}`]?.website || null, [brief])
+  const grouped = useMemo(() => ({ id: allCreators.filter((c) => c.keyKind === 'id').length, username: allCreators.filter((c) => c.keyKind === 'username').length, name: allCreators.filter((c) => c.keyKind === 'name').length }), [allCreators])
+
+  /** FIND ME: the member's own TRYBE username, read from their TRYBE profile
+   *  through SCOUT (GET /backend/api/profile, the read the Inbox already
+   *  makes), or the one remembered from last time. */
+  const findMe = async () => {
+    setFindNote(null); setFinding(true)
+    let me: { ids: string[]; handles: string[] } = { ids: [], handles: [] }
+    try {
+      const r = await requestTrybeApi('GET', '/backend/api/profile')
+      if (r.ok) me = profileIdentity(r.json)
+    } catch { /* the remembered one, below */ }
+    if (!me.handles.length && !me.ids.length) {
+      try { const kept = JSON.parse(localStorage.getItem(ME_KEY) || 'null') as { handle?: string | null; ids?: string[] } | null; if (kept) me = { ids: kept.ids || [], handles: kept.handle ? [kept.handle] : [] } } catch { /* nothing kept */ }
+    }
+    setFinding(false)
+    if (!me.handles.length && !me.ids.length) { setFindNote('MVP could not read your TRYBE username. Type it in the search box.'); return }
+    // The username that is in the Top 100, when one of them is.
+    const handle = me.handles.find((h) => matchCreators(allCreators, h).some((c) => normalizeSearch(c.handle || '') === normalizeSearch(h))) ?? me.handles[0] ?? null
+    setMeIds(me.ids); setQ(handle ? `@${handle}` : '')
+    if (!handle) setFindNote('MVP could not read your TRYBE username, so it looked for your TRYBE account instead.')
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle, ids: me.ids })) } catch { /* asked again next time */ }
+  }
+  const clearSearch = () => { setQ(''); setMeIds([]); setFindNote(null) }
   const topBrands = useMemo(() => Array.from(new Map((data?.entries || []).filter((e) => e.brandId && e.brandName).map((e) => [e.brandId as string, { brandId: e.brandId as string, name: e.brandName as string }])).values()), [data])
 
   const soft = { color: 'var(--text-soft)' }
@@ -198,7 +242,15 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
             <a key={id} href={`#${id}`} className="rounded-full px-3 py-1 text-[12.5px] font-semibold border hover:border-[#7C3AED]/50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{label}</a>
           ))}
         </nav>}
-        <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1.5 text-[13px]" style={{ borderColor: cat ? PURPLE : 'var(--border)' }}>
+        <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] w-full sm:w-auto" style={{ borderColor: searching ? PURPLE : 'var(--border)' }}>
+          <Search size={14} style={soft} aria-hidden />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setMeIds([]); setFindNote(null) }} placeholder="Search a creator by name or @username" aria-label="Search a creator by name or @username"
+            className="bg-transparent outline-none min-w-0 flex-1 sm:w-[17rem]" style={{ color: 'var(--text)' }} />
+        </label>
+        <button onClick={() => void findMe()} disabled={finding} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: PURPLE }} title="Find yourself in TRYBE’s Top 100 by your TRYBE username">
+          {finding ? <Loader2 size={12} className="animate-spin" /> : <UserRound size={13} />} Find me
+        </button>
+        <label className="inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1.5 text-[13px]" style={{ borderColor: cat ? PURPLE : 'var(--border)' }}>
           <span style={soft}>Category</span>
           <select value={cat ?? ''} onChange={(e) => { setCat(e.target.value || null); setCreatorsShown(CREATORS_SHOWN) }} aria-label="Category" className="bg-transparent font-semibold outline-none cursor-pointer max-w-[14rem]" style={{ color: cat ? PURPLE : 'var(--text)' }}>
             <option value="" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>All categories</option>
@@ -207,6 +259,11 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
         </label>
         {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
       </div>
+      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: AMBER }}>{findNote}</p>}
+      {searching && (
+        <CreatorResults q={q} ids={meIds} creators={allCreators} catPlaces={catPlaces} entries={data.entries} days={days} loading={daysLoading}
+          websiteOf={websiteOf} onPlay={setPlaying} onClear={clearSearch} />
+      )}
 
       {!creatorsOnly && <div id="ww-glance" className="flex flex-wrap items-baseline gap-2 scroll-mt-24">
         <h2 className="text-[22px] font-bold tracking-tight">TRYBE&rsquo;s Top 100 at a glance{cat ? `: ${cat}` : ''}</h2>
@@ -308,9 +365,10 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       <section id="ww-creators" className="scroll-mt-24">
         <div className="flex flex-wrap items-baseline gap-2">
           <h2 className="text-[22px] font-bold tracking-tight">Top creators in TRYBE&rsquo;s Top 100</h2>
-          {creators.length > 0 && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{creators.length} creators</span>}
+          {creators.length > 0 && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{creators.length} creator{creators.length === 1 ? '' : 's'}</span>}
         </div>
-        <p className="text-[13px] mt-0.5" style={soft}>The creators with the most videos TRYBE picked for its Top 100 right now{cat ? ` in ${cat}` : ''}, their best place, the brands, and the videos to watch.{creators.some((c) => c.sales) ? ' Sales ranges are TRYBE’s own.' : ''}</p>
+        <p className="text-[13px] mt-0.5" style={soft}>The creators with the most videos TRYBE picked for its Top 100 right now{cat ? ` in ${cat}` : ''}, their best place, the brands, and the videos to watch.{creators.some((c) => c.sales) ? ' Sales ranges are TRYBE’s own.' : ''} Search a name or @username above to find anyone in it.</p>
+        <div className="mt-1"><TrackingLine days={days} failed={daysFailed} /></div>
         {creators.length === 0 ? (
           <p className="text-[13px] mt-3" style={soft}>{entries.length ? 'TRYBE did not say who made these videos, so MVP cannot list the creators.' : 'No Top 100 videos to list creators from.'}</p>
         ) : (
@@ -360,7 +418,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
       {gallery}
 
-      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}.</p>}
+      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}. Top creators grouped by TRYBE&rsquo;s creator id: {grouped.id}, by username: {grouped.username}, by name: {grouped.name}{grouped.id === 0 && allCreators.length ? ' (TRYBE sent no creator id MVP could find)' : ''}.{data.fields ? ` First entry fields: ${data.fields}.` : ''}{daysFailed ? ` Saved days not read: ${daysFailed}.` : days?.note ? ` Saved days: ${days.note}` : ''}</p>}
     </div>
   )
 }

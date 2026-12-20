@@ -39,6 +39,8 @@ import { winnersForPlan, winnersBlock, readScript } from '@/lib/trybe-mybrands'
 import { myHooksForPlan, myHooksBlock } from '@/lib/trybe-my-hooks'
 import { directoryChanges, adsChange, poolBrands, type Change, type MemberRow } from '@/lib/trybe-changes'
 import { topDayKey, topDayOf, TOP_DAYS_KEEP, type TopDay } from '@/lib/trybe-topdays'
+import { readTopEntries } from '@/lib/trybe-working'
+import { topDayRows, creatorHistory, searchTerm, matchScore, type SavedTopRow } from '@/lib/trybe-creator-search'
 import { readDailySearch } from '@/lib/trybe-daily'
 import { readChallenges } from '@/lib/trybe-challenge'
 import { buildBoard, BOARD_DAYS, type Board } from '@/lib/trybe-topboard'
@@ -357,6 +359,39 @@ async function allRows<T>(make: () => any, max: number): Promise<{ rows: T[]; er
     if (!data || data.length < 1000) break
   }
   return { rows, error: null }
+}
+
+/** The days MVP saved TRYBE's Top 100 with its creators (migration 505):
+ *  { since, days } in trybe_directory_meta, so a search knows which days
+ *  were saved without reading every row of them. */
+const CREATOR_DAYS_KEY = 'top100_creator_days'
+
+/** TODAY'S TOP 100 WITH ITS CREATORS (Seb, 2026-12-20: "Save one shared copy
+ *  of the Top 100 each day"). One row per video in trybe_top100_days; a
+ *  second read the same day replaces that day. Run from the MVP team's own
+ *  read only (action 'top100'), like the rest of the shared Top 100. Says
+ *  what happened, and never fails the Top 100 read itself. */
+async function saveCreatorDay(admin: Db, raw: unknown, now: string, tier: string | null): Promise<{ saved: number; day: string } | { error: string; setup?: boolean }> {
+  try {
+    const day = now.slice(0, 10)
+    const rows = topDayRows(readTopEntries(raw), day)
+    if (!rows.length) return { error: 'MVP read no Top 100 videos to save.' }
+    const del = await admin.from('trybe_top100_days').delete().eq('day', day)
+    if (del.error) {
+      const missing = /does not exist|schema cache/i.test(del.error.message)
+      return { error: missing ? setupWords(tier, 'Saving the Top 100 each day for Top creators needs migration 505 in Supabase first.') : del.error.message, setup: missing }
+    }
+    const ins = await admin.from('trybe_top100_days').insert(rows)
+    if (ins.error) return { error: ins.error.message }
+    const { data: idx } = await admin.from('trybe_directory_meta').select('value').eq('key', CREATOR_DAYS_KEY).maybeSingle()
+    const prev = (idx?.value || {}) as { since?: unknown; days?: unknown }
+    const had = Array.isArray(prev.days) ? (prev.days as unknown[]).filter((d): d is string => typeof d === 'string') : []
+    const days = Array.from(new Set([...had, day])).sort().slice(-400)
+    const since = typeof prev.since === 'string' && prev.since < day ? prev.since : days[0]
+    const up = await admin.from('trybe_directory_meta').upsert({ key: CREATOR_DAYS_KEY, value: { since, days }, updated_at: now })
+    if (up.error) return { error: `The day was saved, but not the list of saved days: ${up.error.message}` }
+    return { saved: rows.length, day }
+  } catch (e) { return { error: e instanceof Error ? e.message : 'MVP could not save today\u2019s Top 100 with its creators.' } }
 }
 
 /** A brief's cache key: the brand, and the link's address without its query
@@ -1254,6 +1289,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ...board, brands: board.brands.map(b => ({ ...b, status: statusBy.get(b.brand_id) ?? null })) })
   }
 
+  if (action === 'creator_days') {
+    // FIND A CREATOR IN TRYBE'S TOP 100 (Seb, 2026-12-20). The days MVP saved
+    // (migration 505) for a name, @username or TRYBE id: when they were last
+    // in it, their best place, their days in it and how they moved. Only what
+    // TRYBE's Top 100 itself showed; no member's earnings. Every plan that
+    // has Top creators (lib/trybe-free FREE_ACTIONS).
+    const today = now.slice(0, 10)
+    const { data: idx, error: idxErr } = await admin.from('trybe_directory_meta').select('value').eq('key', CREATOR_DAYS_KEY).maybeSingle()
+    if (idxErr) return NextResponse.json({ error: idxErr.message }, { status: 500 })
+    const index = (idx?.value || {}) as { since?: unknown; days?: unknown }
+    const days = (Array.isArray(index.days) ? (index.days as unknown[]) : []).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()
+    const since = typeof index.since === 'string' ? index.since : days[0] ?? null
+    const q = searchTerm(typeof body.q === 'string' ? body.q : '')
+    const ids = (Array.isArray(body.ids) ? (body.ids as unknown[]) : []).map(v => String(v ?? '').replace(/[^\w-]/g, '').slice(0, 80)).filter(v => v.length >= 4).slice(0, 10)
+    let rows: SavedTopRow[] = []
+    let partial = false
+    if (days.length && (q.length >= 2 || ids.length)) {
+      const flat = q.replace(/[\s._-]+/g, '')
+      const conds = q.length >= 2 ? Array.from(new Set([q, flat].filter(v => v.length >= 2))).flatMap(v => [`creator_name.ilike."%${v}%"`, `creator_username.ilike."%${v}%"`]) : []
+      if (ids.length) conds.push(`creator_id.in.(${ids.map(v => `"${v}"`).join(',')})`)
+      const MAX = 4000
+      const got = await allRows<SavedTopRow>(() => admin.from('trybe_top100_days').select('day, rank, submission_id, creator_id, creator_name, creator_username, creator_avatar, creator_place, creator_videos, brand_id, brand_name, category').or(conds.join(',')).order('day', { ascending: false }).order('rank', { ascending: true }), MAX)
+      if (got.error) {
+        const missing = /does not exist|schema cache/i.test(got.error.message)
+        return NextResponse.json({ ok: true, since: null, summary: creatorHistory([], [], null, today).summary, creators: [], note: missing ? setupWords(tier, 'Saved days need migration 505 in Supabase first.') : got.error.message })
+      }
+      partial = got.rows.length >= MAX
+      // The database's match is wide (any part of a name); the page's rule decides.
+      const idSet = new Set(ids)
+      rows = got.rows.filter(r => (r.creator_id && idSet.has(r.creator_id)) || (q.length >= 2 && matchScore({ name: r.creator_name, handle: r.creator_username }, q) > 0))
+    }
+    const { summary, creators } = creatorHistory(rows, days, since, today)
+    return NextResponse.json({ ok: true, since, summary, creators: creators.slice(0, 30), more: Math.max(0, creators.length - 30), partial })
+  }
+
   if (action === 'top_board') {
     // THE TOP 100 BOARD (Seb, 2026-11-16: "MVP should be really the place
     // where people go" for TRYBE's Top 100, and "a little mix of everything"
@@ -1470,6 +1540,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, read: entries.length, matched: (last?.value as { matched?: number })?.matched ?? null, kept: true,
         notSaved: fresh ? null : 'MVP\u2019s copy of TRYBE\u2019s Top 100 is more than a day old. It is read for everyone from the MVP team\u2019s own TRYBE.' })
     }
+    // TOP CREATORS, DAY BY DAY (migration 505): saved before the brand counts,
+    // so a read whose brands MVP does not know yet still keeps its creators.
+    const creatorDay = await saveCreatorDay(admin, raw, now, tier)
     const { byId, byName } = tallyTop(entries)
     const hits = new Map<string, { hits: number; best: number | null }>(byId)
     // A video without a brand id, placed by its brand's name (also for the day's row).
@@ -1488,7 +1561,7 @@ export async function POST(request: Request) {
     {
       const ids = Array.from(hits.keys())
       const { data: known } = ids.length ? await admin.from('trybe_directory').select('brand_id').in('brand_id', ids) : { data: [] }
-      if (!(known || []).length) return NextResponse.json({ ok: true, read: entries.length, matched: 0, sample })
+      if (!(known || []).length) return NextResponse.json({ ok: true, read: entries.length, matched: 0, sample, creatorDay })
     }
     // Who was in it before this read, for "entered the Top 100". Nothing is
     // "entered" on the first read ever.
@@ -1544,7 +1617,7 @@ export async function POST(request: Request) {
       } catch { /* asked for below, as before */ }
     }
     const needScripts = top25
-    return NextResponse.json({ ok: true, read: entries.length, brands: hits.size, matched, hooks: listed.length || hooksFromFiled, hooksFromFiled, needScripts })
+    return NextResponse.json({ ok: true, read: entries.length, brands: hits.size, matched, hooks: listed.length || hooksFromFiled, hooksFromFiled, needScripts, creatorDay })
   }
 
   if (action === 'top100_hooks') {

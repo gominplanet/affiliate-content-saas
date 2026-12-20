@@ -2189,6 +2189,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       if (d.notSaved) { if (!quiet) say({ tone: 'warn', text: d.notSaved }) }
       else if (!d.read || !d.matched) say({ tone: 'bad', text: `MVP read TRYBE's Top 100 but could not match its videos to brands${isAdmin && d.sample ? ` (TRYBE sent: ${d.sample})` : ''}. Nothing was changed.` })
       else if (!quiet) say({ tone: 'ok', text: `TRYBE's Top 100 read: ${d.matched} brand${d.matched === 1 ? ' has' : 's have'} videos in it right now.` })
+      // TOP CREATORS, DAY BY DAY (migration 505): a day not saved with its
+      // creators is said to the team, on the quiet daily read too, since
+      // nobody else would ever see that the history stopped.
+      if (d.creatorDay && typeof d.creatorDay.error === 'string') say({ tone: 'warn', text: `Top creators history: today\u2019s Top 100 was not saved with its creators. ${d.creatorDay.error}` })
       // HOOKS WINNING ON TRYBE: when the Top 100 carries no words, the MVP
       // team's SCOUT reads each video's script (the same read as a brand's
       // best videos) and MVP keeps their opening lines for every member.
