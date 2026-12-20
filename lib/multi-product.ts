@@ -19,6 +19,7 @@ import { scrubBanned } from '@/lib/scrub'
 import { createGeniuslinkService } from '@/services/geniuslink'
 import { shortenBitly } from '@/lib/bitly'
 import { storeOf } from '@/lib/store-name'
+import { indexOfWord } from '@/lib/inline-affiliate'
 
 const REL = 'nofollow sponsored noopener'
 
@@ -63,25 +64,34 @@ function sameProduct(a: string, b: string): boolean {
   return na === nb || na.includes(nb) || nb.includes(na)
 }
 
-/** Link the FIRST plain-text mention of `name` — skipping matches that fall
- *  inside an HTML tag or an existing <a> (so we never break markup or
- *  double-link). Returns the html unchanged if no safe match exists. */
-function linkFirstMention(html: string, name: string, url: string): string {
+/** Link the FIRST plain-text mention of `name`, as a whole word, outside any
+ *  tag, existing <a>, and <style>/<script> block. Returns the html unchanged
+ *  if no safe match exists. It used to match anywhere in the text (overnight
+ *  audit, 2026-12-20): a product called "Echo" was linked inside "Echoes",
+ *  and a short name could land in a style block's CSS. */
+export function linkFirstMention(html: string, name: string, url: string): string {
   if (!html || !name || !url) return html
-  const lower = html.toLowerCase()
   const target = name.toLowerCase()
-  let from = 0
-  for (;;) {
-    const idx = lower.indexOf(target, from)
-    if (idx === -1) return html
-    const insideTag = html.lastIndexOf('<', idx) > html.lastIndexOf('>', idx)
-    const insideAnchor = lower.lastIndexOf('<a', idx) > lower.lastIndexOf('</a>', idx)
-    if (!insideTag && !insideAnchor) {
-      const actual = html.slice(idx, idx + name.length)
-      return `${html.slice(0, idx)}<a href="${url}" target="_blank" rel="${REL}">${actual}</a>${html.slice(idx + name.length)}`
+  const tokens = html.split(/(<[^>]+>)/)
+  let depthA = 0
+  let depthSkip = 0
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]
+    if (!tok) continue
+    if (tok[0] === '<') {
+      if (/^<a\b/i.test(tok)) depthA++
+      else if (/^<\/a/i.test(tok)) depthA = Math.max(0, depthA - 1)
+      else if (/^<(style|script)\b/i.test(tok)) depthSkip++
+      else if (/^<\/(style|script)/i.test(tok)) depthSkip = Math.max(0, depthSkip - 1)
+      continue
     }
-    from = idx + name.length
+    if (depthA > 0 || depthSkip > 0) continue
+    const idx = indexOfWord(tok.toLowerCase(), target)
+    if (idx === -1) continue
+    tokens[i] = `${tok.slice(0, idx)}<a href="${url}" target="_blank" rel="${REL}">${tok.slice(idx, idx + name.length)}</a>${tok.slice(idx + name.length)}`
+    return tokens.join('')
   }
+  return html
 }
 
 /** Ask Haiku for the distinct REAL products reviewed in the transcript. */

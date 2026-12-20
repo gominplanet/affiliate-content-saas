@@ -33,7 +33,7 @@ const isAlnum = (ch: string) => /[a-z0-9]/i.test(ch)
 /** Index of the first WHOLE-WORD occurrence of `needleLc` in `hayLc`, else -1.
  *  Whole-word = the chars immediately around it aren't alphanumeric, so "box"
  *  matches "box" / "box-sizing" boundaries but never the middle of "boxing". */
-function indexOfWord(hayLc: string, needleLc: string): number {
+export function indexOfWord(hayLc: string, needleLc: string): number {
   let from = 0
   for (;;) {
     const at = hayLc.indexOf(needleLc, from)

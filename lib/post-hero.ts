@@ -40,7 +40,8 @@
 // "designed hero" feature can be switched on across nineteen routes and quietly
 // produce raw product photos for months.
 
-import { TIERS, normalizeTier } from '@/lib/tier'
+import { normalizeTier } from '@/lib/tier'
+import { thumbnailCap } from '@/lib/thumb-cap'
 import { getBrandPresetId } from '@/lib/brand-preset'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { spendGate } from '@/lib/ai-spend'
@@ -138,14 +139,16 @@ export async function attachPostHero(req: HeroRequest): Promise<HeroOutcome> {
     const blocked = await spendGate(req.userId, tier)
     if (blocked) return useFallback('Your monthly AI spend ceiling was reached, so this post uses the product photo instead of a designed header.')
 
-    const capLimit = TIERS[tier]?.thumbnailsPerMonth ?? null
+    // The allowance as the generator counts it (lib/thumb-cap).
+    const tc = await thumbnailCap(req.db, req.userId, tier)
+    const capLimit = tc.limit
     if (typeof capLimit === 'number') {
       const cap = await checkUsageCap(
         req.db, req.userId,
         [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic'],
         capLimit,
-        req.subscriptionStart ?? null,
-        req.subscriptionEnd ?? null,
+        req.subscriptionStart ?? tc.periodStart,
+        req.subscriptionEnd ?? tc.periodEnd,
       )
       if (cap?.exceeded) {
         return useFallback(`You have used all ${capLimit} designed images on your plan this period, so this post uses the product photo instead.`)

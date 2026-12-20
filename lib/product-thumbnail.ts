@@ -15,7 +15,8 @@ import { recordAnthropicUsage, recordUsage } from '@/lib/ai-usage'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { spendGate } from '@/lib/ai-spend'
-import { normalizeTier, TIERS } from '@/lib/tier'
+import { normalizeTier } from '@/lib/tier'
+import { thumbnailCap } from '@/lib/thumb-cap'
 
 /** Is there room on the plan for one more thumbnail? This image counts as a
  *  thumbnail (PRIMARY_FEATURE.thumbnail lists its features), so it obeys the
@@ -27,10 +28,10 @@ export async function productThumbnailAllowed(sb: Sb, userId: string, rawTier: u
     const tier = normalizeTier(rawTier)
     if (tier === 'admin') return { ok: true, why: '' }
     if (await spendGate(userId, tier)) return { ok: false, why: 'the monthly AI spend ceiling is reached' }
-    const limit = TIERS[tier]?.thumbnailsPerMonth ?? null
-    const { data: row } = await sb.from('integrations').select('subscription_period_start,subscription_period_end').eq('user_id', userId).maybeSingle()
-    const cap = await checkUsageCap(sb, userId, [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic'], limit,
-      (row?.subscription_period_start as string | null) ?? null, (row?.subscription_period_end as string | null) ?? null)
+    // The allowance as the generator counts it (lib/thumb-cap).
+    const tc = await thumbnailCap(sb, userId, tier)
+    const limit = tc.limit
+    const cap = await checkUsageCap(sb, userId, [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic'], limit, tc.periodStart, tc.periodEnd)
     if (cap?.exceeded) return { ok: false, why: `all ${limit} thumbnails on the plan are used this period${cap.resetLabel ? ` (resets ${cap.resetLabel})` : ''}` }
     return { ok: true, why: '' }
   } catch { return { ok: true, why: '' } } // a counting hiccup never blocks

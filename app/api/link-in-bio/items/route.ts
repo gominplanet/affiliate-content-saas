@@ -159,7 +159,32 @@ export async function PATCH(request: Request) {
   if (body.hidden !== undefined) patch.hidden = !!body.hidden
   if (body.in_story !== undefined) patch.in_story = !!body.in_story
   if (body.title !== undefined) patch.title = (body.title || '').trim().slice(0, 120)
-  if (body.url !== undefined) { const u = cleanUrl(body.url); if (u) patch.url = u }
+  let linkNote: string | null = null
+  if (body.url !== undefined) {
+    const u = cleanUrl(body.url)
+    if (u) {
+      // A product tile's new link gets the creator's tag and link style, as
+      // on add, and its ASIN follows the link (overnight audit, 2026-12-20):
+      // the edit saved the raw link and kept the old ASIN, so a tile changed
+      // to a short link still said "Buy now from Amazon".
+      const { data: cur } = await sb.from('link_page_items').select('kind, title, url, page_id, asin').eq('id', body.id).eq('user_id', user.id).maybeSingle()
+      if (!cur) return NextResponse.json({ error: 'That tile was not found.' }, { status: 404 })
+      if (cur.kind === 'product' && u !== cur.url) {
+        const newAsin = asinFromAmazonUrl(u)
+        if (newAsin && newAsin.toUpperCase() !== String(cur.asin || '').toUpperCase()) {
+          const { data: dup } = await sb.from('link_page_items').select('title').eq('page_id', cur.page_id).eq('asin', newAsin.toUpperCase()).neq('id', body.id).limit(1).maybeSingle()
+          if (dup) return NextResponse.json({ error: `That product is already on your page${dup.title ? ` as "${String(dup.title).slice(0, 60)}"` : ''}, so the tile was not changed.` }, { status: 409 })
+        }
+        const wrapped = await autoCloakLink(sb, user.id, u, String(patch.title || cur.title || ''))
+        if (!wrapped.ok) return NextResponse.json({ error: wrapped.error }, { status: 400 })
+        patch.url = wrapped.url
+        patch.asin = wrapped.asin
+        linkNote = wrapped.note
+      } else {
+        patch.url = u
+      }
+    }
+  }
   if (body.image_url !== undefined) patch.image_url = (body.image_url || '').trim() || null
   if (body.subtitle !== undefined) patch.subtitle = (body.subtitle || '').trim() || null
   if (body.badge !== undefined) patch.badge = (body.badge || '').trim() || null
@@ -168,7 +193,7 @@ export async function PATCH(request: Request) {
 
   const { data, error } = await sb.from('link_page_items').update(patch).eq('id', body.id).eq('user_id', user.id).select('*').maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ ok: true, item: data })
+  return NextResponse.json({ ok: true, item: data, linkNote })
 }
 
 export async function DELETE(request: Request) {

@@ -45,6 +45,7 @@ import { resolveFinalUrl } from '@/lib/product-link'
 import { checkScriptUsage } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
+import { scrubEmDashes } from '@/lib/html-scrub'
 
 // 'first_look' retired 2026-07-15 — no longer offered. Incoming first_look
 // requests fall back to hands_on (see the default below).
@@ -394,7 +395,9 @@ Return ONLY a single JSON object with NO prose around it, NO markdown fences. Sh
     [/[^.!?]*\bwe['’]ll (?:see (?:you|ya)|catch (?:you|ya)) (?:in the next (?:one|video)|next time|soon|on the next one)[^.!?]*[.!?]?/gi, ''],
   ]
   const scrub = (s: string) => {
-    let out = s
+    // No dashes in what the member reads or says on camera (overnight audit,
+    // 2026-12-20): only banned phrases were taken out before.
+    let out = scrubEmDashes(s)
     for (const [pat, replacement] of BANNED_PATTERNS) out = out.replace(pat, replacement)
     return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim()
   }

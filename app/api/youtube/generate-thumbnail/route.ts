@@ -1643,6 +1643,9 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
     // Telemetry feature per format, so each Amazon-social format is counted
     // against its own monthly cap (below) rather than lumped as "thumbnail".
     const gfxFeature = isPin ? 'amazon_pin' : (isIg || isStory) ? 'amazon_ig' : isFb ? 'amazon_fb' : 'yt_thumb_graphic'
+    // MVP's own quality retries are recorded under this name: their cost counts
+    // toward the AI ceiling, but they are not the member's designs.
+    const gfxRetryFeature = `${gfxFeature}_retry`
 
     // ── Bulk-social model swap (2026-08-13 "Path B", extended to all tiers) ──
     // gpt-image-2 really costs ~$0.19/render, which made the high-volume
@@ -1766,6 +1769,16 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
             error: `You've used all ${capLimit} ${capLabel} on your plan this period${cap.resetLabel ? ` (resets ${cap.resetLabel})` : ''}.`,
             capExceeded: true,
             upgrade: nextTierFor(tier, 'thumbnailsPerMonth', { preferTier: 'pro' }),
+          }, { status: 429 })
+        }
+        // EVERY VARIANT COUNTS (overnight audit, 2026-12-20): the check above
+        // only asks whether anything is left, so a member one short of the
+        // cap could ask for 10 variants and end 9 over it.
+        if (cap && !cap.exceeded && cap.used + variantCount > capLimit) {
+          const left = Math.max(0, capLimit - cap.used)
+          return NextResponse.json({
+            error: `You have ${left} ${capLabel} left on your plan this period${cap.resetLabel ? ` (resets ${cap.resetLabel})` : ''}, and this asked for ${variantCount}. Ask for ${left} or fewer.`,
+            capExceeded: true,
           }, { status: 429 })
         }
       }
@@ -2230,7 +2243,9 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
                   const dropP = (spellP.extraWrong || spellP.strayWrong) && !typedP
                   const retryP = await openaiGfxP.generateWithReferences({ prompt: `${prompt}\n\n${readBackRetryNote(spellP, { extraTyped: typedP })}`, images: refs, size: gfxSize, quality: gfxQuality, model: gfxModelOverride })
                   if (retryP) {
-                    recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxFeature, model: gfxRecordOverride ?? gfxModelP, images: 1 })
+                    // MVP's own quality retry: its cost counts toward the AI ceiling, but
+                    // it is not one of the member's designs (overnight audit, 2026-12-20).
+                    recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxRetryFeature, model: gfxRecordOverride ?? gfxModelP, images: 1 })
                     const secondP = await textSpelledRight({ renderB64: retryP, ...wantP, extra: dropP ? '' : wantP.extra })
                     if (keepRetry(spellP, secondP)) { b64 = retryP; textChecksP[idx] = afterRemake(secondP) }
                     else {
@@ -2978,7 +2993,9 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
                 const retryPrompt = `${prompt}\n\n${readBackRetryNote(spell, { extraTyped })}`
                 const retry = await openaiGfx.generateWithReferences({ prompt: retryPrompt, images: refs, size: gfxSize, quality: gfxQuality, model: gfxModelOverride })
                 if (retry) {
-                  recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxFeature, model: gfxRecordOverride ?? gfxModel, images: 1 })
+                  // MVP's own quality retry: its cost counts toward the AI ceiling, but
+                  // it is not one of the member's designs (overnight audit, 2026-12-20).
+                  recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxRetryFeature, model: gfxRecordOverride ?? gfxModel, images: 1 })
                   // THE SECOND ONE IS CHECKED TOO, and kept only if it is
                   // better. A retry that misspells a DIFFERENT word is not an
                   // improvement, and swapping it in unchecked would be the
@@ -3013,7 +3030,9 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
                 const retryPrompt = `${prompt}\n\nTHE PREVIOUS ATTEMPT AT THIS DESIGN GOT THE GARMENT WRONG: ${verdict.reason} Render the item exactly as the product reference photo shows it — its real colour, its pattern and texture, its collar, trim and contrast panels — even where the design's palette would suggest something else.`
                 const retry = await openaiGfx.generateWithReferences({ prompt: retryPrompt, images: refs, size: gfxSize, quality: gfxQuality, model: gfxModelOverride })
                 if (retry) {
-                  recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxFeature, model: gfxRecordOverride ?? gfxModel, images: 1 })
+                  // MVP's own quality retry: its cost counts toward the AI ceiling, but
+                  // it is not one of the member's designs (overnight audit, 2026-12-20).
+                  recordUsage({ userId: TELEMETRY.userId, tier: TELEMETRY.tier, feature: gfxRetryFeature, model: gfxRecordOverride ?? gfxModel, images: 1 })
                   b64 = retry
                   garment.retried = true
                   // Report what the SECOND one looks like, so the card never

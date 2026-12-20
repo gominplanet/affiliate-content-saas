@@ -25,7 +25,7 @@ import { generateArtDirectorBlogHero, generateArtDirectorRoundupHero } from '@/l
 import { getBrandPresetId } from '@/lib/brand-preset'
 import { getAccountHeadlineStyle } from '@/lib/thumbnail-style'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
-import { TIERS } from '@/lib/tier'
+import { thumbnailCap } from '@/lib/thumb-cap'
 import { checkSpendCeiling } from '@/lib/ai-spend'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,15 +96,16 @@ export async function rebuildPostHero(opts: {
     // PAID ACTION, SO IT COUNTS AGAINST THE SAME ALLOWANCE the Thumbnail
     // Generator enforces. A rebuild button that did not count would be a way to
     // spend without a cap simply by pressing it repeatedly.
-    const tierKey = (opts.tier || '') as keyof typeof TIERS
-    const thumbCapLimit = TIERS[tierKey]?.thumbnailsPerMonth ?? null
+    // The allowance as the generator counts it (lib/thumb-cap).
+    const tc = await thumbnailCap(opts.supabase, opts.userId, opts.tier)
+    const thumbCapLimit = tc.limit
     if (typeof thumbCapLimit === 'number') {
       const cap = await checkUsageCap(
         opts.supabase, opts.userId,
         [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic'],
         thumbCapLimit,
-        opts.periodStart ?? null,
-        opts.periodEnd ?? null,
+        opts.periodStart ?? tc.periodStart,
+        opts.periodEnd ?? tc.periodEnd,
       )
       if (cap?.exceeded) {
         console.warn(`${tag} thumbnail cap reached for tier ${opts.tier} — keeping the current thumb`)

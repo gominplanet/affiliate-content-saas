@@ -10,6 +10,7 @@ import { BATCHES_CLOSED } from '@/lib/trybe-batch'
 import { scrubAiHtml } from '@/lib/html-scrub'
 import { labelLinks, rememberLinkDestination } from '@/lib/social-disclaimer'
 import { nameStoreBeforeLinks } from '@/lib/link-store-words'
+import { linkFirstMention } from '@/lib/multi-product'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -190,6 +191,17 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('newsletter: every send path reads the whole list, page by page', /export async function activeSubscribers/.test(NL) && /activeSubscribers\(supabase as any, user\.id\)/.test(read('app/api/newsletter/send/route.ts')) && /activeSubscribers\(admin, row\.user_id\)\.catch\(\(\) => null\)/.test(read('app/api/cron/newsletter-process/route.ts')))
   check('newsletter A/B: the list is read before the send is claimed', NL.indexOf('try { all = await activeSubscribers(admin, row.user_id) }') > 0 && NL.indexOf('try { all = await activeSubscribers(admin, row.user_id) }') < NL.indexOf('CLAIM BEFORE SENDING'))
   check('bad JSON is a 400, not a crash: cron retry, Bluesky connect, paid signup', /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/admin/cron-retry/route.ts')) && /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/auth/bluesky/route.ts')) && /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/auth/signup-paid/route.ts')))
+}
+
+// ── MVP Affiliate Pro: allowances counted as promised ────────────────────────
+{
+  const TH = read('app/api/youtube/generate-thumbnail/route.ts')
+  check('thumbnails: every variant asked for counts against what is left', /cap\.used \+ variantCount > capLimit/.test(TH))
+  check('thumbnails: MVP\u2019s own spelling and garment retries are not the member\u2019s designs', (TH.match(/feature: gfxRetryFeature,/g) || []).length === 3 && /const gfxRetryFeature = `\$\{gfxFeature\}_retry`/.test(TH))
+  check('blog heroes, post headers and product thumbnails use the allowance the generator uses', ['lib/blog-hero.ts', 'lib/post-hero.ts', 'lib/product-thumbnail.ts'].every((f) => /await thumbnailCap\(/.test(read(f)) && !/TIERS\[[^\]]+\]\?\.thumbnailsPerMonth/.test(read(f))) && /effectiveCap\(/.test(read('lib/thumb-cap.ts')))
+  check('link-in-bio: an edited product link gets the tag and link style, and its ASIN follows it', /const wrapped = await autoCloakLink\(sb, user\.id, u, /.test(read('app/api/link-in-bio/items/route.ts')) && /patch\.asin = wrapped\.asin/.test(read('app/api/link-in-bio/items/route.ts')))
+  check('scripts: no dashes in what the member reads or says on camera', /let out = scrubEmDashes\(s\)/.test(read('app/api/script/generate/route.ts')))
+  check('multi-product posts: a product name is linked as a whole word, never inside another word', linkFirstMention('<p>Echoes. The Echo Dot.</p>', 'Echo', 'https://x.test').startsWith('<p>Echoes. The <a href="https://x.test"'))
 }
 
 if (failures.length) {
