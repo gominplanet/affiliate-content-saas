@@ -630,14 +630,24 @@ export async function POST(request: Request) {
     // (multi-site users have posts on different sites — self-link filtering
     // must compare against the post's actual site, not the user's default).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: posts } = await db
-      .from('blog_posts')
-      .select('id,video_id,title,slug,content,wordpress_post_id,wordpress_site_id')
-      .eq('user_id', actingUserId)
-      .not('wordpress_post_id', 'is', null)
-      .not('content', 'is', null)
-      .order('created_at', { ascending: false })
-    const rows = (posts as PostRow[] | null) ?? []
+    // Paged: one read stops at 1,000 rows, so a creator's older posts were
+    // never checked and the screen said every link was fine.
+    const rows: PostRow[] = []
+    for (let from = 0; from < 20_000; from += 1000) {
+      const { data: posts, error: postsErr } = await db
+        .from('blog_posts')
+        .select('id,video_id,title,slug,content,wordpress_post_id,wordpress_site_id')
+        .eq('user_id', actingUserId)
+        .not('wordpress_post_id', 'is', null)
+        .not('content', 'is', null)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, from + 999)
+      if (postsErr) return NextResponse.json({ error: `Could not read your posts: ${postsErr.message}` }, { status: 500 })
+      const batch = (posts as PostRow[] | null) ?? []
+      rows.push(...batch)
+      if (batch.length < 1000) break
+    }
     if (rows.length === 0) return NextResponse.json({ fixed: 0, total: 0, preview: [], message: 'No published posts found.' })
 
     // ── Resolve the source video + the current affiliate link for each post ─

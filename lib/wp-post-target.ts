@@ -160,12 +160,20 @@ export async function resolveWpPostTarget(
   const host = hostOfUrl(permalink)
   if (host) {
     const wanted = normalizePermalink(permalink)
-    const { data: rows } = await sb
-      .from('blog_posts')
-      .select(SELECT)
-      .eq('user_id', userId)
-      .limit(2000)
-    const list = (rows as Array<{ id: string; wordpress_post_id: number | null; wordpress_site_id: string | null; wordpress_url: string | null }> | null) ?? []
+    // Paged: one read stops at 1,000 rows, so a post past the first 1,000
+    // read as "not one of yours".
+    const list: Array<{ id: string; wordpress_post_id: number | null; wordpress_site_id: string | null; wordpress_url: string | null }> = []
+    for (let from = 0; from < 20_000; from += 1000) {
+      const { data: rows } = await sb
+        .from('blog_posts')
+        .select(SELECT)
+        .eq('user_id', userId)
+        .order('id', { ascending: true })
+        .range(from, from + 999)
+      const batch = (rows as typeof list | null) ?? []
+      list.push(...batch)
+      if (batch.length < 1000) break
+    }
     const hit = list.find(r => normalizePermalink(r.wordpress_url) === wanted)
     if (hit) {
       return {

@@ -1793,9 +1793,11 @@ async function handleGenerate(request: Request) {
   // runs on both fresh generation and rebuilds (operates on the final content).
   try {
     if (productUrl) {
+      // The product's own name first: the post title ("Can this vacuum...")
+      // gave a one word anchor, and MVP linked the word "can" across the post.
       content = injectInlineAffiliateLinks(
         content,
-        (generated as { productName?: string | null }).productName || generated.title,
+        (generated as { productName?: string | null }).productName || titleProduct?.canonical || generated.title,
         productUrl,
         { max: 3 },
       )

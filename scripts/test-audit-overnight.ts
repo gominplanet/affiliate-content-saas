@@ -287,6 +287,20 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('newsletter signup: a failed confirmation email is said, not "check your inbox"', /confirmationSent = true/.test(read('app/api/newsletter/subscribe/route.ts')))
 }
 
+// ── Pro part 11: deadlines, paging, anchor words ─────────────────────────
+{
+  for (const f of ['app/api/blog/from-link/route.ts', 'app/api/blog/comparison/route.ts', 'app/api/articles/generate/route.ts']) {
+    const src = read(f)
+    const calls = (src.match(/fal\.subscribe\('fal-ai\/flux-pro\/v1\.1'/g) || []).length
+    const timed = (src.match(/fal\.subscribe\('fal-ai\/flux-pro\/v1\.1' as any, \{\n(\s*\/\/[^\n]*\n)*\s*abortSignal: AbortSignal\.timeout\(/g) || []).length
+    check(`${f}: every generated image has a deadline`, calls > 0 && calls === timed)
+  }
+  check('fix links reads every post, not the first 1,000', /\.range\(from, from \+ 999\)/.test(read('app/api/blog/fix-affiliate-links/route.ts')))
+  check('SEO fix all reads every post, not the first 1,000', /\.range\(from, from \+ 999\)/.test(read('app/api/seo/fix-all/route.ts')) && !/\.limit\(2000\)/.test(read('app/api/seo/fix-all/route.ts')))
+  check('post lookup by address reads every post', /\.range\(from, from \+ 999\)/.test(read('lib/wp-post-target.ts')) && !/\.limit\(2000\)/.test(read('lib/wp-post-target.ts')))
+  check('inline product links never anchor on a common word', /COMMON_WORDS\.has\(phrase\.toLowerCase\(\)\)/.test(read('lib/inline-affiliate.ts')) && /productName \|\| titleProduct\?\.canonical \|\| generated\.title/.test(read('app/api/blog/generate/route.ts')))
+}
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

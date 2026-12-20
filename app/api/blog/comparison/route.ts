@@ -929,6 +929,9 @@ CRITICAL RULES:
         const heroPrompt = `${parsed.hero_prompt || `An editorial hero photo representing ${title}`}. Bright, aspirational, magazine-style editorial photography, clean composition, premium lighting, high quality, photorealistic. ${NO_BRAND_IMAGE_CLAUSE} No text, no words, no letters, no numbers, no years, no logos anywhere.`
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const r = await fal.subscribe('fal-ai/flux-pro/v1.1' as any, {
+          // A deadline: with none, a stuck image held the whole request to its
+          // limit and the post never published (overnight audit).
+          abortSignal: AbortSignal.timeout(90_000),
           input: { prompt: heroPrompt, image_size: 'landscape_16_9', num_inference_steps: 28, guidance_scale: 3.5, num_images: 1, output_format: 'jpeg', safety_tolerance: '2' },
           pollInterval: 3000,
         })

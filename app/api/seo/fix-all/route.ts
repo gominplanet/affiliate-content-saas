@@ -45,15 +45,24 @@ export async function POST(request: Request) {
     .eq('user_id', user.id).single()
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: postsRaw } = await supabase
-    .from('blog_posts')
-    .select('id,title,slug,content,seo_keyword,post_type,wordpress_post_id,wordpress_site_id,wordpress_url')
-    .eq('user_id', user.id)
-    .not('wordpress_post_id', 'is', null)
-    .not('content', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(2000)
-  const allPosts = ((postsRaw as FixablePostWithSite[] | null) ?? []).filter(p => p.content && p.wordpress_post_id)
+  // Paged: a 2,000 limit still stopped at Supabase's 1,000 rows a read.
+  const postsRaw: FixablePostWithSite[] = []
+  for (let from = 0; from < 20_000; from += 1000) {
+    const { data: page, error: pageErr } = await supabase
+      .from('blog_posts')
+      .select('id,title,slug,content,seo_keyword,post_type,wordpress_post_id,wordpress_site_id,wordpress_url')
+      .eq('user_id', user.id)
+      .not('wordpress_post_id', 'is', null)
+      .not('content', 'is', null)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + 999)
+    if (pageErr) return NextResponse.json({ error: `Could not read your posts: ${pageErr.message}` }, { status: 500 })
+    const batch = (page as FixablePostWithSite[] | null) ?? []
+    postsRaw.push(...batch)
+    if (batch.length < 1000) break
+  }
+  const allPosts = postsRaw.filter(p => p.content && p.wordpress_post_id)
 
   // ── Group posts by site_id so we resolve credentials + live-ids once per site,
   //    not per post. Null site_id means "legacy / default site" — bucket them

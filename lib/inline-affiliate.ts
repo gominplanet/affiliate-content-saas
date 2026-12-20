@@ -23,10 +23,15 @@ function pickAnchorPhrase(html: string, productName: string): string | null {
   for (const n of [4, 3, 2, 1]) {
     if (words.length < n) continue
     const phrase = words.slice(0, n).join(' ')
+    // A one word anchor has to name something: a common word ("can", "best",
+    // "this") turned into a product link across the whole post.
+    if (n === 1 && (phrase.length < 4 || COMMON_WORDS.has(phrase.toLowerCase()))) continue
     if (phrase.length >= 3 && textOnly.includes(phrase.toLowerCase())) return phrase
   }
   return null
 }
+
+const COMMON_WORDS = new Set(['the', 'this', 'that', 'these', 'those', 'what', 'when', 'which', 'why', 'how', 'can', 'could', 'should', 'would', 'will', 'does', 'did', 'is', 'are', 'was', 'best', 'top', 'my', 'our', 'your', 'new', 'review', 'honest', 'real', 'worth', 'after', 'before', 'tested', 'testing', 'i', 'we', 'you', 'it', 'its', 'one', 'two', 'three', 'five', 'ten', 'every', 'most', 'more', 'just', 'really', 'still', 'finally', 'ultimate', 'complete', 'guide', 'buy', 'buying', 'should', 'unboxing', 'first', 'look', 'vs', 'versus', 'with', 'from', 'for', 'and', 'not', 'don’t', "don't", 'stop', 'never', 'always', 'here', 'there', 'about', 'over', 'under', 'into', 'than', 'then', 'only', 'some', 'many', 'much', 'very', 'good', 'great', 'better', 'cheap', 'budget', 'premium', 'amazing', 'awesome', 'love', 'hate'])
 
 const isAlnum = (ch: string) => /[a-z0-9]/i.test(ch)
 
