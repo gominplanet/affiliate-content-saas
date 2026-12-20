@@ -28,7 +28,7 @@ import {
   BLOG_WRITER_DEFAULT, BLOG_WRITER_TRIAL,
   BLOG_WRITER_FALLBACK, writerDeclined, WRITER_DECLINED_MESSAGE,
 } from '../lib/blog-writer'
-import { PRICING } from '../lib/ai-usage'
+import { PRICING, usageFromAnthropic, cacheReadRatio } from '../lib/ai-usage'
 
 const failures: string[] = []
 const check = (name: string, cond: boolean, detail?: string) => {
@@ -188,6 +188,15 @@ const env = (v?: string): NodeJS.ProcessEnv =>
     (SVC.match(/if \(writerDeclined\(message\)\.declined\) throw new Error\(WRITER_DECLINED_MESSAGE\)/g) ?? []).length === 2)
   check('the campaign writer falls back too', /if \(writerDeclined\(message\)\.retry\)/.test(SVC))
   check('campaign posts record their writer', (SVC.match(/writerModel: campaignModel/g) ?? []).length === 3)
+
+  // The cached prompt is most of a post's input; it must cost what Anthropic charges.
+  const usage = { input_tokens: 1000, cache_creation_input_tokens: 0, cache_read_input_tokens: 20000, output_tokens: 3000 }
+  check('a cache read on Opus 5.5 counts at 0.05x', usageFromAnthropic({ model: 'claude-opus-5-5', usage }).input === 2000)
+  check('and on Opus 5 still at 0.1x', usageFromAnthropic({ model: 'claude-opus-5', usage }).input === 3000)
+  check('Sonnet 5.5 is 0.05x, Sonnet 5 and Haiku 0.1x',
+    cacheReadRatio('claude-sonnet-5-5') === 0.05 && cacheReadRatio('claude-sonnet-5') === 0.1 &&
+    cacheReadRatio('claude-haiku-4-5-20251001') === 0.1)
+  check('an answer with no model counts at 0.1x, the dearer side', cacheReadRatio(undefined) === 0.1)
 
   const ROUTE2 = readFileSync('app/api/blog/generate/route.ts', 'utf8')
   const CAMP = readFileSync('app/api/campaigns/generate/route.ts', 'utf8')

@@ -206,13 +206,22 @@ export function costOf(r: UsageRow): number {
  *  stays a single input×rate multiply — the stored input_tokens is thus a
  *  billing-equivalent count, not the raw sum, which is what we actually want to
  *  cost against. 2026-07-13. */
+/** What a cache READ costs against the model's input price. 0.1x on most
+ *  models; 0.05x on Opus 5.5 and Sonnet 5.5 ($0.20 on $4, $0.10 on $2). At a
+ *  flat 0.1x the blog writer's cached prompt counted at twice its real price
+ *  once it moved to Opus 5.5 (2026-12-20). The model comes from the answer
+ *  itself, so it is the model that really ran. */
+export function cacheReadRatio(model: unknown): number {
+  return typeof model === 'string' && /^claude-(opus|sonnet)-5-5\b/.test(model) ? 0.05 : 0.1
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function usageFromAnthropic(msg: any): { input: number; output: number; webSearches: number } {
   const u = msg?.usage ?? {}
   const regular = u.input_tokens ?? 0
   const cacheWrite = u.cache_creation_input_tokens ?? 0
   const cacheRead = u.cache_read_input_tokens ?? 0
-  const input = regular + Math.round(cacheWrite * 1.25 + cacheRead * 0.1)
+  const input = regular + Math.round(cacheWrite * 1.25 + cacheRead * cacheReadRatio(msg?.model))
   const output = u.output_tokens ?? 0
   const webSearches = u.server_tool_use?.web_search_requests ?? 0
   return { input, output, webSearches }
