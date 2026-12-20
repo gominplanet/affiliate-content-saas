@@ -30,40 +30,56 @@ const SITE = 'https://www.mvpaffiliate.io'
  *  section of the free guide, which explains it from the start. */
 export const WINBACK_GUIDE_URL = `${SITE}/freeguide#trybe`
 
+/** The MVP Video Kit: Seb's free kit for editing brand videos with Claude Code
+ *  on the member's own computer (Seb, 2026-12-20: "add the github download
+ *  link for users to install the MVP Editing Kit"). Named as its README names
+ *  it, so the words match the page they land on. MVP's own video editing is
+ *  off (lib/video-editing); this is the kit shared in its place, and the
+ *  email says it needs a paid Claude plan so "free" is not misread. */
+export const VIDEO_KIT_URL = 'https://github.com/gominplanet/mvp-video-kit'
+
 /** Who it is from in the inbox: MVP's TRYBE name, on MVP's own address. */
 export const WINBACK_FROM: FromName = 'TRYBE MVP'
 
-export const WINBACK_SUBJECT = 'You already film products. Brands on TRYBE pay for that.'
+export const WINBACK_SUBJECT = "The free tool I've used on TRYBE for six weeks"
 
 /** Subject lines to choose from; the broadcast page offers the others as
  *  one-press swaps once the email is loaded. */
 export const WINBACK_SUBJECT_OPTIONS = [
   WINBACK_SUBJECT,
-  '{first_name}, the free part of MVP is built for TRYBE',
-  'MVP now finds you brand deals on TRYBE, free',
+  '{first_name}, my first 4 weeks on TRYBE with a free tool',
+  'TRYBE MVP is free on your MVP account',
 ] as const
+
+/** Seb's own result, said as his and never as what a reader will earn
+ *  (Seb, 2026-12-20: "I've been using it for the past 6 weeks ... get to in
+ *  the first 4 weeks to just a little over $5,000 in commission"). Kept here
+ *  so a check can hold the sentence beside it that says results vary. */
+export const SEB_RESULT = 'just over $5,000 in commission'
 
 export const WINBACK_BODY = `Hi {first_name},
 
-It's Seb from MVP Affiliate. You have an account with us, so I wanted you to hear this from me first: we built something new, and the main part of it is free.
+It's Seb from MVP Affiliate. I want to tell you about the tool I've been using every day, because it's already on your MVP account and it's free to use.
 
 It's called TRYBE MVP.
 
-TRYBE is the marketplace where brands pay creators to make videos of their products. If you have filmed products for Amazon, you already know how to make the kind of video these brands pay for. The hard part on TRYBE is finding the brands worth your time and keeping up with the inbox. That's the part MVP now does for you.
+TRYBE is the marketplace where brands pay creators to make videos of their products. If you have filmed products for Amazon, you already know how to make the kind of video these brands want.
 
 New to TRYBE? Read the [TRYBE section of the free guide on mvpaffiliate.io](${WINBACK_GUIDE_URL}) first. It explains how it works from the start.
 
-Here's what TRYBE MVP Free gives you, with no card:
+I've used TRYBE MVP for the past six weeks. It's where I research brands, contact brands in bulk, get my script ideas and upload my videos. In my first four weeks I got to ${SEB_RESULT}. That's my own result, not a promise: what you earn depends on the brands you pick, the videos you make and how they sell. But fun times ahead for sure.
 
-• Every TRYBE brand, ranked by what it pays and how few creators are already on it
+Here's what you can do with TRYBE MVP for free, no card needed:
+
+• Research: every TRYBE brand, ranked by what it pays and how few creators are already on it
 • Match my Amazon: the TRYBE brands whose products you already filmed for Amazon
-• Requests to ${FREE_DAILY_SENDS} brands a day, in your own words, with your intro video attached
+• Contact brands in bulk: requests to ${FREE_DAILY_SENDS} brands a day, in your own words, with your intro video attached
 • Every brand conversation in one inbox, so a yes never gets buried
-• The Top 100: TRYBE's best videos right now, and the hooks they open with
-• ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month (${FREE_BRAND_SCRIPTS} scripts) to plan what you film
+• Script ideas: the Top 100 videos on TRYBE right now and the hooks they open with, plus ${FREE_SCRIPTS_MONTHLY} sets of brand scripts a month (${FREE_BRAND_SCRIPTS} scripts)
+• Upload your finished videos to TRYBE straight from MVP
 • Ad Watch: the clicks and earnings TRYBE counts on each of your videos, and the Meta ads running them
 
-It's already on your MVP account, with nothing to buy. Sign in with this email address and you land straight in it:
+Sign in with this email address and you land straight in it:
 
 [Open TRYBE MVP on mvpaffiliate.io](${SITE}/login?next=/trybe)
 
@@ -71,7 +87,13 @@ Forgot your password? Press "Forgot password?" on the sign in page and we email 
 
 Two things to know before you start. TRYBE MVP works on a computer, in Google Chrome: the first step is adding SCOUT, our free Chrome extension, which connects your TRYBE account to MVP. And you need your own TRYBE account, since TRYBE is a separate service. Not on it yet? [Join TRYBE free on jointrybe.com](${TRYBE_JOIN_URL}).
 
-When you want MVP to write your scripts too, ${TRYBE_PLAN_NAME} gives you ${PAID_BRAND_SCRIPTS} brand scripts a month, written from each brand's brief ten at a time, with suggested replies in your voice and up to ${PAID_DAILY_SENDS} requests a day. It's $${TRYBE_PLAN_PRICE.month} a month, and the first ${TRYBE_TRIAL_DAYS} days are free.
+When you want more, ${TRYBE_PLAN_NAME} gives you ${PAID_BRAND_SCRIPTS} brand scripts a month, written from each brand's brief ten at a time, suggested replies in your voice and up to ${PAID_DAILY_SENDS} requests a day. It's $${TRYBE_PLAN_PRICE.month} a month, and the first ${TRYBE_TRIAL_DAYS} days are free.
+
+One more thing, for editing: I also share the MVP Video Kit for free. It edits your brand videos with Claude Code on your own Mac or Windows PC. You drop in your clips and paste the brand's brief, and it writes the scripts from your footage, cuts the video and adds captions, titles and music. You approve every script, and nothing is posted for you. It needs Claude Code with a Claude Pro or Max plan.
+
+[Download the MVP Video Kit on GitHub](${VIDEO_KIT_URL})
+
+On that page, press the green Code button, then Download ZIP, and follow the setup guide inside.
 
 There's a short tour on the [TRYBE MVP page on mvpaffiliate.io](${SITE}${TRYBE_SALES_PAGE}) if you want to see it first.
 

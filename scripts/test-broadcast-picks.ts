@@ -20,7 +20,7 @@ import {
   pickPlanOf, leftPaidPlan, pickable, fromHeader, fromNameOf, firstNameOf, personalize,
   PICK_PLAN_LABEL, PICK_PLAN_TRYBE, FROM_NAMES,
 } from '../lib/broadcast-picks'
-import { WINBACK_BODY, WINBACK_SUBJECT, WINBACK_SUBJECT_OPTIONS, WINBACK_FROM, WINBACK_GUIDE_URL } from '../lib/winback-email'
+import { WINBACK_BODY, WINBACK_SUBJECT, WINBACK_SUBJECT_OPTIONS, WINBACK_FROM, WINBACK_GUIDE_URL, SEB_RESULT, VIDEO_KIT_URL } from '../lib/winback-email'
 import { renderBroadcastHtml, renderBroadcastText, renderDirectText, renderDirectHtml, bodyToText } from '../lib/broadcast-email'
 import { FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS, TRYBE_JOIN_URL } from '../lib/trybe-free'
 import { TRYBE_PLAN_PRICE, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS } from '../lib/trybe-plan'
@@ -113,7 +113,14 @@ check('every {first_name} is filled', personalize('Hi {first_name}, {first_name}
   check('it is from TRYBE MVP', WINBACK_FROM === 'TRYBE MVP')
   check('no dashes anywhere in it', !DASH.test(all))
   check('no year in it', !/\b20\d\d\b/.test(all))
-  check('it sells no video editing', !/video builder|edit(s|ing)? your video|we edit|cuts? your|review editor|dead space/i.test(all))
+  // Editing is only ever the free kit on GitHub, never something MVP does.
+  const kitPara = WINBACK_BODY.split('\n\n').filter((p) => /MVP Video Kit|Download ZIP/.test(p)).join('\n\n')
+  const notKit = all.replace(kitPara, '')
+  check('MVP itself sells no video editing', !/video builder|edit(s|ing)? your (brand )?video|we edit|cuts? (the|your) video|review editor|dead space/i.test(notKit))
+  check('the kit is offered as the free kit on GitHub, with the download button named', WINBACK_BODY.includes(`[Download the MVP Video Kit on GitHub](${VIDEO_KIT_URL})`)
+    && /press the green Code button, then Download ZIP/.test(WINBACK_BODY) && VIDEO_KIT_URL === 'https://github.com/gominplanet/mvp-video-kit')
+  check('the kit says what it needs: Claude Code with a paid Claude plan, on a Mac or Windows PC', /It needs Claude Code with a Claude Pro or Max plan\./.test(kitPara) && /Mac or Windows PC/.test(kitPara))
+  check('the kit claims only what its own page says: scripts approved, nothing posted', /You approve every script, and nothing is posted for you\./.test(kitPara))
   check('it promises no earnings amount', !/\$\d[\d,]*\s*(a|per) (video|deal|sale)|earn \$|make \$/i.test(all))
   check('it opens with {first_name}', /^Hi \{first_name\},/.test(WINBACK_BODY))
   check('the button signs in and lands in TRYBE MVP', /\[Open TRYBE MVP on mvpaffiliate\.io\]\(https:\/\/www\.mvpaffiliate\.io\/login\?next=\/trybe\)/.test(WINBACK_BODY))
@@ -121,16 +128,23 @@ check('every {first_name} is filled', personalize('Hi {first_name}, {first_name}
   check('it never sends a member to sign up again', !/\/signup/.test(WINBACK_BODY))
   check('people new to TRYBE get the free guide\u2019s TRYBE section, named as such', WINBACK_GUIDE_URL === 'https://www.mvpaffiliate.io/freeguide#trybe'
     && WINBACK_BODY.includes(`New to TRYBE? Read the [TRYBE section of the free guide on mvpaffiliate.io](${WINBACK_GUIDE_URL})`))
-  check('the guide line comes right after what TRYBE is', /That's the part MVP now does for you\.\n\nNew to TRYBE\?/.test(WINBACK_BODY))
+  check('the guide line comes right after what TRYBE is', /the kind of video these brands want\.\n\nNew to TRYBE\?/.test(WINBACK_BODY))
+  check('Seb\u2019s commission is said as his own, with what it depends on right beside it',
+    WINBACK_BODY.includes(`In my first four weeks I got to ${SEB_RESULT}. That's my own result, not a promise: what you earn depends on`))
+  check('the amount is said once, and never in a subject line', WINBACK_BODY.split('$5,000').length === 2 && !WINBACK_SUBJECT_OPTIONS.some((o) => /\$/.test(o)))
+  check('it says it is free to use', /it's free to use/.test(WINBACK_BODY) && /for free, no card needed/.test(WINBACK_BODY))
+  check('what Seb used it for is in the list too: research, bulk requests, script ideas, upload',
+    /Research:/.test(WINBACK_BODY) && /Contact brands in bulk:/.test(WINBACK_BODY) && /Script ideas:/.test(WINBACK_BODY) && /Upload your finished videos to TRYBE/.test(WINBACK_BODY))
   check('the free guide has the TRYBE section the link lands on', /id="trybe"/.test(read('public/freeguide/index.html')))
   check('the TRYBE join link names TRYBE', WINBACK_BODY.includes(`[Join TRYBE free on jointrybe.com](${TRYBE_JOIN_URL})`))
-  check('every link says where it goes', [...WINBACK_BODY.matchAll(/\[([^\]]+)\]\((https?:[^)]+)\)/g)].every((m) => /mvpaffiliate\.io|jointrybe\.com/.test(m[1])))
+  check('every link says where it goes', [...WINBACK_BODY.matchAll(/\[([^\]]+)\]\((https?:[^)]+)\)/g)].every((m) => /mvpaffiliate\.io|jointrybe\.com|GitHub/.test(m[1])))
   check('no bare address in the text', !/(^|[^(])https?:\/\//m.test(WINBACK_BODY.replace(/\]\(https?:[^)]+\)/g, '](x)')))
-  check('the Free numbers come from lib/trybe-free', WINBACK_BODY.includes(`Requests to ${FREE_DAILY_SENDS} brands a day`) && WINBACK_BODY.includes(`(${FREE_BRAND_SCRIPTS} scripts)`))
+  check('the Free numbers come from lib/trybe-free', WINBACK_BODY.includes(`requests to ${FREE_DAILY_SENDS} brands a day`) && WINBACK_BODY.includes(`(${FREE_BRAND_SCRIPTS} scripts)`))
   check('the Plus numbers come from lib/trybe-plan', WINBACK_BODY.includes(`${PAID_BRAND_SCRIPTS} brand scripts a month`) && WINBACK_BODY.includes(`up to ${PAID_DAILY_SENDS} requests a day`)
     && WINBACK_BODY.includes(`$${TRYBE_PLAN_PRICE.month} a month`) && WINBACK_BODY.includes(`first ${TRYBE_TRIAL_DAYS} days are free`))
   check('it says TRYBE is a separate service and SCOUT runs in Chrome on a computer', /TRYBE is a separate service/.test(WINBACK_BODY) && /on a computer, in Google Chrome/.test(WINBACK_BODY))
-  check('Plus is the only plan it sells, never a yearly price', !/\/year|a year|yearly|Pro\b/.test(WINBACK_BODY))
+  check('Plus is the only MVP plan it sells, never a yearly price (Claude Pro is Anthropic\u2019s plan, for the kit)',
+    !/\/year|a year|yearly/.test(WINBACK_BODY) && !/Pro\b/.test(WINBACK_BODY.replace(/Claude Pro or Max/g, '')))
 }
 
 // ── the renderer ───────────────────────────────────────────────────────────
