@@ -17,6 +17,7 @@ import TrybeOutreach from '@/components/labs/TrybeOutreach'
 import { videoBuilderHad } from '@/lib/trybe-plan'
 import { videoEditingOpen } from '@/lib/video-editing'
 import TrybePhone from '@/components/labs/TrybePhone'
+import VideoKitBanner from '@/components/trybe/VideoKitBanner'
 import { isPhoneDevice, TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 
 export default function TrybeOutreachPage() {
@@ -35,7 +36,8 @@ export default function TrybeOutreachPage() {
   // An admin viewing as Free sees TRYBE MVP Free before it is live (lib/trybe-free).
   const access = tier !== null ? trybeAccess(tier, { adminPreview: getViewAsTier() !== null }) : null
   if (phone === null && tier !== null) return <div className="flex items-center justify-center py-24 text-sm text-[#86868b] dark:text-[#8e8e93]"><Loader2 size={16} className="animate-spin" /></div>
-  if (phone && (access === 'full' || access === 'free')) return <TrybePhone onFull={openFull} />
+  // The MVP Video Kit, as one line: it is downloaded on a computer (components/trybe/VideoKitBanner).
+  if (phone && (access === 'full' || access === 'free')) return <><div className="max-w-xl mx-auto mb-4"><VideoKitBanner phone /></div><TrybePhone onFull={openFull} /></>
   if (access === 'full') return <TrybeOutreach v2={canUsePreview('trybe_v2', tier)} layout={canUsePreview('trybe_layout', tier)} topBoard={canUsePreview('trybe_top_board', tier)} adWatch={canUseTrybePreview('ad_watch', tier)} attribution={canUseTrybePreview('attribution_check', tier)} amazonMatch={canUseTrybePreview('amazon_match', tier)} trybeEdit={canUsePreview('trybe_edit', tier)} studio={videoBuilderHad(tier, null)} editingOff={!videoEditingOpen(tier)} />
   // The Amazon plan: Find brands to browse, the rest shown as Pro (Seb, 2026-10-14).
   if (access === 'preview') return <TrybeOutreach preview />

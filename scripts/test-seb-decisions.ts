@@ -35,6 +35,8 @@ import { noteAmazonLinks, isAmazonHref, AMAZON_LINK_NOTE } from '../lib/amazon-l
 import { injectInlineAffiliateLinks } from '../lib/inline-affiliate'
 import { linkFirstMention } from '../lib/multi-product'
 import { adWatchView, brandStateOf, type AdRow, type BrandRow } from '../lib/ad-watch'
+import { VIDEO_KIT_URL, VIDEO_KIT_LINK_TEXT, VIDEO_KIT_SHORT_LINK_TEXT, VIDEO_KIT_TITLE, VIDEO_KIT_LINE, VIDEO_KIT_FACTS, VIDEO_KIT_DOWNLOAD_HINT, VIDEO_KIT_SMALL_LINE } from '../lib/video-kit'
+import { VIDEO_KIT_URL as EMAIL_KIT_URL } from '../lib/winback-email'
 
 const failures: string[] = []
 let passed = 0
@@ -354,6 +356,32 @@ check('Plus paid, Free with no plan, and admin are not limited',
     !!a && a.kind === 'past_due' && a.limited === true && (a as { plus?: boolean }).plus === true && /TRYBE MVP Plus payment did not go through/.test(billingAlertWords(a!).text) && /paused until it is paid/.test(PLUS_PAST_DUE_PAUSE))
   check('the banner reads Plus\u2019s own status',
     /trybePlanStatus: row\?\.trybe_plan_status \?\? null/.test(read('app/api/stripe/billing-alert/route.ts')) && /select\('\*'\)/.test(read('app/api/stripe/billing-alert/route.ts')))
+}
+
+// THE MVP VIDEO KIT FOR EVERY TRYBE MEMBER (Seb, 2026-12-20: "share the MVP
+// Video Kit with all TrybeMVP Users.. as a link and banner that is prominent..
+// with details on what it is").
+{
+  const words = [VIDEO_KIT_LINK_TEXT, VIDEO_KIT_SHORT_LINK_TEXT, VIDEO_KIT_TITLE, VIDEO_KIT_LINE, VIDEO_KIT_DOWNLOAD_HINT, VIDEO_KIT_SMALL_LINE, ...VIDEO_KIT_FACTS.flatMap((f) => [f.title, f.line])]
+  check('the kit is Seb\u2019s public GitHub repository, the same one the win-back email sends people to',
+    VIDEO_KIT_URL === 'https://github.com/gominplanet/mvp-video-kit' && EMAIL_KIT_URL === VIDEO_KIT_URL)
+  check('lib/video-kit has no imports', !/^import /m.test(read('lib/video-kit.ts')))
+  check('every kit link names GitHub', /on GitHub$/.test(VIDEO_KIT_LINK_TEXT) && /on GitHub$/.test(VIDEO_KIT_SHORT_LINK_TEXT))
+  check('the banner says what the kit is and does', /Claude Code/.test(VIDEO_KIT_TITLE) && /writes the scripts from the footage/.test(VIDEO_KIT_LINE) && /captions, titles and music/.test(VIDEO_KIT_LINE))
+  check('"free" is never misread: it says Claude Code needs a paid Claude plan, and that it runs on their own computer, not in MVP',
+    VIDEO_KIT_FACTS.some((f) => /Claude Pro or Max plan, paid to Anthropic/.test(f.line)) && VIDEO_KIT_FACTS.some((f) => /not inside MVP/.test(f.line)))
+  check('it says nothing is posted for the member, and how it updates',
+    VIDEO_KIT_FACTS.some((f) => /nothing is ever posted for you/.test(f.line)) && VIDEO_KIT_FACTS.some((f) => /\/update-kit/.test(f.line)))
+  check('it says how to download it', /green Code button, then Download ZIP/.test(VIDEO_KIT_DOWNLOAD_HINT))
+  check('no dashes and no year in its words', words.every((w) => !/[\u2013\u2014]| - /.test(w) && !/\b20\d\d\b/.test(w)))
+  const B = read('components/trybe/VideoKitBanner.tsx')
+  check('the banner links to the kit in a new tab, with the GitHub words, in full and folded',
+    (B.match(/href=\{VIDEO_KIT_URL\} target="_blank" rel="noopener noreferrer"/g) || []).length === 2 && /\{VIDEO_KIT_LINK_TEXT\}/.test(B) && /VIDEO_KIT_SHORT_LINK_TEXT/.test(B))
+  check('folding keeps one line with the link, so it never goes away', /if \(phone \|\| small\)/.test(B) && /\{VIDEO_KIT_SMALL_LINE\}/.test(B))
+  check('every member with TRYBE sees it at the top of TRYBE (Free, Plus and Pro, not the Amazon preview)',
+    /\{!preview && <VideoKitBanner \/>\}/.test(read('components/labs/TrybeOutreach.tsx')))
+  check('the phone page shows it as one line', /<VideoKitBanner phone \/>/.test(read('app/(dashboard)/trybe/page.tsx')))
+  check('the TRYBE account menu links to it by name', /href=\{VIDEO_KIT_URL\}[^\n]*MVP Video Kit on GitHub<\/a>/.test(read('components/layout/TrybeFrame.tsx')))
 }
 
 if (failures.length) {

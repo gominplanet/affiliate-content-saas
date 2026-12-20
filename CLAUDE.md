@@ -135,6 +135,11 @@ all that, that's okay"). One switch, lib/video-editing (VIDEO_EDITING_OFF). Sinc
 the website"): their code stays, and no menu row, search result, dashboard
 card, tour step or link leads into them. Uploads, videos already made, scripts
 and the rest still work.
+The **MVP Video Kit** (lib/video-kit) is shared in its place: Seb's free kit on
+GitHub that edits brand videos with Claude Code on the member's own computer
+(it needs a paid Claude plan). Every TRYBE member sees it at the top of TRYBE
+(components/trybe/VideoKitBanner, Seb, 2026-12-20); it is never sold as part
+of a plan.
 While it is off no page, plan list or answer may sell editing, and TRYBE MVP
 Plus is sold on its scripts alone (above). Pro includes all of TRYBE MVP Plus. It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,

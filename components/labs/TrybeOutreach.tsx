@@ -40,6 +40,7 @@ import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, 
 import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
 import { PLUS_OFFERED, PLUS_TOPBAR_LINE, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { PlusLocked, PlusCapNote, SeePlus } from '@/components/trybe/PlusNudge'
+import VideoKitBanner from '@/components/trybe/VideoKitBanner'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
@@ -2996,6 +2997,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           </header>
         </>
       )}
+
+      {/* THE MVP VIDEO KIT (Seb, 2026-12-20): free on GitHub, for everyone with TRYBE but the preview. */}
+      {!preview && <VideoKitBanner />}
 
       {/* What the daily refresh is doing, or did last time. */}
       {isAdmin && !preview && (daily || canMorning) && (

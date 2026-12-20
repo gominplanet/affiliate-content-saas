@@ -22,6 +22,7 @@
 import { FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, TRYBE_SALES_PAGE, TRYBE_JOIN_URL } from './trybe-free'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_TRIAL_DAYS, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS } from './trybe-plan'
 import type { FromName } from './broadcast-picks'
+import { VIDEO_KIT_URL } from './video-kit'
 
 const SITE = 'https://www.mvpaffiliate.io'
 
@@ -35,8 +36,9 @@ export const WINBACK_GUIDE_URL = `${SITE}/freeguide#trybe`
  *  link for users to install the MVP Editing Kit"). Named as its README names
  *  it, so the words match the page they land on. MVP's own video editing is
  *  off (lib/video-editing); this is the kit shared in its place, and the
- *  email says it needs a paid Claude plan so "free" is not misread. */
-export const VIDEO_KIT_URL = 'https://github.com/gominplanet/mvp-video-kit'
+ *  email says it needs a paid Claude plan so "free" is not misread. The
+ *  address lives in lib/video-kit, which the TRYBE banner reads too. */
+export { VIDEO_KIT_URL }
 
 /** Who it is from in the inbox: MVP's TRYBE name, on MVP's own address. */
 export const WINBACK_FROM: FromName = 'TRYBE MVP'

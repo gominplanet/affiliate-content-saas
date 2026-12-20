@@ -14,7 +14,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket } from 'lucide-react'
+import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket, Clapperboard } from 'lucide-react'
 import { PRO_ADDS, PLUS_ADDS, proOffer, frameUpgrade, upgradeButton, lockedLine, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { PLUS_TOPBAR_LINE } from '@/lib/trybe-upsell'
@@ -22,6 +22,7 @@ import { navGroups, PAGE_LINES } from '@/components/labs/TrybeNav'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 import { SCOUT_STORE_LISTING_URL } from '@/lib/scout-version'
+import { VIDEO_KIT_URL } from '@/lib/video-kit'
 import { useTour } from '@/components/tour/TourHost'
 import { chooseViewAs, VIEW_AS_OPTIONS } from '@/lib/view-as'
 
@@ -222,6 +223,8 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
                       page, so it opened a 404. Plan and billing is the account's page. */}
                   <Link href="/billing" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><CreditCard size={16} aria-hidden="true" /> Plan and billing</Link>
                   <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className={row} style={{ color: 'var(--text)' }}><Puzzle size={16} aria-hidden="true" /> SCOUT in the Chrome Web Store</a>
+                  {/* The MVP Video Kit, free on GitHub (lib/video-kit; Seb, 2026-12-20). */}
+                  <a href={VIDEO_KIT_URL} target="_blank" rel="noopener noreferrer" className={row} style={{ color: 'var(--text)' }}><Clapperboard size={16} aria-hidden="true" /> MVP Video Kit on GitHub</a>
                   {tour?.tour && <button type="button" onClick={() => { acct.setOpen(false); tour.start() }} className={row} style={{ color: 'var(--text)' }}><Compass size={16} aria-hidden="true" /> Take the tour of this page</button>}
                   <Link href="/support" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><LifeBuoy size={16} aria-hidden="true" /> Help and support</Link>
                   <button type="button" onClick={onTheme} className={row} style={{ color: 'var(--text)' }}>{isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} {isDark ? 'Light mode' : 'Dark mode'}</button>

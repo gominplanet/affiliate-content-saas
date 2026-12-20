@@ -44,7 +44,7 @@ check('when SCOUT last read it is said in words', agoWords('2026-12-01T09:00:00Z
 
 // ── wired ──
 const PAGE = read('app/(dashboard)/trybe/page.tsx')
-check('the TRYBE page opens the phone companion on a phone, unless the full page was asked for', /if \(phone && \(access === 'full' \|\| access === 'free'\)\) return <TrybePhone onFull=\{openFull\} \/>/.test(PAGE) && /sessionStorage\.getItem\(TRYBE_FULL_PAGE_KEY\) === '1'/.test(PAGE))
+check('the TRYBE page opens the phone companion on a phone, unless the full page was asked for', /if \(phone && \(access === 'full' \|\| access === 'free'\)\) return (<><div [^>]*><VideoKitBanner phone \/><\/div>)?<TrybePhone onFull=\{openFull\} \/>/.test(PAGE) && /sessionStorage\.getItem\(TRYBE_FULL_PAGE_KEY\) === '1'/.test(PAGE))
 const PH = read('components/labs/TrybePhone.tsx')
 check('the phone page never talks to SCOUT or TRYBE', !/extension-frame|requestTrybe|getScoutStatus/.test(PH))
 check('what is waiting is said with when SCOUT read it, never as live', /As SCOUT read them on your computer \$\{agoWords\(at\)\}/.test(PH) && /Not read yet\. Open TRYBE on your computer once and SCOUT reads them\./.test(PH))
