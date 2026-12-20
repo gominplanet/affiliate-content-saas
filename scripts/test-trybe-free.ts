@@ -9,6 +9,7 @@ import { PLUS_LOCKS } from '../lib/trybe-upsell'
 import { readFileSync } from 'node:fs'
 import { WORKING_PLUS_PARTS, templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
 import { trybeAccess } from '../lib/labs-preview'
+import { isExistingAccount, friendlyAuthError } from '../lib/auth-error'
 import { paidAllows, TRYBE_PLAN_INCLUDES } from '../lib/trybe-plan'
 import { searchApp } from '../lib/app-search-index'
 import { lockAllBut, freeOpenPath, proLockedBody, lockedPageAt } from '../lib/pro-locked-nav'
@@ -165,6 +166,25 @@ check('the Top 100 board answers TRYBE MVP Free, as the page shows it', /canUseP
 check('trybemvp.com and www open the TRYBE sales page, ad tags kept', trybeDomainTarget('trybemvp.com', '') === 'https://www.mvpaffiliate.io/trybe-free' && trybeDomainTarget('WWW.trybemvp.com:443', '?utm_source=tiktok&x=1', 'https://www.mvpaffiliate.io/') === 'https://www.mvpaffiliate.io/trybe-free?utm_source=tiktok&x=1' && TRYBE_SALES_PAGE === '/trybe-free')
 check('any other host is left alone', trybeDomainTarget('www.mvpaffiliate.io', '') === null && trybeDomainTarget('mvpl.ink', '') === null && trybeDomainTarget('nottrybemvp.com', '') === null)
 check('the middleware sends it before the sign-in check', (() => { const m = readFileSync('middleware.ts', 'utf8'); const a = m.indexOf('trybeDomainTarget(request.headers.get'), b = m.indexOf('createMiddlewareClient(request)'); return a > 0 && a < b && /NextResponse\.redirect\(to, 307\)/.test(m) })())
+
+// AN OLD MEMBER WHO PRESSES START TRYBE FREE (Seb's win-back email, 2026-12-20).
+// Supabase sends no email to an address that already has an account and
+// returns no error, so the page said "Check your inbox" for an email that
+// never came. It now says they have an account and sends them to sign in.
+{
+  check('a stand-in user with no identities is an existing account', isExistingAccount({ identities: [] }) === true)
+  check('a new user is not', isExistingAccount({ identities: [{ id: 'x' }] }) === false && isExistingAccount(null) === false && isExistingAccount({}) === false)
+  const SF = read('components/auth/SignupForm.tsx')
+  check('the sign up checks for an existing account before saying "Check your inbox"',
+    /\} else if \(isExistingAccount\(signedUp\?\.user\)\) \{\s*setAlreadyMember\(true\)/.test(SF)
+    && SF.indexOf('isExistingAccount(signedUp?.user)') < SF.indexOf('setSuccess(true)'))
+  check('the existing account is told no email was sent, and TRYBE sign ups are sent to sign in to TRYBE',
+    /no new one was made and no email was sent/.test(SF) && /const signInNext = trybeFree \? '\/trybe' : nextPath/.test(SF)
+    && /href=\{signInNext \? `\/login\?next=\$\{encodeURIComponent\(signInNext\)\}` : '\/login'\}/.test(SF))
+  const said = ['User already registered', 'captcha protection: request disallowed', 'Email not confirmed', 'Email rate limit exceeded'].map(friendlyAuthError)
+  check('an address already registered is told to sign in', /already an MVP account with this email\. Sign in with it instead/.test(said[0]))
+  check('the sign in and sign up messages use no dashes', said.every((m) => !/[\u2013\u2014]| - /.test(m)))
+}
 
 if (failures.length) {
   console.error(`test-trybe-free: ${failures.length} failed`)

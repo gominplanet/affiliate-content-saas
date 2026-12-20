@@ -13,7 +13,7 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { SALES_PAUSED, SALES_PAUSED_MESSAGE } from '@/lib/sales-paused'
 import TurnstileField, { captchaRequired, type TurnstileHandle } from '@/components/auth/TurnstileField'
-import { friendlyAuthError } from '@/lib/auth-error'
+import { friendlyAuthError, isExistingAccount } from '@/lib/auth-error'
 import { safeNextPath } from '@/lib/safe-next'
 import { FREE_WEEK_CTA, FREE_WEEK_ON_US } from '@/lib/guarantee'
 import FreeWeekSteps from '@/components/landing/FreeWeekSteps'
@@ -49,6 +49,10 @@ export default function SignupForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  // AN ADDRESS THAT ALREADY HAS AN ACCOUNT (Seb's win-back email, 2026-12-20).
+  // Supabase sends no email for it and returns no error, so this page said
+  // "Check your inbox" for an email that never came. It says so instead.
+  const [alreadyMember, setAlreadyMember] = useState(false)
   const [paidTier, setPaidTier] = useState<string | null>(null)
   // Yearly chosen on the pricing page (?billing=annual). Was dropped here, so a
   // logged-out buyer who picked yearly was checked out monthly.
@@ -183,7 +187,7 @@ export default function SignupForm() {
     }
 
     // TRIAL — normal email-confirmation signup into the onboarding funnel.
-    const { error } = await supabase.auth.signUp({
+    const { data: signedUp, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -210,6 +214,11 @@ export default function SignupForm() {
       // hCaptcha tokens are single-use — reset so the user can retry.
       captchaRef.current?.reset()
       setCaptchaToken(null)
+    } else if (isExistingAccount(signedUp?.user)) {
+      setAlreadyMember(true)
+      setLoading(false)
+      captchaRef.current?.reset()
+      setCaptchaToken(null)
     } else {
       // The middle of the funnel, which was not measured at all.
       //
@@ -222,6 +231,23 @@ export default function SignupForm() {
       if (!invited) trackMeta('Lead', { content_name: trybeFree ? 'TRYBE MVP Free signup' : path === 'amazon' ? 'Amazon signup' : 'Creator signup', content_category: trybeFree ? 'trybe' : path ?? 'creator' })
       setSuccess(true)
     }
+  }
+
+  if (alreadyMember) {
+    const signInNext = trybeFree ? '/trybe' : nextPath
+    return (
+      <div className="card p-8 text-center" role="status">
+        <h2 className="text-lg font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">You already have an MVP account</h2>
+        <p className="text-sm text-[#6e6e73] dark:text-[#ebebf0] mb-5">
+          <strong>{email}</strong> already has an account, so no new one was made and no email was sent.{' '}
+          {trybeFree ? 'Sign in with it and you land in TRYBE, free.' : 'Sign in with it instead.'}{' '}
+          Forgot the password? Press &ldquo;Forgot password?&rdquo; on the sign in page and we email you a link to set a new one.
+        </p>
+        <Link href={signInNext ? `/login?next=${encodeURIComponent(signInNext)}` : '/login'} className="btn-primary inline-flex justify-center px-6 py-2.5">
+          Sign in
+        </Link>
+      </div>
+    )
   }
 
   if (success) {
