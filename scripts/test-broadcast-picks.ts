@@ -20,7 +20,7 @@ import {
   pickPlanOf, leftPaidPlan, pickable, fromHeader, fromNameOf, firstNameOf, personalize,
   PICK_PLAN_LABEL, PICK_PLAN_TRYBE, FROM_NAMES,
 } from '../lib/broadcast-picks'
-import { WINBACK_BODY, WINBACK_SUBJECT, WINBACK_SUBJECT_OPTIONS, WINBACK_FROM } from '../lib/winback-email'
+import { WINBACK_BODY, WINBACK_SUBJECT, WINBACK_SUBJECT_OPTIONS, WINBACK_FROM, WINBACK_GUIDE_URL } from '../lib/winback-email'
 import { renderBroadcastHtml, renderBroadcastText, renderDirectText, renderDirectHtml, bodyToText } from '../lib/broadcast-email'
 import { FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS, TRYBE_JOIN_URL } from '../lib/trybe-free'
 import { TRYBE_PLAN_PRICE, PAID_BRAND_SCRIPTS, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS } from '../lib/trybe-plan'
@@ -71,7 +71,16 @@ check('every {first_name} is filled', personalize('Hi {first_name}, {first_name}
   check('picked sends skip unsubscribed, staff, banned and empty addresses', /!email \|\| seen\.has\(email\) \|\| m\?\.marketing_opt_out \|\| !inSegment\(tier, 'all'\) \|\| bannedNow\(u\)/.test(R))
   check('skipped people are counted and returned', /skipped: want\.size - recipients\.length/.test(R) && /sent, failed, skipped/.test(R))
   check('ids are checked to be ids, and capped', /\[0-9a-f-\]\{36\}/.test(R) && /userIds\.length > MAX_PICKED/.test(R))
-  check('every send carries the chosen From line', (R.match(/sendEmail\(\{ to[^}]*from,/g) || []).length === 2)
+  check('the test send carries the chosen From line', /sendEmail\(\{ to, from, replyTo, \.\.\.email \}\)/.test(R))
+  check('the broadcast goes out a hundred to a request, with the chosen From line', /const BATCH = 100/.test(R) && /sendEmailBatch\(\n\s*chunk\.map\(r => \(\{ to: r\.email, from, replyTo,/.test(R))
+  check('no burst of single sends at once', !/Promise\.allSettled\(\s*chunk\.map/.test(R))
+  check('a used up sending allowance stops the send and says how many were never tried', /e instanceof EmailQuotaError/.test(R) && /notSent = recipients\.length - i/.test(R))
+  check('why emails were refused is returned', /failReasons:/.test(R))
+  const S = read('services/email/index.ts')
+  check('the batch call reports refusals one by one', /batchValidation: 'permissive'/.test(S))
+  check('a rate limit is waited out and tried again, a few times', /rate_limit_exceeded/.test(S) && /attempt < 4/.test(S) && /1000 \* 2 \*\* attempt/.test(S))
+  check('the batch call has a deadline', /BATCH_DEADLINE_MS/.test(S) && /Promise\.race/.test(S))
+  check('a used up allowance is its own error', /daily_quota_exceeded/.test(S) && /throw new EmailQuotaError/.test(S))
   check('{first_name} is filled per person', /personalize\(subjectIn, first\)/.test(R) && /fullName: r\.name/.test(R))
   check('the log records a picked send as picked', /audience: logAudience/.test(R))
   check('integrations are read past the 1,000 row cap', /\.range\(from, from \+ PAGE - 1\)/.test(R))
@@ -89,6 +98,7 @@ check('every {first_name} is filled', personalize('Hi {first_name}, {first_name}
   check('the win-back email loads in one press, asking before it replaces typed text', /setBody\(WINBACK_BODY\)/.test(P) && /window\.confirm\(/.test(P))
   check('the page says when the postal address is missing', /addressSet === false/.test(P))
   check('the result says how many were skipped', /skipped \(unsubscribed, staff, or no address\)/.test(P))
+  check('the result says how many were never sent and why', /not sent:<\/b> \{result\.stoppedBy\}/.test(P) && /result\.failReasons\.map/.test(P))
   check('the From line comes from the server', /senders\[fromName\]/.test(P))
   check('unsubscribed rows show, with the box off', /disabled=\{!can\}/.test(K) && /Unsubscribed/.test(K))
   check('the list says how many it draws of how many match', /Showing \{Math\.min\(limit, shown\.length\)/.test(K))
@@ -109,6 +119,10 @@ check('every {first_name} is filled', personalize('Hi {first_name}, {first_name}
   check('the button signs in and lands in TRYBE MVP', /\[Open TRYBE MVP on mvpaffiliate\.io\]\(https:\/\/www\.mvpaffiliate\.io\/login\?next=\/trybe\)/.test(WINBACK_BODY))
   check('it says what to do with a lost password', /Forgot password\?/.test(WINBACK_BODY))
   check('it never sends a member to sign up again', !/\/signup/.test(WINBACK_BODY))
+  check('people new to TRYBE get the free guide\u2019s TRYBE section, named as such', WINBACK_GUIDE_URL === 'https://www.mvpaffiliate.io/freeguide#trybe'
+    && WINBACK_BODY.includes(`New to TRYBE? Read the [TRYBE section of the free guide on mvpaffiliate.io](${WINBACK_GUIDE_URL})`))
+  check('the guide line comes right after what TRYBE is', /That's the part MVP now does for you\.\n\nNew to TRYBE\?/.test(WINBACK_BODY))
+  check('the free guide has the TRYBE section the link lands on', /id="trybe"/.test(read('public/freeguide/index.html')))
   check('the TRYBE join link names TRYBE', WINBACK_BODY.includes(`[Join TRYBE free on jointrybe.com](${TRYBE_JOIN_URL})`))
   check('every link says where it goes', [...WINBACK_BODY.matchAll(/\[([^\]]+)\]\((https?:[^)]+)\)/g)].every((m) => /mvpaffiliate\.io|jointrybe\.com/.test(m[1])))
   check('no bare address in the text', !/(^|[^(])https?:\/\//m.test(WINBACK_BODY.replace(/\]\(https?:[^)]+\)/g, '](x)')))

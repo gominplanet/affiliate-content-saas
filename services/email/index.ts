@@ -91,6 +91,72 @@ export async function sendEmail(args: SendEmailArgs): Promise<{ id: string }> {
   return { id: result.data?.id ?? '' }
 }
 
+/** One batch call's outcome: which emails Resend refused, by their index. */
+export type BatchResult = { errors: { index: number; message: string }[] }
+
+/** Resend refused the batch because the account's daily or monthly sending
+ *  allowance is used up. Nothing after this can go out today, so the caller
+ *  stops rather than spend the rest of the list on refusals. */
+export class EmailQuotaError extends Error {}
+
+const BATCH_DEADLINE_MS = 30_000
+
+/**
+ * Send up to 100 emails in ONE Resend request (the batch endpoint).
+ *
+ * WHY: Resend allows a couple of requests a second by default. A broadcast
+ * that fired 40 single sends at the same moment had most of each burst
+ * refused with "rate_limit_exceeded", and every refusal was counted as a
+ * failed address. One request per hundred people stays well inside the
+ * limit, and a 429 is waited out and tried again (a refused request sent
+ * nothing, so trying again cannot send twice). A batch that times out is not
+ * tried again, since it may have gone out.
+ *
+ * Permissive validation: one bad address fails only its own email, reported
+ * by index, instead of the whole hundred.
+ */
+export async function sendEmailBatch(items: SendEmailArgs[], idempotencyKey?: string): Promise<BatchResult> {
+  if (!items.length) return { errors: [] }
+  if (items.length > 100) throw new Error('sendEmailBatch: at most 100 emails per batch')
+  const client = getClient()
+  const payload = items.map((a) => ({
+    from: a.from ?? process.env.EMAIL_FROM ?? DEFAULT_FROM,
+    to: Array.isArray(a.to) ? a.to : [a.to],
+    subject: a.subject,
+    html: a.html,
+    text: a.text,
+    replyTo: a.replyTo,
+    ...(a.headers ? { headers: a.headers } : {}),
+    ...(a.tags ? { tags: a.tags } : {}),
+  }))
+  for (let attempt = 0; ; attempt++) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Resend did not answer in ${BATCH_DEADLINE_MS / 1000} seconds`)), BATCH_DEADLINE_MS)
+    })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result: any = await Promise.race([
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      client.batch.send(payload as any, { batchValidation: 'permissive', ...(idempotencyKey ? { idempotencyKey } : {}) }),
+      deadline,
+    ]).finally(() => clearTimeout(timer))
+    const err = result?.error
+    if (!err) {
+      const errors = Array.isArray(result?.data?.errors) ? result.data.errors : Array.isArray(result?.errors) ? result.errors : []
+      return { errors: errors.map((e: { index: number; message: string }) => ({ index: Number(e.index), message: String(e.message ?? '') })) }
+    }
+    const code = String(err.name ?? '')
+    if (code === 'daily_quota_exceeded' || code === 'monthly_quota_exceeded') {
+      throw new EmailQuotaError(`Resend: ${code === 'daily_quota_exceeded' ? 'daily' : 'monthly'} sending allowance used up (${err.message ?? code})`)
+    }
+    if ((code === 'rate_limit_exceeded' || err.statusCode === 429) && attempt < 4) {
+      await new Promise<void>((res) => { setTimeout(res, 1000 * 2 ** attempt) })
+      continue
+    }
+    throw new Error(`Resend batch send failed: ${err.message ?? code}`)
+  }
+}
+
 /**
  * Whether the email service is configured. Use this to gracefully degrade
  * in dev environments where RESEND_API_KEY isn't set, instead of throwing.

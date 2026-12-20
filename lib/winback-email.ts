@@ -25,6 +25,11 @@ import type { FromName } from './broadcast-picks'
 
 const SITE = 'https://www.mvpaffiliate.io'
 
+/** For readers who have never heard of TRYBE (Seb, 2026-12-20: "we can also
+ *  share the link ... for people that do not know about trybe"): the TRYBE
+ *  section of the free guide, which explains it from the start. */
+export const WINBACK_GUIDE_URL = `${SITE}/freeguide#trybe`
+
 /** Who it is from in the inbox: MVP's TRYBE name, on MVP's own address. */
 export const WINBACK_FROM: FromName = 'TRYBE MVP'
 
@@ -45,6 +50,8 @@ It's Seb from MVP Affiliate. You have an account with us, so I wanted you to hea
 It's called TRYBE MVP.
 
 TRYBE is the marketplace where brands pay creators to make videos of their products. If you have filmed products for Amazon, you already know how to make the kind of video these brands pay for. The hard part on TRYBE is finding the brands worth your time and keeping up with the inbox. That's the part MVP now does for you.
+
+New to TRYBE? Read the [TRYBE section of the free guide on mvpaffiliate.io](${WINBACK_GUIDE_URL}) first. It explains how it works from the start.
 
 Here's what TRYBE MVP Free gives you, with no card:
 

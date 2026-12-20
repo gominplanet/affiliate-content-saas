@@ -34,7 +34,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { sendEmail, isEmailConfigured } from '@/services/email'
+import { sendEmail, sendEmailBatch, EmailQuotaError, isEmailConfigured } from '@/services/email'
 import { signUnsub } from '@/lib/broadcast-token'
 import { renderBroadcastHtml, renderBroadcastText } from '@/lib/broadcast-email'
 import { inSegment, type Segment } from '@/lib/admin-segments'
@@ -55,10 +55,12 @@ const APP_BASE = process.env.NEXT_PUBLIC_APP_URL || 'https://www.mvpaffiliate.io
 // reported a count, and nothing said who was left out.
 type Audience = Segment
 
-// Send in chunks with a short breather between them — keeps concurrency and
-// throughput inside Resend's limits.
-const CHUNK = 40
-const PAUSE_MS = 900
+// One Resend batch request per hundred people, with a breather between
+// requests: Resend allows a couple of requests a second by default, and the
+// old 40 single sends at once had most of each burst refused as rate limited
+// and counted as bad addresses (services/email sendEmailBatch).
+const BATCH = 100
+const PAUSE_MS = 700
 
 type Recipient = { id: string; email: string; name: string }
 
@@ -360,22 +362,43 @@ export async function POST(request: Request) {
 
     let sent = 0
     let failed = 0
-    for (let i = 0; i < recipients.length; i += CHUNK) {
-      const chunk = recipients.slice(i, i + CHUNK)
-      const results = await Promise.allSettled(
-        chunk.map(r => sendEmail({ to: r.email, from, replyTo, ...buildEmail(subject, text, r.id, broadcastId, { fullName: r.name, brand: fromName }) })),
-      )
-      for (const res of results) (res.status === 'fulfilled' ? sent++ : failed++)
-      if (i + CHUNK < recipients.length) await sleep(PAUSE_MS)
+    let notSent = 0
+    let stoppedBy: string | null = null
+    const failReasons = new Map<string, number>()
+    for (let i = 0; i < recipients.length; i += BATCH) {
+      const chunk = recipients.slice(i, i + BATCH)
+      try {
+        const r = await sendEmailBatch(
+          chunk.map(r => ({ to: r.email, from, replyTo, ...buildEmail(subject, text, r.id, broadcastId, { fullName: r.name, brand: fromName }) })),
+        )
+        failed += r.errors.length
+        sent += chunk.length - r.errors.length
+        for (const e of r.errors) failReasons.set(e.message, (failReasons.get(e.message) || 0) + 1)
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        if (e instanceof EmailQuotaError) {
+          // Nothing more can go out today: the rest were never tried.
+          stoppedBy = msg
+          notSent = recipients.length - i
+          break
+        }
+        failed += chunk.length
+        failReasons.set(msg, (failReasons.get(msg) || 0) + chunk.length)
+      }
+      if (i + BATCH < recipients.length) await sleep(PAUSE_MS)
     }
 
     if (broadcastId) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      try { await (admin as any).from('admin_broadcasts').update({ sent, failed }).eq('id', broadcastId) }
+      try { await (admin as any).from('admin_broadcasts').update({ sent, failed: failed + notSent }).eq('id', broadcastId) }
       catch { /* count update optional */ }
     }
 
-    return NextResponse.json({ ok: true, total: recipients.length, sent, failed, skipped, audience: logAudience, from })
+    return NextResponse.json({
+      ok: true, total: recipients.length, sent, failed, skipped, notSent, stoppedBy,
+      failReasons: [...failReasons].slice(0, 5).map(([message, count]) => ({ message, count })),
+      audience: logAudience, from,
+    })
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }

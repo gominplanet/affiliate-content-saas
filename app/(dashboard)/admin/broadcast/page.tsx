@@ -56,7 +56,10 @@ export default function BroadcastPage() {
   const [testTo, setTestTo] = useState('')
   const [busy, setBusy] = useState<'test' | 'send' | null>(null)
   const [confirmText, setConfirmText] = useState('')
-  const [result, setResult] = useState<{ sent: number; failed: number; total: number; skipped: number } | null>(null)
+  const [result, setResult] = useState<{
+    sent: number; failed: number; total: number; skipped: number; notSent: number
+    stoppedBy: string | null; failReasons: { message: string; count: number }[]
+  } | null>(null)
   const [history, setHistory] = useState<BroadcastLog[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
 
@@ -138,9 +141,14 @@ export default function BroadcastPage() {
       })
       const data = await res.json()
       if (!res.ok) { toast.error(data.error || 'Send failed.', { id: t }); return }
-      setResult({ sent: data.sent, failed: data.failed, total: data.total, skipped: data.skipped || 0 })
+      setResult({
+        sent: data.sent, failed: data.failed, total: data.total, skipped: data.skipped || 0, notSent: data.notSent || 0,
+        stoppedBy: data.stoppedBy || null, failReasons: Array.isArray(data.failReasons) ? data.failReasons : [],
+      })
       setConfirmText('')
-      toast.success(`Sent to ${data.sent} of ${data.total}${data.failed ? ` (${data.failed} failed)` : ''}${data.skipped ? `, ${data.skipped} skipped` : ''}`, { id: t })
+      const short = data.notSent ? `, ${data.notSent} not sent (Resend's sending allowance ran out)` : ''
+      const line = `Sent to ${data.sent} of ${data.total}${data.failed ? ` (${data.failed} failed)` : ''}${data.skipped ? `, ${data.skipped} skipped` : ''}${short}`
+      if (data.notSent || data.failed) toast.warning(line, { id: t }); else toast.success(line, { id: t })
       loadHistory()
     } catch { toast.error('Network error.', { id: t }) }
     finally { setBusy(null) }
@@ -294,11 +302,15 @@ export default function BroadcastPage() {
         </div>
         {result && (
           <div className="flex items-start gap-2 mt-3 rounded-lg px-3 py-2 text-[12px]"
-            style={{ background: 'rgba(52,199,89,0.08)', border: '1px solid rgba(52,199,89,0.25)', color: 'var(--text-soft)' }}>
-            <Info size={13} className="mt-0.5 flex-shrink-0" style={{ color: '#34c759' }} />
+            style={result.failed || result.notSent
+              ? { background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.3)', color: 'var(--text-soft)' }
+              : { background: 'rgba(52,199,89,0.08)', border: '1px solid rgba(52,199,89,0.25)', color: 'var(--text-soft)' }}>
+            <Info size={13} className="mt-0.5 flex-shrink-0" style={{ color: result.failed || result.notSent ? '#b45309' : '#34c759' }} />
             <span>
-              Handed to the mail service for <b style={{ color: 'var(--text)' }}>{result.sent}</b> of {result.total}{result.failed ? ` · ${result.failed} failed (bad/blocked addresses)` : ' · no failures'}.
+              Handed to the mail service for <b style={{ color: 'var(--text)' }}>{result.sent}</b> of {result.total}{result.failed ? ` · ${result.failed} refused` : ' · none refused'}.
               {result.skipped ? ` ${result.skipped} picked ${result.skipped === 1 ? 'person was' : 'people were'} skipped (unsubscribed, staff, or no address).` : ''}
+              {result.notSent ? <><br /><b style={{ color: 'var(--text)' }}>{result.notSent} not sent:</b> {result.stoppedBy} Pick them again tomorrow, or raise the allowance in Resend.</> : null}
+              {result.failReasons.map((f) => <span key={f.message} className="block">{f.count} × {f.message}</span>)}
             </span>
           </div>
         )}
