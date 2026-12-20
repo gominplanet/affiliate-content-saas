@@ -37,12 +37,22 @@ export async function GET() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabase as any
 
-    const { data: cat } = await sb
-      .from('storefront_catalog')
-      .select('asin,title,image_url,brand')
-      .eq('user_id', user.id)
-      .limit(5000)
-    const rows = (cat ?? []) as Array<{ asin: string; title: string | null; image_url: string | null; brand: string | null }>
+    // Page by page: Supabase hands back at most 1,000 rows a read, so the old
+    // .limit(5000) counted the first 1,000 products of a bigger storefront as
+    // all of them. A failed read is said, never shown as no storefront
+    // (overnight audit, 2026-12-20).
+    const rows: Array<{ asin: string; title: string | null; image_url: string | null; brand: string | null }> = []
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data: cat, error: catErr } = await sb
+        .from('storefront_catalog')
+        .select('asin,title,image_url,brand')
+        .eq('user_id', user.id)
+        .order('id', { ascending: true })
+        .range(from, from + 999)
+      if (catErr) return NextResponse.json({ ok: false, error: `MVP could not read your storefront products (${catErr.message}).` }, { status: 500 })
+      rows.push(...((cat ?? []) as typeof rows))
+      if ((cat ?? []).length < 1000) break
+    }
     if (!rows.length) return NextResponse.json({ ok: true, hasData: false, brands: [], totalProducts: 0, uniqueBrands: 0, unknown: 0 })
 
     // Brand per product: prefer the enriched brand column, else derive from the
@@ -74,14 +84,25 @@ export async function GET() {
       if (allAsins.length) {
         const admin = createAdminClient()
         const today = new Date().toISOString().slice(0, 10)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: camps } = await (admin as any)
-          .from('cc_campaign_catalog')
-          .select('asins, brand_name, commission_pct, ends_at')
-          .overlaps('asins', allAsins)
-          .gte('ends_at', today)
-          .limit(4000)
-        for (const c of (camps ?? []) as Array<{ asins: string[] | null; commission_pct: number | null }>) {
+        // A few hundred ASINs a read keeps the request short, and each read is
+        // paged, since one storefront can match more than 1,000 campaigns.
+        const camps: Array<{ asins: string[] | null; commission_pct: number | null }> = []
+        for (let i = 0; i < allAsins.length; i += 200) {
+          const chunk = allAsins.slice(i, i + 200)
+          for (let from = 0; from < 10_000; from += 1000) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const { data: page } = await (admin as any)
+              .from('cc_campaign_catalog')
+              .select('campaign_id, asins, brand_name, commission_pct, ends_at')
+              .overlaps('asins', chunk)
+              .gte('ends_at', today)
+              .order('campaign_id', { ascending: true })
+              .range(from, from + 999)
+            camps.push(...((page ?? []) as typeof camps))
+            if ((page ?? []).length < 1000) break
+          }
+        }
+        for (const c of camps) {
           const pct = typeof c.commission_pct === 'number' ? c.commission_pct : null
           for (const a of (c.asins ?? [])) {
             const key = asinToBrandKey.get(a)
@@ -122,6 +143,6 @@ export async function GET() {
     })
   } catch (e) {
     console.warn('[storefront/brands] GET error:', e instanceof Error ? e.message : String(e))
-    return NextResponse.json({ ok: true, hasData: false, brands: [], totalProducts: 0, uniqueBrands: 0, unknown: 0 })
+    return NextResponse.json({ ok: false, error: 'MVP could not read your storefront brands just now.' }, { status: 500 })
   }
 }

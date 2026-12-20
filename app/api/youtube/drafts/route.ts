@@ -81,16 +81,7 @@ async function writeCache(
   }
 }
 
-// Bust the cache so the next load forces a fresh scan (called after Apply push)
-export async function bustYouTubeCache(
-  supabase: Awaited<ReturnType<typeof createServerClient>>,
-  userId: string,
-): Promise<void> {
-  await (supabase as any)
-    .from('youtube_video_cache')
-    .update({ cached_at: new Date(0).toISOString() })
-    .eq('user_id', userId)
-}
+// bustYouTubeCache lives in lib/youtube-cache-bust (a route exports only handlers).
 
 // ── ASIN detector (shared between scan and cache read) ───────────────────────
 

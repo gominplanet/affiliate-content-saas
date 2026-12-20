@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   // page says it: 'removed' (MVP held data for this Threads account and
   // deleted it), 'none' (no MVP account was connected to it) or 'unknown'
   // (Threads named no account, so nothing could be matched).
-  let outcome: 'removed' | 'none' | 'unknown' = 'unknown'
+  let outcome: 'removed' | 'none' | 'unknown' | 'failed' = 'unknown'
   if (userId) {
     // Meta hits this endpoint server-to-server with NO Supabase cookie, so an
     // SSR client gets the anon role and RLS blocks the UPDATE silently.
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     // caller is Meta.
     const admin = createAdminClient()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: cleared } = await admin.from('integrations').update({
+    const { data: cleared, error: clearErr } = await admin.from('integrations').update({
       threads_access_token: null,
       threads_user_id: null,
     }).eq('threads_user_id', userId).select('user_id')
@@ -103,8 +103,16 @@ export async function POST(request: NextRequest) {
     // external_id we store). Matched on platform+external_id since the webhook
     // only carries the Threads id, not our Supabase user id.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: removedAccounts } = await admin.from('social_accounts').delete().eq('platform', 'threads').eq('external_id', userId).select('id')
-    outcome = owners.length || (removedAccounts ?? []).length ? 'removed' : 'none'
+    const { data: removedAccounts, error: removeErr } = await admin.from('social_accounts').delete().eq('platform', 'threads').eq('external_id', userId).select('id')
+    // A database error is "failed", never "no data" (overnight audit,
+    // 2026-12-20): supabase-js returns errors rather than throwing, so the
+    // old code read a failed delete as nothing to delete.
+    if (clearErr || removeErr) {
+      console.error('[threads/delete-data] delete failed:', clearErr?.message || removeErr?.message)
+      outcome = 'failed'
+    } else {
+      outcome = owners.length || (removedAccounts ?? []).length ? 'removed' : 'none'
+    }
   }
 
   // Confirmation code: Meta shows it so the person can check the deletion.

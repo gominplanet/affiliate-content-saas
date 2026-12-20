@@ -33,6 +33,7 @@ import { renderNewsletterHtml, renderNewsletterText, type NewsletterRenderInput 
 import { deriveFromAddress } from '@/lib/newsletter'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
 import {
+  activeSubscribers,
   applySegmentFilter,
   finalizeAbBroadcast,
   sendBroadcastBatch,
@@ -160,11 +161,12 @@ async function fireScheduled(opts: { broadcastId: string }): Promise<void> {
 
   // Load sender + brand + active subscribers + segment filter.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [{ data: nl }, { data: brand }, defaultSite, { data: subs }] = await Promise.all([
+  const [{ data: nl }, { data: brand }, defaultSite, subs] = await Promise.all([
     (admin as any).from('newsletter_settings').select('sender_name,sender_local_part,sender_domain,domain_status,mailing_address').eq('user_id', row.user_id).maybeSingle(),
     (admin as any).from('brand_profiles').select('name,author_name,logo_url,headshot_url').eq('user_id', row.user_id).maybeSingle(),
     getWordPressCredentials(admin, row.user_id),
-    (admin as any).from('newsletter_subscribers').select('id,email,unsub_token,source,created_at,tags').eq('user_id', row.user_id).eq('status', 'active'),
+    // Every page of the list; a failed read leaves null, said below.
+    activeSubscribers(admin, row.user_id).catch(() => null),
   ])
 
   const from = deriveFromAddress({
@@ -182,7 +184,15 @@ async function fireScheduled(opts: { broadcastId: string }): Promise<void> {
     return
   }
 
-  const all = (subs ?? []) as NewsletterRecipient[]
+  if (!subs) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (admin as any).from('newsletter_broadcasts').update({
+      status: 'failed',
+      error_message: 'MVP could not read the subscriber list, so nothing was sent.',
+    }).eq('id', opts.broadcastId)
+    return
+  }
+  const all: NewsletterRecipient[] = subs
   const recipients = applySegmentFilter(all, (row.segment_filter ?? null) as SegmentFilter | null)
 
   const baseInput: Omit<NewsletterRenderInput, 'links'> = {

@@ -50,6 +50,28 @@ export interface NewsletterRecipient {
   tags?: string[] | null
 }
 
+/** Every active subscriber of a list, page by page (overnight audit,
+ *  2026-12-20). Supabase hands back at most 1,000 rows a read, and the three
+ *  send paths read the list in one go, so a list past 1,000 was sent to its
+ *  first 1,000 in no order. A failed read throws, never sends to nobody. */
+export async function activeSubscribers(client: SupabaseClient, userId: string): Promise<NewsletterRecipient[]> {
+  const out: NewsletterRecipient[] = []
+  for (let from = 0; from < 200_000; from += 1000) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (client as any)
+      .from('newsletter_subscribers')
+      .select('id,email,unsub_token,source,created_at,tags')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .order('id', { ascending: true })
+      .range(from, from + 999)
+    if (error) throw new Error(`MVP could not read the subscriber list (${error.message}).`)
+    out.push(...((data ?? []) as NewsletterRecipient[]))
+    if ((data ?? []).length < 1000) break
+  }
+  return out
+}
+
 export interface SegmentFilter {
   /** 'freeguide' is the free Amazon Influencer guide at /freeguide. It is here
    *  because those readers asked for one specific thing: "Updates to this
@@ -245,6 +267,11 @@ export async function finalizeAbBroadcast(opts: {
   })
   if (!from) return { ok: false, reason: 'no-from-address' }
 
+  // Read the list BEFORE the claim, so a failed read leaves the broadcast
+  // waiting for the next tick instead of claimed and never sent.
+  let all: NewsletterRecipient[]
+  try { all = await activeSubscribers(admin, row.user_id) } catch { return { ok: false, reason: 'subscribers-unreadable' } }
+
   // CLAIM BEFORE SENDING. The cron fires every minute and a holdback send to a
   // large list outlasts that, so the next tick read the same row (still
   // ab_testing, not yet finalized) and mailed the winner to everyone again.
@@ -262,13 +289,6 @@ export async function finalizeAbBroadcast(opts: {
   // Resolve holdback recipients fresh — subscribers may have churned since
   // the initial send. Filter against the live newsletter_subscribers state
   // and exclude anyone already in ab_recipients_a/b.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: subs } = await (admin as any)
-    .from('newsletter_subscribers')
-    .select('id,email,unsub_token,source,created_at,tags')
-    .eq('user_id', row.user_id)
-    .eq('status', 'active')
-  const all = (subs ?? []) as NewsletterRecipient[]
   const filtered = applySegmentFilter(all, (row.segment_filter ?? null) as SegmentFilter | null)
   const sentIds = new Set<string>([...(row.ab_recipients_a ?? []), ...(row.ab_recipients_b ?? [])])
   const holdback = filtered.filter(r => !sentIds.has(r.id))

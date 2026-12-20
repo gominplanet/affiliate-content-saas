@@ -44,6 +44,7 @@ const CLAMP2: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2
 
 export default function StorefrontBrands() {
   const [data, setData] = useState<Resp | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -51,10 +52,16 @@ export default function StorefrontBrands() {
 
   useEffect(() => {
     let alive = true
-    fetch('/api/storefront/brands')
-      .then(r => (r.ok ? r.json() : null))
-      .then((d: Resp | null) => { if (alive && d) setData(d) })
-      .catch(() => {})
+    // A failed read is said, never taken for a storefront with no brands
+    // (overnight audit, 2026-12-20).
+    fetch('/api/storefront/brands', { signal: AbortSignal.timeout(45_000) })
+      .then(async r => {
+        const d = await r.json().catch(() => null) as (Resp & { error?: string }) | null
+        if (!alive) return
+        if (!r.ok || !d || d.ok === false) { setLoadError(d?.error || `MVP could not read your storefront brands (error ${r.status}).`); return }
+        setData(d)
+      })
+      .catch(() => { if (alive) setLoadError('MVP could not reach your storefront brands just now.') })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [])
@@ -63,6 +70,13 @@ export default function StorefrontBrands() {
     return (
       <div className="rounded-2xl border p-5 flex items-center gap-2 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
         <Loader2 size={14} className="animate-spin" /> Scanning your storefront for brands…
+      </div>
+    )
+  }
+  if (loadError) {
+    return (
+      <div className="rounded-2xl border p-4 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
+        Brands you&rsquo;ve featured: {loadError} Reload the page to try again.
       </div>
     )
   }

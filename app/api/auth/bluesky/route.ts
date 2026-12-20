@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { handle, appPassword } = await request.json() as { handle?: string; appPassword?: string }
+  const { handle, appPassword } = await request.json().catch(() => ({})) as { handle?: string; appPassword?: string }
   if (!handle || !appPassword) {
     return NextResponse.json({ error: 'handle and appPassword required' }, { status: 400 })
   }

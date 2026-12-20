@@ -8,6 +8,8 @@ import { readFileSync } from 'fs'
 import { madeUpAmount } from '@/lib/trybe-outreach'
 import { BATCHES_CLOSED } from '@/lib/trybe-batch'
 import { scrubAiHtml } from '@/lib/html-scrub'
+import { labelLinks, rememberLinkDestination } from '@/lib/social-disclaimer'
+import { nameStoreBeforeLinks } from '@/lib/link-store-words'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -162,6 +164,32 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('dash scrub: a range between numbers reads "to", not a comma', scrubAiHtml('<p>$10\u2013$20 a month, 2\u20133 cups, pages 10&ndash;20</p>') === '<p>$10 to $20 a month, 2 to 3 cups, pages 10 to 20</p>')
   check('dash scrub: a dash in a sentence still becomes a comma', scrubAiHtml('<p>It works \u2014 really well.</p>') === '<p>It works, really well.</p>')
   check('titles: a decorative year is taken out of SEO fix, link-to-post and article titles', /stripTitleYear\(scrubBanned\(/.test(read('lib/seo-fix.ts')) && /let title = stripTitleYear\(scrub\(parsed\.title\)/.test(read('app/api/blog/from-link/route.ts')) && /title = stripTitleYear\(scrubAiHtml\(title\)\)/.test(read('app/api/articles/generate/route.ts')))
+}
+
+// ── MVP Affiliate Pro: storefront and store names ────────────────────────────
+{
+  const SFA = read('app/api/storefront/analytics/route.ts')
+  const SFB = read('app/api/storefront/brands/route.ts')
+  check('storefront analytics: the wanted period is read whole, page by page, so year-to-date rows are not lost', /\.eq\('period_type', wanted\)[\s\S]{0,200}\.range\(from, from \+ 999\)/.test(SFA) && !/\.limit\(2000\)/.test(SFA))
+  check('storefront brands: every product is read, past 1,000, and a failed read is said', /\.range\(from, from \+ 999\)/.test(SFB) && !/\.limit\(5000\)\s*$/m.test(SFB) && /status: 500/.test(SFB) && /setLoadError/.test(read('components/amazon/StorefrontBrands.tsx')))
+  check('social posts: a Best Buy link names Best Buy', labelLinks('Grab it here: https://www.bestbuy.com/site/x/1.p') === 'Grab it here on Best Buy: https://www.bestbuy.com/site/x/1.p')
+  rememberLinkDestination('https://geni.us/auditT1', 'https://www.target.com/p/x/-/A-1')
+  check('social posts: a short link to Target names Target', labelLinks('Love it\nhttps://geni.us/auditT1') === 'Love it\nSee it on Target: https://geni.us/auditT1')
+  check('comments: a confirmed short link to Best Buy names Best Buy', nameStoreBeforeLinks('Grab it here: https://geni.us/x9', { 'https://geni.us/x9': 'https://www.bestbuy.com/site/a/1.p' }) === 'Grab it here on Best Buy: https://geni.us/x9')
+}
+
+// ── MVP Affiliate Pro: reads that stopped at 1,000, failures that looked fine ─
+{
+  const PA = read('app/api/cc/posted-asins/route.ts')
+  check('Posted badges: published posts are read page by page, and a failed read is a failure', /async function allRows</.test(PA) && !/\.limit\(4000\)\s*$/m.test(PA) && /if \(error\) throw new Error\(error\.message\)/.test(PA) && /videoIds\.slice\(i, i \+ 100\)/.test(PA))
+  check('Threads data deletion: a database error is "failed", never "no data"', /outcome = 'failed'/.test(read('app/api/auth/threads/delete-data/route.ts')) && /failed: \{/.test(read('app/threads-deletion-confirmed/page.tsx')))
+  const PF = read('app/api/blog/product-finder/route.ts')
+  check('product finder: a site is found by its host in SQL, second sites included', /\.ilike\('wordpress_url', likeHost\)/.test(PF) && /\.from\('wordpress_sites'\)/.test(PF) && !/\.limit\(1000\)/.test(PF))
+  check('route files export only handlers: bustYouTubeCache lives in lib', !/export async function bustYouTubeCache/.test(read('app/api/youtube/drafts/route.ts')) && /export async function bustYouTubeCache/.test(read('lib/youtube-cache-bust.ts')))
+  const NL = read('lib/newsletter-send.ts')
+  check('newsletter: every send path reads the whole list, page by page', /export async function activeSubscribers/.test(NL) && /activeSubscribers\(supabase as any, user\.id\)/.test(read('app/api/newsletter/send/route.ts')) && /activeSubscribers\(admin, row\.user_id\)\.catch\(\(\) => null\)/.test(read('app/api/cron/newsletter-process/route.ts')))
+  check('newsletter A/B: the list is read before the send is claimed', NL.indexOf('try { all = await activeSubscribers(admin, row.user_id) }') > 0 && NL.indexOf('try { all = await activeSubscribers(admin, row.user_id) }') < NL.indexOf('CLAIM BEFORE SENDING'))
+  check('bad JSON is a 400, not a crash: cron retry, Bluesky connect, paid signup', /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/admin/cron-retry/route.ts')) && /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/auth/bluesky/route.ts')) && /await request\.json\(\)\.catch\(\(\) => \(\{\}\)\)/.test(read('app/api/auth/signup-paid/route.ts')))
 }
 
 if (failures.length) {

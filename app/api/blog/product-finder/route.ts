@@ -25,6 +25,7 @@ import { createAnthropicClient } from '@/lib/anthropic'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { safeFetch } from '@/lib/ssrf-guard'
 import { checkSpendCeiling } from '@/lib/ai-spend'
+import { scrubEmDashes } from '@/lib/html-scrub'
 
 export const maxDuration = 30
 export const runtime = 'nodejs'
@@ -97,21 +98,38 @@ export async function POST(req: Request) {
   // Rate limit before any DB/AI work: 15/min per visitor IP, 60/min per site.
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
   if (rateLimited(`ip:${ip}`, 15) || rateLimited(`site:${wantHost}`, 60)) {
-    return cors({ error: 'Too many requests — please wait a moment and try again.' }, 429)
+    return cors({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
   }
 
   const admin = createAdminClient()
 
-  // 1. Resolve user_id by matching host. We pull a small slice of integrations
-  //    rows and host-match in JS — Postgres LIKE on a normalised host would
-  //    work too but this is the lowest-risk version.
+  // 1. Resolve user_id by matching host. Narrowed in SQL by the host, then
+  //    matched exactly here: the old read took the first 1,000 integrations
+  //    rows in no order, so a site past them answered "Site not registered",
+  //    and a member's second site (wordpress_sites) was never looked at
+  //    (overnight audit, 2026-12-20). A main site wins over a second site.
+  const likeHost = `%${wantHost.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: integRows } = await (admin as any)
     .from('integrations')
     .select('user_id, wordpress_url, tier')
-    .not('wordpress_url', 'is', null)
-    .limit(1000)
-  const match = (integRows ?? []).find((r: { wordpress_url: string }) => hostKey(r.wordpress_url) === wantHost)
+    .ilike('wordpress_url', likeHost)
+    .limit(50)
+  let match = (integRows ?? []).find((r: { wordpress_url: string }) => hostKey(r.wordpress_url) === wantHost) as { user_id: string; wordpress_url: string; tier?: string | null } | undefined
+  if (!match) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: siteRows } = await (admin as any)
+      .from('wordpress_sites')
+      .select('user_id, url')
+      .ilike('url', likeHost)
+      .limit(50)
+    const site = (siteRows ?? []).find((r: { url: string }) => hostKey(r.url) === wantHost) as { user_id: string; url: string } | undefined
+    if (site) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: owner } = await (admin as any).from('integrations').select('tier').eq('user_id', site.user_id).maybeSingle()
+      match = { user_id: site.user_id, wordpress_url: site.url, tier: (owner?.tier as string | null) ?? null }
+    }
+  }
   if (!match) return cors({ error: 'Site not registered' }, 404)
   const userId = match.user_id as string
 
@@ -250,7 +268,7 @@ Catalogue (index → title · keyword · 1-line excerpt):
 ${catalogue}
 
 Return ONLY this JSON (no prose, no markdown fence):
-{"picks":[{"index": <number>, "reason": "<one short sentence — 12 to 20 words — saying WHY this pick fits the visitor's question. Be specific. Reference the visitor's actual need. Never use the word \\"honest\\".">}]}
+{"picks":[{"index": <number>, "reason": "<one short sentence of 12 to 20 words saying WHY this pick fits the visitor's question. Be specific. Reference the visitor's actual need. Never use the word \\"honest\\".">}]}
 
 Rules:
 - Picks must be ranked best-fit first.
@@ -280,7 +298,7 @@ Rules:
           url: r.url,
           image: r.image,
           score: null,
-          reason: (p.reason || '').trim().slice(0, 220),
+          reason: scrubEmDashes((p.reason || '').trim()).slice(0, 220),
         }
       }).filter(Boolean) as PickOut[]
     }

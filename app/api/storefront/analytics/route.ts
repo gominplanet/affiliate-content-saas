@@ -73,19 +73,37 @@ export async function GET(request: NextRequest) {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabase as any
-    const { data: allRows } = await sb
-      .from('storefront_earnings')
-      .select('asin,product_title,period_type,period_start,period_end,units,revenue_cents,commission_cents,clicks')
-      .eq('user_id', user.id)
-      .order('period_start', { ascending: false })
-      .limit(2000)
-    const rows = (allRows ?? []) as Row[]
+    // Supabase hands back at most 1,000 rows a read. The old single read of
+    // every period type, newest start first, lost the oldest-starting rows
+    // first: year-to-date rows (they start on January 1) vanished once a member
+    // had about ten weeks of weekly rows, and the toggle greyed out a period
+    // that was there (overnight audit, 2026-12-20). Now the wanted type is read
+    // whole, page by page, and each other type is only checked for being there.
+    const ofType: Row[] = []
+    for (let from = 0; from < 40_000; from += 1000) {
+      const { data: page, error: readErr } = await sb
+        .from('storefront_earnings')
+        .select('asin,product_title,period_type,period_start,period_end,units,revenue_cents,commission_cents,clicks')
+        .eq('user_id', user.id)
+        .eq('period_type', wanted)
+        .order('period_start', { ascending: false })
+        .order('asin', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + 999)
+      if (readErr) throw new Error(readErr.message)
+      ofType.push(...((page ?? []) as Row[]))
+      if ((page ?? []).length < 1000) break
+    }
+    const hasType = async (t: string): Promise<number> => {
+      if (t === wanted) return new Set(ofType.map(r => r.period_start)).size
+      const { data: one, error: oneErr } = await sb.from('storefront_earnings').select('period_start').eq('user_id', user.id).eq('period_type', t).limit(1)
+      if (oneErr) throw new Error(oneErr.message)
+      return (one ?? []).length
+    }
+    // Drives the toggle: above 0 means that period type has data.
+    const [aw, am, ay] = await Promise.all([hasType('weekly'), hasType('monthly'), hasType('ytd')])
+    const available = { weekly: aw, monthly: am, ytd: ay }
 
-    // How many distinct periods we have per type (drives the toggle's disabled state).
-    const distinct = (t: string) => new Set(rows.filter(r => r.period_type === t).map(r => r.period_start)).size
-    const available = { weekly: distinct('weekly'), monthly: distinct('monthly'), ytd: distinct('ytd') }
-
-    const ofType = rows.filter(r => r.period_type === wanted)
     if (ofType.length === 0) {
       return NextResponse.json({ period: wanted, hasData: false, available, latest: null, previous: null, totals: null, totalsPrev: null, products: [] })
     }

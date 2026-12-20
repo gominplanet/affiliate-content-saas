@@ -52,6 +52,7 @@ import {
 } from '@/lib/newsletter-html'
 import { deriveFromAddress } from '@/lib/newsletter'
 import {
+  activeSubscribers,
   applySegmentFilter,
   partitionAbSample,
   sendBroadcastBatch,
@@ -215,13 +216,13 @@ export async function POST(req: Request) {
   if (!from) return NextResponse.json({ error: 'Sender address could not be built.' }, { status: 500 })
 
   // ── Load active subscribers + apply segment filter ───────────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: subs } = await supabase
-    .from('newsletter_subscribers')
-    .select('id,email,unsub_token,source,created_at,tags')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-  const allRecipients = (subs as NewsletterRecipient[] | null) || []
+  let allRecipients: NewsletterRecipient[]
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    allRecipients = await activeSubscribers(supabase as any, user.id)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'MVP could not read the subscriber list.' }, { status: 500 })
+  }
   const segmentFilter: SegmentFilter | null = body.segment_filter ?? null
   const recipients = applySegmentFilter(allRecipients, segmentFilter)
   if (recipients.length === 0) {

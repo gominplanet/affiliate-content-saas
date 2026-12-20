@@ -34,7 +34,7 @@ import { getChannelOAuthToken } from '@/lib/youtube-channels'
 import { tierAllowsPublishAll, type Tier } from '@/lib/tier'
 import { resolveThumbnailInput } from '@/lib/youtube-thumbnail-input'
 import { rememberProductImage } from '@/lib/product-image-memory'
-import { bustYouTubeCache } from '@/app/api/youtube/drafts/route'
+import { bustYouTubeCache } from '@/lib/youtube-cache-bust'
 
 export const maxDuration = 60
 

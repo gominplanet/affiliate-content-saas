@@ -11,7 +11,7 @@
 // not confirmed is left exactly as it is: naming the wrong store is worse than
 // naming none, and the caller reports it.
 
-import { linkDestination, DEST_NAME, DEST_LABEL, DEST_SAID, type LinkDestination } from '@/lib/social-disclaimer'
+import { linkDestination, otherStoreOf, storeSaid, DEST_NAME, DEST_LABEL, DEST_SAID, type LinkDestination } from '@/lib/social-disclaimer'
 
 const URL_RE = /https?:\/\/[^\s<>"'\])]+/g
 // A lead-in that already introduces the link: "Grab it here:", "Get it 👉".
@@ -58,8 +58,18 @@ export function nameStoreBeforeLinks(
     const idx = m.index ?? 0
     const url = m[0].replace(/[.,!?;:]+$/, '')
     const dest = linkDestination(url, known)
-    if (!dest) continue
-    const on = `${dest === 'fbgroup' ? 'in' : 'on'} ${DEST_NAME[dest]}`
+    // A confirmed store outside the kinds (Best Buy, Target, Home Depot...)
+    // is named too (overnight audit, 2026-12-20), never left bare.
+    const other = dest ? null : otherStoreOf(url, known)
+    if (!dest && !other) continue
+    const name = dest ? DEST_NAME[dest] : String(other)
+    const said = (s: string) => (dest ? DEST_SAID[dest].test(s) : storeSaid(name, s))
+    const leadFor = () => {
+      if (dest) return storeLead(dest, product)
+      const p = cleanProduct(product)
+      return p ? `Check out the ${p} on ${name}:` : `See it on ${name}:`
+    }
+    const on = `${dest === 'fbgroup' ? 'in' : 'on'} ${name}`
     const lineStart = t.lastIndexOf('\n', idx - 1) + 1
     const before = t.slice(lineStart, idx)
 
@@ -69,18 +79,18 @@ export function nameStoreBeforeLinks(
       const prevStart = t.lastIndexOf('\n', prevEnd - 1) + 1
       const prevLine = t.slice(prevStart, prevEnd)
       const directlyAbove = !/\n\s*\n/.test(t.slice(prevEnd, lineStart))
-      if (directlyAbove && DEST_SAID[dest].test(clauseOf(prevLine))) continue
+      if (directlyAbove && said(clauseOf(prevLine))) continue
       if (directlyAbove && /[\p{L}]\s*:$/u.test(prevLine) && wordCount(clauseOf(prevLine)) <= SHORT_LEAD_WORDS) {
         const colon = prevEnd - 1
         t = `${t.slice(0, colon).replace(/\s+$/, '')} ${on}${t.slice(colon)}`
         continue
       }
-      t = `${t.slice(0, idx)}${storeLead(dest, product)} ${t.slice(idx)}`
+      t = `${t.slice(0, idx)}${leadFor()} ${t.slice(idx)}`
       continue
     }
 
     const clause = clauseOf(before)
-    if (DEST_SAID[dest].test(clause)) continue
+    if (said(clause)) continue
     const sep = SEP_END.exec(before)
     if (wordCount(clause) <= SHORT_LEAD_WORDS) {
       if (sep) {
@@ -97,7 +107,7 @@ export function nameStoreBeforeLinks(
     // A long sentence: it ends where it is, and the link gets its own label.
     let lead = before.replace(SEP_END, '').replace(/\s+$/, '')
     if (!/[.!?)]$/.test(lead)) lead += '.'
-    t = `${t.slice(0, lineStart)}${lead}\n\n${storeLead(dest, product)} ${t.slice(idx)}`
+    t = `${t.slice(0, lineStart)}${lead}\n\n${leadFor()} ${t.slice(idx)}`
   }
   return t
 }

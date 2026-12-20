@@ -35,8 +35,11 @@ export async function GET() {
   let resetLabel: string | null = null
   try {
     if (lifetime) {
-      const { count } = await sb.from('blog_posts')
+      const { count, error } = await sb.from('blog_posts')
         .select('id', { count: 'estimated', head: true }).eq('user_id', user.id)
+      // supabase-js returns a failed count, it does not throw: a failure is
+      // never "0 used" (overnight audit, 2026-12-20).
+      if (error) throw new Error(error.message)
       used = count ?? 0
     } else {
       const { startISO, resetLabel: rl } = billingWindow({
@@ -44,9 +47,10 @@ export async function GET() {
         periodEnd: (integration?.subscription_period_end as string | null) ?? null,
       })
       resetLabel = rl
-      const { count } = await sb.from('blog_posts')
+      const { count, error } = await sb.from('blog_posts')
         .select('id', { count: 'estimated', head: true })
         .eq('user_id', user.id).gte('published_at', startISO)
+      if (error) throw new Error(error.message)
       used = count ?? 0
     }
   } catch {

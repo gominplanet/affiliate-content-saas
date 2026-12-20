@@ -15,6 +15,7 @@
 import { fitHashtags, type TagPlatform } from '@/lib/hashtag-engine'
 import { SOCIAL_LIMITS } from '@/lib/social-cap'
 import { isFacebookGroupLink } from '@/lib/facebook-group-link'
+import { retailerForItem } from '@/lib/link-in-bio'
 
 export const AFFILIATE_DISCLAIMER_DEFAULT =
   '📌 As an Amazon Associate I earn from qualifying purchases. This post may contain affiliate links, and I may earn a small commission at no extra cost to you.'
@@ -203,6 +204,20 @@ export function linkDestination(url: string, known?: Record<string, LinkDestinat
   return classifyHost(h) ?? (blogHosts.has(h) ? 'blog' : null)
 }
 
+/** A store outside the kinds above (Best Buy, Target, Home Depot and the
+ *  rest of lib/link-in-bio's list), read from the address, or from where a
+ *  short link was recorded to land. Null when it is no known store. Before
+ *  this (overnight audit, 2026-12-20) a Best Buy or Target link, plain or
+ *  cloaked, was labelled "Check it out here:" without its store. */
+export function otherStoreOf(url: string, known?: Record<string, LinkDestination | string>): string | null {
+  const fromKnown = known && (known[url] ?? Object.entries(known).find(([k]) => urlKey(k) === urlKey(url))?.[1])
+  const target = fromKnown || remembered.get(urlKey(url))
+  const final = typeof target === 'string' && /^https?:\/\//i.test(target) ? target : url
+  return retailerForItem({ url: final })
+}
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const storeSaid = (store: string, context: string) => squash(context).includes(squash(store))
+
 const URL_RE = /https?:\/\/[^\s<>"'\])]+/g
 // A label that already introduces the link but names no store: "Get it here 👉".
 const SEPARATOR_END = /\s*(?::|👉|→|➡️?|⬇️?)\s*$/u
@@ -216,8 +231,13 @@ export function labelLinks(text: string, known?: Record<string, LinkDestination 
   let t = text || ''
   if (opts.markdownV2) {
     return t.replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, (whole, label: string, url: string) => {
-      const dest = linkDestination(url.replace(/\\(.)/g, '$1'), known)
-      if (!dest || DEST_SAID[dest].test(label)) return whole
+      const plain = url.replace(/\\(.)/g, '$1')
+      const dest = linkDestination(plain, known)
+      if (!dest) {
+        const store = otherStoreOf(plain, known)
+        return store && !storeSaid(store, label) ? `[${label.replace(SEPARATOR_END, '').trim()} on ${store}](${url})` : whole
+      }
+      if (DEST_SAID[dest].test(label)) return whole
       return `[${label.replace(SEPARATOR_END, '').trim()} on ${DEST_NAME[dest]}](${url})`
     })
   }
@@ -241,6 +261,17 @@ export function labelLinks(text: string, known?: Record<string, LinkDestination 
     // on Amazon: url". A link on its own line gets the full label.
     const midLine = /[A-Za-z0-9]\s*$/.test(before) && !labelled
     if (!dest) {
+      const store = otherStoreOf(url, known)
+      if (store) {
+        if (storeSaid(store, context)) continue
+        if (labelled && sep) {
+          const at = lineStart + (sep.index ?? 0)
+          t = `${t.slice(0, at)} on ${store}${t.slice(at)}`
+          continue
+        }
+        t = `${t.slice(0, idx)}${midLine ? `here on ${store}:` : `See it on ${store}:`} ${t.slice(idx)}`
+        continue
+      }
       if (labelled || /[A-Za-z].*(?::|👉|→)\s*$/u.test(context.trim()) || /check it out here/i.test(context)) continue
       t = `${t.slice(0, idx)}${midLine ? 'here:' : UNKNOWN_LINK_LABEL} ${t.slice(idx)}`
       continue

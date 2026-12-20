@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: SALES_PAUSED_MESSAGE }, { status: 503 })
   }
 
-  const { email, password, fullName, tier, referral, couponId, interval, captchaToken } = (await request.json()) as {
+  const { email, password, fullName, tier, referral, couponId, interval, captchaToken } = (await request.json().catch(() => ({}))) as {
     email?: string
     password?: string
     fullName?: string

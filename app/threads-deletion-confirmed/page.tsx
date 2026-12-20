@@ -16,13 +16,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-type Outcome = 'removed' | 'none' | 'unknown'
+type Outcome = 'removed' | 'none' | 'unknown' | 'failed'
 
 /** The outcome the delete-data route put at the end of the code. Codes made
  *  before it did (mvp_<id>_<time>) say only that the request was received. */
 function outcomeOf(code: string): Outcome | 'received' {
   const last = code.split('_').pop() || ''
-  if (last === 'removed' || last === 'none' || last === 'unknown') return last
+  if (last === 'removed' || last === 'none' || last === 'unknown' || last === 'failed') return last
   return 'received'
 }
 
@@ -46,6 +46,13 @@ const COPY: Record<Outcome | 'received', { title: string; body: string[] }> = {
     body: [
       'Threads sent the request without naming a Threads account, so MVP could not match it to any data and deleted nothing.',
       'If you connected Threads to MVP, you can remove the connection yourself on the Connect socials page in MVP.',
+    ],
+  },
+  failed: {
+    title: 'MVP could not finish deleting your Threads data',
+    body: [
+      'Threads told MVP to delete the data it keeps for this Threads account, but MVP\u2019s database did not complete the deletion, so some of it may still be there.',
+      'Remove the connection yourself on the Connect socials page in MVP, or write to MVP support and the team will delete it by hand.',
     ],
   },
   received: {

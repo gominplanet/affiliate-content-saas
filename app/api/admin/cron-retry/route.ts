@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Admin only' }, { status: 403 })
   }
 
-  const { id } = await request.json() as { id?: string }
+  const { id } = await request.json().catch(() => ({})) as { id?: string }
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
 
   const admin = createAdminClient()
