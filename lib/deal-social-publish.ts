@@ -156,11 +156,16 @@ export async function publishDealToSocials(opts: PublishOpts): Promise<PlatformR
         if (expiry && Date.now() > expiry - 60_000 && ig.twitter_refresh_token) {
           const r = await refreshTwitter(ig.twitter_refresh_token as string)
           token = r.access_token
-          await supabase.from('integrations').update(encryptIntegrationWrite({
+          const { error: xSaveErr } = await supabase.from('integrations').update(encryptIntegrationWrite({
             twitter_access_token: r.access_token,
             twitter_refresh_token: r.refresh_token ?? ig.twitter_refresh_token,
             twitter_expires_at: new Date(Date.now() + r.expires_in * 1000).toISOString(),
           })).eq('user_id', userId)
+          // X spends the old refresh token on every renewal. A save that failed
+          // unread posted once and then broke every later renewal, so X looked
+          // disconnected a day later with nothing pointing at why. Said here,
+          // as process-scheduled and blog/twitter-post do (overnight audit).
+          if (xSaveErr) throw new Error(`X renewed its sign-in but MVP could not save it, so X needs reconnecting: ${xSaveErr.message}`)
           if (r.scope) { twScopes = r.scope; await rememberXScopes(supabase, userId, r.scope) }
         }
         // The deal's product photo, which every other platform here already

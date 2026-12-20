@@ -19,10 +19,14 @@ import { spendGate } from '@/lib/ai-spend'
 import { discloseSocialPost } from '@/lib/social-disclaimer'
 import { parseLinkPrefs, linkPrefFor, shortPostLinks, youtubeWatchUrl, threadsLinkLines } from '@/lib/social-link-mode'
 import { socialAffiliateLink } from '@/lib/social-affiliate'
-import { stripBlogLinks } from '@/lib/social-caption-clean'
+import { stripBlogLinks, oneDisclosure, alreadyDiscloses } from '@/lib/social-caption-clean'
 import { researchedTags } from '@/lib/hashtag-data'
 
-const DISCLAIMER = 'As an Amazon Associate I earn from qualifying purchases. #ad #sponsored'
+// ONE DISCLOSURE, as the scheduled path writes it (lib/social-caption-clean
+// oneDisclosure): the creator's own line from Brand, else Amazon's sentence
+// only when an Amazon link is in the post. #ad #sponsored come from
+// services/threads. Every Threads post used to say "As an Amazon Associate"
+// even with no Amazon link in it (overnight audit, 2026-12-20).
 
 export async function POST(request: NextRequest) {
   try {
@@ -69,7 +73,7 @@ export async function POST(request: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: brandRow } = await supabase
       .from('brand_profiles')
-      .select('learn_profile,voice_fingerprint')
+      .select('learn_profile,voice_fingerprint,affiliate_disclaimer')
       .eq('user_id', user.id)
       .single()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -144,7 +148,9 @@ Write ONLY the post text, nothing else. Do not include a disclaimer or #ad tag.`
     const thAff = thPref.product ? await socialAffiliateLink(supabase, { post: p, userId: user.id, source: 'threads', apiKey: ig?.geniuslink_api_key, apiSecret: ig?.geniuslink_api_secret }) : { link: null, amazon: false }
     bodyText = stripBlogLinks(bodyText, { urls: [thShareUrl, p.wordpress_url, p.geniuslink_blog_url], siteUrls: [p.wordpress_url] })
     const thLinks = shortPostLinks(thPref, { blogUrl: thShareUrl, videoUrl: youtubeWatchUrl(p.youtube_videos?.youtube_video_id), affiliateLink: thAff.link, amazonDestination: thAff.amazon })
-    const fullText = capSocialText(bodyText, SOCIAL_LIMITS.threads, `${thLinks.length ? `${sep}${threadsLinkLines(thLinks)}` : ''}${sep}${DISCLAIMER}`)
+    const thAmazon = thLinks.some((l) => l.kind === 'product') && thAff.amazon
+    const thDisclosure = alreadyDiscloses(bodyText) ? '' : `${sep}${oneDisclosure(brand?.affiliate_disclaimer, thAmazon)}`
+    const fullText = capSocialText(bodyText, SOCIAL_LIMITS.threads, `${thLinks.length ? `${sep}${threadsLinkLines(thLinks)}` : ''}${thDisclosure}`)
 
     if (dryRun) {
       // THE PREVIEW IS WHAT POSTS: services/threads discloses the text it sends.

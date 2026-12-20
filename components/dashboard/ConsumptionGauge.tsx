@@ -1,9 +1,8 @@
 'use client'
 
 // Monthly-consumption gauge for the dashboard. A semicircular speedometer that
-// reads /api/usage/generations (the SAME rows the quota enforces — blog posts +
-// YouTube thumbnails + YouTube metadata) so what the user sees matches what the
-// cap actually counts. Colour shifts green → amber → red as they approach the
+// reads /api/usage/generations (the SAME rows the quota enforces: new blog
+// posts) so what the user sees matches what the cap actually counts. Colour shifts green → amber → red as they approach the
 // cap. Unlimited tiers (admin / grandfathered) get a calm "Unlimited" state.
 
 import { useEffect, useState } from 'react'
@@ -124,7 +123,7 @@ export default function ConsumptionGauge({ embedded = false }: { embedded?: bool
       </p>
 
       <p className="text-[10px] text-center mt-1.5" style={{ color: 'var(--text-faint, #86868b)' }}>
-        Counts blog posts, YouTube thumbnails &amp; metadata
+        Counts new blog posts
       </p>
     </div>
   )

@@ -462,29 +462,32 @@ const check = (name: string, cond: boolean, detail?: string) => {
 // design. We were selling the exact product that does not do the thing they
 // just ran out of, at the moment of highest intent in the whole trial.
 {
+  // 2026-12-20 (overnight audit): Pro is the one plan sold, so the ladder has
+  // one rung. A preference for a plan nobody can buy (the old Amazon plan) is
+  // ignored, and the ladder never offers Creator or Studio again.
   const design = nextTierFor('trial', 'thumbnailsPerMonth', { preferTier: 'amazon' })
-  check('a free user out of designs is offered the Amazon plan',
-    design?.tier === 'amazon', JSON.stringify(design))
-  check('and the number quoted is the Amazon allowance',
-    design?.limit === TIERS.amazon.thumbnailsPerMonth, JSON.stringify(design))
+  check('a free user out of designs is offered Pro, never the old Amazon plan',
+    design?.tier === 'pro', JSON.stringify(design))
+  check('and the number quoted is the Pro allowance',
+    design?.limit === TIERS.pro.thumbnailsPerMonth, JSON.stringify(design))
 
-  // Creator genuinely cannot do it, which is what made the old answer wrong
-  // rather than merely suboptimal.
   check('Creator really cannot make ready-to-post designs',
     TIERS.creator.pinsPerMonth === 0 && TIERS.creator.igPostsPerMonth === 0,
     'if this ever changes, the reasoning above needs revisiting')
 
-  // Untouched without the hint: the same cap, asked without a preference, still
-  // walks the blog ladder to Creator.
-  check('the blog ladder is unchanged when no preference is given',
-    nextTierFor('trial', 'thumbnailsPerMonth')?.tier === 'creator',
+  check('with no preference a free member is offered Pro, never Creator',
+    nextTierFor('trial', 'thumbnailsPerMonth')?.tier === 'pro',
     JSON.stringify(nextTierFor('trial', 'thumbnailsPerMonth')))
-  check('and a paid blog tier is never diverted to Amazon',
-    nextTierFor('creator', 'postsPerMonth')?.tier === 'studio',
-    JSON.stringify(nextTierFor('creator', 'postsPerMonth')))
+  check('a legacy Creator member is offered Pro, never Studio',
+    nextTierFor('creator', 'thumbnailsPerMonth')?.tier === 'pro',
+    JSON.stringify(nextTierFor('creator', 'thumbnailsPerMonth')))
+  // Studio's legacy 45 posts are more than Pro's 20: no plan is offered,
+  // never one that gives less.
+  check('a legacy Studio member is never offered a plan with fewer posts',
+    nextTierFor('studio', 'postsPerMonth') === null, JSON.stringify(nextTierFor('studio', 'postsPerMonth')))
+  check('Pro has no rung above it',
+    nextTierFor('pro', 'postsPerMonth') === null, JSON.stringify(nextTierFor('pro', 'postsPerMonth')))
 
-  // The hint only wins when the preferred plan actually offers MORE. Otherwise
-  // it would answer a cap with a plan that caps lower.
   check('a preference that offers less is ignored',
     nextTierFor('trial', 'postsPerMonth', { preferTier: 'amazon' })?.tier !== 'amazon',
     'the Amazon plan has no blog posts; offering it here would be the same bug mirrored')

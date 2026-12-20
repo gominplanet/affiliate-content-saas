@@ -10,6 +10,7 @@
 //
 // Auth: Vercel cron requests carry `Authorization: Bearer ${CRON_SECRET}`.
 import { NextResponse } from 'next/server'
+import { spendGate } from '@/lib/ai-spend'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildPinAssets, composePinDescription } from '@/lib/pin-assets'
 import { isDesignedPin, describePinDowngrade, pinDesignTag, isTransientPinDowngrade } from '@/lib/pin-design-outcome'
@@ -92,6 +93,14 @@ export async function GET(request: Request) {
       const { data: post } = await (admin as any).from('blog_posts').select('*').eq('id', row.blog_post_id).maybeSingle()
       if (!post) throw new Error('post gone')
       const tier = await tierFor(row.user_id)
+      // THE MONTH'S AI CEILING, as every member-pressed render has. Past it
+      // nothing is designed here; fire-time still ships a pin (overnight
+      // audit, 2026-12-20).
+      if (await spendGate(row.user_id, tier)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (admin as any).from('scheduled_posts').update({ image_media_type: null }).eq('id', row.id)
+        return
+      }
       const headlineStyle = await getAccountHeadlineStyle(admin, row.user_id)
       const assets = await buildPinAssets(post, { userId: row.user_id, tier }, { artDirector: true, headlineStyle })
 
@@ -110,12 +119,21 @@ export async function GET(request: Request) {
       if (assets && !isDesignedPin(assets.outcome.design)) {
         const why = describePinDowngrade(assets.outcome, true)
         const tag = pinDesignTag(assets.outcome)
-        if (isTransientPinDowngrade(assets.outcome.downgrade)) {
+        // TWO MORE GOES, NOT ONE A MINUTE. Released every time, the same row
+        // was claimed first on every tick and redesigned about 14 times in
+        // its 15 minute window. The tries are kept on the row; after two the
+        // fallback is banked like a deterministic one (overnight audit).
+        const rowOpts = ((row as { options?: Record<string, unknown> | null }).options ?? {}) as Record<string, unknown>
+        const tries = Number(rowOpts.pinRenderTries ?? 0) || 0
+        if (isTransientPinDowngrade(assets.outcome.downgrade) && tries < 2) {
           // Worth another go. Release the claim; a later tick retries and
           // fire-time still ships a pin if every attempt fails.
-          console.warn(`[prerender-pins] row ${row.id}: ${tag}, releasing for retry. ${why ?? ''}`)
+          console.warn(`[prerender-pins] row ${row.id}: ${tag}, releasing for retry ${tries + 1} of 2. ${why ?? ''}`)
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (admin as any).from('scheduled_posts').update({ image_media_type: null }).eq('id', row.id)
+          const { error: relErr } = await (admin as any).from('scheduled_posts').update({ image_media_type: null, options: { ...rowOpts, pinRenderTries: tries + 1 } }).eq('id', row.id)
+          // Never leave the row claimed: a release without the count still frees it.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          if (relErr) await (admin as any).from('scheduled_posts').update({ image_media_type: null }).eq('id', row.id)
           return
         }
         // Deterministic: retrying re-runs image generation every minute and

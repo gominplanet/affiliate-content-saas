@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     let sourceDescription = ''
     if (youtubeUrl && !ytId && !videoId) {
       const extracted = extractYouTubeVideoId(youtubeUrl)
-      if (!extracted) return NextResponse.json({ error: "That doesn't look like a YouTube link — paste a full video URL." }, { status: 400 })
+      if (!extracted) return NextResponse.json({ error: "That doesn't look like a YouTube link. Paste the full video address." }, { status: 400 })
       ytId = extracted
     }
     if (!videoId && !ytId) {
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
       try { snip = apiKey ? await fetchYouTubeVideoSnippet(apiKey, ytId) : null } catch {
         return NextResponse.json({ error: 'YouTube’s daily allowance is used up, so MVP could not look this video up. Nothing was added. Try again after midnight Pacific.', quotaExceeded: true }, { status: 503 })
       }
-      if (!snip) return NextResponse.json({ error: "We couldn't find that YouTube video — double-check the link." }, { status: 404 })
+      if (!snip) return NextResponse.json({ error: "MVP couldn't find that YouTube video. Check the link and try again." }, { status: 404 })
       // Cap source length at 10 minutes BEFORE creating a row — transcription
       // cost scales with duration and shorts only use a 15–30s window, so longer
       // videos are wasted spend.

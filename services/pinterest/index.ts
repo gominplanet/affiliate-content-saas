@@ -14,13 +14,25 @@ const BASE = (process.env.PINTEREST_API_BASE || 'https://api.pinterest.com/v5').
 export class PinterestService {
   constructor(private accessToken: string) {}
 
+  /** EVERY BOARD, page by page (Pinterest gives 100 a page and a bookmark for
+   *  the next). One page only left a creator with more than 100 boards unable
+   *  to find a category board on page two, and the create that followed failed
+   *  because the board exists (overnight audit, 2026-12-20). At most 10 pages. */
   async getBoards(): Promise<{ id: string; name: string }[]> {
-    const res = await fetchWithTimeout(`${BASE}/boards?page_size=100`, {
-      headers: { Authorization: `Bearer ${this.accessToken}` },
-    })
-    if (!res.ok) throw new Error(`Pinterest boards error: ${res.status}`)
-    const data = await res.json() as { items: { id: string; name: string }[] }
-    return data.items ?? []
+    const all: { id: string; name: string }[] = []
+    let bookmark: string | null = null
+    for (let page = 0; page < 10; page++) {
+      const q: string = bookmark ? `&bookmark=${encodeURIComponent(bookmark)}` : ''
+      const res = await fetchWithTimeout(`${BASE}/boards?page_size=100${q}`, {
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+      })
+      if (!res.ok) throw new Error(`Pinterest boards error: ${res.status}`)
+      const data = await res.json() as { items?: { id: string; name: string }[]; bookmark?: string | null }
+      all.push(...(data.items ?? []))
+      bookmark = data.bookmark || null
+      if (!bookmark || !(data.items ?? []).length) break
+    }
+    return all
   }
 
   /** Find a board by name (case-insensitive) or create it. Used so each

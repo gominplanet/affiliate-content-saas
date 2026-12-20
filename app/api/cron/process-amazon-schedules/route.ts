@@ -18,7 +18,11 @@ import { publishAmazonPin } from '@/lib/amazon-pin-publish'
 import { publishToInstagram, publishToFacebook, type SocialIntegration } from '@/lib/amazon-social-publish'
 
 export const runtime = 'nodejs'
-export const maxDuration = 120
+// 240, like process-scheduled: one post here is an AI caption, a card, up to
+// six platforms, a pin and Instagram. At 120 a slow run was killed after some
+// platforms posted, reclaimed 5 minutes later and posted again (overnight
+// audit, 2026-12-20). Still under the 5 minute reclaim.
+export const maxDuration = 240
 
 const MAX_PER_TICK = 15
 

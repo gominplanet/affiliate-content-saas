@@ -1,5 +1,6 @@
 import { hashtagsFor } from '@/lib/hashtag-data'
 import { writerTags } from '@/lib/hashtag-engine'
+import { requestTelemetry } from '@/lib/request-telemetry'
 import { NextResponse } from 'next/server'
 import { descriptionLines } from '@/lib/yt-description-lines'
 import { footerBlocks, sameUrl } from '@/lib/yt-description-footer'
@@ -20,7 +21,7 @@ import { shortenBitly } from '@/lib/bitly'
 import Anthropic from '@anthropic-ai/sdk'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { YoutubeTranscript } from 'youtube-transcript'
-import { recordAnthropicUsage, recordUsage } from '@/lib/ai-usage'
+import { recordAnthropicUsage, recordUsage, recordUsageNow } from '@/lib/ai-usage'
 import { TIERS, nextTierFor, normalizeTier, type Tier } from '@/lib/tier'
 import { canUsePassport } from '@/lib/feature-access'
 import { spendGate } from '@/lib/ai-spend'
@@ -184,7 +185,9 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
 // Telemetry context — set once at the top of POST and consumed by every
 // runAgent call below, so each of the 5 swarm agents gets recorded with
 // the right user/tier instead of bucketing as "unknown".
-let TELEMETRY: { userId: string | null; tier: string | null } = { userId: null, tier: null }
+// One per request (lib/request-telemetry): a module variable was shared by
+// every request on the instance, so usage was charged to whoever wrote last.
+const TELEMETRY = requestTelemetry()
 
 async function runAgent(
   anthropic: Anthropic,
@@ -684,7 +687,7 @@ export async function POST(request: Request) {
 
     // Populate the module-level telemetry context that runAgent reads.
     const tier = normalizeTier(intRow?.tier)
-    TELEMETRY = { userId: user.id, tier }
+    TELEMETRY.set({ userId: user.id, tier })
 
     // Co-Pilot metadata is FREE enrichment of a content piece (pricing model
     // 2026-06-15) — off the content-piece quota, bounded by the monthly
@@ -1719,7 +1722,10 @@ export async function POST(request: Request) {
     // succeeded. `yt_meta_title_strategist` is PRIMARY_FEATURE.metadata (the cap
     // counter); writing it only on success means a failed generation never burns
     // a unit and the client's retry-on-overload can't double-count.
-    recordUsage({ userId: user.id, tier, feature: 'yt_meta_title_strategist', model: 'claude-sonnet-4-6', input: 0, output: 0 })
+    // Waited for: nothing awaited follows, so a row still in flight when the
+    // function freezes after answering was lost and the run never counted
+    // (overnight audit, 2026-12-20).
+    await recordUsageNow({ userId: user.id, tier, feature: 'yt_meta_title_strategist', model: 'claude-sonnet-4-6', input: 0, output: 0 })
 
     return NextResponse.json({
       ok: true,

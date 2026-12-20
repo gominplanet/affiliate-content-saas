@@ -89,7 +89,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       status: 'inbox',
       shareUrl: null,
-      errorMessage: 'TikTok routed it to your app inbox (sandbox behavior) — open the TikTok app, find it under your drafts/inbox, tap Publish.',
+      errorMessage: 'TikTok sent it to your TikTok app inbox. Open the TikTok app, find it in your drafts or inbox, and tap Publish.',
     })
   }
 

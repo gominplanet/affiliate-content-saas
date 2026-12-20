@@ -94,7 +94,22 @@ export async function GET(request: Request) {
       if (editPaths.length) {
         const urls = editPaths.map((p) => base.getPublicUrl(p)?.data?.publicUrl ?? '').filter(Boolean)
         const [owners, drops] = await Promise.all([
-          sb.from('review_edits').select('id,studio_brand_id,outputs,info,note').eq('user_id', f.name).not('outputs', 'is', null).limit(5000),
+          // EVERY CARD, PAGED. The server hands back 1,000 rows a read, so
+          // .limit(5000) stopped at 1,000 and a kept brand video whose card
+          // was past that was deleted as if no card held it (overnight audit,
+          // 2026-12-20). Past 20,000 cards it reads as a failed read: nothing
+          // of this creator's Review Editor goes this run.
+          (async () => {
+            const all: unknown[] = []
+            for (let from = 0; ; from += 1000) {
+              const r = await sb.from('review_edits').select('id,studio_brand_id,outputs,info,note').eq('user_id', f.name).not('outputs', 'is', null).order('id').range(from, from + 999)
+              if (r.error) return { data: null, error: r.error }
+              const got = (r.data ?? []) as unknown[]
+              all.push(...got)
+              if (got.length < 1000) return { data: all, error: null }
+              if (all.length >= 20000) return { data: null, error: new Error('more than 20,000 Review Editor cards') }
+            }
+          })(),
           dropsPointingAt(sb, f.name, urls),
         ])
         if (owners.error || drops.error) {

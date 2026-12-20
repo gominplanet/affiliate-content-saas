@@ -118,7 +118,7 @@ async function processOneJob(
         await failJob(
           admin,
           { ...job, attempts: job.max_attempts },
-          'Generation timed out repeatedly — stopped to avoid re-billing. Try a shorter length or Retry.',
+          'Writing timed out more than once, so MVP stopped rather than charge again. Try a shorter length or press Retry.',
         )
         return { id: job.id, ok: false, error: 'timeout — gave up after max attempts' }
       }

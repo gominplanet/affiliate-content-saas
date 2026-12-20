@@ -237,6 +237,12 @@ export async function getChannelOAuthToken(
   // re-query rather than use the token-free YouTubeChannel shape.
   const isUuid = !!idOrChannelId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrChannelId)
   let row: ChannelRow | null = null
+  // A SPECIFIC channel was asked for and the account has no row for it. The
+  // default channel's token belongs to a DIFFERENT channel, so falling back
+  // to it uploaded or edited on the wrong channel (overnight audit,
+  // 2026-12-20). Only the legacy single-channel token is still tried, and
+  // only when it is that channel's (or says no channel).
+  let requestedMissing = false
 
   if (idOrChannelId && idOrChannelId !== 'default' && idOrChannelId !== 'legacy') {
     const { data } = await supabase
@@ -253,8 +259,9 @@ export async function getChannelOAuthToken(
     // (the "Applied with warnings: 403 Forbidden" report). Null makes callers
     // cleanly say "connect THIS channel for write-back."
     if (row && !row.oauth_access_token) return null
+    if (!row) requestedMissing = true
   }
-  if (!row) {
+  if (!row && !requestedMissing) {
     const { data } = await supabase
       .from('youtube_channels')
       .select(SELECT)
@@ -280,9 +287,10 @@ export async function getChannelOAuthToken(
   // Legacy bridge: single-channel user whose token still lives on integrations.
   const { data: legacy } = await supabase
     .from('integrations')
-    .select('youtube_oauth_access_token, youtube_oauth_refresh_token, youtube_oauth_token_expiry')
+    .select('youtube_channel_id, youtube_oauth_access_token, youtube_oauth_refresh_token, youtube_oauth_token_expiry')
     .eq('user_id', userId)
     .maybeSingle()
+  if (requestedMissing && legacy && (isUuid || (legacy.youtube_channel_id && legacy.youtube_channel_id !== idOrChannelId))) return null
   if (legacy?.youtube_oauth_access_token) {
     return owned(userId, await refreshGoogleToken(supabase, {
       table: 'integrations',

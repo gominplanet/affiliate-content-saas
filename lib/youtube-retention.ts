@@ -199,8 +199,14 @@ export async function retentionPass(sb: Sb, maxRows = 2000, deadlineAt = Infinit
   for (const [userId, vids] of byUser) {
     if (quotaOut || timeOut) break
     if (Date.now() > deadlineAt) { timeOut = true; break }
-    const { data: chans } = await sb.from('youtube_channels').select('channel_id').eq('user_id', userId)
-    const { data: integ } = await sb.from('integrations').select('youtube_oauth_refresh_token').eq('user_id', userId).maybeSingle()
+    const { data: chans, error: chansErr } = await sb.from('youtube_channels').select('channel_id').eq('user_id', userId)
+    const { data: integ, error: integErr } = await sb.from('integrations').select('youtube_oauth_refresh_token').eq('user_id', userId).maybeSingle()
+    // A READ THAT FAILED IS NOT "DISCONNECTED". Taken as no channels and no
+    // token, one database hiccup emptied a connected creator's titles,
+    // descriptions and transcripts (and the refill brings back titles only).
+    // Skipped instead: a later daily run is still well inside the 30 days
+    // (overnight audit, 2026-12-20).
+    if (chansErr || integErr) continue
     if (!connectedOf(chans, integ)) {
       // Disconnected in MVP: the policy asks for deletion, and nothing here
       // could refresh it.

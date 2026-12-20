@@ -1,4 +1,5 @@
 import { checkNewPicture } from '@/lib/post-logo-sweep'
+import { requestTelemetry } from '@/lib/request-telemetry'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -47,7 +48,9 @@ import { readBackPrompt, parseReadBack, readBackRetryNote, keepRetry, type ReadB
 
 // Telemetry context — populated at request start, read by the three
 // Anthropic helpers below so each call is tagged with the right user/tier.
-let TELEMETRY: { userId: string | null; tier: string | null } = { userId: null, tier: null }
+// One per request (lib/request-telemetry): a module variable was shared by
+// every request on the instance, so usage was charged to whoever wrote last.
+const TELEMETRY = requestTelemetry()
 
 /**
  * Fit a rendered graphic to the final delivered size. gpt-image only renders a
@@ -1210,7 +1213,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
       .eq('user_id', user.id)
       .single()
     const tier = normalizeTier(tierRow?.tier)
-    TELEMETRY = { userId: user.id, tier }
+    TELEMETRY.set({ userId: user.id, tier })
 
     // ── Free-tier qualifier ───────────────────────────────────────────────
     // Free AI needs a bar or it feeds signup-and-farm bots. The bar used to be a

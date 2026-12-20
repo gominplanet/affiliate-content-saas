@@ -282,7 +282,11 @@ export async function GET() {
       countRows('blog_posts', 'published_at', { col: 'post_type', val: 'deal' }),
       countFeatures([META_FEATURE]),                                          // billing window (own cap)
       countFeatures(PRIMARY_FEATURE.instagramAi),                               // billing window
-      countSince('video_scripts', 'created_at', calStartISO),                 // calendar month
+      // calendar month; scripts written, not kept (lib/tier checkScriptUsage)
+      Promise.all([
+        countSince('video_scripts', 'created_at', calStartISO),
+        (async () => { try { const r = await admin.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('feature', 'script_generate').gte('created_at', calStartISO); return r.count ?? 0 } catch { return 0 } })(),
+      ]).then(([kept, written]) => Math.max(kept, written)),
       NEWSLETTER_FOR_MEMBERS ? countSince('newsletter_broadcasts', 'created_at', calStartISO, ['sending', 'sent', 'scheduled', 'ab_testing']) : Promise.resolve(0),
       countCascade(),                                                         // calendar month, distinct posts
       countRows('blog_posts', 'created_at', { col: 'post_type', val: 'article' }), // own cap (billing window)

@@ -202,7 +202,7 @@ export async function createTweet(
         const mins = Math.max(1, Math.round((resetSec * 1000 - Date.now()) / 60_000))
         when = mins >= 90 ? `in about ${Math.round(mins / 60)} hour${Math.round(mins / 60) === 1 ? '' : 's'}` : `in about ${mins} min`
       }
-      throw new Error(`RATE_LIMIT: X's daily post limit is reached — X won't accept more posts right now. Try again ${when}.`)
+      throw new Error(`RATE_LIMIT: X's daily post limit is reached, so X won't accept more posts right now. Try again ${when}.`)
     }
     throw new Error(`Twitter tweet failed (${res.status}): ${errText.slice(0, 300)}`)
   }

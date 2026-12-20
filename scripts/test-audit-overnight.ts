@@ -216,6 +216,40 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('plan change: the same price applies now, never queued as a downgrade', /const isUpgrade = \(newPrice\.unit_amount \?\? 0\) >= \(item\.price\?\.unit_amount \?\? 0\)/.test(read('app/api/stripe/checkout/route.ts')))
 }
 
+// ── MVP Affiliate Pro, part 8: second pass ───────────────────────────────────
+{
+  const PS = read('app/api/cron/process-scheduled/route.ts')
+  check('scheduled posts: a retry only counts as posted when the platform id changed since the first run', /idBeforeShare: currentExternalId == null \? null : String\(currentExternalId\)/.test(PS) && /String\(currentExternalId\) !== String\(shareOpts\.idBeforeShare \?\? ''\)/.test(PS))
+  check('scheduled posts: no "Upgrade to Pro" for a paused blog', !/Upgrade to Pro, or make this blog your active site/.test(PS))
+  const GEN = read('app/api/usage/generations/route.ts')
+  check('posts meter: counts the blog posts the gate counts, with the first-week quarter', /from\('blog_posts'\)/.test(GEN) && /effectivePostCap\(tier, startISO, [^\n]*subscribed_at\)/.test(GEN) && !/THUMB_FEATURES/.test(GEN))
+  check('YouTube retention: a failed read never marks channels disconnected', /if \(chansErr \|\| integErr\) continue/.test(read('lib/youtube-retention.ts')))
+  check('burned video purge: Review Editor cards read page by page, every edit kept past 20,000', /\.order\('id'\)\.range\(from, from \+ 999\)/.test(read('app/api/cron/purge-burned-videos/route.ts')) && /more than 20,000 Review Editor cards/.test(read('app/api/cron/purge-burned-videos/route.ts')))
+  check('stuck campaigns: nothing is reset when the jobs in flight cannot be read', /if \(activeErr\) \{\s*\n\s*return NextResponse\.json\(\{ ok: false, reset: 0/.test(read('app/api/cron/reset-stuck-campaigns/route.ts')))
+  const AB = read('app/api/cron/auto-blog/route.ts')
+  check('auto blog: the allowance the writer uses (first-week quarter included), and no upgrade line', /const cap = effectivePostCap\(tier, startISO, /.test(AB) && /'not_on_plan'/.test(AB) && !/[Uu]pgrade to/.test(AB))
+  check('deal and Amazon schedules: time to finish a full run', /export const maxDuration = 240/.test(read('app/api/cron/process-deal-schedules/route.ts')) && /export const maxDuration = 240/.test(read('app/api/cron/process-amazon-schedules/route.ts')))
+  const PR = read('app/api/cron/prerender-pins/route.ts')
+  check('pin prerender: stops at the AI ceiling and tries a flaky render at most twice', /if \(await spendGate\(row\.user_id, tier\)\)/.test(PR) && /pinRenderTries: tries \+ 1/.test(PR))
+  check('scripts: a deleted script still counts against the month', /const used = Math\.max\(count \?\? 0, written\)/.test(read('lib/tier.ts')) && /await recordUsageNow\(\{ userId: user\.id, tier: usage\.tier, feature: 'script_generate'/.test(read('app/api/script/generate/route.ts')))
+  check('Co-Pilot: the counted run is written before the answer', /await recordUsageNow\(\{ userId: user\.id, tier, feature: 'yt_meta_title_strategist'/.test(read('app/api/youtube/generate-metadata/route.ts')))
+  check('thumbnails and metadata: usage is put down to the member who asked, never a neighbour request', ['app/api/youtube/generate-thumbnail/route.ts', 'app/api/youtube/generate-metadata/route.ts'].every((f) => /const TELEMETRY = requestTelemetry\(\)/.test(read(f)) && !/let TELEMETRY/.test(read(f))) && /enterWith/.test(read('lib/request-telemetry.ts')))
+  check('video addresses: uploads, Shorts, CTA and reframe refuse private network addresses', /await safeFetch\(videoUrl, /.test(read('app/api/youtube/upload-video/route.ts')) && /await safeFetch\(m\.file_url as string, \{ method: 'HEAD'/.test(read('app/api/youtube/shorts/route.ts')) && /assertPublicHttpUrlResolved\(videoUrl/.test(read('app/api/youtube-studio/cta/route.ts')) && /assertPublicHttpUrlResolved\(videoUrl/.test(read('app/api/clip-factory/reframe/route.ts')))
+  check('blog pins: never a geni.us or bit.ly link Pinterest blocks', /if \(!useOverride && isBlockedPinLink\(destLink\)\) destLink = blogLink/.test(read('lib/pin-publish.ts')))
+  check('Pinterest boards: every page read, not only the first 100', /bookmark=\$\{encodeURIComponent\(bookmark\)\}/.test(read('services/pinterest/index.ts')))
+  check('TikTok: the Open on TikTok link is a real https link or none', /const url = typeof rawUrl === 'string' && \/\^https:/.test(read('services/tiktok.ts')))
+  check('deal posts to X: a renewed sign-in that could not be saved is said', /if \(xSaveErr\) throw new Error/.test(read('lib/deal-social-publish.ts')))
+  const TH = read('app/api/blog/threads-post/route.ts')
+  check('Threads: the creator\u2019s own disclosure, Amazon\u2019s only with an Amazon link', /oneDisclosure\(brand\?\.affiliate_disclaimer, thAmazon\)/.test(TH) && !/const DISCLAIMER = 'As an Amazon Associate/.test(TH))
+  check('YouTube: a channel asked for by name never uses another channel\u2019s sign-in', /if \(!row\) requestedMissing = true/.test(read('lib/youtube-channels.ts')) && /if \(!row && !requestedMissing\)/.test(read('lib/youtube-channels.ts')))
+  check('no member-facing dashes in the publish and Shorts messages fixed tonight', [
+    ['services/twitter.ts', "daily post limit is reached"],
+    ['app/api/tiktok/publish-burned/status/route.ts', "app inbox"],
+    ['app/api/cron/process-deal-schedules/route.ts', "Not sent"],
+    ['app/api/youtube/shorts/plan/route.ts', "look like a YouTube link"],
+  ].every(([f, needle]) => read(f).split('\n').filter((l) => l.includes(needle)).every((l) => !DASH.test(l))))
+}
+
 if (failures.length) {
   console.error(`overnight audit: ${failures.length} failed`)
   for (const f of failures) console.error(`  ${f}`)

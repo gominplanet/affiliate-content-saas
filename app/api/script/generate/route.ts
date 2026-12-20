@@ -38,11 +38,12 @@ import { createServerClient } from '@/lib/supabase/server'
 import { earlierScriptSource } from '@/lib/earlier-work'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { toUserMessage } from '@/lib/friendly-error'
-import { recordAnthropicUsage } from '@/lib/ai-usage'
+import { recordUsageNow, usageFromAnthropic } from '@/lib/ai-usage'
 import { fetchProductFacts, extractAsin } from '@/services/amazon'
 import { resolveProductReference } from '@/lib/resolve-product-reference'
 import { resolveFinalUrl } from '@/lib/product-link'
 import { checkScriptUsage } from '@/lib/tier'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { spendGate } from '@/lib/ai-spend'
 import { creatorVoiceBlock } from '@/lib/creator-voice'
 import { scrubEmDashes } from '@/lib/html-scrub'
@@ -159,7 +160,7 @@ export async function POST(req: Request) {
   // Pro-only feature. Trial / Creator return a 403 with upgrade copy that the
   // /script page surfaces as an upsell card. Past the plan's monthly cap
   // (TIERS[tier].scriptsPerMonth) it gets the cap message + reset date.
-  const usage = await checkScriptUsage(supabase, user.id)
+  const usage = await checkScriptUsage(supabase, user.id, createAdminClient())
   if (!usage.allowed) {
     return NextResponse.json({
       error: usage.reason,
@@ -356,7 +357,13 @@ Return ONLY a single JSON object with NO prose around it, NO markdown fences. Sh
       max_tokens: 5500,
       messages: [{ role: 'user', content: earlierScript ? `${promptBody}\n\n${earlierScript}` : promptBody }],
     })
-    recordAnthropicUsage(msg, { userId: user.id, tier: usage.tier, feature: 'script_generate', model: 'claude-sonnet-4-6' })
+    // Waited for: the scripts allowance counts this row (lib/tier
+    // checkScriptUsage), and a row still in flight when the function freezes
+    // is never written.
+    {
+      const u = usageFromAnthropic(msg)
+      await recordUsageNow({ userId: user.id, tier: usage.tier, feature: 'script_generate', model: 'claude-sonnet-4-6', input: u.input, output: u.output, webSearches: u.webSearches })
+    }
     const raw = (msg.content[0] as { type: string; text: string }).text.trim()
     const jsonStart = raw.indexOf('{')
     const jsonEnd = raw.lastIndexOf('}')

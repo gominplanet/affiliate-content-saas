@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     }
     if (!ingestConfigured()) {
       return NextResponse.json({
-        error: "Automatic fetch isn't set up on this deployment — upload the video instead.",
+        error: "MVP can't fetch that video itself. Upload the video instead.",
         ingestDisabled: true,
       }, { status: 501 })
     }

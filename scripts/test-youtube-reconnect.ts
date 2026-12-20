@@ -74,7 +74,7 @@ const AUTH = read('app/api/auth/youtube/route.ts')
 check('the upload grant shows Google’s channel list too, and says it is an upload grant', /url\.searchParams\.set\('prompt', 'select_account consent'\)/.test(AUTH) && !/wantUpload \? 'consent'/.test(AUTH) && /up: addUploadScope/.test(AUTH))
 for (const p of ['app/api/youtube/upload-short/route.ts', 'app/api/youtube/upload-video/route.ts']) {
   const R = read(p)
-  check(`${p}: asks Google what the connection may do before uploading`, /const scopes = await grantedScopes\(token\)/.test(R) && /if \(scopes && !canUpload\(scopes\)\)/.test(R) && R.indexOf('grantedScopes(token)') < R.indexOf('fetchWithTimeout(videoUrl') )
+  check(`${p}: asks Google what the connection may do before uploading`, /const scopes = await grantedScopes\(token\)/.test(R) && /if \(scopes && !canUpload\(scopes\)\)/.test(R) && R.indexOf('grantedScopes(token)') < R.search(/(fetchWithTimeout|safeFetch)\(videoUrl/) && R.search(/(fetchWithTimeout|safeFetch)\(videoUrl/) > 0)
   check(`${p}: any other refusal is said in YouTube’s words, never sent round to Google`, !/\/403\|insufficient\|insufficientPermissions\|scope\/i/.test(R) && /const reconnectRequired = scopes === null && \/insufficientPermissions/.test(R) && /YouTube refused the upload: \$\{msg\}/.test(R))
 }
 check('the token check goes only to Google', /https:\/\/oauth2\.googleapis\.com\/tokeninfo\?access_token=/.test(read('lib/youtube-token-scopes.ts')) && !/console\./.test(read('lib/youtube-token-scopes.ts')))

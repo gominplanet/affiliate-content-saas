@@ -1,29 +1,18 @@
 /**
- * GET /api/usage/generations — read-only monthly consumption for the dashboard
- * gauge. Mirrors the ENFORCED quota (try_consume_generation_quota, migration
- * 101): the "Generations" bundle = blog posts + YouTube thumbnails + YouTube
- * metadata, counted within the current billing window (or lifetime for trial).
- * This NEVER consumes quota — it only reads the same rows the RPC sums, so the
- * gauge and the actual cap can't disagree.
+ * GET /api/usage/generations: read-only monthly consumption for the dashboard
+ * gauge. Mirrors the ENFORCED quota (try_consume_generation_quota as migration
+ * 131 left it): new blog posts (blog_posts rows) in the billing window, or
+ * lifetime for a trial, against the post cap with the first week's quarter.
+ * Thumbnails and YouTube metadata have their own allowances on the usage page.
+ * Until 2026-12-20 this still added thumbnails and title runs to the posts
+ * (migration 101's old sum), so a Pro member with 5 posts read "75 / 20, 0
+ * left" with 15 posts to go (overnight audit). It never consumes quota.
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { TIERS, billingWindow, effectivePostCap, normalizeTier, type Tier } from '@/lib/tier'
 
 export const dynamic = 'force-dynamic'
-
-// Keep in lockstep with try_consume_generation_quota (migration 101) so the
-// gauge reflects exactly what the cap enforces.
-const THUMB_FEATURES = [
-  'yt_thumb_gptimage',
-  'yt_thumb_kontext_image',
-  'yt_thumb_flux_image',
-  'yt_thumb_flux_lora_image',
-  'yt_thumb_nanobanana_image',
-  'yt_thumb_ideogram_image',
-]
-const META_FEATURE = 'yt_meta_title_strategist'
 
 export async function GET() {
   const supabase = await createServerClient()
@@ -48,24 +37,17 @@ export async function GET() {
   })
   // Trial → lifetime allowance (count everything). Paid → grandfather-aware
   // monthly cap counted within the billing window. Admin → effectivePostCap null.
-  const limit = lifetime ? plan.lifetimeMax : effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort)
+  const limit = lifetime ? plan.lifetimeMax : effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, (ig as { subscribed_at?: string | null } | null)?.subscribed_at)
   const windowStart = lifetime ? null : startISO
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const applyWindow = (q: any, col: string) => (windowStart ? q.gte(col, windowStart) : q)
 
-  // ai_usage is service-role only (028: no member policy). Through the
-  // member's own client both counts below came back 0 without an error.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const admin = createAdminClient() as any
   let used = 0
   try {
-    const [blog, thumb, meta] = await Promise.all([
-      applyWindow(sb.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id), 'published_at'),
-      applyWindow(admin.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', user.id).in('feature', THUMB_FEATURES), 'created_at'),
-      applyWindow(admin.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('feature', META_FEATURE), 'created_at'),
-    ])
-    used = (blog.count ?? 0) + (thumb.count ?? 0) + (meta.count ?? 0)
+    const blog = await applyWindow(sb.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id), 'published_at')
+    if (blog.error) throw blog.error
+    used = blog.count ?? 0
   } catch {
     // Count read failed → neutral "unlimited-looking" payload so the gauge hides
     // rather than showing a wrong number.

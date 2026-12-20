@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { rowToShort } from '@/lib/shorts-row'
 import { ingestConfigured } from '@/lib/youtube-ingest'
+import { safeFetch } from '@/lib/ssrf-guard'
 
 export async function GET(request: Request) {
   const supabase = await createServerClient()
@@ -34,7 +35,8 @@ export async function GET(request: Request) {
       const { data: m } = await sb.from('video_masters').select('file_url')
         .eq('user_id', user.id).eq('youtube_video_id', video.youtube_video_id).maybeSingle()
       if (m?.file_url) {
-        const head = await fetch(m.file_url as string, { method: 'HEAD', signal: AbortSignal.timeout(10_000) }).catch(() => null)
+        // A stored address, checked hop by hop like any member-given one.
+        const head = await safeFetch(m.file_url as string, { method: 'HEAD', signal: AbortSignal.timeout(10_000) }).catch(() => null)
         if (head?.ok) {
           await sb.from('youtube_videos').update({ source_video_url: m.file_url, source_video_uploaded_at: new Date().toISOString() })
             .eq('id', videoId).eq('user_id', user.id)

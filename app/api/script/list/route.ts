@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { plainReadError } from '@/lib/db-error'
 import { checkScriptUsage } from '@/lib/tier'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function GET() {
   const supabase = await createServerClient()
@@ -27,7 +28,7 @@ export async function GET() {
 
   // Piggyback usage so the page can render the meter (or the upsell, for
   // non-Pro tiers) on first paint without a second round-trip.
-  const usage = await checkScriptUsage(supabase, user.id)
+  const usage = await checkScriptUsage(supabase, user.id, createAdminClient())
   const usageOut = usage.allowed
     ? {
         allowed: true,

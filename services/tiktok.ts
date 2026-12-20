@@ -416,7 +416,12 @@ export async function pollPublishStatus(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const json = await res.json().catch(() => ({})) as any
   const raw = (json?.data?.status as string) || 'UNKNOWN'
-  const url = (json?.data?.publicaly_available_post_id?.[0] || json?.data?.public_share_url || null) as string | null
+  // TikTok's publicaly_available_post_id is a bare numeric post id, not a link.
+  // Passed on as a link it became a relative href (mvpaffiliate.io/7312...)
+  // that led nowhere (overnight audit, 2026-12-20). Keep only a real https
+  // link; with none the screen says it is live without an Open link.
+  const rawUrl = (json?.data?.public_share_url || json?.data?.publicaly_available_post_id?.[0] || null) as string | number | null
+  const url = typeof rawUrl === 'string' && /^https:\/\//i.test(rawUrl) ? rawUrl : null
   // TikTok's `fail_reason` field returns a human-ish string on failure.
   const failureReason = (json?.data?.fail_reason as string) || (json?.error?.message as string) || null
 

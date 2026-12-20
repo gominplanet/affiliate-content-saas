@@ -22,7 +22,11 @@ import { QUICK_POST_PLATFORMS, type QuickPostPlatform } from '@/lib/deal-social-
 import { getDeadChannels, shouldSkipChannel, type DeadChannel } from '@/lib/channel-health'
 
 export const runtime = 'nodejs'
-export const maxDuration = 120
+// 240, like process-scheduled: one post here is an AI caption, a card, up to
+// six platforms, a pin and Instagram. At 120 a slow run was killed after some
+// platforms posted, reclaimed 5 minutes later and posted again (overnight
+// audit, 2026-12-20). Still under the 5 minute reclaim.
+export const maxDuration = 240
 
 const MAX_PER_TICK = 20
 
@@ -140,7 +144,7 @@ export async function GET(request: Request) {
         && (platforms.length + (pinterestAlive ? 1 : 0) + (instagramAlive ? 1 : 0)) === 0) {
         await (admin as any).from("deal_scheduled_posts").update({
           status: 'skipped',
-          error_message: '[auto-skipped] Connected channel(s) need reconnecting — not sent.',
+          error_message: '[auto-skipped] Not sent: a connected channel needs reconnecting.',
           updated_at: new Date().toISOString(),
         }).eq('id', row.id)
         return { id: row.id, status: 'skipped' as const }
@@ -166,7 +170,7 @@ export async function GET(request: Request) {
             ? (Number.isFinite(endedAt) && Date.now() >= endedAt
               ? `The deal ended on Amazon (${new Date(endedAt).toUTCString()}) before this post time, so it was not sent.`
               : 'The deal had not started on Amazon at this post time, so it was not sent.')
-            : 'Deal was no longer live at post time — not sent.',
+            : 'Not sent: the deal had ended by posting time.',
           updated_at: new Date().toISOString(),
         }).eq('id', row.id)
         return { id: row.id, status: 'skipped' as const }

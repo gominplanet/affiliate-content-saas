@@ -85,6 +85,12 @@ export async function publishPinForPost(args: PublishArgs): Promise<{ pinId: str
       if (short) destLink = short
     }
   } catch { /* keep destLink */ }
+  // THE BLOG LINK STAYS PLAIN WHEN ITS WRAP IS ONE PINTEREST BLOCKS. A
+  // geni.us or bit.ly blog link is a redirect link like any other, and this
+  // file's own rule below (and lib/pinterest-destination) keeps those off
+  // pins; only the product override was checked, so every blog pin from a
+  // Geniuslink or Bitly creator went out with one (overnight audit, 2026-12-20).
+  if (!useOverride && isBlockedPinLink(destLink)) destLink = blogLink
   // Last guard on the product link: a redirect or short link never goes on a
   // pin (Pinterest calls it spam, and the rejection counts against the domain
   // every creator's links share). The pin falls back to the blog post instead.

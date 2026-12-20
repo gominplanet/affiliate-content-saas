@@ -51,11 +51,18 @@ export async function GET(request: Request) {
   // false "failed" + Retry, and a user-triggered Retry would double-bill the
   // Opus write. The queue owns recovery for those (stale-reclaim + attempts cap).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: activeJobs } = await (admin as any)
+  const { data: activeJobs, error: activeErr } = await (admin as any)
     .from('generation_jobs')
     .select('input')
     .eq('kind', 'campaign')
     .in('status', ['queued', 'running'])
+  // A FAILED READ IS NOT "NO JOBS IN FLIGHT". Read that way, every running
+  // campaign was flipped to failed with a Retry that double-bills the write.
+  // Nothing is flipped this run; the next one is minutes away (overnight
+  // audit, 2026-12-20).
+  if (activeErr) {
+    return NextResponse.json({ ok: false, reset: 0, error: 'Could not read the jobs in flight, so nothing was reset this run.' }, { status: 500 })
+  }
   const activeCampaignIds: string[] = Array.from(new Set(
     (activeJobs ?? [])
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

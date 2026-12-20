@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier } from '@/lib/tier'
 import { renderCta } from '@/lib/youtube-ingest'
+import { assertPublicHttpUrlResolved } from '@/lib/ssrf-guard'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -43,6 +44,11 @@ export async function POST(req: Request) {
   const customOk = !!supaBase && stickerUrl.startsWith(`${supaBase}/storage/v1/object/public/instagram-videos/`) && /\.png(\?|$)/i.test(stickerUrl)
   const stickerOk = galleryOk || customOk
   if (!/^https?:\/\//i.test(videoUrl)) return NextResponse.json({ error: 'A hosted video URL is required.' }, { status: 400 })
+  // The render service fetches this address, so it must be a public one, never
+  // a private or internal address (overnight audit, 2026-12-20).
+  try { await assertPublicHttpUrlResolved(videoUrl, { allowHttp: true }) } catch {
+    return NextResponse.json({ error: 'That video address cannot be used. Upload the video to MVP and try again.' }, { status: 400 })
+  }
   if (!text && !stickerOk) return NextResponse.json({ error: 'Pick a CTA design or enter CTA text.' }, { status: 400 })
 
   // Derive the on-screen window from the style unless the caller set it. End card

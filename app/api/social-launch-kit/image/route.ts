@@ -78,7 +78,7 @@ export async function POST(request: Request) {
   const tier = (intRow?.tier as Tier) ?? 'trial'
   // Graduated out of Labs 2026-07-08 → available on any PAID plan (not Trial).
   if (!tierAllowsFinders(tier)) {
-    return NextResponse.json({ error: 'The Social Launch Kit is available on any paid plan — upgrade to unlock it.' }, { status: 403 })
+    return NextResponse.json({ error: 'The Social Launch Kit comes with MVP Affiliate Pro.' }, { status: 403 })
   }
   // ONE generation per slot (banner / avatar) for everyone except admins. Once a
   // slot is saved, regenerating is admin-only — keeps image costs predictable and
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     const already = kind === 'banner' ? existingKit?.banner_url : existingKit?.avatar_url
     if (already) {
       return NextResponse.json({
-        error: `You've already generated your ${kind === 'banner' ? 'cover image' : 'profile image'}. It's saved on the page to use anytime — regenerating is available to admins only.`,
+        error: `You've already generated your ${kind === 'banner' ? 'cover image' : 'profile image'}. It's saved on the page to use anytime. Making it again is for the MVP team only.`,
         locked: true,
         imageUrl: already,
       }, { status: 403 })
@@ -278,7 +278,7 @@ export async function POST(request: Request) {
   if (!nativeWide && !sourceB64 && !sourceUrl) {
     return NextResponse.json({
       error: (logoUrl || bannerUrl || customRef)
-        ? 'Image generation failed — try again in a moment.'
+        ? 'MVP could not make the image. Try again in a moment.'
         : 'Add your logo in Brand Profile, or upload a reference image, so MVP has something to build on.',
     }, { status: 502 })
   }

@@ -15,7 +15,7 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { normalizeTier, TIERS, billingWindow, type Tier } from '@/lib/tier'
+import { normalizeTier, TIERS, billingWindow, effectivePostCap, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { enqueueGenerationJob } from '@/lib/generation-jobs'
 import { videosNotPublic } from '@/lib/video-public'
@@ -105,17 +105,28 @@ export async function GET(request: Request) {
 
       const { data: integ } = await admin
         .from('integrations')
-        .select('tier, subscription_period_start, subscription_period_end')
+        // '*' reads limits_cohort and subscribed_at when present.
+        .select('*')
         .eq('user_id', userId).maybeSingle()
       const tier = normalizeTier(integ?.tier) as Tier
-      const cap = TIERS[tier].postsPerMonth
+      // ONLY A PLAN WITH A MONTHLY BLOG ALLOWANCE. The trial tier (TRYBE MVP
+      // Free and Plus, which have no blog) has no monthly number, so it read
+      // as unlimited: a member who left Pro for Plus with auto-pilot on got
+      // a post a day. Admin stays unlimited (overnight audit, 2026-12-20).
+      if (tier !== 'admin' && !(TIERS[tier].postsPerMonth ?? 0)) {
+        handledUsers.add(userId); results.push({ user: userId, status: 'not_on_plan' }); continue
+      }
+      const { startISO } = billingWindow({
+        periodStart: integ?.subscription_period_start ?? null,
+        periodEnd: integ?.subscription_period_end ?? null,
+      })
+      // THE CAP THE APP ENFORCES: the stepped cap (a lowered allowance lands
+      // on the next billing month) and the first week's quarter, not the raw
+      // plan number, so auto-pilot neither stops early nor runs past it.
+      const cap = effectivePostCap(tier, startISO, (integ as { limits_cohort?: string | null } | null)?.limits_cohort, (integ as { subscribed_at?: string | null } | null)?.subscribed_at)
 
       // Monthly cap (count-based, same window the app uses). null = unlimited.
       if (cap !== null) {
-        const { startISO } = billingWindow({
-          periodStart: integ?.subscription_period_start ?? null,
-          periodEnd: integ?.subscription_period_end ?? null,
-        })
         const { count } = await admin
           .from('blog_posts')
           .select('id', { count: 'exact', head: true })
@@ -200,6 +211,8 @@ async function notifyPaused(admin: any, userId: string, reason: 'cap' | 'spend')
   await sendEmail({
     to: email,
     subject: 'Auto-pilot paused for this cycle',
-    text: `Heads up: your blog auto-pilot paused because ${why}. It resumes automatically at the start of your next billing cycle. To publish more before then, generate posts manually from Blog posts, or upgrade your plan for a higher monthly limit.\n\nSeb`,
+    // No upgrade line: Pro is the top plan, and a new post written by hand
+    // counts against the same allowance.
+    text: `Heads up: your blog auto-pilot paused because ${why}. It resumes automatically at the start of your next billing month. ${reason === 'cap' ? 'Updating the posts you already have, in your own words, has no limit in the meantime.' : 'Your posts and schedules are all still there.'}\n\nSeb`,
   })
 }

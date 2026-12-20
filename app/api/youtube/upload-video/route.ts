@@ -20,7 +20,8 @@ import { YouTubeOAuthService } from '@/services/youtube'
 import { youtubeUploadEnabled } from '@/lib/feature-flags'
 import { recordUsage } from '@/lib/ai-usage'
 import { recordReachSample } from '@/lib/reach-pulse'
-import { fetchWithTimeout, UPLOAD_TIMEOUT_MS } from '@/lib/fetch-timeout'
+import { UPLOAD_TIMEOUT_MS } from '@/lib/fetch-timeout'
+import { safeFetch, assertPublicHttpUrl } from '@/lib/ssrf-guard'
 import { grantedScopes } from '@/lib/youtube-token-scopes'
 import { canUpload } from '@/lib/youtube-upload-grant'
 import { paidPromotionNote } from '@/lib/youtube-disclosure'
@@ -123,7 +124,10 @@ async function handleUpload(request: Request) {
   try {
     // A whole video off a CDN. The 30s default is an API-call ceiling and would
     // abort a legitimate large download, so this gets the upload budget.
-    const res = await fetchWithTimeout(videoUrl, { timeoutMs: UPLOAD_TIMEOUT_MS })
+    // Every redirect hop checked for a private address (lib/ssrf-guard): the
+    // address comes from the request, and a plain fetch followed a public
+    // address that redirected inward (overnight audit, 2026-12-20).
+    const res = await safeFetch(videoUrl, { signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) })
     if (!res.ok) throw new Error(`fetch ${res.status}`)
     // Refuse on the header BEFORE pulling the body into memory. Downloading half
     // a gigabyte in order to discover it is half a gigabyte is how a size check
@@ -172,7 +176,9 @@ async function handleUpload(request: Request) {
     // YouTube blocks. The clean original when the page sent it, else the file
     // that was uploaded. Best-effort: a missing table never fails a publish.
     try {
-      const keep = /^https:\/\//i.test(String(body.masterUrl || '')) ? String(body.masterUrl) : videoUrl
+      // Kept only when it is a public address: Clip Factory checks it later.
+      const masterOk = (() => { try { assertPublicHttpUrl(String(body.masterUrl || '')); return true } catch { return false } })()
+      const keep = masterOk ? String(body.masterUrl) : videoUrl
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('video_masters').upsert({ user_id: user.id, youtube_video_id: id, file_url: keep, source: 'copilot' }, { onConflict: 'user_id,youtube_video_id' })
     } catch { /* table absent pre-389 */ }

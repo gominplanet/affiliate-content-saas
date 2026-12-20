@@ -590,7 +590,32 @@ async function publishOne(
   // from an EARLIER share (re-sharing is a feature, and so is a second
   // Facebook Page), and this marked the new share completed with the old
   // post's id without posting anything.
-  const alreadyPosted = (row.retry_count ?? 0) > 0 ? existingExternalId[row.platform] : null
+  //
+  // AND ONLY WHEN THE ID CHANGED SINCE THIS ROW FIRST RAN. retry_count also
+  // rises on a transient error before anything reached the platform (and on
+  // the stuck-row reclaim), so a re-share whose first try failed early was
+  // marked completed with last month's id and nothing posted. The id the post
+  // carried when this row first ran is kept on the row (options.idBeforeShare);
+  // a different id now means this row's earlier run posted (overnight audit,
+  // 2026-12-20). A row from before the snapshot existed keeps the old rule.
+  const currentExternalId = existingExternalId[row.platform] ?? null
+  let shareOpts: Record<string, unknown> = {}
+  let hasSnapshot = false
+  try {
+    const { data: optRow } = await admin.from('scheduled_posts').select('options').eq('id', row.id).maybeSingle()
+    if (optRow?.options && typeof optRow.options === 'object') shareOpts = optRow.options as Record<string, unknown>
+    hasSnapshot = Object.prototype.hasOwnProperty.call(shareOpts, 'idBeforeShare')
+    if (!hasSnapshot && (row.retry_count ?? 0) === 0) {
+      await admin.from('scheduled_posts')
+        .update({ options: { ...shareOpts, idBeforeShare: currentExternalId == null ? null : String(currentExternalId) } })
+        .eq('id', row.id)
+    }
+  } catch { /* options column absent on an old DB: the old rule applies */ }
+  const alreadyPosted = (row.retry_count ?? 0) > 0 && currentExternalId
+    ? (hasSnapshot
+      ? (String(currentExternalId) !== String(shareOpts.idBeforeShare ?? '') ? currentExternalId : null)
+      : currentExternalId)
+    : null
   if (alreadyPosted) {
     console.warn(`[process-scheduled] row ${row.id}: ${row.platform} already has external id ${String(alreadyPosted)} — skipping republish (idempotency)`)
     return { externalId: String(alreadyPosted) }
@@ -767,7 +792,7 @@ async function publishOne(
         // side. If this write fails we've lost the replacement, so every later
         // refresh 400s until the user reconnects — fail loudly rather than post
         // once and break tomorrow.
-        if (saveErr) throw new Error(`X token saved failed — reconnect X: ${saveErr.message}`)
+        if (saveErr) throw new Error(`X renewed its sign-in but MVP could not save it, so X needs reconnecting: ${saveErr.message}`)
         if (refreshed.scope) { twScopes = refreshed.scope; await rememberXScopes(admin, row.user_id, refreshed.scope) }
         return refreshed.access_token
       }
@@ -1210,7 +1235,7 @@ async function flipBlogPostToPublished(
     .maybeSingle()
   if (!post) throw new Error('Blog post no longer exists')
   if (!post.wordpress_post_id) {
-    throw new Error('Blog post has no wordpress_post_id — was it ever pushed to WP?')
+    throw new Error('This post is not on your WordPress site yet. Publish it to WordPress first, then schedule it again.')
   }
 
   // Resolve the matching WP credentials. Pass wordpress_site_id so the
@@ -1229,7 +1254,9 @@ async function flipBlogPostToPublished(
       )
       if (paused) {
         throw new Error(
-          'This blog is paused on your current plan — you have more connected sites than your plan publishes to. Upgrade to Pro, or make this blog your active site, to publish here again.',
+          // No upgrade line: Pro is the plan sold, and a Pro member was told to
+          // "Upgrade to Pro" (overnight audit, 2026-12-20).
+          'This blog is paused: you have more connected sites than your plan publishes to. Make this blog your active site in Settings to publish here again.',
         )
       }
     }

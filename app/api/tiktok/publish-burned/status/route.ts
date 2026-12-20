@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ status: 'published', shareUrl: result.publicShareUrl, errorMessage: null, rawStatus: result.rawStatus })
   }
   if (result.status === 'SEND_TO_USER_INBOX') {
-    return NextResponse.json({ status: 'inbox', shareUrl: null, errorMessage: 'TikTok routed it to your app inbox — open the TikTok app to publish.', rawStatus: result.rawStatus })
+    return NextResponse.json({ status: 'inbox', shareUrl: null, errorMessage: 'TikTok sent it to your TikTok app inbox. Open the TikTok app to publish it.', rawStatus: result.rawStatus })
   }
   if (result.status === 'FAILED') {
     return NextResponse.json({ status: 'failed', shareUrl: null, errorMessage: result.failureReason ?? 'TikTok rejected the publish.', rawStatus: result.rawStatus })

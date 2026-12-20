@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const tier = (intRow?.tier as Tier) ?? 'trial'
   // Graduated out of Labs 2026-07-08 → available on any PAID plan (not Trial).
   if (!tierAllowsFinders(tier)) {
-    return NextResponse.json({ error: 'The Social Launch Kit is available on any paid plan — upgrade to unlock it.' }, { status: 403 })
+    return NextResponse.json({ error: 'The Social Launch Kit comes with MVP Affiliate Pro.' }, { status: 403 })
   }
   // Per-site (per-profile): a multi-site creator gets a separate kit for each
   // site. The kit already personalizes from the ACTIVE site's identity, so we key
@@ -154,7 +154,7 @@ Everything must be specific to THIS brand and ${niche ? `the ${niche} niche` : '
     const s = raw.indexOf('{'); const e = raw.lastIndexOf('}')
     parsed = JSON.parse(s >= 0 && e > s ? raw.slice(s, e + 1) : raw)
   } catch {
-    return NextResponse.json({ error: 'Could not read the generated kit — try again.' }, { status: 502 })
+    return NextResponse.json({ error: 'MVP could not read the kit it wrote. Try again.' }, { status: 502 })
   }
 
   const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(x => scrubBanned(String(x))).filter(Boolean) : [])

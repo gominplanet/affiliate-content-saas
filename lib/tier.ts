@@ -993,7 +993,12 @@ export function nextTierFor(
 ): { tier: Tier; label: string; limit: number | null } | null {
   tier = normalizeTier(tier)
 
-  if (opts?.preferTier && opts.preferTier !== tier) {
+  // PRO IS THE ONE PLAN SOLD (CLAUDE.md). The ladder used to walk trial,
+  // creator, studio, pro, so a capped free or Creator member was told to
+  // "upgrade to Creator" or "Studio", plans nobody can buy (overnight audit,
+  // 2026-12-20). A preference for any plan but Pro is ignored for the same
+  // reason, and the only rung left is Pro, offered when it gives more.
+  if (opts?.preferTier && opts.preferTier !== tier && opts.preferTier === 'pro') {
     const pref = TIERS[opts.preferTier]
     const currentLimit = TIERS[tier][cap]
     const prefLimit = pref[cap]
@@ -1007,18 +1012,13 @@ export function nextTierFor(
     }
   }
 
-  const order: Tier[] = ['trial', 'creator', 'studio', 'pro']
-  const idx = order.indexOf(tier)
-  if (idx < 0 || idx === order.length - 1) return null
-  // Find the next tier that actually offers MORE of this cap (or unlimited).
-  for (let i = idx + 1; i < order.length; i++) {
-    const next = order[i]
-    const currentLimit = TIERS[tier][cap]
-    const nextLimit = TIERS[next][cap]
-    // Unlimited (null) beats any number; a higher cap beats a lower one.
-    if (nextLimit === null || (currentLimit !== null && nextLimit > currentLimit)) {
-      return { tier: next, label: TIERS[next].label, limit: nextLimit }
-    }
+  if (tier === 'pro' || tier === 'admin') return null
+  const next: Tier = 'pro'
+  const currentLimit = TIERS[tier][cap]
+  const nextLimit = TIERS[next][cap]
+  // Unlimited (null) beats any number; a higher cap beats a lower one.
+  if (nextLimit === null || (currentLimit !== null && nextLimit > currentLimit)) {
+    return { tier: next, label: TIERS[next].label, limit: nextLimit }
   }
   return null
 }
@@ -1244,6 +1244,10 @@ export async function checkUsageLimit(
 export async function checkScriptUsage(
   supabase: Awaited<ReturnType<typeof import('@/lib/supabase/server').createServerClient>>,
   userId: string,
+  /** The service-role client: ai_usage has no member policy, so only it can
+   *  count the scripts written (see below). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  usageDb?: any,
 ): Promise<
   | { allowed: true; tier: Tier; used: number; cap: number | null; resetLabel: string }
   | { allowed: false; reason: string; tier: Tier; used: number; cap: number | null; upgrade: ReturnType<typeof nextTierFor> }
@@ -1274,7 +1278,21 @@ export async function checkScriptUsage(
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .gte('created_at', startISO)
-  const used = count ?? 0
+  // SCRIPTS WRITTEN, NOT SCRIPTS KEPT. Counting saved rows alone gave a
+  // deleted script its allowance back, so 120 scripts could be written,
+  // deleted and written again without end. Every script written records a
+  // script_generate row, which a delete does not touch; the larger of the two
+  // counts is used, so a row lost in flight never lowers it either (overnight
+  // audit, 2026-12-20).
+  let written = 0
+  if (usageDb) {
+    try {
+      const r = await usageDb.from('ai_usage').select('id', { count: 'exact', head: true })
+        .eq('user_id', userId).eq('feature', 'script_generate').gte('created_at', startISO)
+      written = r.count ?? 0
+    } catch { /* the saved count stands */ }
+  }
+  const used = Math.max(count ?? 0, written)
 
   // Admin — uncapped (cap === null).
   if (cap === null) return { allowed: true, tier, used, cap: null, resetLabel }
@@ -1296,7 +1314,9 @@ export async function checkScriptUsage(
   if (used >= cap) {
     return {
       allowed: false,
-      reason: withIntroNote(`You've used all ${cap} scripts this month on the ${TIERS[tier].label} plan. Resets ${resetLabel}.`, subscribedAt),
+      // No plan name: a legacy Creator or Studio member was told the name of a
+      // plan that is no longer sold (overnight audit, 2026-12-20).
+      reason: withIntroNote(`You've used all ${cap} scripts this month. Resets ${resetLabel}.`, subscribedAt),
       tier,
       used,
       cap,

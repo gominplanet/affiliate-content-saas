@@ -244,7 +244,10 @@ export default function ScriptPage() {
 
   async function deleteRecent(id: string) {
     if (!(await confirm({ title: 'Delete this script?', confirmLabel: 'Delete', destructive: true }))) return
-    await fetch(`/api/script/${id}`, { method: 'DELETE' })
+    // A failed delete stays in the list and says so, instead of vanishing
+    // and coming back on the next visit.
+    const res = await fetch(`/api/script/${id}`, { method: 'DELETE', signal: AbortSignal.timeout(20000) }).catch(() => null)
+    if (!res || !res.ok) { setError('MVP could not delete that script. Try again in a moment.'); return }
     setRecent(prev => prev.filter(s => s.id !== id))
     if (output?.scriptId === id) setOutput(null)
   }
