@@ -159,6 +159,11 @@ export async function amazonPickedVideos(admin: Db, userId: string, brands: Arra
       asins.length ? admin.from('epc_catalog').select('asin, brand, title').in('asin', asins).abortSignal(stop) : { data: [] },
       asins.length ? admin.from('cc_asin_brands').select('asin, brands').in('asin', asins).abortSignal(stop) : { data: [] },
     ])
+    // A read that failed leaves every ticked brand as "not read", never as
+    // "not tied": a missing brand list is not proof the video is not theirs
+    // (overnight audit, 2026-12-20).
+    const failed = (x: unknown) => !!(x as { error?: unknown }).error
+    if (failed(cat) || failed(kept)) return out
     for (const r of ((cat as { data: unknown }).data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) { if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand); if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title) }
     const read = new Set<string>()
     for (const r of ((kept as { data: unknown }).data || []) as Array<{ asin: string; brands: string[] | null }>) { read.add(r.asin); for (const n of r.brands || []) addCc(r.asin, n) }
@@ -168,6 +173,7 @@ export async function amazonPickedVideos(admin: Db, userId: string, brands: Arra
       noBrand.length ? admin.from('epc_products').select('asin, brand, title').eq('user_id', userId).in('asin', noBrand).abortSignal(stop) : { data: [] },
       rest.length ? admin.rpc('cc_brands_for_asins', { p_asins: rest }).abortSignal(stop) : { data: [] },
     ])
+    if (failed(own) || failed(cc)) return out
     for (const r of ((own as { data: unknown }).data || []) as Array<{ asin: string; brand: string | null; title: string | null }>) { if (r.brand && !amazonBrandOf.has(r.asin)) amazonBrandOf.set(r.asin, r.brand); if (r.title && !amazonTitleOf.has(r.asin)) amazonTitleOf.set(r.asin, r.title) }
     for (const r of ((cc as { data: unknown }).data || []) as Array<{ asin: string; brand_name: string | null }>) addCc(r.asin, r.brand_name)
 

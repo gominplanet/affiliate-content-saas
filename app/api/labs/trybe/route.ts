@@ -1208,16 +1208,29 @@ export async function POST(request: Request) {
     const list = ch.filter(c => tier === 'admin' || !(c.kind === 'left' && joinedIds.has(c.brand_id)))
     const ids = Array.from(new Set(list.map(c => c.brand_id)))
     const names = new Map<string, { name: string; website: string | null; pay_text: string | null; categories: string[] | null }>()
-    for (let i = 0; i < ids.length; i += 500) {
-      const { data: d } = await admin.from('trybe_directory').select('brand_id, name, website, pay_text, categories').in('brand_id', ids.slice(i, i + 500))
+    // In reads of 150 ids: a busy week names thousands of brands, and one
+    // read of them all ran past the address length and past 1,000 rows, so
+    // brands past the first 1,000 never showed as yours (overnight audit,
+    // 2026-12-20). A failed read now says so instead of passing as none.
+    let readErr: string | null = null
+    const mine: Array<{ brand_id: string; status: string }> = []
+    for (let i = 0; i < ids.length; i += 150) {
+      const part = ids.slice(i, i + 150)
+      const [{ data: d, error: dErr }, { data: m, error: mErr }] = await Promise.all([
+        admin.from('trybe_directory').select('brand_id, name, website, pay_text, categories').in('brand_id', part),
+        admin.from('trybe_brands').select('brand_id, status').eq('user_id', ownerId).in('brand_id', part),
+      ])
+      if (dErr || mErr) readErr = (dErr || mErr)!.message
       for (const r of (d || []) as Array<{ brand_id: string; name: string; website: string | null; pay_text: string | null; categories: string[] | null }>) names.set(r.brand_id, r)
+      mine.push(...((m || []) as Array<{ brand_id: string; status: string }>))
     }
     // Yours: the brands you work with on TRYBE (read live), on your MVP list
     // and not passed on or set aside, or a sample you logged.
-    const { data: mine } = await admin.from('trybe_brands').select('brand_id, status').eq('user_id', ownerId).in('brand_id', ids.length ? ids.slice(0, 1000) : ['-'])
-    const { data: sam } = await admin.from('trybe_samples').select('brand_id').eq('user_id', ownerId).not('brand_id', 'is', null)
+    const { data: sam, error: samErr } = await admin.from('trybe_samples').select('brand_id').eq('user_id', ownerId).not('brand_id', 'is', null).limit(1000)
+    if (samErr) readErr = samErr.message
+    if (readErr) return NextResponse.json({ error: `MVP could not read which of these brands are yours (${readErr}). Try again in a minute.` }, { status: 500 })
     const yours = new Set([
-      ...((mine || []) as Array<{ brand_id: string; status: string }>).filter(r => !['passed', 'not_fit', 'removed', 'skipped'].includes(r.status)).map(r => r.brand_id),
+      ...mine.filter(r => !['passed', 'not_fit', 'removed', 'skipped'].includes(r.status)).map(r => r.brand_id),
       ...((sam || []) as Array<{ brand_id: string }>).map(r => r.brand_id),
       ...joinedIds,
     ])
@@ -3714,6 +3727,10 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       readSettings(admin, ownerId).catch(() => null),
       admin.from('trybe_samples').select('product, requested_at, received_at, filmed_at, submitted_at').eq('user_id', ownerId).eq('brand_id', brandId).order('requested_at', { ascending: false }).limit(20),
     ])
+    // The brand's own entry and where it stands with this creator are the
+    // page itself: a failed read of either said "not on TRYBE" or "not
+    // contacted" as if it were a fact (overnight audit, 2026-12-20).
+    if (dirQ.error || mineQ.error || chQ.error) return NextResponse.json({ error: `MVP could not read this brand just now (${fail(dirQ.error || mineQ.error || chQ.error)}). Try again in a minute.` }, { status: 500 })
     const dir = dirQ.data as Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
     // TRYBE's own public brand page and product list: the logo, and each
     // product open to samples or not. Kept a day, shared by every member.

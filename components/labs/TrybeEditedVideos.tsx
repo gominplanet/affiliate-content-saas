@@ -41,10 +41,13 @@ const STATUS: Record<string, { text: string; tone: string }> = {
   reading: { text: 'Being read', tone: 'soft' }, queued: { text: 'In line', tone: 'soft' },
 }
 
-export default function TrybeEditedVideos({ onOpen, onBuilder }: {
+export default function TrybeEditedVideos({ onOpen, onBuilder, editingOff = false }: {
   /** Open the set in the Video Builder at its Make step, to change or send a video. */
   onOpen: (set: { brandId: string; brandName: string; product: string }) => void
   onBuilder: () => void
+  /** Video editing switched off (lib/video-editing): no button leads into the
+   *  Video Builder, which is dormant; watching, downloading and removing stay. */
+  editingOff?: boolean
 }) {
   const [videos, setVideos] = useState<EditedVideo[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -83,7 +86,7 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[16rem]">
           <h2 className="text-[20px] font-bold inline-flex items-center gap-2"><Film size={19} style={{ color: ACCENT }} /> Edited videos</h2>
-          <p className="text-[13px]" style={soft}>Every video the Video Builder made for you, by brand and product, newest first. Watch it, download it, open it to change or send it, or remove it.</p>
+          <p className="text-[13px]" style={soft}>Every video the Video Builder made for you, by brand and product, newest first. {editingOff ? 'Watch it, download it, or remove it.' : 'Watch it, download it, open it to change or send it, or remove it.'}</p>
         </div>
         <button onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again
@@ -96,8 +99,8 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
       {videos && videos.length === 0 && (
         <div data-tour="edv-empty" className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <p className="text-[14px] font-semibold">No edited videos yet.</p>
-          <p className="text-[13px] mt-1" style={soft}>Videos the Video Builder makes show here, so you can come back to them.</p>
-          <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-bold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>
+          <p className="text-[13px] mt-1" style={soft}>{editingOff ? 'Videos the Video Builder made before video editing was switched off show here.' : 'Videos the Video Builder makes show here, so you can come back to them.'}</p>
+          {!editingOff && <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-bold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>}
         </div>
       )}
 
@@ -105,7 +108,7 @@ export default function TrybeEditedVideos({ onOpen, onBuilder }: {
         <div key={g.setId || g.brandId} data-tour="edv-set" className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
             <p className="flex-1 min-w-[14rem] text-[15.5px] font-bold">{g.brandName}{g.product ? <><span className="font-normal" style={soft}> · </span>{g.product}</> : null} <span className="text-[12.5px] font-normal" style={soft}>{g.videos.length} video{g.videos.length === 1 ? '' : 's'}</span></p>
-            {g.product && g.brandId && (
+            {g.product && g.brandId && !editingOff && (
               <button onClick={() => onOpen({ brandId: g.brandId, brandName: g.brandName, product: g.product! })} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-bold" style={{ background: ACCENT, color: '#fff' }}>
                 <Wand2 size={14} /> Change or send in the Video Builder
               </button>

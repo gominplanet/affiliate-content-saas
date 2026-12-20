@@ -74,7 +74,10 @@ export function newInvites(ids: string[], seen: string[] | null): Set<string> {
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onMessage, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false, decline, declineNeedsUpdate = false }: {
+export default function TrybeInvites({ read, failed = null, reading = null, scout, onOpen, onScripts, onMessage, onReadAgain, details = null, detailsBusy = false, onReadDetails, team = false, accept, acceptNeedsUpdate = false, decline, declineNeedsUpdate = false, suggests = true }: {
+  /** Suggested replies are open on this plan (Pro and TRYBE MVP Plus): TRYBE
+   *  MVP Free was told the Message button offers one. */
+  suggests?: boolean
   /** The latest read of TRYBE's brand list, or null before the first. */
   read: InvitesRead | null
   /** Why the latest read failed, or null. */
@@ -213,7 +216,7 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
                 <PenLine size={13} /> Write scripts
               </button>
               {onMessage && (
-                <button type="button" data-tour="inv-message" onClick={() => onMessage(f.brandId, name)} title={`Opens your chat with ${name} in Inbox, where you write or get a suggested reply and send it on TRYBE.`}
+                <button type="button" data-tour="inv-message" onClick={() => onMessage(f.brandId, name)} title={suggests ? `Opens your chat with ${name} in Inbox, where you write or get a suggested reply and send it on TRYBE.` : `Opens your chat with ${name} in Inbox, where you write your message and send it on TRYBE.`}
                   className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                   <MessageCircle size={13} /> Message
                 </button>

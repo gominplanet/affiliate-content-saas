@@ -873,7 +873,9 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
           <button onClick={() => void copyWeek()} disabled={!tasksTotal} className={btn} style={{ border: '1px solid var(--border)' }}>{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy the week'}</button>
           <button onClick={printWeek} disabled={!tasksTotal} className={btn} style={{ border: '1px solid var(--border)' }}><Printer size={13} /> Print the week</button>
         </div>
-        <p className="text-[12px] mt-1.5" style={soft}>The weekly planner has this week&rsquo;s jobs, a 7 day calendar, a page per product you have on hand with 5 video guidelines and the brand&rsquo;s best videos (QR codes), samples on the way, and your money as charts.</p>
+        {/* Said only where the planner is offered: in the TRYBE-only app a
+            Free member has no planner button, and nothing Pro is sold there. */}
+        {(!free || proAsk) && <p className="text-[12px] mt-1.5" style={soft}>The weekly planner has this week&rsquo;s jobs, a 7 day calendar, a page per product you have on hand with 5 video guidelines and the brand&rsquo;s best videos (QR codes), samples on the way, and your money as charts.</p>}
         {exporting && <p className="text-[12px] mt-1 inline-flex items-center gap-1" style={soft}>{exporting}</p>}
       </div>
     </div>

@@ -62,7 +62,10 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
       {docs.length === 0 ? (
         <p className="mt-1 text-[12.5px]" style={soft}>{canAdd
           ? <>If {brandName} sent a PDF with instructions for its videos, add it here. MVP reads every page, pictures included, and the scripts follow it.</>
-          : <>MVP reading a PDF {brandName} sent you, so the scripts follow it, is part of MVP Pro.</>}</p>
+          // Never "part of MVP Pro" here: TRYBE MVP Free sees this too, and
+          // nothing Pro is offered to it in the TRYBE-only app (overnight
+          // audit, 2026-12-20). The scripts still follow the brand's brief.
+          : <>On your plan MVP does not read PDFs {brandName} sent you in chat. The scripts follow its brief on TRYBE.</>}</p>
       ) : (
         <ul className="mt-1 space-y-1 text-[12.5px]">
           {docs.map((l) => (

@@ -53,8 +53,8 @@ check('the page shows the server\'s reason with the count', /reasons\.push\(r\.e
 // says which brands moved there and opens it, and the toast does too.
 {
   const STAR = read('components/labs/TrybeStarBrands.tsx')
-  check('Star brands names the brands that moved to Ready to send, with a way there', /setMoved\(done\.map\(\(id\) => names\.get\(id\)/.test(STAR) && /in Ready to send now, so/.test(STAR) && /<button onClick=\{onOpenQueue\}/.test(STAR) && /onOpenQueue=\{\(\) => setTab\('queue'\)\}/.test(UI))
-  check('a request written from a list that stays open says where it went', /action: \{ label: 'Open Ready to send', onClick: \(\) => setTab\('queue'\) \}/.test(UI) && /return written\n  \}/.test(UI))
+  check('Star brands names the brands that moved to Ready to send, with a way there', /setMoved\(done\.map\(\(id\) => names\.get\(id\)/.test(STAR) && /in Ready to send now, so/.test(STAR) && /<button onClick=\{onOpenQueue\}/.test(STAR) && /onOpenQueue=\{\(\) => go\('queue'\)\}/.test(UI))
+  check('a request written from a list that stays open says where it went', /action: \{ label: 'Open Ready to send', onClick: \(\) => go\('queue'\) \}/.test(UI) && /return written\n  \}/.test(UI))
   check('the left-out count says what it holds', /more you already wrote to, sent or passed on are left out/.test(STAR) && !/more already on your list/.test(STAR))
 }
 check('the core message card no longer warns about pay words', !/termsHits\(core\)/.test(UI) && !/coreHits/.test(UI))

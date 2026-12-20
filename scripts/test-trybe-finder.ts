@@ -197,7 +197,7 @@ check('Make videos step 3 says when you already filmed the product on Amazon', /
     /MVP has not counted Meta ads for/.test(C))
   const O = read('components/labs/TrybeOutreach.tsx')
   check('and the count is offered right there with the filter on',
-    /filters\.spending && \(live\.unknownBy\?\.spending \?\? 0\) > 0 && canPlaybook[\s\S]{0,200}checkMetaAds\(\)/.test(O))
+    /filters\.spending && \(live\.unknownBy\?\.spending \?\? 0\) > 0 && canCountMeta[\s\S]{0,200}checkMetaAds\(\)/.test(O))
 }
 
 if (failed) { console.error(`\n${failed} TRYBE finder check(s) failed`); process.exit(1) }

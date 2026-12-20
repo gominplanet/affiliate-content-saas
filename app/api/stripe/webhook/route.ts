@@ -334,7 +334,12 @@ export async function POST(request: NextRequest) {
         return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP Plus needs its SQL: the trybe_plan columns)', { message: 'integrations.trybe_plan does not exist yet' })
       }
       let tSub: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
-      try { tSub = session.subscription ? await stripe.subscriptions.retrieve(session.subscription) : null } catch { /* the subscription event writes it too */ }
+      try { tSub = session.subscription ? await stripe.subscriptions.retrieve(session.subscription) : null } catch { /* answered below */ }
+      // A subscription Stripe did not answer for is not taken as active: the
+      // event is handed back for Stripe to send again, so the free days are
+      // checked and recorded (one trial per creator) once it can be read
+      // (overnight audit, 2026-12-20).
+      if (session.subscription && !tSub) return releaseAndRetry(admin, event.id, 'checkout.session.completed (TRYBE MVP Plus: the subscription could not be read)', { message: 'stripe.subscriptions.retrieve failed' })
       let tPeriod = periodOf(tSub)
       let tStatus = String(tSub?.status || 'active')
       // THE 3 FREE DAYS (lib/trybe-plan TRYBE_TRIAL): a monthly signup arrives

@@ -67,7 +67,8 @@ const day = (at: string | null) => { const t = at ? Date.parse(at) : NaN; return
 const compact = (n: number | null) => (n == null ? null : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K` : String(n))
 
 async function post(body: Record<string, unknown>) {
-  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  // A deadline, so a stalled answer says so instead of spinning for ever.
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) })
   const j = await res.json().catch(() => ({}))
   if (!res.ok || j.ok === false) throw new Error(j.error || `MVP answered ${res.status}`)
   return j
@@ -105,7 +106,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(API, { cache: 'no-store' })
+      const res = await fetch(API, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.error || `MVP answered ${res.status}`)
       setData(j as Data)

@@ -107,7 +107,10 @@ export const TRYBE_LEGACY_PRICES: Readonly<Record<string, 'month' | 'year'>> = {
 export function trybeIntervalOfPrice(priceId: string | null | undefined): 'month' | 'year' | null {
   if (!priceId) return null
   const ids = trybePriceIds()
-  return ids.month && priceId === ids.month ? 'month' : priceId === ids.year ? 'year' : TRYBE_LEGACY_PRICES[priceId] ?? null
+  // The $39 price in code is always Plus, even while an env value names
+  // another month price (overnight audit, 2026-12-20): members already on
+  // it keep their plan whatever STRIPE_PRICE_TRYBE_MONTH later says.
+  return (ids.month && priceId === ids.month) || priceId === TRYBE_MONTH_PRICE_ID ? 'month' : priceId === ids.year ? 'year' : TRYBE_LEGACY_PRICES[priceId] ?? null
 }
 
 export const PAID_VIDEOS_MONTHLY = 250
@@ -252,7 +255,12 @@ export const TRYBE_NO_TRIAL_UNDER_BUTTON = `Charged $${TRYBE_PLAN_PRICE.month} w
 export const TRYBE_TRIAL_CHECKOUT_NOTE =`You pay $0 today. ${TRYBE_PLAN_NAME} is charged $${TRYBE_PLAN_PRICE.month} on day ${TRYBE_TRIAL_DAYS + 1} unless you cancel before then from Billing in MVP. ${TRYBE_TRIAL_ONCE}`
 
 /** The server actions TRYBE MVP Plus adds to TRYBE MVP Free's. */
-export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply'])
+// meta_ads (overnight audit, 2026-12-20): Star brands, a Plus page, has the
+// member's SCOUT count each brand's Meta ads and saves the counts here; the
+// save was refused on Plus, so every count Plus ran was lost. No AI: SCOUT
+// reads Meta's Ad Library in the member's own Chrome, and a count kept less
+// than six days is never replaced by a member.
+export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply', 'meta_ads'])
 
 /** The TRYBE pages TRYBE MVP Plus opens beyond TRYBE MVP Free's (lib/trybe-free
  *  FREE_TABS). Star brands and What changed since 2026-12-19 (Seb: "If I'm on

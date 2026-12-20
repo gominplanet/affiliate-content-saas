@@ -311,6 +311,10 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       onConvos?.(list)
       if (!list.length) setListNote(listOf(r.json).length ? `MVP could not read TRYBE's conversations. TRYBE sent: ${shapeOf(r.json)}.` : 'No conversations on TRYBE yet.')
       return list
+    } catch (e) {
+      // A read that threw said nothing, and the list kept spinning (overnight audit, 2026-12-20).
+      setListNote(`MVP could not read your TRYBE chats (${e instanceof Error ? e.message : 'no answer'}). Press Refresh.`)
+      return null
     } finally { setLoadingList(false); listing.current = false }
   }, [myName, onConvos]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -537,7 +541,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
           hold it to the card, and long words wrap. */}
       <div className="grid md:grid-cols-[18rem_minmax(0,1fr)] min-h-[28rem]">
         <div data-tour="ibx-list" className="border-b md:border-b-0 md:border-r overflow-y-auto max-h-[22rem] md:max-h-[36rem]" style={{ borderColor: 'var(--border)' }}>
-          {convos === null && <p className="p-4 text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your conversations...</p>}
+          {convos === null && !listNote && <p className="p-4 text-[12px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your conversations...</p>}
           {listNote && <p className="p-4 text-[12px]" style={{ color: convos?.length ? 'inherit' : AMBER }}>{listNote}</p>}
           {convos !== null && convos.length > 0 && (
             <div data-tour="ibx-search" className="sticky top-0 z-[1] px-3 py-2 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>

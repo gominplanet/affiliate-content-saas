@@ -50,6 +50,44 @@ check('sales tracking: pay words come from the shared copy, the member\u2019s ow
 check('sales tracking: a view with no pay words never blanks the shared listing', /const pay = p\.listing && p\.listing\.trim\(\) \? \{/.test(ATT) && /updated_at: new Date\(\)\.toISOString\(\), \.\.\.pay,/.test(ATT))
 check('sales tracking: reads past 1,000 rows are paged', /async function allPages<T>/.test(ATT) && !/\.limit\(5000\)/.test(ATT) && !/\.limit\(2000\)/.test(ATT))
 
+// ── Billing and the usage page ───────────────────────────────────────────────
+const HOOK = read('app/api/stripe/webhook/route.ts')
+const SUMMARY = read('app/api/usage/summary/route.ts')
+const PLAN = read('lib/trybe-plan.ts')
+check('webhook: a TRYBE MVP Plus checkout whose subscription Stripe did not answer for is sent again, never taken as active', /if \(session\.subscription && !tSub\) return releaseAndRetry\(admin, event\.id, 'checkout\.session\.completed \(TRYBE MVP Plus: the subscription could not be read\)'/.test(HOOK))
+check('plan: the $39 price in code is always read as Plus monthly', /\|\| priceId === TRYBE_MONTH_PRICE_ID \? 'month'/.test(PLAN))
+check('usage page: thumbnails count every kind of thumbnail, product thumbnails included', /const THUMB_FEATURES = \[\.\.\.PRIMARY_FEATURE\.thumbnail, 'yt_thumb_graphic'\]/.test(SUMMARY))
+check('usage page: Plus sees its AI reads of brand replies', /add\('trybeReplyReads', 'AI reads of brand replies'/.test(SUMMARY))
+check('usage page: no Video Builder or music row while video editing is off', /if \(!VIDEO_EDITING_OFF\) add\('trybeVideos'/.test(SUMMARY) && /if \(!VIDEO_EDITING_OFF\) add\('trybeMusic'/.test(SUMMARY))
+check('usage page: Pro sees find moments', /findMoments/.test(SUMMARY))
+
+// ── Reads that failed or stopped short, said as such ─────────────────────────
+const SAMPLES = read('app/api/labs/trybe/samples/route.ts')
+const FILMED = read('lib/amazon-filmed.ts')
+check('what changed: which brands are yours is read 150 ids at a time, all of them, and a failed read says so', /for \(let i = 0; i < ids\.length; i \+= 150\)/.test(R) && !/ids\.slice\(0, 1000\)/.test(R) && /MVP could not read which of these brands are yours/.test(R))
+check('samples: a brand id goes into no filter unless it looks like one', /brand_id: \/\^\[A-Za-z0-9_-\]\{4,80\}\$\/\.test\(text\(body\.brandId, 80\)\)/.test(SAMPLES) && !/q\.or\(`brand_id\.eq\./.test(SAMPLES))
+check('samples: a brand name with brackets or a comma still finds its own row', /\.ilike\('brand_name', exactName\)/.test(SAMPLES) && !/replace\(\/\[%,\(\)\]\/g, ' '\)/.test(SAMPLES))
+check('match my Amazon request: a failed brand read leaves "not read", never "not tied"', /if \(failed\(cat\) \|\| failed\(kept\)\) return out/.test(FILMED) && /if \(failed\(own\) \|\| failed\(cc\)\) return out/.test(FILMED))
+check('brand page: a failed read of the brand, your standing or its history is said, not shown as a fact', /if \(dirQ\.error \|\| mineQ\.error \|\| chQ\.error\) return NextResponse\.json\(\{ error: `MVP could not read this brand just now/.test(R))
+check('Match my TikTok and Star brands: every call has a deadline', /signal: AbortSignal\.timeout\(90_000\)/.test(read('components/labs/TrybeTikTokMatch.tsx')) && /signal: AbortSignal\.timeout\(60_000\)/.test(read('components/labs/TrybeTikTokMatch.tsx')) && /signal: AbortSignal\.timeout\(90_000\)/.test(read('components/labs/TrybeStarBrands.tsx')))
+
+// ── TRYBE screens: nothing offered that fails, nothing said that is not so ───
+const OUT = read('components/labs/TrybeOutreach.tsx')
+const TPLAN = read('lib/trybe-plan.ts')
+check('Find brands: My top 100 (a Pro AI read) is not offered on TRYBE MVP Free or Plus', /\{!free && <button onClick=\{\(\) => void runTop100\(\)\}/.test(OUT))
+check('Meta ad counts: Plus may save them (Star brands counts them), Free is not offered the button', /PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set\(\['suggest_reply', 'meta_ads'\]\)/.test(TPLAN) && /const canCountMeta = canPlaybook && \(!free \|\| paid\)/.test(OUT) && !/\{canPlaybook && todoMeta > 0/.test(OUT) && !/\{canPlaybook && \(live\.metaTodo/.test(OUT))
+check('Edited videos: no button into the dormant Video Builder while editing is off', /<TrybeEditedVideos editingOff=\{editingOff\}/.test(OUT) && /\{!editingOff && <button onClick=\{onBuilder\}/.test(read('components/labs/TrybeEditedVideos.tsx')) && /g\.product && g\.brandId && !editingOff/.test(read('components/labs/TrybeEditedVideos.tsx')))
+check('Ready to send: a request in the creator’s own words is never labelled as written from the brand’s website', /ownWords=\{free\}/.test(OUT) && /Your own message, as you wrote it/.test(OUT))
+check('Ready to send: Free and Plus are not promised a daily find they do not have', /\{free\s*\? <>Pick brands in Find brands and add them here with your own message/.test(OUT))
+check('Free banner: offers Plus, never sells Pro features that are not so', !/suggests your replies and writes as many scripts as you need/.test(OUT) && !/Pro rewrites it for each brand from its website/.test(OUT))
+check('tabs: every button switches pages through go(), which clears a locked page', !/\bsetTab\('[a-zA-Z0-9]+'\)/.test(OUT.split('\n').slice(760).join('\n')))
+check('brand scripts: Plus is told its sets come back with its billing month, not the 1st', /: free\.plan \? `\$\{free\.left != null \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', false, free\.resetsOn \?\? null\)/.test(read('components/labs/TrybeCreate.tsx')))
+check('Inbox: a failed or thrown read says so, never spins for ever', /convos === null && !listNote &&/.test(read('components/labs/TrybeInbox.tsx')) && /MVP could not read your TRYBE chats/.test(read('components/labs/TrybeInbox.tsx')))
+check('Saved scripts: one clear at a time per set, from the list as it is now', /busy=\{busy === s\.id \|\| !!busy\?\.startsWith\(`\$\{s\.id\}:`\)\}/.test(read('components/labs/TrybeSavedScripts.tsx')) && /filter\(\(w\) => w !== v\)/.test(read('components/labs/TrybeSavedScripts.tsx')))
+check('Your week: the planner is described only where it is offered', /\{\(!free \|\| proAsk\) && <p className="text-\[12px\] mt-1\.5" style=\{soft\}>The weekly planner has/.test(read('components/labs/TrybeWeek.tsx')))
+check('Invites: Free is not promised a suggested reply', /suggests=\{hasPlus\}/.test(OUT) && /suggests \? `Opens your chat/.test(read('components/labs/TrybeInvites.tsx')))
+check('Brand docs: Free is not sold Pro', !/is part of MVP Pro\./.test(read('components/labs/TrybeBrandDocs.tsx')))
+
 // ── No amount MVP made up, however it is written ─────────────────────────────
 for (const [text, caught] of [
   ['My rate is \u00a3150 per video.', true], ['My rate is \u20ac150 per video.', true], ['My rate is 150$ per video.', true],

@@ -109,8 +109,10 @@ export default function TrybeSavedScripts({ refreshKey = 0, brandId, brandName }
     setBusy(key)
     try {
       await clearSavedScript(s.id, i, v)
-      const videos = (s.plan.videos || []).filter((_, j) => j !== i)
-      setSets((ss) => (ss || []).map((x) => (x.id === s.id ? { ...x, plan: { ...x.plan, videos } } : x)).filter((x) => (x.plan.videos?.length || 0) > 0))
+      // From the list as it is now, never the one this press saw: a second
+      // clear in the same set brought the first one back (overnight audit,
+      // 2026-12-20). The set's other clears wait while one is in flight.
+      setSets((ss) => (ss || []).map((x) => (x.id === s.id ? { ...x, plan: { ...x.plan, videos: (x.plan.videos || []).filter((w) => w !== v) } } : x)).filter((x) => (x.plan.videos?.length || 0) > 0))
       const name = v.angle || HOOK_STYLE_WORDS[v.style]
       toast.success(how === 'shot' ? `Shot it: "${name}" is off your list.` : `Deleted "${name}".`, { action: { label: 'Undo', onClick: () => void undoOne(s, i, v) }, duration: 8000 })
     } catch (e) { toast.error(`Not cleared: ${e instanceof Error ? e.message : 'MVP did not answer'}. It is still on your list.`) }
@@ -173,7 +175,7 @@ export default function TrybeSavedScripts({ refreshKey = 0, brandId, brandName }
                         onFilm={() => setFilming({ title: `${i + 1}. ${v.angle || HOOK_STYLE_WORDS[v.style]}`, say: v.say?.length ? v.say : [v.hook, ...v.beats].filter(Boolean), broll: v.broll || [], shot: v.shot || null, forBrief: v.forBrief || null, onScreen: v.onScreen || null })}
                         footer={<>
                           {v.forBrief && <p className="mt-1.5 text-[12.5px]" style={{ color: GREEN }}>For the brief: {v.forBrief}</p>}
-                          <ScriptDoneBar busy={busy === `${s.id}:${i}`} onShot={() => void clearOne(s, i, 'shot')} onDelete={() => void clearOne(s, i, 'delete')} />
+                          <ScriptDoneBar busy={busy === s.id || !!busy?.startsWith(`${s.id}:`)} onShot={() => void clearOne(s, i, 'shot')} onDelete={() => void clearOne(s, i, 'delete')} />
                         </>} />
                     ))}
                   </ol>

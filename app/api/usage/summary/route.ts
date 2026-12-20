@@ -33,17 +33,20 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe } from '@/lib/stripe'
 import { healBillingPeriod, needsPeriodHeal } from '@/lib/billing-period-heal'
-import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS, PRO_SCRIPTS_MONTHLY } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS, PRO_SCRIPTS_MONTHLY, PAID_REPLY_READS_MONTHLY, TRIAL_REPLY_READS } from '@/lib/trybe-plan'
+import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
+import { findMomentsAllowance, FIND_MOMENTS_FEATURE } from '@/lib/find-moments-limit'
+import { utcDayStart } from '@/lib/partner-post-limit'
 import { editAllowance } from '@/lib/review-edit-server'
 
 export const dynamic = 'force-dynamic'
 
 // Feature names, kept in lockstep with the enforcing paths.
-const THUMB_FEATURES = [
-  'yt_thumb_gptimage', 'yt_thumb_kontext_image', 'yt_thumb_flux_image',
-  'yt_thumb_flux_lora_image', 'yt_thumb_nanobanana_image', 'yt_thumb_ideogram_image',
-  'yt_thumb_graphic',
-]
+// The thumbnail gate's own list (lib/usage-cap PRIMARY_FEATURE.thumbnail, the
+// Launchpad product thumbnails included) plus the graphic, as every
+// thumbnail gate counts them. The product thumbnails were left out here, so
+// the page showed fewer used than the gate counted (overnight audit, 2026-12-20).
+const THUMB_FEATURES = [...PRIMARY_FEATURE.thumbnail, 'yt_thumb_graphic']
 const META_FEATURE = 'yt_meta_title_strategist'
 
 interface Bucket {
@@ -92,19 +95,26 @@ export async function GET() {
         return error ? null : (count ?? 0)
       } catch { return null }
     }
-    const [videos, sets, briefs, replies, music] = await Promise.all([
-      editAllowance(db, user.id, 'trial', 'trybe').catch(() => null),
-      since([PAID_CAPPED.video_plan.feature]), since([PAID_CAPPED.brief_read.feature]), since([PAID_CAPPED.suggest_reply.feature]), since(['music_bed']),
+    const [videos, sets, briefs, replies, music, replyReads] = await Promise.all([
+      VIDEO_EDITING_OFF ? Promise.resolve(null) : editAllowance(db, user.id, 'trial', 'trybe').catch(() => null),
+      since([PAID_CAPPED.video_plan.feature]), since([PAID_CAPPED.brief_read.feature]), since([PAID_CAPPED.suggest_reply.feature]),
+      VIDEO_EDITING_OFF ? Promise.resolve(null) : since(['music_bed']),
+      since(['attribution_reply_read']),
     ])
     const plusBuckets: Bucket[] = []
     const add = (key: string, label: string, used: number | null | undefined, limit: number) => {
       if (typeof used === 'number') plusBuckets.push({ key, label, used, limit, remaining: Math.max(0, limit - used) })
     }
-    add('trybeVideos', 'Video Builder videos', videos?.used, caps.videos)
+    // No Video Builder or music rows while video editing is off (lib/video-
+    // editing): the plan is sold without them (overnight audit, 2026-12-20).
+    if (!VIDEO_EDITING_OFF) add('trybeVideos', 'Video Builder videos', videos?.used, caps.videos)
     add('trybeScripts', 'Sets of brand scripts', sets, caps.scriptSets)
     add('trybeBriefs', 'Brief reads', briefs, caps.briefReads)
     add('trybeReplies', 'Suggested replies', replies, caps.replies)
-    add('trybeMusic', 'New music tracks', music, caps.music)
+    // Sales tracking's AI reads of what brands answer (app/api/attribution),
+    // the same count, window and trial number as its gate.
+    add('trybeReplyReads', 'AI reads of brand replies', replyReads, trialing ? TRIAL_REPLY_READS : PAID_REPLY_READS_MONTHLY)
+    if (!VIDEO_EDITING_OFF) add('trybeMusic', 'New music tracks', music, caps.music)
     return NextResponse.json({ tier, buckets: plusBuckets, resetLabel: win.resetLabel, lifetime: false, introNote: trialing ? TRYBE_TRIAL_HOLDS : null })
   }
 
@@ -237,6 +247,19 @@ export async function GET() {
         // TRYBE brand scripts (Seb, 2026-12-20: 100 sets a month), the same
         // count, window and first-week quarter as the TRYBE route's gate.
         push('trybeScripts', 'Sets of brand scripts', await countFeatures([PAID_CAPPED.video_plan.feature]), ic(PRO_SCRIPTS_MONTHLY))
+        // Clip Factory's find moments (lib/find-moments-limit), the same
+        // allowance, window and first-week quarter as its gate. The page said
+        // anything not listed has no limit, while this one stops at 30
+        // (overnight audit, 2026-12-20).
+        const fm = findMomentsAllowance(cohort, tier, startISO)
+        if (fm.per === 'month') push('findMoments', 'Find moments', await countFeatures([FIND_MOMENTS_FEATURE]), ic(fm.limit))
+        else {
+          try {
+            const { count, error } = await admin.from('ai_usage').select('id', { count: 'exact', head: true })
+              .eq('user_id', user.id).eq('feature', FIND_MOMENTS_FEATURE).gte('created_at', utcDayStart().toISOString())
+            if (!error) push('findMomentsToday', 'Find moments today', count ?? 0, fm.limit)
+          } catch { /* left out, never shown as 0 */ }
+        }
       }
       // Amazon-style designed social graphics — now finite + metered on Studio
       // and Pro too, so show their bars (Amazon renders these in the branch

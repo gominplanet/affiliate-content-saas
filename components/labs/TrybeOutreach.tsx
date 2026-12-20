@@ -38,8 +38,8 @@ import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
-import { PLUS_OFFERED, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
-import { PlusLocked, PlusCapNote } from '@/components/trybe/PlusNudge'
+import { PLUS_OFFERED, PLUS_TOPBAR_LINE, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
+import { PlusLocked, PlusCapNote, SeePlus } from '@/components/trybe/PlusNudge'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
@@ -1360,6 +1360,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const canHarvest = scoutAtLeast(scoutVersion, SCOUT_TRYBE_HARVEST_MIN_VERSION)
   // 1.45.0: TRYBE's Top 100 and Meta's Ad Library (Cole's picks).
   const canPlaybook = !preview && access === 'granted' && scoutAtLeast(scoutVersion, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION)
+  // Counting Meta ads saves the counts (meta_ads): Pro and TRYBE MVP Plus.
+  // TRYBE MVP Free was offered the button and every save was refused.
+  const canCountMeta = canPlaybook && (!free || paid)
   // Read once a day by itself, quietly, when the page opens.
   // THE TEAM'S TOP 100, ONE DAILY CHAIN (review 2026-10-24: two jobs read
   // the same list and asked TRYBE for the same scripts on every first visit).
@@ -1514,7 +1517,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       await load()
       setLiveNonce(n => n + 1)
       if (line) {
-        if (added) toast.success(line, { duration: 10000, action: { label: 'Open Ready to send', onClick: () => setTab('queue') } })
+        if (added) toast.success(line, { duration: 10000, action: { label: 'Open Ready to send', onClick: () => go('queue') } })
         else if (auto) toast.message(line, { duration: 10000 })
       }
     }
@@ -1593,7 +1596,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
    *  daily run: it also drafts the best ones into Ready to send. */
   async function findBrands(auto = false) {
     if (access !== 'granted') { toast.error('Allow SCOUT on TRYBE first'); return }
-    if (!core.trim()) { toast.error('Write your core message first'); setTab('find'); return }
+    if (!core.trim()) { toast.error('Write your core message first'); go('find'); return }
     if (!(await saveSettings(true))) return
     const notes: string[] = []
     setFindNotes([])
@@ -2080,7 +2083,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       if (r.failed) toast.error(notWritten(r.failed, r.reasons), { duration: 15000 })
       // Written from a list that stays open (Star brands, a brand's details):
       // the brand leaves that list, so the toast says where it went and opens it.
-      if (r.ok) { if (only) toast.success(`${r.ok} added to Ready to send`, { duration: 10000, action: { label: 'Open Ready to send', onClick: () => setTab('queue') } }); else { toast.success(`${r.ok} added to Ready to send`); setTab('queue') } }
+      if (r.ok) { if (only) toast.success(`${r.ok} added to Ready to send`, { duration: 10000, action: { label: 'Open Ready to send', onClick: () => go('queue') } }); else { toast.success(`${r.ok} added to Ready to send`); go('queue') } }
       if (!ready.length) toast.message(only?.length === 1 ? 'That brand is already in Ready to send or sent.' : 'None of those could be drafted: they are already in your queue or sent.')
       if (!only) setLivePick(new Set())
     } catch (e) {
@@ -2634,7 +2637,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     const r = await draftIds(ids)
     setFinding(null)
     if (r.failed) toast.error(notWritten(r.failed, r.reasons), { duration: 15000 })
-    if (r.ok) { toast.success(`${r.ok} added to Ready to send`); setTab('queue') }
+    if (r.ok) { toast.success(`${r.ok} added to Ready to send`); go('queue') }
     setSelected(new Set())
     await load()
   }
@@ -3130,9 +3133,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">TRYBE MVP Free</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands, see the Top 100, request brands with your own message ({FREE_DAILY_SENDS} a day), answer your inbox, upload your videos, track your earnings and write {FREE_BRAND_SCRIPTS} brand scripts a month. It all runs through SCOUT, our free Chrome extension. Pro writes each brand its own message, finds 20 new brands for you every day, suggests your replies and writes as many scripts as you need.</p>
+            {/* The next plan up is TRYBE MVP Plus, never Pro (Seb, 2026-12-19):
+                this said Pro suggests replies and writes "as many scripts as
+                you need", neither true (overnight audit, 2026-12-20). */}
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands, see the Top 100, request brands with your own message ({FREE_DAILY_SENDS} a day), answer your inbox, upload your videos, track your earnings and write {FREE_BRAND_SCRIPTS} brand scripts a month. It all runs through SCOUT, our free Chrome extension.{PLUS_OFFERED ? ` ${PLUS_TOPBAR_LINE}` : ''}</p>
           </div>
-          <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
+          <SeePlus solid />
         </section>
       )}
 
@@ -3205,7 +3211,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             : { done: access === 'granted' && !inboxError, title: 'Signed in to TRYBE', ok: 'MVP can read your TRYBE.', todo: inboxError ? `TRYBE did not answer: ${inboxError}. Open jointrybe.com in this Chrome and sign in.` : 'Open jointrybe.com in this Chrome and sign in.',
                 action: <a href="https://jointrybe.com" target="_blank" rel="noopener noreferrer" className={btn} style={{ border: '1px solid var(--border)' }}>Open jointrybe.com <ExternalLink size={12} /></a> },
           { done: !!saved?.core.trim(), title: 'Your core message', ok: 'Written.', todo: 'What every brand reads, in your words. Write it once in Find brands.',
-            action: <button onClick={() => { setTab('find'); setEditingCore(true); window.setTimeout(() => document.getElementById('trybe-core-message')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80) }} className={btn} style={{ border: '1px solid var(--border)' }}>Write it</button> },
+            action: <button onClick={() => { go('find'); setEditingCore(true); window.setTimeout(() => document.getElementById('trybe-core-message')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80) }} className={btn} style={{ border: '1px solid var(--border)' }}>Write it</button> },
           // No niche step (Seb, 2026-10-14: "niche should not be in there.. since
           // it may change depending on what users are searching for"). The
           // search lives in Find brands, and changes with every search.
@@ -3247,10 +3253,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* The numbers that matter today. */}
       {!preview && !v2 && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat accent={PURPLE} label="Used of your daily cap" value={`${used} of ${savedCap}`} hint={remaining ? `${remaining} more can go now` : opensWords(freeAt)} onClick={() => setTab('sent')} />
-        <Stat accent="#0E7490" label="Ready to send" value={String(queue.length)} hint={queue.length ? 'Messages written' : 'Nothing written yet'} onClick={() => setTab('queue')} />
-        <Stat accent={GREEN} label="Replied this week" value={inbox || repliedCount ? String(repliedWeek) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox || repliedCount ? `${repliedCount} of ${wentCount} sent have replied` : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={repliedWeek ? GREEN : undefined} onClick={() => setTab('sent')} />
-        <Stat accent="#DB2777" label="Unread chats" value={inbox ? String(unread) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox ? (unread ? 'With new messages, group chats left out' : 'All caught up') : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={unread ? PURPLE : undefined} onClick={() => setTab('inbox')} />
+        <Stat accent={PURPLE} label="Used of your daily cap" value={`${used} of ${savedCap}`} hint={remaining ? `${remaining} more can go now` : opensWords(freeAt)} onClick={() => go('sent')} />
+        <Stat accent="#0E7490" label="Ready to send" value={String(queue.length)} hint={queue.length ? 'Messages written' : 'Nothing written yet'} onClick={() => go('queue')} />
+        <Stat accent={GREEN} label="Replied this week" value={inbox || repliedCount ? String(repliedWeek) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox || repliedCount ? `${repliedCount} of ${wentCount} sent have replied` : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={repliedWeek ? GREEN : undefined} onClick={() => go('sent')} />
+        <Stat accent="#DB2777" label="Unread chats" value={inbox ? String(unread) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox ? (unread ? 'With new messages, group chats left out' : 'All caught up') : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={unread ? PURPLE : undefined} onClick={() => go('inbox')} />
       </div>}
       {/* The menu count and Today depend on this save: a failure is said here. */}
       {alertsError && <p className="text-[12px] -mt-2 mb-3 inline-flex items-center gap-1" style={{ color: AMBER }}><AlertTriangle size={12} /> The inbox was read, but the reply alert for the menu and Today could not be saved: {alertsError}</p>}
@@ -3366,10 +3372,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           TRYBE. Read from TRYBE's own Pending Requests box when the page opens. */}
       {tab === 'invites' && !preview && (canRequests
         ? (boxInvites || boxFailed || boxBusy)
-          ? <TrybeInvites read={boxInvites ? { at: boxInvites.at, complete: true, pages: 1, invites: boxInvites.invites } : null} failed={boxFailed} reading={boxBusy ? 'one moment' : null} scout={scoutOpens}
+          ? <TrybeInvites suggests={hasPlus} read={boxInvites ? { at: boxInvites.at, complete: true, pages: 1, invites: boxInvites.invites } : null} failed={boxFailed} reading={boxBusy ? 'one moment' : null} scout={scoutOpens}
               details={boxInvites?.details ?? null}
               onOpen={(id, nm) => setDossierOf({ id, name: nm })} onScripts={(id, nm) => { setScriptsFor({ id, name: nm }); go('create') }} onReadAgain={() => void loadBoxInvites(true)}
-              onMessage={canInbox ? (id, nm) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id, name: nm }, invite: true })); setTab('inbox') } : undefined}
+              onMessage={canInbox ? (id, nm) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id, name: nm }, invite: true })); go('inbox') } : undefined}
               accept={canAccept ? acceptHere : undefined} acceptNeedsUpdate={!canAccept}
               decline={canDecline ? declineHere : undefined} declineNeedsUpdate={canAccept && !canDecline} />
           : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Checking TRYBE for brands that invited you...</p>
@@ -3377,14 +3383,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <p className="text-[14px] font-semibold">{savedAlerts.invites > 0 ? `${savedAlerts.invites} brand${savedAlerts.invites === 1 ? '' : 's'} invited you on TRYBE, as MVP last checked.` : 'Brands that invite you on TRYBE show here.'}</p>
             <p className="text-[13px] mt-1" style={soft}>MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome. Sign in to TRYBE on Today, then come back here to see each brand and accept it.</p>
           </div>)}
-      {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
+      {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => go('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
         free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial, resetsOn: paidInfo.resetsOn ?? null } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null}
         pro={!free && proInfo ? { left: proInfo.scriptsLeft, monthly: proInfo.scriptsMonthly, resetsOn: proInfo.resetsOn, onUsed: () => void load() } : null} />}
 
       {tab === 'studio' && (studio || paid) && !lockedTab && (editingOff
         ? <VideoEditingOff feature="The Video Builder" kept="Videos it already made are in Edited videos: watch, download and send them from there." />
         : <>{VIDEO_EDITING_OFF && <VideoEditingOff feature="The Video Builder" team />}<TrybeStudio canRead={canMyBrands} start={studioStart} /></>)}
-      {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }} />}
+      {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); go('inbox') }} />}
 
       {tab === 'filmed' && !lockedTab && (
         <TrybeTikTokMatch hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} scoutOpens={scoutOpens}
@@ -3405,7 +3411,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
 
       {tab === 'stars' && !lockedTab && (
-        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => setTab('queue')} scoutOpens={scoutOpens} actions={peekActions}
+        <TrybeStarBrands canCount={canPlaybook} cards={isAdmin} scoutVersion={scoutVersion} hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} onOpenQueue={() => go('queue')} scoutOpens={scoutOpens} actions={peekActions}
           // WHERE YOU ALREADY STAND WITH EACH BRAND (Seb, 2026-12-05): from your own
           // TRYBE: brands you work with, invites, requests waiting, and chats.
           standing={myStanding} onInvites={() => go('invites')}
@@ -3606,7 +3612,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           ) : (<>
             <p className="text-[12px] mt-1 mb-2" style={soft}>What every brand reads, in your words. MVP sends it nearly word for word: it adds a short hello to each brand by name on top, puts the brand&rsquo;s name where yours mentions a brand, and ends with your sign-off. Say who you are, what you make, and where to see your work (your links).</p>
             {/* TRYBE MVP FREE: the message goes as written (lib/trybe-free templateRequest). */}
-            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On {paid ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it. Pro rewrites it for each brand from its website.</p>}
+            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On {paid ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it.</p>}
             <textarea value={core} onChange={e => setCore(e.target.value)} rows={8} placeholder={STARTER}
               className="w-full rounded-lg border p-3 text-[13px] whitespace-pre-wrap" style={{ borderColor: 'var(--border)', background: 'var(--bg, transparent)' }} />
             <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -3685,10 +3691,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 </a>
               )}
               {!preview && <div data-tour="find-actions" className={layout ? 'w-full flex flex-wrap gap-2' : 'ml-auto flex flex-wrap gap-2'}>
-                <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ background: GREEN, color: '#fff' }}
+                {/* Pro only: it reads a top creator's profile with AI
+                    (top100_profile), which TRYBE MVP Free and Plus refuse, so
+                    the button failed on every press there (overnight audit,
+                    2026-12-20). Nothing Pro-only is offered in their app. */}
+                {!free && <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ background: GREEN, color: '#fff' }}
                   title="MVP reads your blog posts, social pushes, TRYBE submissions and the brands you work with, then finds 100 TRYBE brands new to you that spend on ads and send samples.">
                   {top100Busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} My top 100
-                </button>
+                </button>}
                 <button onClick={() => void refreshFromTrybe()} disabled={busy || access !== 'granted' || !canHarvest} className={btn} style={{ border: '1px solid var(--border)' }}
                   title={access !== 'granted' ? 'Allow SCOUT on TRYBE first (top of this page).' : !canHarvest ? 'Your SCOUT is too old to collect TRYBE\u2019s list. Chrome updates it within a day.' : busy ? `Busy: ${finding?.stage || 'sending'}. This unlocks when it finishes.` : "SCOUT collects TRYBE's list again now. It does this by itself once a day."}>
                   {finding ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Refresh from TRYBE
@@ -3723,7 +3733,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   Write each message as I tick its box
                 </label>
                 {autoBusy && <span className="inline-flex items-center gap-1" style={soft}><Loader2 size={11} className="animate-spin" /> Writing</span>}
-                {autoNote && <span style={{ color: autoNote.tone === 'ok' ? GREEN : autoNote.tone === 'warn' ? AMBER : RED }}>{autoNote.text}{autoNote.tone === 'ok' && /Ready to send/.test(autoNote.text) && <> <button onClick={() => setTab('queue')} className="font-semibold underline" style={{ color: PURPLE }}>Open Ready to send</button></>}</span>}
+                {autoNote && <span style={{ color: autoNote.tone === 'ok' ? GREEN : autoNote.tone === 'warn' ? AMBER : RED }}>{autoNote.text}{autoNote.tone === 'ok' && /Ready to send/.test(autoNote.text) && <> <button onClick={() => go('queue')} className="font-semibold underline" style={{ color: PURPLE }}>Open Ready to send</button></>}</span>}
               </div>
             )}
             {top100Busy && (
@@ -3831,7 +3841,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   <p className="text-[12px] mb-3" style={soft}>
                     Best bets ranks brands the way top TRYBE creators pick them: less competition (not on TikTok Shop), real ad spend. Each brand says why it ranks where it does.{' '}
                     <button onClick={() => setPicksHelp(true)} className="font-semibold underline" style={{ color: PURPLE }}>What it reads</button>
-                    {canPlaybook && todoMeta > 0 && (
+                    {canCountMeta && todoMeta > 0 && (
                       <>{' '}<button onClick={() => void checkMetaAds()} disabled={metaRun != null} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: PURPLE }}>
                         {metaRun != null ? <><Loader2 size={11} className="animate-spin" /> Reading Meta&rsquo;s Ad Library: {metaRun.done} of {metaRun.total} done</> : `Check ${todoMeta} brands for Meta ads`}
                       </button></>
@@ -3851,7 +3861,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span><b>Meta ads running</b>: proof a brand spends on ads. {shown.length ? `Checked for ${metaRead} of the ${shown.length} brands below.` : 'Checked once brands are listed below.'}</span>
-                    {canPlaybook && todoMeta > 0 && (
+                    {canCountMeta && todoMeta > 0 && (
                       <button onClick={() => void checkMetaAds()} disabled={metaRun != null} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: PURPLE }}>
                         {metaRun != null ? <><Loader2 size={11} className="animate-spin" /> Reading Meta&rsquo;s Ad Library: {metaRun.done} of {metaRun.total} done</> : `Check ${todoMeta} in Meta's Ad Library`}
                       </button>
@@ -3872,7 +3882,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               <p className="text-[12px] mb-3" style={{ color: live.readCounts.meta < live.readCounts.total ? AMBER : GREEN }}>
                 Meta ads counted for {live.readCounts.meta.toLocaleString()} of the {live.readCounts.total.toLocaleString()} brands matched{live.readCounts.meta < live.readCounts.total ? '; the rest are listed after, best rated first.' : '.'}
                 {live.readCounts.rankedBy === 'perReview' && ' TRYBE\u2019s list gives no creator counts, so this ranks by Meta ads per creator review, the closest it gives.'}
-                {canPlaybook && (live.metaTodo?.length ?? 0) > 0 && (
+                {canCountMeta && (live.metaTodo?.length ?? 0) > 0 && (
                   <>{' '}<button onClick={() => void checkMetaAds()} disabled={metaRun != null} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: PURPLE }}>
                     {metaRun != null ? <><Loader2 size={11} className="animate-spin" /> Reading Meta&rsquo;s Ad Library: {metaRun.done} of {metaRun.total} done</> : `Count Meta ads for the next ${Math.min(25, live.metaTodo?.length ?? 0)}`}
                   </button></>
@@ -4124,7 +4134,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             {live && <FinderFilterNote hiddenBy={live.hiddenBy} blankBy={live.blankBy} unknownBy={live.unknownBy} />}
             {/* SPENDING ON ADS NEEDS THE COUNT: offered right where it is
                 missing, not only under Best bets. */}
-            {live && filters.spending && (live.unknownBy?.spending ?? 0) > 0 && canPlaybook && (
+            {live && filters.spending && (live.unknownBy?.spending ?? 0) > 0 && canCountMeta && (
               <p className="text-[12px] mt-1.5" style={soft}>
                 <button onClick={() => void checkMetaAds()} disabled={metaRun != null} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-50" style={{ color: PURPLE }}>
                   {metaRun != null ? <><Loader2 size={11} className="animate-spin" /> Reading Meta&rsquo;s Ad Library: {metaRun.done} of {metaRun.total} done</> : 'Count their Meta ads now (25 at a time, through SCOUT)'}
@@ -4236,7 +4246,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             </div>
           </div>
           <p data-tour="rts-daily" className="text-[12px] mb-3" style={soft}>
-            {dailyFind && (!saved?.core.trim() || savedKey === prefsKey([], []))
+            {/* TRYBE MVP Free and Plus have no daily find (it runs on Pro only,
+                the THE DAILY FIND effect): the line promised one every day. */}
+            {free
+              ? <>Pick brands in Find brands and add them here with your own message. Skim, edit or remove, then press Send all.</>
+              : dailyFind && (!saved?.core.trim() || savedKey === prefsKey([], []))
               ? <>The daily messages are on, but they wait for a saved core message and a saved niche or keyword. Save both in Find brands.</>
               : dailyFind
               ? <>Every day, when you open this page, MVP and SCOUT find up to {DAILY_FIND} new brands that fit your niche and write their messages here.{lastFindAt ? ` Last found ${new Date(lastFindAt).toLocaleString()}.` : ''} Skim, edit or remove, then press Send all.</>
@@ -4272,9 +4286,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               ))}
             </div>
           )}
-          {!queue.length && <p data-tour="rts-empty" className="text-[13px]" style={soft}>No messages ready yet. <button onClick={() => setTab('find')} className="font-semibold underline" style={{ color: PURPLE }}>Pick brands in Find brands</button> and press Write messages.</p>}
+          {!queue.length && <p data-tour="rts-empty" className="text-[13px]" style={soft}>No messages ready yet. <button onClick={() => go('find')} className="font-semibold underline" style={{ color: PURPLE }}>Pick brands in Find brands</button> and press Write messages.</p>}
           <div className="space-y-3">
-            {queue.map(b => <QueueRow key={b.brand_id} b={b} stale={!!coreSavedAt && !!b.drafted_at && Date.parse(b.drafted_at) < Date.parse(coreSavedAt)} amazon={amz.brand(b.brand_id)} promotes={promotes(b)} busy={current === b.brand_id || scoutRun?.current?.id === b.brand_id} disabled={running} onSave={t => void saveDraft(b, t)} onRemove={() => void remove(b)} onRewrite={() => void rewrite([b])} rewriting={!!finding} scoutOpens={scoutOpens} onSendNow={t => void saveDraft(b, t).then(ok => { if (ok) void sendOne({ ...b, draft: t }) })} canSend={access === 'granted' && remaining > 0 && !finding} sendReason={finding ? `Busy: ${finding.stage}.` : sendBlocked} />)}
+            {queue.map(b => <QueueRow key={b.brand_id} b={b} ownWords={free} stale={!!coreSavedAt && !!b.drafted_at && Date.parse(b.drafted_at) < Date.parse(coreSavedAt)} amazon={amz.brand(b.brand_id)} promotes={promotes(b)} busy={current === b.brand_id || scoutRun?.current?.id === b.brand_id} disabled={running} onSave={t => void saveDraft(b, t)} onRemove={() => void remove(b)} onRewrite={() => void rewrite([b])} rewriting={!!finding} scoutOpens={scoutOpens} onSendNow={t => void saveDraft(b, t).then(ok => { if (ok) void sendOne({ ...b, draft: t }) })} canSend={access === 'granted' && remaining > 0 && !finding} sendReason={finding ? `Busy: ${finding.stage}.` : sendBlocked} />)}
           </div>
           {/* Brands skipped before Remove existed: put back, or off the page. */}
           {brands.some(b => b.status === 'skipped') && (
@@ -4334,25 +4348,25 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {/* EDITED VIDEOS (Seb, 2026-12-02: "so we can go back onto it if we need to change anything or download or submit"). */}
       {tab === 'edited' && (studio || paid) && !lockedTab && editingOff && <VideoEditingOff feature="Changing a video" kept />}
       {tab === 'edited' && (studio || paid) && !lockedTab && (
-        <TrybeEditedVideos onBuilder={() => go('studio')}
+        <TrybeEditedVideos editingOff={editingOff} onBuilder={() => go('studio')}
           onOpen={(x) => { setStudioStart((p) => ({ brandId: x.brandId, brand: x.brandName, product: x.product, n: (p?.n ?? 0) + 1, step: 'make' })); go('studio') }} />
       )}
 
       {/* DEADLINES (Seb, 2026-12-02: "super important and needs to be prominent"). */}
       {tab === 'deadlines' && (
-        <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')} onScripts={() => setTab('create')}
-          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
-          onUpload={() => setTab('upload')}
-          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }} />
+        <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')} onScripts={() => go('create')}
+          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); go('studio') } : undefined}
+          onUpload={() => go('upload')}
+          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); go('inbox') }} />
       )}
 
       {tab === 'week' && (
         // Accepted brands first, for the brand box (Seb, 2026-10-13); a brand
         // that declined is no brand to send a sample from.
         <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free} proAsk={!(frame && free && !paid)} onDue={setLiveDue}
-          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
-          onUpload={() => setTab('upload')}
-          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }}
+          onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); go('studio') } : undefined}
+          onUpload={() => go('upload')}
+          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); go('inbox') }}
           knownBrands={[...sentRows.filter(r => r.rq?.state === 'accepted'), ...sentRows.filter(r => r.rq?.state !== 'accepted' && r.rq?.state !== 'declined')].map(r => ({ id: r.b.brand_id, name: r.b.name }))} />
       )}
 
@@ -4508,7 +4522,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   )}
                 </div>
                 {c && (
-                  <button onClick={() => { setOpenChat(o => ({ id: c.id, n: (o?.n ?? 0) + 1 })); setTab('inbox') }}
+                  <button onClick={() => { setOpenChat(o => ({ id: c.id, n: (o?.n ?? 0) + 1 })); go('inbox') }}
                     className="self-start shrink-0 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold"
                     style={reply === 'replied' ? { background: PURPLE, color: '#fff' } : { border: `1px solid ${PURPLE}`, color: PURPLE }}>
                     <MessageCircle size={12} /> Open chat
@@ -4524,7 +4538,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   )
 }
 
-function QueueRow({ b, busy, disabled, onSave, onRemove, onRewrite, rewriting, onSendNow, canSend, sendReason, scoutOpens, amazon, promotes, stale = false }: {
+function QueueRow({ b, busy, disabled, onSave, onRemove, onRewrite, rewriting, onSendNow, canSend, sendReason, scoutOpens, amazon, promotes, stale = false, ownWords = false }: {
+  /** TRYBE MVP Free and Plus: the request is the creator's own message, not
+   *  one MVP wrote from the brand's website, so it is never labelled as one. */
+  ownWords?: boolean
   /** Written before the core message last changed (migration 457). */
   stale?: boolean
   /** The brand on Amazon, and whether to say "You already promote them". */
@@ -4559,9 +4576,11 @@ function QueueRow({ b, busy, disabled, onSave, onRemove, onRewrite, rewriting, o
             {busy && <span className="text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: PURPLE }}><Loader2 size={11} className="animate-spin" /> Sending now</span>}
           </div>
           <AmazonLine amazon={amazon} className="mt-1" />
-          <p className="text-[11px] mt-0.5" style={{ color: researched ? GREEN : AMBER }}>
-            {researched ? 'Written knowing their website' : `Website not read${b.site_error ? `: ${b.site_error}` : ''}`}
-          </p>
+          {ownWords
+            ? <p className="text-[11px] mt-0.5" style={soft}>Your own message, as you wrote it</p>
+            : <p className="text-[11px] mt-0.5" style={{ color: researched ? GREEN : AMBER }}>
+                {researched ? 'Written knowing their website' : `Website not read${b.site_error ? `: ${b.site_error}` : ''}`}
+              </p>}
           {!open && (
             <button onClick={() => setOpen(true)} className="block w-full text-left mt-2 rounded-lg px-3 py-2 text-[13px] whitespace-pre-wrap line-clamp-3" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))' }} title="Open to read or edit">
               {text || 'No message yet.'}

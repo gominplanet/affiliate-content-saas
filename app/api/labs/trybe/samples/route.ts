@@ -98,7 +98,9 @@ export async function POST(request: Request) {
     const n = Number(body.videosPlanned)
     const row = {
       user_id: ownerId, brand_name: brandName, product,
-      brand_id: text(body.brandId, 80) || null,
+      // A TRYBE brand id is letters, digits, _ and -: anything else is
+      // dropped, never put into a filter (overnight audit, 2026-12-20).
+      brand_id: /^[A-Za-z0-9_-]{4,80}$/.test(text(body.brandId, 80)) ? text(body.brandId, 80) : null,
       videos_planned: Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(10, Math.round(n))) : 3,
       // Already here when added: the box starts ticked.
       ...(body.received === true ? { received_at: now } : {}),
@@ -112,10 +114,17 @@ export async function POST(request: Request) {
     // Received when that is what was said.
     const same = (a: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
     {
-      let q = admin.from('trybe_samples').select(COLS).eq('user_id', ownerId)
-      q = row.brand_id ? q.or(`brand_id.eq.${row.brand_id},brand_name.ilike.${brandName.replace(/[%,()]/g, ' ')}`) : q.ilike('brand_name', brandName.replace(/[%,()]/g, ' '))
-      const { data: had, error: hadErr } = await q.limit(200)
+      // Two plain reads, by id and by the exact name (its % and _ escaped):
+      // a name with a comma or brackets, "Brand (US)", was blanked into
+      // spaces and never matched its own row, so a second row was added.
+      const exactName = brandName.replace(/[\\%_]/g, (c) => `\\${c}`)
+      const [byName, byId] = await Promise.all([
+        admin.from('trybe_samples').select(COLS).eq('user_id', ownerId).ilike('brand_name', exactName).limit(200),
+        row.brand_id ? admin.from('trybe_samples').select(COLS).eq('user_id', ownerId).eq('brand_id', row.brand_id).limit(200) : Promise.resolve({ data: [], error: null }),
+      ])
+      const hadErr = byName.error || byId.error
       if (hadErr) return fail(hadErr.message, g.tier)
+      const had = [...(byName.data || []), ...(byId.data || [])]
       const hit = ((had || []) as Array<Record<string, any>>).find((r) => same(String(r.product || '')) === same(product)) // eslint-disable-line @typescript-eslint/no-explicit-any
       if (hit) {
         if (body.received === true && !hit.received_at) {

@@ -29,7 +29,7 @@ check('sent only by a tap, through the send that confirms it in the chat', /onCl
 // The pay word ban is lifted (Seb, 2026-12-19: "lift the pay word ban"): the creator sends their own words.
 check('pay words never block the send', !/termsHits/.test(T) && /disabled=\{sending \|\| made\.by === 'writing' \|\| !text\.trim\(\)\}/.test(T) && !/TRYBE messages never talk pay/.test(T))
 check('no chat, still reading, no SCOUT and told today are each said', /You do not have a chat with \{brandName\} on TRYBE yet/.test(T) && /Reading your TRYBE chats/.test(T) && /Sending in TRYBE chats needs SCOUT/.test(T) && /You told \$\{brandName\} at \$\{time\(told\)\} today/.test(T))
-check('Open the chat opens that chat in the Inbox', /<TrybeUpload inbox=\{inbox\} canChat=\{canInbox\} onOpenChat=\{\(id\) => \{ setOpenChat\(o => \(\{ id, n: \(o\?\.n \?\? 0\) \+ 1 \}\)\); setTab\('inbox'\) \}\} \/>/.test(O))
+check('Open the chat opens that chat in the Inbox', /<TrybeUpload inbox=\{inbox\} canChat=\{canInbox\} onOpenChat=\{\(id\) => \{ setOpenChat\(o => \(\{ id, n: \(o\?\.n \?\? 0\) \+ 1 \}\)\); go\('inbox'\) \}\} \/>/.test(O))
 
 // IN THE CREATOR'S VOICE (Seb, 2026-10-29: "make it the user's voice").
 const R = read('app/api/labs/trybe/route.ts')

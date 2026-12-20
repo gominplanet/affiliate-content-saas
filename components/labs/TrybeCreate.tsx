@@ -200,7 +200,12 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
           <div className="flex-1 min-w-[14rem]">
             {/* IN THE FREE DAYS the sets are the trial's, never "a month" (review 2026-12-07). */}
             <p className="text-[14.5px] font-bold">{free.trial ? trialScriptsTitle(free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsTitle(free.monthly, free.plan)}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS, plusMore)}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan)
+              // TRYBE MVP Plus counts by its billing month (plusCountWindow), not
+              // from the 1st: the Free line said the sets come back on the 1st and
+              // "Pro has 100 sets" to Plus (overnight audit, 2026-12-20).
+              : free.plan ? `${free.left != null ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', false, free.resetsOn ?? null) : `${free.monthly} sets of brand scripts a month.`} Each set is ${VIDEO_IDEAS} shooting scripts for one product.`
+              : freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS, plusMore)}</p>
             {/* FREE TO PLUS (lib/trybe-upsell; Seb, 2026-12-20): the other cap on this page, and what Plus gives. */}
             {plusUp && <p className="text-[13px] mt-1" style={{ color: 'var(--text-2)' }}>{capCompare('briefReads')}</p>}
           </div>
