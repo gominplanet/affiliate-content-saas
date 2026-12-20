@@ -9,6 +9,7 @@ import { readTopEntries } from '../lib/trybe-working'
 import { topCreators, placesByCategory, creatorKey } from '../lib/trybe-creators'
 import { normalizeSearch, searchTerm, matchScore, matchCreators, profileIdentity, profileFields, profileReadWords, topDayRows, creatorHistory, liveMove, moveWords, dayBefore, type SavedTopRow } from '../lib/trybe-creator-search'
 import { FREE_ACTIONS } from '../lib/trybe-free'
+import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands } from '../lib/trybe-rank-check'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -139,6 +140,26 @@ check('the saved days are searched by sanitized words or ids only', /if \(action
 check('Top creators search is open on every plan that has Top creators', FREE_ACTIONS.has('creator_days'))
 check('migration 505 makes the table, safe to run twice, server only', /create table if not exists public\.trybe_top100_days/.test(M) && /creator_id\s+text/.test(M) && /creator_username\s+text/.test(M) && /enable row level security/.test(M) && !/create policy/i.test(M))
 check('no member’s earnings are saved or ranked', !/earn|gmv|payout/i.test(M.replace(/^--.*$/gm, '')) && !/earn|gmv|payout/i.test(code(R.slice(R.indexOf("if (action === 'creator_days')"), R.indexOf("if (action === 'top_board')")))))
+
+// ── Team only: where TRYBE shows a creator's place (Seb, 2026-12-20) ────────
+const board = { data: { items: [
+  { rank: 1, creator: { id: 'c-900', username: 'someone_else' }, gmv: 1234, avatar: 'https://example.com/a.jpg' },
+  { rank: 2, creator: { id: 'c-me-1', username: 'MeOnTrybe' }, gmv: 99 },
+], total: 4200, page: 1 } }
+const shape = shapeOf(board)
+const shapeText = JSON.stringify(shape)
+check('a leaderboard is told by its shape: where the list is, how many, field names and its counts', shape.listAt === 'data.items' && shape.count === 2 && /creator\.\{id, username\}/.test(shape.firstFields) && shape.totals.some((t) => t.key === 'total' && t.value === 4200))
+check('another creator’s values never reach the shape', !/someone_else|1234|example\.com|c-900/.test(shapeText))
+const mine = selfIn(board, ['c-me-1'], [])
+check('the member is found in a list by their own TRYBE id, with their own place-like fields', !!mine && mine.at === 2 && mine.of === 2 && mine.fields.some((f) => f.path === 'rank' && f.value === '2'))
+check('the member is found by their username too, capitals and @ ignored', selfIn(board, [], ['@meontrybe'])?.at === 2 && selfIn(board, ['nobody'], ['nobody']) === null)
+check('a place-like field that is a link is never shown', rankishFields({ level: 'https://x.y/z', rank: 7, tier: 'Gold', place: null }).map((f) => f.path).join(',') === 'rank,tier,place')
+check('a refused or missing read says why in words', readWords({ ok: false, status: 404 }) === 'TRYBE has no page at this address (404)' && /update SCOUT/.test(readWords({ ok: false, error: 'not-allowed' })) && readWords({ ok: true, status: 200 }) === 'TRYBE answered (200)')
+check('the brands looked at are the first distinct ones by rank, with safe ids only', JSON.stringify(rankCheckBrands([{ rank: 3, brandId: 'bbbbbb2', brandName: 'B' }, { rank: 1, brandId: 'aaaaaa1', brandName: 'A' }, { rank: 2, brandId: 'aaaaaa1', brandName: 'A' }, { rank: 4, brandId: '../x', brandName: 'X' }])) === JSON.stringify([{ id: 'aaaaaa1', name: 'A' }, { id: 'bbbbbb2', name: 'B' }]))
+const RC = read('components/labs/TrybeRankCheck.tsx')
+check('the place check is team only and reads only what SCOUT allows, never posting', /\{isAdmin && part !== 'free' && <TrybeRankCheck entries=\{data\.entries\} \/>\}/.test(W) && !/requestTrybeApi\('(POST|PATCH|DELETE)'/.test(RC) && !/fetch\(/.test(RC) && (RC.match(/requestTrybeApi\('GET'/g) || []).length === 3)
+const BG = read('extension/background.js')
+check('every address the place check reads is one SCOUT already allows', /profile\)\(/.test(BG) && /\(details\|top-formats\|leaderboard\)/.test(BG) && /brands\\\/stats\(/.test(BG) && /v2\\\/analytics\(/.test(BG))
 
 if (failures.length) {
   console.error('❌ trybe creator search failed:\n  - ' + failures.join('\n  - '))
