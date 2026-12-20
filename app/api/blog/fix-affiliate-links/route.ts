@@ -403,8 +403,28 @@ export async function POST(request: Request) {
             .from('blog_posts').select('id,title,slug,content,wordpress_post_id,video_id,wordpress_site_id')
             .eq('user_id', actingUserId).eq('id', f.postId).maybeSingle()
           postTitle = (row?.title as string | null) ?? null
-          if (!row?.content) continue
-          const original = row.content as string
+          if (!row?.content && !row?.wordpress_post_id) continue
+          // THE BODY WORDPRESS HAS NOW (Seb, 2026-12-20: "read the live post
+          // first always, even if it costs an extra read per post"): links
+          // are swapped in the post as the creator left it, never in MVP's
+          // older copy, so their own edits there are kept. A post that cannot
+          // be read is not changed, and the screen names it.
+          let postCtx: Awaited<ReturnType<typeof siteFor>> = null
+          let original = (row.content as string | null) || ''
+          if (row.wordpress_post_id) {
+            postCtx = await siteFor((row as { wordpress_site_id?: string | null }).wordpress_site_id)
+            if (!postCtx) {
+              errs.push(`${row.title || f.postId}: the blog this post is on is not connected, so the live post was not changed.`)
+              continue
+            }
+            const liveRead = await postCtx.wpService.readRawPost(row.wordpress_post_id)
+            if (!liveRead.ok) {
+              errs.push(`${row.title || f.postId}: MVP could not read the post as it is on WordPress now, so it was not changed. Try again in a moment.`)
+              continue
+            }
+            original = liveRead.content
+          }
+          if (!original) continue
 
           // ── IS THERE A PRIMARY LINK TO REPLACE AT ALL? ──────────────────
           //
@@ -536,17 +556,17 @@ export async function POST(request: Request) {
 
           if (updated === original) continue
           if (row.wordpress_post_id) {
-            // Push the update to the SAME site this post lives on (multi-site).
-            const ctx = await siteFor((row as { wordpress_site_id?: string | null }).wordpress_site_id)
-            // A post on a blog that is not connected is NOT fixed: the live
-            // post still carries the old link. It used to be counted fixed
-            // and its stored copy changed, so the screen and MVP's copy both
-            // said done while readers clicked the old link.
-            if (!ctx) {
+            // Push the update to the SAME site this post lives on (multi-site),
+            // the one it was read from above. A post on a blog that is not
+            // connected is NOT fixed: the live post still carries the old link.
+            // It used to be counted fixed and its stored copy changed, so the
+            // screen and MVP's copy both said done while readers clicked the
+            // old link.
+            if (!postCtx) {
               errs.push(`${row.title || f.postId}: the blog this post is on is not connected, so the live post was not changed.`)
               continue
             }
-            await ctx.wpService.updatePost(row.wordpress_post_id, { content: updated } as never)
+            await postCtx.wpService.updatePost(row.wordpress_post_id, { content: updated } as never)
           }
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await db.from('blog_posts').update({ content: updated }).eq('id', row.id)

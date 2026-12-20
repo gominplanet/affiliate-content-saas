@@ -57,18 +57,16 @@ export async function POST(request: Request) {
   const same = await checkSamePost(wp, from.wordpress_post_id, from.wordpress_url)
   if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
 
-  // THE BODY WORDPRESS HAS NOW, so an edit the creator made there is kept
-  // rather than reverted to MVP's saved copy; the saved copy only when
-  // WordPress will not give the editable body.
+  // ALWAYS THE BODY WORDPRESS HAS NOW (Seb, 2026-12-20: "read the live post
+  // first always, even if it costs an extra read per post"), so an edit the
+  // creator made there is kept. MVP's saved copy is never the base, nor the
+  // page as shown (it has lost its blocks): when WordPress will not give the
+  // editable body, nothing is changed and the member is told.
   const raw = await wp.readRawPost(from.wordpress_post_id)
-  let body = raw.ok ? raw.content : (from.content || '')
-  if (!body.trim()) {
-    const live = await wp.getPostContent(from.wordpress_post_id).catch(() => null)
-    if (!live || !live.content.trim()) {
-      return NextResponse.json({ error: `MVP could not read "${from.title}" from WordPress. Try again in a moment.` }, { status: 502 })
-    }
-    body = live.content
+  if (!raw.ok || !raw.content.trim()) {
+    return NextResponse.json({ error: `MVP could not read "${from.title}" as it is on WordPress now, so nothing was changed. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
   }
+  const body = raw.content
 
   const r = addLinkToPost(body, { title: to.title || 'Related review', url: to.wordpress_url, postType: to.post_type })
   if (!r.added) return NextResponse.json({ ok: true, added: false, note: r.reason })

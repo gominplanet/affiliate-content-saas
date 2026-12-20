@@ -1751,7 +1751,29 @@ async function refreshDealPrice(
       code: 'no_meta',
     }, { status: 400 })
   }
-  const oldContent = (row.content as string | null) || ''
+  // THE BODY WORDPRESS HAS NOW (Seb, 2026-12-20: "read the live post first
+  // always"), so the creator's own edits there are refreshed, never reverted
+  // to MVP's older copy. No read, no change.
+  const site = await getWordPressCredentials(supabase, userId, (row.wordpress_site_id as string | null) || null)
+  if (!site) {
+    return NextResponse.json({ error: 'WordPress credentials not found. Reconnect your site in Setup.', code: 'no_wp' }, { status: 400 })
+  }
+  const wpService = createWordPressService(
+    site.wordpress_url,
+    site.wordpress_username,
+    site.wordpress_app_password,
+    site.wordpress_api_token || undefined,
+  )
+  const wpPostId = row.wordpress_post_id as number | null
+  if (!wpPostId) {
+    return NextResponse.json({ error: 'WordPress post id missing on row, so try Regenerate instead.', code: 'no_wp_post' }, { status: 400 })
+  }
+  const liveRead = await wpService.readRawPost(wpPostId)
+  if (!liveRead.ok) {
+    if (liveRead.status === 404 || liveRead.status === 410) return NextResponse.json({ error: WP_STALE_POST_MESSAGE, code: 'wp_post_deleted' }, { status: 410 })
+    return NextResponse.json({ error: `MVP could not read this deal post as it is on WordPress now (${liveRead.reason.slice(0, 160)}), so nothing was changed. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
+  }
+  const oldContent = liveRead.content
   if (!oldContent || oldContent.length < 200) {
     return NextResponse.json({ error: 'Deal content missing or too short to refresh. Regenerate it instead.', code: 'bad_content' }, { status: 400 })
   }
@@ -1875,21 +1897,6 @@ OUTPUT: VALID HTML only. No markdown fences. Same structure as the input — jus
 
   // 7. UPDATE the WP post in place. Different from regenerate which
   //    creates a new post — we keep the same URL, same id, same SEO.
-  const site = await getWordPressCredentials(supabase, userId, (row.wordpress_site_id as string | null) || null)
-  if (!site) {
-    return NextResponse.json({ error: 'WordPress credentials not found. Reconnect your site in Setup.', code: 'no_wp' }, { status: 400 })
-  }
-  const wpService = createWordPressService(
-    site.wordpress_url,
-    site.wordpress_username,
-    site.wordpress_app_password,
-    site.wordpress_api_token || undefined,
-  )
-
-  const wpPostId = row.wordpress_post_id as number | null
-  if (!wpPostId) {
-    return NextResponse.json({ error: 'WordPress post id missing on row — try Regenerate instead.', code: 'no_wp_post' }, { status: 400 })
-  }
   try {
     await wpService.updatePost(wpPostId, {
       content: finalHtml,

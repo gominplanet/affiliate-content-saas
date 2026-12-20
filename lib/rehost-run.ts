@@ -125,6 +125,15 @@ export interface RehostIO {
   postExists?(wordpressPostId: number): Promise<boolean | null>
 
   /**
+   * The post's editable body as WordPress has it NOW (Seb, 2026-12-20: "read
+   * the live post first always"). Optional, and every real caller supplies
+   * it: the pictures are moved in the post as the creator left it, so an edit
+   * they made in WordPress is never reverted to MVP's older copy. A post that
+   * cannot be read is not changed; gone means WordPress said it is not there.
+   */
+  readLive?(wordpressPostId: number): Promise<{ ok: true; content: string } | { ok: false; gone: boolean }>
+
+  /**
    * Called after a post's body has been repaired, with every picture that
    * moved. Optional.
    *
@@ -173,8 +182,8 @@ export async function rehostPosts(
   const outcomes: PostOutcome[] = []
 
   for (const post of posts) {
-    const html = post.content ?? ''
-    const candidates: RehostCandidate[] = findRehostable(html, siteUrl)
+    let html = post.content ?? ''
+    let candidates: RehostCandidate[] = findRehostable(html, siteUrl)
 
     if (candidates.length === 0) {
       outcomes.push(outcomeFor(post, 'nothing to move'))
@@ -216,6 +225,26 @@ export async function rehostPosts(
       if (exists === false) {
         deleted++
         outcomes.push(outcomeFor(post, 'this post no longer exists on WordPress, so it looks like it was deleted there and there is nothing to repair'))
+        continue
+      }
+    }
+
+    // THE LIVE BODY, before a single picture is uploaded.
+    if (io.readLive) {
+      const live = await io.readLive(post.wordpress_post_id)
+      if (!live.ok) {
+        if (live.gone) {
+          deleted++
+          outcomes.push(outcomeFor(post, 'this post no longer exists on WordPress, so it looks like it was deleted there and there is nothing to repair'))
+        } else {
+          outcomes.push(outcomeFor(post, 'MVP could not read the post as it is on WordPress now, so it was not changed'))
+        }
+        continue
+      }
+      html = live.content
+      candidates = findRehostable(html, siteUrl)
+      if (candidates.length === 0) {
+        outcomes.push(outcomeFor(post, 'nothing to move'))
         continue
       }
     }

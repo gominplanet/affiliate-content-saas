@@ -511,7 +511,9 @@ export async function POST(request: Request) {
       generated.content,
       product?.title || generated.title,
       affiliateUrl,
-      { max: 3 },
+      // A campaign is an Amazon product: its links carry MVP's mark for the
+      // "(Amazon affiliate link)" note, short links included.
+      { max: 3, amazon: true },
     )
 
     // Persist the finished post BEFORE publishing (fresh runs only — a

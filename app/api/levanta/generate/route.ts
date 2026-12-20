@@ -214,7 +214,9 @@ export async function POST(request: NextRequest) {
     const excerpt = scrubBanned(generated.excerpt)
     let content = scrubBanned(generated.content)
     const slug = generated.slug || slugify(title)
-    content = injectInlineAffiliateLinks(content, effTitle, affiliateUrl, { max: 3 })
+    // A Levanta product sells on Amazon: its links carry MVP's mark for the
+    // "(Amazon affiliate link)" note, short links included.
+    content = injectInlineAffiliateLinks(content, effTitle, affiliateUrl, { max: 3, amazon: true })
 
     // ── Publish to WordPress ─────────────────────────────────────────────────
     let tagIds: number[] = []

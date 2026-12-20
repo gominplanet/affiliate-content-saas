@@ -6,6 +6,7 @@ import { WP_USER_AGENT } from '@/lib/wp-user-agent'
 import { repairCorruptedBlocks } from '@/lib/repair-blocks'
 import { planUpload, extensionFor, withExtension } from '@/lib/image-upload-prep'
 import { isStalePostError } from '@/lib/wp-errors'
+import { noteAmazonLinks } from '@/lib/amazon-link-note'
 
 export interface WPPost {
   id?: number
@@ -940,7 +941,15 @@ export class WordPressService {
    *  corrupted content (a `<` `!` `,` sequence never occurs in valid markup). */
   private healBlocks<T extends { content?: string }>(post: T): T {
     if (typeof post.content === 'string' && post.content.includes('<!,')) {
-      return { ...post, content: repairCorruptedBlocks(post.content) }
+      post = { ...post, content: repairCorruptedBlocks(post.content) }
+    }
+    // Every Amazon link says it is one (Seb, 2026-12-20: "That is a rule as
+    // per Amazon"): a small "(Amazon affiliate link)" after each Amazon link
+    // whose words do not already name Amazon. Every post body MVP sends goes
+    // through here, so no writer, fixer or refresh can leave one out.
+    if (typeof post.content === 'string') {
+      const noted = noteAmazonLinks(post.content)
+      if (noted.added > 0) post = { ...post, content: noted.html }
     }
     return post
   }

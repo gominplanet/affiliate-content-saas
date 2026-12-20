@@ -148,7 +148,11 @@ Geniuslink, Bitly) hides the store in its address, so its words or the
 sentence around it must name the store. Never a bare "Buy now", "Click here"
 or "Shop now" when the store is known. A QR code holds no product link; it
 leads to the creator's own page, and that page names the store on every link
-and carries the disclosure.
+and carries the disclosure. Every Amazon link in a post is followed by a small
+"(Amazon affiliate link)" unless its own words or the words right after it
+already name Amazon (Seb, 2026-12-20, Amazon's rule): the WordPress service
+adds it to every post body it sends (lib/amazon-link-note), and MVP marks the
+short links it makes for Amazon products with data-store="amazon".
 
 ## Writing style
 

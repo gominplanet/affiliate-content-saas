@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       .select('id,title,content,wordpress_post_id,wordpress_site_id,deal_meta')
       .eq('user_id', user.id).eq('post_type', 'deal').eq('deal_meta->>asin', asin)
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
-    if (!post?.content || !post.wordpress_post_id) {
+    if (!post?.wordpress_post_id) {
       return NextResponse.json({ error: 'No published deal post found for that product.' }, { status: 404 })
     }
 
@@ -54,7 +54,17 @@ export async function POST(request: Request) {
     const now = usd(a.currentCents)
     const pct = a.pctBelowAvg90
 
-    const oldContent = post.content as string
+    // THE BODY WORDPRESS HAS NOW (Seb, 2026-12-20: "read the live post first
+    // always"), so the creator's own edits there are corrected, never reverted
+    // to MVP's older copy. Read before the AI pass; no read, no change.
+    const site = await getWordPressCredentials(supabase, user.id, (post.wordpress_site_id as string | null) || undefined)
+    if (!site) return NextResponse.json({ error: 'WordPress is not connected.' }, { status: 400 })
+    const wpService = createWordPressService(site.wordpress_url, site.wordpress_username, site.wordpress_app_password, site.wordpress_api_token || undefined)
+    const liveRead = await wpService.readRawPost(post.wordpress_post_id as number)
+    if (!liveRead.ok) {
+      return NextResponse.json({ error: `MVP could not read this deal post as it is on WordPress now (${liveRead.reason.slice(0, 160)}), so nothing was changed. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
+    }
+    const oldContent = liveRead.content
 
     // One cheap Haiku pass: correct ONLY the money figures, keep everything else
     // byte-identical (tags, shortcodes, links, images, structure).
@@ -122,9 +132,6 @@ ${oldContent}`,
     if (snap.replaced) updated = snap.html
 
     // Push to WordPress + persist.
-    const site = await getWordPressCredentials(supabase, user.id, (post.wordpress_site_id as string | null) || undefined)
-    if (!site) return NextResponse.json({ error: 'WordPress is not connected.' }, { status: 400 })
-    const wpService = createWordPressService(site.wordpress_url, site.wordpress_username, site.wordpress_app_password, site.wordpress_api_token || undefined)
     await wpService.updatePost(post.wordpress_post_id as number, { content: updated })
 
     const dealMeta = { ...((post.deal_meta as Record<string, unknown>) || {}), priceSale: now, discountPct: pct }

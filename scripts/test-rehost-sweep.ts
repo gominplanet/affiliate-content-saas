@@ -510,6 +510,34 @@ async function main() {
       check(`no year in "${l.slice(0, 44)}…"`, !/\b20\d{2}\b/.test(l))
     }
   }
+
+  // ── the live post, not MVP's older copy (Seb, 2026-12-20) ────────────────
+  {
+    const liveBody = `<p>the creator rewrote this in WordPress</p><img src="${FAL_A}" />`
+    let written = ''
+    const h = io({
+      readLive: async () => ({ ok: true as const, content: liveBody }),
+      updatePost: async (_id, content) => { written = content },
+    })
+    const r = await rehostPosts([post()], SITE, h)
+    check('the pictures move in the live body, and the creator\u2019s own words stay', /the creator rewrote this in WordPress/.test(written) && !/<p>more<\/p>/.test(written))
+    check('only the pictures in the live body are moved', r.moved === 1, String(r.moved))
+  }
+  {
+    let uploads = 0
+    const h = io({
+      readLive: async () => ({ ok: false as const, gone: false }),
+      uploadFromUrl: async () => { uploads++; return `${SITE}/x.jpg` },
+    })
+    const r = await rehostPosts([post()], SITE, h)
+    check('a post that cannot be read live is not changed, nothing uploaded', uploads === 0 && h.pushed.length === 0 && r.moved === 0)
+    check('and it says so', /could not read the post as it is on WordPress now/.test(r.posts[0]?.skipped || ''))
+  }
+  {
+    const h = io({ readLive: async () => ({ ok: false as const, gone: true }) })
+    const r = await rehostPosts([post()], SITE, h)
+    check('a post WordPress says is gone counts as deleted', r.deleted === 1 && h.pushed.length === 0)
+  }
 }
 
 main().then(() => {

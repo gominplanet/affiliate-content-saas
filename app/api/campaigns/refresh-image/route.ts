@@ -69,8 +69,7 @@ export async function POST(request: Request) {
 
   const asin = campaign.asin as string
 
-  // Resolve the live WP post id + current post content (blog_posts wins; the
-  // generated_content column is the fallback).
+  // Resolve the WP post id. The body itself is read from WordPress below.
   let wpPostId: number | null = null
   let content: string | null = (campaign.generated_content as string | null) || null
   if (campaign.blog_post_id) {
@@ -121,6 +120,14 @@ export async function POST(request: Request) {
   if (!wpPostId) {
     return NextResponse.json({ error: "Couldn't find the published post to update." }, { status: 404 })
   }
+  // THE BODY WORDPRESS HAS NOW is the one the product box is mended in (Seb,
+  // 2026-12-20: "read the live post first always"), so edits the creator made
+  // there stay. Read before anything is built; no read, no change.
+  const liveRead = await wpService.readRawPost(wpPostId)
+  if (!liveRead.ok) {
+    return NextResponse.json({ error: `MVP could not read this post as it is on WordPress now (${liveRead.reason.slice(0, 160)}), so nothing was changed. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
+  }
+  content = liveRead.content
 
   // Build the hero. No stored hero prompt on a re-publish, so this uses the
   // product-photo fallback (letterboxed to 16:9) — clean and zero AI spend.

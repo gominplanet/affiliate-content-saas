@@ -69,7 +69,10 @@ function sameProduct(a: string, b: string): boolean {
  *  if no safe match exists. It used to match anywhere in the text (overnight
  *  audit, 2026-12-20): a product called "Echo" was linked inside "Echoes",
  *  and a short name could land in a style block's CSS. */
-export function linkFirstMention(html: string, name: string, url: string): string {
+export function linkFirstMention(html: string, name: string, url: string, opts: { amazon?: boolean } = {}): string {
+  // An Amazon product's link carries MVP's mark for the "(Amazon affiliate
+  // link)" note: a Geniuslink or Bitly address hides the store.
+  const mark = opts.amazon ? ' data-store="amazon"' : ''
   if (!html || !name || !url) return html
   const target = name.toLowerCase()
   const tokens = html.split(/(<[^>]+>)/)
@@ -88,7 +91,7 @@ export function linkFirstMention(html: string, name: string, url: string): strin
     if (depthA > 0 || depthSkip > 0) continue
     const idx = indexOfWord(tok.toLowerCase(), target)
     if (idx === -1) continue
-    tokens[i] = `${tok.slice(0, idx)}<a href="${url}" target="_blank" rel="${REL}">${tok.slice(idx, idx + name.length)}</a>${tok.slice(idx + name.length)}`
+    tokens[i] = `${tok.slice(0, idx)}<a href="${url}"${mark} target="_blank" rel="${REL}">${tok.slice(idx, idx + name.length)}</a>${tok.slice(idx + name.length)}`
     return tokens.join('')
   }
   return html
@@ -248,7 +251,8 @@ export async function enrichMultiProductLinks(opts: MultiProductOpts): Promise<M
 
   // Inline-link the first mention of each, then append the recap.
   let out = content
-  for (const p of resolved) out = linkFirstMention(out, p.shortName || p.name, p.url)
+  // Every extra is an Amazon product (a tagged Amazon search, or a short link of one).
+  for (const p of resolved) out = linkFirstMention(out, p.shortName || p.name, p.url, { amazon: true })
   out += renderShopEverything(primaryName && primaryUrl ? { name: primaryName, url: primaryUrl, store: opts.primaryStore ?? storeOf(primaryUrl) } : null, resolved)
   return {
     content: out,

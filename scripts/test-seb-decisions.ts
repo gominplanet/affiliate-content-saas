@@ -12,7 +12,11 @@
 //   - there are no voice credits,
 //   - a team member never reads the owner's WordPress app password or
 //     posting key (migration 504, server reads with its own key),
-//   - a paid signup confirms the email before checkout.
+//   - a paid signup confirms the email before checkout,
+//   - every Amazon link in a post says "(Amazon affiliate link)" unless its
+//     own words or the words right after it already name Amazon,
+//   - every tool that rewrites a published post reads the live post first,
+//     and changes nothing when it cannot (never MVP's older copy).
 //
 // Run: npx tsx scripts/test-seb-decisions.ts
 import { readFileSync, existsSync } from 'node:fs'
@@ -23,6 +27,9 @@ import { plusToProMonthly, onlyPlusBefore, freeWeekEnd } from '../lib/plus-pro-w
 import { TRYBE_MONTH_PRICE_ID, PLUS_TO_PRO_WORDS } from '../lib/trybe-plan'
 import { PIN_FEATURES } from '../lib/usage-cap'
 import { PAID_SIGNUP_CONFIRMS_EMAIL, paidCheckoutPath, checkoutFromQuery, metaId } from '../lib/paid-signup'
+import { noteAmazonLinks, isAmazonHref, AMAZON_LINK_NOTE } from '../lib/amazon-link-note'
+import { injectInlineAffiliateLinks } from '../lib/inline-affiliate'
+import { linkFirstMention } from '../lib/multi-product'
 
 const failures: string[] = []
 let passed = 0
@@ -190,6 +197,68 @@ check('a referral or coupon id from the account is only ever a short id', metaId
   check('Billing opens the asked checkout through the same preview as a button press', /void selectPlan\(ask\.tier, ask\.interval\)/.test(B) && /if \(data\.kind === 'new'\) \{ void upgrade\(t, interval\); return \}/.test(B))
   check('checkout keeps the affiliate referral and coupon from the signup', /const refId = referral \|\| metaId\(meta\[SIGNUP_META\.referral\]\)/.test(C) && /client_reference_id: refId/.test(C) && /couponToApply\(stripe, couponId \|\| metaId\(meta\[SIGNUP_META\.coupon\]\)/.test(C))
   check('the email step says checkout comes after the link', /MVP opens secure checkout for/.test(F))
+}
+
+// ── Every Amazon link says it is one ─────────────────────────────────────
+{
+  const note = (h: string) => noteAmazonLinks(h)
+  const plain = note('<p>I love the <a href="https://www.amazon.com/dp/B0ABCDEFGH">Ninja blender</a>, truly.</p>')
+  check('a plain Amazon link gets "(Amazon affiliate link)" right after it',
+    plain.added === 1 && /Ninja blender<\/a> <span class="mvp-aff-note"[^>]*>\(Amazon affiliate link\)<\/span>, truly/.test(plain.html))
+  check('the note says exactly "(Amazon affiliate link)"', AMAZON_LINK_NOTE === '(Amazon affiliate link)')
+  check('a second pass adds nothing (every save runs it)', note(plain.html).added === 0 && note(plain.html).html === plain.html)
+  check('a link whose words name Amazon is left alone', note('<a href="https://amzn.to/x">Check today\u2019s price on Amazon</a>').added === 0)
+  check('a link followed by "on Amazon" is left alone', note('<p><a href="https://amzn.to/y">this one</a> on Amazon.</p>').added === 0)
+  check('a picture link is left alone', note('<a href="https://amazon.com/dp/B1"><img src="x.jpg" alt=""></a>').added === 0)
+  check('a short link MVP marked as Amazon gets the note', note('<a href="https://geni.us/abc" data-store="amazon">Vitamix</a>').added === 1)
+  check('an unmarked short link and other stores are untouched',
+    note('<a href="https://geni.us/abc">Vitamix</a> and <a href="https://www.walmart.com/ip/1">Walmart pick</a>').added === 0)
+  const btn = note('<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://www.amazon.com/dp/B0ABCDEFGH">Grab the Ninja</a></div>')
+  check('a button keeps the note inside it, so the button block stays whole',
+    btn.added === 1 && /Grab the Ninja <span class="mvp-aff-note"[^>]*>\(Amazon affiliate link\)<\/span><\/a><\/div>$/.test(btn.html) && note(btn.html).added === 0)
+  check('Amazon addresses are known by host, country stores and amzn.to included',
+    isAmazonHref('https://www.amazon.co.uk/dp/B0') && isAmazonHref('https://amzn.to/3x') && isAmazonHref('https://a.co/d/1') && !isAmazonHref('https://notamazon.com/x') && !isAmazonHref('https://amazon.evil.com/x'))
+  check('two links in a row each get their own note',
+    note('<a href="https://amazon.com/dp/B1">One</a> or <a href="https://amazon.com/dp/B2">Two</a>').added === 2)
+  check('MVP marks the inline links it makes for an Amazon product',
+    /data-store="amazon"/.test(injectInlineAffiliateLinks('<p>The Ninja blender is great.</p>', 'Ninja blender', 'https://geni.us/n', { amazon: true }))
+    && !/data-store/.test(injectInlineAffiliateLinks('<p>The Ninja blender is great.</p>', 'Ninja blender', 'https://geni.us/n')))
+  check('a multi product video\u2019s Amazon links are marked too', /data-store="amazon"/.test(linkFirstMention('<p>Then the Vitamix.</p>', 'Vitamix', 'https://bit.ly/v', { amazon: true })))
+  const W = read('services/wordpress/index.ts')
+  const heal = W.slice(W.indexOf('private healBlocks'), W.indexOf('async createPost'))
+  check('every post body MVP sends to WordPress gets the note (create and update both heal)',
+    /noteAmazonLinks\(post\.content\)/.test(heal) && (W.match(/post = this\.healBlocks\(post\)/g) || []).length >= 2)
+  check('blog, campaign and Levanta posts mark their Amazon links',
+    /amazon: !retailerLabel && \(!!effectiveAsin/.test(read('app/api/blog/generate/route.ts'))
+    && /\{ max: 3, amazon: true \}/.test(read('app/api/campaigns/generate/route.ts'))
+    && /\{ max: 3, amazon: true \}/.test(read('app/api/levanta/generate/route.ts')))
+}
+
+// ── Rewrites read the live post first, always ───────────────────────────
+{
+  const at = (p: string) => read(p)
+  const AR = at('app/api/articles/refresh/route.ts')
+  check('articles refresh reads the live post and stops when it cannot',
+    /const live = await wpService\.readRawPost\(/.test(AR) && /if \(!live\.ok\) \{[\s\S]{0,240}nothing was changed/.test(AR) && /const existingHtml = live\.content/.test(AR) && !/post\.content as string\)\) \|\| ''/.test(AR))
+  const LT = at('app/api/seo/link-to/route.ts')
+  check('link to reads the live post and stops when it cannot (no saved copy, no page as shown)',
+    /if \(!raw\.ok \|\| !raw\.content\.trim\(\)\)/.test(LT) && /const body = raw\.content/.test(LT) && !/from\.content \|\| ''/.test(LT) && !/getPostContent/.test(LT))
+  const RI = at('app/api/blog/refresh-images/route.ts')
+  check('refresh images replaces pictures in the live post, read before anything is billed',
+    /const liveBody = liveRead\.content/.test(RI) && /const stripped = liveBody\.replace/.test(RI) && RI.indexOf('readRawPost(') < RI.indexOf('FAL_KEY'))
+  const CR = at('app/api/campaigns/refresh-image/route.ts')
+  check('campaign picture refresh mends the product box in the live post',
+    /content = liveRead\.content/.test(CR) && CR.indexOf('readRawPost(') < CR.indexOf('buildCampaignHero('))
+  const DP = at('app/api/deals/refresh-price/route.ts')
+  check('deal price refresh corrects the live post, read before the AI pass',
+    /const oldContent = liveRead\.content/.test(DP) && DP.indexOf('readRawPost(') < DP.indexOf('messages.create('))
+  const DR = at('app/api/deals/route.ts')
+  check('the deal refresh in Deal Radar reads the live post too', /const oldContent = liveRead\.content/.test(DR))
+  const FX = at('app/api/blog/fix-affiliate-links/route.ts')
+  check('fix affiliate links swaps links in each live post, and names a post it could not read',
+    /original = liveRead\.content/.test(FX) && /could not read the post as it is on WordPress now/.test(FX) && /await postCtx\.wpService\.updatePost\(/.test(FX))
+  check('the picture rehost (button and sweep) reads each live post',
+    /readLive: async \(id\) =>/.test(at('lib/rehost-sweep.ts')) && /readLive: async \(id\) =>/.test(at('app/api/blog/rehost-images/route.ts')) && /html = live\.content/.test(at('lib/rehost-run.ts')))
 }
 
 if (failures.length) {

@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Two of your posts on different sites share this WordPress number, so MVP cannot tell which one to change. Replace the pictures from the post\u2019s own row.' }, { status: 409 })
   }
   const post = (postRows ?? [])[0] as { id: string; video_id: string | null; title: string | null; slug: string | null; content: string | null; image_prompts: unknown; wordpress_site_id: string | null; wordpress_url: string | null } | undefined
-  if (!post?.content) return NextResponse.json({ error: 'Post not found, or it has no stored content to update.' }, { status: 404 })
+  if (!post) return NextResponse.json({ error: 'Post not found.' }, { status: 404 })
   // THE CREATOR'S OWN PHOTOS, KEPT ON THE POST (migration 472, lib/place-user-photos):
   // Retry images and Add images place THOSE again rather than AI pictures
   // over them (support, 2026-11-23). Read on its own so a database without
@@ -124,6 +124,14 @@ export async function POST(request: Request) {
   // generated or billed.
   const same = await checkSamePost(wpService, wordpressPostId, post.wordpress_url)
   if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
+  // THE BODY WORDPRESS HAS NOW, read before anything is generated or billed
+  // (Seb, 2026-12-20: "read the live post first always"): pictures are
+  // replaced in the post as the creator left it, never in MVP's older copy.
+  const liveRead = await wpService.readRawPost(wordpressPostId)
+  if (!liveRead.ok) {
+    return NextResponse.json({ error: `MVP could not read this post as it is on WordPress now (${liveRead.reason.slice(0, 160)}), so nothing was changed and nothing was charged. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
+  }
+  const liveBody = liveRead.content
 
   // ── Resolve the product image (uploaded photo → Amazon → linked store page) ─
   let productTitle = (post.title as string) || ''
@@ -213,7 +221,7 @@ export async function POST(request: Request) {
   // Strip the existing body images so we don't duplicate, then regenerate.
   // And any picture that is an Amazon site graphic rather than a product photo
   // (its logo, from a blocked page), wherever it sits in the post.
-  const stripped = (post.content as string).replace(/<!-- wp:image[\s\S]*?<!-- \/wp:image -->\s*/g, '')
+  const stripped = liveBody.replace(/<!-- wp:image[\s\S]*?<!-- \/wp:image -->\s*/g, '')
     .replace(/<img\b[^>]*?\ssrc=["']([^"']+)["'][^>]*>/gi, (tag, src: string) => (isRetailerSiteImage(src) ? '' : tag))
   const words = stripped.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length
 

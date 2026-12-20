@@ -93,10 +93,16 @@ export async function POST(request: Request) {
 
     const title = (post.title as string) || ''
     const topic = (post.seo_keyword as string) || title
-    // The body WordPress has NOW, so edits the creator made there are
-    // refreshed rather than reverted to MVP's saved copy.
+    // ALWAYS THE BODY WORDPRESS HAS NOW (Seb, 2026-12-20: "read the live post
+    // first always, even if it costs an extra read per post"), so edits the
+    // creator made there are refreshed rather than reverted. MVP's saved copy
+    // is never the base: when WordPress will not give the editable body, the
+    // refresh stops and says so, and nothing is changed.
     const live = await wpService.readRawPost(Number(post.wordpress_post_id))
-    const existingHtml = (live.ok ? live.content : (post.content as string)) || ''
+    if (!live.ok) {
+      return NextResponse.json({ error: `MVP could not read this article as it is on WordPress now (${live.reason.slice(0, 160)}), so nothing was changed. Try again in a moment.`, code: 'live_read_failed' }, { status: 502 })
+    }
+    const existingHtml = live.content || ''
     if (existingHtml.length < 200) return NextResponse.json({ error: 'This article has no body to refresh.' }, { status: 400 })
 
     // The creator's trained voice — keep the refresh sounding like them, not like

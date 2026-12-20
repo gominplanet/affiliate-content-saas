@@ -92,6 +92,10 @@ export async function POST(request: Request) {
   const run = await rehostPosts(posts, site.wordpress_url, {
     uploadFromUrl: async (url, filename) => (await wp.uploadImageFromUrl(url, filename))?.source_url ?? null,
     updatePost: async (id, content) => { await wp.updatePost(id, { content }) },
+        readLive: async (id) => {
+          const r = await wp.readRawPost(id)
+          return r.ok ? { ok: true as const, content: r.content } : { ok: false as const, gone: r.status === 404 || r.status === 410 }
+        },
     saveContent: async (postId, content, hostedCount, status) => {
       try {
         await client.from('blog_posts').update({ content, images_hosted_count: hostedCount, images_status: status }).eq('id', postId)

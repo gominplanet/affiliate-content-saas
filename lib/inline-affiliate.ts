@@ -54,9 +54,12 @@ export function injectInlineAffiliateLinks(
   html: string,
   productName: string,
   url: string,
-  opts: { max?: number } = {},
+  opts: { max?: number; amazon?: boolean } = {},
 ): string {
   const max = opts.max ?? 3
+  // An Amazon product's link carries MVP's mark, so the "(Amazon affiliate
+  // link)" note finds it even when a short link hides Amazon in its address.
+  const mark = opts.amazon ? ' data-store="amazon"' : ''
   if (!html || !productName || !url) return html
 
   // Already linked in-prose by the writer? Count affiliate anchors that aren't
@@ -97,7 +100,7 @@ export function injectInlineAffiliateLinks(
     const actual = tok.slice(idx, idx + phrase.length)
     tokens[i] =
       tok.slice(0, idx) +
-      `<a href="${url}" target="_blank" rel="noopener sponsored nofollow">${actual}</a>` +
+      `<a href="${url}"${mark} target="_blank" rel="noopener sponsored nofollow">${actual}</a>` +
       tok.slice(idx + phrase.length)
     added++
   }

@@ -1799,7 +1799,9 @@ async function handleGenerate(request: Request) {
         content,
         (generated as { productName?: string | null }).productName || titleProduct?.canonical || generated.title,
         productUrl,
-        { max: 3 },
+        // An Amazon product's links carry MVP's mark for the "(Amazon
+        // affiliate link)" note, short links included.
+        { max: 3, amazon: !retailerLabel && (!!effectiveAsin || /^https?:\/\/(www\.)?amazon\.[a-z.]+\//i.test(productUrl)) },
       )
     }
   } catch { /* inline links are best-effort; never block generation */ }
