@@ -68,7 +68,7 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
       <div>
         <p className="text-[15px] font-semibold">Team only: where does TRYBE show a creator&rsquo;s place?</p>
         <p className="text-[12px] mt-1" style={{ color: 'var(--text-soft)' }}>
-          Reads, through your own SCOUT, the addresses TRYBE&rsquo;s own pages ask for: your profile, your stats, your sample score and the leaderboards of {brands.length || 'no'} brand{brands.length === 1 ? '' : 's'} in today&rsquo;s Top 100. It shows field names and counts, and values only from your own records. Nothing is saved or sent to MVP.
+          Reads, through your own SCOUT, the addresses TRYBE&rsquo;s own pages ask for: your profile, your stats, your sample score and the leaderboards of {brands.length || 'no'} brand{brands.length === 1 ? '' : 's'} in today&rsquo;s Top 100. It shows field names and counts, and values only from your own records, so you can see whether TRYBE gives you a place or a sales range like &ldquo;$20K+&rdquo;. Nothing is saved or sent to MVP.
         </p>
       </div>
       <button onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-60" style={{ background: '#7c3aed' }}>
@@ -85,7 +85,7 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
               {r.shape?.listAt && <p className="break-words">List at {r.shape.listAt}: {r.shape.count} entr{r.shape.count === 1 ? 'y' : 'ies'}{r.shape.firstFields ? `. Each has ${r.shape.firstFields}` : ''}</p>}
               {r.shape && r.shape.totals.length > 0 && <p>Counts in the answer: {r.shape.totals.map((t) => `${t.key} ${t.value}`).join(', ')}</p>}
               {r.self && <p className="font-semibold">{r.self}</p>}
-              {r.own && <p className="break-words">{r.own.length ? `Place-like fields in your own record: ${r.own.map((f) => `${f.path} = ${f.value}`).join(', ')}` : 'No place-like field in your own record.'}</p>}
+              {r.own && <p className="break-words">{r.own.length ? `Place or sales range fields in your own record: ${r.own.map((f) => `${f.path} = ${f.value}`).join(', ')}` : 'No place or sales range field in your own record.'}</p>}
             </li>
           ))}
         </ul>

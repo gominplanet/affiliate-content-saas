@@ -17,8 +17,11 @@
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
 
-/** Field names that may hold a place among creators. */
-export const RANKISH = /rank|position|place|percentile|leaderboard|standing|tier|level/i
+/** Field names that may hold a place among creators, or the sales range
+ *  TRYBE gives a creator (Seb, 2026-12-20: TrybeDaily lists creators outside
+ *  the Top 100 with a range like "$20K+", so the check looks for one in the
+ *  member's own records). Values are only ever read from the member's own. */
+export const RANKISH = /rank|position|place|percentile|leaderboard|standing|tier|level|badge|sales|gmv|revenue|range/i
 
 export interface Shape {
   /** The answer's own field names (inside `data` when it has one). */
