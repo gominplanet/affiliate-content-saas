@@ -27,8 +27,20 @@ export async function GET(req: Request) {
   let userId = user.id
   const email = new URL(req.url).searchParams.get('email')
   if (email) {
-    const { data: list } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 })
-    const found = (list?.users ?? []).find((u: { email?: string }) => (u.email || '').toLowerCase() === email.toLowerCase())
+    // One listUsers page of 1,000 meant anyone past the first 1,000 accounts
+    // read as "No account". Walk the pages until found, as
+    // /api/admin/user-lookup does (overnight audit, 2026-12-20).
+    const want = email.trim().toLowerCase()
+    const PAGE_SIZE = 1000
+    const MAX_PAGES = 50
+    let found: { id: string } | null = null
+    for (let page = 1; page <= MAX_PAGES && !found; page++) {
+      const { data: list, error: listErr } = await sb.auth.admin.listUsers({ page, perPage: PAGE_SIZE })
+      if (listErr) return NextResponse.json({ error: `Could not read accounts: ${listErr.message}` }, { status: 500 })
+      const users: { id: string; email?: string }[] = list?.users ?? []
+      found = users.find((u) => (u.email || '').toLowerCase() === want) ?? null
+      if (users.length < PAGE_SIZE) break
+    }
     if (!found) return NextResponse.json({ error: `No account with ${email}.` }, { status: 404 })
     userId = found.id
   }

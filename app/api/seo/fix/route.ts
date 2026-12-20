@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
 import { applyPostFixes, SEO_FIX_TYPES, type SeoFixType, type FixablePost } from '@/lib/seo-fix'
-import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost, checkSamePost } from '@/lib/post-site'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { spendGate } from '@/lib/ai-spend'
 
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: post } = await supabase
     .from('blog_posts')
-    .select('id,title,slug,content,seo_keyword,post_type,wordpress_post_id,wordpress_site_id')
+    .select('id,title,slug,content,seo_keyword,post_type,wordpress_post_id,wordpress_site_id,wordpress_url')
     .eq('user_id', ownerId).eq('id', postId).maybeSingle()
   if (!post) {
     return NextResponse.json({ error: 'Post not found.' }, { status: 404 })
@@ -49,16 +49,18 @@ export async function POST(request: Request) {
     .from('integrations')
     .select('tier')
     .eq('user_id', ownerId).single()
-  const site = await getWordPressCredentials(
-    supabase,
-    ownerId,
-    (post as { wordpress_site_id?: string | null }).wordpress_site_id,
-  )
+  // THE SITE THE POST IS ON, by its own address, and a check that the number
+  // still names this post there before anything is written (lib/post-site).
+  // A saved site id alone wrote fixes onto another blog's post with the same
+  // number (overnight audit, 2026-12-20).
+  const site = await credsForPost(supabase, ownerId, post as { wordpress_url?: string | null; wordpress_site_id?: string | null })
   if (!site) {
-    return NextResponse.json({ error: 'WordPress not connected.' }, { status: 400 })
+    return NextResponse.json({ error: 'The blog this post is on is not connected, so nothing was changed.' }, { status: 400 })
   }
   const wpBase = site.wordpress_url.replace(/\/$/, '')
   const wpService = createWordPressService(site.wordpress_url ?? '', site.wordpress_username ?? '', site.wordpress_app_password ?? '', site.wordpress_api_token || undefined)
+  const same = await checkSamePost(wpService, post.wordpress_post_id, (post as { wordpress_url?: string | null }).wordpress_url)
+  if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
 
   // HYDRATE FROM WORDPRESS when MVP has no stored body. Legacy/imported posts
   // are live on WP but have an empty blog_posts.content; the auto-fixer edits

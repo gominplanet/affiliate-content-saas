@@ -56,8 +56,11 @@ export async function POST(request: Request) {
   // + the full list stashed for the in-app picker, then mirror into
   // social_accounts so every post route resolves it the same way.
   try {
+    // supabase-js returns the error instead of throwing, so the catch below
+    // never saw a failed save and the screen said connected anyway
+    // (overnight audit, 2026-12-20).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await supabase.from('integrations').upsert(
+    const { error: saveErr } = await supabase.from('integrations').upsert(
       encryptIntegrationWrite({
         user_id: user.id,
         facebook_page_id: resolved.pageId,
@@ -67,6 +70,10 @@ export async function POST(request: Request) {
       }),
       { onConflict: 'user_id' },
     )
+    if (saveErr) {
+      console.error('[facebook/connect-manual] save failed:', saveErr.message)
+      return NextResponse.json({ error: 'Could not save the connection. Nothing was changed, please try again.' }, { status: 500 })
+    }
     try { await syncFacebookAccounts(supabase, user.id, resolved.allPages, resolved.pageId) } catch { /* best-effort mirror */ }
     // A manual reconnect is a fresh, working connection — clear any dead-channel
     // streak so the "reconnect Facebook" nag and auto-skip stop immediately.

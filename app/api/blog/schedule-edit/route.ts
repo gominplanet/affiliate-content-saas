@@ -24,7 +24,7 @@ import { getPublishContext } from '@/lib/agency-publish'
 import { tierAllowsSocial, normalizeTier, type Tier } from '@/lib/tier'
 import { DEFAULT_SOCIAL_OFFSETS_MIN, scheduleTooFar, SCHEDULE_TOO_FAR_WORDS, type SchedulableSocial } from '@/lib/schedule-types'
 import { getConnectedPlatforms } from '@/lib/channel-health'
-import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost } from '@/lib/post-site'
 import { createWordPressService } from '@/services/wordpress'
 
 export const runtime = 'nodejs'
@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
     if (body.cancel === true) {
       if (scheduleMode !== 'draft-flip' && post.wordpress_post_id) {
         try {
-          const creds = await getWordPressCredentials(supabase, user.id, (post.wordpress_site_id as string) ?? body.siteId ?? null)
+          const creds = await credsForPost(supabase, user.id, { wordpress_url: post.wordpress_url as string | null, wordpress_site_id: (post.wordpress_site_id as string) ?? body.siteId ?? null })
           if (!creds) return NextResponse.json({ error: 'WordPress is not connected for this site, so MVP could not stop it: the post still publishes at its time. Reconnect WordPress and cancel again, or set the post to draft in WordPress.' }, { status: 502 })
           const wp = createWordPressService(creds.wordpress_url, creds.wordpress_username, creds.wordpress_app_password, creds.wordpress_api_token ?? undefined)
           await wp.updatePost(post.wordpress_post_id as number, { status: 'draft' })
@@ -145,7 +145,7 @@ export async function PATCH(request: Request) {
       // is the same as nothing: a cron has no user and neither does a log line.
       if (scheduleMode !== 'draft-flip' && post.wordpress_post_id) {
         try {
-          const creds = await getWordPressCredentials(supabase, user.id, (post.wordpress_site_id as string) ?? body.siteId ?? null)
+          const creds = await credsForPost(supabase, user.id, { wordpress_url: post.wordpress_url as string | null, wordpress_site_id: (post.wordpress_site_id as string) ?? body.siteId ?? null })
           if (!creds) {
             wpWarning = 'MVP moved this post, but WordPress is not connected for this site, so the live post still publishes at its original time. Reconnect WordPress and set the time again.'
           } else {

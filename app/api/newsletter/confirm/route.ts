@@ -18,16 +18,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-function htmlError(message: string): NextResponse {
+function htmlError(message: string, status = 400): NextResponse {
   // Tiny inline page so we don't ship a whole route for the error case.
   const body = `<!doctype html><html><head><meta charset="utf-8" /><title>Subscription</title><meta name="viewport" content="width=device-width, initial-scale=1" /></head>
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f7;color:#1d1d1f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;">
   <div style="max-width:420px;background:#fff;border-radius:14px;padding:32px;box-shadow:0 1px 2px rgba(0,0,0,.06);text-align:center;">
-    <h1 style="font-size:18px;margin:0 0 8px;">Hmm — that didn't work</h1>
+    <h1 style="font-size:18px;margin:0 0 8px;">Hmm, that didn't work</h1>
     <p style="font-size:14px;line-height:1.5;color:#6e6e73;margin:0;">${message}</p>
   </div>
 </body></html>`
-  return new NextResponse(body, { status: 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+  return new NextResponse(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
 }
 
 export async function GET(req: NextRequest) {
@@ -36,11 +36,15 @@ export async function GET(req: NextRequest) {
 
   const admin = createAdminClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: row } = await admin
+  const { data: row, error: readErr } = await admin
     .from('newsletter_subscribers')
     .select('id,user_id,status')
     .eq('confirm_token', token)
     .maybeSingle()
+  if (readErr) {
+    console.error('[newsletter/confirm] lookup failed:', readErr.message)
+    return htmlError("We couldn't confirm your subscription just now. Please click the link in the email again in a few minutes.", 500)
+  }
   if (!row) return htmlError("That link is invalid or has already been used. If you meant to subscribe, please sign up again.")
 
   // Already active (e.g. clicked twice) — silently succeed.
@@ -54,8 +58,12 @@ export async function GET(req: NextRequest) {
     return htmlError("That link can't be used right now. Please sign up again.")
   }
 
+  // The update's error used to be ignored, so the subscriber saw "confirmed"
+  // while the row stayed pending and got no newsletter. The token is only
+  // cleared when this succeeds, so the same link works on a retry
+  // (overnight audit, 2026-12-20).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await admin
+  const { data: saved, error: saveErr } = await admin
     .from('newsletter_subscribers')
     .update({
       status: 'active',
@@ -63,6 +71,11 @@ export async function GET(req: NextRequest) {
       confirmed_at: new Date().toISOString(),
     })
     .eq('id', row.id)
+    .select('id')
+  if (saveErr || !saved || saved.length === 0) {
+    console.error('[newsletter/confirm] update not saved:', saveErr?.message || 'no row updated')
+    return htmlError("We couldn't confirm your subscription just now. Please click the link in the email again in a few minutes.", 500)
+  }
 
   return NextResponse.redirect(new URL('/newsletter-confirmed', req.url))
 }

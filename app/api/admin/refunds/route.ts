@@ -102,9 +102,23 @@ async function checkMember(admin: Sb, m: Member, ledger: RefundRow[]) {
 }
 
 async function readLedger(admin: Sb): Promise<{ rows: RefundRow[]; need: string | null }> {
-  const { data, error } = await admin.from('creator_refunds').select('user_id,email_norm,card_fingerprint,youtube_channel_id,amazon_tag,storefront,refunded_at').limit(5000)
-  if (error) return { rows: [], need: missing(error.message) ? NEEDS_SQL : error.message }
-  return { rows: (data ?? []) as RefundRow[], need: null }
+  // .limit(5000) still stopped at Supabase's 1,000-row cap, so a creator
+  // refunded after the first 1,000 could be refunded again. Page through
+  // in id order instead (overnight audit, 2026-12-20).
+  const PAGE = 1000
+  const MAX_ROWS = 50_000
+  const rows: RefundRow[] = []
+  for (let from = 0; from < MAX_ROWS; from += PAGE) {
+    const { data, error } = await admin.from('creator_refunds')
+      .select('user_id,email_norm,card_fingerprint,youtube_channel_id,amazon_tag,storefront,refunded_at')
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1)
+    if (error) return { rows: [], need: missing(error.message) ? NEEDS_SQL : error.message }
+    const batch = (data ?? []) as RefundRow[]
+    rows.push(...batch)
+    if (batch.length < PAGE) break
+  }
+  return { rows, need: null }
 }
 
 export async function GET(req: Request) {
@@ -116,10 +130,25 @@ export async function GET(req: Request) {
 
   let members: Member[] = []
   if (email) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 }) as any
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const found = (list?.users ?? []).filter((u: any) => normalizeEmail(u.email) === normalizeEmail(email))
+    // One listUsers page of 1,000 meant anyone past the first 1,000 accounts
+    // read as "No account". Walk every page, as /api/admin/user-lookup does,
+    // and keep every match (normalizeEmail folds aliases together)
+    // (overnight audit, 2026-12-20).
+    const want = normalizeEmail(email)
+    const PAGE_SIZE = 1000
+    const MAX_PAGES = 50
+    const found: { id: string }[] = []
+    if (want) {
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: list, error: listErr } = await admin.auth.admin.listUsers({ page, perPage: PAGE_SIZE }) as any
+        if (listErr) return NextResponse.json({ error: `Could not read accounts: ${listErr.message}` }, { status: 500 })
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const users: any[] = list?.users ?? []
+        for (const u of users) if (normalizeEmail(u.email) === want) found.push({ id: u.id })
+        if (users.length < PAGE_SIZE) break
+      }
+    }
     if (!found.length) return NextResponse.json({ ok: true, members: [], need: ledger.need, note: `No account with ${email}.` })
     const { data } = await admin.from('integrations').select('*').in('user_id', found.map((u: { id: string }) => u.id))
     members = (data ?? []) as Member[]

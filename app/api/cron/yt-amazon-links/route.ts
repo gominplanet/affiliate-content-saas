@@ -31,9 +31,18 @@ export async function GET(request: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createAdminClient() as any
   const started = Date.now()
-  const { data: waiting, error } = await db.from('youtube_videos').select('user_id').like('products_why', `${READER}:rate-limited%`).limit(5000)
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: /products_why|does not exist/i.test(error.message) ? 200 : 500 })
-  const creators = Array.from(new Set(((waiting || []) as Array<{ user_id: string }>).map((r) => r.user_id)))
+  // EVERY WAITING CREATOR, IN A FRESH ORDER EACH RUN (overnight audit,
+  // 2026-12-20). One read stops at 1,000 rows and had no order, so one creator
+  // with a long queue could fill it, and the 90 second budget below always
+  // spent itself on the same creators first. Read page by page, then shuffled.
+  const waiting: Array<{ user_id: string }> = []
+  for (let from = 0; from < 10_000; from += 1000) {
+    const { data: page, error } = await db.from('youtube_videos').select('user_id').like('products_why', `${READER}:rate-limited%`).order('youtube_video_id').range(from, from + 999)
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: /products_why|does not exist/i.test(error.message) ? 200 : 500 })
+    waiting.push(...((page || []) as Array<{ user_id: string }>))
+    if (!page || page.length < 1000) break
+  }
+  const creators = Array.from(new Set(waiting.map((r) => r.user_id))).sort(() => Math.random() - 0.5)
   const done: Array<{ creator: string; read: number; found: number; slowed: number; left: number; error?: string }> = []
   for (const creator of creators) {
     if (Date.now() - started > 90_000) break

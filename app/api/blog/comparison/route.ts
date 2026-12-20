@@ -785,7 +785,7 @@ For "feature_table": pick features that actually DIFFERENTIATE these products. F
       const credit = p.sourceChannelUrl
         ? `<a href="${p.sourceChannelUrl}" target="_blank" rel="noopener nofollow">${scrub(p.sourceChannelName)}</a>`
         : scrub(p.sourceChannelName)
-      body += `<!-- wp:paragraph {"style":{"typography":{"fontSize":"13px"}}} --><p style="font-size:13px">📺 Video by ${credit} — featured here with an overview of what they cover.</p><!-- /wp:paragraph -->\n`
+      body += `<!-- wp:paragraph {"style":{"typography":{"fontSize":"13px"}}} --><p style="font-size:13px">📺 Video by ${credit}, featured here with an overview of what they cover.</p><!-- /wp:paragraph -->\n`
     }
     // Inline contextual affiliate link on the product's first mention (in
     // addition to the button below) so links appear naturally through the prose.

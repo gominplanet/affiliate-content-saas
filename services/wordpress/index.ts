@@ -1,7 +1,7 @@
 // WordPress REST API service
 
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
-import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
+import { assertPublicHttpUrl, safeFetch } from '@/lib/ssrf-guard'
 import { WP_USER_AGENT } from '@/lib/wp-user-agent'
 import { repairCorruptedBlocks } from '@/lib/repair-blocks'
 import { planUpload, extensionFor, withExtension } from '@/lib/image-upload-prep'
@@ -859,7 +859,10 @@ export class WordPressService {
     let headType: string | null = null
     let headBytes = 0
     try {
-      const head = await fetch(imageUrl, { method: 'HEAD', signal: AbortSignal.timeout(15_000) })
+      // safeFetch: the address can come from a member's own data (a pasted
+      // image link), so every hop is checked to be a public address before
+      // MVP's server asks for it.
+      const head = await safeFetch(imageUrl, { method: 'HEAD', signal: AbortSignal.timeout(15_000) }, { allowHttp: true })
       if (head.ok) {
         headType = head.headers.get('content-type')
         headBytes = Number(head.headers.get('content-length') || 0) || 0
@@ -891,7 +894,7 @@ export class WordPressService {
     // /api/blog/generate route at its 300s max for 2026-06-08-reported
     // hangs. With it, a stuck source fails cleanly and the caller's
     // try/catch can fall back (e.g. maxres → hqdefault YT thumb).
-    const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) })
+    const imgRes = await safeFetch(imageUrl, { signal: AbortSignal.timeout(30_000) }, { allowHttp: true })
     if (!imgRes.ok) throw new Error(`Failed to fetch image from URL: ${imageUrl}`)
     let buffer = Buffer.from(await imgRes.arrayBuffer())
     const contentType = imgRes.headers.get('content-type') || headType || 'image/jpeg'

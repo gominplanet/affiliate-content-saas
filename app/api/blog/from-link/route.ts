@@ -150,7 +150,7 @@ export async function POST(req: Request) {
   const category = (body.category || '').trim()
   const siteId = body.siteId
   if (!link && !providedName && !tiktokProductId) {
-    return NextResponse.json({ error: 'Paste a product link or ASIN — or at least the product name.' }, { status: 400 })
+    return NextResponse.json({ error: 'Paste a product link or ASIN, or at least the product name.' }, { status: 400 })
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -197,7 +197,7 @@ export async function POST(req: Request) {
   // A creator's OWN saved disclaimer still wins, because they wrote it.
   const disclaimer = (brand?.affiliate_disclaimer as string) || (tiktokProductId
     ? SHOWCASE_DISCLAIMER
-    : '📌 As an Amazon Associate I earn from qualifying purchases. This post contains affiliate links — I may earn a small commission at no extra cost to you.')
+    : '📌 As an Amazon Associate I earn from qualifying purchases. This post contains affiliate links, so I may earn a small commission at no extra cost to you.')
 
   // ── Content preferences — parity with video-to-blog (Brand Profile →
   //    Content). Each section toggle defaults ON (only an explicit false hides
@@ -572,7 +572,7 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
       const score = Math.max(1, Math.min(5, Number(s.score)))
       const full = Math.round(score)
       const stars = '★'.repeat(full) + '☆'.repeat(5 - full)
-      return `<!-- wp:paragraph --><p><strong>${scrub(s.label)}</strong> — <span style="color:#f5a623;letter-spacing:2px">${stars}</span> ${score.toFixed(1)}/5</p><!-- /wp:paragraph -->`
+      return `<!-- wp:paragraph --><p><strong>${scrub(s.label)}</strong>: <span style="color:#f5a623;letter-spacing:2px">${stars}</span> ${score.toFixed(1)}/5</p><!-- /wp:paragraph -->`
     }).join('\n')
     bodyHtml += `<!-- wp:heading --><h2>The scorecard</h2><!-- /wp:heading -->\n${rows}\n`
   }
@@ -686,12 +686,15 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
   try { categoryId = await wpService.createCategory(categoryName) } catch { /* publish uncategorized rather than fail */ }
 
   // ── 8. Publish to WordPress ─────────────────────────────────────────────────
+  // How it was made, said on the post, and no hashtag block (lib/post-provenance).
+  // One function for every write of the body: the fact check below rewrote
+  // the post without the note, so the live post and MVP's copy lost it.
+  const finishBody = (html: string) => withProvenanceNote(stripHashtagBlock(html), experience.source, (brand?.author_name as string) || null)
   let wpPost
   try {
     wpPost = await wpService.createPost({
       title,
-      // How it was made, said on the post, and no hashtag block (lib/post-provenance).
-      content: withProvenanceNote(stripHashtagBlock(bodyHtml), experience.source, (brand?.author_name as string) || null),
+      content: finishBody(bodyHtml),
       excerpt: scrub(parsed.meta_description),
       slug,
       status: 'publish',
@@ -716,7 +719,7 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
       if (checked && checked !== bodyAfterChecks) bodyAfterChecks = scrub(checked)
     } catch { /* non-fatal */ }
     if (bodyAfterChecks !== bodyHtml) {
-      try { await wpService.updatePost(wpPost.id, { content: bodyAfterChecks }) } catch { /* keep prior text */ }
+      try { await wpService.updatePost(wpPost.id, { content: finishBody(bodyAfterChecks) }) } catch { bodyAfterChecks = bodyHtml /* the live post kept the first text, so MVP's copy does too */ }
     }
   } catch { /* published post stands */ }
 
@@ -739,7 +742,7 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
     video_id: null,
     title,
     slug,
-    content: bodyAfterChecks,
+    content: finishBody(bodyAfterChecks),
     excerpt: scrub(parsed.meta_description),
     status: 'published',
     post_type: 'review',

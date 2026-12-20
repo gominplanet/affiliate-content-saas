@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
-import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost, checkSamePost } from '@/lib/post-site'
 
 // Uses the YouTube thumbnail as the featured image — no AI generation needed
 export const maxDuration = 30
@@ -43,13 +43,15 @@ async function handleImages(request: Request) {
   // ── 2. Load WordPress credentials for the SAME site this post lives on
   //       (multi-site: each post can be on a different WP install). The
   //       post row already carries wordpress_site_id from publish-time.
-  const site = await getWordPressCredentials(
-    supabase,
-    user.id,
-    (p as { wordpress_site_id?: string | null }).wordpress_site_id,
-  )
+  // The site is the one the post's own address is on (lib/post-site), and
+  // the post number is checked against that address before anything is
+  // written: a saved site id can be stale, and post #1234 exists on every blog.
+  const site = await credsForPost(supabase, user.id, p)
   if (!site) {
-    return NextResponse.json({ error: 'WordPress credentials missing' }, { status: 400 })
+    return NextResponse.json({ error: 'The blog this post is on is not connected, so nothing was changed. Reconnect it in Setup and try again.' }, { status: 400 })
+  }
+  if (!p.wordpress_post_id) {
+    return NextResponse.json({ error: 'This post is not on WordPress yet, so there is no featured image to set.' }, { status: 400 })
   }
 
   const wpService = createWordPressService(
@@ -58,6 +60,8 @@ async function handleImages(request: Request) {
     site.wordpress_app_password,
     site.wordpress_api_token || undefined,
   )
+  const same = await checkSamePost(wpService, p.wordpress_post_id as number, p.wordpress_url as string | null)
+  if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
 
   // ── 3. Upload YouTube thumbnail as featured image ─────────────────────────
   // Try maxresdefault first, fall back to hqdefault

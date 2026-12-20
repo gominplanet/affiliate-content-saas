@@ -12,7 +12,7 @@ import { createAnthropicClient } from '@/lib/anthropic'
 import { learnProfileToPrompt } from '@/lib/learn'
 import { buildLearnedVoiceBlock } from '@/lib/voice-fingerprint'
 import { createWordPressService } from '@/services/wordpress'
-import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost, checkSamePost, hostOf } from '@/lib/post-site'
 import { scrubAiHtml } from '@/lib/html-scrub'
 import { recordAnthropicUsage } from '@/lib/ai-usage'
 import { normalizeTier, TIERS } from '@/lib/tier'
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: post } = await (supabase as any)
       .from('blog_posts')
-      .select('id,title,content,seo_keyword,wordpress_post_id,wordpress_url,post_type,updated_at')
+      .select('id,title,content,seo_keyword,wordpress_post_id,wordpress_url,wordpress_site_id,post_type,updated_at')
       .eq('id', postId).eq('user_id', user.id).maybeSingle()
     if (!post) return NextResponse.json({ error: 'Article not found.' }, { status: 404 })
     if (!post.wordpress_post_id) return NextResponse.json({ error: 'This article isn’t linked to a WordPress post, so it can’t be refreshed in place.' }, { status: 400 })
@@ -81,10 +81,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This article was refreshed recently. You can refresh it again in a few hours.', code: 'cooldown' }, { status: 429 })
     }
 
+    // THE SITE THE ARTICLE IS ON, checked before anything is paid for or
+    // written (lib/post-site). This wrote to whichever blog was the default
+    // NOW, so on a creator with two blogs it replaced the whole body of an
+    // unrelated post with the same number (overnight audit, 2026-12-20).
+    const creds = await credsForPost(supabase, user.id, post)
+    if (!creds) return NextResponse.json({ error: `The site this article is on${hostOf(post.wordpress_url) ? ` (${hostOf(post.wordpress_url)})` : ''} is not connected, so nothing was changed.` }, { status: 400 })
+    const wpService = createWordPressService(creds.wordpress_url, creds.wordpress_username, creds.wordpress_app_password, creds.wordpress_api_token || undefined)
+    const same = await checkSamePost(wpService, Number(post.wordpress_post_id), post.wordpress_url)
+    if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
+
     const title = (post.title as string) || ''
     const topic = (post.seo_keyword as string) || title
-    const existingHtml = (post.content as string) || ''
-    if (existingHtml.length < 200) return NextResponse.json({ error: 'This article has no stored body to refresh.' }, { status: 400 })
+    // The body WordPress has NOW, so edits the creator made there are
+    // refreshed rather than reverted to MVP's saved copy.
+    const live = await wpService.readRawPost(Number(post.wordpress_post_id))
+    const existingHtml = (live.ok ? live.content : (post.content as string)) || ''
+    if (existingHtml.length < 200) return NextResponse.json({ error: 'This article has no body to refresh.' }, { status: 400 })
 
     // The creator's trained voice — keep the refresh sounding like them, not like
     // a generic rewrite. Same LEARN profile + writing sample the writer uses.
@@ -137,10 +150,7 @@ ${existingHtml.slice(0, 24000)}${voiceBlock}`
     }
     if (html.length < 200) return NextResponse.json({ error: 'The refresh came back empty. Please try again.' }, { status: 500 })
 
-    // Update the SAME WordPress post + our row in place.
-    const site = await getWordPressCredentials(supabase, user.id)
-    if (!site) return NextResponse.json({ error: 'No WordPress site connected.' }, { status: 400 })
-    const wpService = createWordPressService(site.wordpress_url, site.wordpress_username, site.wordpress_app_password, site.wordpress_api_token || undefined)
+    // Update the SAME WordPress post (its own site, checked above) + our row.
     await wpService.updatePost(Number(post.wordpress_post_id), { content: html })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from('blog_posts').update({ content: html, updated_at: new Date().toISOString() }).eq('id', postId).eq('user_id', user.id)

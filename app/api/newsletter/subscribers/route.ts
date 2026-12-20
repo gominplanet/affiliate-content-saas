@@ -32,30 +32,6 @@ export async function GET(req: NextRequest) {
   const withStatus = (q: any) =>
     status && VALID_STATUS.includes(status) ? q.eq('status', status) : q.in('status', ['pending', 'active'])
 
-  // tags is migration 090 — generated DB types may lag a regen, so we cast
-  // the table reference once. Other columns are typed cleanly.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await withStatus(
-    (supabase as any)
-      .from('newsletter_subscribers')
-      .select('id,email,status,source,source_url,confirmed_at,unsubscribed_at,created_at,tags')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false }),
-  ).limit(5000)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-
-  const rows = (data || []) as Array<{
-    id: string
-    email: string
-    status: string
-    source: string | null
-    source_url: string | null
-    confirmed_at: string | null
-    unsubscribed_at: string | null
-    created_at: string
-    tags: string[] | null
-  }>
-
   if (format === 'csv') {
     // Full export — page past the 5,000 list cap so a large list (Pro allows up
     // to 10k subscribers) is NEVER silently truncated. Hard backstop at 50k,
@@ -70,7 +46,8 @@ export async function GET(req: NextRequest) {
           .from('newsletter_subscribers')
           .select('email,status,source,confirmed_at,created_at')
           .eq('user_id', user.id)
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true }),
       ).range(from, from + PAGE - 1)
       if (chunkErr) return NextResponse.json({ error: chunkErr.message }, { status: 500 })
       const c = (chunk || []) as typeof allRows
@@ -101,6 +78,42 @@ export async function GET(req: NextRequest) {
         'Content-Disposition': `attachment; filename="${filename}"`,
       },
     })
+  }
+
+  // tags is migration 090 — generated DB types may lag a regen, so we cast
+  // the table reference once. Other columns are typed cleanly.
+  // .limit(5000) still stopped at Supabase's 1,000-row cap, so a list past
+  // 1,000 lost the rest from the page and the tag list. Page up to the
+  // intended 5,000, with id as a tiebreak so no row is skipped or repeated
+  // between pages (overnight audit, 2026-12-20).
+  type ListRow = {
+    id: string
+    email: string
+    status: string
+    source: string | null
+    source_url: string | null
+    confirmed_at: string | null
+    unsubscribed_at: string | null
+    created_at: string
+    tags: string[] | null
+  }
+  const LIST_CAP = 5000
+  const LIST_PAGE = 1000
+  const rows: ListRow[] = []
+  for (let from = 0; from < LIST_CAP; from += LIST_PAGE) {
+    const { data, error } = await withStatus(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from('newsletter_subscribers')
+        .select('id,email,status,source,source_url,confirmed_at,unsubscribed_at,created_at,tags')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true }),
+    ).range(from, from + LIST_PAGE - 1)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const batch = (data || []) as ListRow[]
+    rows.push(...batch)
+    if (batch.length < LIST_PAGE) break
   }
 
   // Counts for the dashboard header — single round-trip via aggregation

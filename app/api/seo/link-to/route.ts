@@ -12,7 +12,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
-import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost, checkSamePost } from '@/lib/post-site'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { addLinkToPost } from '@/lib/internal-links'
 import { scorePostSeo } from '@/lib/seo-score'
@@ -47,13 +47,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'These two posts are on different blogs. Pick a post on the same blog.' }, { status: 422 })
   }
 
-  const site = await getWordPressCredentials(supabase, ownerId, from.wordpress_site_id)
-  if (!site) return NextResponse.json({ error: 'WordPress is not connected.' }, { status: 400 })
+  // The post's own blog, and a check that the number still names it there
+  // (lib/post-site): a saved site id alone could write onto another blog's
+  // post with the same number (overnight audit, 2026-12-20).
+  const site = await credsForPost(supabase, ownerId, from)
+  if (!site) return NextResponse.json({ error: 'The blog this post is on is not connected, so nothing was changed.' }, { status: 400 })
   const wpBase = site.wordpress_url.replace(/\/$/, '')
   const wp = createWordPressService(site.wordpress_url ?? '', site.wordpress_username ?? '', site.wordpress_app_password ?? '', site.wordpress_api_token || undefined)
+  const same = await checkSamePost(wp, from.wordpress_post_id, from.wordpress_url)
+  if (!same.ok) return NextResponse.json({ error: same.error }, { status: 409 })
 
-  // The live body when MVP has none stored (older or imported posts).
-  let body = from.content || ''
+  // THE BODY WORDPRESS HAS NOW, so an edit the creator made there is kept
+  // rather than reverted to MVP's saved copy; the saved copy only when
+  // WordPress will not give the editable body.
+  const raw = await wp.readRawPost(from.wordpress_post_id)
+  let body = raw.ok ? raw.content : (from.content || '')
   if (!body.trim()) {
     const live = await wp.getPostContent(from.wordpress_post_id).catch(() => null)
     if (!live || !live.content.trim()) {

@@ -194,6 +194,7 @@ export default function ArticlesPage() {
           duration: 12_000,
         })
         setPreview(null)
+        if (j.warning) toast.warning(j.warning, { duration: 20_000 })
       } else {
         setVoiceWhyOpen(false)
         setPreview({ title: j.title, html: j.html, heroUrl: j.heroUrl ?? null, meta: j.meta ?? '', seoScore: j.seoScore ?? null, termCoverage: j.termCoverage ?? null, voiceUsed: j.voiceUsed ?? false, voiceWhy: j.voiceWhy ?? null })

@@ -25,11 +25,17 @@ export async function POST(request: NextRequest) {
   if (!page) return NextResponse.json({ error: 'Page not found' }, { status: 404 })
 
   // Encrypt access token at rest (2026-06-02).
+  // A failed save used to fall through to ok:true, so the screen said the Page
+  // was connected when nothing was stored (overnight audit, 2026-12-20).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await supabase.from('integrations').upsert(
+  const { error: saveErr } = await supabase.from('integrations').upsert(
     encryptIntegrationWrite({ user_id: user.id, facebook_page_id: page.id, facebook_page_name: page.name, facebook_page_access_token: page.access_token }),
     { onConflict: 'user_id' },
   )
+  if (saveErr) {
+    console.error('[facebook/select-page] save failed:', saveErr.message)
+    return NextResponse.json({ error: 'Could not save your Facebook Page. Nothing was changed, please try again.' }, { status: 500 })
+  }
 
   // Keep social_accounts in sync: ensure all pages exist, then make the
   // selected one the default so the legacy "active page" and the

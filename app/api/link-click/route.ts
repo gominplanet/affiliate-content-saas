@@ -17,8 +17,15 @@ export async function GET(request: Request) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
-  const { data: item } = await admin.from('link_page_items').select('url,clicks,page_id').eq('id', id).maybeSingle()
+  const { data: item } = await admin.from('link_page_items').select('url,clicks,page_id,hidden').eq('id', id).maybeSingle()
   if (!item?.url) return NextResponse.redirect(home)
+  // The public page only lists cards that are not hidden on a published page
+  // (app/shop/[handle]). This read went by id alone, so a hidden card or an
+  // unpublished page kept redirecting and counting clicks for anyone holding
+  // an old link. Treat those like a missing card (overnight audit, 2026-12-20).
+  if (item.hidden) return NextResponse.redirect(home)
+  const { data: owner } = await admin.from('link_pages').select('published').eq('id', item.page_id).maybeSingle()
+  if (owner?.published !== true) return NextResponse.redirect(home)
 
   // Best-effort counters — never block the redirect on them.
   try {

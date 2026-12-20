@@ -933,7 +933,11 @@ ${repetitionBlock ? `\n${repetitionBlock}` : ''}`
   // as weekly-digest deal posts) — never attach the article to an unrelated
   // video just to fill the column.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: saved } = await (supabase as any)
+  // THE ERROR IS READ, and 'legacy' (a blog connected before multi-site) is
+  // not a site id: written into the uuid column it failed the whole insert,
+  // so the article was live on WordPress with no row in MVP and the member
+  // was told it was saved.
+  const { data: saved, error: saveErr } = await (supabase as any)
     .from('blog_posts')
     .insert({
       user_id: user.id,
@@ -944,7 +948,7 @@ ${repetitionBlock ? `\n${repetitionBlock}` : ''}`
       excerpt: metaDesc || null,
       wordpress_post_id: wpPost.id,
       wordpress_url: wpPost.link,
-      wordpress_site_id: site.site_id,
+      ...(site.site_id && site.site_id !== 'legacy' ? { wordpress_site_id: site.site_id } : {}),
       status: 'published',
       post_type: 'article',
       seo_keyword: topic,
@@ -952,6 +956,7 @@ ${repetitionBlock ? `\n${repetitionBlock}` : ''}`
     })
     .select('id')
     .single()
+  if (saveErr) console.error('[articles/generate] row save failed', saveErr.message)
 
   return NextResponse.json({
     ok: true,
@@ -959,6 +964,9 @@ ${repetitionBlock ? `\n${repetitionBlock}` : ''}`
     html,
     url: wpPost.link,
     postId: saved?.id ?? null,
+    // Said, not hidden: the article is live, but MVP has no record of it, so
+    // it will not show in Posts or the SEO tools until it is added there.
+    ...(saveErr ? { warning: `Your article is live at ${wpPost.link}, but MVP could not save its record (${saveErr.message.slice(0, 120)}), so it will not show in your Posts list. Nothing needs redoing on WordPress.` } : {}),
     seoScore,
     termCoverage,
     voiceUsed,

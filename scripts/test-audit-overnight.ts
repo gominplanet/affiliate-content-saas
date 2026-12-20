@@ -254,9 +254,37 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
 {
   const SU = read('app/api/youtube/shorts/update/route.ts')
   check('find moments and Photobooth: the counted row is written before the answer', /await recordFindMoments\(user\.id, tier\)/.test(read('app/api/youtube/shorts/plan/route.ts')) && /await recordUsageNow\(\{ userId, tier: normalizeTier\(rawTier\), feature: FIND_MOMENTS_FEATURE/.test(read('lib/find-moments-limit.ts')) && /await recordUsageNow\(\{\s*\n\s*userId: user\.id, tier,\s*\n\s*feature: 'photobooth_image'/.test(read('app/api/photobooth/route.ts')))
+  check('YouTube Amazon links: every waiting creator read, in a fresh order each run', /\.order\('youtube_video_id'\)\.range\(from, from \+ 999\)/.test(read('app/api/cron/yt-amazon-links/route.ts')) && /new Set\(waiting\.map\(\(r\) => r\.user_id\)\)\)\.sort\(\(\) => Math\.random\(\) - 0\.5\)/.test(read('app/api/cron/yt-amazon-links/route.ts')))
   const RI = read('app/api/cron/refresh-indexing/route.ts')
   check('indexing refresh: members, posts and cache rows read page by page in a fixed order', /\.order\('user_id'\)\s*\n\s*\.range\(from, from \+ 999\)/.test(RI) && (RI.match(/\.range\(from, from \+ 999\)/g) || []).length === 3)
   check('Shorts: a moved start or end cuts the captions again for the new window', /sliceCuesToWindow\(cues, start, end\)/.test(SU) && /if \(recut\) patch\.subtitles = recut/.test(SU))
+}
+
+// ── Pro part 10: every WordPress write goes to the post's own blog ─────────
+{
+  const files = ['app/api/articles/refresh/route.ts', 'app/api/blog/delete/route.ts', 'app/api/seo/fix/route.ts', 'app/api/seo/link-to/route.ts', 'app/api/blog/images/route.ts', 'app/api/blog/update-category/route.ts']
+  for (const f of files) {
+    const src = read(f)
+    check(`${f}: finds the blog by the post's own address and checks the post number`, /credsForPost\(/.test(src) && /checkSamePost\(/.test(src))
+  }
+  check('schedule-edit: reschedule and cancel use the post\u2019s own blog', (read('app/api/blog/schedule-edit/route.ts').match(/credsForPost\(/g) || []).length >= 2)
+  check('articles refresh: rewrites from the live post body, not a stale copy', /readRawPost\(/.test(read('app/api/articles/refresh/route.ts')))
+  check('link-to: reads the live post body first', /readRawPost\(/.test(read('app/api/seo/link-to/route.ts')))
+  check('blog delete: a post on a blog that is not connected is not deleted in MVP alone', /is not connected or is paused, so MVP could not delete it there/.test(read('app/api/blog/delete/route.ts')))
+  check('blog edit: an empty body is refused, never saved over the post', /The body is empty, so nothing was saved/.test(read('app/api/blog/edit/route.ts')))
+  check('edit modal: a post with no stored body saves only its title', /hasBody/.test(read('components/content/BlogEditModal.tsx')))
+  const fal = read('app/api/blog/fix-affiliate-links/route.ts')
+  check('fix links: a post on a blog that is not connected is not counted fixed', /the blog this post is on is not connected, so the live post was not changed/.test(fal))
+  const wp = read('services/wordpress/index.ts')
+  check('WordPress image upload: every hop of the image address checked (safeFetch)', /safeFetch\(imageUrl, \{ method: 'HEAD'/.test(wp) && /const imgRes = await safeFetch\(imageUrl/.test(wp))
+  const fl = read('app/api/blog/from-link/route.ts')
+  check('from-link: the fact-checked rewrite keeps the how-it-was-made note', /updatePost\(wpPost\.id, \{ content: finishBody\(bodyAfterChecks\) \}\)/.test(fl) && /content: finishBody\(bodyAfterChecks\),/.test(fl))
+  check('from-link: default disclosure has no dash', !/affiliate links \u2014 I may earn/.test(fl))
+  const ag = read('app/api/articles/generate/route.ts')
+  check('articles generate: the row save error is read and said', /error: saveErr/.test(ag) && /could not save its record/.test(ag) && !/wordpress_site_id: site\.site_id,/.test(ag))
+  check('link-click: a hidden card or unpublished page does not redirect', /if \(item\.hidden\)/.test(read('app/api/link-click/route.ts')))
+  check('refunds ledger and account lookup read past 1,000 rows', /\.range\(from, from \+ PAGE - 1\)/.test(read('app/api/admin/refunds/route.ts')) && /for \(let page = 1; page <= MAX_PAGES/.test(read('app/api/admin/refunds/route.ts')))
+  check('newsletter signup: a failed confirmation email is said, not "check your inbox"', /confirmationSent = true/.test(read('app/api/newsletter/subscribe/route.ts')))
 }
 
 if (failures.length) {

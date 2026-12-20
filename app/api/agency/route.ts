@@ -163,6 +163,7 @@ export async function POST(req: NextRequest) {
   const ownerEmailSafe = escapeHtml(user.email || 'Someone')
   const roleSafe = escapeHtml(role)
   const subjectSafe = `${user.email || 'Someone'} invited you to their MVP Affiliate team`
+  let emailSent = false
   try {
     await sendEmail({
       to: email,
@@ -174,12 +175,20 @@ ${note ? `<p>Personal note: <em>${escapeHtml(note)}</em></p>` : ''}
 <p style="color:#666;font-size:13px">Or paste this URL into your browser:<br><code style="font-size:12px">${acceptUrl}</code></p>
 <p style="color:#999;font-size:12px;margin-top:24px">This invite expires in ${INVITE_TTL_DAYS} days. If you weren't expecting it, you can safely ignore this email.</p>`,
     })
+    emailSent = true
   } catch (e) {
     // Don't fail the route — the invite is created, the owner can resend.
     console.warn('[agency] invite email send failed', e instanceof Error ? e.message : String(e))
   }
 
-  return NextResponse.json({ invite: data })
+  // A failed send used to look exactly like a sent one ("Invite sent"). Say
+  // so, and hand the owner the same accept link the email would have carried
+  // so they can pass it to the assistant themselves. Only the owner who just
+  // created the invite gets it (overnight audit, 2026-12-20).
+  if (!emailSent) {
+    return NextResponse.json({ invite: data, emailSent: false, acceptUrl })
+  }
+  return NextResponse.json({ invite: data, emailSent: true })
 }
 
 /** Escape user-provided HTML so a malicious "note" can't inject script in

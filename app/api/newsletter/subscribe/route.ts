@@ -260,8 +260,11 @@ export async function POST(req: NextRequest) {
 
   if (existing) {
     // Pending or unsubscribed → reset token + re-send confirmation.
+    // The update's error used to be ignored, so a failed save still mailed a
+    // confirm link whose token was never stored and the form said "check your
+    // inbox" (overnight audit, 2026-12-20).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await admin
+    const { error: updateErr } = await admin
       .from('newsletter_subscribers')
       .update({
         status: 'pending',
@@ -273,6 +276,10 @@ export async function POST(req: NextRequest) {
         source_url: sourceUrl,
       })
       .eq('id', existing.id)
+    if (updateErr) {
+      console.error('[newsletter/subscribe] update failed:', updateErr.message)
+      return json({ ok: false, error: "Couldn't save your signup. Please try again in a moment." }, { status: 500 })
+    }
   } else {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error: insertErr } = await admin
@@ -294,6 +301,11 @@ export async function POST(req: NextRequest) {
   // ── 6. Send the confirmation email ────────────────────────────────────────
   // If Resend isn't configured (local dev with no key) we STILL return 200 —
   // the row exists and the next attempt will resend. Better than a 500.
+  // confirmationSent now says what happened, and a send that failed is an
+  // error the form shows, not "check your inbox" for an email that never
+  // left. The row stays pending, so submitting again resends
+  // (overnight audit, 2026-12-20).
+  let confirmationSent = false
   if (isEmailConfigured()) {
     const appBase = process.env.NEXT_PUBLIC_APP_URL || 'https://www.mvpaffiliate.io'
     const confirmUrl = `${appBase}/api/newsletter/confirm?token=${encodeURIComponent(token)}`
@@ -316,13 +328,19 @@ export async function POST(req: NextRequest) {
           html,
           text,
         })
+        confirmationSent = true
       } catch (err) {
-        // Don't 500 the user — the row's saved, they can re-submit and we'll
-        // resend. Log so we can see it in Vercel logs.
+        // The row's saved, so re-submitting resends. Log so we can see it in
+        // Vercel logs, and tell the subscriber it did not go out.
         console.warn('[newsletter/subscribe] confirmation send failed:', err instanceof Error ? err.message : err)
+        return json({
+          ok: false,
+          confirmationSent: false,
+          error: "We couldn't send your confirmation email just now. Please try again in a few minutes.",
+        }, { status: 502 })
       }
     }
   }
 
-  return json({ ok: true, confirmationSent: true })
+  return json({ ok: true, confirmationSent })
 }

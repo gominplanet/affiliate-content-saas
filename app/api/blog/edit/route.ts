@@ -74,6 +74,11 @@ export async function PATCH(request: Request) {
     const content = typeof body.content === 'string' ? body.content : undefined
     if (title == null && content == null) return NextResponse.json({ error: 'Nothing to save.' }, { status: 400 })
     if (title != null && !title) return NextResponse.json({ error: 'Title cannot be empty.' }, { status: 400 })
+    // An empty body never goes over a post: with no text and no picture it
+    // would replace the live article with nothing (overnight audit).
+    if (content != null && !content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|\s/g, '').trim() && !/<img\b/i.test(content)) {
+      return NextResponse.json({ error: 'The body is empty, so nothing was saved. Add the text back, or close without saving.' }, { status: 400 })
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabase as any

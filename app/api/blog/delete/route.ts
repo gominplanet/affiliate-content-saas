@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
+import { credsForPost, checkSamePost, hostOf } from '@/lib/post-site'
 
 export async function DELETE(request: Request) {
   try {
@@ -27,11 +28,13 @@ export async function DELETE(request: Request) {
     let resolvedSiteId: string | null = null
     /** Set when only a WP number came in: the blog that number belongs to. */
     let defaultSiteId: string | null = null
+    /** The post's own address, when a UUID came in (lib/post-site). */
+    let postUrl: string | null = null
 
     if (postId) {
       const { data: postRow } = await supabase
         .from('blog_posts')
-        .select('wordpress_post_id, wordpress_site_id')
+        .select('wordpress_post_id, wordpress_site_id, wordpress_url')
         .eq('id', postId)
         .eq('user_id', user.id)
         .single()
@@ -39,6 +42,7 @@ export async function DELETE(request: Request) {
       const pr = postRow as any
       if (!resolvedWpPostId) resolvedWpPostId = pr?.wordpress_post_id ?? null
       resolvedSiteId = pr?.wordpress_site_id ?? null
+      postUrl = pr?.wordpress_url ?? null
     } else if (wpPostId) {
       // Caller only sent a WP integer: the All posts list, which shows the
       // DEFAULT blog's posts (/api/wordpress/posts with no siteId). So the post
@@ -53,7 +57,20 @@ export async function DELETE(request: Request) {
 
     // Multi-site: route the WP delete to the SAME site this post lives on.
     // resolvedSiteId null → default site (legacy posts pre-Phase-3).
-    const site = await getWordPressCredentials(supabase, user.id, resolvedSiteId)
+    // A post MVP has on file goes to the site its own address is on
+    // (lib/post-site credsForPost), never the default by accident.
+    const site = postId
+      ? await credsForPost(supabase, user.id, { wordpress_url: postUrl, wordpress_site_id: resolvedSiteId })
+      : await getWordPressCredentials(supabase, user.id, resolvedSiteId)
+
+    // NO SITE, NO DELETE. With the blog paused or removed from MVP, the
+    // WordPress delete was skipped, the row removed and ok answered: the card
+    // vanished while the post stayed live, with nothing left to retry from
+    // (overnight audit, 2026-12-20). The row stays and the reason is said.
+    if (!site && resolvedWpPostId) {
+      const where = hostOf(postUrl)
+      return NextResponse.json({ error: `The blog this post is on${where ? ` (${where})` : ''} is not connected or is paused, so MVP could not delete it there. Nothing was deleted. Reconnect that blog, or delete the post in WordPress.` }, { status: 409 })
+    }
 
     // Delete from WordPress
     //
@@ -70,7 +87,17 @@ export async function DELETE(request: Request) {
           site.wordpress_app_password,
           site.wordpress_api_token || undefined,
         )
-        await wpService.deletePost(resolvedWpPostId)
+        // The number must still name THIS post on that site: two blogs share
+        // post numbers. A post already gone from WordPress is what was asked.
+        let gone = false
+        if (postId && postUrl) {
+          const same = await checkSamePost(wpService, resolvedWpPostId, postUrl)
+          if (!same.ok) {
+            if (/is not on that site any more/.test(same.error)) gone = true
+            else return NextResponse.json({ error: same.error }, { status: 409 })
+          }
+        }
+        if (!gone) await wpService.deletePost(resolvedWpPostId)
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
         if (!/\b404\b|\b410\b|rest_post_invalid_id|rest_already_trashed|invalid post id/i.test(msg)) {

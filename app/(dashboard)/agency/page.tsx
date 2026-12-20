@@ -85,6 +85,9 @@ export default function AgencyPage() {
   const [note, setNote] = useState('')
   const [permissions, setPermissions] = useState<VaPermissions>({ ...DEFAULT_VA_PERMISSIONS })
   const [inviting, setInviting] = useState(false)
+  // Set when the invite was saved but its email did not go out, so the owner
+  // can copy the link to the assistant (overnight audit, 2026-12-20).
+  const [unsentInvite, setUnsentInvite] = useState<{ email: string; acceptUrl: string } | null>(null)
   // Member id whose permissions panel is currently expanded for editing.
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null)
   const [memberDraftPerms, setMemberDraftPerms] = useState<VaPermissions | null>(null)
@@ -166,7 +169,13 @@ export default function AgencyPage() {
         toast.error(data.error || 'Failed to send invite')
         return
       }
-      toast.success(`Invite sent to ${email.trim()}`)
+      if (data.emailSent === false) {
+        setUnsentInvite(typeof data.acceptUrl === 'string' ? { email: email.trim(), acceptUrl: data.acceptUrl } : null)
+        toast.error(`The invite was saved but the email to ${email.trim()} did not go out. Copy the link below and send it to them yourself.`)
+      } else {
+        setUnsentInvite(null)
+        toast.success(`Invite sent to ${email.trim()}`)
+      }
       setEmail(''); setRole('member'); setNote('')
       setPermissions({ ...DEFAULT_VA_PERMISSIONS })
       void refresh()
@@ -419,6 +428,35 @@ export default function AgencyPage() {
           >
             <Plus size={14} /> {inviting ? 'Sending…' : 'Send invite'}
           </button>
+          {unsentInvite && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="font-semibold">The invite email to {unsentInvite.email} did not go out.</p>
+              <p className="mt-1">The invite is saved. Send them this link yourself so they can accept it:</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  readOnly
+                  value={unsentInvite.acceptUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 min-w-0 rounded border border-amber-300 bg-white px-2 py-1 font-mono text-[11px] text-[#1d1d1f] dark:border-amber-700 dark:bg-transparent dark:text-[#f5f5f7]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(unsentInvite.acceptUrl).then(
+                      () => toast.success('Invite link copied'),
+                      () => toast.error('Could not copy. Select the link and copy it by hand.'),
+                    )
+                  }}
+                  className="shrink-0 rounded border border-amber-400 px-2 py-1 font-semibold"
+                >
+                  Copy link
+                </button>
+                <button type="button" onClick={() => setUnsentInvite(null)} className="shrink-0 px-1" aria-label="Dismiss">
+                  <XIcon size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           {!canInvite && (
             <p className="text-xs text-amber-700 dark:text-amber-400">
               All seats used. Revoke a VA or cancel a pending invite to add someone new.

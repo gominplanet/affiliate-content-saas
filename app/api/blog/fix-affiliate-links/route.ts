@@ -538,7 +538,15 @@ export async function POST(request: Request) {
           if (row.wordpress_post_id) {
             // Push the update to the SAME site this post lives on (multi-site).
             const ctx = await siteFor((row as { wordpress_site_id?: string | null }).wordpress_site_id)
-            if (ctx) await ctx.wpService.updatePost(row.wordpress_post_id, { content: updated } as never)
+            // A post on a blog that is not connected is NOT fixed: the live
+            // post still carries the old link. It used to be counted fixed
+            // and its stored copy changed, so the screen and MVP's copy both
+            // said done while readers clicked the old link.
+            if (!ctx) {
+              errs.push(`${row.title || f.postId}: the blog this post is on is not connected, so the live post was not changed.`)
+              continue
+            }
+            await ctx.wpService.updatePost(row.wordpress_post_id, { content: updated } as never)
           }
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await db.from('blog_posts').update({ content: updated }).eq('id', row.id)

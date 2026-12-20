@@ -18,7 +18,7 @@ interface Props {
   onSaved?: () => void
 }
 
-interface Loaded { title: string; content: string; status: string | null; wordpressUrl: string | null; scheduledFor: string | null }
+interface Loaded { title: string; content: string; status: string | null; wordpressUrl: string | null; scheduledFor: string | null; hasBody: boolean }
 
 export default function BlogEditModal({ postId, onClose, onSaved }: Props) {
   const [loading, setLoading] = useState(true)
@@ -36,7 +36,7 @@ export default function BlogEditModal({ postId, onClose, onSaved }: Props) {
         const d = await res.json().catch(() => ({}))
         if (cancelled) return
         if (!res.ok) { setError(d.error || 'Could not load this post.'); return }
-        setMeta({ title: d.title || '', content: d.content || '', status: d.status ?? null, wordpressUrl: d.wordpressUrl ?? null, scheduledFor: d.scheduledFor ?? null })
+        setMeta({ title: d.title || '', content: d.content || '', status: d.status ?? null, wordpressUrl: d.wordpressUrl ?? null, scheduledFor: d.scheduledFor ?? null, hasBody: d.hasBody !== false })
         setTitle(d.title || '')
       } catch {
         if (!cancelled) setError('Network error: try again.')
@@ -85,7 +85,11 @@ export default function BlogEditModal({ postId, onClose, onSaved }: Props) {
       const res = await fetch('/api/blog/edit', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postId, title: t, content: html }),
+        // NO SAVED BODY, NO BODY SENT. A post MVP has no copy of (one imported
+        // from WordPress) opened with an empty editor, and Save sent that
+        // empty body over the live article (overnight audit, 2026-12-20).
+        // Only the title is saved for it; the body is edited in WordPress.
+        body: JSON.stringify(meta?.hasBody === false ? { postId, title: t } : { postId, title: t, content: html }),
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) { toast.error(d.error || 'Save failed.', { id: tId, duration: 6000 }); return }
@@ -163,6 +167,9 @@ export default function BlogEditModal({ postId, onClose, onSaved }: Props) {
               </div>
 
               {/* Body */}
+              {meta?.hasBody === false && (
+                <p className="text-[12px] text-[#b45309]">MVP has no copy of this post&apos;s body, so only the title is saved here. Edit the body in WordPress.</p>
+              )}
               <div
                 ref={bodyRef}
                 contentEditable
