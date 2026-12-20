@@ -69,7 +69,7 @@ import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } fr
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, canUseTrybePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
 import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS, PRO_SCRIPTS_MONTHLY, proScriptsWords } from '@/lib/trybe-plan'
-import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { introCap, withIntroNote, introStart } from '@/lib/intro-allowance'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { CAP_OF_ACTION, PLUS_LOCKS, PLUS_OFFERED, PLUS_ONLY_ACTIONS, freeCapUsed } from '@/lib/trybe-upsell'
@@ -174,7 +174,7 @@ async function gate() {
   const plusWin = access === 'paid' ? plusCountWindow({ periodStart: planState.periodStart, periodEnd: planState.periodEnd }) : null
   // A Pro member's first 7 days send a quarter of the 200 a day (lib/intro-allowance;
   // Seb, 2026-12-16), the same 50 the Plus trial sends.
-  const subscribedAt = ((intg as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
+  const subscribedAt = introStart(intg)
   const proDailyCap = access === 'full' ? (introCap(MAX_DAILY_CAP, subscribedAt) ?? MAX_DAILY_CAP) : MAX_DAILY_CAP
   // PRO'S 100 SETS OF BRAND SCRIPTS (lib/trybe-plan PRO_SCRIPTS_MONTHLY; Seb,
   // 2026-12-20), counted in Pro's billing month like its other allowances

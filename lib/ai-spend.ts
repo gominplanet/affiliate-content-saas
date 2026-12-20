@@ -2,7 +2,8 @@
  * Per-account monthly AI-spend circuit breaker.
  *
  * Sums the real AI cost (from the `ai_usage` telemetry table) an account has
- * burned in the CURRENT calendar month and compares it against the tier's
+ * burned in the member's CURRENT billing month (the calendar month when no
+ * subscription period is on file) and compares it against the tier's
  * `monthlyAiSpendCeilingUsd`. When the account is over the ceiling, expensive
  * generation is paused with an upgrade nudge.
  *
@@ -20,14 +21,13 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { costOf, type UsageRow } from '@/lib/ai-usage'
-import { TIERS, normalizeTier, proAiCeilingUsd, type Tier } from '@/lib/tier'
+import { TIERS, normalizeTier, proAiCeilingUsd, billingWindow, type Tier } from '@/lib/tier'
 import { freeTrialWindow, freeTrialExpiredBlock, FREE_TRIAL_OVER_MESSAGE, signedUpWithoutTrial } from '@/lib/free-trial'
 import { accountSignupISO } from '@/lib/free-trial-signup'
-import { introCap } from '@/lib/intro-allowance'
-import { subscribedAtFor } from '@/lib/intro-allowance-server'
+import { introCap, introStart } from '@/lib/intro-allowance'
+import { integrationsRowFor } from '@/lib/intro-allowance-server'
 import { getOwnerUserId } from '@/lib/agency'
-import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
-import { trybePlanFor } from '@/lib/trybe-plan-server'
+import { TRYBE_PLAN_AI_CEILING_USD, TRYBE_PLAN_NAME, trybePlanOf } from '@/lib/trybe-plan'
 
 /** First instant of the current calendar month, UTC, as an ISO string. */
 function startOfMonthUtcIso(): string {
@@ -135,16 +135,21 @@ export interface SpendStatus {
    *  ended) Pro has not been started yet. */
   trialOverMessage?: string
   /** On TRYBE MVP Plus (a paid plan on the free tier): its pause is a month's
-   *  and comes back on the 1st, never the free trial's one-off window. */
+   *  and comes back with the next billing month, never the free trial's
+   *  one-off window. */
   plus?: boolean
+  /** When the paused AI comes back: the next billing day ("Jan 5"), or "your
+   *  next billing date" when Stripe gave no end. Said in every pause message,
+   *  never "the 1st", since the ceiling counts by the billing month. */
+  resetsOn: string
 }
 
 /** The tier's monthly AI-spend ceiling, or null if uncapped. */
-export function ceilingForTier(tier: unknown): number | null {
+export function ceilingForTier(tier: unknown, windowStartISO?: string | null): number | null {
   const t = normalizeTier(tier)
-  // Pro's is by calendar month: $130 through the month the $99 drop goes live,
-  // $75 after (lib/tier proAiCeilingUsd).
-  if (t === 'pro') return proAiCeilingUsd()
+  // Pro's is by billing month: $130 through a billing month that began before
+  // the $99 drop, $75 after (lib/tier proAiCeilingUsd).
+  if (t === 'pro') return proAiCeilingUsd(windowStartISO)
   const c = (TIERS[t] as { monthlyAiSpendCeilingUsd?: number | null }).monthlyAiSpendCeilingUsd
   return typeof c === 'number' ? c : null
 }
@@ -155,11 +160,23 @@ export function ceilingForTier(tier: unknown): number | null {
  */
 export async function spendStatus(userId: string, tier: unknown): Promise<SpendStatus> {
   const t = normalizeTier(tier)
-  let ceiling = ceilingForTier(t)
+  // THE CEILING COUNTS BY THE BILLING MONTH (Seb, 2026-12-20), the window every
+  // other allowance counts in: a member who joined on the 20th has a month
+  // from the 20th, and a pause comes back on their billing day, not the 1st.
+  // A yearly plan is sliced into months from its own start (billingWindow).
+  // One read gives the period, the first week and the plan; a read that fails
+  // falls back to the calendar month, as billingWindow does with no period.
+  const row = await integrationsRowFor(userId)
+  const win = billingWindow({
+    periodStart: (row?.subscription_period_start as string | null | undefined) ?? null,
+    periodEnd: (row?.subscription_period_end as string | null | undefined) ?? null,
+  })
+  let ceiling = ceilingForTier(t, win.startISO)
   // THE FIRST WEEK RUNS AT A QUARTER, dollars included (lib/intro-allowance):
-  // this ceiling is what bounds what a refunded first week can cost.
+  // this ceiling is what bounds what a refunded first week can cost. A yearly
+  // plan has no first week (introStart answers null for it).
   if (t !== 'trial' && t !== 'admin' && ceiling != null) {
-    ceiling = introCap(ceiling, await subscribedAtFor(userId))
+    ceiling = introCap(ceiling, introStart(row))
   }
 
   // THE FREE TRIAL IS ONE WINDOW, NOT A MONTH. Two leaks lived here while the
@@ -173,14 +190,18 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   // So a trial sums its spend from signup, and an expired trial is exceeded.
   // An unreadable signup date keeps the calendar month and never expires, as
   // freeTrialWindow promises: a lookup failure must not lock an account.
-  let since: string | undefined
+  let since: string | undefined = t === 'trial' ? undefined : win.startISO
   let trialOver = false
   let trialOverMessage: string | undefined
   // TRYBE MVP Plus (lib/trybe-plan): a paid plan on a free tier. Its ceiling is a
-  // calendar month's, above what full use of its allowances costs, never the
-  // free account's one-off window.
-  const onTrybePlan = t === 'trial' && (await trybePlanFor(createAdminClient(), userId)) != null
-  if (onTrybePlan) ceiling = TRYBE_PLAN_AI_CEILING_USD
+  // billing month's (the 3 free days, then each month of the plan, as
+  // lib/trybe-plan plusCountWindow counts its allowances), above what full use
+  // of its allowances costs, never the free account's one-off window.
+  const onTrybePlan = t === 'trial' && trybePlanOf(row) != null
+  if (onTrybePlan) {
+    ceiling = TRYBE_PLAN_AI_CEILING_USD
+    since = win.startISO
+  }
   if (t === 'trial' && !onTrybePlan) {
     const signupISO = await accountSignupISO(userId)
     // A team member joins free and works on the owner's Pro account. With no
@@ -200,7 +221,7 @@ export async function spendStatus(userId: string, tier: unknown): Promise<SpendS
   const spent = await monthlyAiSpendUsd(userId, since)
   const exceeded = trialOver || (ceiling != null && spent >= ceiling)
   const fraction = trialOver ? 1 : ceiling != null && ceiling > 0 ? Math.min(1, spent / ceiling) : 0
-  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan }
+  return { spent, ceiling, exceeded, fraction, tier: t, trialOver, trialOverMessage, plus: onTrybePlan, resetsOn: win.resetLabel }
 }
 
 /**
@@ -274,13 +295,13 @@ export async function spendGate(userId: string, tier: unknown, opts: { counted?:
   const next = spendUpgradeFor(status.tier)
   // NEVER surface the underlying AI cost/ceiling to the user — no dollars, no
   // "AI usage", no spend object. Keep the pause message about generation only.
-  // A TRIAL NEVER "RESETS ON THE 1ST": its window is one-off, so saying so
+  // A TRIAL NEVER "COMES BACK": its window is one-off, so saying so
   // promised free AI that was never coming back.
-  // TRYBE MVP PLUS IS PAID BY THE MONTH, so its pause does come back on the
-  // 1st, and it never reads as a free trial that ran out.
+  // TRYBE MVP PLUS IS PAID BY THE MONTH, so its pause does come back with its
+  // next billing month, and it never reads as a free trial that ran out.
   if (status.plus && !status.trialOver) {
     return NextResponse.json({
-      error: `MVP has paused AI writing on your ${TRYBE_PLAN_NAME} account until the 1st. ${next ? `${next.label} writes more each month.` : ''}`.trim(),
+      error: `MVP has paused AI writing on your ${TRYBE_PLAN_NAME} account until ${status.resetsOn}. ${next ? `${next.label} writes more each month.` : ''}`.trim(),
       limitReached: true,
       cap: 'spend',
       currentTier: status.tier,
@@ -300,7 +321,7 @@ export async function spendGate(userId: string, tier: unknown, opts: { counted?:
   }
   return NextResponse.json({
     error:
-      `Generation is paused on this account for now. It resets on the 1st. ` +
+      `Generation is paused on this account for now. It comes back on ${status.resetsOn}. ` +
       `${next ? `Upgrade to ${next.label} for a higher monthly limit.` : 'Contact support if you need it raised sooner.'}`,
     limitReached: true,
     cap: 'spend',

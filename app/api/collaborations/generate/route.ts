@@ -5,6 +5,7 @@
  * collaboration pitch email, saves it to `collaborations`, returns it.
  */
 import { NextResponse } from 'next/server'
+import { introStart } from '@/lib/intro-allowance'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { TIERS, billingWindow, effectiveCap, nextTierFor, normalizeTier, type Tier } from '@/lib/tier'
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
       periodEnd: (intRow as Record<string, unknown> | null)?.subscription_period_end as string | null,
     })
     // A lowered cap lands on the member's NEXT billing window (effectiveCap).
-    const collabCap = effectiveCap(tier, 'collabsPerMonth', TIERS[tier].collabsPerMonth, startISO, (intRow as Record<string, unknown> | null)?.limits_cohort as string | null, (intRow as Record<string, unknown> | null)?.subscribed_at as string | null)
+    const collabCap = effectiveCap(tier, 'collabsPerMonth', TIERS[tier].collabsPerMonth, startISO, (intRow as Record<string, unknown> | null)?.limits_cohort as string | null, introStart(intRow))
     if (collabCap !== null) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { count } = await db

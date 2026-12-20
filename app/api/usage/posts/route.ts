@@ -9,7 +9,7 @@
  */
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { TIERS, billingWindow, type Tier } from '@/lib/tier'
+import { TIERS, billingWindow, NOT_ARTICLE, type Tier } from '@/lib/tier'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +36,7 @@ export async function GET() {
   try {
     if (lifetime) {
       const { count, error } = await sb.from('blog_posts')
-        .select('id', { count: 'estimated', head: true }).eq('user_id', user.id)
+        .select('id', { count: 'estimated', head: true }).eq('user_id', user.id).or(NOT_ARTICLE)
       // supabase-js returns a failed count, it does not throw: a failure is
       // never "0 used" (overnight audit, 2026-12-20).
       if (error) throw new Error(error.message)
@@ -49,7 +49,7 @@ export async function GET() {
       resetLabel = rl
       const { count, error } = await sb.from('blog_posts')
         .select('id', { count: 'estimated', head: true })
-        .eq('user_id', user.id).gte('published_at', startISO)
+        .eq('user_id', user.id).or(NOT_ARTICLE).gte('published_at', startISO)
       if (error) throw new Error(error.message)
       used = count ?? 0
     }

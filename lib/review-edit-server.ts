@@ -30,7 +30,7 @@ import { recordUsage } from '@/lib/ai-usage'
 import { fairOrder, lastServedBy } from '@/lib/review-edit-queue'
 import { checkUsageCap, PRIMARY_FEATURE, reviewEditCapFor, trybeEditCapFor } from '@/lib/usage-cap'
 import { trybePlanOf, trybePlanTrialing, plusAllowances, lookKitOpen, builderFeatureOpen, TRYBE_TRIAL, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
-import { introCap, introNote } from '@/lib/intro-allowance'
+import { introCap, introNote, introStart } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { readCampaign, scriptFromRow, type Campaign, type Script } from '@/lib/trybe-batch'
 import { matchScript, scriptText, checkCut, type CutCheck } from '@/lib/trybe-edit'
@@ -890,7 +890,7 @@ export interface EditAllowance { used: number; limit: number | null; left: numbe
 export async function editAllowance(db: Db, userId: string, tier: unknown, kind: VideoKind = 'review'): Promise<EditAllowance> {
   const { data: ig } = await db.from('integrations').select('*').eq('user_id', userId).maybeSingle()
   const t = normalizeTier(tier)
-  const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
+  const subscribedAt = introStart(ig)
   // TRYBE MVP Plus (lib/trybe-plan): its Video Builder videos, and no review edits
   // (the review editor is Pro). No quarter: its 3 free days have their own
   // number (TRYBE_TRIAL, Seb 2026-12-03), and the full month opens on day 4.

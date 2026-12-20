@@ -15,7 +15,7 @@ import { SALE_COMMENTS_PER_DAY, INDEX_NUDGES_PER_DAY } from '@/lib/daily-limits'
 import { MAX_DAILY_CAP, countsTowardCap, nextFreeAt } from '@/lib/trybe-outreach'
 import { FREE_DAILY_SENDS } from '@/lib/trybe-free'
 import { plusAllowances, trybePlanOf } from '@/lib/trybe-plan'
-import { introCap } from '@/lib/intro-allowance'
+import { introCap, introStart } from '@/lib/intro-allowance'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,7 +74,7 @@ export async function GET() {
       const trialing = access === 'paid' && String(intg?.trybe_plan_status ?? '') === 'trialing'
       const planCap = access === 'free' ? FREE_DAILY_SENDS : trialing ? plusAllowances(true).dailySends : MAX_DAILY_CAP
       // A Pro member's first 7 days: a quarter, the same cut the send gate makes.
-      const cap = access === 'full' ? (introCap(planCap, (intg?.subscribed_at as string | null | undefined) ?? null) ?? planCap) : planCap
+      const cap = access === 'full' ? (introCap(planCap, introStart(intg)) ?? planCap) : planCap
       try {
         const { data, error } = await sb.from('trybe_brands').select('status, send_started_at')
           .eq('user_id', user.id).in('status', ['sent', 'sending']).gte('send_started_at', since).limit(1000)

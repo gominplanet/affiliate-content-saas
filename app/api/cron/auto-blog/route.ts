@@ -14,8 +14,9 @@
 // State: wordpress_sites.blog_customizations.autoBlog (per site, no migration).
 
 import { NextResponse } from 'next/server'
+import { introStart } from '@/lib/intro-allowance'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { normalizeTier, TIERS, billingWindow, effectivePostCap, type Tier } from '@/lib/tier'
+import { normalizeTier, TIERS, billingWindow, effectivePostCap, NOT_ARTICLE, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { enqueueGenerationJob } from '@/lib/generation-jobs'
 import { videosNotPublic } from '@/lib/video-public'
@@ -123,7 +124,7 @@ export async function GET(request: Request) {
       // THE CAP THE APP ENFORCES: the stepped cap (a lowered allowance lands
       // on the next billing month) and the first week's quarter, not the raw
       // plan number, so auto-pilot neither stops early nor runs past it.
-      const cap = effectivePostCap(tier, startISO, (integ as { limits_cohort?: string | null } | null)?.limits_cohort, (integ as { subscribed_at?: string | null } | null)?.subscribed_at)
+      const cap = effectivePostCap(tier, startISO, (integ as { limits_cohort?: string | null } | null)?.limits_cohort, introStart(integ))
 
       // Monthly cap (count-based, same window the app uses). null = unlimited.
       if (cap !== null) {
@@ -131,6 +132,7 @@ export async function GET(request: Request) {
           .from('blog_posts')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', userId)
+          .or(NOT_ARTICLE)
           .gte('published_at', startISO)
         if ((count ?? 0) >= cap) {
           if (state.pausedReason !== 'cap') { await save({ pausedReason: 'cap', pausedAt: nowIso }); await notifyPaused(admin, userId, 'cap').catch(() => {}) }

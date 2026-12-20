@@ -56,7 +56,10 @@ function capsFor(tier: PaidTier): string[] {
         ['Amazon Live shows a month, prep and follow-up', AMAZON_LIVE_SHOWS_PER_MONTH],
       ]
     : [
-        ['published articles a month', t.postsPerMonth],
+        // Blog posts and articles are two allowances (Seb, 2026-12-20): an
+        // article no longer uses one of the new blog posts.
+        ['new blog posts a month', t.postsPerMonth],
+        ['informational articles a month', t.articlesPerMonth],
         ['art-directed thumbnails a month', t.thumbnailsPerMonth],
         ['Pinterest pins a month', t.pinsPerMonth],
         ['Instagram posts a month', t.igPostsPerMonth],

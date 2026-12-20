@@ -21,12 +21,12 @@
  * buckets are omitted so the meter stays clean. On any DB hiccup we return an
  * empty bucket list — the meter hides rather than showing a wrong number.
  */
-import { introNote, introCap } from '@/lib/intro-allowance'
+import { introNote, introCap, introStart } from '@/lib/intro-allowance'
 import { canUsePreview } from '@/lib/labs-preview'
 import { NextResponse } from 'next/server'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import {
-  TIERS, billingWindow, effectivePostCap, effectiveCap, allowedNewsletterBroadcasts, normalizeTier, type Tier, type SteppedCap,
+  TIERS, billingWindow, effectivePostCap, effectiveCap, allowedNewsletterBroadcasts, normalizeTier, NOT_ARTICLE, articlesCapFor, type Tier, type SteppedCap,
 } from '@/lib/tier'
 import { SHORTS_MONTHLY_CAP, X_MONTHLY_CAP, REVIEW_EDITS_MONTHLY_CAP, TRYBE_EDITS_MONTHLY_CAP, PRIMARY_FEATURE, shortsCapFor } from '@/lib/usage-cap'
 import { createServerClient } from '@/lib/supabase/server'
@@ -154,10 +154,12 @@ export async function GET() {
     } catch { return 0 }
   }
   // Count rows in an arbitrary table (collaborations, deal posts) in the window.
-  const countRows = async (table: string, dateCol: string, extra?: { col: string; val: string }): Promise<number> => {
+  const countRows = async (table: string, dateCol: string, extra?: { col: string; val: string }, notArticle = false): Promise<number> => {
     try {
       let q = sb.from(table).select('id', { count: 'exact', head: true }).eq('user_id', user.id)
       if (extra) q = q.eq(extra.col, extra.val)
+      // The new blog post allowance leaves articles out (lib/tier NOT_ARTICLE).
+      if (notArticle) q = q.or(NOT_ARTICLE)
       if (windowStart) q = q.gte(dateCol, windowStart)
       const { count } = await q
       return count ?? 0
@@ -199,7 +201,7 @@ export async function GET() {
   // The cap in force for THIS window: a cap lowered after the window began
   // still shows (and is enforced at) its old value until the next one.
   const cohort = (ig?.limits_cohort as string | null | undefined) ?? null
-  const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
+  const subscribedAt = introStart(ig)
   const ec = (key: SteppedCap, v: number | null) => (isAdminPreview || lifetime ? v : effectiveCap(tier, key, v, startISO, cohort, subscribedAt))
   // The first-week quarter on the allowances no stepped cap covers, the same
   // cut their gates make (Clip Factory, Co-Pilot, Photobooth, Scriptwriter).
@@ -229,7 +231,7 @@ export async function GET() {
       // bucket below. Before, the meter summed all three and over-reported —
       // a user could see "20/20" while the real blog gate still had room.
       const genLimit = lifetime ? plan.lifetimeMax : effectivePostCap(tier, startISO, (ig?.limits_cohort as string | null | undefined) ?? null, subscribedAt)
-      const blog = await countRows('blog_posts', 'published_at')
+      const blog = await countRows('blog_posts', 'published_at', undefined, true)
       push('generations', lifetime ? 'Generations (trial)' : 'Generations', blog, genLimit)
       // Thumbnails are their OWN enforced cap on every tier (shared by co-pilot
       // + blog heroes, both counted here) — show it so users see where they are.
@@ -314,7 +316,7 @@ export async function GET() {
         allowedNewsletterBroadcasts(tier, { legacyCreatorNewsletter: !!(ig as { legacy_creator_newsletter?: boolean } | null)?.legacy_creator_newsletter }))
     }
     push('cascade', 'Scheduled', preview(cascade, 12), refPlan.cascadeOnlySchedulesPerMonth)
-    push('articles', 'Articles', preview(articles, 3), ic(refPlan.articlesPerMonth))
+    push('articles', 'Articles', preview(articles, 3), ic(isAdminPreview ? refPlan.articlesPerMonth : articlesCapFor(tier, startISO)))
   } catch {
     return NextResponse.json({ tier, buckets: [], resetLabel: null, lifetime })
   }

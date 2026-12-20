@@ -26,7 +26,7 @@ import { videoEditingOpen, videoEditingOffBody } from '@/lib/video-editing'
 import { recordUsage } from '@/lib/ai-usage'
 import { BED_MODELS, audioUrlOf, bedPrompt, canAccept, engineInput, readAsk, voiceVerdict, musicCapFor, musicAllowanceWords, type VoiceCheck, type MusicAllowance } from '@/lib/music-bed'
 import { checkUsageCap } from '@/lib/usage-cap'
-import { introCap, introNote } from '@/lib/intro-allowance'
+import { introCap, introNote, introStart } from '@/lib/intro-allowance'
 import { normalizeTier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 
@@ -47,7 +47,7 @@ type Db = any
  *  the member's own billing month, a quarter in the first 7 days. */
 async function allowanceOf(admin: Db, userId: string, tier: string | null): Promise<MusicAllowance> {
   const { data: ig } = await admin.from('integrations').select('*').eq('user_id', userId).maybeSingle()
-  const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
+  const subscribedAt = introStart(ig)
   // TRYBE MVP Plus: its own number of new tracks, the trial's in its 3 free
   // days (Seb, 2026-12-03), never a quarter; the shared library is open on top.
   const plus = normalizeTier(tier) === 'trial' && !!trybePlanOf(ig)

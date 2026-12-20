@@ -7,17 +7,25 @@
 // only the seven that lib/tier effectiveCap covered).
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { introStart } from '@/lib/intro-allowance'
 
 /** When this member's subscription started (migration 439), or null. Read
  *  with '*' so a database without the column answers null, not an error, and
  *  a read that fails answers null too: a member is never held back by a date
  *  we could not read. */
 export async function subscribedAtFor(userId: string): Promise<string | null> {
+  // introStart: null for a yearly plan, which gets the full month from day 1.
+  return introStart(await integrationsRowFor(userId))
+}
+
+/** This member's integrations row, read with '*', or null when it cannot be
+ *  read. For callers that need the subscription's dates and plan together
+ *  (lib/ai-spend reads its billing month, first week and plan from one row). */
+export async function integrationsRowFor(userId: string): Promise<Record<string, unknown> | null> {
   try {
     const admin = createAdminClient()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data } = await (admin as any).from('integrations').select('*').eq('user_id', userId).maybeSingle()
-    const v = (data as { subscribed_at?: string | null } | null)?.subscribed_at
-    return typeof v === 'string' && v ? v : null
+    return data && typeof data === 'object' ? (data as Record<string, unknown>) : null
   } catch { return null }
 }

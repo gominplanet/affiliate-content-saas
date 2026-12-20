@@ -76,9 +76,11 @@ async function main() {
     && JSON.stringify(FM.findMomentsAllowance(LEGACY_PRO_COHORT, 'pro', after)) === JSON.stringify({ limit: 30, per: 'month' })
     && JSON.stringify(FM.findMomentsAllowance(null, 'pro', after)) === JSON.stringify({ limit: 30, per: 'month' }))
   check('the first free week still runs at a quarter', effectivePostCap('pro', after, null, new Date(Date.now() - 2 * 86_400_000).toISOString()) === 5)
-  check('the AI ceiling counts by calendar month: $130 in December, $75 from January',
+  check('with no period on file the AI ceiling counts by calendar month: $130 in December, $75 from January',
     T.proAiCeilingUsd(new Date('2026-12-28T12:00:00Z')) === 130 && T.proAiCeilingUsd(new Date('2027-01-02T12:00:00Z')) === 75)
-  check('lib/ai-spend reads Pro’s ceiling from there', /if \(t === 'pro'\) return proAiCeilingUsd\(\)/.test(readFileSync('lib/ai-spend.ts', 'utf8')) && ceilingForTier('pro') === T.proAiCeilingUsd())
+  check('the AI ceiling counts by billing month: a month that began before the drop keeps $130 to its end',
+    T.proAiCeilingUsd('2026-12-10T00:00:00.000Z') === 130 && T.proAiCeilingUsd('2027-01-10T00:00:00.000Z') === 75)
+  check('lib/ai-spend reads Pro’s ceiling from there, by the billing window', /if \(t === 'pro'\) return proAiCeilingUsd\(windowStartISO\)/.test(readFileSync('lib/ai-spend.ts', 'utf8')) && ceilingForTier('pro') === T.proAiCeilingUsd() && ceilingForTier('pro', '2026-12-10T00:00:00.000Z') === 130)
   check('any window that began before the drop keeps the $199 allowance', effectivePostCap('pro', old) === 100)
   check('Amazon is untouched', TIERS.amazon.price === 99 && effectiveCap('amazon', 'thumbnailsPerMonth', TIERS.amazon.thumbnailsPerMonth, after) === TIERS.amazon.thumbnailsPerMonth)
 

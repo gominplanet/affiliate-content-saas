@@ -33,7 +33,7 @@ import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
 import { billingWindow, normalizeTier } from '@/lib/tier'
-import { introCap, introNote } from '@/lib/intro-allowance'
+import { introCap, introNote, introStart } from '@/lib/intro-allowance'
 import { docsForScripts, type LinksDigest } from '@/lib/trybe-message-links'
 import { directionParts, directionText, directionRule } from '@/lib/brand-direction'
 import type { RuleSource } from '@/lib/studio-rules'
@@ -71,7 +71,7 @@ async function gate() {
 async function allowance(db: Db, ownerId: string, tier: string | null) {
   const t = normalizeTier(tier)
   const { data: ig } = await db.from('integrations').select('subscribed_at,subscription_period_start,subscription_period_end').eq('user_id', ownerId).maybeSingle()
-  const subscribedAt = (ig?.subscribed_at as string | null | undefined) ?? null
+  const subscribedAt = introStart(ig)
   const limit = t === 'admin' ? null : introCap(MONTHLY, subscribedAt)
   const w = billingWindow({ periodStart: ig?.subscription_period_start ?? null, periodEnd: ig?.subscription_period_end ?? null })
   const { count } = await db.from('trybe_campaign_scripts').select('id', { count: 'exact', head: true }).eq('user_id', ownerId).gte('created_at', w.startISO)

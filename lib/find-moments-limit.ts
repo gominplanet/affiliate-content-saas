@@ -21,7 +21,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordUsageNow } from '@/lib/ai-usage'
 import { normalizeTier, billingWindow, LEGACY_PRO_COHORT, PRO_CAPS, PRO_199_CAPS, windowBeganBeforePro99 } from '@/lib/tier'
-import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { introCap, withIntroNote, introStart } from '@/lib/intro-allowance'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { utcDayStart } from '@/lib/partner-post-limit'
 import { AMAZON_FIND_MOMENTS_PER_MONTH } from '@/lib/amazon-plan'
@@ -57,7 +57,7 @@ export async function findMomentsLimit(userId: string, rawTier: unknown): Promis
     const allowance = findMomentsAllowance(row?.limits_cohort as string | null | undefined, normalizeTier(rawTier), win.startISO)
     const per = allowance.per
     // A quarter of the month in the member's first 7 days (lib/intro-allowance).
-    const subscribedAt = (row?.subscribed_at as string | null | undefined) ?? null
+    const subscribedAt = introStart(row)
     const limit = per === 'month' ? (introCap(allowance.limit, subscribedAt) ?? allowance.limit) : allowance.limit
     const since = per === 'day' ? utcDayStart().toISOString() : win.startISO
     const { count } = await db.from('ai_usage')

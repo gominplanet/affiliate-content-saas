@@ -212,7 +212,7 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('billing: Pro at its limit is not told to upgrade', /tier === 'pro'\s*\n\s*\/\/ Pro is the top plan/.test(BP))
   const T = read('lib/tier.ts')
   const art = T.slice(T.indexOf('export async function checkArticlesUsage'), T.indexOf('export async function checkArticlesUsage') + 2500)
-  check('articles: a quarter in the first 7 days, like every other allowance', /introCap\(TIERS\[tier\]\.articlesPerMonth, subscribedAt\)/.test(art) && /ic\(refPlan\.articlesPerMonth\)/.test(read('app/api/usage/summary/route.ts')))
+  check('articles: a quarter in the first 7 days, like every other allowance', /introCap\(articlesCapFor\(tier, startISO\), subscribedAt\)/.test(art) && /ic\(isAdminPreview \? refPlan\.articlesPerMonth : articlesCapFor\(tier, startISO\)\)/.test(read('app/api/usage/summary/route.ts')))
   check('plan change: the same price applies now, never queued as a downgrade', /const isUpgrade = \(newPrice\.unit_amount \?\? 0\) >= \(item\.price\?\.unit_amount \?\? 0\)/.test(read('app/api/stripe/checkout/route.ts')))
 }
 
@@ -222,7 +222,7 @@ for (const f of ['lib/seo-score.ts', 'lib/aio-score.ts', 'lib/channel-health.ts'
   check('scheduled posts: a retry only counts as posted when the platform id changed since the first run', /idBeforeShare: currentExternalId == null \? null : String\(currentExternalId\)/.test(PS) && /String\(currentExternalId\) !== String\(shareOpts\.idBeforeShare \?\? ''\)/.test(PS))
   check('scheduled posts: no "Upgrade to Pro" for a paused blog', !/Upgrade to Pro, or make this blog your active site/.test(PS))
   const GEN = read('app/api/usage/generations/route.ts')
-  check('posts meter: counts the blog posts the gate counts, with the first-week quarter', /from\('blog_posts'\)/.test(GEN) && /effectivePostCap\(tier, startISO, [^\n]*subscribed_at\)/.test(GEN) && !/THUMB_FEATURES/.test(GEN))
+  check('posts meter: counts the blog posts the gate counts, with the first-week quarter', /from\('blog_posts'\)/.test(GEN) && /effectivePostCap\(tier, startISO, [^\n]*introStart\(ig\)\)/.test(GEN) && !/THUMB_FEATURES/.test(GEN))
   check('YouTube retention: a failed read never marks channels disconnected', /if \(chansErr \|\| integErr\) continue/.test(read('lib/youtube-retention.ts')))
   check('burned video purge: Review Editor cards read page by page, every edit kept past 20,000', /\.order\('id'\)\.range\(from, from \+ 999\)/.test(read('app/api/cron/purge-burned-videos/route.ts')) && /more than 20,000 Review Editor cards/.test(read('app/api/cron/purge-burned-videos/route.ts')))
   check('stuck campaigns: nothing is reset when the jobs in flight cannot be read', /if \(activeErr\) \{\s*\n\s*return NextResponse\.json\(\{ ok: false, reset: 0/.test(read('app/api/cron/reset-stuck-campaigns/route.ts')))

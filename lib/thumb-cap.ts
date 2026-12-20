@@ -10,6 +10,7 @@
 // at 75 instead of the allowance they had then (overnight audit, 2026-12-20).
 
 import { TIERS, effectiveCap, billingWindow, normalizeTier } from '@/lib/tier'
+import { introStart } from '@/lib/intro-allowance'
 
 export async function thumbnailCap(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,7 +33,7 @@ export async function thumbnailCap(
   const limit = effectiveCap(
     tier, 'thumbnailsPerMonth', raw, winStart,
     (row?.limits_cohort as string | null | undefined) ?? null,
-    (row?.subscribed_at as string | null | undefined) ?? null,
+    introStart(row),
   )
   return { limit, periodStart, periodEnd }
 }

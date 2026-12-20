@@ -40,7 +40,7 @@
 //   - API access + White-label: still Pro-only but HIDDEN from nav until
 //     real demand surfaces (route + page stay alive).
 //   - Priority queue + Discord priority support: Studio + Pro.
-import { introCap, withIntroNote } from '@/lib/intro-allowance'
+import { introCap, withIntroNote, introStart } from '@/lib/intro-allowance'
 import { NEWSLETTER_FOR_MEMBERS } from './feature-flags'
 
 export type Tier ='trial' | 'creator' | 'amazon' | 'studio' | 'pro' | 'admin'
@@ -112,11 +112,18 @@ export function windowBeganBeforePro99(windowStartISO: string | null | undefined
   return PRO_99_LIVE && !!PRO_99_FROM_ISO && !!windowStartISO && windowStartISO < PRO_99_FROM_ISO
 }
 
-/** Pro's monthly AI ceiling. It counts by calendar month (lib/ai-spend), so
- *  the month the drop goes live keeps $130 and the next one is $75. */
-export function proAiCeilingUsd(now: Date = new Date()): number {
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
-  return windowBeganBeforePro99(monthStart) ? PRO_199_CAPS.aiCeilingUsd : PRO_CAPS.aiCeilingUsd
+/** Pro's monthly AI ceiling. IT COUNTS BY THE MEMBER'S BILLING MONTH (Seb,
+ *  2026-12-20: "Move the ceiling to the billing month"), like every other
+ *  allowance, so a billing month that began before the drop keeps $130 to its
+ *  end and the next one is $75. Pass the window's start (lib/tier
+ *  billingWindow); a Date, or nothing, reads the calendar month it falls in,
+ *  which is what billingWindow answers when no period is on file. */
+export function proAiCeilingUsd(windowStart?: string | Date | null): number {
+  const d = windowStart instanceof Date ? windowStart : null
+  const startISO = typeof windowStart === 'string' && windowStart
+    ? windowStart
+    : (() => { const n = d ?? new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString() })()
+  return windowBeganBeforePro99(startISO) ? PRO_199_CAPS.aiCeilingUsd : PRO_CAPS.aiCeilingUsd
 }
 
 export const TIERS = {
@@ -625,7 +632,10 @@ export const TIERS = {
     newsletterABTesting: NEWSLETTER_FOR_MEMBERS,
     newsletterSegmentedSends: NEWSLETTER_FOR_MEMBERS,
     scriptsPerMonth: 120 as number | null,
-    articlesPerMonth: 15 as number | null,
+    /** 10 a month, their own, apart from the 20 new blog posts (Seb,
+     *  2026-12-20). Was 15, and each also used one of the posts. A billing
+     *  month that began before the change keeps 15 (articlesCapFor). */
+    articlesPerMonth: 10 as number | null,
     /** Pro content-type gates. */
     comparisonPosts: true,
     buyingGuides: true,
@@ -1181,7 +1191,7 @@ export async function checkUsageLimit(
   })
 
   // Lowered caps: current Pro members keep theirs, others from next window.
-  const monthlyCap = effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, (ig as { subscribed_at?: string | null } | null)?.subscribed_at)
+  const monthlyCap = effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, introStart(ig))
 
   // The RPC's bigint params can't be null; null in our tier config means
   // "no cap" (admin). Coerce to a number bigger than any real monthly
@@ -1261,7 +1271,7 @@ export async function checkScriptUsage(
     .single()
   const tier = normalizeTier(ig?.tier)
   // A quarter in the member's first 7 days (lib/intro-allowance).
-  const subscribedAt = ((ig as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
+  const subscribedAt = introStart(ig)
   const cap = introCap(TIERS[tier].scriptsPerMonth, subscribedAt)
 
   // Calendar month window — independent of billing cycle on purpose; the
@@ -1398,11 +1408,33 @@ export async function checkDealsUsage(
   return { allowed: true, tier, used, cap, resetLabel }
 }
 
+/** ARTICLES ARE NOT BLOG POSTS FOR THE 20 (Seb, 2026-12-20: "20 new blog
+ *  posts is the cap... a cap of 10 articles a month"). Every count of the new
+ *  blog post allowance leaves articles out with this filter, as the database
+ *  gate does (try_consume_generation_quota, migration 503). A plain
+ *  neq('post_type', 'article') would also drop every row whose post_type is
+ *  empty, which is most reviews, so the empty one is kept by name.
+ *  Use as .or(NOT_ARTICLE). */
+export const NOT_ARTICLE = 'post_type.is.null,post_type.neq.article'
+
+/** When Pro's articles went from 15 to 10 a month. */
+export const ARTICLES_10_FROM_ISO = '2026-12-20T00:00:00.000Z'
+
+/** The articles allowance in force for a billing month. A LOWERED ALLOWANCE
+ *  LANDS ON THE NEXT BILLING MONTH: a Pro month that began before the change
+ *  keeps 15 to its end, as every other lowered Pro allowance does. Pure. */
+export function articlesCapFor(tier: unknown, windowStartISO: string | null | undefined): number | null {
+  const t = normalizeTier(tier)
+  const cap = TIERS[t].articlesPerMonth
+  if (t === 'pro' && cap != null && windowStartISO && windowStartISO < ARTICLES_10_FROM_ISO) return Math.max(cap, 15)
+  return cap
+}
+
 /**
- * Informational-Articles monthly cap. Its OWN allowance (Creator 5 / Studio 10 /
- * Pro 15), separate from the postsPerMonth content pool — an article does NOT
- * consume a review/deal generation. Counts blog_posts rows with
- * post_type='article' in the billing window. Mirrors checkDealsUsage.
+ * Informational-Articles monthly cap. Its OWN allowance (Pro 10), separate
+ * from the postsPerMonth content pool: an article does NOT use one of the new
+ * blog posts (NOT_ARTICLE). Counts blog_posts rows with post_type='article' in
+ * the billing window. Mirrors checkDealsUsage.
  */
 export async function checkArticlesUsage(
   supabase: Awaited<ReturnType<typeof import('@/lib/supabase/server').createServerClient>>,
@@ -1421,12 +1453,12 @@ export async function checkArticlesUsage(
   const tier = normalizeTier(ig?.tier)
   // A quarter in the member's first 7 days, like every other monthly
   // allowance (lib/intro-allowance; overnight audit, 2026-12-20).
-  const subscribedAt = ((ig as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
-  const cap = introCap(TIERS[tier].articlesPerMonth, subscribedAt)
+  const subscribedAt = introStart(ig)
   const { startISO, resetLabel } = billingWindow({
     periodStart: ig?.subscription_period_start ?? null,
     periodEnd: ig?.subscription_period_end ?? null,
   })
+  const cap = introCap(articlesCapFor(tier, startISO), subscribedAt)
 
   // Admin — uncapped.
   if (cap === null) return { allowed: true, tier, used: 0, cap: null, resetLabel }
@@ -1509,7 +1541,7 @@ export async function checkGenerationLimit(
 
   // A lowered cap lands on the next billing window, never mid-cycle (see
   // effectiveCap).
-  const limit = effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, (ig as { subscribed_at?: string | null } | null)?.subscribed_at)
+  const limit = effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, introStart(ig))
   // null = unlimited (admin only — handled above; this is a safety net).
   if (limit === null) return { allowed: true }
 

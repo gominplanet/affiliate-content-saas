@@ -1,4 +1,5 @@
 import { checkNewPicture } from '@/lib/post-logo-sweep'
+import { introStart } from '@/lib/intro-allowance'
 import { requestTelemetry } from '@/lib/request-telemetry'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -1727,7 +1728,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
         // A lowered cap lands on the member's NEXT billing window (effectiveCap).
         const winStart = billingWindow({ periodStart: tierRow?.subscription_period_start ?? null, periodEnd: tierRow?.subscription_period_end ?? null }).startISO
         const cohort = (tierRow as { limits_cohort?: string | null } | null)?.limits_cohort
-        const subscribedAt = (tierRow as { subscribed_at?: string | null } | null)?.subscribed_at
+        const subscribedAt = introStart(tierRow)
         if (isPin) { capLimit = effectiveCap(tier, 'pinsPerMonth', T.pinsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_pin']; capLabel = 'pins' }
         else if (isIg || isStory) { capLimit = effectiveCap(tier, 'igPostsPerMonth', T.igPostsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_ig']; capLabel = 'Instagram designs' }
         else if (isFb) { capLimit = effectiveCap(tier, 'facebookPostsPerMonth', T.facebookPostsPerMonth, winStart, cohort, subscribedAt); capFeatures = ['amazon_fb']; capLabel = 'Facebook designs' }

@@ -9,8 +9,9 @@
  * left" with 15 posts to go (overnight audit). It never consumes quota.
  */
 import { NextResponse } from 'next/server'
+import { introStart } from '@/lib/intro-allowance'
 import { createServerClient } from '@/lib/supabase/server'
-import { TIERS, billingWindow, effectivePostCap, normalizeTier, type Tier } from '@/lib/tier'
+import { TIERS, billingWindow, effectivePostCap, normalizeTier, NOT_ARTICLE, type Tier } from '@/lib/tier'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,7 +38,7 @@ export async function GET() {
   })
   // Trial → lifetime allowance (count everything). Paid → grandfather-aware
   // monthly cap counted within the billing window. Admin → effectivePostCap null.
-  const limit = lifetime ? plan.lifetimeMax : effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, (ig as { subscribed_at?: string | null } | null)?.subscribed_at)
+  const limit = lifetime ? plan.lifetimeMax : effectivePostCap(tier, startISO, (ig as { limits_cohort?: string | null } | null)?.limits_cohort, introStart(ig))
   const windowStart = lifetime ? null : startISO
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,7 +46,8 @@ export async function GET() {
 
   let used = 0
   try {
-    const blog = await applyWindow(sb.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id), 'published_at')
+    // Articles have their own allowance (lib/tier NOT_ARTICLE).
+    const blog = await applyWindow(sb.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id).or(NOT_ARTICLE), 'published_at')
     if (blog.error) throw blog.error
     used = blog.count ?? 0
   } catch {

@@ -169,11 +169,12 @@ export async function GET(request: Request) {
 
     // Per-user AI-spend ceiling — a burn is a paid Cloudinary render + 2 LLM
     // calls, so an over-ceiling account must not keep burning. Fail the job with
-    // a clear message (rather than loop it) — the ceiling resets on the 1st.
+    // a clear message (rather than loop it). The ceiling comes back with the
+    // member's next billing month (lib/ai-spend resetsOn).
     const spend = await checkSpendCeiling(job.user_id, tier)
     if (!spend.allowed) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await admin.from('ig_burn_jobs').update({ status: 'failed', error_message: 'Monthly usage limit reached. It resets on the 1st; queue this again after that.' }).eq('id', job.id)
+      await admin.from('ig_burn_jobs').update({ status: 'failed', error_message: `Monthly usage limit reached. It comes back on ${spend.status.resetsOn}; queue this again after that.` }).eq('id', job.id)
       return NextResponse.json({ ok: true, processed: 0, skipped: 'over_spend_ceiling', jobId: job.id })
     }
 

@@ -49,11 +49,14 @@ describing it.
 MVP sells two plans: **Pro** and **TRYBE MVP Plus** (below). Since 2026-12-16
 (Seb) Pro is **$99/month ($990/year)** for everyone, members who joined at
 $199 included, with smaller allowances (20 new blog posts a month plus
-unlimited post updates in the member's own words, 30 X posts, 75 thumbnails,
+unlimited post updates in the member's own words, since 2026-12-20
+10 informational articles a month of their own that no longer use one of
+the 20 posts (lib/tier articlesPerMonth, migration 503), 30 X posts, 75 thumbnails,
 100 pins, 100 Instagram designs, 30 find moments, 400 assistant messages,
 and since 2026-12-20 100 sets of TRYBE brand scripts, 1,000 scripts; lib/trybe-free
 PRO_SCRIPTS_MONTHLY) and
-a $75 monthly AI ceiling. The drop goes live the moment its Stripe price ids
+a $75 AI ceiling counted by the member's billing month (Seb, 2026-12-20), not the
+calendar month. The drop goes live the moment its Stripe price ids
 are in lib/price-schedule (PRO_99_PRICE_IDS); until then Pro is $199/month
 ($1,999/year) at its old allowances, and a member's allowances fall only from
 their next billing month. The **March 15 rise to $299 is cancelled**
@@ -66,7 +69,8 @@ costs nothing. One free week per creator (matched on card and email). The
 **yearly** plan has no free week and is charged at signup. There is no refund;
 members who paid on day one between 2026-10-18 and the free week keep the
 7-day refund they joined with. The first 7 days run at a quarter of each
-monthly allowance.
+monthly allowance; a yearly member gets the full month from day 1 (Seb,
+2026-12-20; lib/intro-allowance introStart).
 Since 2026-11-19 there is **TRYBE MVP Free**: an account with no plan and no card,
 and a member still on the legacy Creator or Studio plan, gets TRYBE (find brands, requests from their own message, 20 a day, the inbox
 by hand, upload, earnings, the Top 100, 3 sets of brand scripts a month, and

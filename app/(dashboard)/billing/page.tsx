@@ -8,7 +8,7 @@ import { LegacyCapsNotice } from '@/components/newsletter/LegacyCapsNotice'
 import { Zap, CheckCircle, Loader2, PartyPopper } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { trackMeta } from '@/lib/meta-pixel'
-import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, type Tier } from '@/lib/tier'
+import { TIERS, normalizeTier, SELLABLE_TIERS, PRICES_BEFORE, NOT_ARTICLE, type Tier } from '@/lib/tier'
 import { PRO_99_LIVE } from '@/lib/price-schedule'
 import { effectiveTier, getViewAsTier, getViewAsFrame, chooseViewAs, viewAsValue, viewAsOption, VIEW_AS_OPTIONS } from '@/lib/view-as'
 import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT } from '@/lib/guarantee'
@@ -95,12 +95,14 @@ export default function BillingPage() {
           .from('blog_posts')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', user.id)
+          .or(NOT_ARTICLE)
         setPostsUsed(count ?? 0)
       } else if (limits.postsPerMonth !== null) {
         const { count } = await supabase
           .from('blog_posts')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', user.id)
+          .or(NOT_ARTICLE)
           .gte('published_at', monthStart)
         setPostsUsed(count ?? 0)
       }

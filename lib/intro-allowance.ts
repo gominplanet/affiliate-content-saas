@@ -34,6 +34,27 @@ export function introEndsAt(subscribedAtISO: string | null | undefined, now: Dat
   return end > now.getTime() ? new Date(end) : null
 }
 
+/** The start date the first-week quarter counts from, read off the member's
+ *  integrations row, or null when the quarter does not apply.
+ *
+ *  YEARLY MEMBERS GET THE FULL MONTH FROM DAY 1 (Seb, 2026-12-20). A yearly
+ *  plan is charged at signup and has no free week, so there is no week to
+ *  protect. Yearly is read from the billing period's own length (a yearly
+ *  period runs about 365 days, a monthly one about 30, the free week 7), so
+ *  no new column is needed and a monthly member who moves to yearly is
+ *  covered from the change. Pure. */
+export function introStart(row: unknown): string | null {
+  if (!row || typeof row !== 'object') return null
+  const r = row as { subscribed_at?: unknown; subscription_period_start?: unknown; subscription_period_end?: unknown }
+  const s = Date.parse(String(r.subscription_period_start ?? ''))
+  const e = Date.parse(String(r.subscription_period_end ?? ''))
+  if (Number.isFinite(s) && Number.isFinite(e) && e - s > YEARLY_PERIOD_MIN_DAYS * DAY_MS) return null
+  return typeof r.subscribed_at === 'string' && r.subscribed_at ? r.subscribed_at : null
+}
+
+/** A billing period longer than this is a yearly plan. */
+export const YEARLY_PERIOD_MIN_DAYS = 60
+
 /** Is this member inside their first week? Pure. */
 export function introActive(subscribedAtISO: string | null | undefined, now: Date = new Date()): boolean {
   return introEndsAt(subscribedAtISO, now) !== null

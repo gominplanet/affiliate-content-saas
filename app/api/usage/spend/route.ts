@@ -1,5 +1,5 @@
 /**
- * GET /api/usage/spend — current-month AI-spend status for the signed-in
+ * GET /api/usage/spend — this billing month's AI-spend status for the signed-in
  * account (the owner, for VA/agency sub-accounts). Powers the spend meter on
  * the billing page. Read-only; the per-feature caps live in /api/usage.
  */
@@ -29,5 +29,6 @@ export async function GET() {
     fraction: Number(status.fraction.toFixed(4)),
     exceeded: status.exceeded,
     tier: status.tier,
+    resetsOn: status.resetsOn,
   })
 }

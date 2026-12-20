@@ -58,7 +58,7 @@ import {
   Youtube, Link2, BookOpen, Send, Mail,
 } from 'lucide-react'
 import Link from 'next/link'
-import { TIERS, billingWindow, normalizeTier, type Tier } from '@/lib/tier'
+import { TIERS, billingWindow, normalizeTier, NOT_ARTICLE, type Tier } from '@/lib/tier'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import { canUseDealRadar, canSeeNav } from '@/lib/feature-access'
 import { FACEBOOK_GROUP_URL } from '@/lib/community'
@@ -96,9 +96,10 @@ export default async function DashboardPage() {
   // no longer draws. On the most visited page that was database work on every
   // load for nothing, and the ai_usage counts read 0 anyway: that table has
   // no member read policy.
+  // Articles have their own allowance (lib/tier NOT_ARTICLE).
   const { count: postsThisPeriod } = await sb.from('blog_posts')
     .select('id', { count: 'estimated', head: true })
-    .eq('user_id', user!.id).gte('published_at', periodStartISO)
+    .eq('user_id', user!.id).or(NOT_ARTICLE).gte('published_at', periodStartISO)
 
   const publishedCount = postCount ?? 0
   const isNewUser = publishedCount === 0

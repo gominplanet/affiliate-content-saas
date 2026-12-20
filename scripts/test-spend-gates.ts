@@ -47,7 +47,7 @@ check('the expired-trial sentence is the same one the image routes show',
   freeTrialExpiredBlock({ tier: 'trial', signupISO: '2020-01-01T00:00:00Z' }) === FREE_TRIAL_OVER_MESSAGE
   && /FREE_TRIAL_OVER_MESSAGE/.test(SPEND))
 check('a trial is never told its free AI "resets on the 1st"',
-  /if \(status\.tier === 'trial'\) \{[\s\S]{0,600}\}, \{ status: 403 \}\)\s*\}\s*return NextResponse\.json\(\{\s*error:\s*`Generation is paused on this account for now\. It resets on the 1st/.test(SPEND))
+  /if \(status\.tier === 'trial'\) \{[\s\S]{0,600}\}, \{ status: 403 \}\)\s*\}\s*return NextResponse\.json\(\{\s*error:\s*`Generation is paused on this account for now\. It comes back on \$\{status\.resetsOn\}/.test(SPEND))
 const gateBody = SPEND.slice(SPEND.indexOf('export async function spendGate'))
 check('no dash in any spend-gate message', !/error:[^\n]*[–—]/.test(gateBody) && !/`[^`\n]*[–—][^`\n]*`/.test(gateBody))
 check('the pause offers only the plan on sale: free goes to Pro (Pro only since 2026-10-18)', spendUpgradeFor('trial')?.tier === 'pro')
