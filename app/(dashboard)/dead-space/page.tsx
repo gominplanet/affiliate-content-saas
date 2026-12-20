@@ -13,6 +13,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { canUsePreview } from '@/lib/labs-preview'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import VideoEditingOff from '@/components/ui/VideoEditingOff'
+import HorizontalKitForPro from '@/components/video-kit/HorizontalKitForPro'
 
 export default function DeadSpacePage() {
   const tier = useEffectiveTier()
@@ -21,7 +22,7 @@ export default function DeadSpacePage() {
       <PageHero title="Dead Space" subtitle="Talk to the camera without stopping. MVP takes out the dead air, the mistakes and every take but the last proper one, and gives you back a clean talking head video." />
       {tier === null ? <p className="text-[13px] inline-flex items-center gap-2" style={{ color: 'var(--text-soft)' }}><Loader2 size={14} className="animate-spin" /> Loading</p>
         : canUsePreview('dead_space', tier) ? <>{VIDEO_EDITING_OFF && <VideoEditingOff feature="Dead Space" team />}<DeadSpace /></>
-        : VIDEO_EDITING_OFF ? <VideoEditingOff feature="Dead Space" />
+        : VIDEO_EDITING_OFF ? <><VideoEditingOff feature="Dead Space" /><HorizontalKitForPro /></>
         : <p className="text-[14px]" style={{ color: 'var(--text)' }}>Dead Space is being tested by the MVP team. It comes to members soon.</p>}
     </div>
   )

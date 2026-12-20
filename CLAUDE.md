@@ -140,6 +140,13 @@ GitHub that edits brand videos with Claude Code on the member's own computer
 (it needs a paid Claude plan). Every TRYBE member sees it at the top of TRYBE
 (components/trybe/VideoKitBanner, Seb, 2026-12-20); it is never sold as part
 of a plan.
+Its partner, the **MVP Horizontal Video Kit** (lib/video-kit HORIZONTAL_KIT;
+Seb, 2026-12-20: "what's going to replace any form of editing for YouTube
+videos and Amazon videos ... available to any paying MVP Pro affiliate"),
+edits 16:9 reviews the same way. MVP shows it to Pro members and the team
+only (horizontalKitFor): the dashboard, Video Kits (/video-kit) in the Make
+videos menu, Drop, Bulk Amazon upload and the closed Review Editor and Dead
+Space pages. It is not on the public pages until Seb says so.
 While it is off no page, plan list or answer may sell editing, and TRYBE MVP
 Plus is sold on its scripts alone (above). Pro includes all of TRYBE MVP Plus. It is a plan on a free tier (integrations.trybe_plan), never a
 tier, and the only plan besides Pro. There is no other free plan,

@@ -13,6 +13,7 @@ import PageHero from '@/components/layout/PageHero'
 import DropBoard from '@/components/labs/DropBoard'
 import { useLook } from '@/components/layout/shell-nav-context'
 import { TealSteps } from '@/components/layout/teal-ui'
+import HorizontalKitForPro from '@/components/video-kit/HorizontalKitForPro'
 
 export default function DropPage() {
   const tier = useEffectiveTier()
@@ -33,6 +34,7 @@ export default function DropPage() {
             ['Press Launch', 'MVP sends each one where it belongs. Only a TRYBE send needs this page left open.'],
           ]} />
         )}
+        <HorizontalKitForPro className="mb-4" />
         <div className="pb-28">
           <DropBoard />
         </div>

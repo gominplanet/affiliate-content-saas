@@ -26,6 +26,7 @@ export const FEATURE_LINES: Record<string, string> = {
 
   // Make videos
   '/drop': 'Drop in finished videos and MVP sends each one everywhere it belongs.',
+  '/video-kit': 'Edit your YouTube and Amazon reviews with Claude Code on your own computer.',
   '/review-editor': 'Your talking take and B-roll in, an edited review out.',
   '/dead-space': 'A talking head in, every mistake, retake and pause out.',
   '/video-scripts': 'Any product in, five short scripts out, scene by scene.',

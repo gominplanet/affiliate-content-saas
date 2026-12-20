@@ -67,6 +67,7 @@ import SocialHealthTopbarButton from './SocialHealthTopbarButton'
 import UsageBar from './UsageBar'
 import UsageNudge from './UsageNudge'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
+import { horizontalKitFor } from '@/lib/video-kit'
 import AmazonTagNudge from './AmazonTagNudge'
 import ScoutRequired from './ScoutRequired'
 import ScoutQuietSync from '@/components/scout/ScoutQuietSync'
@@ -696,6 +697,11 @@ export default function DashboardShellV2({
         // day it opens to Pro is one word there, and the sidebar, the page,
         // the API, What's new and the sales page card all follow it.
         { href: '/drop', icon: <UploadCloud size={15} />, label: 'Drop', gate: canUsePreview('drop', effectiveTier), badge: 'New' },
+        // Video Kits: the MVP Horizontal Video Kit for YouTube and Amazon
+        // reviews, with the vertical MVP Video Kit for TRYBE, edited with Claude
+        // Code on the member's own computer (Seb, 2026-12-20: "have this
+        // available to any paying MVP Pro affiliate"; lib/video-kit).
+        { href: '/video-kit', icon: <Clapperboard size={15} />, label: 'Video Kits', gate: horizontalKitFor(effectiveTier), badge: 'New' },
         // Review editor: a review take and a B-roll take in, a finished video
         // out, worked through in the background. Left Labs for Pro 2026-11-03
         // (Seb: "open to pro"); on its own switch (lib/labs-preview review_edit),

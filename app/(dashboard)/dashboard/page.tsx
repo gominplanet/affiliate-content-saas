@@ -48,6 +48,7 @@ import DailyCcDigest from '@/components/dashboard/DailyCcDigest'
 import TrialResearchRow from '@/components/dashboard/TrialResearchRow'
 import StartHere from '@/components/dashboard/StartHere'
 import TealDashboard from '@/components/dashboard/TealDashboard'
+import HorizontalKitForPro from '@/components/video-kit/HorizontalKitForPro'
 import { lookFor } from '@/lib/look'
 import { canUsePreview } from '@/lib/labs-preview'
 import { hasVideoTools } from '@/lib/amazon-plan'
@@ -210,6 +211,8 @@ export default async function DashboardPage() {
                 <ScoutUpdatePill />
                 {!isNewUser && <WhatsNewCard tier={tier} />}
               </div>
+              {/* The MVP Horizontal Video Kit, Pro and the team only (lib/video-kit). */}
+              <HorizontalKitForPro />
               <ReconnectBanner />
               <LinkStyleNudge />
               {showMetaNudge && <MetaLiveBanner platforms={metaNudgePlatforms} />}
@@ -422,6 +425,8 @@ export default async function DashboardPage() {
             picked one, because until then their links are a default nobody
             chose. */}
         <LinkStyleNudge />
+        {/* The MVP Horizontal Video Kit, Pro and the team only (lib/video-kit). */}
+        <HorizontalKitForPro />
         <NewsBanner />
         <WpUpdateBanner />
         {int?.wordpress_url ? <AmazonSitesReminder siteUrl={int.wordpress_url as string} /> : null}

@@ -35,7 +35,7 @@ import { noteAmazonLinks, isAmazonHref, AMAZON_LINK_NOTE } from '../lib/amazon-l
 import { injectInlineAffiliateLinks } from '../lib/inline-affiliate'
 import { linkFirstMention } from '../lib/multi-product'
 import { adWatchView, brandStateOf, type AdRow, type BrandRow } from '../lib/ad-watch'
-import { VIDEO_KIT_URL, VIDEO_KIT_LINK_TEXT, VIDEO_KIT_SHORT_LINK_TEXT, VIDEO_KIT_TITLE, VIDEO_KIT_LINE, VIDEO_KIT_FACTS, VIDEO_KIT_DOWNLOAD_HINT, VIDEO_KIT_SMALL_LINE } from '../lib/video-kit'
+import { VIDEO_KIT_URL, VIDEO_KIT_LINK_TEXT, VIDEO_KIT_SHORT_LINK_TEXT, VIDEO_KIT_TITLE, VIDEO_KIT_LINE, VIDEO_KIT_FACTS, VIDEO_KIT_DOWNLOAD_HINT, VIDEO_KIT_SMALL_LINE, VERTICAL_KIT, HORIZONTAL_KIT, HORIZONTAL_KIT_DOES, HORIZONTAL_KIT_NOT_YET, horizontalKitFor } from '../lib/video-kit'
 import { VIDEO_KIT_URL as EMAIL_KIT_URL } from '../lib/winback-email'
 
 const failures: string[] = []
@@ -376,12 +376,43 @@ check('Plus paid, Free with no plan, and admin are not limited',
   check('no dashes and no year in its words', words.every((w) => !/[\u2013\u2014]| - /.test(w) && !/\b20\d\d\b/.test(w)))
   const B = read('components/trybe/VideoKitBanner.tsx')
   check('the banner links to the kit in a new tab, with the GitHub words, in full and folded',
-    (B.match(/href=\{VIDEO_KIT_URL\} target="_blank" rel="noopener noreferrer"/g) || []).length === 2 && /\{VIDEO_KIT_LINK_TEXT\}/.test(B) && /VIDEO_KIT_SHORT_LINK_TEXT/.test(B))
-  check('folding keeps one line with the link, so it never goes away', /if \(phone \|\| small\)/.test(B) && /\{VIDEO_KIT_SMALL_LINE\}/.test(B))
+    (B.match(/href=\{kit\.url\} target="_blank" rel="noopener noreferrer"/g) || []).length === 2 && /\{kit\.linkText\}/.test(B) && /kit\.shortLinkText/.test(B))
+  check('folding keeps one line with the link, so it never goes away', /if \(phone \|\| small\)/.test(B) && /\{kit\.smallLine\}/.test(B))
+  check('the banner shows the vertical kit unless told otherwise, with the same words as before',
+    /kit = VERTICAL_KIT/.test(B) && VERTICAL_KIT.url === VIDEO_KIT_URL && VERTICAL_KIT.linkText === VIDEO_KIT_LINK_TEXT && VERTICAL_KIT.line === VIDEO_KIT_LINE && VERTICAL_KIT.facts === VIDEO_KIT_FACTS && VERTICAL_KIT.smallLine === VIDEO_KIT_SMALL_LINE)
   check('every member with TRYBE sees it at the top of TRYBE (Free, Plus and Pro, not the Amazon preview)',
     /\{!preview && <VideoKitBanner \/>\}/.test(read('components/labs/TrybeOutreach.tsx')))
   check('the phone page shows it as one line', /<VideoKitBanner phone \/>/.test(read('app/(dashboard)/trybe/page.tsx')))
   check('the TRYBE account menu links to it by name', /href=\{VIDEO_KIT_URL\}[^\n]*MVP Video Kit on GitHub<\/a>/.test(read('components/layout/TrybeFrame.tsx')))
+}
+
+// THE MVP HORIZONTAL VIDEO KIT FOR PRO (Seb, 2026-12-20: "This is what's going
+// to replace any form of editing for YouTube videos and Amazon videos as well.
+// So have this available to any paying MVP Pro affiliate").
+{
+  const H = HORIZONTAL_KIT
+  const words = [H.linkText, H.shortLinkText, H.title, H.line, H.downloadHint, H.smallLine, H.tag, HORIZONTAL_KIT_NOT_YET, ...H.facts.flatMap((f) => [f.title, f.line]), ...HORIZONTAL_KIT_DOES.flatMap((d) => [d.title, d.line])]
+  check('the horizontal kit is Seb\u2019s public GitHub repository', H.url === 'https://github.com/gominplanet/mvp-horizontal-video-kit')
+  check('MVP shows it to Pro and the team only, never to TRYBE MVP Free, the Amazon plan or the legacy plans',
+    horizontalKitFor('pro') && horizontalKitFor('admin') && !horizontalKitFor('trial') && !horizontalKitFor('amazon') && !horizontalKitFor('creator') && !horizontalKitFor('studio') && !horizontalKitFor(null))
+  check('its links name GitHub', /on GitHub$/.test(H.linkText) && /on GitHub$/.test(H.shortLinkText))
+  check('it says what it makes: 16:9 reviews for YouTube and Amazon, with thumbnails', /YouTube and Amazon/.test(H.title) && /16:9 review for Amazon or YouTube/.test(H.line) && /three thumbnails/.test(H.line))
+  check('it says it runs on their own computer and needs a paid Claude plan', H.facts.some((f) => /Claude Pro or Max plan, paid to Anthropic/.test(f.line)) && H.facts.some((f) => /Windows 10 or 11/.test(f.line)))
+  check('it says what is not in it yet, and that nothing is posted for them', /captions and music/.test(HORIZONTAL_KIT_NOT_YET) && H.facts.some((f) => /Nothing is ever posted for you/.test(f.line)))
+  check('no dashes and no year in its words', words.every((w) => !/[\u2013\u2014]| - /.test(w) && !/\b20\d\d\b/.test(w)))
+  check('it folds on its own, apart from the vertical kit', H.bannerKey !== VERTICAL_KIT.bannerKey)
+  const P = read('components/video-kit/HorizontalKitForPro.tsx')
+  check('the Pro banner asks the plan before it shows', /if \(!horizontalKitFor\(tier\)\) return null/.test(P) && /<VideoKitBanner kit=\{HORIZONTAL_KIT\} \/>/.test(P))
+  const D = read('app/(dashboard)/dashboard/page.tsx')
+  check('Pro sees it on the dashboard, in both looks', (D.match(/<HorizontalKitForPro \/>/g) || []).length === 2)
+  check('and where they make and post videos: Drop, Bulk Amazon upload, and the closed Review Editor and Dead Space',
+    /<HorizontalKitForPro/.test(read('app/(dashboard)/drop/page.tsx')) && /<HorizontalKitForPro/.test(read('app/(dashboard)/liftoff/page.tsx')) && /<HorizontalKitForPro[^\n]*<ReviewEditor editingOff \/>/.test(read('app/(dashboard)/review-editor/page.tsx')) && /<VideoEditingOff feature="Dead Space" \/><HorizontalKitForPro \/>/.test(read('app/(dashboard)/dead-space/page.tsx')))
+  const S = read('components/layout/DashboardShellV2.tsx')
+  check('the Make videos menu has Video Kits for Pro', /href: '\/video-kit'[^\n]*label: 'Video Kits', gate: horizontalKitFor\(effectiveTier\)/.test(S))
+  const V = read('app/(dashboard)/video-kit/page.tsx')
+  check('the Video Kits page shows the horizontal kit to Pro only, and the vertical kit to everyone', /const pro = horizontalKitFor\(tier\)/.test(V) && /\{pro && \(/.test(V) && /<VideoKitBanner kit=\{VERTICAL_KIT\} \/>/.test(V))
+  check('search finds it by what it does', /label: 'Video Kits', href: '\/video-kit'[^\n]*edit my review/.test(read('lib/app-search-index.ts')))
+  check('it is not sold on the public pages or the pricing table', !/mvp-horizontal-video-kit|Horizontal Video Kit/.test(read('components/landing/AdPricingTable.tsx')))
 }
 
 if (failures.length) {

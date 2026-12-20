@@ -58,6 +58,8 @@ export const APP_SEARCH_INDEX: AppSearchEntry[] = [
 
   // ── Make videos ──────────────────────────────────────────────────────────
   { label: 'Drop', href: '/drop', group: 'Post videos', keywords: 'drop upload finished videos send everywhere launch youtube amazon blog' },
+  // The video kits (lib/video-kit): the Horizontal Video Kit is shown to Pro, the vertical kit to every TRYBE member.
+  { label: 'Video Kits', href: '/video-kit', group: 'Make videos', keywords: 'video kit horizontal video kit edit my review edit video editing claude code youtube amazon 16:9 talking head thumbnails mvp video kit vertical trybe' },
   // Video editing is switched off for everyone (lib/video-editing): the Review Editor is not offered.
   ...(VIDEO_EDITING_OFF ? [] : [{ label: 'Review Editor', href: '/review-editor', group: 'Make videos', keywords: 'review editor edit my review video editing cut takes b-roll broll captions talking head' }]),
   { label: 'YouTube Co-Pilot', href: '/co-pilot', group: 'Post videos', keywords: 'co-pilot copilot youtube drafts calendar metadata titles descriptions chapters' },

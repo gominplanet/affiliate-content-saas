@@ -20,6 +20,7 @@ import PageHero from '@/components/layout/PageHero'
 import LaunchBoard from '@/components/launch/LaunchBoard'
 import LiftoffRunner from '@/components/launch/LiftoffRunner'
 import { LiftoffGuide } from '@/components/guide/tool-guides'
+import HorizontalKitForPro from '@/components/video-kit/HorizontalKitForPro'
 
 // ?background=1 is the tab SCOUT opens, pinned and behind, to finish launched
 // batches while this page is closed. It shows the runner, not the board.
@@ -34,6 +35,7 @@ export default async function LiftoffPage({ searchParams }: { searchParams: Prom
         title="Bulk Amazon upload"
         subtitle={<>Up to ten videos, one press. Choose your CTA and thumbnail look once, give each video its product, then press Launch. MVP burns the CTA, builds every thumbnail, schedules YouTube with paid promotion and AI use set, then sends each video to your US Amazon storefront, and shows you where each one landed.<span className="block mt-1 text-[12px]">Formerly Liftoff.</span></>}
       />
+      <HorizontalKitForPro className="mb-4" />
       <div className="pb-28">
         <LaunchBoard />
       </div>

@@ -66,10 +66,10 @@ async function main() {
   const C = read('components/ui/VideoEditingOff.tsx')
   check('one notice: the title, the words, what is kept, and a team line', /VIDEO_EDITING_OFF_TITLE/.test(C) && /VIDEO_EDITING_OFF_WORDS/.test(C) && /VIDEO_EDITING_OFF_KEPT/.test(C) && /VIDEO_EDITING_TEAM_NOTE/.test(C) && /role="status"/.test(C))
   const REP = read('app/(dashboard)/review-editor/page.tsx')
-  check('the Review Editor page: the notice and the videos already made for whoever had it', /if \(tier !== null && hadPreview\('review_edit', tier\)\) return <ReviewEditor editingOff \/>/.test(REP))
+  check('the Review Editor page: the notice and the videos already made for whoever had it', /if \(tier !== null && hadPreview\('review_edit', tier\)\) return <><HorizontalKitForPro[^\n]*\/><ReviewEditor editingOff \/><\/>/.test(REP))
   const REC = read('components/review-editor/ReviewEditor.tsx')
   check('the Review Editor itself: no look to set and nothing to add while off, its videos still listed', /export default function ReviewEditor\(\{ editingOff = false \}/.test(REC) && /\{editingOff && <VideoEditingOff feature="The Review Editor" kept \/>\}/.test(REC) && /\{!editingOff && \(<>\n\s*\{\/\* 1\. YOUR LOOK/.test(REC) && /\{\/\* 3\. YOUR VIDEOS \*\/\}/.test(REC))
-  check('Dead Space says it is switched off', /VIDEO_EDITING_OFF \? <VideoEditingOff feature="Dead Space" \/>/.test(read('app/(dashboard)/dead-space/page.tsx')))
+  check('Dead Space says it is switched off', /VIDEO_EDITING_OFF \? <><VideoEditingOff feature="Dead Space" \/>/.test(read('app/(dashboard)/dead-space/page.tsx')))
   check('Clip Factory, CTA Studio, Live follow-up and Drop work as before', ['components/clip-factory/ClipFactory.tsx', 'app/(dashboard)/cta-studio/page.tsx', 'app/(dashboard)/live-followup/page.tsx', 'components/labs/DropBoard.tsx'].every((f) => !/video-editing|VideoEditingOff/.test(read(f))))
 
   // ── TRYBE: Edited videos stays ──
