@@ -137,6 +137,14 @@ export function proScriptsWords(left: number | null, monthly: number, resetLabel
     ? `${left} of ${monthly} sets of brand scripts left this billing month.`
     : `Your ${monthly} sets of brand scripts for this billing month are used. They come back ${resetLabel ? `on ${resetLabel}` : 'when your next billing month starts'}.`
 }
+/** The line at the top of Brand scripts for Pro (Seb, 2026-12-20: "add the
+ *  line at the top for pro"), said before a brand is picked. Pure. */
+export function proTopLine(left: number | null, monthly: number, resetLabel?: string | null): string {
+  if (left == null) return `Pro: ${monthly} sets of brand scripts a month.`
+  return left > 0
+    ? `Pro: ${left} of ${monthly} sets of brand scripts left this billing month.`
+    : `Pro: all ${monthly} sets of brand scripts for this billing month are used. They come back ${resetLabel ? `on ${resetLabel}` : 'when your next billing month starts'}.`
+}
 export const PAID_REPLIES_MONTHLY = 250
 /** AI reads of a brand's reply in Sales tracking (app/api/attribution
  *  read-reply) a billing month, then MVP's own rules read it, and say so. It

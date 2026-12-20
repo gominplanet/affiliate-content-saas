@@ -31,7 +31,7 @@ import { shrinkPicture } from '@/lib/buyer-read-client'
 import { freeLeftWords, freeScriptsTitle, freeScriptsLine } from '@/lib/trybe-free'
 import { PLUS_OFFERED, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { SeePlus } from '@/components/trybe/PlusNudge'
-import { paidLeftWords, proScriptsWords, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
+import { paidLeftWords, proScriptsWords, proTopLine, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
 
 /** TRYBE MVP Plus in its free days: the trial's sets, said as the trial's. Pure. */
 export function trialScriptsTitle(sets: number, perSet: number, plan = 'TRYBE MVP Plus'): string {
@@ -208,6 +208,15 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
             ? <span className="self-center"><SeePlus solid={free.left === 0} why={capCompare('scripts')} /></span>
             : <a href="/billing?plan=pro" className="self-center inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={free.left === 0 ? { background: PURPLE, color: '#fff' } : { border: `1px solid ${PURPLE}`, color: PURPLE }}>See Pro</a>}
         </section>
+  ) : null
+
+  // PRO'S LINE AT THE TOP (Seb, 2026-12-20: "add the line at the top for pro"):
+  // what is left of the 100 sets, said before a brand is picked and on every
+  // view of this page, as Free's and Plus's box is. Quiet, one line; amber at 0.
+  const proBanner = () => !free && pro ? (
+        <p aria-label="Brand scripts on Pro" className="text-[13px] font-semibold inline-flex items-start gap-1.5" style={{ color: pro.left === 0 ? AMBER : 'var(--text-2)' }}>
+          <Wand2 size={14} className="mt-0.5 shrink-0" style={{ color: pro.left === 0 ? AMBER : PURPLE }} /> {proTopLine(pro.left, pro.monthly, pro.resetsOn)}
+        </p>
   ) : null
 
   // WHICH BRAND: the brands you work with on TRYBE (both looks).
@@ -413,6 +422,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     return (
       <div className="space-y-4">
         {freeBanner()}
+        {proBanner()}
         <div className={card} style={cardStyle}><p className="text-[15px] font-semibold">Make videos needs SCOUT on TRYBE</p><p className="text-[13.5px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this Chrome. MVP then shows the brands you work with and the products they want videos of.</p></div>
         <TrybeSavedScripts />
       </div>
@@ -422,6 +432,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   return (
     <div className="space-y-4">
       {freeBanner()}
+      {proBanner()}
       {/* A failed Amazon match is said, so it never reads as "not on Amazon". */}
       {amz.error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {amz.error.replace(/\.$/, '')}. The Amazon lines below may be missing.</p>}
       {!brand && brandGrid()}

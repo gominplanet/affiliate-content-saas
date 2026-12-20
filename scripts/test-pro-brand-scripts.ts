@@ -8,7 +8,7 @@
 // fails lets the set through), the count on Brand scripts and the usage meter,
 // and that no Free or Plus line still promises Pro sets without end.
 import { readFileSync } from 'node:fs'
-import { PRO_SCRIPTS_MONTHLY, PRO_BRAND_SCRIPTS, proScriptsWords, PAID_SCRIPTS_MONTHLY } from '../lib/trybe-plan'
+import { PRO_SCRIPTS_MONTHLY, PRO_BRAND_SCRIPTS, proScriptsWords, proTopLine, PAID_SCRIPTS_MONTHLY } from '../lib/trybe-plan'
 import { freeScriptsLine, freeLeftWords } from '../lib/trybe-free'
 
 const fails: string[] = []
@@ -22,6 +22,17 @@ check('used up says when they come back', proScriptsWords(0, 100, 'Jan 5') === '
 check('used up with no billing date still says when', /when your next billing month starts\.$/.test(proScriptsWords(0, 100, null)))
 check('not counted says the allowance, never a number it does not have', proScriptsWords(null, 100) === 'Pro: 100 sets of brand scripts a month.')
 check('no dashes in the Pro words', ![proScriptsWords(3, 100, 'Jan 5'), proScriptsWords(0, 100, 'Jan 5'), proScriptsWords(null, 100)].some((w) => DASH.test(w)))
+
+// The line at the top (Seb, 2026-12-20: "add the line at the top for pro").
+check('the top line says what is left', proTopLine(60, 100, 'Jan 5') === 'Pro: 60 of 100 sets of brand scripts left this billing month.')
+check('the top line at 0 says when they come back', proTopLine(0, 100, 'Jan 5') === 'Pro: all 100 sets of brand scripts for this billing month are used. They come back on Jan 5.')
+check('the top line not counted says the allowance, no number', proTopLine(null, 100) === 'Pro: 100 sets of brand scripts a month.')
+check('no dashes in the top line', ![proTopLine(60, 100, 'Jan 5'), proTopLine(0, 100, null), proTopLine(null, 100)].some((w) => DASH.test(w)))
+{
+  const C = read('components/labs/TrybeCreate.tsx')
+  check('the top line is for Pro only, never beside Free\u2019s or Plus\u2019s box', /const proBanner = \(\) => !free && pro \? \(/.test(C) && /proTopLine\(pro\.left, pro\.monthly, pro\.resetsOn\)/.test(C))
+  check('the top line is said with SCOUT and without it, before a brand is picked', (C.match(/\{freeBanner\(\)\}\n\s*\{proBanner\(\)\}/g) || []).length === 2)
+}
 
 // No Free or Plus line promises Pro sets without end any more.
 check('the Plus scripts line says Pro has 100 sets a month', /Pro has 100 sets a month\.$/.test(freeScriptsLine(10, 50, 10)))
