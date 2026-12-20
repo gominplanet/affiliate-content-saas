@@ -17,6 +17,8 @@
 // which fields TRYBE sent instead of showing an empty inbox as if it were one.
 // A reply counts as sent only when it shows up in the conversation after.
 
+import { PLUS_OFFERED } from '@/lib/trybe-upsell'
+import { PlusLockButton } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Sparkles, Undo2, Search, X, Megaphone } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
@@ -649,7 +651,9 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
               <div data-tour="ibx-send" className="flex flex-wrap items-center gap-3 mt-2">
                 {/* Not in a group chat or TRYBE's community rooms: a "reply to the
                     brand" there would go to every creator in the room. */}
-                {free && !canSuggest && !/\(group\)/i.test(openConvo?.name || '') && (
+                {/* FREE TO PLUS (lib/trybe-upsell): suggested replies come with TRYBE MVP Plus. */}
+                {free && !canSuggest && PLUS_OFFERED && !/\(group\)/i.test(openConvo?.name || '') && <PlusLockButton k="replies" />}
+                {free && !canSuggest && !PLUS_OFFERED && !/\(group\)/i.test(openConvo?.name || '') && (
                   <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                     title="Pro writes a reply to the brand's latest message in your voice. You edit it, then send."><Sparkles size={13} /> Suggested replies are on Pro</a>
                 )}

@@ -14,7 +14,9 @@
 // ad set (ABO or CBO), and whether it offers a monthly retainer for a set
 // number of videos a month, never naming an amount.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { PlusCapNote } from '@/components/trybe/PlusNudge'
+import { PLUS_LOCKS } from '@/lib/trybe-upsell'
 import { Loader2, MessageSquareText, Copy, ExternalLink, AlertTriangle, Info, Check, ClipboardPaste, ChevronDown, ChevronUp, Handshake } from 'lucide-react'
 import { toast } from 'sonner'
 import { requestTrybeApi } from '@/lib/extension-frame'
@@ -89,7 +91,15 @@ export const dealFactsOf = (v: ProgramView, extra: Partial<DealFacts> = {}): Dea
 export const trybeBrandUrl = (id: string | null) => (id ? `https://jointrybe.com/creator/brands/${encodeURIComponent(id)}` : 'https://jointrybe.com/creator')
 export const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copied. Paste it to the brand and send it yourself.') } catch { toast.error('Could not copy: select the text and copy it.') } }
 
-export default function TrybeAttribution() {
+/** The member's plan on a free-shaped TRYBE page: 'free' is TRYBE MVP Free,
+ *  whose reply box says what TRYBE MVP Plus reads instead (lib/trybe-upsell). */
+const PlanCtx = createContext<'free' | 'plus' | null>(null)
+
+export default function TrybeAttribution({ plan = null }: { plan?: 'free' | 'plus' | null } = {}) {
+  return <PlanCtx.Provider value={plan}><SalesTracking /></PlanCtx.Provider>
+}
+
+function SalesTracking() {
   const [data, setData] = useState<ViewData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -420,6 +430,7 @@ function FollowUpTask({ row, req, p, which, days, onDone }: { row: ProgramView; 
 }
 
 function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
+  const plan = useContext(PlanCtx)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [read, setRead] = useState<ReplyRead | null>(null)
@@ -455,6 +466,7 @@ function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
   return (
     <div className="mt-2 rounded border p-2 space-y-2" style={box}>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[12.5px]" style={input} />
+      {plan === 'free' && <PlusCapNote line={PLUS_LOCKS.salesReads.line} />}
       <button disabled={busy || text.trim().length < 2} onClick={() => void doRead()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}>{busy && !read ? <Loader2 size={12} className="animate-spin" /> : null} Read the reply</button>
       {read && (
         <div className="space-y-1.5">

@@ -70,6 +70,7 @@ import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, 
 import { introCap } from '@/lib/intro-allowance'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
+import { CAP_OF_ACTION, PLUS_LOCKS, PLUS_OFFERED, PLUS_ONLY_ACTIONS, freeCapUsed } from '@/lib/trybe-upsell'
 import { normalizeTier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
@@ -802,12 +803,16 @@ export async function POST(request: Request) {
   }
   if (g.access === 'free') {
     const v = freeAllows(action)
-    if (!v.ok) return NextResponse.json({ error: v.error, pro: true }, { status: 403 })
+    // FREE TO PLUS (lib/trybe-upsell; Seb, 2026-12-20): what Free is refused
+    // that Plus has says what Plus gives, and a used cap says Plus's number.
+    const plusLock = PLUS_OFFERED ? PLUS_ONLY_ACTIONS[action] : undefined
+    if (!v.ok) return NextResponse.json({ error: plusLock ? PLUS_LOCKS[plusLock].line : v.error, pro: true, plus: !!plusLock }, { status: 403 })
     const capped = FREE_CAPPED[action]
     if (capped) {
       const left = await freeLeft(admin, userId, capped.feature, capped.monthly)
       if (left === null) return NextResponse.json({ error: `MVP could not count your free ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
-      if (left <= 0) return NextResponse.json({ error: freeLeftWords(0, capped.monthly, capped.words), pro: true, freeCap: action }, { status: 403 })
+      const cap = PLUS_OFFERED ? CAP_OF_ACTION[action] : undefined
+      if (left <= 0) return NextResponse.json({ error: cap ? freeCapUsed(cap, capped.monthly) : freeLeftWords(0, capped.monthly, capped.words), pro: true, plus: !!cap, freeCap: action }, { status: 403 })
     }
   }
   const brandId = typeof body.brandId === 'string' ? body.brandId.slice(0, 80) : ''

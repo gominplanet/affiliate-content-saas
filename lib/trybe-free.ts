@@ -156,10 +156,14 @@ export function monthStartUtc(now = Date.now()): string {
 }
 
 /** What is left of a monthly allowance, in words for the page. Pure. */
-export function freeLeftWords(left: number, monthly: number, words: string): string {
+export function freeLeftWords(left: number, monthly: number, words: string, more?: string): string {
+  // `more`: what the next plan gives, said after the 1st (lib/trybe-upsell
+  // capPlusLine: TRYBE MVP Plus, for a Free member while it is on sale).
   return left > 0
     ? `${left} of ${monthly} free ${words} left this month.`
-    : `Your ${monthly} free ${words} for this month are used. They come back on the 1st, or Pro writes as many as you need.`
+    : more
+      ? `Your ${monthly} free ${words} for this month are used. They come back on the 1st. ${more}`
+      : `Your ${monthly} free ${words} for this month are used. They come back on the 1st, or Pro writes as many as you need.`
 }
 
 /** WHAT TRYBE MVP FREE INCLUDES, SAID UP FRONT on Brand scripts (Seb,
@@ -171,10 +175,10 @@ export function freeScriptsTitle(monthly: number, plan = 'TRYBE MVP Free'): stri
 
 /** What is left, what a set is and when they come back. `left` is null when
  *  MVP could not count it (an admin's View as Free has no count). Pure. */
-export function freeScriptsLine(left: number | null, monthly: number, perSet: number): string {
+export function freeScriptsLine(left: number | null, monthly: number, perSet: number, more = 'Pro writes as many sets as you need.'): string {
   const what = `Each set is ${perSet} shooting scripts for one product, and writing one uses 1 of your ${monthly}.`
   const back = 'Unused sets do not carry over; you get a fresh ' + monthly + ' on the 1st of each month.'
-  const pro = 'Pro writes as many sets as you need.'
+  const pro = more
   if (left == null) return `${what} ${back} ${pro}`
   if (left <= 0) return `You have used all ${monthly} this month. Your next ${monthly} come on the 1st. ${pro}`
   return `${left} of ${monthly} left this month. ${what} ${back} ${pro}`

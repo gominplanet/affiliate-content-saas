@@ -77,7 +77,10 @@ Free and Plus members see MVP as the **TRYBE-only app** (lib/trybe-frame,
 components/layout/TrybeFrame): no left menu, a top bar, and one button up
 to the next plan, never two: a Free member is offered TRYBE MVP Plus, a Plus
 member MVP Affiliate Pro (Seb: "I should only be asked to upgrade to the $39
-one"). **TRYBE MVP Plus** (named so on
+one"). Every lock and cap a Free member meets says what Plus gives in its
+place (lib/trybe-upsell, components/trybe/PlusNudge; Seb, 2026-12-20): a
+locked page or part lists what it shows on Plus, a cap says Plus's number,
+and nothing Pro-only is offered to a Free member in the TRYBE-only app. **TRYBE MVP Plus** (named so on
 2026-11-30, first sold as TRYBE MVP; TRYBE MVP Free was TRYBE Free) is priced
 since 2026-12-16 at **$39/month, monthly only**: no yearly plan, no sale price
 (Seb: "just straight up priced at $39/month"). It goes back on sale the moment

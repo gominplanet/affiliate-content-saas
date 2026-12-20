@@ -60,9 +60,13 @@ const ago = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - 
 
 const sampleKeyOf = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
 
-export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false, onMake, onUpload, onAsk, onDue }: {
+export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free = false, proAsk = true, onMake, onUpload, onAsk, onDue }: {
   /** TRYBE MVP Free (lib/trybe-free): the planner PDF is shown as Pro. */
   free?: boolean
+  /** False for a TRYBE MVP Free member in the TRYBE-only app: the planner PDF
+   *  is Pro on TRYBE MVP Plus too, and Free is offered one step up at a time
+   *  (lib/trybe-upsell), so it is not asked for. */
+  proAsk?: boolean
   /** A sample due: make its videos in the Video Builder (brand and product picked). */
   onMake?: (s: { brandId: string | null; brand: string; product: string }) => void
   /** A sample due: upload the finished video to TRYBE. */
@@ -853,7 +857,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
         <div className="flex flex-wrap items-center gap-2">
           <FileDown size={16} style={{ color: PURPLE }} />
           <p className="text-[13.5px] font-semibold flex-1 min-w-[10rem]">Print and download</p>
-          {free ? (
+          {free ? (proAsk &&
             <a href="/billing?plan=pro" className={btn} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }} title="The planner writes 5 video guidelines for every product you have on hand">
               <FileDown size={13} /> Weekly planner (PDF) is on Pro
             </a>

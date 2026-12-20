@@ -5,6 +5,7 @@
 // necessarily AI message", and upload, earnings, the Top 100 and brand
 // scripts, "I know it costs AI, but let's see how we can manage that").
 
+import { PLUS_LOCKS } from '../lib/trybe-upsell'
 import { readFileSync } from 'node:fs'
 import { WORKING_PLUS_PARTS, templateRequest, uploadNoteTemplate, freeAllows, freeLeftWords, freeScriptsTitle, freeScriptsLine, monthStartUtc, FREE_TABS, FREE_ACTIONS, FREE_CAPPED, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, TRYBE_FREE_LIVE, TRYBE_FREE_LANDING, TRYBE_FREE_SIGNUP, trybeDomainTarget, TRYBE_SALES_PAGE } from '../lib/trybe-free'
 import { trybeAccess } from '../lib/labs-preview'
@@ -33,14 +34,14 @@ for (const t of ['stars', 'changes']) check(`the ${t} tab shows what Pro adds`, 
   check('the working tab opens on TRYBE MVP Free and Plus', FREE_TABS.includes('working'))
   check('the brand read What\u2019s working needs is open on Free and Plus (a read, no AI)', freeAllows('brands_brief').ok && paidAllows('brands_brief').ok && FREE_ACTIONS.has('top_lines') && FREE_ACTIONS.has('meta_gallery') && FREE_ACTIONS.has('hook_library'))
   check('Free gets Top creators only, Plus and Pro the whole tab', /part=\{free && !paid \? 'free' : 'all'\}/.test(outreach))
-  check('on Free the tab skips the words, hides the other sections and says what the rest shows', /const creatorsOnly = part !== 'all'/.test(work) && /if \(creatorsOnly\) \{/.test(work) && /\{!creatorsOnly && \(<>/.test(work) && /const gallery = part === 'creators' \? null : part === 'free' \? plusNote/.test(work) && /WORKING_PLUS_PARTS\.map/.test(work) && /\{!creatorsOnly && <nav/.test(work))
+  check('on Free the tab skips the words, hides the other sections and says what the rest shows', /const creatorsOnly = part !== 'all'/.test(work) && /if \(creatorsOnly\) \{/.test(work) && /\{!creatorsOnly && \(<>/.test(work) && /const gallery = part === 'creators' \? null : part === 'free' \? plusNote/.test(work) && /<PlusLocked k="working" /.test(work) && PLUS_LOCKS.working.shows.length === WORKING_PLUS_PARTS.length && /\{!creatorsOnly && <nav/.test(work))
   // Seb, 2026-12-19: "where is top creators?", then "yes add both".
   check('Top creators has a row of its own in both menus, open on every plan with TRYBE', FREE_TABS.includes('creators') && (read('components/labs/TrybeNav.tsx').match(/\{ label: 'Top creators', icon: Users, tabs: \['creators'\] \}/g) || []).length === 2)
   check('its page shows Top creators alone: no templates, no note, no other section', /\{tab === 'creators' && !lockedTab && \(\s*<TrybeWorking [^>]*part="creators"/.test(outreach) && /\{part !== 'creators' && <TrybeTemplates \/>\}/.test(work))
   check('the search box finds What\u2019s working and Top creators, whatever the apostrophe', ["what's working", 'whats working', 'what\u2019s working', 'hooks'].every((q) => searchApp(q, { limit: 5 })[0]?.href === '/trybe?tab=working') && ['top creators', 'top 100 creators', 'creators'].every((q) => searchApp(q, { limit: 5 })[0]?.href === '/trybe?tab=creators'))
   check('the SCOUT note names the page it is on', /\{part === 'creators' \? 'Top creators' : <>What&rsquo;s working<\/>\} needs SCOUT on TRYBE/.test(work))
   check('the Free read is kept apart from the whole tab\u2019s, so an upgrade never shows a tab with no words', /const cacheKey = creatorsOnly \? CREATORS_CACHE_KEY : CACHE_KEY/.test(work))
-  check('the Plus link names where it goes', /See \{TRYBE_PLAN_NAME\} on MVP&rsquo;s TRYBE page/.test(work))
+  check('the locked part says what Plus shows and sells Plus with its own checkout', /<TrybePlanButton /.test(read('components/trybe/PlusNudge.tsx')) && /On \{TRYBE_PLAN_NAME\} you would see/.test(read('components/trybe/PlusNudge.tsx')))
   check('the note never sells Why the Top 100 wins, which Free has under Brand scripts', WORKING_PLUS_PARTS.length >= 3 && !WORKING_PLUS_PARTS.some((t) => /why the top 100 wins/i.test(t)) && /<TrybeTemplates \/>/.test(read('components/labs/TrybeVideoIdeas.tsx')))
   check('Plus lists What\u2019s working, the TRYBE page and pricing list the top creators on Free', TRYBE_PLAN_INCLUDES.some((t) => /^What\u2019s working: /.test(t)) && /'Top creators in TRYBE’s Top 100, with their brands and videos'/.test(read('app/trybe-free/page.tsx')) && /see the top creators in TRYBE&rsquo;s Top 100/.test(read('app/pricing/page.tsx')))
   check('the Plus locked-tab line no longer offers the Video Builder', !/the Video Builder, \$\{PAID_VIDEOS_MONTHLY\} videos a month/.test(outreach) && /everything in TRYBE MVP Free, What\\u2019s working, Star brands, What changed, \$\{PAID_BRAND_SCRIPTS\} brand scripts a month/.test(outreach))
@@ -93,7 +94,7 @@ check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsL
   check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE MVP Free"/.test(C))
   check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
-check('Make videos says the scripts left, and offers no batch (2026-12-16)', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts'\)/.test(read('components/labs/TrybeCreate.tsx')) && !/<TrybeBatchScripts/.test(read('components/labs/TrybeCreate.tsx')) && !/A batch, as many as the brand asks for/.test(read('components/labs/TrybeCreate.tsx')))
+check('Make videos says the scripts left, and offers no batch (2026-12-16)', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', plusMore\)/.test(read('components/labs/TrybeCreate.tsx')) && !/<TrybeBatchScripts/.test(read('components/labs/TrybeCreate.tsx')) && !/A batch, as many as the brand asks for/.test(read('components/labs/TrybeCreate.tsx')))
 check('the planner PDF is Pro on Free', /Weekly planner \(PDF\) is on Pro/.test(read('components/labs/TrybeWeek.tsx')))
 check('the page asks for your own message on Free, so View as Free shows the real thing', /\.\.\.\(free \? \{ template: true \} : \{\}\)/.test(O))
 check('the page and the menu show it', /if \(access === 'free'\) return <TrybeOutreach free/.test(read('app/(dashboard)/trybe/page.tsx')) && /trybeAcc === 'free' \? 'Free'/.test(read('components/layout/DashboardShellV2.tsx')))

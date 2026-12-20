@@ -38,6 +38,8 @@ import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
 import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
+import { PLUS_OFFERED, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
+import { PlusLocked, PlusCapNote } from '@/components/trybe/PlusNudge'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
@@ -702,11 +704,17 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Plus), the one place an upgrade is shown, instead of a locked page.
   const frame = useTrybeFrame()
   const openUp = useCallback((t: Tab) => frame?.openUpgrade({ tab: t, label: TABS.find((x) => x.id === t)?.label || '' }), [frame])
+  // FREE TO PLUS, ON THE PAGE (lib/trybe-upsell; Seb, 2026-12-20: "if something
+  // is blocked because they're not on Plus, it should be locked, and it should
+  // tell them what they would be seeing if they were on Plus"): a page TRYBE
+  // MVP Plus opens is opened locked in place on Free, saying what it shows.
+  const plusLockOf = useCallback((t: Tab) => (free && !paid && PLUS_OFFERED ? lockOfTab(t) : null), [free, paid])
   const go = useCallback((t: Tab) => {
+    if (proOnly(t) && plusLockOf(t)) { setLockedTab(t); setTab(t); try { if (new URLSearchParams(window.location.search).get('tab') !== t) router.replace(`?tab=${t}`, { scroll: false }) } catch { /* no URL */ } return }
     if (proOnly(t)) { if (frame) openUp(t); else setLockedTab(t); return }
     setLockedTab(null); setTab(t)
     try { if (new URLSearchParams(window.location.search).get('tab') !== t) router.replace(`?tab=${t}`, { scroll: false }) } catch { /* no URL */ }
-  }, [proOnly, router, frame, openUp])
+  }, [proOnly, plusLockOf, router, frame, openUp])
   const onTabQuery = useCallback((t: string | null) => {
     if (!t || !TABS.some(x => x.id === t)) return
     // The home is the new TRYBE's: an address with it, opened without the switch, opens as before.
@@ -721,9 +729,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     if ((t === 'attribution' || t === 'retainers') && !attribution) return
     // The Video Builder only where Labs opens it.
     if ((t === 'studio' || t === 'edits' || t === 'edited') && !studio && !paid) return
+    if (proOnly(t as Tab) && plusLockOf(t as Tab)) { setLockedTab(t as Tab); setTab(t as Tab); return }
     if (proOnly(t as Tab)) { if (frame) openUp(t as Tab); else setLockedTab(t as Tab); return }
     setLockedTab(null); setTab(t as Tab)
-  }, [proOnly, v2, topBoard, studio, adWatch, attribution, amazonMatch, paid, frame, openUp])
+  }, [proOnly, plusLockOf, v2, topBoard, studio, adWatch, attribution, amazonMatch, paid, frame, openUp])
   // The frame's page search lists exactly the pages this menu shows.
   useEffect(() => {
     if (!frame) return
@@ -1399,6 +1408,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // line does not already say it.
   const promotes = (b: Brand) => b.worked_with && !(amz.brand(b.brand_id)?.yourVideos || amz.brand(b.brand_id)?.storefront)
   const remaining = Math.max(0, savedCap - used)
+  /** On TRYBE MVP Free, every word about the daily cap ends with what Plus gives (lib/trybe-upsell). */
+  const sendsMore = free && !paid && PLUS_OFFERED ? ` ${capPlusLine('sends')}` : ''
 
   // Categories offered: the usual ones, the ones TRYBE showed on brands found,
   // and any already picked.
@@ -2698,7 +2709,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** Hand the list to SCOUT, which sends it by itself (1.48.0). */
   async function startRunner(list: Brand[], label: string) {
     if (access !== 'granted') { toast.error('Allow SCOUT on TRYBE first'); say(label, 'Not started: SCOUT is not allowed on TRYBE yet.', 'bad'); return }
-    if (!list.length) { say(label, remaining ? 'Nothing in the queue to send.' : `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)} The queue waits until then.`, 'warn'); return }
+    if (!list.length) { say(label, remaining ? 'Nothing in the queue to send.' : `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)} The queue waits until then.${sendsMore}`, 'warn'); return }
     const r = await requestTrybeRun(list.map(b => b.brand_id), label)
     if (r.run !== undefined) setScoutRun(r.run ?? null)
     if (r.ok) { toast.success(`SCOUT is sending ${list.length}. You can close this tab or keep working.`); return }
@@ -2714,7 +2725,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   async function sendOne(b: Brand) {
     // One at a time on TRYBE: a Send now waits for SCOUT's own run.
     if (scoutRun?.on) { toast.message('SCOUT is sending your list right now. Press Send now again when it finishes.'); return }
-    if (!remaining) { toast.error(`All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)}`); return }
+    if (!remaining) { toast.error(`All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)}${sendsMore}`); return }
     const old = oldScoutWords()
     if (old) { toast.error('Update SCOUT first'); say(b.name, old, 'bad'); return }
     await runSends([b], 'Send now')
@@ -2725,7 +2736,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     // send all"). A send that could not start used to note it on a row the
     // reload then wiped, so a run could end with nothing on screen.
     if (access !== 'granted') { toast.error('Allow SCOUT on TRYBE first'); say(label, 'Not started: SCOUT is not allowed on TRYBE yet.', 'bad'); return }
-    if (!list.length) { say(label, remaining ? 'Nothing in the queue to send.' : `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)} The queue waits until then.`, 'warn'); return }
+    if (!list.length) { say(label, remaining ? 'Nothing in the queue to send.' : `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)} The queue waits until then.${sendsMore}`, 'warn'); return }
     stopRef.current = false
     setRunSize(list.length)
     setRunning(true)
@@ -2742,7 +2753,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           await new Promise(r => setTimeout(r, c.retryInMs + 300))
           c = await api({ action: 'claim', brandId: b.brand_id }).catch(e => ({ ok: false, error: e.message }))
         }
-        if (c.capped) { setFreeAt(c.nextFreeAt ?? null); say(label, `All ${c.dailyCap} sends of the last 24 hours are used. ${opensWords(c.nextFreeAt ?? null)}`, 'warn'); toast.message('Daily cap reached'); break }
+        if (c.capped) { setFreeAt(c.nextFreeAt ?? null); say(label, `All ${c.dailyCap} sends of the last 24 hours are used. ${opensWords(c.nextFreeAt ?? null)}${sendsMore}`, 'warn'); toast.message('Daily cap reached'); break }
         if (!c.ok) { say(b.name, `Not started: ${c.error || 'MVP could not reserve it'}.`, 'bad'); toast.error(`${b.name}: ${c.error || 'could not start'}`); continue }
         setUsed(c.usedToday)
         if (c.nextFreeAt) setFreeAt(c.nextFreeAt)
@@ -2869,7 +2880,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const sendBlocked = access !== 'granted' ? 'Allow SCOUT on TRYBE first.'
     : ownTab && trybeTab === 'closed' ? 'Open TRYBE first (top of this page) and leave that tab open: SCOUT sends through it.'
     : ownTab && trybeTab === 'signed-out' ? 'Your TRYBE tab is signed out. Sign in there first.'
-    : !remaining ? `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)}` : !queue.length ? 'Nothing drafted yet.' : null
+    : !remaining ? `All ${savedCap} sends of the last 24 hours are used. ${opensWords(freeAt)}${sendsMore}` : !queue.length ? 'Nothing drafted yet.' : null
 
   // Chats with new messages, not messages, and no group chats (lib/trybe-alerts).
   const unread = inboxSnapshot(inbox?.convos || []).unread
@@ -3298,8 +3309,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* WHAT CHANGED HOLDS THE MARKET (the new menu): the week on TRYBE first,
           then every change, day by day. Today keeps the creator's own. */}
-      {tab === 'changes' && layout && <TrybeHome view="market" go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox} />}
-      {tab === 'changes' && (changesError && !changes
+      {tab === 'changes' && !lockedTab && layout && <TrybeHome view="market" go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox} />}
+      {tab === 'changes' && !lockedTab && (changesError && !changes
         ? <TrybeChanges scoutOpens={scoutOpens} onRead={(c) => { setChanges(c); setChangesError(null) }} onSeeNew={seeNew} actions={peekActions} />
         : changes ? <TrybeChanges scoutOpens={scoutOpens} initial={changes} onRead={setChanges} onSeeNew={seeNew} actions={peekActions} /> : <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading what changed on TRYBE...</p>)}
 
@@ -3410,7 +3421,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {/* A Pro tab opened on the Amazon plan, or on TRYBE MVP Free outside the
           frame: a page Plus opens offers Plus while it is on sale. */}
-      {lockedTab && (
+      {lockedTab && plusOpens && lockOfTab(lockedTab) && (
+        <PlusLocked k={lockOfTab(lockedTab)!} intro={`${TABS.find((x) => x.id === lockedTab)?.says || ''} You are on TRYBE MVP Free, so this page is locked.`} onBack={() => go('find')} backLabel="Back to Find brands" />
+      )}
+      {lockedTab && !(plusOpens && lockOfTab(lockedTab)) && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
           <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} {plusOpens ? `comes with ${TRYBE_PLAN_NAME}` : 'is on the Pro plan'}</p>
           <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, What\u2019s working, Star brands, What changed, ${PAID_BRAND_SCRIPTS} brand scripts a month, brief reads and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100 and its top creators, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
@@ -3541,7 +3555,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
         {/* THE DAILY 20 (Seb, 2026-11-18): right under the search, the search
             they come from, said in words, on or off, and run now. */}
-        {free && (
+        {/* Pro on Plus too, so in the TRYBE-only app a Free member is not asked
+            for it: one step up at a time (lib/trybe-upsell). */}
+        {free && !(frame && !paid) && (
           <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Daily brands, on Pro">
             <Lock size={16} style={{ color: PURPLE }} />
             <p className="text-[13px] flex-1 min-w-[14rem]"><b>20 new brands a day, found and written for you, is on Pro.</b> <span style={{ color: 'var(--text-2)' }}>On TRYBE MVP Free you search, tick the brands you like and send them your own message.</span></p>
@@ -4222,6 +4238,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               ? <>Every day, when you open this page, MVP and SCOUT find up to {DAILY_FIND} new brands that fit your niche and write their messages here.{lastFindAt ? ` Last found ${new Date(lastFindAt).toLocaleString()}.` : ''} Skim, edit or remove, then press Send all.</>
               : <>The daily messages are off. Turn them on in Find brands, or pick brands there yourself.</>}
           </p>
+          {/* THE DAILY CAP ON TRYBE MVP FREE, and what Plus gives (lib/trybe-upsell). */}
+          {free && !paid && <PlusCapNote className="mb-3" line={capCompare('sends')} />}
           {findNotes.some(n => isAdmin || !ADMIN_NOTE.test(n)) && (
             <ul className="text-[12px] mb-3 space-y-0.5">{findNotes.filter(n => isAdmin || !ADMIN_NOTE.test(n)).map((n, i) => <li key={i}>{n}</li>)}</ul>
           )}
@@ -4277,7 +4295,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
       {tab === 'analytics' && canMyBrands && <TrybeAds canRead={canMyBrands} isAdmin={isAdmin} onPlan={() => go('week')} />}
       {tab === 'adwatch' && adWatch && <TrybeAdWatch attribution={attribution} />}
-      {tab === 'attribution' && attribution && <TrybeAttribution />}
+      {tab === 'attribution' && attribution && <TrybeAttribution plan={free ? (paid ? 'plus' : 'free') : null} />}
       {tab === 'retainers' && attribution && <TrybeRetainersPage canSend={canInbox} sendWhy={access === 'no-scout' ? 'Sending on Trybe goes through SCOUT, MVP\u2019s Chrome extension. Install SCOUT from the Chrome Web Store (top of this page) to send from here.' : access !== 'granted' ? 'Allow SCOUT on Trybe at the top of this page to send from here.' : 'Sending on Trybe needs a newer SCOUT. Let Chrome update it, then reload this page.'} />}
       {tab === 'submissions' && canMyBrands && <TrybeSubmissions canRead={canMyBrands} isAdmin={isAdmin} />}
       {tab === 'submissions' && !canMyBrands && (
@@ -4327,7 +4345,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'week' && (
         // Accepted brands first, for the brand box (Seb, 2026-10-13); a brand
         // that declined is no brand to send a sample from.
-        <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free} onDue={setLiveDue}
+        <TrybeWeek canRead={canMyBrands} isAdmin={isAdmin} free={free} proAsk={!(frame && free && !paid)} onDue={setLiveDue}
           onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); setTab('studio') } : undefined}
           onUpload={() => setTab('upload')}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); setTab('inbox') }}

@@ -28,8 +28,9 @@
 //              top creators?", then "yes add both"), on every plan.
 // Without the whole tab the Top 100 is read for its creators alone, no words.
 
+import { PlusLocked } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, AlertTriangle, RotateCcw, Play, Users, X, Lock } from 'lucide-react'
+import { Loader2, AlertTriangle, RotateCcw, Play, Users, X } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { keysOf } from '@/lib/trybe-mybrands'
 import { readTopEntries, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
@@ -38,8 +39,6 @@ import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
 import TrybeTemplates from '@/components/labs/TrybeTemplates'
-import { WORKING_PLUS_PARTS } from '@/lib/trybe-free'
-import { TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
@@ -160,14 +159,9 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   // On TRYBE MVP Free the gallery and hook library are not open: what they and
   // the rest of the tab show is said instead, with where TRYBE MVP Plus is.
   const plusNote = (
-    <section id="ww-plus" className="rounded-2xl border px-5 py-4 scroll-mt-24" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-      <p className="text-[14px] font-semibold inline-flex items-center gap-1.5"><Lock size={14} style={{ color: PURPLE }} /> The rest of What&rsquo;s working is on {TRYBE_PLAN_NAME} and Pro</p>
-      <p className="text-[13px] mt-1" style={soft}>TRYBE MVP Free shows the top creators. The whole tab also shows:</p>
-      <ul className="mt-1.5 space-y-0.5 text-[13px] list-disc pl-5">
-        {WORKING_PLUS_PARTS.map((t) => <li key={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</li>)}
-      </ul>
-      {TRYBE_PLAN_LIVE && <a href="/trybe-free#trybe-mvp" className="mt-2 inline-block text-[13px] font-semibold" style={{ color: PURPLE }}>See {TRYBE_PLAN_NAME} on MVP&rsquo;s TRYBE page</a>}
-    </section>
+    <div id="ww-plus" className="scroll-mt-24">
+      <PlusLocked k="working" intro="You are on TRYBE MVP Free: it shows the top creators above. The rest of this page is locked." />
+    </div>
   )
   const gallery = part === 'creators' ? null : part === 'free' ? plusNote : <><TrybeAdsGallery isAdmin={isAdmin} scoutVersion={scoutVersion} canRead={canRead} topBrands={topBrands} category={data ? cat : null} /><TrybeHookLibrary /></>
   if (!canRead) {

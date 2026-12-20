@@ -129,7 +129,7 @@ check('nothing waiting, no rows', bellRows({ unread: 0, invites: 0, due: 0 }).le
   check('the upgrade panel is a dialog that Escape closes', /role="dialog" aria-modal="true"/.test(f) && /e\.key === 'Escape'\) onClose\(\)/.test(f))
   check('off, the frame is not found and draws no panel', /on \? \{ openUpgrade, setAllowance, setPages \} : null/.test(f) && /\{on && panel && <UpgradePanel /.test(f))
   check('the Plus panel checks out through Plus\u2019s own button (its free days and what the card pays)', /kind === 'plus' \? <PlusFooter \/> : <ProFooter /.test(f) && /<TrybePlanButton /.test(f))
-  check('the top bar button names the plan one step up', /const up = upgradeButton\(frameUpgrade\(plan\)\)/.test(f) && /\{up\.label\}/.test(f))
+  check('the top bar button names the plan one step up', /const upKind = frameUpgrade\(plan\)\n  const up = upgradeButton\(upKind\)/.test(f) && /\{up\.label\}/.test(f))
   check('the SCOUT link names the Chrome Web Store', /SCOUT in the Chrome Web Store/.test(f))
   check('the team can always get back to the admin view, and switch views, with no left menu', /Back to the admin view/.test(f) && /chooseViewAs\('admin'\)/.test(f) && /VIEW_AS_OPTIONS\.map\(\(o\) => <option/.test(f))
   check('no app tour markers in the frame (that tour describes full MVP)', !/data-tour="app-/.test(f))

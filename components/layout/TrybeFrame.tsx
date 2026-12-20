@@ -17,6 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, Settings, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket } from 'lucide-react'
 import { PRO_ADDS, PLUS_ADDS, proOffer, frameUpgrade, upgradeButton, lockedLine, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
+import { PLUS_TOPBAR_LINE } from '@/lib/trybe-upsell'
 import { navGroups, PAGE_LINES } from '@/components/labs/TrybeNav'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
@@ -24,12 +25,15 @@ import { SCOUT_STORE_LISTING_URL } from '@/lib/scout-version'
 import { useTour } from '@/components/tour/TourHost'
 import { chooseViewAs, VIEW_AS_OPTIONS } from '@/lib/view-as'
 
+/** Why the panel opened: a locked TRYBE page (`tab`, `label`), or a locked
+ *  tool or used cap that says its own `line` (components/trybe/PlusNudge). */
+export interface UpgradeWhy { tab: string; label: string; line?: string }
 /** A page the TRYBE menu shows this account, for the page search. */
 export interface FramePage { tab: string; label: string; group: string }
 interface FrameCtx {
   /** Open the panel for the plan one step up. `page`: the locked TRYBE page
    *  that asked, so the panel can say it comes with that plan. */
-  openUpgrade: (page?: { tab: string; label: string }) => void
+  openUpgrade: (page?: UpgradeWhy) => void
   setAllowance: (a: FrameAllowance | null) => void
   /** The pages the TRYBE menu shows (components/labs/TrybeOutreach sends them). */
   setPages: (p: FramePage[] | null) => void
@@ -52,10 +56,10 @@ const ADD_COLOR: Record<string, string> = { find: '#2563EB', make: '#DB2777', po
  *  Off (every account outside the frame): the same tree, with no frame to
  *  find, so pages behave as they always have and nothing remounts. */
 export function TrybeFrameProvider({ on, plan, children }: { on: boolean; plan: FramePlan; children: ReactNode }) {
-  const [panel, setPanel] = useState<{ page: { tab: string; label: string } | null } | null>(null)
+  const [panel, setPanel] = useState<{ page: UpgradeWhy | null } | null>(null)
   const [allowance, setAllowance] = useState<FrameAllowance | null>(null)
   const [pages, setPages] = useState<FramePage[] | null>(null)
-  const openUpgrade = useCallback((page?: { tab: string; label: string }) => setPanel({ page: page ?? null }), [])
+  const openUpgrade = useCallback((page?: UpgradeWhy) => setPanel({ page: page ?? null }), [])
   const closePanel = useCallback(() => setPanel(null), [])
   const value = useMemo(() => (on ? { openUpgrade, setAllowance, setPages } : null), [on, openUpgrade])
   const read = useMemo(() => ({ allowance, pages }), [allowance, pages])
@@ -152,7 +156,8 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
   const lines = allowanceLines(allowance)
   const rows = bellRows(bell)
   const plus = plan === 'plus'
-  const up = upgradeButton(frameUpgrade(plan))
+  const upKind = frameUpgrade(plan)
+  const up = upgradeButton(upKind)
   const initial = (email || 'U').slice(0, 1).toUpperCase()
   const row = 'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[14px] font-medium text-left hover:bg-[var(--surface-2,var(--surface-hover))]'
   return (
@@ -178,7 +183,7 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
           <div className="ml-3 flex-1 min-w-0 hidden md:block"><PageSearch /></div>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             {lines.length > 0 && (
-              <button type="button" onClick={() => acct.setOpen(true)} className="hidden lg:block text-right text-[12.5px] font-semibold leading-tight mr-1" style={{ color: 'var(--text-2, var(--text-soft))' }} title="What is left on your plan">
+              <button type="button" onClick={() => acct.setOpen(true)} className="hidden lg:block text-right text-[12.5px] font-semibold leading-tight mr-1" style={{ color: 'var(--text-2, var(--text-soft))' }} title={upKind === 'plus' ? `What is left on TRYBE MVP Free. ${PLUS_TOPBAR_LINE}` : 'What is left on your plan'}>
                 {lines[0]}{lines[1] && <><br /><span className="font-medium" style={{ color: 'var(--text-3, var(--text-faint))' }}>{lines[1]}</span></>}
               </button>
             )}
@@ -211,6 +216,7 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
                     <p className="text-[14.5px] font-bold truncate" style={{ color: 'var(--text)' }}>{email || 'Your account'}</p>
                     <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-3, var(--text-faint))' }}>{plus ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'}</p>
                     {lines.map((l) => <p key={l} className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-2, var(--text-soft))' }}>{l}</p>)}
+                    {upKind === 'plus' && <button type="button" onClick={() => { acct.setOpen(false); frame?.openUpgrade() }} className="mt-2 text-left text-[12.5px] font-semibold leading-snug" style={{ color: 'var(--accent-text, var(--accent))' }}>{PLUS_TOPBAR_LINE}</button>}
                   </div>
                   <Link href="/settings" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><Settings size={16} aria-hidden="true" /> Settings</Link>
                   <Link href="/billing" onClick={() => acct.setOpen(false)} className={row} style={{ color: 'var(--text)' }}><CreditCard size={16} aria-hidden="true" /> Plan and billing</Link>
@@ -234,9 +240,10 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
  *  MVP Affiliate Pro for a Plus member. When a locked page opened it, its
  *  first line says that page comes with the plan, only where that is true
  *  (lib/trybe-frame lockedLine). */
-function UpgradePanel({ plan, page, onClose }: { plan: FramePlan; page: { tab: string; label: string } | null; onClose: () => void }) {
+function UpgradePanel({ plan, page, onClose }: { plan: FramePlan; page: UpgradeWhy | null; onClose: () => void }) {
   const kind = frameUpgrade(plan)
-  const why = page ? lockedLine({ plan, tab: page.tab, label: page.label }) : null
+  // A tool's own line is said only on the Plus panel it was written for.
+  const why = page?.line ? (kind === 'plus' ? page.line : null) : page ? lockedLine({ plan, tab: page.tab, label: page.label }) : null
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null

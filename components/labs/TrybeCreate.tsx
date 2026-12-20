@@ -29,6 +29,8 @@ import { AmazonLine, ProductAmazon, AmazonFilmedList } from '@/components/labs/T
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
 import { shrinkPicture } from '@/lib/buyer-read-client'
 import { freeLeftWords, freeScriptsTitle, freeScriptsLine } from '@/lib/trybe-free'
+import { PLUS_OFFERED, capCompare, capPlusLine } from '@/lib/trybe-upsell'
+import { SeePlus } from '@/components/trybe/PlusNudge'
 import { paidLeftWords, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
 
 /** TRYBE MVP Plus in its free days: the trial's sets, said as the trial's. Pure. */
@@ -184,15 +186,23 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   // sure free users understand that 3 scripts a month is included and only
   // 3"). Said before a brand is picked, with what is left when MVP could
   // count it, and on every view of this page.
+  // A TRYBE MVP Free member (not Plus, whose `plan` is set) is offered Plus,
+  // with Plus's numbers, while it is on sale (lib/trybe-upsell); Plus keeps Pro.
+  const plusUp = !!free && !free.plan && !free.trial && PLUS_OFFERED
+  const plusMore = plusUp ? capPlusLine('scripts') : undefined
   const freeBanner = () => free ? (
         <section data-tour="cr-allowance" className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
             {/* IN THE FREE DAYS the sets are the trial's, never "a month" (review 2026-12-07). */}
             <p className="text-[14.5px] font-bold">{free.trial ? trialScriptsTitle(free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsTitle(free.monthly, free.plan)}</p>
-            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS)}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsLine(free.left, free.monthly, VIDEO_IDEAS, plusMore)}</p>
+            {/* FREE TO PLUS (lib/trybe-upsell; Seb, 2026-12-20): the other cap on this page, and what Plus gives. */}
+            {plusUp && <p className="text-[13px] mt-1" style={{ color: 'var(--text-2)' }}>{capCompare('briefReads')}</p>}
           </div>
-          <a href="/billing?plan=pro" className="self-center inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={free.left === 0 ? { background: PURPLE, color: '#fff' } : { border: `1px solid ${PURPLE}`, color: PURPLE }}>See Pro</a>
+          {plusUp
+            ? <span className="self-center"><SeePlus solid={free.left === 0} why={capCompare('scripts')} /></span>
+            : <a href="/billing?plan=pro" className="self-center inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={free.left === 0 ? { background: PURPLE, color: '#fff' } : { border: `1px solid ${PURPLE}`, color: PURPLE }}>See Pro</a>}
         </section>
   ) : null
 
@@ -373,9 +383,11 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
         <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
         <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
-        {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts')) : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+        {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts', plusMore)) : `TRYBE MVP Free: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
         <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
-        {free && free.left === 0 && <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>}
+        {free && free.left === 0 && (plusUp
+          ? <span className="mt-2 self-start"><SeePlus solid why={capCompare('scripts')} /></span>
+          : <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>)}
       </section>
     )}
 
