@@ -37,7 +37,7 @@ import TrybeAmazonMatch from '@/components/labs/TrybeAmazonMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
 import { PLUS_OFFERED, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { PlusLocked, PlusCapNote } from '@/components/trybe/PlusNudge'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
@@ -3112,7 +3112,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               return (
                 <>
                   {t && leftNow && <p className="text-[13px] mt-0.5" style={{ color: 'var(--text)' }}>Left in your free days: {leftNow}.</p>}
-                  <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{t ? `From day ${TRYBE_TRIAL_DAYS + 1}: ` : ''}Everything in TRYBE MVP Free, plus {VIDEO_EDITING_OFF ? '' : `the Video Builder (${full.videos} videos a month, each with its script), `}{full.scriptSets * SCRIPTS_PER_SET} brand scripts a month{VIDEO_EDITING_OFF ? '' : ' for ideas'} ({full.scriptSets} sets of {SCRIPTS_PER_SET}{!t && paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {full.briefReads} brief reads, {full.replies} suggested replies{!t && paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''}{VIDEO_EDITING_OFF ? ' a month' : ` and ${full.music} new music tracks a month`}, and requests from your own message, {full.dailySends} a day. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
+                  <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{t ? `From day ${TRYBE_TRIAL_DAYS + 1}: ` : ''}Everything in TRYBE MVP Free, plus {VIDEO_EDITING_OFF ? '' : `the Video Builder (${full.videos} videos a month, each with its script), `}{full.scriptSets * SCRIPTS_PER_SET} brand scripts a month{VIDEO_EDITING_OFF ? '' : ' for ideas'} ({full.scriptSets} sets of {SCRIPTS_PER_SET}{!t && paidInfo.scriptsLeft != null ? `, ${paidInfo.scriptsLeft} ${paidInfo.scriptsLeft === 1 ? 'set' : 'sets'} left` : ''}), {full.briefReads} brief reads, {full.replies} suggested replies{!t && paidInfo.repliesLeft != null ? ` (${paidInfo.repliesLeft} left)` : ''}, {PAID_REPLY_READS_MONTHLY} AI reads of what brands answer about your sales{VIDEO_EDITING_OFF ? ' a month' : ` and ${full.music} new music tracks a month`}, and requests from your own message, {full.dailySends} a day. Every TRYBE page is open to you, including What&rsquo;s working, Star brands and What changed. Pro writes each brand its own message, finds 20 new brands for you every day and opens every tool in MVP.</p>
                 </>
               )
             })()}
@@ -3560,7 +3560,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         {free && !(frame && !paid) && (
           <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Daily brands, on Pro">
             <Lock size={16} style={{ color: PURPLE }} />
-            <p className="text-[13px] flex-1 min-w-[14rem]"><b>20 new brands a day, found and written for you, is on Pro.</b> <span style={{ color: 'var(--text-2)' }}>On TRYBE MVP Free you search, tick the brands you like and send them your own message.</span></p>
+            <p className="text-[13px] flex-1 min-w-[14rem]"><b>20 new brands a day, found and written for you, is on Pro.</b> <span style={{ color: 'var(--text-2)' }}>On {paid ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} you search, tick the brands you like and send them your own message.</span></p>
             <a href="/billing?plan=pro" className="text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>
           </section>
         )}
@@ -3602,7 +3602,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           ) : (<>
             <p className="text-[12px] mt-1 mb-2" style={soft}>What every brand reads, in your words. MVP sends it nearly word for word: it adds a short hello to each brand by name on top, puts the brand&rsquo;s name where yours mentions a brand, and ends with your sign-off. Say who you are, what you make, and where to see your work (your links).</p>
             {/* TRYBE MVP FREE: the message goes as written (lib/trybe-free templateRequest). */}
-            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On TRYBE MVP Free each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it. Pro rewrites it for each brand from its website.</p>}
+            {free && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text-2)' }}>On {paid ? TRYBE_PLAN_NAME : 'TRYBE MVP Free'} each brand gets this message as you wrote it: write <b>{'{brand}'}</b> where its name goes, or start with <b>Hi</b> and MVP puts the name after it. Pro rewrites it for each brand from its website.</p>}
             <textarea value={core} onChange={e => setCore(e.target.value)} rows={8} placeholder={STARTER}
               className="w-full rounded-lg border p-3 text-[13px] whitespace-pre-wrap" style={{ borderColor: 'var(--border)', background: 'var(--bg, transparent)' }} />
             <div className="flex flex-wrap items-center gap-2 mt-2">

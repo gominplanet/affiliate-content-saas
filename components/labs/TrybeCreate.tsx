@@ -191,7 +191,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
   const plusUp = !!free && !free.plan && !free.trial && PLUS_OFFERED
   const plusMore = plusUp ? capPlusLine('scripts') : undefined
   const freeBanner = () => free ? (
-        <section data-tour="cr-allowance" className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label="Brand scripts on TRYBE MVP Free">
+        <section data-tour="cr-allowance" className="rounded-2xl p-4 flex flex-wrap items-start gap-3" style={{ border: `1px solid ${free.left === 0 ? AMBER : 'var(--border)'}`, background: free.left === 0 ? 'rgba(217,119,6,0.08)' : 'rgb(var(--brand-rgb) / 0.05)' }} aria-label={`Brand scripts on ${free.plan || 'TRYBE MVP Free'}`}>
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
             {/* IN THE FREE DAYS the sets are the trial's, never "a month" (review 2026-12-07). */}

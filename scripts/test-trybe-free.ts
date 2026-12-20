@@ -91,7 +91,7 @@ check('not counted (View as Free) still says the limit, never a number it does n
 check('no dashes in the Free scripts words', ![freeScriptsTitle(3), freeScriptsLine(2, 3, 10), freeScriptsLine(0, 3, 10), freeScriptsLine(null, 3, 10)].some((w) => /[\u2013\u2014]| - /.test(w)))
 {
   const C = read('components/labs/TrybeCreate.tsx')
-  check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label="Brand scripts on TRYBE MVP Free"/.test(C))
+  check('the banner is at the top of Brand scripts, with or without SCOUT', (C.match(/\{freeBanner\(\)\}/g) || []).length === 2 && /aria-label=\{`Brand scripts on \$\{free\.plan \|\| 'TRYBE MVP Free'\}`\}/.test(C))
   check('the quick scripts card says writing a set uses 1, even when the count is not known', /Writing this set uses 1\./.test(C) && /`TRYBE MVP Free: \$\{free\.monthly\} sets a month\.`/.test(C))
 }
 check('Make videos says the scripts left, and offers no batch (2026-12-16)', /free\.plan \? paidLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', !!free\.trial, free\.resetsOn \?\? null\) : freeLeftWords\(free\.left, free\.monthly, 'sets of brand scripts', plusMore\)/.test(read('components/labs/TrybeCreate.tsx')) && !/<TrybeBatchScripts/.test(read('components/labs/TrybeCreate.tsx')) && !/A batch, as many as the brand asks for/.test(read('components/labs/TrybeCreate.tsx')))

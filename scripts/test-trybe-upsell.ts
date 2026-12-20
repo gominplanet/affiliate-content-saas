@@ -65,6 +65,8 @@ check('the server cap numbers are the ones said', FREE_CAPPED.video_plan.monthly
   check('Ready to send compares Free\u2019s daily requests with Plus\u2019s', /\{free && !paid && <PlusCapNote className="mb-3" line=\{capCompare\('sends'\)\} \/>\}/.test(o))
   check('one step up: Pro-only asks are hidden from a Free member in the TRYBE-only app', /free && !\(frame && !paid\)/.test(o) && /proAsk=\{!\(frame && free && !paid\)\}/.test(o) && /\{free \? \(proAsk &&\s*<a /.test(read('components/labs/TrybeWeek.tsx')))
 
+  check('a Plus member is never told they are on TRYBE MVP Free', !/>On TRYBE MVP Free (you search|each brand gets)/.test(o) && (o.match(/On \{paid \? TRYBE_PLAN_NAME : 'TRYBE MVP Free'\}/g) || []).length === 2)
+  check('the Plus box says every TRYBE page is open, and the AI reads of brand answers', /\{PAID_REPLY_READS_MONTHLY\} AI reads of what brands answer about your sales/.test(o) && /Every TRYBE page is open to you, including What&rsquo;s working, Star brands and What changed\./.test(o))
   const w = read('components/labs/TrybeWorking.tsx')
   check('What\u2019s working: the locked rest says what Plus shows', /<PlusLocked k="working" /.test(w))
 
