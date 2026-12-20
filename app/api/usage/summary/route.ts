@@ -33,7 +33,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe } from '@/lib/stripe'
 import { healBillingPeriod, needsPeriodHeal } from '@/lib/billing-period-heal'
-import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS } from '@/lib/trybe-plan'
+import { trybePlanOf, trybePlanTrialing, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_HOLDS, PRO_SCRIPTS_MONTHLY } from '@/lib/trybe-plan'
 import { editAllowance } from '@/lib/review-edit-server'
 
 export const dynamic = 'force-dynamic'
@@ -234,6 +234,9 @@ export async function GET() {
         if (canUsePreview('review_edit', tier)) push('reviewEdits', 'Edited videos', await countFeatures(PRIMARY_FEATURE.reviewEdit), introCap(REVIEW_EDITS_MONTHLY_CAP, subscribedAt))
         // TRYBE ads edited, their own allowance (Seb, 2026-11-16: 200 a month).
         if (canUsePreview('review_edit', tier)) push('trybeEdits', 'Edited TRYBE ads', await countFeatures(PRIMARY_FEATURE.trybeEdit), introCap(TRYBE_EDITS_MONTHLY_CAP, subscribedAt))
+        // TRYBE brand scripts (Seb, 2026-12-20: 100 sets a month), the same
+        // count, window and first-week quarter as the TRYBE route's gate.
+        push('trybeScripts', 'Sets of brand scripts', await countFeatures([PAID_CAPPED.video_plan.feature]), ic(PRO_SCRIPTS_MONTHLY))
       }
       // Amazon-style designed social graphics — now finite + metered on Studio
       // and Pro too, so show their bars (Amazon renders these in the branch

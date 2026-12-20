@@ -37,6 +37,7 @@ import {
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from './launch-batch'
 import { FREE_WEEK_SENTENCE, SUPPORT_EMAIL, LEGACY_REFUND_DAYS } from './guarantee'
 import { INTRO_DAYS } from './intro-allowance'
+import { PRO_SCRIPTS_MONTHLY, SCRIPTS_PER_SET } from './trybe-free'
 import { PRICES_BEFORE, NEW_MEMBER_PRICES, priceRiseAhead, PRO_99_LIVE, PRICE_CHANGE_DAY } from './price-schedule'
 
 // The member newsletter is retired (lib/feature-flags NEWSLETTER_FOR_MEMBERS),
@@ -1096,6 +1097,8 @@ function plansBlock(): string {
         ? `- Newsletter: ${t.newsletterSubscribers.toLocaleString('en-US')} subscribers, ${n(t.newsletterBroadcastsPerMonth, `${plural(t.newsletterBroadcastsPerMonth, 'send', 'sends')} per month`)}`
         : '- Newsletter: not on this plan',
       line('Ask MVP messages', t.assistantMessagesPerMonth, 'per month'),
+      // TRYBE brand scripts on Pro (Seb, 2026-12-20: 100 sets a month).
+      key === 'pro' ? `- TRYBE brand scripts: ${PRO_SCRIPTS_MONTHLY} sets per month (${PRO_SCRIPTS_MONTHLY * SCRIPTS_PER_SET} scripts, ten at a time)` : null,
       line('Team seats', t.vaSeats, plural(t.vaSeats, 'seat', 'seats')),
       // Read, not typed. The old hand-written list carried an asterisk footnote
       // about app-review gates that had drifted out of step with which

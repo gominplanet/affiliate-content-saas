@@ -28,7 +28,7 @@ import { TESTIMONIALS } from '@/lib/testimonials'
 import { previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { TRYBE_FREE_LIVE, TRYBE_FREE_SIGNUP, FREE_DAILY_SENDS, FREE_BRAND_SCRIPTS } from '@/lib/trybe-free'
 import TrybeHabits from '@/components/trybe/TrybeHabits'
-import { TRYBE_PLAN_LIVE, TRYBE_PLUS_TOUR, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_LIVE, TRYBE_PLUS_TOUR, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, PAID_VIDEOS_MONTHLY, PAID_BRAND_SCRIPTS, PRO_BRAND_SCRIPTS, PAID_BRIEF_READS_MONTHLY, PAID_REPLIES_MONTHLY, PAID_DAILY_SENDS, TRYBE_TRIAL_DAYS, TRYBE_TRIAL_SHORT } from '@/lib/trybe-plan'
 import {
   FileText, Calendar,
   Play, Sparkles, ArrowRight,
@@ -803,7 +803,7 @@ const PRICING_TIERS: PricingTier[] = [
       `${TIERS.pro.pinsPerMonth} Pinterest & ${TIERS.pro.igPostsPerMonth} Instagram designs / month, posted to Facebook too`,
       'Auto-post to Pinterest, Instagram, Facebook, X, TikTok, LinkedIn, Threads, Bluesky & Telegram, with your link and #ad added for you',
       '⚡ Amazon Deal Radar + all-deals & full-catalogue research, with deal posts to your socials',
-      '🤝 TRYBE brand deals: best-fit brands, first messages drafted, inbox replies and shooting scripts ten at a time from each brand’s brief',
+      `🤝 TRYBE brand deals: best-fit brands, first messages drafted, inbox replies and shooting scripts ten at a time from each brand’s brief (${PRO_BRAND_SCRIPTS.toLocaleString('en-US')} a month)`,
       'Brand deals: the Creator Connections finder + a daily picked-for-you digest',
       'Partner programs: Levanta, PartnerBoost, Wayward & LTK campaigns turned into posts',
       'Shoppable Link in Bio page + Passport geo-links, unlimited clicks',

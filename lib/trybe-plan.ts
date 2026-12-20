@@ -45,7 +45,7 @@
 // TRYBE MVP Plus member to Pro in place, charging the difference, never twice.
 // Pure, so it is tested (scripts/test-trybe-plan.ts).
 
-import { FREE_ACTIONS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
+import { FREE_ACTIONS, SCRIPTS_PER_SET, PRO_SCRIPTS_MONTHLY } from '@/lib/trybe-free'
 import { normalizeTier, billingWindow } from '@/lib/tier'
 import { canUsePreview, previewOpenToPro, type PreviewFeature } from '@/lib/labs-preview'
 import { VIDEO_EDITING_OFF, videoEditingOpen } from '@/lib/video-editing'
@@ -122,6 +122,21 @@ export const PAID_SCRIPTS_MONTHLY = 50
  *  do 10 quick scripts at a time"). */
 export const PAID_BRAND_SCRIPTS = PAID_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
 export const PAID_BRIEF_READS_MONTHLY = 500
+/** PRO'S BRAND SCRIPTS (Seb, 2026-12-20): 100 sets a billing month, 1,000
+ *  scripts, a quarter of them in a new member's first 7 days
+ *  (lib/intro-allowance), counted from the same ai_usage rows as Plus's. The
+ *  team is not counted. Pro's brief reads and replies have no count; its AI
+ *  ceiling holds them. */
+export { PRO_SCRIPTS_MONTHLY }
+export const PRO_BRAND_SCRIPTS = PRO_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
+/** What is left of Pro's sets of brand scripts, in words. `left` null: MVP
+ *  could not count them, so it says the allowance and no number. Pure. */
+export function proScriptsWords(left: number | null, monthly: number, resetLabel?: string | null): string {
+  if (left == null) return `Pro: ${monthly} sets of brand scripts a month.`
+  return left > 0
+    ? `${left} of ${monthly} sets of brand scripts left this billing month.`
+    : `Your ${monthly} sets of brand scripts for this billing month are used. They come back ${resetLabel ? `on ${resetLabel}` : 'when your next billing month starts'}.`
+}
 export const PAID_REPLIES_MONTHLY = 250
 /** AI reads of a brand's reply in Sales tracking (app/api/attribution
  *  read-reply) a billing month, then MVP's own rules read it, and say so. It

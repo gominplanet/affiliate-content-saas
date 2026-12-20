@@ -56,7 +56,7 @@ check('a Pro action says what it is and what Free has', !no.ok && /^A reply writ
 check('scripts and brief reads are counted a month', FREE_CAPPED.video_plan.feature === 'trybe_video_plan' && FREE_CAPPED.video_plan.monthly === FREE_SCRIPTS_MONTHLY && FREE_CAPPED.brief_read.feature === 'trybe_brief_read')
 check('20 requests a day, 3 sets of scripts a month', FREE_DAILY_SENDS === 20 && FREE_SCRIPTS_MONTHLY === 3)
 check('the month counts from the 1st, UTC', monthStartUtc(Date.parse('2026-11-19T15:00:00Z')) === '2026-11-01T00:00:00.000Z')
-check('what is left is said, and when it is used up', freeLeftWords(2, 3, 'sets of brand scripts') === '2 of 3 free sets of brand scripts left this month.' && /come back on the 1st, or Pro writes as many as you need/.test(freeLeftWords(0, 3, 'sets of brand scripts')))
+check('what is left is said, and when it is used up', freeLeftWords(2, 3, 'sets of brand scripts') === '2 of 3 free sets of brand scripts left this month.' && /come back on the 1st, or Pro has more\./.test(freeLeftWords(0, 3, 'sets of brand scripts')))
 
 // 3. Your own message, no AI
 check('{brand} becomes the brand', templateRequest('Hi {brand} team!\nI make honest reviews.', 'Oink') === 'Hi Oink team!\nI make honest reviews.')

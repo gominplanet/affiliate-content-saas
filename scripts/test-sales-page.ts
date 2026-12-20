@@ -509,7 +509,7 @@ for (const { label, src } of AD_PAGES) {
     ['the hero', /TRYBE/.test(hero)],
     ['the old way / new way table', /function OldWayNewWay[\s\S]*?TRYBE[\s\S]*?return \(/.test(PAGE_LIVE)],
     ['the comparison table', /label: 'TRYBE brand deals/.test(PAGE_LIVE)],
-    ['the Pro card', /'🤝 TRYBE brand deals/.test(PAGE_LIVE)],
+    ['the Pro card', /['`]🤝 TRYBE brand deals/.test(PAGE_LIVE)],
     ['the FAQ', /q: 'Does MVP work with TRYBE\?'/.test(ISLANDS)],
     ['the footer', /href: '#trybe'/.test(PAGE_LIVE)],
   ]

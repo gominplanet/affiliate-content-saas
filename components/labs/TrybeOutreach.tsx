@@ -656,6 +656,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // TRYBE MVP Plus (lib/trybe-plan): the paid plan on a free-shaped page, said by
   // the server. Its Video Builder opens, suggested replies open, and its own
   // numbers show; everything else is as on TRYBE MVP Free.
+  // PRO'S SETS OF BRAND SCRIPTS (lib/trybe-plan PRO_SCRIPTS_MONTHLY): what is left this billing month.
+  const [proInfo, setProInfo] = useState<{ scriptsLeft: number | null; scriptsMonthly: number; resetsOn: string | null } | null>(null)
   const [paidInfo, setPaidInfo] = useState<{ /** When the month's allowances come back, as words (lib/trybe-plan plusCountWindow). */ resetsOn?: string | null; scriptsLeft: number | null; scriptsMonthly: number; repliesLeft: number | null; repliesMonthly: number; sendsPerDay: number; trial?: { days: number; endsAt: string | null } | null } | null>(null)
   const paid = free && !!paidInfo
   /** Has TRYBE MVP Plus: on the plan, or on Pro (which includes it). Not TRYBE MVP Free, nor the Amazon preview. */
@@ -967,6 +969,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setUsed(d.usedToday ?? 0)
       setFreeInfo(d.free ?? null)
       setPaidInfo(d.access === 'paid' && d.paid ? d.paid : null)
+      setProInfo(d.access === 'full' && d.pro ? d.pro : null)
       setFreeAt(d.nextFreeAt ?? null)
       const c = d.settings?.categories || [], k = d.settings?.keywords || []
       setSavedKey(prefsKey(c, k))
@@ -3375,7 +3378,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <p className="text-[13px] mt-1" style={soft}>MVP reads your invites through SCOUT, from your TRYBE tab in this Chrome. Sign in to TRYBE on Today, then come back here to see each brand and accept it.</p>
           </div>)}
       {tab === 'create' && <TrybeCreate canRead={canMyBrands} isAdmin={isAdmin} canEdit={trybeEdit} onFind={() => setTab('find')} start={scriptsFor} onStarted={() => setScriptsFor(null)}
-        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial, resetsOn: paidInfo.resetsOn ?? null } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null} />}
+        free={free ? (paidInfo ? { left: paidInfo.scriptsLeft, monthly: paidInfo.scriptsMonthly, onUsed: () => void load(), plan: TRYBE_PLAN_NAME, trial: !!paidInfo.trial, resetsOn: paidInfo.resetsOn ?? null } : { left: freeInfo?.scriptsLeft ?? null, monthly: freeInfo?.scriptsMonthly ?? FREE_SCRIPTS_MONTHLY, onUsed: () => void load() }) : null}
+        pro={!free && proInfo ? { left: proInfo.scriptsLeft, monthly: proInfo.scriptsMonthly, resetsOn: proInfo.resetsOn, onUsed: () => void load() } : null} />}
 
       {tab === 'studio' && (studio || paid) && !lockedTab && (editingOff
         ? <VideoEditingOff feature="The Video Builder" kept="Videos it already made are in Edited videos: watch, download and send them from there." />

@@ -50,7 +50,9 @@ MVP sells two plans: **Pro** and **TRYBE MVP Plus** (below). Since 2026-12-16
 (Seb) Pro is **$99/month ($990/year)** for everyone, members who joined at
 $199 included, with smaller allowances (20 new blog posts a month plus
 unlimited post updates in the member's own words, 30 X posts, 75 thumbnails,
-100 pins, 100 Instagram designs, 30 find moments, 400 assistant messages) and
+100 pins, 100 Instagram designs, 30 find moments, 400 assistant messages,
+and since 2026-12-20 100 sets of TRYBE brand scripts, 1,000 scripts; lib/trybe-free
+PRO_SCRIPTS_MONTHLY) and
 a $75 monthly AI ceiling. The drop goes live the moment its Stripe price ids
 are in lib/price-schedule (PRO_99_PRICE_IDS); until then Pro is $199/month
 ($1,999/year) at its old allowances, and a member's allowances fall only from

@@ -66,12 +66,12 @@ import { keepTrybePublic, readPublicItem, PUBLIC_BATCH_MAX } from '@/lib/trybe-p
 import { payLinePass, popularityPass, sitesPass, socialsPass, directoryLeft } from '@/lib/trybe-directory-refresh'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { trybeAccess, canUsePreview, canUseTrybePreview, TRYBE_PREVIEW_ACTIONS } from '@/lib/labs-preview'
-import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS } from '@/lib/trybe-plan'
-import { introCap } from '@/lib/intro-allowance'
+import { paidAllows, paidLeftWords, paidCapOf, plusAllowances, plusCountWindow, PAID_CAPPED, TRYBE_TRIAL_DAYS, PRO_SCRIPTS_MONTHLY, proScriptsWords } from '@/lib/trybe-plan'
+import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { trybePlanStateFor } from '@/lib/trybe-plan-server'
 import { FREE_DAILY_SENDS, FREE_CAPPED, FREE_SCRIPTS_MONTHLY, freeAllows, freeLeftWords, monthStartUtc, templateRequest, uploadNoteTemplate } from '@/lib/trybe-free'
 import { CAP_OF_ACTION, PLUS_LOCKS, PLUS_OFFERED, PLUS_ONLY_ACTIONS, freeCapUsed } from '@/lib/trybe-upsell'
-import { normalizeTier } from '@/lib/tier'
+import { normalizeTier, billingWindow } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { createAnthropicClient } from '@/lib/anthropic'
 import { recordUsage, usageFromAnthropic } from '@/lib/ai-usage'
@@ -174,7 +174,15 @@ async function gate() {
   // Seb, 2026-12-16), the same 50 the Plus trial sends.
   const subscribedAt = ((intg as { subscribed_at?: string | null } | null)?.subscribed_at) ?? null
   const proDailyCap = access === 'full' ? (introCap(MAX_DAILY_CAP, subscribedAt) ?? MAX_DAILY_CAP) : MAX_DAILY_CAP
-  return { userId: user.id, ownerId, tier: normalizeTier(intg?.tier), admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null, plusSince: plusWin?.startISO, plusResets: plusWin?.resetLabel ?? null, proDailyCap }
+  // PRO'S 100 SETS OF BRAND SCRIPTS (lib/trybe-plan PRO_SCRIPTS_MONTHLY; Seb,
+  // 2026-12-20), counted in Pro's billing month like its other allowances
+  // (lib/tier billingWindow), a quarter in the first 7 days. The team is not counted.
+  const tierNow = normalizeTier(intg?.tier)
+  const proWin = access === 'full' && tierNow !== 'admin'
+    ? billingWindow({ periodStart: (intg?.subscription_period_start as string | null | undefined) ?? null, periodEnd: (intg?.subscription_period_end as string | null | undefined) ?? null })
+    : null
+  const proScripts = proWin ? { monthly: introCap(PRO_SCRIPTS_MONTHLY, subscribedAt) ?? PRO_SCRIPTS_MONTHLY, since: proWin.startISO, resets: proWin.resetLabel || null, subscribedAt } : null
+  return { userId: user.id, ownerId, tier: tierNow, admin, supabase, access, trialing, trialEndsAt: trialing ? planState.trialEndsAt : null, plusSince: plusWin?.startISO, plusResets: plusWin?.resetLabel ?? null, proDailyCap, proScripts }
 }
 
 /** The saved settings with a Pro member's first-week daily cap in force. */
@@ -292,7 +300,9 @@ export async function GET() {
     trial: g.trialing ? { days: TRYBE_TRIAL_DAYS, endsAt: g.trialEndsAt } : null,
   } : null
   const free = g.access === 'free' ? { scriptsLeft: await freeLeft(admin, g.userId, FREE_CAPPED.video_plan.feature, FREE_SCRIPTS_MONTHLY), scriptsMonthly: FREE_SCRIPTS_MONTHLY, sendsPerDay: FREE_DAILY_SENDS } : null
-  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : g.proDailyCap, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid })
+  // PRO: what is left of its sets of brand scripts this billing month (null left: not counted).
+  const pro = g.proScripts ? { scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, g.proScripts.monthly, g.proScripts.since), scriptsMonthly: g.proScripts.monthly, resetsOn: g.proScripts.resets } : null
+  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : g.proDailyCap, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid, pro })
 }
 
 /** A brand's products with the ones naming a keyword first, so a search for
@@ -800,6 +810,13 @@ export async function POST(request: Request) {
       if (left === null) return NextResponse.json({ error: `MVP could not count your ${capped.words} just now, so nothing was written. Try again in a minute.` }, { status: 503 })
       if (left <= 0) return NextResponse.json({ error: paidLeftWords(0, capped.monthly, capped.words, g.trialing, g.plusResets), pro: true, freeCap: action }, { status: 403 })
     }
+  }
+  // PRO: 100 sets of brand scripts a billing month (gate proScripts). A count
+  // that fails lets the set through, as Pro's other allowances do
+  // (lib/find-moments-limit): a counting hiccup never blocks a paid action.
+  if (g.proScripts && action === 'video_plan') {
+    const left = await freeLeft(admin, userId, PAID_CAPPED.video_plan.feature, g.proScripts.monthly, g.proScripts.since)
+    if (left !== null && left <= 0) return NextResponse.json({ error: withIntroNote(proScriptsWords(0, g.proScripts.monthly, g.proScripts.resets), g.proScripts.subscribedAt), limitReached: true, freeCap: action }, { status: 429 })
   }
   if (g.access === 'free') {
     const v = freeAllows(action)

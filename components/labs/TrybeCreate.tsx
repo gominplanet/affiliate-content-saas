@@ -31,7 +31,7 @@ import { shrinkPicture } from '@/lib/buyer-read-client'
 import { freeLeftWords, freeScriptsTitle, freeScriptsLine } from '@/lib/trybe-free'
 import { PLUS_OFFERED, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { SeePlus } from '@/components/trybe/PlusNudge'
-import { paidLeftWords, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
+import { paidLeftWords, proScriptsWords, TRYBE_TRIAL_DAYS, PAID_SCRIPTS_MONTHLY, PAID_BRAND_SCRIPTS } from '@/lib/trybe-plan'
 
 /** TRYBE MVP Plus in its free days: the trial's sets, said as the trial's. Pure. */
 export function trialScriptsTitle(sets: number, perSet: number, plan = 'TRYBE MVP Plus'): string {
@@ -50,10 +50,14 @@ const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
 const AMBER = '#B45309'
 
-export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind, start, onStarted, free = null }: {
+export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind, start, onStarted, free = null, pro = null }: {
   /** TRYBE MVP Free (lib/trybe-free): sets of quick scripts left this month
    *  (null while not counted), the month's allowance, and a call after each set. */
   free?: { left: number | null; monthly: number; onUsed: () => void; /** 'TRYBE MVP Plus' on the paid plan (lib/trybe-plan). */ plan?: string; /** TRYBE MVP Plus in its free days: `monthly` is the trial's sets, not a month's. */ trial?: boolean; /** When the month's sets come back, as words. */ resetsOn?: string | null } | null
+  /** Pro's sets of brand scripts this billing month (lib/trybe-plan PRO_SCRIPTS_MONTHLY;
+   *  Seb, 2026-12-20): left (null while not counted), the allowance, when they
+   *  come back, and a call after each set. Null for the team and Free and Plus. */
+  pro?: { left: number | null; monthly: number; resetsOn: string | null; onUsed: () => void } | null
   /** Film and edit inside a batch (labs-preview trybe_edit). */
   canEdit?: boolean
   canRead: boolean; isAdmin: boolean; onFind: () => void
@@ -273,7 +277,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
             // buyers' reviews are read from there unless you gave a link.
             const asin = amz.product(brand.name, product)?.products?.[0]?.asin
             const link = buyerLink.trim() || (asin ? `https://www.amazon.com/dp/${asin}` : '')
-            return <TrybeVideoIdeas key={`${brand.id}|${product}`} brandId={brand.id} name={brand.name} plan={null} canRead={canRead} isAdmin={isAdmin} product={product} page={page} auto emphasize buyerLink={link} buyerShot={buyerShot} context={context} onPlan={free ? () => free.onUsed() : undefined} />
+            return <TrybeVideoIdeas key={`${brand.id}|${product}`} brandId={brand.id} name={brand.name} plan={null} canRead={canRead} isAdmin={isAdmin} product={product} page={page} auto emphasize buyerLink={link} buyerShot={buyerShot} context={context} onPlan={free ? () => free.onUsed() : pro ? () => pro.onUsed() : undefined} />
           })()}
         </section>
   ) : null
@@ -384,7 +388,8 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
         <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
         {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts', plusMore)) : `${free.plan || 'TRYBE MVP Free'}: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
-        <button disabled={!product || (!!free && free.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
+        {!free && pro && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: pro.left === 0 ? AMBER : 'var(--text-2)' }}>{proScriptsWords(pro.left, pro.monthly, pro.resetsOn)}{pro.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+        <button disabled={!product || (!!free && free.left === 0) || (!free && !!pro && pro.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
         {free && free.left === 0 && (plusUp
           ? <span className="mt-2 self-start"><SeePlus solid why={capCompare('scripts')} /></span>
           : <a href="/billing?plan=pro" className="mt-2 self-start text-[13px] font-semibold underline" style={{ color: PURPLE }}>See Pro</a>)}

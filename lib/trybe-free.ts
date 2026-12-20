@@ -47,6 +47,13 @@ export const FREE_SCRIPTS_MONTHLY = 3
 export const SCRIPTS_PER_SET = 10
 /** Brand scripts a month on TRYBE MVP Free, as the pages say it: 30. */
 export const FREE_BRAND_SCRIPTS = FREE_SCRIPTS_MONTHLY * SCRIPTS_PER_SET
+/** SETS OF BRAND SCRIPTS A BILLING MONTH ON PRO (Seb, 2026-12-20: "Go with
+ *  100 sets a month for Pro"). Pro had no count, only its monthly AI ceiling,
+ *  so the old promise of sets without end held only until the ceiling. A set
+ *  costs about $0.15, so 100 is at most about $15 of Pro's $75. Kept here, not
+ *  in lib/trybe-plan, because the Free and Plus words below say it and this
+ *  file imports nothing. */
+export const PRO_SCRIPTS_MONTHLY = 100
 /** Briefs MVP reads for those scripts a calendar month. */
 export const FREE_BRIEF_READS_MONTHLY = 10
 
@@ -163,7 +170,7 @@ export function freeLeftWords(left: number, monthly: number, words: string, more
     ? `${left} of ${monthly} free ${words} left this month.`
     : more
       ? `Your ${monthly} free ${words} for this month are used. They come back on the 1st. ${more}`
-      : `Your ${monthly} free ${words} for this month are used. They come back on the 1st, or Pro writes as many as you need.`
+      : `Your ${monthly} free ${words} for this month are used. They come back on the 1st, or Pro has more.`
 }
 
 /** WHAT TRYBE MVP FREE INCLUDES, SAID UP FRONT on Brand scripts (Seb,
@@ -178,7 +185,7 @@ export function freeScriptsTitle(monthly: number, plan = 'TRYBE MVP Free'): stri
 
 /** What is left, what a set is and when they come back. `left` is null when
  *  MVP could not count it (an admin's View as Free has no count). Pure. */
-export function freeScriptsLine(left: number | null, monthly: number, perSet: number, more = 'Pro writes as many sets as you need.'): string {
+export function freeScriptsLine(left: number | null, monthly: number, perSet: number, more = `Pro has ${PRO_SCRIPTS_MONTHLY} sets a month.`): string {
   const what = `Each set is ${perSet} shooting scripts for one product, and writing one uses 1 of your ${monthly}.`
   const back = 'Unused sets do not carry over; you get a fresh ' + monthly + ' on the 1st of each month.'
   const pro = more
