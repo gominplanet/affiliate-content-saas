@@ -53,9 +53,10 @@ import TrybeTemplates from '@/components/labs/TrybeTemplates'
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
 // v4: entries carry TRYBE's creator id, which Top creators groups by (2026-12-20).
-const CACHE_KEY = 'mvp.trybe.working.v4'
+// v5: and the creator photo and brand logo, under the names TRYBE sends (2026-12-21).
+const CACHE_KEY = 'mvp.trybe.working.v5'
 // TRYBE MVP Free's read has no words, so it is kept apart from the whole tab's.
-const CREATORS_CACHE_KEY = 'mvp.trybe.working.creators.v2'
+const CREATORS_CACHE_KEY = 'mvp.trybe.working.creators.v3'
 // The member's own TRYBE username and ids, from Find me, for when SCOUT cannot read them.
 const ME_KEY = 'mvp.trybe.me.v1'
 

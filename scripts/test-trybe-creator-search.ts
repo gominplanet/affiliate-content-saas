@@ -39,6 +39,13 @@ const beauty = cats.get('beauty')!
 check('a category place counts only that category’s creators', beauty.of === 3 && beauty.places.get('id:c-222') === 1 && beauty.places.get('id:c-111') === 2 && beauty.places.get('id:c-333') === 3)
 check('the whole list keeps its place whatever category is picked', all.find((c) => c.id === 'c-222')!.place === 3)
 
+// TRYBE's Top 100 as it really comes (Seb's Admin line, 2026-12-21): the
+// photo and logo sit on the entry as creatorPhotoUrl and brandLogoUrl.
+const real = readTopEntries({ data: [{ submissionId: 's9', rank: 9, brandName: 'Kettle Co', brandLogoUrl: 'https://cdn.example.test/logo.png', creatorId: 'c-999', creatorName: 'Ana Ruiz', creatorUsername: 'ana.ruiz', creatorPhotoUrl: 'https://cdn.example.test/ana.jpg', thumbnailUrl: 'https://cdn.example.test/t.jpg' }] })[0]
+check('the creator photo and brand logo are read under the names TRYBE sends', real.creatorAvatar === 'https://cdn.example.test/ana.jpg' && real.brandLogo === 'https://cdn.example.test/logo.png' && real.creatorHandle === 'ana.ruiz' && real.creatorId === 'c-999')
+check('a photo that is not an https link is never shown', readTopEntries({ data: [{ submissionId: 's8', rank: 8, brandName: 'Kettle Co', creatorName: 'X', creatorPhotoUrl: 'javascript:alert(1)', thumbnailUrl: 'https://cdn.example.test/t.jpg' }] })[0]?.creatorAvatar === null)
+check('TRYBE sends no sales range with the Top 100, so none is made up', real.creatorSales === null && topCreators([real]).every((c) => c.sales === null))
+
 // ── 2. The search ────────────────────────────────────────────────────────────
 check('capitals, @ and accents are ignored', normalizeSearch('  @ZOË  Park ') === 'zoe park')
 check('a part of a name matches', matchCreators(all, 'riv').length === 2 && matchCreators(all, 'sam').length === 1)

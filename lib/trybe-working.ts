@@ -125,13 +125,14 @@ export function readTopEntries(json: unknown): TopVideoEntry[] {
       id: str(first(raw, ['submissionId', 'submission_id', 'id'])) || null,
       rank: rank != null && rank > 0 ? rank : i + 1,
       brandId, brandName,
-      brandLogo: url(first(brand, ['logo', 'logoUrl', 'logo_url', 'image', 'profileImage'])),
+      // TRYBE's Top 100 sends brandLogoUrl and creatorPhotoUrl on the entry itself (Seb's Admin line, 2026-12-21).
+      brandLogo: url(first(raw, ['brandLogoUrl', 'brand_logo_url']) ?? first(brand, ['logo', 'logoUrl', 'logo_url', 'image', 'profileImage'])),
       category: (Array.isArray(cats) ? str(cats[0]) : str(isObj(cats) ? cats.name : cats)) || null,
       creator: str(first(raw, ['creatorName', 'creator_name']) ?? first(creator, ['name', 'displayName', 'username', 'handle'])) || null,
       // Under the entry's own name first, then the creator object's id.
       creatorId: str(first(raw, ['creatorId', 'creator_id', 'creatorProfileId', 'creator_profile_id', 'creatorUserId', 'creator_user_id']) ?? first(creator, ['id', '_id', 'creatorId', 'creator_id', 'profileId', 'profile_id', 'userId', 'user_id', 'uuid'])).slice(0, 80) || null,
       creatorHandle: str(first(raw, ['creatorHandle', 'creator_handle', 'creatorUsername']) ?? first(creator, ['handle', 'username', 'tiktokHandle', 'instagramHandle'])).replace(/^@/, '') || null,
-      creatorAvatar: url(first(raw, ['creatorAvatarUrl', 'creatorImageUrl']) ?? first(creator, ['avatarUrl', 'avatar', 'profileImageUrl', 'profilePictureUrl', 'imageUrl', 'photoUrl', 'image'])),
+      creatorAvatar: url(first(raw, ['creatorPhotoUrl', 'creator_photo_url', 'creatorAvatarUrl', 'creatorImageUrl']) ?? first(creator, ['avatarUrl', 'avatar', 'profileImageUrl', 'profilePictureUrl', 'imageUrl', 'photoUrl', 'image'])),
       creatorSales: str(first(raw, ['creatorGmvBucket', 'creatorSalesBucket', 'gmvBucket']) ?? first(creator, ['gmvBucket', 'gmv30dBucket', 'salesBucket', 'gmvRange', 'estimatedGmvBucket', 'gmvLabel'])).slice(0, 40) || null,
       thumbnail: url(first(raw, ['thumbnailUrl', 'thumbnail_url', 'thumbnail', 'coverUrl', 'posterUrl']) ?? first(meta, ['thumbnailUrl', 'thumbnail', 'coverUrl', 'posterUrl'])),
       ...(() => {
