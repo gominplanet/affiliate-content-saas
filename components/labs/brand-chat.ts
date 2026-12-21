@@ -9,7 +9,7 @@
 // server never reads TRYBE; what could not be read comes back as a sentence.
 
 import { requestTrybeApi } from '@/lib/extension-frame'
-import { listOf, readConversation, readMessage, myIds } from '@/components/labs/TrybeInbox'
+import { listOf, readConversation, readMessage, myIds, savedMe, meFromConvos } from '@/components/labs/TrybeInbox'
 import { findBrandChat, brandLines, type ChatLine } from '@/lib/studio-chat'
 
 export type BrandChatRead = { ok: true; name: string; lines: ChatLine[] } | { ok: false; why: string }
@@ -25,9 +25,15 @@ export async function listChats(pages = 3): Promise<{ ok: true; chats: TrybeChat
     chats.push(...list)
     if (list.length < 100) break
   }
-  // Whose each message is: your own ids from TRYBE's profile.
+  // Whose each message is: your own ids from TRYBE's profile, the ids learned
+  // from replies you sent through MVP, and, when neither gives any (TRYBE's
+  // profile answers 404 since about 2026-12-20), who wrote last in your own
+  // chats (lib/trybe-me). Without them your own messages would be read as
+  // the brand's, and Script writer and Save brand info would take your
+  // words for the brand's.
   const p = await requestTrybeApi('GET', '/backend/api/profile')
-  return { ok: true, chats, me: p.ok ? myIds(p.json) : [] }
+  const known = Array.from(new Set([...(p.ok ? myIds(p.json) : []), ...savedMe()]))
+  return { ok: true, chats, me: known.length ? known : meFromConvos(chats) }
 }
 
 /** The brand's messages in one chat, oldest first. */

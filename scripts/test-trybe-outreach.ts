@@ -409,7 +409,7 @@ check('opening a conversation remembers its latest message before TRYBE is asked
   /rememberSeen\(c\.id, Math\.max\(c\.at, list\.length \? list\[list\.length - 1\]\.at : 0\)\)\n\s*(\/\/.*\n\s*)*if \(c\.unread > 0 \|\| c\.stuckOnTrybe\)/.test(INBOX))
 check('every count MVP shows goes through it: the list, the page, the menu badge',
   /const stuckOnTrybe = seenCovers\(trybeUnread, at, seenUpTo\(\)\[id\] \?\? 0\)/.test(INBOX) && /unread: stuckOnTrybe \? 0 : trybeUnread/.test(INBOX)
-    && /convos: listOf\(r\.json\)\.map\(readConversation\)/.test(INBOX))
+    && /(convos: |const convos = )listOf\(r\.json\)\.map\(readConversation\)/.test(INBOX))
 check('a quiet badge is never mistaken for TRYBE agreeing: the list and the thread say TRYBE still marks it unread',
   /c\.stuckOnTrybe && <span[^>]*>Read here\. TRYBE still marks it unread\./.test(INBOX) && /now\?\.stuckOnTrybe\) setReadNote\('TRYBE still marks this unread/.test(INBOX))
 check('marking read names the conversation\'s own latest message first', /const lastId = str\(lastObj \? \(lastObj\.id \?\? lastObj\.messageId \?\? lastObj\._id\) : ''\) \|\| /.test(INBOX))

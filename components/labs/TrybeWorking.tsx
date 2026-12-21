@@ -454,7 +454,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
       {isAdmin && part !== 'free' && <TrybeRankCheck entries={data.entries} />}
 
-      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}. Top creators grouped by TRYBE&rsquo;s creator id: {grouped.id}, by username: {grouped.username}, by name: {grouped.name}{grouped.id === 0 && allCreators.length ? ' (TRYBE sent no creator id MVP could find)' : ''}.{data.fields ? ` First entry fields: ${data.fields}.` : ''}{daysFailed ? ` Saved days not read: ${daysFailed}.` : days?.note ? ` Saved days: ${days.note}` : ''}{daySaved ? ` This read: ${daySaved}.` : ''}</p>}
+      {isAdmin && <p className="text-[11px]" style={soft}>Admin: TRYBE&rsquo;s Top 100 answer had {data.keys}. {creatorsOnly ? 'Top creators asks for no words, so none were read.' : <>Words from MVP&rsquo;s shared copy for {Object.keys(data.lines).length} of {data.tried} videos{data.waiting ? `, ${data.waiting} waiting to be transcribed` : ''}.</>} Top creators grouped by TRYBE&rsquo;s creator id: {grouped.id}, by username: {grouped.username}, by name: {grouped.name}{grouped.id === 0 && allCreators.length ? ' (TRYBE sent no creator id MVP could find)' : ''}.{data.fields ? ` First entry fields: ${data.fields}.` : ''}{daysFailed ? ` Saved days not read: ${daysFailed}.` : days?.note ? ` Saved days: ${days.note}` : ''}{daySaved ? ` This read: ${daySaved}.` : ''}</p>}
     </div>
   )
 }

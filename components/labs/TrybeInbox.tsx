@@ -22,6 +22,7 @@ import { PlusLockButton } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Sparkles, Undo2, Search, X, Megaphone } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
+import { meFromChats } from '@/lib/trybe-me'
 import TrybeBrandCard from '@/components/labs/TrybeBrandCard'
 import TrybeBrandLinks from '@/components/labs/TrybeBrandLinks'
 import { brandIdFromChat, matchBrand } from '@/lib/trybe-brand-page'
@@ -189,8 +190,19 @@ function shapeOf(json: unknown): string {
 /** Sender ids learned from replies sent here, kept in this browser so your
  *  messages line up from the first look next time. Best-effort storage. */
 const ME_KEY = 'mvp-trybe-me-ids'
-function savedMe(): string[] {
+export function savedMe(): string[] {
   try { const v = JSON.parse(localStorage.getItem(ME_KEY) || '[]'); return Array.isArray(v) ? v.map(String).slice(0, 20) : [] } catch { return [] }
+}
+
+/** YOUR IDS, FROM WHO WROTE LAST IN YOUR OWN CHATS (lib/trybe-me), for when
+ *  TRYBE's profile no longer gives them (it answers 404 since about
+ *  2026-12-20). None when that is not clear. */
+export function meFromConvos(convos: Conversation[]): string[] {
+  return meFromChats(convos.map((c) => {
+    const lastObj = isObj(c.raw.lastMessage) ? c.raw.lastMessage : isObj(c.raw.last_message) ? c.raw.last_message : null
+    const m = lastObj ? readMessage(lastObj, [], '') : null
+    return { chatId: c.id, name: c.name, senderIds: m ? m.whoIds : [] }
+  }))
 }
 
 /** Who wrote a conversation's last message: you (true), them (false), or
@@ -210,7 +222,9 @@ export async function fetchTrybeInbox(): Promise<{ ok: true; convos: Conversatio
   const myName = po ? fullName(po as Obj) : ''
   const r = await requestTrybeApi('GET', '/backend/api/channels?page=1&limit=100')
   if (!r.ok) return { ok: false, error: errWords(r) }
-  return { ok: true, convos: listOf(r.json).map(readConversation).filter((c): c is Conversation => !!c), me, myName }
+  const convos = listOf(r.json).map(readConversation).filter((c): c is Conversation => !!c)
+  // No ids from TRYBE's profile (it answers 404): who wrote last in your chats.
+  return { ok: true, convos, me: me.length || myName ? me : meFromConvos(convos), myName }
 }
 
 const SAY: Record<string, string> = {
@@ -305,6 +319,9 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
       const r = await requestTrybeApi('GET', '/backend/api/channels?page=1&limit=100')
       if (!r.ok) { const had = convosRef.current.length; setListNote(had ? `${errWords(r)}. The chats below are from the last read.` : errWords(r)); return null }
       const list = listOf(r.json).map(readConversation).filter((c): c is Conversation => !!c).sort((a, b) => b.at - a.at)
+      // No ids from TRYBE's profile (it answers 404): who wrote last in your chats.
+      const guessed = meFromConvos(list)
+      if (guessed.length) setMe(prev => (prev.length ? prev : guessed))
       pagesRead.current = 1
       setOlderChats(listOf(r.json).length < CHAT_PAGE ? 'all' : 'more')
       setConvos(list)
