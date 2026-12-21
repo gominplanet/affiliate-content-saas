@@ -1211,7 +1211,7 @@ async function generateThumbnail(request: Request, memo: ImageMemo) {
     // uses the owner's plan and allowance (Seb, 2026-12-20; lib/team-allowance).
     const allowanceId = await allowanceOwnerOf(user.id)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: tierRow } = await supabase
+    const { data: tierRow } = await (createAdminClient() as any)
       .from('integrations')
       .select('*') // '*' so limits_cohort (migration 405) is read when present
       .eq('user_id', allowanceId)

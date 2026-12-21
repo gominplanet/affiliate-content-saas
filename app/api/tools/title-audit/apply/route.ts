@@ -11,6 +11,7 @@
  * post (filtered by user_id) so users can't touch each other's
  * content. Opened from admin-only 2026-06-07.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { credsForPost, checkSamePost } from '@/lib/post-site'
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     const { ownerId } = auth
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: tierRow } = await supabase
+    const { data: tierRow } = await (createAdminClient() as any)
       .from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
     const tier = normalizeTier((tierRow?.tier as Tier) ?? 'trial')
     if (tier === 'trial') {

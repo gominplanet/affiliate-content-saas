@@ -56,7 +56,7 @@ export async function GET() {
   // So this reads the row the same way the publisher reads it. A column list
   // maintained here is a second list to keep in step with the schema, and the
   // failure when it drifts is silent and total rather than loud and local.
-  const { data: raw, error: readErr } = await supabase
+  const { data: raw, error: readErr } = await (createAdminClient() as any)
     .from('integrations')
     .select('*')
     .eq('user_id', ownerId)

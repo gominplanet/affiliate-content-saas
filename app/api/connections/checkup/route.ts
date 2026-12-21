@@ -71,7 +71,7 @@ export async function GET() {
     const client = supabase as any
 
     const [integRes, siteRes, wpHealth, dead, hotlinked] = await Promise.all([
-      client.from('integrations').select('*').eq('user_id', ownerId).maybeSingle(),
+      (createAdminClient() as any).from('integrations').select('*').eq('user_id', ownerId).maybeSingle(),
       client.from('wordpress_sites').select('id').eq('user_id', ownerId).limit(1),
       getWpConnectionHealth(supabase, ownerId).catch(() => ({ needsAttention: false })),
       getDeadChannels(supabase, ownerId).catch(() => []),

@@ -32,7 +32,7 @@ export async function GET() {
       .order('created_at', { ascending: false })
       .limit(100),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    db
+    (createAdminClient() as any)
       .from('integrations')
       .select('facebook_page_id,threads_access_token,twitter_access_token,linkedin_access_token,bluesky_handle,telegram_channel_id,pinterest_access_token,instagram_user_id,tiktok_access_token')
       .eq('user_id', ownerId)

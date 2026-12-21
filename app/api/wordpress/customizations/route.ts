@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { asBlogLook, asBlogLookColors } from '@/lib/blog-looks'
 import { createServerClient } from '@/lib/supabase/server'
@@ -17,7 +18,7 @@ export async function GET() {
   const { ownerId } = auth
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await supabase
+  const { data } = await (createAdminClient() as any)
     .from('integrations')
     .select('blog_customizations')
     .eq('user_id', ownerId)
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
   // Brand Inquiries owns brandCta — and each posts ONLY its own keys. A straight
   // replace would let an Ads save wipe Pick of the Day (and vice versa).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: existingRow } = await supabase
+  const { data: existingRow } = await (createAdminClient() as any)
     .from('integrations')
     .select('blog_customizations, tier')
     .eq('user_id', ownerId)

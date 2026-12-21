@@ -75,11 +75,11 @@ function Card({ label, onClick, accent = false, children }: { label: string; onC
     </button>
   )
 }
-const Big = ({ children, muted = false }: { children: ReactNode; muted?: boolean }) => (
-  <span className="font-bold leading-none" style={{ ...ui.num, fontSize: muted ? 18 : 32, opacity: muted ? 0.6 : 1 }}>{children}</span>
+const Big = ({ children, muted = false, onAccent = false }: { children: ReactNode; muted?: boolean; onAccent?: boolean }) => (
+  <span className="font-bold leading-none" style={{ ...ui.num, fontSize: muted ? 18 : 32, opacity: muted ? (onAccent ? 0.92 : 0.6) : 1 }}>{children}</span>
 )
 
-export function MoneyCards({ canMoney, wallet, walletWhy, last7, last30, week, pace, sent, approved, pending, reading, go }: {
+export function MoneyCards({ canMoney, wallet, walletWhy, last7, last30, week, pace, sent, approved, pending, notCounted = 0, reading, go }: {
   canMoney: boolean
   wallet: Wallet | null
   walletWhy: string
@@ -90,6 +90,8 @@ export function MoneyCards({ canMoney, wallet, walletWhy, last7, last30, week, p
   sent: number | null
   approved: number | null
   pending: number | null
+  /** Brands whose videos TRYBE did not count in the sum (not read). */
+  notCounted?: number
   reading: boolean
   go: (tab: 'analytics' | 'submissions') => void
 }) {
@@ -100,7 +102,7 @@ export function MoneyCards({ canMoney, wallet, walletWhy, last7, last30, week, p
   return (
     <div data-tour="home-tiles" className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
       <Card label="Coming to you" accent onClick={() => go('analytics')}>
-        {wallet && wallet.total != null ? <Big><Cash n={wallet.total} /></Big> : <Big muted>{canMoney ? (walletWhy || notRead) : notRead}</Big>}
+        {wallet && wallet.total != null ? <Big><Cash n={wallet.total} /></Big> : <Big muted onAccent>{canMoney ? (walletWhy || notRead) : notRead}</Big>}
         {parts && (
           <span className="flex h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.25)' }} aria-hidden="true">
             <span style={{ width: `${parts[0]}%`, background: '#fff' }} /><span style={{ width: `${parts[1]}%`, background: 'rgba(255,255,255,0.65)' }} />
@@ -131,7 +133,7 @@ export function MoneyCards({ canMoney, wallet, walletWhy, last7, last30, week, p
         {approved != null && sent != null && sent > 0 && (
           <>
             <span className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }} aria-hidden="true"><span className="block h-full" style={{ width: `${Math.min(100, (approved / sent) * 100)}%`, background: 'var(--accent)' }} /></span>
-            <span className="text-[12.5px]" style={ui.mid}>{Math.round((approved / sent) * 100)}% of what you sent.{pending != null ? ` ${pending} waiting for a brand.` : ''}</span>
+            <span className="text-[12.5px]" style={ui.mid}>{Math.round((approved / sent) * 100)}% of what you sent.{pending != null ? ` ${pending} waiting for a brand.` : ''}{notCounted > 0 ? ` ${notCounted} brand${notCounted === 1 ? '' : 's'} not read, so not counted.` : ''}</span>
           </>
         )}
       </Card>
@@ -171,14 +173,14 @@ export function NeedsChips({ chips, notRead, waiting }: { chips: NeedChip[]; not
 export interface PayRow { brand_id: string; name: string; before: string | null; after: string | null; at: string; pct: number | null; dir: 'up' | 'down' | null }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
-export function PayChanged({ rows, read, failed = null, onAll }: { rows: PayRow[]; read: boolean; failed?: string | null; onAll: () => void }) {
+export function PayChanged({ rows, read, failed = null, retry = true, onAll }: { rows: PayRow[]; read: boolean; failed?: string | null; retry?: boolean; onAll: () => void }) {
   return (
     <section className="rounded-[18px] p-5 flex flex-col gap-3.5" style={ui.card} aria-label="Your brands' pay changed">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <h3 className="text-[17px] font-bold" style={{ ...ui.num, ...ui.text }}>Your brands&rsquo; pay changed</h3>
         <button type="button" onClick={onAll} className="text-[13px] font-bold hover:underline" style={{ color: ui.accentText }}>See all in What changed</button>
       </div>
-      {!read && failed ? <p className="text-[13.5px]" style={ui.mid}>MVP could not read what changed on TRYBE: {failed}. Open What changed to try again.</p>
+      {!read && failed ? <p className="text-[13.5px]" style={ui.mid}>MVP could not read what changed on TRYBE: {failed}.{retry ? ' Open What changed to try again.' : ''}</p>
         : !read ? <p className="text-[13.5px] inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Reading what changed on TRYBE&hellip;</p>
         : rows.length === 0 ? <p className="text-[13.5px]" style={ui.mid}>None of the brands on your list changed pay in the last 7 days.</p> : rows.slice(0, 3).map((r, i) => {
         const tone = r.dir === 'up' ? UP : r.dir === 'down' ? DOWN : 'var(--text-2)'

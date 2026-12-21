@@ -15,7 +15,7 @@ import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
 import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
-import { useTrybeAds, readEarnedOnly } from '@/components/labs/useTrybeAds'
+import { useTrybeAds, readWeekPair, type WeekPair } from '@/components/labs/useTrybeAds'
 import { changeLine, CHANGE_WORDS, type ChangeKind } from '@/lib/trybe-changes'
 import { nextSteps, restStep, type NextStep, type NextTone } from '@/lib/trybe-next-step'
 import { deadlineItems, type SavedSample } from '@/lib/trybe-deadline-board'
@@ -118,13 +118,14 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   const [again, setAgain] = useState(0)
   // COMING TO YOU (lib/trybe-wallet; Seb, 2026-12-05): TRYBE's own wallet, live.
   const wallet = useTrybeWallet(canMoney && view !== 'market', again)
-  // THE 7 DAYS BEFORE: TRYBE's 14 day total less its 7 (it refuses 1 day windows).
-  const [earned14, setEarned14] = useState<number | null | undefined>(undefined)
+  // THE 7 DAYS BEFORE: TRYBE's 14 day total less its 7, both asked at the
+  // same moment (lib useTrybeAds readWeekPair; TRYBE refuses 1 day windows).
+  const [pair, setPair] = useState<WeekPair | null | undefined>(undefined)
   useEffect(() => {
     if (!canMoney || !mine) return
     let gone = false
-    setEarned14(undefined)
-    readEarnedOnly('14d', again > 0).then((v) => { if (!gone) setEarned14(v) }, () => { if (!gone) setEarned14(null) })
+    setPair(undefined)
+    readWeekPair(again > 0).then((v) => { if (!gone) setPair(v) }, () => { if (!gone) setPair(null) })
     return () => { gone = true }
   }, [canMoney, mine, again])
   const readAgain = () => { ads.reload(); subs.reload(); setAgain((n) => n + 1) }
@@ -210,12 +211,12 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   // THE NEW TOP (the mockup Seb approved, 2026-12-21). A figure not read
   // says so, never $0.
   const all = subs.read?.all ?? null
-  const last7 = canMoney ? (ads.week?.earned ?? null) : null
+  const last7 = canMoney ? (pair?.last7 ?? ads.week?.earned ?? null) : null
   const last30 = canMoney ? (ads.month?.earned ?? null) : null
-  const week = weekChange(last7, earned14)
+  const week = weekChange(pair?.last7 ?? null, pair?.last14 ?? null)
   const pace = paceWords(last30, last7)
   const readAt = ads.read?.at ?? subs.read?.at ?? null
-  const reading = canMoney && (ads.loading || subs.loading || earned14 === undefined)
+  const reading = canMoney && (ads.loading || subs.loading || pair === undefined || wallet === null)
   const walletOk = wallet?.why === 'ok' ? wallet.wallet : null
   // WHAT NEEDS YOU, AS CHIPS: only what was read and is waiting; what was
   // not read is said apart, so "nothing" is never a read that failed.
@@ -243,7 +244,14 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     return { brand_id: String(b.brand_id), name: String(b.name), website: b.website ?? null, categories: Array.isArray(b.categories) ? b.categories : [], pay, line: r.line, tags: r.tags, fallback: b.room_pay?.why || b.crowd?.why || null }
   })
   const picks = focusPicks(windowBrands, bets[0] ? { id: bets[0].brand_id, name: bets[0].name, why: bets[0].line || bets[0].fallback || 'Your best bet today.' } : null)
-  const focusNote = !canMoney ? 'Your brands show here once SCOUT reads your TRYBE.' : subs.loading ? 'Reading your brands from TRYBE.' : !subs.read ? 'MVP could not read your brands from TRYBE yet.' : picks.some((p) => p.tag !== 'next') ? 'From your last 30 days on TRYBE, as My brands judges them.' : 'No brand has paid you in the last 30 days yet, so MVP names none to focus on.'
+  // Nothing to focus on says why: not read, read without the 30 day pay
+  // (TRYBE answered all time only), the paying brands judged Drop, or none paid.
+  const paid30 = windowBrands.filter((b) => (b.earned ?? 0) > 0)
+  const focusNote = !canMoney ? 'Your brands show here once SCOUT reads your TRYBE.' : subs.loading ? 'Reading your brands from TRYBE.' : !subs.read ? 'MVP could not read your brands from TRYBE yet.'
+    : picks.some((p) => p.tag !== 'next') ? 'From your last 30 days on TRYBE, as My brands judges them.'
+    : windowBrands.length > 0 && windowBrands.every((b) => b.earned == null) ? 'TRYBE did not say what each brand paid you in the last 30 days, so MVP names none to focus on. Open My brands for all time.'
+    : paid30.length > 0 ? `The brand${paid30.length === 1 ? '' : 's'} that paid you in the last 30 days approve${paid30.length === 1 ? 's' : ''} too few of your videos for MVP to call ${paid30.length === 1 ? 'it' : 'them'} Focus. My brands says why.`
+    : 'No brand has paid you in the last 30 days yet, so MVP names none to focus on.'
 
   return (
     <div className="flex flex-col gap-8">
@@ -251,11 +259,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
         <div className="flex flex-col gap-5">
           <HomeGreeting name={myName} canMoney={canMoney} readAt={readAt} reading={reading} onReadAgain={readAgain} />
           <MoneyCards canMoney={canMoney} wallet={walletOk} walletWhy={walletOk ? '' : walletWhyNot(wallet)} last7={last7} last30={last30} week={week} pace={pace}
-            sent={all ? all.total : null} approved={all ? all.approved : null} pending={all ? all.pending : null} reading={reading} go={go} />
+            sent={all ? all.total : null} approved={all ? all.approved : null} pending={all ? all.pending : null} notCounted={subs.read && subs.read.source !== 'analytics' ? subs.read.notRead : 0} reading={reading} go={go} />
           {ads.problem?.text && !ads.loading && last30 == null && canMoney && <p className="text-[13px] inline-flex items-center gap-1.5" style={ui.mid}><AlertTriangle size={14} style={{ color: '#F59E0B' }} /> {ads.problem.text}</p>}
           <NeedsChips chips={chips} notRead={notRead} waiting={samples === undefined} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <PayChanged rows={payRows} read={yoursRead} failed={yoursFailed} onAll={() => go('changes')} />
+            <PayChanged rows={payRows} read={yoursRead} failed={yoursFailed} retry={yoursFailed !== 'a preview does not read it'} onAll={() => go('changes')} />
             <WhereToFocus picks={picks} note={focusNote} onAll={() => go('brands')} />
           </div>
           {bets.length > 0 && <BetCards bets={bets} aside={forYouWhy ? `For ${forYouWhy}, not on your list yet` : 'Not on your list yet'} onPass={onPass} onAsk={onAsk} onSeeAll={() => go('find')} />}

@@ -62,7 +62,15 @@ export const ENDED_SAID_MS = 60 * 86_400_000
  *  the reason, Stripe's own reason). Pure. */
 export function billingAlertOf(o: { status: string | null | undefined; tier: string | null | undefined; endedReason?: string | null; endedAt?: string | null; now?: number; trybePlan?: string | null; trybePlanStatus?: string | null }): BillingAlert | null {
   const status = String(o.status || '')
-  if (PAST_DUE.has(status)) return { kind: 'past_due', limited: pastDueLimits({ tier: o.tier, status }) }
+  // A Plus member's failed card arrives here too: the Plus webhook writes the
+  // subscription's own status (past_due) beside trybe_plan_status (audit,
+  // 2026-12-21). On an account with no tier of its own that is the Plus plan,
+  // and its AI work is paused, so it is said as Plus and limited.
+  if (PAST_DUE.has(status)) {
+    const t = String(o.tier || '').toLowerCase()
+    if ((!t || t === 'trial' || t === 'free') && (o.trybePlan === 'month' || o.trybePlan === 'year')) return { kind: 'past_due', limited: true, plus: true }
+    return { kind: 'past_due', limited: pastDueLimits({ tier: o.tier, status, trybePlan: o.trybePlan, trybePlanStatus: o.trybePlanStatus }) }
+  }
   // TRYBE MVP Plus whose card failed: said, and limited like any paid plan.
   if (plusPastDue(o) && pastDueLimits({ tier: o.tier, status, trybePlan: o.trybePlan, trybePlanStatus: o.trybePlanStatus })) return { kind: 'past_due', limited: true, plus: true }
   const ended = status === ENDED_UNPAID || (status === 'canceled' && o.endedReason === 'payment_failed')

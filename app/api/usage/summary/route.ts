@@ -70,7 +70,7 @@ export async function GET() {
   // what they do counts in the owner's allowance, so the plan, the window and
   // every count below are the owner's.
   const allowanceId = await allowanceOwnerOf(user.id)
-  const { data: ig } = await sb
+  const { data: ig } = await (createAdminClient() as any)
     .from('integrations')
     .select('*') // '*' reads limits_cohort (migration 405) when present
     .eq('user_id', allowanceId)

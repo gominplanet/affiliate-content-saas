@@ -80,7 +80,7 @@ function readChatQueued(chatId: string, version: number, me: string[], myName: s
   return job
 }
 
-export default function TrybeAfterAccept({ b, chatId, lastAt, me, myName, canSend, canReadWinners = false, isAdmin = false, onPatch, onState }: {
+export default function TrybeAfterAccept({ b, chatId, lastAt, me, myName, canSend, canReadWinners = false, isAdmin = false, aiWrites = true, onPatch, onState }: {
   b: AfterBrand
   chatId: string
   /** The conversation's latest message time: a new message means read again. */
@@ -91,6 +91,10 @@ export default function TrybeAfterAccept({ b, chatId, lastAt, me, myName, canSen
   canSend: boolean
   /** SCOUT 1.46.0+: the brand's best videos on TRYBE can be read. */
   canReadWinners?: boolean
+  /** MVP writes the first message and the follow up: MVP Affiliate Pro only
+   *  (lib/trybe-free freeAllows). TRYBE MVP Free and Plus send their own from
+   *  the brand's chat (audit, 2026-12-21: the button showed, then failed). */
+  aiWrites?: boolean
   isAdmin?: boolean
   onPatch: (p: Partial<AfterBrand>) => void
   /** The stage, told to the page so its counts match the panels. */
@@ -183,7 +187,10 @@ export default function TrybeAfterAccept({ b, chatId, lastAt, me, myName, canSen
             )}
         </div>
       )}
-      {(st.state === 'send_first' || st.state === 'no_answer') && !composer && (
+      {(st.state === 'send_first' || st.state === 'no_answer') && !composer && !aiWrites && (
+        <p className="text-[12px] mt-2" style={{ color: 'var(--text-2)' }}>{st.state === 'send_first' ? 'Say hello to the brand in its chat on TRYBE.' : 'No answer yet. A short follow up in the brand\u2019s chat on TRYBE keeps it moving.'}</p>
+      )}
+      {(st.state === 'send_first' || st.state === 'no_answer') && !composer && aiWrites && (
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <button onClick={() => void write(st.state === 'send_first' ? 'kickoff' : 'followup')} disabled={writing || !canSend} className={btn} style={{ background: PURPLE, color: '#fff' }}
             title={canSend ? undefined : 'SCOUT on TRYBE is needed to send it from here.'}>

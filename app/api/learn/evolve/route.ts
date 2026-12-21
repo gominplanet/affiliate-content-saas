@@ -44,7 +44,7 @@ export async function POST() {
 
   const [{ data: brand }, { data: intRow }, { count }] = await Promise.all([
     sb.from('brand_profiles').select('learn_profile,author_bio,target_audience').eq('user_id', ownerId).single(),
-    sb.from('integrations').select('tier').eq('user_id', ownerId).single(),
+    (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).single(),
     sb.from('blog_posts').select('id', { count: 'exact', head: true }).eq('user_id', ownerId).eq('status', 'published'),
   ])
 

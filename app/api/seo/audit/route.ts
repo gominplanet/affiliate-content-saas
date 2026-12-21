@@ -14,6 +14,7 @@
  * Saving needs migration 433 and is best effort: without it the audit still
  * runs and is shown, just not kept.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getAuthAndOwner } from '@/lib/agency-auth'
@@ -161,7 +162,7 @@ export async function POST(request: Request) {
   // A press within two minutes returns the last audit.
   if (!force) {
     try {
-      const { data } = await db.from('integrations').select('seo_audit,seo_audit_at').eq('user_id', ownerId).maybeSingle()
+      const { data } = await (createAdminClient() as any).from('integrations').select('seo_audit,seo_audit_at').eq('user_id', ownerId).maybeSingle()
       const saved = readAudit(data?.seo_audit)
       if (saved && data?.seo_audit_at && Date.now() - Date.parse(data.seo_audit_at) < AGAIN_MS) {
         return NextResponse.json({ audit: saved, fresh: false })
@@ -173,7 +174,7 @@ export async function POST(request: Request) {
   const site = await getDefaultSite(db, ownerId).catch(() => null)
   const siteUrl = site?.url ? site.url.replace(/\/$/, '') : null
 
-  const { data: integ } = await db.from('integrations').select('gsc_property,gsc_oauth_refresh_token').eq('user_id', ownerId).maybeSingle()
+  const { data: integ } = await (createAdminClient() as any).from('integrations').select('gsc_property,gsc_oauth_refresh_token').eq('user_id', ownerId).maybeSingle()
   const property: string | null = integ?.gsc_property || null
   const hadGsc = !!integ?.gsc_oauth_refresh_token
   const token = hadGsc ? await getValidGscToken(db, ownerId).catch(() => null) : null

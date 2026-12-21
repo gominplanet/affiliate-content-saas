@@ -70,7 +70,7 @@ async function gate() {
 /** The month's scripts: used, the limit, what is left. */
 async function allowance(db: Db, ownerId: string, tier: string | null) {
   const t = normalizeTier(tier)
-  const { data: ig } = await db.from('integrations').select('subscribed_at,subscription_period_start,subscription_period_end').eq('user_id', ownerId).maybeSingle()
+  const { data: ig } = await (createAdminClient() as any).from('integrations').select('subscribed_at,subscription_period_start,subscription_period_end').eq('user_id', ownerId).maybeSingle()
   const subscribedAt = introStart(ig)
   const limit = t === 'admin' ? null : introCap(MONTHLY, subscribedAt)
   const w = billingWindow({ periodStart: ig?.subscription_period_start ?? null, periodEnd: ig?.subscription_period_end ?? null })

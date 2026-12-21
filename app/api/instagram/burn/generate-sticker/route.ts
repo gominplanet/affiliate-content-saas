@@ -15,6 +15,7 @@
  * Input:  { tag: string }
  * Output: { ok: true, stickerUrl } | { error }
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import sharp from 'sharp'
 import { createServerClient } from '@/lib/supabase/server'
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     // A team member uses the owner's plan and allowance (lib/team-allowance).
     const allowanceId = await allowanceOwnerOf(user.id)
-    const { data: intRow } = await supabase
+    const { data: intRow } = await (createAdminClient() as any)
       .from('integrations').select('tier,subscription_period_start,subscription_period_end').eq('user_id', allowanceId).single()
     const tier = normalizeTier(intRow?.tier) as Tier
     if (tier !== 'pro' && tier !== 'admin') {

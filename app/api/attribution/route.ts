@@ -68,7 +68,7 @@ async function who() {
   const auth = await getAuthAndOwner(supabase)
   if ('error' in auth) return { error: auth.error }
   const db = createAdminClient()
-  const { data } = await anyDb(db).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
+  const { data } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
   const tier = String(data?.tier || 'free')
   if (!canUseTrybePreview('attribution_check', tier)) return { error: NextResponse.json({ error: 'Attribution Check is not open on your plan yet.' }, { status: 403 }) }
   return { ownerId: auth.ownerId as string, db, tier }
@@ -399,7 +399,16 @@ export async function POST(request: Request) {
     // THE MONTH'S AI CEILING applies here too (Pro's, and Plus's that every
     // Plus action counts against; overnight audit, 2026-12-20). Past it, the
     // reply is read by MVP's rules, and the page says why.
-    if (aiOpen && await spendGate(ownerId, tier)) { aiOpen = false; why = 'MVP has paused AI reads on your account until your allowance resets' }
+    // A failed card is said as one (audit, 2026-12-21): it opens again on
+    // payment, not when the allowance resets.
+    if (aiOpen) {
+      const gate = await spendGate(ownerId, tier)
+      if (gate) {
+        const said = await gate.clone().json().catch(() => null) as { cap?: string } | null
+        aiOpen = false
+        why = said?.cap === 'past_due' ? 'Your last MVP payment did not go through, so AI reads are paused until it is paid' : 'MVP has paused AI reads on your account until your allowance resets'
+      }
+    }
     if (aiOpen) try {
       const msg = await createAnthropicClient().messages.create({
         model: READ_MODEL, max_tokens: 900, system: REPLY_SYSTEM,

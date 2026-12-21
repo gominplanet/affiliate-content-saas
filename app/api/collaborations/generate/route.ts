@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [{ data: intRow }, { data: brand }] = await Promise.all([
-      db.from('integrations').select('*').eq('user_id', ownerId).single(), // '*' reads limits_cohort (migration 405) when present
+      (createAdminClient() as any).from('integrations').select('*').eq('user_id', ownerId).single(), // '*' reads limits_cohort (migration 405) when present
       supabase.from('brand_profiles').select('*').eq('user_id', ownerId).single(),
     ])
     const tier = normalizeTier(intRow?.tier)

@@ -51,6 +51,27 @@ interface EnqueueArgs {
  * whether to fall back to the synchronous path). Safe no-op-on-error so a
  * missing table (pre-migration 119) can't break the producer route.
  */
+/** POSTS STILL IN THE QUEUE (audit, 2026-12-21). The month's post count reads
+ *  the posts already written, so five jobs queued at 19 of 20 each saw one
+ *  left and the month ended at 24. Each new job now counts the account's jobs
+ *  queued or running as posts on their way. 0 when the count fails, so a
+ *  missing table never blocks a post. */
+export async function postsOnTheWay(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  ownerId: string,
+): Promise<number> {
+  try {
+    const { count, error } = await supabase
+      .from('generation_jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('owner_id', ownerId)
+      .in('kind', ['blog', 'comparison', 'campaign'])
+      .in('status', ['queued', 'running'])
+    return error ? 0 : Math.max(0, count ?? 0)
+  } catch { return 0 }
+}
+
 export async function enqueueGenerationJob(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,

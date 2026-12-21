@@ -16,7 +16,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { enqueueGenerationJob } from '@/lib/generation-jobs'
+import { enqueueGenerationJob, postsOnTheWay } from '@/lib/generation-jobs'
 import { tierAllowsCampaigns, checkGenerationLimit, type Tier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { extractAsin } from '@/services/amazon'
@@ -54,7 +54,8 @@ export async function POST(request: Request) {
   if (spendBlocked) return spendBlocked
 
   // One campaign = one content piece against the monthly pool.
-  const usage = await checkGenerationLimit(supabase, user.id)
+  // Posts still in the queue count as on their way (lib/generation-jobs).
+  const usage = await checkGenerationLimit(supabase, user.id, { units: 1 + await postsOnTheWay(createAdminClient(), user.id) })
   if (!usage.allowed) {
     return NextResponse.json({ error: usage.reason, limitReached: true, cap: 'generations', currentTier: usage.tier, upgrade: usage.upgrade }, { status: 429 })
   }

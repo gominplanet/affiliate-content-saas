@@ -53,7 +53,7 @@ export async function GET() {
   // 2. Proactive — live probe of FB + YT, reusing a fresh cached result.
   let health: ConnectionHealth | null = null
   try {
-    const { data: row } = await supabase
+    const { data: row } = await (createAdminClient() as any)
       .from('integrations')
       .select('facebook_page_id,facebook_page_access_token,youtube_oauth_refresh_token,youtube_oauth_access_token,connection_health,connection_health_at')
       .eq('user_id', ownerId)

@@ -3,6 +3,7 @@
  * account (the owner, for VA/agency sub-accounts). Powers the spend meter on
  * the billing page. Read-only; the per-feature caps live in /api/usage.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getAuthAndOwner } from '@/lib/agency-auth'
@@ -16,7 +17,7 @@ export async function GET() {
   if (auth.error) return auth.error
   const { ownerId } = auth
 
-  const { data: intRow } = await supabase
+  const { data: intRow } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier')
     .eq('user_id', ownerId)

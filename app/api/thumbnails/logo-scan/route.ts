@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   const client = supabase as any
   const admin = createAdminClient()
 
-  const { data: intg } = await client.from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
+  const { data: intg } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
   const tier = normalizeTier(intg?.tier)
   // ONE PRESS IS A VISION CALL PER IMAGE ACROSS 25 POSTS, so it answers to the same spend
   // ceiling (and the same closed trial) as every other paid route.

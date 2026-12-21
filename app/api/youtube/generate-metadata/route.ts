@@ -628,8 +628,10 @@ export async function POST(request: Request) {
         .eq('user_id', ownerId)
         .single(),
       // passport_links_enabled ships in migration 283, not yet in generated types.
+      // The owner's row through the service key: a team member's own login
+      // may read only their own row (migration 320).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (supabase as any)
+      (createAdminClient() as any)
         .from('integrations')
         .select('geniuslink_api_key,geniuslink_api_secret,amazon_associates_tag,amazon_country_tags,passport_links_enabled,tier,subscription_period_start,subscription_period_end')
         .eq('user_id', ownerId)

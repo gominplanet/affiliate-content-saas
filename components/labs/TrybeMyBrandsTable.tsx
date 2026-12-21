@@ -8,7 +8,7 @@
 // brands already made; 7 and 30 days are read from TRYBE when chosen. A
 // figure TRYBE did not give says "not read", never 0.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { readBrandStats, approvalRate, type MyBrand, type Verdict } from '@/lib/trybe-mybrands'
@@ -28,31 +28,43 @@ const SAYS: Record<Verdict, { label: string; color: string; bg: string }> = {
   early: { label: 'Too early', color: 'var(--text-2, var(--text-soft))', bg: 'var(--surface-2, rgba(0,0,0,0.05))' },
   drop: { label: 'Drop', color: RED, bg: 'rgba(220,38,38,0.10)' },
 }
-// A window read from TRYBE is kept while the page is open.
-const kept = new Map<Win, MyBrand[]>()
+// A window read from TRYBE is kept while the page is open, until Read again.
+const kept = new Map<Win, { list: MyBrand[]; at: number }>()
 
-export default function TrybeMyBrandsTable({ allTime, verdictOf }: { allTime: MyBrand[]; verdictOf: Record<string, Verdict> }) {
+export default function TrybeMyBrandsTable({ allTime, verdictOf, again = 0 }: { allTime: MyBrand[]; verdictOf: Record<string, Verdict>; again?: number }) {
   const [win, setWin] = useState<Win>('all')
-  const [rows, setRows] = useState<Record<string, MyBrand[]>>({})
-  const [busy, setBusy] = useState<Win | null>(null)
+  const [rows, setRows] = useState<Partial<Record<Win, { list: MyBrand[]; at: number }>>>({})
+  const [busy, setBusy] = useState<Partial<Record<Win, boolean>>>({})
   const [err, setErr] = useState<Partial<Record<Win, string>>>({})
+  // My brands' Read again: the 7 and 30 day windows are read afresh too.
+  useEffect(() => {
+    if (!again) return
+    kept.clear(); setRows({}); setErr({})
+    setWin((w) => { if (w !== 'all') void read(w); return w })
+  }, [again]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const choose = async (w: Win) => {
-    setWin(w)
-    if (w === 'all' || rows[w] || busy) return
-    const k = kept.get(w)
-    if (k) { setRows((r) => ({ ...r, [w]: k })); return }
-    setBusy(w); setErr((e) => ({ ...e, [w]: undefined }))
+  // Each window is read on its own, so pressing 30 days while 7 days is
+  // still reading reads 30 days too, never a spinner that stays.
+  async function read(w: Win) {
+    if (w === 'all') return
+    setBusy((b) => ({ ...b, [w]: true })); setErr((e) => ({ ...e, [w]: undefined }))
     try {
       const r = await requestTrybeApi('GET', `/backend/api/creator/v2/brands/stats?period=${w}`)
       if (!r.ok) throw new Error(r.error || `TRYBE answered ${r.status}`)
-      const list = readBrandStats(r.json)
-      kept.set(w, list)
-      setRows((x) => ({ ...x, [w]: list }))
-    } catch (e) { setErr((x) => ({ ...x, [w]: e instanceof Error ? e.message : 'SCOUT did not answer' })) } finally { setBusy(null) }
+      const got = { list: readBrandStats(r.json), at: Date.now() }
+      kept.set(w, got)
+      setRows((x) => ({ ...x, [w]: got }))
+    } catch (e) { setErr((x) => ({ ...x, [w]: e instanceof Error ? e.message : 'SCOUT did not answer' })) } finally { setBusy((b) => ({ ...b, [w]: false })) }
+  }
+  const choose = (w: Win) => {
+    setWin(w)
+    if (w === 'all' || rows[w] || busy[w]) return
+    const k = kept.get(w)
+    if (k) { setRows((r) => ({ ...r, [w]: k })); return }
+    void read(w)
   }
 
-  const list = win === 'all' ? allTime : rows[win] || null
+  const list = win === 'all' ? allTime : rows[win]?.list || null
   const shown = list ? brandShares(list.map((b) => ({ ...b, earned: b.earnings })))
     .filter((b) => win === 'all' || (b.submitted ?? 0) > 0 || (b.earnings ?? 0) > 0)
     .sort((a, b) => (b.earnings ?? -1) - (a.earnings ?? -1) || (b.approved ?? 0) - (a.approved ?? 0)) : null
@@ -64,13 +76,13 @@ export default function TrybeMyBrandsTable({ allTime, verdictOf }: { allTime: My
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-3">
         <div>
           <p className="text-[15px] font-bold">Your brands at a glance</p>
-          <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-soft)' }}>From your TRYBE through SCOUT. MVP says goes by all time.</p>
+          <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-soft)' }}>From your TRYBE through SCOUT{win !== 'all' && rows[win] ? `, read at ${new Date(rows[win]!.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. MVP says goes by all time.</p>
         </div>
         <div className="inline-flex rounded-lg p-0.5" role="group" aria-label="Window" style={{ background: 'var(--surface-2, rgba(0,0,0,0.05))' }}>
           {(['7d', '30d', 'all'] as Win[]).map((w) => (
-            <button key={w} type="button" onClick={() => void choose(w)} aria-pressed={win === w} className="rounded-md px-3 min-h-[36px] text-[12.5px] font-semibold"
+            <button key={w} type="button" onClick={() => choose(w)} aria-pressed={win === w} className="rounded-md px-3 min-h-[36px] text-[12.5px] font-semibold"
               style={win === w ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.08)' } : { color: 'var(--text-soft)' }}>
-              {busy === w ? <Loader2 size={12} className="animate-spin inline" /> : WIN_WORDS[w]}
+              {busy[w] ? <Loader2 size={12} className="animate-spin inline" /> : WIN_WORDS[w]}
             </button>
           ))}
         </div>

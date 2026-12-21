@@ -104,6 +104,17 @@ const nextConfig: NextConfig = {
   // only the icons actually used get bundled. Near-zero risk, big bundle win.
   experimental: {
     optimizePackageImports: ['lucide-react'],
+    // BUILD MEMORY (2026-12-21). e0b8e43 and its rebuild both stopped at about
+    // 2m20 on Vercel, about a minute into the site build, while every check
+    // and a whole local build passed. Measured here, the build peaked at 6.1 GB:
+    // the compile (3.4 GB in the main process) still held while the type
+    // check ran beside it (2.6 GB), against Vercel's 8 GB build machine, and
+    // it grows with the app. The custom webpack() below turns off Next's own
+    // build worker, so it is turned back on: the compile runs in a worker
+    // whose memory is freed before the type check starts. Webpack's memory
+    // optimisations trade a little compile time for less held at once.
+    webpackBuildWorker: true,
+    webpackMemoryOptimizations: true,
   },
   // Production builds do not keep a webpack filesystem cache. See bust-4 at the
   // top of this file: it had grown to 1.2 GB against Vercel's 1 GB ceiling, so

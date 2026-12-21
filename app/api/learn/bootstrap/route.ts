@@ -28,7 +28,7 @@ export async function POST() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = (isOwner ? supabase : createAdminClient()) as any
 
-  const { data: integ } = await db
+  const { data: integ } = await (createAdminClient() as any)
     .from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
   const tier = normalizeTier(integ?.tier)
 

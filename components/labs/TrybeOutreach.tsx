@@ -3426,7 +3426,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {/* SAVE BRAND INFO TO MEMORY (Seb, 2026-12-02: "a button that sends to
           memory all the brand's information ... for later use"): every brand's
           brief and chat, read here through SCOUT, kept for the phone. */}
-      {tab === 'home' && v2 && !preview && <TrybeBrandMemory canRead={canMyBrands} />}
+      {/* Brand info in memory is Pro and Plus (audit, 2026-12-21: Free met a refusal). */}
+      {tab === 'home' && v2 && !preview && (!free || paid) && <TrybeBrandMemory canRead={canMyBrands} />}
 
       {tab === 'home' && v2 && <TrybeHome view={layout ? 'today' : 'all'} go={go} unread={unread} queue={queue.length} repliedWeek={repliedWeek} inboxRead={!!inbox}
         forYou={bestBets}
@@ -4599,7 +4600,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       don't film for a brand nobody answers for, then video ideas. */}
                   {c && inbox && reply === 'replied' && (
                     <TrybeAfterAccept b={b} chatId={c.id} lastAt={c.at} me={inbox.me} myName={inbox.myName} canSend={canInbox}
-                      canReadWinners={canMyBrands} isAdmin={isAdmin}
+                      canReadWinners={canMyBrands} isAdmin={isAdmin} aiWrites={!free}
                       onPatch={p => patch(b.brand_id, p as Partial<Brand>)} onState={onAfterState} />
                   )}
                 </div>

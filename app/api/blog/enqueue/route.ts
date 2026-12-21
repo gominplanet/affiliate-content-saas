@@ -18,7 +18,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
-import { enqueueGenerationJob } from '@/lib/generation-jobs'
+import { enqueueGenerationJob, postsOnTheWay } from '@/lib/generation-jobs'
 import { checkUsageLimit, checkGenerationLimit, normalizeTier } from '@/lib/tier'
 import { spendGate } from '@/lib/ai-spend'
 import { preflightWpPublish } from '@/lib/wp-preflight'
@@ -139,11 +139,12 @@ async function handleEnqueue(request: Request) {
       return NextResponse.json({ error: "You've rebuilt this post 3 times — that's the limit per post. Edit it directly in WordPress, or generate a fresh post.", limitReached: true, cap: 'rewrites', rebuildsUsed: (existing.rewrite_count as number) ?? 0, rebuildCap: 3, currentTier: tier }, { status: 403 })
     }
   } else {
-    const trialUsage = await checkUsageLimit(supabase, user.id)
+    const trialUsage = await checkUsageLimit(createAdminClient() as any, ownerId)
     if (!trialUsage.allowed) {
       return NextResponse.json({ error: trialUsage.reason, limitReached: true, cap: 'posts', currentTier: trialUsage.tier, upgrade: trialUsage.upgrade }, { status: 403 })
     }
-    const usage = await checkGenerationLimit(supabase, user.id)
+    // Posts still in the queue count as on their way (lib/generation-jobs).
+    const usage = await checkGenerationLimit(createAdminClient() as any, ownerId, { units: 1 + await postsOnTheWay(admin, ownerId) })
     if (!usage.allowed) {
       return NextResponse.json({ error: usage.reason, limitReached: true, cap: 'generations', currentTier: usage.tier, upgrade: usage.upgrade }, { status: 403 })
     }

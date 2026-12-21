@@ -53,6 +53,8 @@ export function weekChange(last7: number | null | undefined, last14: number | nu
       ? { before, pct: null, words: 'Nothing the 7 days before', tone: 'up' }
       : { before, pct: null, words: 'Nothing this week or the 7 days before', tone: 'flat' }
   }
+  // Under a dollar before: a percent would read as thousands, so say it in dollars.
+  if (before < 1) return { before, pct: null, words: `Almost nothing the 7 days before (${usd(before)})`, tone: last7 > before ? 'up' : 'flat' }
   const pct = Math.round(((last7 - before) / before) * 100)
   if (pct === 0) return { before, pct, words: 'The same as the 7 days before', tone: 'flat' }
   return { before, pct, words: `${pct > 0 ? 'Up' : 'Down'} ${Math.abs(pct)}% on the 7 days before (${usd(before)})`, tone: pct > 0 ? 'up' : 'down' }
@@ -83,15 +85,20 @@ export function payFigures(text: string | null | undefined): { flat: number | nu
   return { flat: flats.length ? Math.max(...flats) : null, sales: sales.length ? Math.max(...sales) : null }
 }
 
-/** How much a pay change moved: dollars a video against dollars, else a
- *  percent of sales against a percent. A fee that became a percent has no
- *  percent change (null), only its old and new words. Pure. */
+/** How much a pay change moved: the fee a video and the percent of sales,
+ *  each against its own kind. One that moved alone gives its percent; both
+ *  moving the same way give the way but no single percent; moving opposite
+ *  ways, or a fee that became a percent, give neither, only the old and new
+ *  words. Pure. */
 export function payChangePct(before: string | null | undefined, after: string | null | undefined): { pct: number | null; dir: 'up' | 'down' | null } {
   const a = payFigures(before), b = payFigures(after)
-  const pair = a.flat != null && b.flat != null ? [a.flat, b.flat] : a.sales != null && b.sales != null && a.flat == null && b.flat == null ? [a.sales, b.sales] : null
-  if (!pair || pair[0] <= 0) return { pct: null, dir: null }
-  const pct = Math.round(((pair[1] - pair[0]) / pair[0]) * 100)
-  return { pct, dir: pct > 0 ? 'up' : pct < 0 ? 'down' : null }
+  const move = (x: number | null, y: number | null): number | null | undefined => (x == null && y == null ? undefined : x == null || y == null || x <= 0 ? null : Math.round(((y - x) / x) * 100))
+  const flat = move(a.flat, b.flat), sales = move(a.sales, b.sales)
+  if (flat === null || sales === null) return { pct: null, dir: null }
+  const moved = [flat, sales].filter((m): m is number => m !== undefined && m !== 0)
+  if (!moved.length) return { pct: (flat ?? sales) === 0 ? 0 : null, dir: null }
+  if (moved.length === 1) return { pct: moved[0], dir: moved[0] > 0 ? 'up' : 'down' }
+  return moved[0] > 0 === moved[1] > 0 ? { pct: null, dir: moved[0] > 0 ? 'up' : 'down' } : { pct: null, dir: null }
 }
 
 // ── 3. WHERE TO FOCUS ────────────────────────────────────────────────────────

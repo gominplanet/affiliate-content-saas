@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { fal } from '@fal-ai/client'
 import { getAuthAndOwner } from '@/lib/agency-auth'
+import { ownStoragePath } from '@/lib/own-storage-path'
 
 const STORAGE_BUCKET = 'headshots'
 
@@ -105,6 +106,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const add = Array.isArray(body.addImagePaths) ? body.addImagePaths.filter(p => typeof p === 'string') : []
   const hasOutfit = Object.prototype.hasOwnProperty.call(body, 'outfitPref')
   if (add.length === 0 && !hasOutfit) return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 })
+  // Only the member's own uploads: these paths are signed later with the service key.
+  if (!add.every((p) => ownStoragePath(p, [auth.user.id, ownerId]))) return NextResponse.json({ error: 'One of those photos is not one of your uploads. Add the photos again.' }, { status: 400 })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: model } = await supabase

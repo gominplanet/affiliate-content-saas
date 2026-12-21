@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getWordPressCredentials } from '@/lib/wordpress-sites'
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
 
   // Per-user blog customizations (per-user data; per-site routing).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: intRow } = await supabase
+  const { data: intRow } = await (createAdminClient() as any)
     .from('integrations')
     .select('blog_customizations')
     .eq('user_id', ownerId)

@@ -116,6 +116,9 @@ export const FREE_ACTIONS: ReadonlySet<string> = new Set([
   // What's working: the Top 100 brands' names, websites and categories from
   // MVP's copy of TRYBE, for Top creators and the category pick (a read, no AI).
   'brands_brief',
+  // Why a best bet (the TRYBE home): the categories of the brands that
+  // approved the member's videos, from MVP's copy of TRYBE (a read, no AI).
+  'categories_of',
   // Top creators search: the days MVP saved of the Top 100 (a read, no AI).
   'creator_days',
   // The Top 100's winning templates, as the team worked them out (a read, no

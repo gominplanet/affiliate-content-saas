@@ -3,6 +3,7 @@
  * billing period vs their monthly cap. Powers the "X / 50 this month" counter in
  * Clip Factory. Admin = unlimited (limit null).
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { normalizeTier, type Tier } from '@/lib/tier'
@@ -20,7 +21,7 @@ export async function GET() {
 
   // A team member counts on the owner's plan (lib/team-allowance).
   const allowanceId = await allowanceOwnerOf(user.id)
-  const { data: intRow } = await supabase
+  const { data: intRow } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier,subscription_period_start,subscription_period_end')
     .eq('user_id', allowanceId).single()

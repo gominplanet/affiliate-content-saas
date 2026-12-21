@@ -10,6 +10,7 @@
  *
  * All paid tiers. Counts as ONE post against the cap (it's one blog_posts row).
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { videosNotPublic, notPublicMessage } from '@/lib/video-public'
 import { NextResponse } from 'next/server'
 import { clickableTitleRulesForComparison } from '@/lib/clickable-titles'
@@ -187,8 +188,9 @@ async function identifyProduct(
 
 export async function POST(request: Request) {
   const supabase = await createServerClient()
-  // 2026-06-09 Phase 2 (VA): resources go through ownerId; caps/usage
-  // tracked under user.id (caller).
+  // 2026-06-09 Phase 2 (VA): resources go through ownerId. Since 2026-12-20
+  // the caps and counts are the owner's too (a team member uses the owner's
+  // allowance), counted on ownerId where the posts are saved.
   const auth = await getAuthAndOwner(supabase)
   if (auth.error) return auth.error
   const { user, ownerId } = auth
@@ -268,7 +270,7 @@ export async function POST(request: Request) {
 
   // ── Integration + brand context ────────────────────────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: wp } = await supabase
+  const { data: wp } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier,wordpress_url,wordpress_username,wordpress_app_password,geniuslink_api_key,geniuslink_api_secret,amazon_associates_tag')
     .eq('user_id', ownerId)
@@ -301,7 +303,7 @@ export async function POST(request: Request) {
   // Posts cap — one comparison = one post. Skipped on rebuild (editing an
   // existing post, not creating a new one).
   if (!rebuildPostId) {
-    const usage = await checkUsageLimit(supabase, user.id)
+    const usage = await checkUsageLimit(createAdminClient() as any, ownerId)
     if (!usage.allowed) {
       return NextResponse.json({
         error: usage.reason, limitReached: true, cap: 'posts',
@@ -309,7 +311,7 @@ export async function POST(request: Request) {
       }, { status: 429 })
     }
     // One comparison = one content piece against the monthly pool.
-    const gen = await checkGenerationLimit(supabase, user.id)
+    const gen = await checkGenerationLimit(createAdminClient() as any, ownerId)
     if (!gen.allowed) {
       return NextResponse.json({
         error: gen.reason, limitReached: true, cap: 'generations',

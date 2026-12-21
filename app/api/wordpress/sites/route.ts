@@ -9,6 +9,7 @@
  * All routes scope by auth.uid() via RLS; we ALSO pass user.id explicitly so
  * the helpers can do tier-gating math without re-fetching the user.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import {
@@ -31,7 +32,7 @@ export async function GET() {
 
   // Tier + current cap usage so the UI can render "3 of 5 sites" and
   // gate the "+ Add another" button without a second round trip.
-  const { data: integ } = await supabase
+  const { data: integ } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier')
     .eq('user_id', ownerId)
@@ -155,7 +156,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Please enter a full URL (https://your-site.com).' }, { status: 400 })
   }
 
-  const { data: integ } = await supabase
+  const { data: integ } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier')
     .eq('user_id', ownerId)

@@ -187,22 +187,24 @@ export async function readAds(period: AdPeriod, fresh = false): Promise<{ read: 
   return { read, problem: problem.kind === 'old' ? problem : { kind: 'failed', text: `${problem.text.replace(/ Press Read again\.$/, '')} What you earned with each brand is shown instead.` } }
 }
 
-/** WHAT YOU EARNED IN A WINDOW, ALONE (the TRYBE home's Last 7 days card,
- *  Seb 2026-12-21): TRYBE's analytics totals only, for the 14 days the 7
- *  before are worked out from (TRYBE refuses a 1 day window and gives 7, 14
- *  and 30). A window already read whole is used as it is. Null when TRYBE
- *  did not answer, never 0. Kept five minutes. */
-const earnedKept = new Map<AdPeriod, { earned: number | null; at: number }>()
-export async function readEarnedOnly(period: AdPeriod, fresh = false): Promise<number | null> {
-  const whole = cache.get(period)
-  if (!fresh && whole && Date.now() - whole.at < TTL && whole.totalsRead === true) return whole.totals.earned
-  const kept = earnedKept.get(period)
-  if (!fresh && kept && Date.now() - kept.at < TTL) return kept.earned
+/** THE LAST 7 DAYS AND THE 14 (the TRYBE home's Last 7 days card, Seb
+ *  2026-12-21): TRYBE's own analytics totals for both windows, asked at the
+ *  same moment, so the 7 days before (14 less 7) never mixes two reads made
+ *  minutes apart or two kinds of answer (TRYBE refuses a 1 day window and
+ *  gives 7, 14 and 30). Null when TRYBE did not answer, never 0. A pair read
+ *  whole is kept five minutes. */
+export interface WeekPair { last7: number | null; last14: number | null; at: number }
+let pairKept: WeekPair | null = null
+async function analyticsEarned(period: AdPeriod): Promise<number | null> {
   const r = await requestTrybeApi('GET', `/backend/api/creator/v2/analytics?period=${period}`).catch(() => null)
-  if (!r || !r.ok) return null
-  const earned = readAdTotals(r.json).earned
-  earnedKept.set(period, { earned, at: Date.now() })
-  return earned
+  return r && r.ok ? readAdTotals(r.json).earned : null
+}
+export async function readWeekPair(fresh = false): Promise<WeekPair> {
+  if (!fresh && pairKept && Date.now() - pairKept.at < TTL) return pairKept
+  const [last7, last14] = await Promise.all([analyticsEarned('7d'), analyticsEarned('14d')])
+  const pair = { last7, last14, at: Date.now() }
+  if (last7 != null && last14 != null) pairKept = pair
+  return pair
 }
 
 /** The brands winning on ads in the last 30 days, for Your stage. Null when

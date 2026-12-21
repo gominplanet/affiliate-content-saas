@@ -49,7 +49,7 @@ check('brief read: the counted read is waited for', /await recordUsageNow\(\{ us
 
 // ── Sales tracking ───────────────────────────────────────────────────────────
 check('sales tracking: "a fee per click" is a basis it keeps', /const BASES: PayBasis\[\] = \[[^\]]*'per_click'/.test(ATT))
-check('sales tracking: the AI read of a brand reply stops at the month\u2019s AI ceiling', /if \(aiOpen && await spendGate\(ownerId, tier\)\) \{ aiOpen = false;/.test(ATT) && /await recordUsageNow\(\{ userId: ownerId, tier, feature: 'attribution_reply_read'/.test(ATT))
+check('sales tracking: the AI read of a brand reply stops at the month\u2019s AI ceiling', /const gate = await spendGate\(ownerId, tier\)\s+if \(gate\) \{/.test(ATT) && /said\?\.cap === 'past_due' \? 'Your last MVP payment did not go through/.test(ATT) && /await recordUsageNow\(\{ userId: ownerId, tier, feature: 'attribution_reply_read'/.test(ATT))
 check('sales tracking: pay words come from the shared copy, the member\u2019s own row only as a fill', /from\('trybe_directory'\)\.select\('brand_id, pay_text, categories, about, site_products'\)/.test(ATT) && /from\('trybe_brands'\)\.select\('brand_id, pay_text, categories, about, site_products'\)\.eq\('user_id', ownerId\)/.test(ATT))
 check('sales tracking: a view with no pay words never blanks the shared listing', /const pay = p\.listing && p\.listing\.trim\(\) \? \{/.test(ATT) && /updated_at: new Date\(\)\.toISOString\(\), \.\.\.pay,/.test(ATT))
 check('sales tracking: reads past 1,000 rows are paged', /async function allPages<T>/.test(ATT) && !/\.limit\(5000\)/.test(ATT) && !/\.limit\(2000\)/.test(ATT))
@@ -79,7 +79,7 @@ check('Match my TikTok and Star brands: every call has a deadline', /signal: Abo
 const OUT = read('components/labs/TrybeOutreach.tsx')
 const TPLAN = read('lib/trybe-plan.ts')
 check('Find brands: My top 100 (a Pro AI read) is not offered on TRYBE MVP Free or Plus', /\{!free && <button onClick=\{\(\) => void runTop100\(\)\}/.test(OUT))
-check('Meta ad counts: Plus may save them (Star brands counts them), Free is not offered the button', /PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set\(\['suggest_reply', 'meta_ads'\]\)/.test(TPLAN) && /const canCountMeta = canPlaybook && \(!free \|\| paid\)/.test(OUT) && !/\{canPlaybook && todoMeta > 0/.test(OUT) && !/\{canPlaybook && \(live\.metaTodo/.test(OUT))
+check('Meta ad counts: Plus may save them (Star brands counts them), Free is not offered the button', /PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set\(\['suggest_reply', 'meta_ads', 'off_discover', 'meta_targets'\]\)/.test(TPLAN) && /const canCountMeta = canPlaybook && \(!free \|\| paid\)/.test(OUT) && !/\{canPlaybook && todoMeta > 0/.test(OUT) && !/\{canPlaybook && \(live\.metaTodo/.test(OUT))
 check('Edited videos: no button into the dormant Video Builder while editing is off', /<TrybeEditedVideos editingOff=\{editingOff\}/.test(OUT) && /\{!editingOff && <button onClick=\{onBuilder\}/.test(read('components/labs/TrybeEditedVideos.tsx')) && /g\.product && g\.brandId && !editingOff/.test(read('components/labs/TrybeEditedVideos.tsx')))
 check('Ready to send: a request in the creator’s own words is never labelled as written from the brand’s website', /ownWords=\{free\}/.test(OUT) && /Your own message, as you wrote it/.test(OUT))
 check('Ready to send: Free and Plus are not promised a daily find they do not have', /\{free\s*\? <>Pick brands in Find brands and add them here with your own message/.test(OUT))

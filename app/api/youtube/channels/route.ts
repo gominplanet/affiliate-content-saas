@@ -43,7 +43,7 @@ export async function GET() {
   // waterfalling (this route loads on the content page + every co-pilot visit).
   const [channels, { data: intRow }, { data: sites }] = await Promise.all([
     listYouTubeChannels(supabase, ownerId),
-    sb.from('integrations').select('tier').eq('user_id', ownerId).maybeSingle(),
+    (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).maybeSingle(),
     siteSb.from('wordpress_sites')
       .select('id, label, default_youtube_channel_id')
       .eq('user_id', ownerId)
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
-  const { data: intRow } = await sb.from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
+  const { data: intRow } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
   const tier = normalizeTier((intRow as { tier?: string } | null)?.tier)
   const isPro = tier === 'pro' || tier === 'admin'
 

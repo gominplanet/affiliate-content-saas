@@ -75,7 +75,7 @@ check('ad videos or totals not read are said, never "no ads"', /read\.videosRead
 }
 check('one brand\'s earnings are its period earnings', /earned: oneEarned \?\? one\.totals\.earned/.test(ADS))
 check('brands past the lists read still count in All', /for \(const b of unsettled\.slice\(MAX_LISTS\)\)/.test(read('components/labs/useTrybeSubmissions.ts')))
-check('Read again reads the ad lines too', /onClick=\{\(\) => \{ ads\.reload\(\); void load\(\) \}\}/.test(MB))
+check('Read again reads the ad lines too, and the at-a-glance windows', /onClick=\{\(\) => \{ ads\.reload\(\); setReadCount\(\(n\) => n \+ 1\); void load\(\) \}\}/.test(MB) && /again=\{readCount\}/.test(MB))
 
 // Paging.
 check('changes, tier changes and member rows are paged', /allRows<\{ brand_id: string; kind: string; before: string \| null; after: string \| null; at: string \}>/.test(ROUTE) && /allRows<\{ brand_id: string; before: string \| null; after: string \| null; at: string \}>/.test(ROUTE) && /allRows<Record<string, unknown>>\(\(\) => admin\.from\('trybe_member_stats'\)/.test(ROUTE))

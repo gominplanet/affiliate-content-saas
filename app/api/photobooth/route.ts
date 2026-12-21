@@ -15,6 +15,7 @@ import { accountSignupISO } from '@/lib/free-trial-signup'
 import { TIERS, normalizeTier, type Tier } from '@/lib/tier'
 import { checkUsageCap, PRIMARY_FEATURE } from '@/lib/usage-cap'
 import { allowanceOwnerOf } from '@/lib/billing-owner'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { introCap, withIntroNote } from '@/lib/intro-allowance'
 import { subscribedAtFor } from '@/lib/intro-allowance-server'
 import { createOpenAIService, OpenAIService, normalizeToPng } from '@/services/openai'
@@ -33,8 +34,10 @@ async function loadPhotoboothUsage(
   // .maybeSingle() — new trial users have no integrations row yet,
   // and normalizeTier() handles undefined cleanly. .single() would
   // throw and 500 the route. Audit fix 2026-06-02.
+  // The owner's row through the service key: a team member's own login
+  // may read only their own row (migration 320).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: row } = await supabase
+  const { data: row } = await (userId === callerId ? supabase : createAdminClient() as any)
     .from('integrations')
     .select('tier,subscription_period_start,subscription_period_end,amazon_associates_tag')
     .eq('user_id', userId)

@@ -268,7 +268,11 @@ export const TRYBE_TRIAL_CHECKOUT_NOTE =`You pay $0 today. ${TRYBE_PLAN_NAME} is
 // save was refused on Plus, so every count Plus ran was lost. No AI: SCOUT
 // reads Meta's Ad Library in the member's own Chrome, and a count kept less
 // than six days is never replaced by a member.
-export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply', 'meta_ads'])
+// off_discover and meta_targets (audit, 2026-12-21): What changed's Not on
+// Discover view, sold to Free as a Plus page (lib/trybe-upsell), and the
+// brand's own Meta page for each count Plus runs from Find brands. Both read
+// MVP's own copy, no AI; both were refused on Plus.
+export const PAID_EXTRA_ACTIONS: ReadonlySet<string> = new Set(['suggest_reply', 'meta_ads', 'off_discover', 'meta_targets'])
 
 /** The TRYBE pages TRYBE MVP Plus opens beyond TRYBE MVP Free's (lib/trybe-free
  *  FREE_TABS). Star brands and What changed since 2026-12-19 (Seb: "If I'm on

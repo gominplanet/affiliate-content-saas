@@ -412,7 +412,7 @@ async function handleGenerate(request: Request) {
   // this gate at enqueue, and we don't want a half-finished queue to wedge.
   // Fails open on any telemetry error (checkSpendCeiling returns allowed=true).
   if (!isServiceCall) {
-    const { data: spendTierRow } = await supabase
+    const { data: spendTierRow } = await (createAdminClient() as any)
       .from('integrations')
       .select('tier')
       .eq('user_id', ownerId)
@@ -432,7 +432,7 @@ async function handleGenerate(request: Request) {
     // Manual editing in WordPress is always available; this gate stops the
     // expensive AI rewrite path from being triggered by non-Pro tiers.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: intRow } = await supabase
+    const { data: intRow } = await (createAdminClient() as any)
       .from('integrations')
       .select('tier')
       .eq('user_id', ownerId)
@@ -472,7 +472,7 @@ async function handleGenerate(request: Request) {
     // 5 lifetime posts): otherwise a not-yet-connected free user's blocked
     // attempt would silently burn a free post. (freeTierGenerationBlock is a
     // no-op for paid tiers.)
-    const { data: cgRow } = await supabase.from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
+    const { data: cgRow } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', ownerId).maybeSingle()
     const cgTier = normalizeTier(cgRow?.tier)
     const preBlock = await freeTierGenerationBlock(supabase, ownerId, cgTier)
     if (preBlock) return NextResponse.json({ error: preBlock, code: 'connect_required', currentTier: cgTier }, { status: 403 })
@@ -481,7 +481,7 @@ async function handleGenerate(request: Request) {
     // metadata into one bucket per billing period (migration 101). Trial users
     // still hit the lifetime gate first via checkUsageLimit; paid tiers go
     // straight through the unified RPC.
-    const trialUsage = await checkUsageLimit(supabase, user.id)
+    const trialUsage = await checkUsageLimit(createAdminClient() as any, ownerId)
     if (!trialUsage.allowed) {
       return NextResponse.json({
         error: trialUsage.reason,
@@ -491,7 +491,7 @@ async function handleGenerate(request: Request) {
         upgrade: trialUsage.upgrade,
       }, { status: 403 })
     }
-    const usage = await checkGenerationLimit(supabase, user.id)
+    const usage = await checkGenerationLimit(createAdminClient() as any, ownerId)
     if (!usage.allowed) {
       return NextResponse.json({
         error: usage.reason,
@@ -517,7 +517,7 @@ async function handleGenerate(request: Request) {
   ] = await Promise.all([
     supabase.from('youtube_videos').select('*').eq('user_id', ownerId).eq('id', videoId).maybeSingle(),
     supabase.from('brand_profiles').select('*').eq('user_id', ownerId).maybeSingle(),
-    supabase.from('integrations').select('*').eq('user_id', ownerId).maybeSingle(),
+    (createAdminClient() as any).from('integrations').select('*').eq('user_id', ownerId).maybeSingle(),
   ])
 
   if (videoErr || !video) {
@@ -1385,7 +1385,7 @@ async function handleGenerate(request: Request) {
   if (isRewrite && livePostUrl) {
     gscQueries = await withTimeout(
       (async () => {
-        const { data: gscRow } = await supabase
+        const { data: gscRow } = await (createAdminClient() as any)
           .from('integrations').select('gsc_property').eq('user_id', ownerId).maybeSingle()
         const property = (gscRow as { gsc_property?: string | null } | null)?.gsc_property
         if (!property) return []
@@ -2685,7 +2685,7 @@ async function handleGenerate(request: Request) {
     if (!isScheduled && !isRepair) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: ytRow } = await supabase
+        const { data: ytRow } = await (createAdminClient() as any)
           .from('integrations')
           .select('youtube_oauth_access_token,youtube_oauth_refresh_token,youtube_oauth_token_expiry,yt_backlink_enabled')
           .eq('user_id', ownerId)

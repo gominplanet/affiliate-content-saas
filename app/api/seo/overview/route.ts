@@ -17,6 +17,7 @@
  * property covering their network; if they have separate properties we'd
  * need per-site GSC properties which is out of scope for v1).
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { getValidGscToken, querySearchAnalytics, inspectUrl } from '@/lib/gsc'
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
 
   // Per-user: GSC property only. WP credentials are per-site (loaded below).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: integ } = await supabase
+  const { data: integ } = await (createAdminClient() as any)
     .from('integrations')
     .select('gsc_property')
     .eq('user_id', ownerId)

@@ -16,6 +16,7 @@
  * Body: { link?, productName?, angle?, category?, includeImages?, siteId? }
  * Available on all paid tiers; counts as ONE post (postsPerMonth) + spend gate.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { clickableTitleRulesForBlog } from '@/lib/clickable-titles'
 import { createServerClient } from '@/lib/supabase/server'
@@ -154,7 +155,7 @@ export async function POST(req: Request) {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: wp } = await supabase
+  const { data: wp } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier,geniuslink_api_key,geniuslink_api_secret,amazon_associates_tag')
     .eq('user_id', ownerId)
@@ -174,11 +175,11 @@ export async function POST(req: Request) {
   if (!site) return NextResponse.json({ error: 'Connect your WordPress site first (Set Up → WordPress).' }, { status: 400 })
 
   // One review = one content piece against the cap (trial lifetime + monthly pool).
-  const usage = await checkUsageLimit(supabase, user.id)
+  const usage = await checkUsageLimit(createAdminClient() as any, ownerId)
   if (!usage.allowed) {
     return NextResponse.json({ error: usage.reason, limitReached: true, cap: 'posts', currentTier: usage.tier, upgrade: usage.upgrade }, { status: 429 })
   }
-  const gen = await checkGenerationLimit(supabase, user.id)
+  const gen = await checkGenerationLimit(createAdminClient() as any, ownerId)
   if (!gen.allowed) {
     return NextResponse.json({ error: gen.reason, limitReached: true, cap: 'generations', currentTier: gen.tier, upgrade: gen.upgrade }, { status: 429 })
   }

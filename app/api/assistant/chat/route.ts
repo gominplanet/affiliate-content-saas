@@ -17,6 +17,7 @@
  * returned in the `X-Conversation-Id` response header (new chats get one
  * created server-side on first message).
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createServerClient } from '@/lib/supabase/server'
 import { introStart } from '@/lib/intro-allowance'
 import { createAnthropicClient } from '@/lib/anthropic'
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
   // A TEAM MEMBER USES THE OWNER'S ALLOWANCE (Seb, 2026-12-20; lib/team-allowance):
   // the plan, its messages and its AI ceiling are the owner's.
   const allowanceId = await allowanceOwnerOf(user.id)
-  const { data: intRow } = await sb
+  const { data: intRow } = await (createAdminClient() as any)
     .from('integrations')
     .select('*') // '*' so limits_cohort (migration 405) is read when present
     .eq('user_id', allowanceId).single()

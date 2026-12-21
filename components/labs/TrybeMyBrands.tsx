@@ -118,6 +118,8 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
   const [subs, setSubs] = useState<Record<string, SubRead>>({})
   const [subProgress, setSubProgress] = useState<{ done: number; of: number } | null>(null)
   const [readAt, setReadAt] = useState<number | null>(null)
+  // Read again's count, so the at-a-glance table reads its windows afresh.
+  const [readCount, setReadCount] = useState(0)
   const [open, setOpen] = useState<string | null>(null)
   const [nudged, setNudged] = useState<Record<string, string>>({})
   // MEMBERS' COMBINED NUMBERS (migration 428): this member's numbers go in
@@ -264,7 +266,7 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
           Read from your TRYBE account through SCOUT{readAt ? ` at ${new Date(readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. Put your videos into the 4 or 5 brands that pay you and approve them, and stop filming for the ones that don&rsquo;t.
         </p>
         {/* Read again reads the ad lines too: their error says to press it. */}
-        <button onClick={() => { ads.reload(); void load() }} disabled={loading} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>
+        <button onClick={() => { ads.reload(); setReadCount((n) => n + 1); void load() }} disabled={loading} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Read again
         </button>
       </div>
@@ -292,7 +294,7 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
 
         {/* AT A GLANCE (Seb, 2026-12-21): pay per approved video and share of
             your earnings, for 7 days, 30 days or all time. */}
-        <TrybeMyBrandsTable allTime={filled} verdictOf={verdictOf} />
+        <TrybeMyBrandsTable allTime={filled} verdictOf={verdictOf} again={readCount} />
 
         {locks.length > 0 && (
           <section className={card} style={{ ...cardStyle, borderColor: 'rgba(220,38,38,0.35)' }}>

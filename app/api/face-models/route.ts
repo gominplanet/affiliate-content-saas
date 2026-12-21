@@ -17,12 +17,14 @@
  *   4. Server inserts a face_models row with status=training and the
  *      Fal request id. Client polls /api/face-models/[id].
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { TIERS, normalizeTier } from '@/lib/tier'
 import { freeTrialImageBlock, freeTrialExpiredBlock } from '@/lib/free-trial'
 import { accountSignupISO } from '@/lib/free-trial-signup'
 import { getAuthAndOwner } from '@/lib/agency-auth'
+import { ownStoragePath } from '@/lib/own-storage-path'
 
 // LoRA training retired (2026-05-22): gpt-image-1/2 uses the uploaded photos
 // directly as identity references at generation time — no training job, no
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
 
   // ── Paid-tier gate (maxFaces 0 = feature off for this tier) ───────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: intRow } = await supabase
+  const { data: intRow } = await (createAdminClient() as any)
     .from('integrations').select('tier,amazon_associates_tag').eq('user_id', ownerId).single()
   const tier = normalizeTier(intRow?.tier)
   const maxFaces = TIERS[tier].maxFaces
@@ -116,6 +118,11 @@ export async function POST(request: Request) {
   }
   if (imagePaths.length > MAX_IMAGES) {
     return NextResponse.json({ error: `Up to ${MAX_IMAGES} images. You sent ${imagePaths.length}.` }, { status: 400 })
+  }
+  // Only the member's own uploads (theirs, or the owner's for a team member):
+  // these paths are signed later with the service key.
+  if (!imagePaths.every((p) => ownStoragePath(p, [auth.user.id, ownerId]))) {
+    return NextResponse.json({ error: 'One of those photos is not one of your uploads. Add the photos again.' }, { status: 400 })
   }
 
   // No training step. gpt-image uses these photos directly as identity

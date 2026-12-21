@@ -18,6 +18,8 @@ check('nothing before says so, never a percent', weekChange(40, 40).words === 'N
 check('nothing at all is flat', weekChange(0, 0).tone === 'flat')
 check('a window not read says nothing', weekChange(null, 300).words === '' && weekChange(20, undefined).words === '')
 check('two windows that do not add up say nothing', weekChange(300, 200).words === '' && weekChange(300, 200).pct === null)
+// Review, 2026-12-21: a few cents before must never read as thousands of percent.
+check('a few cents before is said in dollars, never a giant percent', weekChange(250, 250.2).pct === null && /^Almost nothing the 7 days before \(\$0\.2/.test(weekChange(250, 250.2).words), weekChange(250, 250.2))
 const p = paceWords(5250.8, 2360.44)
 check('the month is said a day, and the week against it', p.words === '$175 a day. Your last 7 days ran at $337 a day, faster than your month.', p.words)
 check('a slow week is said slow', paceWords(3000, 100).tone === 'down' && /slower than your month/.test(paceWords(3000, 100).words))
@@ -29,6 +31,10 @@ check('a percent of sales is read', payFigures('5% of sales').sales === 5 && pay
 check('5% to 7.5% of sales is up 50%', JSON.stringify(payChangePct('5% of sales', '7.5% of sales')) === JSON.stringify({ pct: 50, dir: 'up' }))
 check('$217 to $100 a post is down 54%', JSON.stringify(payChangePct('$217 per post', '$100 per post')) === JSON.stringify({ pct: -54, dir: 'down' }))
 check('a fee that became a percent has no percent change', payChangePct('$50 per video', '10% of sales').pct === null)
+// Review, 2026-12-21: a fee and a percent read together, never the fee alone.
+check('a lower fee with a higher percent is neither up nor down', JSON.stringify(payChangePct('$25 per video + 5% of sales', '$20 per video + 15% of sales')) === JSON.stringify({ pct: null, dir: null }))
+check('the same fee with a higher percent is up by the percent', JSON.stringify(payChangePct('$50 per video + 10% of sales', '$50 per video + 15% of sales')) === JSON.stringify({ pct: 50, dir: 'up' }))
+check('both higher is up with no single percent', JSON.stringify(payChangePct('$50 per video + 10% of sales', '$60 per video + 15% of sales')) === JSON.stringify({ pct: null, dir: 'up' }))
 check('words MVP cannot read give no change', payChangePct('Contact us', 'Ask the brand').pct === null && payChangePct(null, '$5').pct === null)
 
 // 3. Where to focus.
@@ -69,8 +75,8 @@ const s = brandShares([{ id: 'a', earned: 300, approved: 30 }, { id: 'b', earned
 check('pay per approved video is earned over approved', s[0].perVideo === 10 && s[1].perVideo === null && s[2].perVideo === null)
 check('the share counts only figures TRYBE gave', s[0].share === 0.75 && s[1].share === 0.25 && s[2].share === null)
 check('nothing earned gives no shares', brandShares([{ id: 'x', earned: 0, approved: 1 }])[0].share === null)
-const T = readFileSync('components/labs/TrybeMyBrandsTable.tsx', 'utf8')
-check('a brand that paid nothing in a window shows 0%, never under 0.1%', /b\.share == null \|\| b\.share === 0 \?/.test(T))
+const TBL = readFileSync('components/labs/TrybeMyBrandsTable.tsx', 'utf8')
+check('a brand that paid nothing in a window shows 0%, never under 0.1%', /b\.share == null \|\| b\.share === 0 \?/.test(TBL))
 
 // Wired through.
 const H = readFileSync('components/labs/TrybeHome.tsx', 'utf8') + readFileSync('components/labs/TrybeHomeTop.tsx', 'utf8')
@@ -83,6 +89,16 @@ const M = readFileSync('components/labs/TrybeMyBrands.tsx', 'utf8') + readFileSy
 check('My brands has pay per approved video and share of earnings', /brandShares\(/.test(M) && /Pay per approved video/.test(M) && /Share of your earnings/.test(M))
 const O = readFileSync('components/labs/TrybeOutreach.tsx', 'utf8')
 check('the home is given the pass and the name', /onPass=\{/.test(O) && /myName=\{inbox\?\.myName/.test(O))
+
+// Review, 2026-12-21.
+const FREE = readFileSync('lib/trybe-free.ts', 'utf8')
+check('why a best bet is open to TRYBE MVP Free and Plus (a read, no AI)', /'categories_of'/.test(FREE))
+check('the 7 days and the 14 are read at one moment', /readWeekPair\(/.test(H) && /Promise\.all\(\[analyticsEarned\('7d'\), analyticsEarned\('14d'\)\]\)/.test(readFileSync('components/labs/useTrybeAds.ts', 'utf8')))
+check('where to focus says why there is none: not read, or judged Drop', /TRYBE did not say what each brand paid you in the last 30 days/.test(H) && /approve\$\{paid30\.length === 1 \? 's' : ''\} too few of your videos/.test(H))
+check('the table reads each window on its own, never a spinner that stays', /if \(w === 'all' \|\| rows\[w\] \|\| busy\[w\]\) return/.test(TBL) && /setBusy\(\(b\) => \(\{ \.\.\.b, \[w\]: false \}\)\)/.test(TBL))
+check('Read again reads the table\u2019s windows afresh, and the table says when it read them', /kept\.clear\(\)/.test(TBL) && /read at \$\{new Date/.test(TBL))
+check('the greeting waits for the wallet too', /pair === undefined \|\| wallet === null/.test(H))
+check('a preview is never told to open What changed', /retry=\{yoursFailed !== 'a preview does not read it'\}/.test(H))
 
 if (fails.length) { console.error(`test-trybe-home-top: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
 console.log('test-trybe-home-top: all passed')

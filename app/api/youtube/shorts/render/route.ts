@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     // lib/team-allowance): the owner's plan, window and count.
     const allowanceId = await allowanceOwnerOf(user.id)
     const teamMember = allowanceId !== user.id
-    const { data: intRow } = await supabase
+    const { data: intRow } = await (createAdminClient() as any)
       .from('integrations')
       .select('tier,subscription_period_start,subscription_period_end')
       .eq('user_id', allowanceId).single()

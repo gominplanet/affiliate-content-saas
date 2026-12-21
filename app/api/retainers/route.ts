@@ -51,7 +51,7 @@ async function who() {
   const auth = await getAuthAndOwner(supabase)
   if ('error' in auth) return { error: auth.error }
   const db = createAdminClient()
-  const { data } = await anyDb(db).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
+  const { data } = await (createAdminClient() as any).from('integrations').select('tier').eq('user_id', auth.ownerId).maybeSingle()
   const tier = String(data?.tier || 'free')
   if (!canUseTrybePreview('attribution_check', tier)) return { error: NextResponse.json({ error: 'Retainers is not open on your plan yet.' }, { status: 403 }) }
   return { ownerId: auth.ownerId as string, db }

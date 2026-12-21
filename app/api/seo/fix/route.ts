@@ -6,6 +6,7 @@
  * (every failing fixable check). Thin wrapper over the shared engine in
  * lib/seo-fix so single-post + bulk ("Fix all posts") stay identical.
  */
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createWordPressService } from '@/services/wordpress'
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
   // Tier comes from the owner's integrations; WP credentials route to the
   // specific site this post lives on (multi-site fix routing).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: wp } = await supabase
+  const { data: wp } = await (createAdminClient() as any)
     .from('integrations')
     .select('tier')
     .eq('user_id', ownerId).single()

@@ -389,7 +389,7 @@ async function projectAction(action: string, body: Record<string, unknown>, g: {
     const spend = await spendGate(g.userId, g.tier, { own: true })
     if (spend) return spend
     if (path) {
-      if (!path.startsWith(`${g.userId}/studio-doc-`)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
+      if (!new RegExp(`^${g.userId}/studio-doc-[0-9a-f-]{36}$`).test(path)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
       from = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : 'The sheet'
       const dl = await db.storage.from(BUCKET).download(path)
       if (dl.error || !dl.data) return NextResponse.json({ error: `MVP could not find the uploaded sheet: ${dl.error?.message || 'gone'}. Add it again.` }, { status: 400 })
@@ -812,6 +812,10 @@ export async function POST(req: Request) {
       if (text) add({ id: 'trybe_brief', kind, label: 'TRYBE brief', text, error: null })
       const briefUrl = typeof body.briefUrl === 'string' ? body.briefUrl.trim().slice(0, 1000) : ''
       if (briefUrl) {
+        // A PDF or picture is read by AI: the month's ceiling and a failed
+        // card apply first (audit, 2026-12-21).
+        const spend = await spendGate(g.userId, g.tier, { own: true })
+        if (spend) return spend
         const r = await readLinkText(briefUrl, who)
         add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: r.text, error: r.why })
       }
@@ -821,6 +825,8 @@ export async function POST(req: Request) {
     if (kind === 'link') {
       const url = typeof body.url === 'string' ? body.url.trim().slice(0, 1000) : ''
       if (!/^https?:\/\//i.test(url)) return NextResponse.json({ error: 'Paste the whole link, starting with https://' }, { status: 400 })
+      const spend = await spendGate(g.userId, g.tier, { own: true })
+      if (spend) return spend
       const r = await readLinkText(url, who)
       let site = 'A link'
       try { site = new URL(url).hostname.replace(/^www\./, '') } catch { /* keep "A link" */ }
@@ -904,9 +910,15 @@ export async function POST(req: Request) {
     // The brief document's words when the page already read them (brief_read), else read here once per link.
     const briefDoc = typeof body.briefDoc === 'string' ? body.briefDoc.trim().slice(0, SOURCE_TEXT_MAX) : ''
     const keptDoc = sources.find((x) => x.id === 'brief_link')
+    // TRYBE signs its brief links afresh on every read, so the same document
+    // is matched without its signature, never read by AI again on each Save.
+    const sameDoc = (a: string | null | undefined, b: string) => !!a && a.split('?')[0] === b.split('?')[0]
     if (briefUrl && briefDoc) add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: briefDoc, error: null })
-    else if (briefUrl && !(keptDoc && keptDoc.url === briefUrl && keptDoc.text)) {
-      const r = await readLinkText(briefUrl, who).catch(() => ({ text: '', why: 'MVP could not open the brief document.' }))
+    else if (briefUrl && !(keptDoc && sameDoc(keptDoc.url, briefUrl) && keptDoc.text)) {
+      // The month's ceiling and a failed card apply first (audit, 2026-12-21);
+      // refused, the brief's own words are still kept and the document waits.
+      const spend = await spendGate(g.userId, g.tier, { own: true })
+      const r = spend ? { text: '', why: 'Not read: AI reads are paused on your account right now. Press Save again later.' } : await readLinkText(briefUrl, who).catch(() => ({ text: '', why: 'MVP could not open the brief document.' }))
       add({ id: 'brief_link', kind: 'brief_link', label: 'Brief document on TRYBE', url: briefUrl, text: r.text, error: r.why })
     }
     // THE BRAND'S TRYBE BRIEF, SHARED (it is on the brand's page for every
@@ -967,7 +979,7 @@ export async function POST(req: Request) {
 
   if (action === 'file') {
     const path = typeof body.path === 'string' ? body.path : ''
-    if (!path.startsWith(`${g.userId}/studio-doc-`)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
+    if (!new RegExp(`^${g.userId}/studio-doc-[0-9a-f-]{36}$`).test(path)) return NextResponse.json({ error: 'That file is not one of your uploads.' }, { status: 400 })
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : 'A file'
     const dl = await db.storage.from(BUCKET).download(path)
     if (dl.error || !dl.data) return NextResponse.json({ error: `MVP could not find the uploaded file: ${dl.error?.message || 'gone'}. Add it again.` }, { status: 400 })
