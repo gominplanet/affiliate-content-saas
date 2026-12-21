@@ -61,12 +61,22 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
   const readAndSave = useCallback(async (kind: 'join' | 'read') => {
     setBusy(kind); setProblem(''); setDetail(''); setDone('')
     try {
-      const profile = await requestTrybeApi('GET', '/backend/api/profile')
-      if (!profile.ok) { setProblem(`MVP could not read your TRYBE profile: ${readWords(profile)}. Nothing was saved.`); return }
-      const identity = rankIdentity(profile.json)
+      // Who you are: your TRYBE profile, else the contexts your login can
+      // act as (the profile answered 404 in Seb's check, 2026-12-21).
+      let identity = { creatorId: null as string | null, name: null as string | null, username: null as string | null }
+      const tried: string[] = []
+      for (const [label, path] of [['profile', '/backend/api/profile'], ['contexts', '/backend/api/contexts']] as const) {
+        const r = await requestTrybeApi('GET', path)
+        if (r.ok) {
+          const got = rankIdentity(r.json)
+          identity = { creatorId: identity.creatorId || got.creatorId, name: identity.name || got.name, username: identity.username || got.username }
+        }
+        tried.push(`${label}: ${readWords(r)}${r.ok ? ` with ${fieldsOf(r.json)}` : ''}`)
+        if (identity.creatorId && (identity.name || identity.username)) break
+      }
       if (!identity.creatorId || (!identity.name && !identity.username)) {
-        setProblem('Your TRYBE profile did not show MVP your TRYBE id, name or @username, so MVP cannot show you in the ranking. Nothing was saved.')
-        if (isAdmin) setDetail(`Admin: the profile has ${fieldsOf(profile.json)}.`)
+        setProblem('MVP could not read who you are on TRYBE (your TRYBE id, and your name or @username), so it cannot show you in the ranking. Nothing was saved.')
+        if (isAdmin) setDetail(`Admin: ${tried.join('. ')}.`)
         return
       }
       const analytics = await requestTrybeApi('GET', '/backend/api/creator/v2/analytics?period=30d')

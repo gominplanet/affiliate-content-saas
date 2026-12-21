@@ -107,13 +107,24 @@ export const cleanCreatorId = (v: unknown): string | null => {
   return /^[\w-]{4,80}$/.test(s) ? s : null
 }
 
-/** The member's TRYBE name, @username and id, from their own profile. Pure. */
+/** The member's TRYBE name, @username and id, from their own profile, or
+ *  from their TRYBE contexts (the accounts their login can act as) when the
+ *  profile is not there (Seb's screenshot, 2026-12-21: the profile address
+ *  answered 404). In a list, the creator one comes first. Pure. */
 export function rankIdentity(json: unknown): RankIdentity {
   const objs: Obj[] = []
   const root = isObj(json) && isObj(json.data) ? json.data : json
-  if (isObj(root)) {
-    objs.push(root)
-    for (const k of ['creator', 'profile', 'user', 'creatorProfile', 'account']) if (isObj(root[k])) objs.push(root[k] as Obj)
+  const add = (o: Obj) => {
+    objs.push(o)
+    for (const k of ['creator', 'profile', 'user', 'creatorProfile', 'account']) if (isObj(o[k])) objs.push(o[k] as Obj)
+  }
+  if (isObj(root)) add(root)
+  const found = listOf(json)
+  if (found) {
+    const entries = found.list.filter(isObj)
+    const creatorish = (o: Obj) => ['type', 'kind', 'role', 'contextType', 'accountType'].some((k) => typeof o[k] === 'string' && /creator/i.test(o[k] as string)) || isObj(o.creator)
+    const pick = entries.find(creatorish) ?? (entries.length === 1 ? entries[0] : null)
+    if (pick) add(pick)
   }
   let creatorId: string | null = null, name: string | null = null, username: string | null = null
   for (const o of objs) {

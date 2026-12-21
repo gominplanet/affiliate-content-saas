@@ -9,7 +9,7 @@ import { readTopEntries } from '../lib/trybe-working'
 import { topCreators, placesByCategory, creatorKey } from '../lib/trybe-creators'
 import { normalizeSearch, searchTerm, matchScore, matchCreators, profileIdentity, profileFields, profileReadWords, topDayRows, creatorHistory, liveMove, moveWords, dayBefore, type SavedTopRow } from '../lib/trybe-creator-search'
 import { FREE_ACTIONS } from '../lib/trybe-free'
-import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands } from '../lib/trybe-rank-check'
+import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands, ownNumbers, ownBrands } from '../lib/trybe-rank-check'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -159,6 +159,29 @@ check('a refused or missing read says why in words', readWords({ ok: false, stat
 check('the brands looked at are the first distinct ones by rank, with safe ids only', JSON.stringify(rankCheckBrands([{ rank: 3, brandId: 'bbbbbb2', brandName: 'B' }, { rank: 1, brandId: 'aaaaaa1', brandName: 'A' }, { rank: 2, brandId: 'aaaaaa1', brandName: 'A' }, { rank: 4, brandId: '../x', brandName: 'X' }])) === JSON.stringify([{ id: 'aaaaaa1', name: 'A' }, { id: 'bbbbbb2', name: 'B' }]))
 const RC = read('components/labs/TrybeRankCheck.tsx')
 check('the place check is team only and reads only what SCOUT allows, never posting', /\{isAdmin && part !== 'free' && <TrybeRankCheck entries=\{data\.entries\} \/>\}/.test(W) && !/requestTrybeApi\('(POST|PATCH|DELETE)'/.test(RC) && !/fetch\(/.test(RC) && (RC.match(/requestTrybeApi\('GET'/g) || []).length === 3)
+// Your own analytics in full (Seb's check, 2026-12-21: no field named sales).
+const myAnalytics = { data: { metrics: { impressions: 1200, hookRate: 0.31, items: [{ key: 'gmv', label: 'Sales', value: 5400 }, { key: 'x', value: 1 }] }, spendSummary: { total: 820.5, pending: 10 }, metricTooltips: { hookRate: 'A very long tooltip that explains the hook rate in many words' }, earningsChart: [1, 2, 3], earningsByBrand: [
+  { brand: { id: 'brand-aaaa', logoUrl: 'https://cdn.example/a.png', name: 'Alpha' }, earnings: 50 },
+  { brand: { id: 'brand-bbbb', name: 'Beta' }, earnings: { amount: 900 } },
+  { brand: { id: 'bad id!', name: 'Gamma' }, earnings: 5000 },
+  { brand: { id: 'brand-cccc', name: 'Delta' }, earnings: 300 },
+  { brand: { id: 'brand-dddd', name: 'Echo' }, earnings: 10 },
+] } }
+const nums = ownNumbers(myAnalytics, ['metrics', 'spendSummary', 'metricTooltips', 'earningsByBrand', 'missing'])
+const at = (p: string) => nums.find((n) => n.path === p)?.value
+check('own numbers: plain metrics', at('metrics.impressions') === '1200' && at('metrics.hookRate') === '0.31')
+check('own numbers: a list shows its size and first entry', at('metrics.items') === '(a list of 2)' && at('metrics.items[0].label') === 'Sales' && at('metrics.items[0].value') === '5400' && at('metrics.items[1].key') === undefined)
+check('own numbers: spend', at('spendSummary.total') === '820.5')
+check('own numbers: long text is not dumped', at('metricTooltips.hookRate') === '(text)')
+check('own numbers: links are never shown', at('earningsByBrand[0].brand.logoUrl') === '(link)' && !nums.some((n) => /https?:/.test(n.value)))
+check('own numbers: only the names asked for', !nums.some((n) => n.path.startsWith('earningsChart')))
+check('own numbers: capped', ownNumbers({ metrics: Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`m${i}`, i])) }, ['metrics']).length === 40)
+const mb = ownBrands(myAnalytics)
+check('own brands: most earned first, three, ids SCOUT allows', mb.map((b) => b.name).join(',') === 'Beta,Delta,Alpha')
+check('own brands: none when the answer has none', ownBrands({ data: {} }).length === 0)
+check('place check reads the contexts too', /\/backend\/api\/contexts'/.test(read('components/labs/TrybeRankCheck.tsx')))
+check('place check uses your own brands for leaderboards', /ownBrands\(r\.json\)/.test(read('components/labs/TrybeRankCheck.tsx')))
+
 const BG = read('extension/background.js')
 check('every address the place check reads is one SCOUT already allows', /profile\)\(/.test(BG) && /\(details\|top-formats\|leaderboard\)/.test(BG) && /brands\\\/stats\(/.test(BG) && /v2\\\/analytics\(/.test(BG))
 

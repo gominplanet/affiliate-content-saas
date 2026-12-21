@@ -140,3 +140,54 @@ export function rankCheckBrands(entries: Array<{ rank: number; brandId: string |
   }
   return out
 }
+
+/** The member's OWN numbers under some names of one answer (their own
+ *  analytics, Seb's screenshot, 2026-12-21: no field named sales anywhere,
+ *  so the team sees everything the answer holds under metrics, spend and
+ *  earnings to tell whether a sales total hides under another name). Numbers
+ *  and short words as they are; long text as "(text)"; a list shows its
+ *  first entry only, so a chart is not dumped. Never a link. Pure. */
+export function ownNumbers(json: unknown, keys: string[], max = 40): Array<{ path: string; value: string }> {
+  const root = isObj(json) && isObj(json.data) ? json.data : json
+  const out: Array<{ path: string; value: string }> = []
+  if (!isObj(root)) return out
+  const walk = (v: unknown, path: string, depth: number) => {
+    if (out.length >= max || depth > 4) return
+    if (Array.isArray(v)) {
+      if (!v.length) { out.push({ path, value: '(empty list)' }); return }
+      out.push({ path, value: `(a list of ${v.length})` })
+      walk(v[0], `${path}[0]`, depth + 1)
+      return
+    }
+    if (isObj(v)) { for (const [k, w] of Object.entries(v)) { walk(w, `${path}.${k}`, depth + 1); if (out.length >= max) return } return }
+    if (typeof v === 'number' || typeof v === 'boolean') out.push({ path, value: String(v) })
+    else if (typeof v === 'string') out.push({ path, value: /^https?:/i.test(v) ? '(link)' : v.length > 40 ? '(text)' : v })
+    else if (v == null) out.push({ path, value: '(empty)' })
+  }
+  for (const k of keys) if (k in root) walk(root[k], k, 0)
+  return out
+}
+
+/** The member's own brands, most earned first, from the earnings by brand in
+ *  their own analytics: their leaderboards are where they may be listed.
+ *  Pure. */
+export function ownBrands(json: unknown, max = 3): Array<{ id: string; name: string }> {
+  const root = isObj(json) && isObj(json.data) ? json.data : json
+  const list = isObj(root) && Array.isArray(root.earningsByBrand) ? root.earningsByBrand : []
+  const amount = (e: Obj): number => {
+    const v = e.earnings
+    if (typeof v === 'number') return v
+    if (isObj(v)) for (const k of ['amount', 'value', 'total']) if (typeof v[k] === 'number') return v[k] as number
+    return 0
+  }
+  const out: Array<{ id: string; name: string; n: number }> = []
+  for (const e of list) {
+    if (!isObj(e)) continue
+    const b = isObj(e.brand) ? e.brand : e
+    const id = typeof b.id === 'string' || typeof b.id === 'number' ? String(b.id) : ''
+    // The ids SCOUT lets a leaderboard read use.
+    if (!/^[A-Za-z0-9-]{6,80}$/.test(id) || out.some((o) => o.id === id)) continue
+    out.push({ id, name: typeof b.name === 'string' && b.name.trim() ? b.name.trim().slice(0, 60) : 'A brand', n: amount(e) })
+  }
+  return out.sort((a, b) => b.n - a.n).slice(0, max).map(({ id, name }) => ({ id, name }))
+}
