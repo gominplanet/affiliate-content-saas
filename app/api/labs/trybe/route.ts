@@ -93,6 +93,7 @@ import { TOP100, adSpendProof, samplesProof, sampleSignsByBrand, activityCounts,
 import { filmedBrandIds, filmedVideos } from '@/lib/tiktok-filmed'
 import { amazonFilmedVideos } from '@/lib/amazon-filmed'
 import { amazonFilmedLine } from '@/lib/amazon-match-words'
+import { withoutLinks } from '@/lib/listen-why'
 import { filmedLine, withFilmedLine } from '@/lib/tiktok-match-words'
 import {
   countsTowardCap, sanitizeScanned, sendUrl, tidyDraft,
@@ -4412,7 +4413,7 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
       const outs = await Promise.all(list.slice(i, i + TOP_LISTEN_AT_ONCE).map((r) => hearTopVideo(admin, r).catch((e) => ({ heard: 0 as const, error: e instanceof Error ? e.message : 'no answer' }))))
       for (const o of outs) {
         if (o.heard === 1) { heard++; if ('partial' in o && o.partial) partial++ }
-        else if ('error' in o) { failed++; reasons.push(String(o.error).slice(0, 120)) }
+        else if ('error' in o) { failed++; reasons.push(withoutLinks(String(o.error)).slice(0, 160)) }
         else nothing++
       }
     }

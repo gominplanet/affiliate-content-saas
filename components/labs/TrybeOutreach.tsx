@@ -87,6 +87,7 @@ import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
 import TrybeBrandTable from '@/components/labs/TrybeBrandTable'
 import { morningWords, autoRunWords, type AutoRunRecord } from '@/lib/trybe-morning'
 import { plainServerError, isPassingTrouble, PASSING_WAITS_MS } from '@/lib/upstream-words'
+import { listenReasonsSaid } from '@/lib/listen-why'
 import { APP, AppChip, SWEET, SweetChip, TestChip, PAY_BASIS, payBasisOf, payBasisTitle, PayBasisKey } from '@/components/labs/trybe-ui'
 import { testCallOf } from '@/lib/trybe-test-call'
 import { DossierCtx, BrandName } from '@/components/labs/trybe-dossier-context'
@@ -354,6 +355,8 @@ function priority(b: Brand): number {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function api(body?: Record<string, unknown>, opts: { retry?: boolean } = {}): Promise<any> {
   const again = !body || opts.retry === true
+  const began = Date.now()
+  let offline = false
   for (let n = 0; ; n++) {
     let r: Response | null = null
     let d: Record<string, any> = {} // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -364,15 +367,45 @@ async function api(body?: Record<string, unknown>, opts: { retry?: boolean } = {
       if (r.ok || d.capped) return d
       why = String(d.error || '')
     } catch (e) { why = e instanceof Error ? e.message : 'no answer' }
-    if (!again || n >= PASSING_WAITS_MS.length || !isPassingTrouble(r ? r.status : null, why)) {
+    // A DROPPED CONNECTION IS WAITED OUT (Seb's Refresh everything,
+    // 2026-12-21: the Meta ads step ended on "Failed to fetch", asked five
+    // times in about 40 seconds). A computer that slept or lost its Wi-Fi
+    // drops every request, so a step that may be asked again waits for the
+    // browser to be online (up to 10 minutes) and asks for about two minutes.
+    const dropped = !r && droppedWords(why)
+    const waits: readonly number[] = dropped && opts.retry === true ? DROPPED_WAITS_MS : PASSING_WAITS_MS
+    if (!again || n >= waits.length || !isPassingTrouble(r ? r.status : null, why)) {
       // NO ANSWER AT ALL (Seb's Refresh everything, 2026-12-21: "Failed to
       // fetch"): the browser's words say nothing to a person, so they are
-      // said plainly, with how often MVP asked.
-      if (!r && droppedWords(why)) throw new Error(`The connection to MVP\u2019s server dropped before it answered (${why}${n ? `, asked ${n + 1} times` : ''}).`)
-      throw new Error(why ? plainServerError(why, r?.status) : `Request failed (${r ? r.status : 'no answer'})`)
+      // said plainly, with how often MVP asked, over how long, and whether
+      // the browser itself said it was offline.
+      const asked = n ? `asked ${n + 1} times over ${Math.max(1, Math.round((Date.now() - began) / 1000))} seconds` : ''
+      if (dropped) throw new Error(`The connection to MVP\u2019s server dropped before it answered (${why}${asked ? `, ${asked}` : ''}${offline ? '; this browser said it was offline' : ''}).`)
+      throw new Error(`${why ? plainServerError(why, r?.status) : `Request failed (${r ? r.status : 'no answer'})`}${asked ? ` MVP ${asked}.` : ''}`)
     }
-    await new Promise((res) => setTimeout(res, PASSING_WAITS_MS[n]))
+    if (dropped && browserOffline()) { offline = true; await backOnline(OFFLINE_WAIT_MS) }
+    await new Promise((res) => setTimeout(res, waits[n]))
   }
+}
+
+/** How long to wait before each try again of a request that got no answer
+ *  at all, for a step that may be asked again: about two minutes in all. */
+const DROPPED_WAITS_MS = [2000, 5000, 10000, 20000, 30000, 60000] as const
+/** The longest MVP waits for an offline browser to come back. */
+const OFFLINE_WAIT_MS = 10 * 60_000
+
+function browserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+/** Resolves when the browser is online again, or after `maxMs`. */
+function backOnline(maxMs: number): Promise<void> {
+  if (!browserOffline() || typeof window === 'undefined') return Promise.resolve()
+  return new Promise((res) => {
+    const done = () => { clearTimeout(t); window.removeEventListener('online', done); res() }
+    const t = setTimeout(done, maxMs)
+    window.addEventListener('online', done)
+  })
 }
 
 /** The browser's own words for a request that got no answer at all. */
@@ -2369,17 +2402,21 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {
         step('listen', 'running', 'Listening to the Top 100 videos MVP has no words for yet...')
         let heard = 0, nothing = 0, failed = 0, partial = 0, left: number | null = null, why = ''
+        // WHY THE ONES THAT FELL OVER DID (Seb, 2026-12-21: "8 could not be
+        // heard" said no reason). The server sends up to three, links out.
+        const reasons: string[] = []
         for (let round = 0; round < 40 && !dailyStop.current; round++) {
           const r = await api({ action: 'top100_listen' }, { retry: true }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
           if (r.error) { why = String(r.error); break }
           heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0
+          if (Array.isArray(r.reasons)) reasons.push(...r.reasons)
           left = typeof r.left === 'number' ? r.left : left
           if (r.capped) { why = String(r.capped); break }
           step('listen', 'running', `Listening to the Top 100: ${heard} heard so far${left != null ? `, ${left} still to hear` : ''}...`)
           // Done, or no progress (every one left just failed): stop asking.
           if (!r.tried || (r.heard || 0) + (r.nothing || 0) === 0 || left === 0) break
         }
-        const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', failed ? `${failed} could not be heard (tried again next time)` : ''].filter(Boolean).join(', ')
+        const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', failed ? `${failed} could not be heard (tried again next time)${listenReasonsSaid(reasons) ? `. The listening service said: ${listenReasonsSaid(reasons)}` : ''}` : ''].filter(Boolean).join(', ')
         const text = heard + nothing + failed === 0
           ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
           : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}`
@@ -2565,7 +2602,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       await sitesDone
     } catch (e) {
       const x = steps.find((y) => y.state === 'running')
-      if (x) { x.state = 'failed'; x.text = e instanceof Error ? `${plainServerError(e.message)} It was asked again ${PASSING_WAITS_MS.length} times. Press Refresh everything to carry on from here.` : 'It stopped with an error.' }
+      // How often MVP asked is said by the error itself (api), and only when
+      // it did: a second count after the error's own doubled it (Seb,
+      // 2026-12-21), and was untrue for an error that is never asked again.
+      if (x) { x.state = 'failed'; x.text = e instanceof Error ? `${plainServerError(e.message)} Press Refresh everything to carry on from here.` : 'It stopped with an error.' }
     } finally {
       // A Meta ads step that ended with an error still waits for the server's.
       if (sitesDone) await (sitesDone as Promise<void>).catch(() => {})

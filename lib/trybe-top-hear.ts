@@ -13,6 +13,7 @@
 
 import { transcribeToCuesStrict } from '@/lib/shorts-transcribe'
 import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
+import { listenFailWords } from '@/lib/listen-why'
 import { cleanScript } from '@/lib/trybe-scripts'
 
 /** The ledger line for one listen. Model is the service, so the count can be
@@ -78,7 +79,7 @@ export async function hearTopVideo(sb: Db, row: { submission_id: string; video_u
     }).eq('submission_id', id)
     return { heard: 1, ...(partial ? { partial: true } : {}) }
   } catch (e) {
-    const why = e instanceof Error ? e.message : 'the transcription did not finish'
+    const why = listenFailWords(e)
     // LEFT WAITING, NOT MARKED DONE. A transcription that fell over is not
     // a video with no words, and the next pass should try it again.
     await sb.from('trybe_top_scripts').update({ detail: `MVP could not listen to it: ${why}`.slice(0, 400), updated_at: now }).eq('submission_id', id)

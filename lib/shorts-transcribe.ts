@@ -13,6 +13,7 @@
  */
 import { fal } from '@fal-ai/client'
 import type { TranscriptCue } from '@/lib/shorts-types'
+import { listenFailWords } from '@/lib/listen-why'
 
 if (process.env.FAL_KEY) {
   try { fal.config({ credentials: process.env.FAL_KEY }) } catch { /* client self-configures at call time */ }
@@ -89,7 +90,9 @@ async function transcribeOnce(mediaUrl: string, prompt: string, strict = false):
     }
     return cues.sort((a, b) => a.start - b.start)
   } catch (e) {
-    if (strict) throw e instanceof Error ? e : new Error('the transcription did not finish')
+    // THE REAL REASON, NOT "Unprocessable Entity": the service's body says
+    // why (lib/listen-why), links taken out.
+    if (strict) throw new Error(listenFailWords(e))
     return []
   }
 }
