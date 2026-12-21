@@ -9,20 +9,19 @@
 // 100, new brands already advertising, and what TRYBE brands pay as a market.
 // Every brand's name opens its page. Every figure says the window it covers.
 
-import { useCallback, useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, DollarSign, Clapperboard, Store, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
-import { StatTiles } from '@/components/labs/trybe-look'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
 import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
 import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
-import { useTrybeAds } from '@/components/labs/useTrybeAds'
+import { useTrybeAds, readEarnedOnly } from '@/components/labs/useTrybeAds'
 import { changeLine, CHANGE_WORDS, type ChangeKind } from '@/lib/trybe-changes'
 import { nextSteps, restStep, type NextStep, type NextTone } from '@/lib/trybe-next-step'
 import { deadlineItems, type SavedSample } from '@/lib/trybe-deadline-board'
 import { useTrybeWallet, walletWhyNot } from '@/components/labs/useTrybeWallet'
-import { walletLine } from '@/lib/trybe-wallet'
-import { Wallet as WalletIcon } from 'lucide-react'
+import { HomeGreeting, MoneyCards, NeedsChips, PayChanged, WhereToFocus, BetCards, type NeedChip, type PayRow, type BetCardIn } from '@/components/labs/TrybeHomeTop'
+import { weekChange, paceWords, payChangePct, focusPicks, betReason, approvedCategories, type WindowBrand } from '@/lib/trybe-home-top'
 
 interface Card { brand_id: string; name: string; website: string | null; categories: string[]; pay: string | null; metaAds: number | null; bucket: string | null; top100: number | null; rating: number | null; /** Whether the count is the brand's own (lib/trybe-pick metaTrustOf). */ metaTrust?: 'own' | 'capped' | 'mixed' | 'unchecked' }
 interface HomeRead {
@@ -57,7 +56,17 @@ const val = (n: number | null, unit: '$' | '%') => (n == null ? '' : unit === '$
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ForYou = Record<string, any>
 
-export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0 }: {
+export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, forYou = [], forYouWhy = '', canMoney = false, yours = [], yoursRead = true, yoursFailed = null, view = 'all', stage = null, hunt = null, invites = null, inviteCount = null, owedSoon = 0, myName = '', onPass, onAsk }: {
+  /** The member's name on TRYBE, for the greeting (its first word). */
+  myName?: string
+  /** Not for me on a best bet: passed on, so it leaves the list. */
+  onPass?: (brandId: string) => Promise<boolean>
+  /** Write my request on a best bet: its message into Ready to send. */
+  onAsk?: (brandId: string) => Promise<void>
+  /** What changed this week was read (so none is not a failed read). */
+  yoursRead?: boolean
+  /** Why What changed could not be read, when it could not. */
+  yoursFailed?: string | null
   /** YOUR STAGE (components/labs/TrybeStage): volume first, then double down
    *  on your winners, right under the week (Seb, 2026-11-20: "should not be
    *  inside of my outreach setup. It should be in the home of Tribe ... really
@@ -104,8 +113,41 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
   const ads = useTrybeAds(canMoney, '30d')
   // The tiles' submissions: the same read as Analytics, shared and kept 5 minutes.
   const subs = useTrybeSubmissions(canMoney && view !== 'market', '30d')
+  // READ AGAIN (the new top, Seb 2026-12-21: "yes build as shown"): the
+  // wallet, the 7, 14 and 30 day earnings and the submissions, read afresh.
+  const [again, setAgain] = useState(0)
   // COMING TO YOU (lib/trybe-wallet; Seb, 2026-12-05): TRYBE's own wallet, live.
-  const wallet = useTrybeWallet(canMoney && view !== 'market')
+  const wallet = useTrybeWallet(canMoney && view !== 'market', again)
+  // THE 7 DAYS BEFORE: TRYBE's 14 day total less its 7 (it refuses 1 day windows).
+  const [earned14, setEarned14] = useState<number | null | undefined>(undefined)
+  useEffect(() => {
+    if (!canMoney || !mine) return
+    let gone = false
+    setEarned14(undefined)
+    readEarnedOnly('14d', again > 0).then((v) => { if (!gone) setEarned14(v) }, () => { if (!gone) setEarned14(null) })
+    return () => { gone = true }
+  }, [canMoney, mine, again])
+  const readAgain = () => { ads.reload(); subs.reload(); setAgain((n) => n + 1) }
+  // Your brands over the last 30 days, from the same read as the tiles. A
+  // count TRYBE did not split by status is not read (null), never 0.
+  const windowBrands: WindowBrand[] = useMemo(() => (subs.read?.brands || []).map((b) => ({
+    id: b.id, name: b.name, earned: b.earned ?? null,
+    sent: b.read ? b.counts.total : null,
+    approved: b.read && !b.partial ? b.counts.approved : null,
+    pending: b.read && !b.partial ? b.counts.pending : null,
+    rejected: b.read && !b.partial ? b.counts.rejected : null,
+  })), [subs.read])
+  // The categories of the brands that approved your videos, from MVP's copy
+  // of TRYBE's list, for the best bets' reasons. Not read: no category said.
+  const [catsOf, setCatsOf] = useState<Record<string, string[]>>({})
+  const approvedIds = windowBrands.filter((b) => (b.approved ?? 0) > 0).map((b) => b.id).sort().join(',')
+  useEffect(() => {
+    if (!approvedIds) return
+    let gone = false
+    fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'categories_of', ids: approvedIds.split(',') }), signal: AbortSignal.timeout(20_000) })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { if (!gone && j?.cats && typeof j.cats === 'object') setCatsOf(j.cats) }).catch(() => {})
+    return () => { gone = true }
+  }, [approvedIds])
   const [d, setD] = useState<HomeRead | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -165,29 +207,58 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     t.top100?.now ? `${t.top100.now} entered the Top 100` : null,
   ].filter(Boolean) : []
 
-  // THE ROW OF TILES, AS TRYBE'S NEW HOME HAS IT (Seb, 2026-12-04: "the row
-  // of tiles at the top. I think that's good"): your last 30 days, each one
-  // opening its page. A number not read says so, never 0.
-  const money = (n: number | null | undefined) => (n == null ? null : `$${Math.round(n).toLocaleString()}`)
+  // THE NEW TOP (the mockup Seb approved, 2026-12-21). A figure not read
+  // says so, never $0.
   const all = subs.read?.all ?? null
-  const tiles = [
-    // TRYBE's wallet: the total coming to you, and Available, Processing and Upcoming in TRYBE's words.
-    { key: 'wallet', icon: <WalletIcon size={16} />, label: 'Coming to you', value: canMoney && wallet?.why === 'ok' && wallet.wallet.total != null ? money(wallet.wallet.total) : null, line: canMoney ? (wallet?.why === 'ok' ? walletLine(wallet.wallet) : walletWhyNot(wallet)) : 'Needs SCOUT on TRYBE', onClick: () => go('analytics'), accent: wallet?.why === 'ok' && (wallet.wallet.available ?? 0) > 0 },
-    { key: 'earned', icon: <DollarSign size={16} />, label: 'Earned', value: canMoney ? money(ads.month?.earned) : null, line: ads.week?.earned != null ? `${money(ads.week.earned)} in the last 7 days` : null, onClick: () => go('analytics') },
-    { key: 'subs', icon: <Clapperboard size={16} />, label: 'Submissions', value: all ? all.total.toLocaleString() : null, line: all ? `${all.approved} approved, ${all.pending} in review` : subs.loading ? 'Reading from TRYBE' : null, onClick: () => go('submissions') },
-    { key: 'brands', icon: <Store size={16} />, label: 'Brands', value: subs.read ? subs.read.brands.length.toLocaleString() : null, line: 'You sent videos to', onClick: () => go('brands') },
-    { key: 'invites', icon: <Mail size={16} />, label: 'Invites', value: inviteCount == null ? null : String(inviteCount), line: inviteCount ? 'Brands asking you to join' : 'None waiting', onClick: () => go('invites'), accent: !!inviteCount },
-    { key: 'owed', icon: <Package size={16} />, label: 'Videos owed', value: samples ? String(samples.here) : null, line: owedSoon ? `${owedSoon} late or due within 3 days` : samples ? 'Samples here, not filmed' : 'From your samples', onClick: () => go('deadlines'), hot: owedSoon > 0 },
-  ]
+  const last7 = canMoney ? (ads.week?.earned ?? null) : null
+  const last30 = canMoney ? (ads.month?.earned ?? null) : null
+  const week = weekChange(last7, earned14)
+  const pace = paceWords(last30, last7)
+  const readAt = ads.read?.at ?? subs.read?.at ?? null
+  const reading = canMoney && (ads.loading || subs.loading || earned14 === undefined)
+  const walletOk = wallet?.why === 'ok' ? wallet.wallet : null
+  // WHAT NEEDS YOU, AS CHIPS: only what was read and is waiting; what was
+  // not read is said apart, so "nothing" is never a read that failed.
+  const chips: NeedChip[] = []
+  if (inviteCount) chips.push({ key: 'invites', text: `${inviteCount} brand${inviteCount === 1 ? '' : 's'} invited you`, onClick: () => go('invites') })
+  if (owedSoon) chips.push({ key: 'owed', text: `${owedSoon} video${owedSoon === 1 ? '' : 's'} late or due in 3 days`, onClick: () => go('deadlines'), late: true })
+  if (inboxRead && unread > 0) chips.push({ key: 'chats', text: `${unread} brand chat${unread === 1 ? '' : 's'} waiting`, onClick: () => go('inbox') })
+  if (queue > 0) chips.push({ key: 'queue', text: `${queue} message${queue === 1 ? '' : 's'} ready to send`, onClick: () => go('queue') })
+  if (samples && samples.here > 0) chips.push({ key: 'film', text: `${samples.here} sample${samples.here === 1 ? '' : 's'} to film`, onClick: () => go('week') })
+  const notRead = [!inboxRead ? 'your TRYBE inbox' : null, inviteCount == null ? 'your invites' : null, samples === null ? 'your samples' : null].filter((x): x is string => !!x)
+  // YOUR BRANDS' PAY CHANGED: What changed's pay moves on brands on your
+  // list in the last 7 days, newest first, each with its change in percent
+  // when both sides are the same kind of pay.
+  const payRows: PayRow[] = yours.filter((c) => c.kind === 'pay' && Date.now() - Date.parse(c.at) <= 7 * 86_400_000).map((c) => {
+    const ch = payChangePct(c.before, c.after)
+    return { brand_id: c.brand_id, name: c.name || 'A brand MVP no longer lists', before: c.before, after: c.after, at: c.at, pct: ch.pct, dir: ch.dir }
+  })
+  // WHY EACH BEST BET: what it shares with the brands that approved you, its
+  // pay against the middle of TRYBE's listed brands, its room and its ads.
+  const middle = (kind: string) => d?.payIndex?.rows.find((r) => r.kind === kind)?.median ?? null
+  const approvedIn = approvedCategories(windowBrands, catsOf)
+  const bets: BetCardIn[] = forYou.map((b) => {
+    const r = betReason({ categories: b.categories, pay_text: b.pay_text, total_creators: b.total_creators, crowd: b.crowd, meta_ads: b.meta_ads, meta_fresh: b.meta_fresh }, { approvedIn, days: 30, flatMiddle: middle('flat'), salesMiddle: middle('gmv') })
+    const pay = b.pay_est?.dollars != null ? `$${Math.round(b.pay_est.dollars).toLocaleString('en-US')} a video` : b.pay_est?.short ? String(b.pay_est.short).slice(0, 40) : null
+    return { brand_id: String(b.brand_id), name: String(b.name), website: b.website ?? null, categories: Array.isArray(b.categories) ? b.categories : [], pay, line: r.line, tags: r.tags, fallback: b.room_pay?.why || b.crowd?.why || null }
+  })
+  const picks = focusPicks(windowBrands, bets[0] ? { id: bets[0].brand_id, name: bets[0].name, why: bets[0].line || bets[0].fallback || 'Your best bet today.' } : null)
+  const focusNote = !canMoney ? 'Your brands show here once SCOUT reads your TRYBE.' : subs.loading ? 'Reading your brands from TRYBE.' : !subs.read ? 'MVP could not read your brands from TRYBE yet.' : picks.some((p) => p.tag !== 'next') ? 'From your last 30 days on TRYBE, as My brands judges them.' : 'No brand has paid you in the last 30 days yet, so MVP names none to focus on.'
 
   return (
     <div className="flex flex-col gap-8">
       {mine && (
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <p className="text-[13px] font-semibold" style={ui.mid}>Your last 30 days on TRYBE</p>
+        <div className="flex flex-col gap-5">
+          <HomeGreeting name={myName} canMoney={canMoney} readAt={readAt} reading={reading} onReadAgain={readAgain} />
+          <MoneyCards canMoney={canMoney} wallet={walletOk} walletWhy={walletOk ? '' : walletWhyNot(wallet)} last7={last7} last30={last30} week={week} pace={pace}
+            sent={all ? all.total : null} approved={all ? all.approved : null} pending={all ? all.pending : null} reading={reading} go={go} />
+          {ads.problem?.text && !ads.loading && last30 == null && canMoney && <p className="text-[13px] inline-flex items-center gap-1.5" style={ui.mid}><AlertTriangle size={14} style={{ color: '#F59E0B' }} /> {ads.problem.text}</p>}
+          <NeedsChips chips={chips} notRead={notRead} waiting={samples === undefined} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <PayChanged rows={payRows} read={yoursRead} failed={yoursFailed} onAll={() => go('changes')} />
+            <WhereToFocus picks={picks} note={focusNote} onAll={() => go('brands')} />
           </div>
-          <div data-tour="home-tiles"><StatTiles tiles={tiles} /></div>
+          {bets.length > 0 && <BetCards bets={bets} aside={forYouWhy ? `For ${forYouWhy}, not on your list yet` : 'Not on your list yet'} onPass={onPass} onAsk={onAsk} onSeeAll={() => go('find')} />}
         </div>
       )}
       {/* ── DO THIS NEXT: one thing first, the two after it under Then ── */}
@@ -256,22 +327,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       {/* ── TODAY'S HUNT: the best brands that joined TRYBE today ─────────── */}
       {mine && hunt}
 
-      {/* ── WHAT NEEDS YOU ────────────────────────────────────────────────── */}
-      {mine && <Section title="What needs you today">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Desk icon={Inbox} label="Brand chats waiting" value={inboxRead ? String(unread) : 'Not read'} line={inboxRead ? (unread ? 'Answer while they are interested' : `All answered. ${repliedWeek} replied this week`) : 'SCOUT reads your TRYBE inbox'} hot={inboxRead && unread > 0} onClick={() => go('inbox')} cta="Open the inbox" />
-          <Desk icon={Send} label="Messages ready to send" value={String(queue)} line={queue ? 'Written in your words, waiting for SCOUT' : 'Nothing written yet'} hot={queue > 0} onClick={() => go(queue ? 'queue' : 'find')} cta={queue ? 'Send them' : 'Find brands'} />
-          <Desk icon={Package} label="Samples here, not filmed" value={samples ? String(samples.here) : 'Not read'} line={samples ? (samples.late ? `${samples.coming} on the way, ${samples.late} late by 3+ weeks` : `${samples.coming} on the way`) : 'From your samples list'} hot={!!samples?.here} onClick={() => go('week')} cta="Plan them" />
-          <Desk icon={Search} label="New brands this week" value={d ? d.newWeek.toLocaleString() : '…'} line="Rank them for your channel" onClick={() => go('find')} cta="Find brands" />
-        </div>
-      </Section>}
-
-      {/* ── YOUR TRYBE, LAST 30 DAYS ──────────────────────────────────────── */}
+      {/* ── YOUR VIDEOS AS ADS, LAST 30 DAYS ──────────────────────────────────────── */}
       {mine && canMoney && (
-        <Section title="Your TRYBE, last 30 days" aside={<button type="button" onClick={() => go('analytics')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Open Earnings</button>}>
+        <Section title="Your videos as ads, last 30 days" aside={<button type="button" onClick={() => go('analytics')} className="font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>Open Earnings</button>}>
           {ads.month ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <Money label="Earned" value={ads.month.earned != null ? `$${Math.round(ads.month.earned).toLocaleString()}` : 'Not read'} line={ads.week?.earned != null ? `$${Math.round(ads.week.earned).toLocaleString()} in the last 7 days` : 'From TRYBE’s Analytics'} />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               <Money label="Running as ads" value={ads.month.liveAds != null ? String(ads.month.liveAds) : 'Not read'} line="Your videos brands run now" />
               <Money label="Brands spent" value={ads.month.spend != null ? `$${Math.round(ads.month.spend).toLocaleString()}` : 'Not read'} line="Running your videos as ads" />
               <Money label="Hook rate" value={ads.month.hookRate != null ? `${Math.round(ads.month.hookRate * 10) / 10}%` : 'Not read'} line="Stopped scrolling in 3 seconds" />
@@ -280,35 +340,6 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
             </div>
           ) : ads.loading ? <p className="text-[13px] inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Reading your earnings from TRYBE through SCOUT&hellip;</p>
             : <Empty>{ads.problem?.text || 'MVP could not read your earnings from TRYBE yet.'}</Empty>}
-        </Section>
-      )}
-
-      {/* ── BEST BETS FOR YOU ─────────────────────────────────────────────── */}
-      {mine && forYou.length > 0 && (
-        <Section id="trybe-best-bets" title="Best bets for you" aside={forYouWhy ? `For ${forYouWhy}, not on your list yet` : 'Not on your list yet'}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {forYou.map((b) => (
-              <BrandOpen key={b.brand_id} id={b.brand_id} name={b.name} lift className="rounded-2xl p-4 flex flex-col gap-2.5" style={ui.card}>
-                <div className="flex items-center gap-3 min-w-0">
-                  <BrandMark name={b.name} website={b.website} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <BrandName id={b.brand_id} name={b.name} className="text-[14px] font-semibold block truncate" style={ui.text} />
-                    <span className="text-[11.5px] block truncate" style={ui.soft}>{(b.categories || []).slice(0, 2).join(', ') || 'No category'}</span>
-                  </div>
-                  {typeof b.pick === 'number' && <span className="text-[18px] font-bold shrink-0" style={{ ...ui.num, ...ui.text }} title="MVP pick, of 100">{Math.round(b.pick)}</span>}
-                </div>
-                <div className="flex gap-1.5 flex-wrap">
-                  {b.pay_est?.dollars != null ? <Tag tone="good">${Math.round(b.pay_est.dollars)} a video</Tag> : b.pay_est?.short ? <Tag>{String(b.pay_est.short).slice(0, 24)}</Tag> : null}
-                  {typeof b.meta_ads === 'number' && b.meta_fresh && b.meta_ads > 0 && <Tag tone="good">{b.meta_ads} Meta ads</Tag>}
-                  {b.stats?.samples === true && <Tag tone="good">Samples</Tag>}
-                  {b.room_pay?.words ? <Tag tone={b.room_pay.tone === 'strong' ? 'good' : b.room_pay.tone === 'fair' ? 'warn' : 'bad'} title={b.room_pay.why}>{b.room_pay.words}</Tag>
-                    : b.crowd?.level === 'open' && <Tag tone="accent">Room for you</Tag>}
-                  {b.is_new && <Tag tone="accent">New</Tag>}
-                </div>
-              </BrandOpen>
-            ))}
-          </div>
-          <button type="button" onClick={() => go('find')} className="self-start text-[13px] font-semibold hover:underline" style={{ color: 'var(--accent-text, var(--accent))' }}>See all of them in Find brands</button>
         </Section>
       )}
 
@@ -504,21 +535,6 @@ function stepIcon(s: NextStep) {
   if (s.key === 'queue') return <Send size={22} />
   if (s.key === 'rest') return <CircleCheck size={22} />
   return <Search size={22} />
-}
-
-function Desk({ icon: Icon, label, value, line, hot, onClick, cta }: { icon: typeof Inbox; label: string; value: string; line: string; hot?: boolean; onClick: () => void; cta: string }) {
-  return (
-    <button type="button" onClick={onClick} className="text-left rounded-2xl p-4 flex flex-col gap-2 transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-md focus-visible:outline focus-visible:outline-2"
-      style={{ ...ui.card, outlineColor: 'var(--accent)', borderColor: hot ? 'rgb(var(--brand-rgb) / 0.45)' : 'var(--border)' }}>
-      <span className="flex items-center justify-between">
-        <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl" style={{ background: hot ? 'var(--accent)' : 'var(--surface-2)', color: hot ? '#fff' : 'var(--text-2)' }}><Icon size={15} /></span>
-        <span className="text-[11.5px] font-semibold" style={{ color: 'var(--accent-text, var(--accent))' }}>{cta}</span>
-      </span>
-      <span className="text-[28px] font-bold leading-none mt-1" style={{ ...ui.num, ...ui.text }}>{value}</span>
-      <span className="text-[12.5px] font-semibold" style={ui.text}>{label}</span>
-      <span className="text-[11.5px] leading-snug" style={ui.soft}>{line}</span>
-    </button>
-  )
 }
 
 function Money({ label, value, line }: { label: string; value: string; line: string }) {

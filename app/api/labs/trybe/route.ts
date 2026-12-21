@@ -3730,6 +3730,21 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     return NextResponse.json({ ok: true })
   }
 
+  if (action === 'categories_of') {
+    // WHY A BEST BET (lib/trybe-home-top betReason): the categories of the
+    // brands that approved a member's videos, from MVP's copy of TRYBE's
+    // list. Ids only come in; nothing about the member is kept.
+    const ids = (Array.isArray(body.ids) ? body.ids : []).filter((x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(x)).slice(0, 300)
+    if (!ids.length) return NextResponse.json({ ok: true, cats: {} })
+    const { data, error: ce } = await admin.from('trybe_directory').select('brand_id, categories').in('brand_id', ids)
+    if (ce) return NextResponse.json({ error: ce.message }, { status: 500 })
+    const cats: Record<string, string[]> = {}
+    for (const r of (data || []) as Array<{ brand_id: string; categories: unknown }>) {
+      if (Array.isArray(r.categories)) cats[r.brand_id] = r.categories.filter((c): c is string => typeof c === 'string').slice(0, 6)
+    }
+    return NextResponse.json({ ok: true, cats })
+  }
+
   if (action === 'home') {
     // THE TRYBE HOME (lib/trybe-home): what moved on TRYBE, from MVP's daily
     // copy. The same for every member, so it is worked out once and kept 20

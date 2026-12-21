@@ -59,7 +59,7 @@ check('still for people who ask for less motion', /prefers-reduced-motion: reduc
 check('seen or skipped is remembered, and a browser that will not keep it never breaks', /function markSeen[\s\S]*?try \{ window\.localStorage\.setItem/.test(T) && /try \{ return !!window\.localStorage\.getItem/.test(T))
 
 // ── where it is: one host for every page ──
-const H = read('components/labs/TrybeHome.tsx'), N = read('components/labs/TrybeNav.tsx'), O = read('components/labs/TrybeOutreach.tsx')
+const H = read('components/labs/TrybeHome.tsx') + read('components/labs/TrybeHomeTop.tsx'), N = read('components/labs/TrybeNav.tsx'), O = read('components/labs/TrybeOutreach.tsx')
 const HOST = read('components/tour/TourHost.tsx'), HERO = read('components/layout/PageHero.tsx'), SHELL = read('components/layout/DashboardShellV2.tsx')
 check('Home marks the tiles and Do this next; the week line is the one bar at the top', ['home-tiles', 'do-next'].every((n) => H.includes(`data-tour="${n}"`)) && O.includes('data-tour="your-week"') && !H.includes('data-tour="your-week"'))
 check('each job in the menu is marked by its id', N.includes('data-tour={`nav-${g.id}`}'))

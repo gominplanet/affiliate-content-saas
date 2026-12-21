@@ -29,8 +29,9 @@ check('no dash in the line', !DASH.test(walletLine(w!)))
 
 // ── on TRYBE's home ──
 const H = read('components/labs/TrybeHome.tsx'), U = read('components/labs/useTrybeWallet.ts')
-check('Coming to you leads the tiles: TRYBE’s total, then its three parts; opens Earnings', /\{ key: 'wallet', icon: <WalletIcon size=\{16\} \/>, label: 'Coming to you'/.test(H) && /walletLine\(wallet\.wallet\)/.test(H) && H.indexOf("key: 'wallet'") < H.indexOf("key: 'earned'"))
-check('not read is said (older SCOUT, TRYBE not answering), never $0', /value: canMoney && wallet\?\.why === 'ok' && wallet\.wallet\.total != null \? money\(wallet\.wallet\.total\) : null/.test(H) && /'Comes with the newest SCOUT'/.test(U) && /r\.error === 'not-allowed'\) read = \{ wallet: null, why: 'update-scout' \}/.test(U))
+const TOP = read('components/labs/TrybeHomeTop.tsx')
+check('Coming to you leads the money cards: TRYBE’s total, then its three parts; opens Earnings', /<Card label="Coming to you" accent onClick=\{\(\) => go\('analytics'\)\}>/.test(TOP) && /walletLine\(wallet\)/.test(TOP) && TOP.indexOf('label="Coming to you"') < TOP.indexOf('label="Last 7 days"'))
+check('not read is said (older SCOUT, TRYBE not answering), never $0', /wallet && wallet\.total != null \? <Big><Cash n=\{wallet\.total\} \/><\/Big> : <Big muted>/.test(TOP) && /walletWhy=\{walletOk \? '' : walletWhyNot\(wallet\)\}/.test(H) && /'Comes with the newest SCOUT'/.test(U) && /r\.error === 'not-allowed'\) read = \{ wallet: null, why: 'update-scout' \}/.test(U))
 check('read through SCOUT at TRYBE’s own address, kept 5 minutes, never throwing', WALLET_PATH === '/backend/api/creator/wallet/balance' && /requestTrybeApi\('GET', WALLET_PATH\)/.test(U) && /KEEP_MS = 5 \* 60_000/.test(U) && /catch \{\n    read = \{ wallet: null, why: 'failed' \}/.test(U))
 
 // ── SCOUT 1.64.0 allows that one read ──

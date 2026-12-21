@@ -3438,7 +3438,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // Today's Hunt (Huntr's, Seb 2026-11-30): the best brands that joined TRYBE today.
         hunt={<TrybeBestNew today scoutOpens={scoutOpens} onSeeAll={seeNew} actions={peekActions} />}
         // The row of tiles (Seb, 2026-12-04): invites from TRYBE's own inbox, and the videos due soon.
-        inviteCount={boxInvites ? boxInvites.invites.length : null} owedSoon={dueSoon} />}
+        inviteCount={boxInvites ? boxInvites.invites.length : null} owedSoon={dueSoon}
+        // The new top (Seb, 2026-12-21: "yes build as shown"): the greeting's
+        // name, Not for me and Write my request on each best bet, and whether
+        // What changed was read (so no pay change is never a failed read).
+        myName={inbox?.myName || ''}
+        onPass={preview ? undefined : async (id) => { const b = live?.brands.find(x => x.brand_id === id); return b ? pass(b) : false }}
+        onAsk={peekActions?.message}
+        yoursRead={!!changes} yoursFailed={!changes ? (changesError || (preview ? 'a preview does not read it' : null)) : null} />}
 
       {/* INVITES, ITS OWN PAGE (Seb, 2026-12-03): every brand that invited you
           on TRYBE, what it pays and said, MVP's read, scripts, and Accept on

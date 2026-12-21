@@ -17,8 +17,8 @@ export type WalletRead =
 let kept: { at: number; read: WalletRead } | null = null
 const KEEP_MS = 5 * 60_000
 
-export async function readTrybeWallet(): Promise<WalletRead> {
-  if (kept && Date.now() - kept.at < KEEP_MS) return kept.read
+export async function readTrybeWallet(fresh = false): Promise<WalletRead> {
+  if (!fresh && kept && Date.now() - kept.at < KEEP_MS) return kept.read
   let read: WalletRead
   try {
     const r = await requestTrybeApi('GET', WALLET_PATH).catch(() => null)
@@ -36,15 +36,17 @@ export async function readTrybeWallet(): Promise<WalletRead> {
   return read
 }
 
-/** The wallet for a page: null while reading or when SCOUT cannot read TRYBE. */
-export function useTrybeWallet(on: boolean): WalletRead | null {
+/** The wallet for a page: null while reading or when SCOUT cannot read TRYBE.
+ *  A new `again` reads TRYBE afresh (the home's Read again). */
+export function useTrybeWallet(on: boolean, again = 0): WalletRead | null {
   const [read, setRead] = useState<WalletRead | null>(null)
   useEffect(() => {
     if (!on) return
     let gone = false
-    void readTrybeWallet().then((r) => { if (!gone) setRead(r) })
+    if (again > 0) setRead(null)
+    void readTrybeWallet(again > 0).then((r) => { if (!gone) setRead(r) })
     return () => { gone = true }
-  }, [on])
+  }, [on, again])
   return read
 }
 

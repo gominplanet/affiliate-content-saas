@@ -65,7 +65,7 @@ check('the new TRYBE opens on its home, with the new menu, and drops the old num
 check('members keep the page they know', /: <TrybeMenu tab=\{tab\}/.test(U) && /\{tab === 'home' && v2 && <TrybeHome/.test(U))
 const H = read('components/labs/TrybeHome.tsx')
 check('every brand on the home opens its page', (H.match(/<BrandName id=/g) || []).length >= 4)
-check('the home opens with best bets for the creator\'s niche, not yet on their list, each opening its page', /const bestBets = \(live\?\.brands \|\| \[\]\)\.filter\(b => !b\.status \|\| b\.status === 'new'\)/.test(U) && /forYou=\{bestBets\}/.test(U) && /Best bets for you/.test(H))
+check('the home opens with best bets for the creator\'s niche, not yet on their list, each opening its page', /const bestBets = \(live\?\.brands \|\| \[\]\)\.filter\(b => !b\.status \|\| b\.status === 'new'\)/.test(U) && /forYou=\{bestBets\}/.test(U) && /Best bets for you today/.test(read('components/labs/TrybeHomeTop.tsx')) && /<BrandOpen key=\{b\.brand_id\} id=\{b\.brand_id\} name=\{b\.name\} lift/.test(read('components/labs/TrybeHomeTop.tsx')))
 {
   const B = read('components/labs/TrybeBriefCheck.tsx')
   const UP = read('components/labs/TrybeUpload.tsx')
@@ -77,7 +77,7 @@ check('Find brands in the new TRYBE starts with finding brands: the saved setup 
 // YOUR MESSAGE AND INTRO VIDEO (Seb, 2026-12-16: "users won't know where to edit their outgoing message and introductory video").
 check('the folded card names both, shows the message and where the intro stands, with an Edit button for each', /<h3 className="text-\[16px\] font-bold">Your message and intro video<\/h3>/.test(U) && /openAt\('trybe-core-message', true\)\} [^>]*>[^<]*<Pencil size=\{13\} \/> Edit message<\/button>/.test(U) && /openAt\('trybe-intro-video'\)/.test(U) && /'Change intro video' : 'Add intro video'/.test(U) && /<div id="trybe-intro-video"><TrybeIntroVideo core=\{core\} onState=\{setIntroState\}/.test(U) && /MVP could not check your intro video just now\./.test(U) && !/Your outreach setup/.test(U))
 check('the intro video says where it stands, or that it could not be read, never nothing', /if \(read === 'failed'\) stateRef\.current\?\.\('failed'\)/.test(read('components/labs/TrybeIntroVideo.tsx')) && /else if \(read === 'yes'\) stateRef\.current\?\.\(\{ has: !!video, off \}\)/.test(read('components/labs/TrybeIntroVideo.tsx')))
-check('the home shows your own TRYBE money for 30 days, from the same read as Earnings', /const ads = useTrybeAds\(canMoney, '30d'\)/.test(H) && /Your TRYBE, last 30 days/.test(H) && /canMoney=\{canMyBrands\}/.test(U))
+check('the home shows your own TRYBE money for 30 days, from the same read as Earnings', /const ads = useTrybeAds\(canMoney, '30d'\)/.test(H) && /const last30 = canMoney \? \(ads\.month\?\.earned \?\? null\) : null/.test(H) && /<MoneyCards /.test(H) && /canMoney=\{canMyBrands\}/.test(U))
 check('an earnings read that failed says why, never zeros', /ads\.problem\?\.text \|\| 'MVP could not read your earnings from TRYBE yet\.'/.test(H) && /'Not read'/.test(H))
 check('the home says what changed this week on brands already on your list, newest first', /yours=\{\(changes\?\.changes \|\| \[\]\)\.filter\(c => c\.yours\)/.test(U) && /Your brands this week/.test(H))
 check('a count that failed says so, with a way to try again', /MVP could not count this week/.test(H) && /Try again/.test(H))

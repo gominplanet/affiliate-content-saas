@@ -24,6 +24,7 @@ import { useTrybeAds, type AdsRead } from '@/components/labs/useTrybeAds'
 import { brandAdTotals } from '@/lib/trybe-analytics'
 import { adLibraryUrl } from '@/lib/trybe-pick'
 import TrybeLink from '@/components/labs/TrybeLink'
+import TrybeMyBrandsTable from '@/components/labs/TrybeMyBrandsTable'
 import { AmazonLine } from '@/components/labs/TrybeFinderControls'
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
 import { type Pooled, POOL_MIN } from '@/lib/trybe-changes'
@@ -174,6 +175,7 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
     return b
   }), [brands, subs])
   const judged = useMemo(() => judgeBrands(filled), [filled])
+  const verdictOf = useMemo(() => Object.fromEntries(judged.map((j) => [j.brand.id, j.verdict])), [judged])
   // THE AMAZON MATCH for each brand you work with (Seb, 2026-10-14).
   const amzBrands = useMemo(() => judged.map((j) => ({ id: j.brand.id, name: j.brand.name })), [judged])
   const amz = useTrybeAmazon(amzBrands, [], amzBrands.length > 0)
@@ -287,6 +289,10 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
           <Tile label="Focus brands" value={String(totals.focus.length)} hint={totals.focusShare != null && totals.focus.length ? `${Math.round(totals.focusShare * 100)}% of what you earned` : 'none has paid yet'} tone={totals.focus.length ? GREEN : undefined} />
           <Tile label="Stuck in review" value={subProgress && subProgress.done < subProgress.of ? '…' : String(stuck.reduce((n, x) => n + x.list.length, 0))} hint={`over ${STUCK_DAYS} days`} tone={stuck.length ? AMBER : undefined} />
         </div>
+
+        {/* AT A GLANCE (Seb, 2026-12-21): pay per approved video and share of
+            your earnings, for 7 days, 30 days or all time. */}
+        <TrybeMyBrandsTable allTime={filled} verdictOf={verdictOf} />
 
         {locks.length > 0 && (
           <section className={card} style={{ ...cardStyle, borderColor: 'rgba(220,38,38,0.35)' }}>

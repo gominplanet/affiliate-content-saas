@@ -94,7 +94,7 @@ export const TRYBE_HOME_TOUR: Tour = {
   steps: [
     { title: 'Welcome to TRYBE on MVP', body: 'A one minute look at where everything is. Next and Back move through it, and Skip tour closes it.' },
     { target: ['your-week'], title: 'Your week, in one line', body: 'What changed for your brands this week, the best bets MVP found for you, replies waiting and messages ready to send. Press any part to open it.' },
-    { target: ['home-tiles'], title: 'Your last 30 days at a glance', body: 'What is coming to you from TRYBE, what you earned, your submissions, the brands you sent videos to, invites waiting and the sample videos you owe. Press any tile to open it.' },
+    { target: ['home-tiles'], title: 'Your money at a glance', body: 'What is coming to you from TRYBE, what you earned in the last 7 days against the 7 before, your last 30 days a day, and how many of your videos brands approved. Press any card to open it. Under it: what needs you, your brands’ pay changes and where to focus.' },
     { target: ['do-next'], title: 'Do this next', body: 'The one thing that matters most right now: a sample video close to its date, a brand waiting on your reply, an invite. Its button opens the page that deals with it.' },
     { target: ['nav-home'], title: 'Deadlines and invites', body: 'Under Home: every sample video you owe with its due date and your sample score, and the brands that invited you. A red number means something waits.' },
     { target: ['nav-find', 'nav-get'], title: 'Find brands', body: 'Search every brand on TRYBE, ranked for your channel, and ask the ones you like to work with you, in your own words.' },

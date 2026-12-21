@@ -69,7 +69,7 @@ const H = read('components/labs/TrybeHome.tsx')
 const O = read('components/labs/TrybeOutreach.tsx')
 check('Today is the creator’s own in the new menu, What changed holds the market', /<TrybeHome view=\{layout \? 'today' : 'all'\}/.test(O) && /\{tab === 'changes' && (!lockedTab && )?layout && <TrybeHome view="market"/.test(O))
 check('the market lists show only where the market is', ['POURING MONEY INTO META', 'PAY ', 'TIERS AND TOP 100'].every((t) => new RegExp(`── ${t}[^\\n]*\\n\\s*\\{market && d && \\(`).test(H)) && /\{market && d\?\.payIndex/.test(H))
-check('the creator’s own parts show only on Today', /\{mine && <Section title="What needs you today">/.test(H) && /\{mine && canMoney && \(/.test(H) && /\{mine && forYou\.length > 0 && \(/.test(H) && /\{mine && yours\.length > 0 && \(/.test(H))
+check('the creator’s own parts show only on Today', /\{mine && \(\s*<div className="flex flex-col gap-5">\s*<HomeGreeting /.test(H) && /\{mine && canMoney && \(/.test(H) && /\{bets\.length > 0 && <BetCards /.test(H) && /\{mine && yours\.length > 0 && \(/.test(H))
 check('Today leads with what waits for the creator, and opens What changed', /\? \(todo\.length \? `\$\{todo\.join\(', '\)\}\.` : inboxRead \? 'You are all caught up\.'/.test(H) && /See what changed<\/button>/.test(H))
 check('new brands are listed once: What changed has its own', /\{view === 'all' && d && d\.fresh\.length > 0 && \(/.test(H))
 
