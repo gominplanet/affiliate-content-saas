@@ -9,7 +9,7 @@ import { readTopEntries } from '../lib/trybe-working'
 import { topCreators, placesByCategory, creatorKey } from '../lib/trybe-creators'
 import { normalizeSearch, searchTerm, matchScore, matchCreators, profileIdentity, profileFields, profileReadWords, topDayRows, creatorHistory, liveMove, moveWords, dayBefore, type SavedTopRow } from '../lib/trybe-creator-search'
 import { FREE_ACTIONS } from '../lib/trybe-free'
-import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands, ownNumbers, ownBrands } from '../lib/trybe-rank-check'
+import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands, ownNumbers, ownBrands, listCarriesWho, salesInWords, ownBrandTable } from '../lib/trybe-rank-check'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -179,6 +179,32 @@ check('own numbers: capped', ownNumbers({ metrics: Object.fromEntries(Array.from
 const mb = ownBrands(myAnalytics)
 check('own brands: most earned first, three, ids SCOUT allows', mb.map((b) => b.name).join(',') === 'Beta,Delta,Alpha')
 check('own brands: none when the answer has none', ownBrands({ data: {} }).length === 0)
+// A brand's leaderboard has only names and places (Seb's check, 2026-12-21).
+check('a names-only leaderboard cannot say who is in it', !listCarriesWho({ data: { leaderboard: [{ name: 'A B', photoUrl: 'https://x.example/p.jpg', place: 1, topSellingProductName: 'Cap' }] } }))
+check('a leaderboard with ids can', listCarriesWho({ data: { leaderboard: [{ creatorId: 'c-1234', place: 1 }] } }) && listCarriesWho([{ creator: { username: 'abc' } }]))
+const RCK = read('components/labs/TrybeRankCheck.tsx')
+check('place check never says you are not in a names-only leaderboard', /canTell \? `You are not among/.test(RCK) && /lists only names, photos and places/.test(RCK))
+// TRYBE's own words beside each brand's earnings.
+check('sales in TRYBE\u2019s words', salesInWords('$10K sales \u00b7 Bonus') === 10_000 && salesInWords('$1.2M sales') === 1_200_000 && salesInWords('$950 sales') === 950 && salesInWords('$2,500 in sales') === 2500)
+check('words with no sales are null', salesInWords('Bonus') === null && salesInWords('$10K earned') === null && salesInWords(null) === null)
+const tbl = ownBrandTable(
+  { data: { earningsByBrand: [
+    { brand: { id: 'b-1', name: 'NOBL' }, earnings: 3750.85, detail: '$10K sales \u00b7 Bonus' },
+    { brand: { id: 'b-2', name: 'Attaboy' }, earnings: { amount: 120 }, detail: 'Per video' },
+    { brand: { id: 'b-3', name: 'Joan' }, earnings: 900 },
+  ] } },
+  { data: { brandStats: {
+    'b-1': { brandName: 'NOBL', commissionEnrollment: { program: { type: 'PERCENTAGE', commissionPercentage: 10 } } },
+    'b-2': { brandName: 'Attaboy', commissionEnrollments: [{ program: { type: 'PERCENTAGE', commissionPercentage: 20 } }] },
+    'b-3': { brandName: 'Joan', commissionEnrollment: { program: { type: 'FLAT', commissionPercentage: 5 } } },
+  } } },
+)
+check('brand table: most earned first', tbl.map((t) => t.name).join(',') === 'NOBL,Joan,Attaboy')
+check('brand table: earned, words and sales in words', tbl[0].earned === 3750.85 && tbl[0].words === '$10K sales \u00b7 Bonus' && tbl[0].salesInWords === 10_000)
+check('brand table: commission from either enrollment', tbl[0].commission === 10 && tbl[2].commission === 20)
+check('brand table: a flat program has no percentage', tbl[1].commission === null && tbl[1].words === null)
+check('brand table: no stats still lists earnings', ownBrandTable({ data: { earningsByBrand: [{ brand: { id: 'x-1', name: 'X' }, earnings: 5 }] } }, null)[0].commission === null)
+check('place check shows the brand table', /ownBrandTable\(kept\.analytics, kept\.stats\)/.test(RCK))
 check('place check reads the contexts too', /\/backend\/api\/contexts'/.test(read('components/labs/TrybeRankCheck.tsx')))
 check('place check uses your own brands for leaderboards', /ownBrands\(r\.json\)/.test(read('components/labs/TrybeRankCheck.tsx')))
 

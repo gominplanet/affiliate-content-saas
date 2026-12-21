@@ -14,7 +14,7 @@ import { Loader2, Search } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { SAMPLE_SCORE_PATH } from '@/lib/trybe-sample-score'
 import { profileIdentity } from '@/lib/trybe-creator-search'
-import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands, ownNumbers, ownBrands, type Shape } from '@/lib/trybe-rank-check'
+import { shapeOf, rankishFields, selfIn, readWords, rankCheckBrands, ownNumbers, ownBrands, listCarriesWho, ownBrandTable, type Shape, type OwnBrandRow } from '@/lib/trybe-rank-check'
 import { rankIdentity } from '@/lib/trybe-ranking'
 
 interface Row {
@@ -29,7 +29,11 @@ interface Row {
   who?: string
   /** Everything your own answer holds under some names, value by value. */
   detail?: Array<{ path: string; value: string }>
+  /** Your brands: earned, TRYBE's words and commission, from your own two answers. */
+  table?: OwnBrandRow[]
 }
+
+const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 const whoWords = (json: unknown) => {
   const i = rankIdentity(json)
@@ -65,15 +69,23 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
       push({ label, path, words: readWords(r), ok: r.ok, shape: r.ok ? shapeOf(r.json) : undefined, own: r.ok ? rankishFields(r.json) : undefined, who: r.ok ? whoWords(r.json) : undefined })
     }
     let brands = topBrands
+    const kept: Record<string, unknown> = {}
     for (const [label, path, keys] of [
-      ['Your brand stats, last 30 days', '/backend/api/creator/v2/brands/stats?period=30d', ['brandStats']],
-      ['Your analytics, last 30 days', '/backend/api/creator/v2/analytics?period=30d', ['metrics', 'spendSummary', 'spendShare', 'earnings', 'activeAds', 'metricTooltips', 'unreportedMetrics', 'earningsByBrand']],
+      ['Your brand stats, last 30 days', '/backend/api/creator/v2/brands/stats?period=30d', []],
+      ['Your analytics, last 30 days', '/backend/api/creator/v2/analytics?period=30d', ['metrics', 'spendSummary', 'spendShare', 'earnings', 'activeAds', 'unreportedMetrics', 'notReportedBy', 'notReportedReasons']],
       ['Your sample score', SAMPLE_SCORE_PATH, []],
     ] as const) {
       const r = await requestTrybeApi('GET', path)
       // Your own brands' leaderboards are where you may be listed.
       if (r.ok && path.includes('/analytics?')) { const mine = ownBrands(r.json); if (mine.length) brands = mine }
+      if (r.ok) kept[path.includes('/analytics?') ? 'analytics' : path.includes('/stats?') ? 'stats' : 'other'] = r.json
       push({ label, path, words: readWords(r), ok: r.ok, shape: r.ok ? shapeOf(r.json) : undefined, own: r.ok ? rankishFields(r.json) : undefined, detail: r.ok && keys.length ? ownNumbers(r.json, [...keys]) : undefined })
+    }
+    // Your brands in one table: what you earned, TRYBE's words beside it
+    // ("$10K sales \u00b7 Bonus"), and each brand's commission.
+    if (kept.analytics) {
+      const table = ownBrandTable(kept.analytics, kept.stats)
+      push({ label: 'Your brands, last 30 days', path: 'your analytics and brand stats above', words: `${table.length} brand${table.length === 1 ? '' : 's'} you earned from`, ok: true, table })
     }
     // A brand's leaderboard holds other creators: its shape only, and where
     // the member is in it, if they are.
@@ -81,10 +93,12 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
       const path = `/backend/api/creator/v2/brands/${b.id}/leaderboard`
       const r = await requestTrybeApi('GET', path)
       const s = r.ok ? selfIn(r.json, me.ids, me.handles) : null
+      // Only say you are not in it when its entries say who each creator is.
+      const canTell = r.ok && listCarriesWho(r.json) && (me.ids.length > 0 || me.handles.length > 0)
       push({
         label: `${b.name} leaderboard`, path, words: readWords(r), ok: r.ok, shape: r.ok ? shapeOf(r.json) : undefined,
         own: s?.fields,
-        self: !r.ok ? undefined : s ? `You are entry ${s.at} of the ${s.of} in this answer.` : `You are not among the ${shapeOf(r.json).count} entries in this answer.`,
+        self: !r.ok ? undefined : s ? `You are entry ${s.at} of the ${s.of} in this answer.` : canTell ? `You are not among the ${shapeOf(r.json).count} entries in this answer.` : !listCarriesWho(r.json) ? 'This leaderboard lists only names, photos and places, no TRYBE id or username, so MVP cannot tell whether you are in it.' : 'MVP does not know your TRYBE id or username, so it cannot tell whether you are in this leaderboard.',
       })
     }
     setBusy(false)
@@ -114,6 +128,31 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
               {r.self && <p className="font-semibold">{r.self}</p>}
               {r.who && <p className="font-semibold">{r.who}</p>}
               {r.detail && r.detail.length > 0 && <p className="break-words">Your own values: {r.detail.map((f) => `${f.path} = ${f.value}`).join(', ')}</p>}
+              {r.table && r.table.length > 0 && (() => {
+                const named = r.table.filter((t) => t.salesInWords != null)
+                const sum = named.reduce((n, t) => n + (t.salesInWords ?? 0), 0)
+                const earned = r.table.reduce((n, t) => n + (t.earned ?? 0), 0)
+                return (
+                  <div className="space-y-1">
+                    <p>Earned in all: <span className="font-semibold tabular-nums">{usd(earned)}</span>. TRYBE&rsquo;s own words name sales for {named.length} of {r.table.length} brands{named.length ? <>, adding up to <span className="font-semibold tabular-nums">{usd(sum)}</span> as TRYBE rounds them</> : ''}.</p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-[11.5px]">
+                        <thead><tr className="text-left" style={{ color: 'var(--text-soft)' }}><th className="pr-3 font-semibold">Brand</th><th className="pr-3 font-semibold text-right">Earned</th><th className="pr-3 font-semibold">TRYBE&rsquo;s words</th><th className="font-semibold text-right">Commission</th></tr></thead>
+                        <tbody>
+                          {r.table.map((t) => (
+                            <tr key={t.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                              <td className="pr-3 py-0.5">{t.name}</td>
+                              <td className="pr-3 py-0.5 text-right tabular-nums">{t.earned != null ? usd(t.earned) : 'not sent'}</td>
+                              <td className="pr-3 py-0.5">{t.words || 'none'}</td>
+                              <td className="py-0.5 text-right tabular-nums">{t.commission != null ? `${t.commission}%` : 'none'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )
+              })()}
               {r.own && <p className="break-words">{r.own.length ? `Place or sales range fields in your own record: ${r.own.map((f) => `${f.path} = ${f.value}`).join(', ')}` : 'No place or sales range field in your own record.'}</p>}
             </li>
           ))}

@@ -191,3 +191,79 @@ export function ownBrands(json: unknown, max = 3): Array<{ id: string; name: str
   }
   return out.sort((a, b) => b.n - a.n).slice(0, max).map(({ id, name }) => ({ id, name }))
 }
+
+/** Whether a list's entries say who each creator is (an id or a username),
+ *  so MVP can tell whether the member is in it. A brand's leaderboard lists
+ *  only a name, a photo, a place and a product (Seb's check, 2026-12-21), so
+ *  "you are not in it" cannot be said from it. Pure. */
+export function listCarriesWho(json: unknown): boolean {
+  const found = listOf(json)
+  if (!found) return false
+  const has = (v: unknown, depth: number): boolean => {
+    if (depth > 2 || !isObj(v)) return false
+    return Object.entries(v).some(([k, w]) => ((/^_?id$|_id$|Id$/.test(k) || /(user_?name|handle)$/i.test(k)) && (typeof w === 'string' || typeof w === 'number')) || (isObj(w) && has(w, depth + 1)))
+  }
+  return found.list.some((e) => has(e, 0))
+}
+
+/** "$10K sales · Bonus" as a number: 10000. "$1.2M sales" is 1200000. Null
+ *  when the words name no sales. TRYBE rounds these. Pure. */
+export function salesInWords(s: unknown): number | null {
+  if (typeof s !== 'string') return null
+  const m = s.match(/\$\s*([\d,]+(?:\.\d+)?)\s*([KkMm])?\+?\s*(?:in\s+)?sales\b/i)
+  if (!m) return null
+  const n = Number(m[1].replace(/,/g, '')) * (m[2] ? (/k/i.test(m[2]) ? 1_000 : 1_000_000) : 1)
+  return Number.isFinite(n) ? n : null
+}
+
+export interface OwnBrandRow {
+  id: string
+  name: string
+  /** What the member earned from the brand in the period, as TRYBE says. */
+  earned: number | null
+  /** TRYBE's own words beside it ("$10K sales · Bonus"). */
+  words: string | null
+  /** Sales named in those words, when they name any. */
+  salesInWords: number | null
+  /** The brand's commission percentage, when it pays a percentage. */
+  commission: number | null
+}
+
+/** The member's own brands in one table: what they earned and TRYBE's words
+ *  for each (their analytics' earnings by brand), and each brand's commission
+ *  percentage (their brand stats). Most earned first. Pure. */
+export function ownBrandTable(analytics: unknown, brandStats: unknown): OwnBrandRow[] {
+  const a = isObj(analytics) && isObj(analytics.data) ? analytics.data : analytics
+  const list = isObj(a) && Array.isArray(a.earningsByBrand) ? a.earningsByBrand : []
+  const s = isObj(brandStats) && isObj(brandStats.data) ? brandStats.data : brandStats
+  const stats = isObj(s) ? s.brandStats : null
+  const statsOf = (id: string): Obj | null => {
+    if (isObj(stats) && isObj(stats[id])) return stats[id] as Obj
+    if (Array.isArray(stats)) return (stats.find((x) => isObj(x) && (String(x.brandId ?? x.id ?? '') === id)) as Obj | undefined) ?? null
+    return null
+  }
+  const pct = (st: Obj | null): number | null => {
+    if (!st) return null
+    const enr = [st.commissionEnrollment, ...(Array.isArray(st.commissionEnrollments) ? st.commissionEnrollments : [])]
+    for (const e of enr) {
+      const p = isObj(e) && isObj(e.program) ? e.program : null
+      if (p && (p.type == null || /percent/i.test(String(p.type))) && typeof p.commissionPercentage === 'number' && Number.isFinite(p.commissionPercentage)) return p.commissionPercentage
+    }
+    return null
+  }
+  const money = (v: unknown): number | null => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v
+    if (isObj(v)) for (const k of ['amount', 'value', 'total']) if (typeof v[k] === 'number' && Number.isFinite(v[k])) return v[k] as number
+    return null
+  }
+  const rows: OwnBrandRow[] = []
+  for (const e of list) {
+    if (!isObj(e)) continue
+    const b = isObj(e.brand) ? e.brand : e
+    const id = typeof b.id === 'string' || typeof b.id === 'number' ? String(b.id) : ''
+    if (!id || rows.some((r) => r.id === id)) continue
+    const words = typeof e.detail === 'string' && e.detail.trim() && !/^https?:/i.test(e.detail) ? e.detail.trim().slice(0, 80) : null
+    rows.push({ id, name: typeof b.name === 'string' && b.name.trim() ? b.name.trim().slice(0, 60) : 'A brand', earned: money(e.earnings), words, salesInWords: salesInWords(words), commission: pct(statsOf(id)) })
+  }
+  return rows.sort((x, y) => (y.earned ?? -1) - (x.earned ?? -1))
+}
