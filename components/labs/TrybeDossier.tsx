@@ -28,6 +28,7 @@ import { readTrybePublic, publicWhyWords, type PublicResult } from '@/lib/trybe-
 import { CHANGE_WORDS } from '@/lib/trybe-changes'
 import { GRADE, ui, Section, Tag, Meter, ScoreRing, Figure, AreaChart, Btn, TEST, payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
 import TrybeLink from '@/components/labs/TrybeLink'
+import TrybeTopSellers from '@/components/labs/TrybeTopSellers'
 import { BrandProof, CountedByChip, RetainerBadge } from '@/components/labs/TrybeFinderControls'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import type { PeekActions } from '@/components/labs/TrybeBrandPeek'
@@ -647,6 +648,11 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               {d.pub.read && d.pub.products.length > 9 && <p className="text-[12px]" style={ui.soft}>And {d.pub.products.length - 9} more on TRYBE.</p>}
             </Section>
           )}
+
+          {/* ── TOP SELLERS FOR IT ON TRYBE (Seb, 2026-12-21): its leaderboard,
+              read just now through SCOUT, with the product each top seller
+              sells most. Places and products only: TRYBE sends no sales. ── */}
+          {(listing || d) && <TrybeTopSellers brandId={brandId} name={title} canRead={canDetails} isAdmin={isAdmin} />}
 
           {/* ── ON THE BOARD (Seb, 2026-11-16, after TrybeDaily's brand drawer):
               its days in TRYBE's Top 100 from the days MVP saved, one square a
