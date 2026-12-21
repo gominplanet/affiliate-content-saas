@@ -6,7 +6,9 @@
 // when that is clear. Run: npx tsx scripts/test-trybe-me.ts
 
 import { readFileSync } from 'node:fs'
-import { meFromChats, ME_MIN_CHATS } from '../lib/trybe-me'
+import { meFromChats, ME_MIN_CHATS, cleanTrybeUsername, publicProfilePath, publicIdentity } from '../lib/trybe-me'
+import { SCOUT_LATEST_VERSION, SCOUT_TRYBE_PROFILE_MIN_VERSION, SCOUT_PERMISSIONS } from '../lib/scout-version'
+import { SCOUT_RELEASES } from '../lib/scout-news'
 
 const failures: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
@@ -50,6 +52,30 @@ check('the module has no imports', !/^import /m.test(read('lib/trybe-me.ts')))
 
 // The Top creators view asks for no words; its admin line says so instead of "0 of 0".
 check('Top creators: no "0 of 0 videos" words line', /creatorsOnly \? 'Top creators asks for no words, so none were read\.'/.test(read('components/labs/TrybeWorking.tsx')))
+
+// ── Your TRYBE username, confirmed on TRYBE (SCOUT 1.75.0) ──
+// Shaped like TRYBE's public profile answer (made-up person).
+const pub = { success: true, data: { username: 'zoe_park', firstName: 'Zoe', lastName: 'Park', photoUrl: 'https://cdn.example.com/p.jpg',
+  profile: { id: 'prof-1111-aaaa', userId: 'user-2222-bbbb', gender: 'Female', birthYear: 1990, country: 'US', city: 'Austin', state: 'Texas', niches: [{ name: 'fitness' }] } } }
+const who = publicIdentity(pub)
+check('the username, the name and the TRYBE ids are read', who.username === 'zoe_park' && who.name === 'Zoe Park' && who.ids.includes('prof-1111-aaaa') && who.ids.includes('user-2222-bbbb'))
+check('nothing else in the answer is taken (birth year, gender, city, photo)', JSON.stringify(who) === JSON.stringify({ username: 'zoe_park', name: 'Zoe Park', ids: ['prof-1111-aaaa', 'user-2222-bbbb'] }))
+check('an answer with no profile gives nothing made up', JSON.stringify(publicIdentity({})) === JSON.stringify({ username: null, name: '', ids: [] }) && publicIdentity(null).ids.length === 0)
+check('a username as SCOUT allows it', cleanTrybeUsername('@zoe_park') === 'zoe_park' && cleanTrybeUsername('zoe.park-1') === 'zoe.park-1' && cleanTrybeUsername('Zoe Park') === null && cleanTrybeUsername('../x') === null && cleanTrybeUsername('..') === null && cleanTrybeUsername('.hidden') === null && cleanTrybeUsername('a') === null)
+check('the public profile address, and none for a username SCOUT would refuse', publicProfilePath('@zoe_park') === '/backend/api/public/creators/zoe_park/profile' && publicProfilePath('bad name') === null)
+const BG = read('extension/background.js')
+const allowLine = BG.split('\n').find((l) => l.includes("method: 'GET'") && l.includes('api\\/public\\/creators')) || ''
+const allowSrc = allowLine.match(/re: \/(.+)\/ \},?$/)
+const allowRe = allowSrc ? new RegExp(allowSrc[1]) : null
+check('SCOUT allows that address, read only, and nothing around it', !!allowRe && allowRe.test('/backend/api/public/creators/zoe_park/profile') && !allowRe.test('/backend/api/public/creators/zoe_park/earnings') && !allowRe.test('/backend/api/public/creators/zoe_park/profile?x=1') && !allowRe.test('/backend/api/public/creators/../profile'))
+const MF = JSON.parse(read('extension/manifest.json')) as { version: string; permissions: string[] }
+check('SCOUT 1.75.0: manifest, the app, the news and the store notes agree', MF.version === SCOUT_LATEST_VERSION && SCOUT_TRYBE_PROFILE_MIN_VERSION === '1.75.0' && SCOUT_RELEASES.some((r) => r.version === '1.75.0') && /(Latest release|Previous): \*\*1\.75\.0\*\*: SCOUT may read one more TRYBE address, read only/.test(read('extension/CHROME-WEB-STORE.md')))
+check('no new permission', JSON.stringify([...MF.permissions].sort()) === JSON.stringify([...SCOUT_PERMISSIONS].sort()))
+const W = read('components/labs/TrybeWorking.tsx')
+check('Find me asks TRYBE only about the member\u2019s own usernames, never the search box', /for \(const \[h, from\] of \[\[kept, 'kept'\], \[mine\?\.tiktok, 'tiktok'\], \[mine\?\.instagram, 'instagram'\]\] as const\)/.test(W) && !/\[q, 'typed'\]/.test(W))
+check('at most three usernames, one at a time', /for \(const o of options\.slice\(0, 3\)\)/.test(W))
+check('found: its TRYBE ids find the member\u2019s videos; an older SCOUT is said', /setMeIds\(found\.ids\)/.test(W) && /this needs SCOUT \$\{SCOUT_TRYBE_PROFILE_MIN_VERSION\}/.test(W))
+check('a username TRYBE does not know is said, never called missing from TRYBE in other words', /TRYBE has no creator by that username\./.test(W))
 
 if (failures.length) {
   console.error('❌ trybe me failed:\n  - ' + failures.join('\n  - '))

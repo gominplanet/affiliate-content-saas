@@ -7,6 +7,7 @@
 // SCOUT and a SCOUT that did not answer each say so, and the release is
 // recorded in the same version everywhere with no new permission.
 import { readFileSync } from 'node:fs'
+import { scoutAtLeast } from '../lib/scout-version'
 import { scoutWindowWords } from '../lib/scout-window'
 import { SCOUT_LATEST_VERSION, SCOUT_WINDOW_MIN_VERSION, SCOUT_PERMISSIONS } from '../lib/scout-version'
 import { SCOUT_RELEASES } from '../lib/scout-news'
@@ -47,7 +48,7 @@ check('it sits in the top bar', /<ScoutTopbarButton \/>/.test(read('components/l
 
 // ── The release ──
 const MF = JSON.parse(read('extension/manifest.json')) as { version: string; permissions: string[] }
-check('SCOUT 1.74.1: manifest, the app, the news and the store notes agree', MF.version === '1.74.1' && SCOUT_LATEST_VERSION === MF.version && SCOUT_WINDOW_MIN_VERSION === '1.74.1' && SCOUT_RELEASES[0].version === '1.74.1' && /Latest release: \*\*1\.74\.1\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
+check('SCOUT 1.74.1 or later: manifest, the app, the news and the store notes agree', scoutAtLeast(MF.version, '1.74.1') && SCOUT_LATEST_VERSION === MF.version && SCOUT_WINDOW_MIN_VERSION === '1.74.1' && SCOUT_RELEASES[0].version === MF.version && SCOUT_RELEASES.some((r) => r.version === '1.74.1') && /(Latest release|Previous): \*\*1\.74\.1\*\*/.test(read('extension/CHROME-WEB-STORE.md')))
 check('no new permission', JSON.stringify([...MF.permissions].sort()) === JSON.stringify([...SCOUT_PERMISSIONS].sort()))
 check('the news line is short and plain', SCOUT_RELEASES[0].notes.every((n) => n.text.length <= 110 && !dash.test(n.text)))
 

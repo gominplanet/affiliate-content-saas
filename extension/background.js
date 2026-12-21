@@ -15929,6 +15929,10 @@ const TRYBE_API_ALLOW = [
   { method: 'GET', re: /^\/backend\/api\/channels\/[A-Za-z0-9-]{6,80}(\/messages)?(\?[\w=&%.-]*)?$/ },
   { method: 'POST', re: /^\/backend\/api\/channels\/[A-Za-z0-9-]{6,80}\/(messages|read)$/ },
   { method: 'GET', re: /^\/backend\/api\/(contexts|inbox|profile)(\?[\w=&%.-]*)?$/ },
+  // 1.75.0: a creator's public TRYBE profile by username, the address TRYBE's
+  // own Profile page reads (Seb, 2026-12-21). MVP asks it only for the
+  // creator's own username, to confirm it on TRYBE and learn their TRYBE id.
+  { method: 'GET', re: /^\/backend\/api\/public\/creators\/[A-Za-z0-9][A-Za-z0-9._-]{1,39}\/profile$/ },
   { method: 'GET', re: /^\/backend\/api\/discovery\/[\w-]+(\?[\w=&%.-]*)?$/ },
   // 1.42.0: the creator's own requests to brands and where each stands
   // (accepted, pending, declined), for MVP's Sent tab. Read only.

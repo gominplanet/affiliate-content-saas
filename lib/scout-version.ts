@@ -8,7 +8,12 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.74.1'
+export const SCOUT_LATEST_VERSION = '1.75.0'
+
+/** YOUR TRYBE USERNAME, CONFIRMED ON TRYBE (lib/trybe-me): SCOUT reads a creator's public TRYBE
+ *  profile by username, the address TRYBE's own Profile page reads (Seb, 2026-12-21), since TRYBE's
+ *  own profile address answers 404. An older SCOUT refuses it; Find me then searches as before. */
+export const SCOUT_TRYBE_PROFILE_MIN_VERSION = '1.75.0'
 
 /** THE SCOUT BUTTON IN MVP'S TOP BAR (lib/scout-window): SCOUT brings its own window up when the member
  *  presses it, opening it again if it was closed (Seb, 2026-12-19). An older SCOUT still opens the window

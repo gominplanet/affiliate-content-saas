@@ -40,7 +40,9 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { keysOf } from '@/lib/trybe-mybrands'
 import { readTopEntries, topEntryFields, openingLine, hookType, hookCounts, middleHalf, HOOK_TYPES, type TopVideoEntry, type HookType } from '@/lib/trybe-working'
 import { topCreators, placesByCategory } from '@/lib/trybe-creators'
-import { normalizeSearch, profileIdentity, profileFields, profileReadWords } from '@/lib/trybe-creator-search'
+import { normalizeSearch } from '@/lib/trybe-creator-search'
+import { cleanTrybeUsername, publicProfilePath, publicIdentity } from '@/lib/trybe-me'
+import { SCOUT_TRYBE_PROFILE_MIN_VERSION } from '@/lib/scout-version'
 import CreatorResults, { useCreatorDays, TrackingLine } from '@/components/labs/TrybeCreatorSearch'
 import TrybeRankCheck from '@/components/labs/TrybeRankCheck'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
@@ -185,43 +187,62 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const websiteOf = useCallback((b: { id: string | null; name: string }) => (b.id && brief[b.id]?.website) || brief[`name:${b.name.toLowerCase()}`]?.website || null, [brief])
   const grouped = useMemo(() => ({ id: allCreators.filter((c) => c.keyKind === 'id').length, username: allCreators.filter((c) => c.keyKind === 'username').length, name: allCreators.filter((c) => c.keyKind === 'name').length }), [allCreators])
 
-  /** FIND ME: the member's own TRYBE username, read from their TRYBE profile
-   *  through SCOUT (GET /backend/api/profile, the read the Inbox already
-   *  makes). When the profile gives none (Seb's screenshot, 2026-12-20), the
-   *  TikTok or Instagram username they connected to MVP, or the one used last
-   *  time, said as where it came from. A failure says why. */
+  /** FIND ME: the member's own TRYBE username, CONFIRMED ON TRYBE (SCOUT
+   *  1.75.0). TRYBE's own profile address answers 404, so MVP asks TRYBE's
+   *  public profile (the address TRYBE's Profile page reads, Seb's capture,
+   *  2026-12-21) for the member's own usernames only: the one Find me used
+   *  last, then the TikTok and Instagram accounts connected to MVP. Never
+   *  what is in the search box: that may be another creator they searched. The first TRYBE knows gives their TRYBE ids,
+   *  so their videos are found by id. Only the username, name and ids are
+   *  taken from it (lib/trybe-me). An older SCOUT, or a username TRYBE does
+   *  not know, searches as before and says so. */
   const findMe = async () => {
     setFindNote(null); setFinding(true)
-    let me: { ids: string[]; handles: string[] } = { ids: [], handles: [] }
-    let why = ''
-    let fields = ''
-    try {
-      const r = await requestTrybeApi('GET', '/backend/api/profile')
-      if (r.ok) me = profileIdentity(r.json)
-      if (!me.handles.length) { why = profileReadWords(r); if (r.ok) fields = profileFields(r.json) }
-    } catch (e) { why = e instanceof Error ? e.message : 'SCOUT did not answer' }
     type Mine = { tiktok: string | null; instagram: string | null }
     const mine: Mine | null = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'creator_days', q: '', me: true }), signal: AbortSignal.timeout(15_000) })
       .then((res) => res.json()).then((d: { mine?: Mine | null }) => d.mine ?? null)
-      .catch(() => null) // the profile and the remembered one only
+      .catch(() => null) // the typed and remembered ones only
     let kept: string | null = null
     try { kept = (JSON.parse(localStorage.getItem(ME_KEY) || 'null') as { handle?: string | null } | null)?.handle ?? null } catch { /* nothing kept */ }
+    const SOURCE: Record<string, string> = { kept: 'the username Find me used last time', tiktok: 'the TikTok account connected to MVP', instagram: 'the Instagram account connected to MVP' }
+    const options: { h: string; from: string }[] = []
+    for (const [h, from] of [[kept, 'kept'], [mine?.tiktok, 'tiktok'], [mine?.instagram, 'instagram']] as const) {
+      const u = cleanTrybeUsername(h)
+      if (u && !options.some((o) => normalizeSearch(o.h) === normalizeSearch(u))) options.push({ h: u, from })
+    }
+    // ON TRYBE: at most three usernames, one at a time.
+    let found: { h: string; from: string; ids: string[]; name: string } | null = null
+    let refused = '' // SCOUT or TRYBE said no to the read itself
+    const asked: string[] = []
+    for (const o of options.slice(0, 3)) {
+      const path = publicProfilePath(o.h)
+      if (!path) continue
+      const r = await requestTrybeApi('GET', path).catch((e) => ({ ok: false as const, status: 0, error: e instanceof Error ? e.message : 'SCOUT did not answer' }))
+      asked.push(`@${o.h} ${r.ok ? 'found' : r.status ? `(${r.status})` : `(${r.error || 'no answer'})`}`)
+      if (r.ok) {
+        const id = publicIdentity(r.json)
+        if (id.username && normalizeSearch(id.username) === normalizeSearch(o.h)) { found = { h: id.username, from: o.from, ids: id.ids, name: id.name }; break }
+        continue
+      }
+      if (r.status === 404) continue // TRYBE has no creator by that username
+      refused = r.error === 'not-allowed' ? `this needs SCOUT ${SCOUT_TRYBE_PROFILE_MIN_VERSION}, which Chrome installs by itself within a day` : r.status ? `TRYBE answered ${r.status}` : r.error || 'SCOUT did not answer'
+      break
+    }
     setFinding(false)
-    const SOURCE: Record<string, string> = { tiktok: 'the TikTok account connected to MVP', instagram: 'the Instagram account connected to MVP', kept: 'the username you searched last time' }
-    const options = [
-      ...me.handles.map((h) => ({ h, from: 'profile' })),
-      ...(mine?.tiktok ? [{ h: mine.tiktok, from: 'tiktok' }] : []),
-      ...(mine?.instagram ? [{ h: mine.instagram, from: 'instagram' }] : []),
-      ...(kept ? [{ h: kept, from: 'kept' }] : []),
-    ]
-    // The username that is in the Top 100, when one of them is.
+    const admin = isAdmin && asked.length ? ` Admin: TRYBE\u2019s public profile asked for ${asked.join(', ')}.` : ''
+    if (found) {
+      setMeIds(found.ids); setQ(`@${found.h}`)
+      setFindNote({ tone: 'info', text: `Found @${found.h} on TRYBE${found.name ? ` (${found.name})` : ''}, from ${SOURCE[found.from]}.${found.ids.length ? '' : ' TRYBE gave no id for it, so MVP searched by username.'}${admin}` })
+      try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: found.h, ids: found.ids })) } catch { /* asked again next time */ }
+      return
+    }
+    // NOT CONFIRMED: search the likeliest username, and say why.
     const pick = options.find((o) => allCreators.some((c) => normalizeSearch(c.handle || '') === normalizeSearch(o.h))) ?? options[0] ?? null
-    const admin = isAdmin && fields ? ` Admin: the TRYBE profile has ${fields}.` : ''
-    setMeIds(me.ids); setQ(pick ? `@${pick.h}` : '')
-    if (!pick && !me.ids.length) { setFindNote({ tone: 'warn', text: `MVP could not read your TRYBE username (${why}). Type it in the search box.${admin}` }); return }
-    if (!pick) setFindNote({ tone: 'info', text: `MVP could not read your TRYBE username (${why}), so it looked for your TRYBE account instead.${admin}` })
-    else if (pick.from !== 'profile') setFindNote({ tone: 'info', text: `Searched @${pick.h}, ${SOURCE[pick.from]}${me.handles.length ? '' : `, because MVP could not read a username from your TRYBE profile (${why})`}. If your TRYBE username is different, type it in the search box.${admin}` })
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: pick?.h ?? null, ids: me.ids })) } catch { /* asked again next time */ }
+    setMeIds([]); setQ(pick ? `@${pick.h}` : '')
+    if (!pick) { setFindNote({ tone: 'warn', text: `MVP does not know your TRYBE username yet. Type it in the search box.${admin}` }); return }
+    const notOnTrybe = !refused && asked.length > 0
+    setFindNote({ tone: notOnTrybe ? 'warn' : 'info', text: `Searched @${pick.h}, ${SOURCE[pick.from]}. ${refused ? `MVP could not check it on TRYBE: ${refused}.` : notOnTrybe ? 'TRYBE has no creator by that username.' : ''} If your TRYBE username is different, type it in the search box.${admin}`.replace(/\.\s+If/, '. If').replace(/\s{2,}/g, ' ') })
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: pick.h, ids: [] })) } catch { /* asked again next time */ }
   }
   const clearSearch = () => { setQ(''); setMeIds([]); setFindNote(null) }
   const topBrands = useMemo(() => Array.from(new Map((data?.entries || []).filter((e) => e.brandId && e.brandName).map((e) => [e.brandId as string, { brandId: e.brandId as string, name: e.brandName as string }])).values()), [data])

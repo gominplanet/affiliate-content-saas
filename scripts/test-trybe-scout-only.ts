@@ -66,7 +66,10 @@ check('the overnight TRYBE products job is gone, route and schedule', !crons.som
 // ── 2. SCOUT allows exactly the two public GETs, and the release is whole ──
 const BG = read('extension/background.js'), MF = JSON.parse(read('extension/manifest.json'))
 const rule = "{ method: 'GET', re: /^\\/backend\\/api\\/public\\/brand\\/[A-Za-z0-9-]{6,80}(\\/products)?$/ },"
-check('SCOUT allows GET on a brand’s public page and its products, and nothing else there', BG.includes(rule) && (BG.match(/backend\\\/api\\\/public/g) || []).length === 1)
+// 1.75.0 adds the one other public address: a creator's public profile by
+// username (lib/trybe-me), which Find me asks only for the member's own.
+const profileRule = "{ method: 'GET', re: /^\\/backend\\/api\\/public\\/creators\\/[A-Za-z0-9][A-Za-z0-9._-]{1,39}\\/profile$/ },"
+check('SCOUT allows GET on a brand’s public page and its products, and a creator’s public profile, and nothing else there', BG.includes(rule) && BG.includes(profileRule) && (BG.match(/backend\\\/api\\\/public/g) || []).length === 2)
 {
   const re = /^\/backend\/api\/public\/brand\/[A-Za-z0-9-]{6,80}(\/products)?$/
   check('the rule takes the two paths MVP asks for, and no other', re.test(publicBrandPath('38b1d30a-67e7-454c-9ccb-c5b4e3c9b9db')) && re.test(publicProductsPath('38b1d30a-67e7-454c-9ccb-c5b4e3c9b9db'))

@@ -50,3 +50,47 @@ export function meFromChats(chats: ChatLastSender[]): string[] {
   if (n < ME_MIN_CHATS || n < 2 * next || n * 5 < known) return []
   return Array.from(top.ids)
 }
+
+// ── YOUR TRYBE USERNAME, CONFIRMED ON TRYBE (SCOUT 1.75.0) ─────────────────
+// TRYBE's own profile address answers 404, but its Profile page reads a
+// creator's PUBLIC profile by username (Seb's capture, 2026-12-21:
+// GET /backend/api/public/creators/<username>/profile, 200). It needs the
+// username first, so MVP asks it only for the member's own: the one they
+// typed, the one Find me used last, or the TikTok or Instagram account they
+// connected to MVP. That answer also carries birth year, gender and city:
+// MVP takes only the username, the name and the TRYBE ids, nothing else.
+
+/** A TRYBE username as SCOUT allows it in that address, without its @; null otherwise. Pure. */
+export function cleanTrybeUsername(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  const u = v.trim().replace(/^@/, '')
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/.test(u) ? u : null
+}
+
+/** The address of a creator's public TRYBE profile, or null for a username SCOUT would refuse. Pure. */
+export function publicProfilePath(username: string): string | null {
+  const u = cleanTrybeUsername(username)
+  return u ? `/backend/api/public/creators/${encodeURIComponent(u)}/profile` : null
+}
+
+export interface PublicIdentity { username: string | null; name: string; ids: string[] }
+
+/** The username, name and TRYBE ids from a public profile answer, and
+ *  nothing else in it. Pure. */
+export function publicIdentity(json: unknown): PublicIdentity {
+  const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null)
+  const root = obj(json) ? (obj(obj(json)!.data) ?? obj(json)!) : null
+  if (!root) return { username: null, name: '', ids: [] }
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const name = [text(root.firstName), text(root.lastName)].filter(Boolean).join(' ').slice(0, 80)
+  const ids: string[] = []
+  for (const o of [root, obj(root.profile), obj(root.creator)]) {
+    if (!o) continue
+    for (const k of ['id', 'userId', 'creatorId']) {
+      const v = o[k]
+      const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
+      if (s.length >= 4 && s.length <= 80 && !ids.includes(s)) ids.push(s)
+    }
+  }
+  return { username: cleanTrybeUsername(root.username), name, ids }
+}
