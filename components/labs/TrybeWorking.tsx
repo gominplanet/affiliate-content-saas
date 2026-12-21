@@ -96,6 +96,10 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
   const [meIds, setMeIds] = useState<string[]>([])
   const [finding, setFinding] = useState(false)
   const [findNote, setFindNote] = useState<{ tone: 'warn' | 'info'; text: string } | null>(null)
+  // THIS IS MY TRYBE USERNAME: the member names their own when Find me cannot.
+  const [askMine, setAskMine] = useState(false)
+  const [mineDraft, setMineDraft] = useState('')
+  const [checkingMine, setCheckingMine] = useState(false)
   // The team's save of today's Top 100 with its creators, from this page's read.
   const [daySaved, setDaySaved] = useState<string | null>(null)
   const [daysNonce, setDaysNonce] = useState(0)
@@ -192,10 +196,27 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
    *  public profile (the address TRYBE's Profile page reads, Seb's capture,
    *  2026-12-21) for the member's own usernames only: the one Find me used
    *  last, then the TikTok and Instagram accounts connected to MVP. Never
-   *  what is in the search box: that may be another creator they searched. The first TRYBE knows gives their TRYBE ids,
+   *  what is in the search box: that may be another creator they searched. A username TRYBE
+   *  does not know is forgotten and never searched; the member then types their own below,
+   *  and MVP checks it on TRYBE before keeping it. The first TRYBE knows gives their TRYBE ids,
    *  so their videos are found by id. Only the username, name and ids are
    *  taken from it (lib/trybe-me). An older SCOUT, or a username TRYBE does
    *  not know, searches as before and says so. */
+  /** One username, asked on TRYBE's public profile through SCOUT. Found
+   *  only when TRYBE answers with that same username. */
+  const askTrybe = async (h: string): Promise<{ kind: 'found'; h: string; ids: string[]; name: string } | { kind: 'missing'; status: number } | { kind: 'refused'; why: string }> => {
+    const path = publicProfilePath(h)
+    if (!path) return { kind: 'missing', status: 0 }
+    const r = await requestTrybeApi('GET', path).catch((e) => ({ ok: false as const, status: 0, error: e instanceof Error ? e.message : 'SCOUT did not answer' }))
+    if (r.ok) {
+      const id = publicIdentity(r.json)
+      return id.username && normalizeSearch(id.username) === normalizeSearch(h) ? { kind: 'found', h: id.username, ids: id.ids, name: id.name } : { kind: 'missing', status: 200 }
+    }
+    if (r.status === 404) return { kind: 'missing', status: 404 } // TRYBE has no creator by that username
+    return { kind: 'refused', why: r.error === 'not-allowed' ? `this needs SCOUT ${SCOUT_TRYBE_PROFILE_MIN_VERSION}, which Chrome installs by itself within a day` : r.status ? `TRYBE answered ${r.status}` : r.error || 'SCOUT did not answer' }
+  }
+  const keepMine = (handle: string, ids: string[]) => { try { localStorage.setItem(ME_KEY, JSON.stringify({ handle, ids })) } catch { /* asked again next time */ } }
+
   const findMe = async () => {
     setFindNote(null); setFinding(true)
     type Mine = { tiktok: string | null; instagram: string | null }
@@ -214,37 +235,63 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
     let found: { h: string; from: string; ids: string[]; name: string } | null = null
     let refused = '' // SCOUT or TRYBE said no to the read itself
     const asked: string[] = []
+    const missing: { h: string; from: string }[] = [] // TRYBE has no creator by these
     for (const o of options.slice(0, 3)) {
-      const path = publicProfilePath(o.h)
-      if (!path) continue
-      const r = await requestTrybeApi('GET', path).catch((e) => ({ ok: false as const, status: 0, error: e instanceof Error ? e.message : 'SCOUT did not answer' }))
-      asked.push(`@${o.h} ${r.ok ? 'found' : r.status ? `(${r.status})` : `(${r.error || 'no answer'})`}`)
-      if (r.ok) {
-        const id = publicIdentity(r.json)
-        if (id.username && normalizeSearch(id.username) === normalizeSearch(o.h)) { found = { h: id.username, from: o.from, ids: id.ids, name: id.name }; break }
-        continue
-      }
-      if (r.status === 404) continue // TRYBE has no creator by that username
-      refused = r.error === 'not-allowed' ? `this needs SCOUT ${SCOUT_TRYBE_PROFILE_MIN_VERSION}, which Chrome installs by itself within a day` : r.status ? `TRYBE answered ${r.status}` : r.error || 'SCOUT did not answer'
+      const a = await askTrybe(o.h)
+      asked.push(`@${o.h} ${a.kind === 'found' ? 'found' : a.kind === 'missing' ? `(${a.status || 'not a username'})` : `(${a.why})`}`)
+      if (a.kind === 'found') { found = { h: a.h, from: o.from, ids: a.ids, name: a.name }; break }
+      if (a.kind === 'missing') { missing.push(o); continue }
+      refused = a.why
       break
     }
     setFinding(false)
     const admin = isAdmin && asked.length ? ` Admin: TRYBE\u2019s public profile asked for ${asked.join(', ')}.` : ''
+    // FORGET A USERNAME TRYBE DOES NOT KNOW, so Find me never goes back to it
+    // (Seb, 2026-12-21: "why does it always revert back").
+    if (missing.some((o) => o.from === 'kept')) { try { localStorage.removeItem(ME_KEY) } catch { /* nothing kept */ } }
     if (found) {
-      setMeIds(found.ids); setQ(`@${found.h}`)
+      setMeIds(found.ids); setQ(`@${found.h}`); setAskMine(false)
       setFindNote({ tone: 'info', text: `Found @${found.h} on TRYBE${found.name ? ` (${found.name})` : ''}, from ${SOURCE[found.from]}.${found.ids.length ? '' : ' TRYBE gave no id for it, so MVP searched by username.'}${admin}` })
-      try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: found.h, ids: found.ids })) } catch { /* asked again next time */ }
+      keepMine(found.h, found.ids)
       return
     }
-    // NOT CONFIRMED: search the likeliest username, and say why.
-    const pick = options.find((o) => allCreators.some((c) => normalizeSearch(c.handle || '') === normalizeSearch(o.h))) ?? options[0] ?? null
-    setMeIds([]); setQ(pick ? `@${pick.h}` : '')
-    if (!pick) { setFindNote({ tone: 'warn', text: `MVP does not know your TRYBE username yet. Type it in the search box.${admin}` }); return }
-    const notOnTrybe = !refused && asked.length > 0
-    setFindNote({ tone: notOnTrybe ? 'warn' : 'info', text: `Searched @${pick.h}, ${SOURCE[pick.from]}. ${refused ? `MVP could not check it on TRYBE: ${refused}.` : notOnTrybe ? 'TRYBE has no creator by that username.' : ''} If your TRYBE username is different, type it in the search box.${admin}`.replace(/\.\s+If/, '. If').replace(/\s{2,}/g, ' ') })
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ handle: pick.h, ids: [] })) } catch { /* asked again next time */ }
+    const isMissing = (h: string) => missing.some((o) => normalizeSearch(o.h) === normalizeSearch(h))
+    const typed = cleanTrybeUsername(q)
+    setMineDraft(typed && !isMissing(typed) ? typed : '')
+    setAskMine(true)
+    // NOT CONFIRMED: never search or keep a username TRYBE said it does not know.
+    const left = options.filter((o) => !isMissing(o.h))
+    const pick = left.find((o) => allCreators.some((c) => normalizeSearch(c.handle || '') === normalizeSearch(o.h))) ?? left[0] ?? null
+    if (!pick) {
+      setMeIds([]); if (isMissing(q)) setQ('')
+      setFindNote({ tone: 'warn', text: missing.length
+        ? `TRYBE has no creator ${missing.map((o) => `@${o.h} (${SOURCE[o.from]})`).join(' or ')}. Type your TRYBE username below and MVP checks it on TRYBE.${admin}`
+        : `MVP does not know your TRYBE username yet. Type it below and MVP checks it on TRYBE.${admin}` })
+      return
+    }
+    // NOT CHECKED (an older SCOUT, or TRYBE did not answer): search the likeliest, and say why.
+    setMeIds([]); setQ(`@${pick.h}`)
+    setFindNote({ tone: 'info', text: `Searched @${pick.h}, ${SOURCE[pick.from]}. ${refused ? `MVP could not check it on TRYBE: ${refused}.` : ''} If your TRYBE username is different, type it below.${admin}`.replace(/\s{2,}/g, ' ') })
+    keepMine(pick.h, [])
   }
-  const clearSearch = () => { setQ(''); setMeIds([]); setFindNote(null) }
+
+  /** THIS IS MY TRYBE USERNAME: the member names their own, MVP checks it on
+   *  TRYBE, and keeps it for Find me only when TRYBE knows it. */
+  const checkMine = async () => {
+    const u = cleanTrybeUsername(mineDraft)
+    if (!u) { setFindNote({ tone: 'warn', text: 'That is not a TRYBE username. Use the one on your TRYBE profile: letters, numbers, dots, dashes or underscores.' }); return }
+    setCheckingMine(true)
+    const a = await askTrybe(u)
+    setCheckingMine(false)
+    if (a.kind === 'found') {
+      setMeIds(a.ids); setQ(`@${a.h}`); setAskMine(false); setMineDraft('')
+      setFindNote({ tone: 'info', text: `Found @${a.h} on TRYBE${a.name ? ` (${a.name})` : ''}. Find me uses it from now on.${a.ids.length ? '' : ' TRYBE gave no id for it, so MVP searched by username.'}` })
+      keepMine(a.h, a.ids)
+      return
+    }
+    setFindNote({ tone: 'warn', text: a.kind === 'missing' ? `TRYBE has no creator @${u}. Check the spelling against the username on your TRYBE profile.` : `MVP could not check @${u} on TRYBE: ${a.why}.` })
+  }
+  const clearSearch = () => { setQ(''); setMeIds([]); setFindNote(null); setAskMine(false) }
   const topBrands = useMemo(() => Array.from(new Map((data?.entries || []).filter((e) => e.brandId && e.brandName).map((e) => [e.brandId as string, { brandId: e.brandId as string, name: e.brandName as string }])).values()), [data])
 
   const soft = { color: 'var(--text-soft)' }
@@ -311,7 +358,20 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
         </label>
         {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
       </div>
-      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: findNote.tone === 'warn' ? AMBER : 'var(--text-soft)' }}>{findNote.text}</p>}
+      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: findNote.tone === 'warn' ? AMBER : 'var(--text-soft)' }}>{findNote.text}{findNote.tone === 'info' && meIds.length > 0 && !askMine && <> <button type="button" onClick={() => { setMineDraft(''); setAskMine(true) }} className="font-semibold underline" style={{ color: PURPLE }}>Not you?</button></>}</p>}
+      {askMine && (
+        <form onSubmit={(e) => { e.preventDefault(); void checkMine() }} className="flex flex-wrap items-center gap-2 -mt-2">
+          <label className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px]" style={{ borderColor: PURPLE }}>
+            <span style={soft}>Your TRYBE username</span>
+            <input value={mineDraft} onChange={(e) => setMineDraft(e.target.value)} placeholder="@username" aria-label="Your TRYBE username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              className="bg-transparent outline-none min-w-0 w-[11rem]" style={{ color: 'var(--text)' }} />
+          </label>
+          <button type="submit" disabled={checkingMine || !mineDraft.trim()} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50" style={{ background: PURPLE }}>
+            {checkingMine ? <Loader2 size={12} className="animate-spin" /> : <UserRound size={13} />} Check on TRYBE
+          </button>
+          <button type="button" onClick={() => setAskMine(false)} className="text-[12.5px] font-semibold" style={soft}>Cancel</button>
+        </form>
+      )}
       {searching && (
         <CreatorResults q={q} ids={meIds} creators={allCreators} catPlaces={catPlaces} entries={data.entries} days={days} loading={daysLoading}
           websiteOf={websiteOf} onPlay={setPlaying} onClear={clearSearch} />

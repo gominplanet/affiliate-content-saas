@@ -75,7 +75,16 @@ const W = read('components/labs/TrybeWorking.tsx')
 check('Find me asks TRYBE only about the member\u2019s own usernames, never the search box', /for \(const \[h, from\] of \[\[kept, 'kept'\], \[mine\?\.tiktok, 'tiktok'\], \[mine\?\.instagram, 'instagram'\]\] as const\)/.test(W) && !/\[q, 'typed'\]/.test(W))
 check('at most three usernames, one at a time', /for \(const o of options\.slice\(0, 3\)\)/.test(W))
 check('found: its TRYBE ids find the member\u2019s videos; an older SCOUT is said', /setMeIds\(found\.ids\)/.test(W) && /this needs SCOUT \$\{SCOUT_TRYBE_PROFILE_MIN_VERSION\}/.test(W))
-check('a username TRYBE does not know is said, never called missing from TRYBE in other words', /TRYBE has no creator by that username\./.test(W))
+check('a username TRYBE does not know is said, never called missing from TRYBE in other words', /TRYBE has no creator \$\{missing\.map/.test(W) && /TRYBE has no creator @\$\{u\}\. Check the spelling/.test(W))
+// Seb, 2026-12-21: "why does it always revert back to gominreviews?" Find me
+// kept the username TRYBE had just said it did not know, and tried it first.
+const FIND = W.slice(W.indexOf('const findMe = async'), W.indexOf('const checkMine = async'))
+const CHECK = W.slice(W.indexOf('const checkMine = async'), W.indexOf('const clearSearch'))
+check('Find me forgets a kept username TRYBE does not know', /if \(missing\.some\(\(o\) => o\.from === 'kept'\)\) \{ try \{ localStorage\.removeItem\(ME_KEY\) \}/.test(FIND))
+check('a username TRYBE does not know is never searched or kept again', /const left = options\.filter\(\(o\) => !isMissing\(o\.h\)\)/.test(FIND) && /\?\? left\[0\] \?\? null/.test(FIND) && !/\?\? options\[0\]/.test(FIND) && /if \(isMissing\(q\)\) setQ\(''\)/.test(FIND))
+check('the member can type their own TRYBE username, and MVP checks it on TRYBE before keeping it', /const a = await askTrybe\(u\)/.test(CHECK) && CHECK.indexOf('keepMine(a.h, a.ids)') > CHECK.indexOf("if (a.kind === 'found')") && (CHECK.match(/keepMine\(/g) || []).length === 1 && /aria-label="Your TRYBE username"/.test(W) && /Check on TRYBE/.test(W))
+check('a confirmed username is kept for next time, and a wrong match can be corrected', /Find me uses it from now on\./.test(CHECK) && />Not you\?<\/button>/.test(W))
+check('only TRYBE\u2019s answer with the same username counts as found', /normalizeSearch\(id\.username\) === normalizeSearch\(h\) \? \{ kind: 'found'/.test(W))
 
 if (failures.length) {
   console.error('❌ trybe me failed:\n  - ' + failures.join('\n  - '))
