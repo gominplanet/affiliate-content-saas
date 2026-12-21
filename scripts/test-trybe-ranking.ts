@@ -152,7 +152,8 @@ check('page shows the @username', /`@\$\{r\.username\}`/.test(comp))
 check('page asks before leaving', /Delete your row and leave\?/.test(comp))
 check('page names a failed step, and says nothing was saved', (comp.match(/Nothing was saved\./g) || []).length >= 4)
 check('page never writes an estimate', !/estimat/i.test(comp))
-check('page is on Top creators', /<TrybeRanking canRead=\{canRead\} \/>/.test(read('components/labs/TrybeWorking.tsx')))
+// Shelved (Seb, 2026-12-21): the Top 100 stays, the ranking leaves every page.
+check('the ranking is shelved: no page shows it', !/<TrybeRanking/.test(read('components/labs/TrybeWorking.tsx')) && !/from '@\/components\/labs\/TrybeRanking'/.test(read('components/labs/TrybeWorking.tsx')))
 
 // ── 7. Labs: the team only while it is tried ────────────────────────────────
 check('the team can use it', canUsePreview('creator_ranking', 'admin'))

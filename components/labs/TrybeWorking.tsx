@@ -43,7 +43,6 @@ import { topCreators, placesByCategory } from '@/lib/trybe-creators'
 import { normalizeSearch, profileIdentity, profileFields, profileReadWords } from '@/lib/trybe-creator-search'
 import CreatorResults, { useCreatorDays, TrackingLine } from '@/components/labs/TrybeCreatorSearch'
 import TrybeRankCheck from '@/components/labs/TrybeRankCheck'
-import TrybeRanking from '@/components/labs/TrybeRanking'
 import { BrandMark } from '@/components/labs/TrybeFinderControls'
 import TrybeAdsGallery from '@/components/labs/TrybeAdsGallery'
 import TrybeHookLibrary from '@/components/labs/TrybeHookLibrary'
@@ -448,7 +447,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
         {creators.length > creatorsShown && <button onClick={() => setCreatorsShown((n) => n + 25)} className="mt-2 text-[13px] font-semibold" style={{ color: PURPLE }}>Show more ({creators.length - creatorsShown} left)</button>}
       </section>
 
-      {part !== 'free' && <TrybeRanking canRead={canRead} />}
+      {/* THE MVP CREATOR RANKING IS SHELVED (Seb, 2026-12-21: "we just keep the top 100 ... we're going to shelve the shared ranking"). Its code stays (components/labs/TrybeRanking); nothing leads to it. */}
 
       {gallery}
 

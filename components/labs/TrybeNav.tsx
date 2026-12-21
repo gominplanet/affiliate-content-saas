@@ -166,7 +166,7 @@ export const PAGE_LINES: Partial<Record<Tab, string>> = {
   upload: 'Send what you filmed to its brand',
   submissions: 'Every video you sent and what the brand said',
   analytics: 'What you earned and how your ads do',
-  brands: 'What each brand paid you and approved',
+  brands: 'Your sales, commission and pay from each brand',
   adwatch: 'Whether the ads running your videos pay you',
   attribution: 'How each brand counts your sales',
   retainers: 'Retainers brands agreed with you',

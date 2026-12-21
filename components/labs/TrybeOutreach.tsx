@@ -77,6 +77,7 @@ import TrybeBrandMemory from '@/components/labs/TrybeBrandMemory'
 import TrybeInvites from '@/components/labs/TrybeInvites'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
 import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
+import TrybeSalesByBrand from '@/components/labs/TrybeSalesByBrand'
 import TrybeForYou from '@/components/labs/TrybeForYou'
 import TrybeNav, { pageLabelV3, pageColorV3, pageJobV3, PAGE_TOP_ID, navGroups } from '@/components/labs/TrybeNav'
 import { useTrybeFrame } from '@/components/layout/TrybeFrame'
@@ -491,7 +492,7 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   // at the top of My brands, where it was not found.
   { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'track', says: 'Your submissions, earnings and how your videos do as ads, for all your brands or one, like TRYBE\u2019s Analytics.' },
   { id: 'submissions', label: 'Submissions', icon: ListChecks, group: 'track', says: 'Every video you sent to a brand: pending, needing changes, rejected or approved, with what the brand wrote.' },
-  { id: 'brands', label: 'My brands', icon: Star, group: 'track', says: 'What each brand paid you and approved, which to focus on, and what MVP members see together.' },
+  { id: 'brands', label: 'My brands', icon: Star, group: 'track', says: 'The sales TRYBE counted for each brand, its commission and what it paid you, which brands to focus on, and what MVP members see together.' },
   { id: 'changes', label: 'What changed', icon: Bell, group: 'track', says: 'What changed on TRYBE this week: new brands, pay changes, more Meta ads, the Top 100, with yours marked.' },
   // AD WATCH (Seb, 2026-12-14; labs-preview ad_watch): every Meta ad that runs one of your videos.
   { id: 'adwatch', label: 'Ad Watch', icon: Radar, group: 'track', says: 'Whether the ads running your TRYBE videos pay you: TRYBE’s own clicks and earnings per video first, then the Meta ads whose link carries your Trybe ID.' },
@@ -4339,6 +4340,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         </p>
       )}
       {/* Your core brands (Huntr's, Seb 2026-11-30): the brands that pay you every month, against your goal. */}
+      {/* YOUR SALES BY BRAND (Seb, 2026-12-21): the sales TRYBE counted, commission and pay, for each brand that paid you. */}
+      {tab === 'brands' && <TrybeSalesByBrand canRead={canMyBrands} />}
       {tab === 'brands' && <TrybeCoreBrands canRead={canMyBrands} />}
       {tab === 'brands' && canMyBrands && <TrybeRetainers canRead={canMyBrands} scoutOpens={scoutOpens} />}
       {tab === 'brands' && (
