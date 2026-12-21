@@ -26,5 +26,11 @@ check('a studio upload is matched whole, never by its start', (S.match(/new RegE
 const F1 = readFileSync('app/api/face-models/route.ts', 'utf8'), F2 = readFileSync('app/api/face-models/[id]/route.ts', 'utf8')
 check('face photos must be the member\u2019s own uploads', /imagePaths\.every\(\(p\) => ownStoragePath\(p, \[auth\.user\.id, ownerId\]\)\)/.test(F1) && /add\.every\(\(p\) => ownStoragePath\(p, \[auth\.user\.id, ownerId\]\)\)/.test(F2))
 
+const R = readFileSync('scripts/run-checks.mjs', 'utf8')
+check('a check that failed among the others runs again alone before the build stops', /for \(const job of Array\.from\(retried\.keys\(\)\)\) await run\(job, true\)/.test(R) && /FLAKY: \$\{job\.name\} failed among the others and passed on its own/.test(R))
+check('a check that fails alone still stops the build', /\} else if \(code !== 0\) \{\n\s+failed\.push\(job\.name\)/.test(R) && /if \(failed\.length\) \{[\s\S]{0,200}process\.exit\(1\)/.test(R))
+const A = readFileSync('app/api/seo/audit/route.ts', 'utf8')
+check('the SEO audit opens only public addresses, every redirect checked', /await safeFetch\(url, \{ headers: \{ 'User-Agent': WP_USER_AGENT, Accept: 'text\/html' \}/.test(A) && !/redirect: 'follow'/.test(A) && /if \(siteUrl && sitePublic\) \{/.test(A) && /did not lead to a public website/.test(A))
+
 if (fails.length) { console.error(`build memory and storage paths: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
 console.log('build memory and storage paths: the build stays under Vercel\u2019s memory, and storage paths are the member\u2019s own')

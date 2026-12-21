@@ -83,8 +83,20 @@ const started = Date.now()
 const failed = []
 // Checks the system stopped (a signal, or exit 137 when memory ran out)
 // rather than ones that failed: run again one at a time at the end, said in
-// the log. A check that fails its own tests is never run again.
+// the log.
+//
+// A CHECK THAT FAILED RUNS ONCE MORE, ALONE (2026-12-21). Four deploys that
+// day and the day before stopped at two to three minutes, when the checks end,
+// on trees that passed all 535 checks here and, twice, passed on Vercel when
+// the same tree was built again. Vercel's log was not readable from where the
+// fix was made, so this is the sturdy answer rather than a named culprit: a
+// check that fails among the others runs again on its own at the end. If it
+// passes then, the log says FLAKY with its first output, so the check can be
+// mended, and the deploy goes on. If it fails again it is a real failure and
+// the deploy stops, exactly as before.
 const killed = []
+const flaky = []
+const retried = new Map()
 let next = 0
 
 function run(job, again = false) {
@@ -97,9 +109,15 @@ function run(job, again = false) {
       if (!again && (signal || code === 137 || code === null)) {
         killed.push(job)
         console.error(`\n! ${job.name} was stopped by the system (${signal || `exit ${code}`}), not by a failed test: it runs again on its own at the end.`)
+      } else if (code !== 0 && !again) {
+        retried.set(job, out.trim())
+        console.error(`\n? ${job.name} failed among the others (exit ${code ?? signal}): it runs again on its own at the end.\n${out.trim()}\n`)
       } else if (code !== 0) {
         failed.push(job.name)
         console.error(`\n✗ ${job.name} failed (exit ${code ?? signal}): ${job.cmd}\n${out.trim()}\n`)
+      } else if (retried.has(job)) {
+        flaky.push(job.name)
+        console.error(`\nFLAKY: ${job.name} failed among the others and passed on its own. Its first output is above; mend it.\n`)
       }
       resolve()
     })
@@ -113,10 +131,12 @@ async function lane() {
 
 await Promise.all(Array.from({ length: Math.min(width, jobs.length) }, lane))
 for (const job of killed) await run(job, true)
+for (const job of Array.from(retried.keys())) await run(job, true)
+if (flaky.length) console.log(`run-checks: FLAKY, ${flaky.length} check${flaky.length === 1 ? '' : 's'} failed among the others and passed alone: ${flaky.join(', ')}`)
 if (killed.length) console.log(`run-checks: ${killed.length} check${killed.length === 1 ? ' was' : 's were'} stopped by the system and run again on ${killed.length === 1 ? 'its' : 'their'} own: ${killed.map((j) => j.name).join(', ')}`)
 const secs = Math.round((Date.now() - started) / 1000)
 if (failed.length) {
   console.error(`run-checks: ${failed.length} of ${jobs.length} checks FAILED in ${secs}s, ${width} at a time: ${failed.join(', ')}`)
   process.exit(1)
 }
-console.log(`run-checks: all ${jobs.length} checks passed in ${secs}s, ${width} at a time`)
+console.log(`run-checks: all ${jobs.length} checks passed in ${secs}s, ${width} at a time${flaky.length ? ` (${flaky.length} only on a second run alone: ${flaky.join(', ')})` : ''}`)

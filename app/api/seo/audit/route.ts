@@ -22,6 +22,7 @@ import { getValidGscToken, tokenHasIndexingScope } from '@/lib/gsc'
 import { getDefaultSite, getWordPressCredentials } from '@/lib/wordpress-sites'
 import { fetchSitemapSlugs } from '@/lib/sitemap'
 import { WP_USER_AGENT } from '@/lib/wp-user-agent'
+import { safeFetch, assertPublicHttpUrlResolved } from '@/lib/ssrf-guard'
 import { INDEX_NUDGES_PER_DAY } from '@/lib/daily-limits'
 import { auditSite, readAudit, coverageKind, type AuditFacts, type AuditPost, type LiveCheck, type GscState } from '@/lib/seo-audit'
 
@@ -61,7 +62,9 @@ type Run = { challenged: boolean }
 async function openPage(run: Run, url: string, timeoutMs = 15_000): Promise<{ status: number | null; ms: number | null; finalUrl: string | null; noindex: boolean; title: string | null }> {
   const t0 = Date.now()
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': WP_USER_AGENT, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) })
+    // Every hop checked for a public address (lib/ssrf-guard; audit,
+    // 2026-12-21): a post address or a redirect never reaches a private one.
+    const res = await safeFetch(url, { headers: { 'User-Agent': WP_USER_AGENT, Accept: 'text/html' }, signal: AbortSignal.timeout(timeoutMs) }, { allowHttp: true })
     const ms = Date.now() - t0
     if (isChallenge(res)) { run.challenged = true; await res.body?.cancel().catch(() => {}); return { status: 429, ms, finalUrl: res.url || url, noindex: false, title: null } }
     let noindex = /noindex/i.test(res.headers.get('x-robots-tag') || '')
@@ -225,7 +228,10 @@ export async function POST(request: Request) {
   // ── The live site ──────────────────────────────────────────────────────────
   let home: AuditFacts['home'] = null, robots: AuditFacts['robots'] = null, wpDates: string[] | null = null
   let sitemap: AuditFacts['sitemap'] = { found: false, urls: 0, address: null }
-  if (siteUrl) {
+  // The site address is checked once before robots, the sitemap and the
+  // WordPress API are read from it: a private address is never opened.
+  const sitePublic = siteUrl ? await assertPublicHttpUrlResolved(siteUrl, { allowHttp: true }).then(() => true, () => false) : false
+  if (siteUrl && sitePublic) {
     const [h, rb, sm, dates] = await Promise.all([openPage(run, siteUrl), readRobots(run, siteUrl), fetchSitemapSlugs(siteUrl).catch(() => ({ slugs: new Set<string>(), found: false })), readWpDates(siteUrl)])
     home = h.status == null && h.ms == null ? null : { status: h.status, ms: h.ms, title: h.title, noindex: h.noindex }
     robots = rb
@@ -273,6 +279,7 @@ export async function POST(request: Request) {
     nudges: { last30: last30 ?? 0, roomToday: Math.max(0, INDEX_NUDGES_PER_DAY - (last24 ?? 0)), perDay: INDEX_NUDGES_PER_DAY, scopeOk },
   })
   if (!siteUrl) audit.unchecked.unshift('MVP has no WordPress site connected for you, so it could not open your site.')
+  else if (!sitePublic) audit.unchecked.unshift('Your site address did not lead to a public website when MVP checked it, so MVP did not open your site.')
 
   let saved = true
   try {
