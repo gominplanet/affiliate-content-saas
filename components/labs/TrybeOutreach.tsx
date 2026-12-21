@@ -1759,7 +1759,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           if (!keys.length && Array.isArray(d.keys)) keys = d.keys
         }
         notes.push(`SCOUT collected ${items.length.toLocaleString()} entries from ${h.pages ?? '?'} of ${h.totalPages ?? '?'} pages (TRYBE lists ${h.total != null ? h.total.toLocaleString() : '?'}). MVP saved ${saved.toLocaleString()} brands, ${withSite.toLocaleString()} with a website.`)
-        if (h.complete !== true) notes.push(`SCOUT stopped at page ${h.pages ?? '?'} of ${h.totalPages ?? '?'}${h.error ? ` (${h.error})` : ''}. What it collected is kept, and the next Find brands collects again.`)
+        // A GAP IS SAID AS ONE (SCOUT 1.75.1): a page TRYBE failed on is
+        // stepped over, so the collection is not whole but did not stop.
+        const gaps = Array.isArray(h.skipped) ? h.skipped.filter((x) => typeof x === 'string').slice(0, 5) : []
+        if (gaps.length) notes.push(`TRYBE failed on page${gaps.length === 1 ? '' : 's'} ${gaps.join(', ')} after SCOUT asked 4 times, so the brands on ${gaps.length === 1 ? 'it' : 'them'} were not collected this time.`)
+        if (h.complete !== true && (h.error || !gaps.length)) notes.push(`SCOUT stopped at page ${h.pages ?? '?'} of ${h.totalPages ?? '?'}${h.error ? ` (${h.error})` : ''}. What it collected is kept, and the next Find brands collects again.`)
+        else if (h.complete !== true) notes.push('What it collected is kept, and the next Find brands collects again.')
         if (!saved) notes.push(`MVP could not read the TRYBE entries. Fields TRYBE sent: ${keys.join(', ') || 'none'}.`)
         else if (!withSite) notes.push(`The TRYBE list carried no websites, so MVP matches on the TRYBE description for now. Fields TRYBE sent: ${keys.join(', ')}.`)
       }

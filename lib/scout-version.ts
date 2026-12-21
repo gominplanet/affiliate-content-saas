@@ -8,7 +8,7 @@
  *     store installs to "update" — isScoutOutdated survives only as a
  *     low-level helper, not a user-facing gate.
  */
-export const SCOUT_LATEST_VERSION = '1.75.0'
+export const SCOUT_LATEST_VERSION = '1.75.1'
 
 /** YOUR TRYBE USERNAME, CONFIRMED ON TRYBE (lib/trybe-me): SCOUT reads a creator's public TRYBE
  *  profile by username, the address TRYBE's own Profile page reads (Seb, 2026-12-21), since TRYBE's

@@ -1650,11 +1650,16 @@ export interface TrybeHarvestResult {
   complete?: boolean
   /** Where SCOUT found the TRYBE sign-in: 'page', 'cookie' or 'storage'. */
   tokenFrom?: string | null
+  /** SCOUT 1.75.1+: pages TRYBE still failed on after three more tries,
+   *  stepped over, as "54 (status-500)". */
+  skipped?: string[]
 }
 
 /** SCOUT 1.41.2+: every brand on TRYBE, page by page from TRYBE's own list,
  *  in a background tab. Nothing is pressed or sent. */
-export async function requestTrybeHarvest(maxPages = 120): Promise<TrybeHarvestResult> {
+// EVERY PAGE (Seb's Refresh everything, 2026-12-21): TRYBE lists 143 pages
+// now, and 120 stopped short of them. SCOUT reads up to 200.
+export async function requestTrybeHarvest(maxPages = 200): Promise<TrybeHarvestResult> {
   const res = await withTrybeOpen(() => sendToExtension<TrybeHarvestResult>({ type: 'MVP_TRYBE_HARVEST', maxPages }, 600_000), (r) => r?.error === TRYBE_NOT_OPEN)
   return res ? { ...res, error: trybeTabError(res.error) } : { ok: false, error: 'SCOUT did not answer.' }
 }

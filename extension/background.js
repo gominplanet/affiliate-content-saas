@@ -15865,9 +15865,26 @@ async function trybeHarvestInPage(fromPage, count, withCategories) {
   const items = []
   let totalPages = null, total = null, pages = 0, error = null
   let done = false
+  // 1.75.1: A PAGE TRYBE FAILS ON IS ASKED AGAIN, THEN STEPPED OVER (Seb's
+  // Refresh everything, 2026-12-21: TRYBE answered 500 on page 54 of 143 and
+  // the 89 pages after it were never read). Three more tries, a pause before
+  // each; a page that still fails is noted and the next one is read, so the
+  // collection is said as not whole and nothing is marked as gone from it.
+  const skipped = []
+  const PAGE_WAITS = [3000, 8000, 15000]
   for (let p = first; p <= last; p++) {
-    let res
-    try { res = await get('/backend/api/discovery/brands?limit=75&page=' + p) } catch (e) { error = 'fetch-failed'; break }
+    let res = null, why = null
+    for (let t = 0; t <= PAGE_WAITS.length; t++) {
+      if (t) await sleep(PAGE_WAITS[t - 1])
+      try { res = await get('/backend/api/discovery/brands?limit=75&page=' + p) } catch (e) { res = null; why = 'fetch-failed'; continue }
+      if (res.json || res.status < 500) { why = null; break }
+      why = 'status-' + res.status
+    }
+    if (why) {
+      skipped.push(p + ' (' + why + ')')
+      if (skipped.length >= 5) { error = 'pages-failed: ' + skipped.join(', '); break }
+      continue
+    }
     if (!res.json) { error = res.status === 401 || res.status === 403 ? (token ? 'refused-' + res.status : 'no-sign-in-found') : 'status-' + res.status; break }
     const j = res.json
     const list = Array.isArray(j) ? j : (Array.isArray(j.data) ? j.data : Array.isArray(j.brands) ? j.brands : Array.isArray(j.items) ? j.items : [])
@@ -15887,7 +15904,7 @@ async function trybeHarvestInPage(fromPage, count, withCategories) {
   }
   // An error is said even when some brands came back, so a collection that
   // stopped partway is never taken for a whole one.
-  return { ok: items.length > 0, error: items.length ? error : (error || 'no-brands'), pages, totalPages, total, items, categories, done: done || !!error, signedIn: !!token, tokenFrom }
+  return { ok: items.length > 0, error: items.length ? error : (error || 'no-brands'), pages, totalPages, total, items, categories, done: done || !!error, signedIn: !!token, tokenFrom, skipped }
   } catch (e) {
     // Said, with TRYBE's page's own words, never a silent "no answer".
     return { ok: false, error: 'page-error: ' + (e && e.message ? e.message : String(e)) }
@@ -17183,6 +17200,7 @@ async function trybeHarvest({ maxPages }, callerTabId) {
     const max = Math.max(1, Math.min(200, Number(maxPages) || 120))
     const items = []
     let categories = null, totalPages = null, total = null, pages = 0, error = null, tokenFrom = null
+    const skipped = []
     for (let from = 1; from <= max; from += 10) {
       let res = null
       try { res = await trybeRun(trybeHarvestInPage, [from, Math.min(10, max - from + 1), from === 1], tabId) } catch (e) { error = 'page-error: ' + (e && e.message ? e.message : 'error'); break }
@@ -17193,11 +17211,12 @@ async function trybeHarvest({ maxPages }, callerTabId) {
       totalPages = res.totalPages || totalPages
       total = res.total || total
       if (res.pages) pages = res.pages
+      if (Array.isArray(res.skipped)) for (const s of res.skipped) skipped.push(String(s))
       if (res.error) { error = res.error; break }
       if (res.done || (totalPages && pages >= totalPages)) break
     }
-    const complete = !error && !!totalPages && pages >= totalPages
-    return { ok: items.length > 0, error: items.length ? error : (error || 'no-brands'), complete, pages, totalPages, total, items, categories, tokenFrom, hooked }
+    const complete = !error && !skipped.length && !!totalPages && pages >= totalPages
+    return { ok: items.length > 0, error: items.length ? error : (error || 'no-brands'), complete, pages, totalPages, total, items, categories, tokenFrom, hooked, skipped }
   } catch (e) {
     return { ok: false, error: e && e.message ? e.message : 'exception' }
   } finally {

@@ -140,7 +140,7 @@ check('websites are read in the background', /researchBrandSite/.test(readFileSy
 // and failed before asking TRYBE for anything ("no-answer-from-page"). So the
 // function is run here, by itself, against a fake TRYBE.
 // THE SECOND REVIEW (2026-10-07), each fix held.
-check('a collection that stopped partway is said, and only a whole one waits a day', /complete = !error && !!totalPages && pages >= totalPages/.test(BG) && /lastCollectedAt: c\.complete && c\.at \? c\.at : null/.test(ROUTE) && /collected: \{ complete: h\.complete === true/.test(UI))
+check('a collection that stopped partway is said, and only a whole one waits a day', /complete = !error && !skipped\.length && !!totalPages && pages >= totalPages/.test(BG) && /lastCollectedAt: c\.complete && c\.at \? c\.at : null/.test(ROUTE) && /collected: \{ complete: h\.complete === true/.test(UI))
 check('a fit or draft that was not saved is not reported as done', (ROUTE.match(/if \(upErr\)/g) || []).length >= 3)
 check('directory search runs in the database, with a capped fallback', /rpc\('trybe_directory_search'/.test(ROUTE) && /allRows<Record<string, any>>\(make, 2000\)/.test(ROUTE))
 check('what a brand already had is not blanked by an emptier entry', /website: keep\(b\.website, p\.website\)/.test(ROUTE) && /\(fresh \?\? had \?\? null\) : \(had \?\? fresh \?\? null\)/.test(ROUTE))
@@ -252,6 +252,22 @@ const collectorRun = (async () => {
     store['sb-x-auth-token'] = JSON.stringify({ access_token: 'WRONG' })
     const ref = await fn(1, 10, false)
     check('a sign-in TRYBE refuses is said as a refusal', ref.ok === false && ref.error === 'refused-401')
+    // 1.75.1 (Seb's Refresh everything, 2026-12-21: TRYBE answered 500 on
+    // page 54 of 143 and nothing after it was read): asked again, then
+    // stepped over and named.
+    store['sb-x-auth-token'] = JSON.stringify({ access_token: 'T1' })
+    const trybe = g.fetch
+    let fivehundreds = 0
+    g.fetch = async (path: string, init: { headers: Record<string, string> }) => { if (/page=2(&|$)/.test(path) && fivehundreds < 2) { fivehundreds++; return { status: 500, ok: false, json: async () => null } } return trybe(path, init) }
+    const again = await fn(1, 10, false)
+    check('a page TRYBE fails on twice is asked again and read', again.ok === true && again.items.length === 85 && fivehundreds === 2 && Array.isArray(again.skipped) && again.skipped.length === 0 && !again.error)
+    g.fetch = async (path: string, init: { headers: Record<string, string> }) => (/page=1(&|$)/.test(path) ? { status: 500, ok: false, json: async () => null } : trybe(path, init))
+    const gap = await fn(1, 10, false)
+    check('a page TRYBE keeps failing on is stepped over and named, and the pages after it are read', gap.ok === true && gap.items.length === 10 && JSON.stringify(gap.skipped) === JSON.stringify(['1 (status-500)']) && !gap.error)
+    g.fetch = async () => ({ status: 503, ok: false, json: async () => null })
+    const down = await fn(1, 10, false)
+    check('TRYBE failing on page after page stops after five, and says which', down.ok === false && /^pages-failed: 1 \(status-503\), 2 \(status-503\), 3 \(status-503\), 4 \(status-503\), 5 \(status-503\)$/.test(String(down.error)))
+    g.fetch = trybe
   } catch (e) {
     check(`the collector runs alone in the page (it threw: ${e instanceof Error ? e.message : e})`, false)
   } finally {
@@ -260,6 +276,8 @@ const collectorRun = (async () => {
 })()
 const HOOK = readFileSync('extension/trybe-hook.js', 'utf8')
 check('the sign-in watcher loads before TRYBE in every TRYBE tab, and changes nothing', /runAt: 'document_start', world: 'MAIN', persistAcrossSessions: true/.test(BG) && /const p = realFetch\.apply\(this, arguments\)/.test(HOOK) && /return p\n/.test(HOOK) && /return realSend\.apply\(this, arguments\)/.test(HOOK) && /return realSet\.apply\(this, arguments\)/.test(HOOK))
+check('SCOUT names the pages it stepped over to MVP, and a collection with a gap is never whole', /if \(Array\.isArray\(res\.skipped\)\) for \(const s of res\.skipped\) skipped\.push\(String\(s\)\)/.test(BG) && /tokenFrom, hooked, skipped \}/.test(BG) && /TRYBE failed on page\$\{gaps\.length === 1 \? '' : 's'\} \$\{gaps\.join\(', '\)\} after SCOUT asked 4 times/.test(UI))
+check('MVP asks SCOUT for every page TRYBE lists (143 now, more than 120)', /export async function requestTrybeHarvest\(maxPages = 200\)/.test(readFileSync('lib/extension-frame.ts', 'utf8')) && /Math\.min\(200, Number\(maxPages\) \|\| 120\)/.test(BG))
 check('the collector has no helper outside itself', !/trybeTokenInPage/.test(BG) && /const readToken = \(\) =>/.test(BG))
 
 // Seb, 2026-10-07: search first, niches second; stats for the admin only;
