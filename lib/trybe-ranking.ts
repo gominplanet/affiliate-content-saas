@@ -8,14 +8,18 @@
 //   seen only by members who share their own numbers
 //   each shown by their TRYBE name and @username
 //   another member's exact number is never shown: a range ("$20K+")
-//   never a guess: only the sales total TRYBE itself sends the member. An
-//     estimate needs Seb to approve its method first, and would be labelled
-//     "estimated" (his rule for sales numbers), so there is none here.
+//   never a guess: only sales TRYBE itself shows the member. TRYBE sends no
+//     sales total, but beside each brand a member earned from it writes the
+//     sales behind that pay ("$6,519 sales", Seb's check, 2026-12-21: 19 of
+//     23 brands, and each matched what he earned at the brand's commission).
+//     Those lines, added up, are the member's sales. Brands that pay on ad
+//     spend name no sales and add nothing. An estimate would need Seb to
+//     approve its method first and be labelled "estimated", so there is none.
 //
 // SCOUT reads the member's own TRYBE in their own signed-in tab; MVP's server
 // never signs in to TRYBE. Pure, so it is tested (scripts/test-trybe-ranking).
 
-import { listOf } from './trybe-rank-check'
+import { listOf, salesInWords } from './trybe-rank-check'
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -42,6 +46,11 @@ export interface OwnSales {
   from: string | null
   /** The field TRYBE named it with. */
   field: string | null
+  /** From TRYBE's line beside each brand: how many named sales, of how many. */
+  brands?: number
+  of?: number
+  /** Some of those lines were rounded by TRYBE ("$10K sales"). */
+  rounded?: boolean
 }
 
 function totalIn(o: Obj): { value: number; field: string } | null {
@@ -57,10 +66,8 @@ function totalIn(o: Obj): { value: number; field: string } | null {
   return null
 }
 
-/** The member's own 30-day sales in one TRYBE answer: a total TRYBE sends,
- *  else the sum of the sales on each of its rows (each video or brand), when
- *  TRYBE sends them. Null when it sends none. Pure. */
-export function salesIn(json: unknown, label: string): OwnSales {
+/** A sales total TRYBE sends in one answer, at its top or in a summary. Pure. */
+export function salesTotal(json: unknown, label: string): OwnSales {
   const roots: Obj[] = []
   if (isObj(json)) { roots.push(json); if (isObj(json.data)) roots.push(json.data) }
   for (const r of [...roots]) for (const h of TOTAL_HOLDERS) if (isObj(r[h])) roots.push(r[h] as Obj)
@@ -68,6 +75,41 @@ export function salesIn(json: unknown, label: string): OwnSales {
     const t = totalIn(r)
     if (t) return { sales: t.value, from: `${label}, TRYBE\u2019s total`, field: t.field }
   }
+  return { sales: null, from: null, field: null }
+}
+
+/** The member's sales from TRYBE's line beside each brand they earned from
+ *  in their own analytics ("$6,519 sales"), added up. Lines that name ad
+ *  spend or nothing add nothing. Null when no line names sales. Pure. */
+export function salesFromBrandLines(analytics: unknown): OwnSales {
+  const a = isObj(analytics) && isObj(analytics.data) ? analytics.data : analytics
+  const list = isObj(a) && Array.isArray(a.earningsByBrand) ? a.earningsByBrand.filter(isObj) : []
+  let sum = 0, n = 0, rounded = false
+  for (const e of list) {
+    const words = typeof e.detail === 'string' ? e.detail : null
+    const v = salesInWords(words)
+    if (v == null) continue
+    sum += v; n++
+    if (/\$\s*[\d.,]+\s*[KkMm]/.test(words || '')) rounded = true
+  }
+  if (!n) return { sales: null, from: null, field: null }
+  const rest = list.length - n
+  return {
+    sales: Math.round(sum * 100) / 100,
+    from: `TRYBE\u2019s sales line for ${n} of the ${list.length} brand${list.length === 1 ? '' : 's'} you earned from in the last 30 days, added up${rest ? ` (the other ${rest} name${rest === 1 ? 's' : ''} no sales)` : ''}${rounded ? '; TRYBE rounds some of them' : ''}`,
+    field: 'earningsByBrand[].detail',
+    brands: n,
+    of: list.length,
+    rounded,
+  }
+}
+
+/** The member's own 30-day sales in one TRYBE answer: a total TRYBE sends,
+ *  else the sum of the sales on each of its rows (each video or brand), when
+ *  TRYBE sends them. Null when it sends none. Pure. */
+export function salesIn(json: unknown, label: string): OwnSales {
+  const total = salesTotal(json, label)
+  if (total.sales != null) return total
   const found = listOf(json)
   if (found) {
     let sum = 0, n = 0, field: string | null = null
@@ -81,8 +123,13 @@ export function salesIn(json: unknown, label: string): OwnSales {
   return { sales: null, from: null, field: null }
 }
 
-/** The 30 days' sales from the reads SCOUT made, the analytics first. Pure. */
+/** The 30 days' sales from the reads SCOUT made: a total TRYBE sends, else
+ *  TRYBE's sales line beside each brand, else rows that carry sales. Pure. */
 export function ownSales30(analytics: unknown, brandStats: unknown): OwnSales {
+  const t = salesTotal(analytics, 'Your TRYBE analytics, last 30 days')
+  if (t.sales != null) return t
+  const lines = salesFromBrandLines(analytics)
+  if (lines.sales != null) return lines
   const a = salesIn(analytics, 'Your TRYBE analytics, last 30 days')
   if (a.sales != null) return a
   return salesIn(brandStats, 'Your TRYBE brand stats, last 30 days')
@@ -145,9 +192,11 @@ export function salesRange(sales: number): string {
   return 'Under $1K'
 }
 
-export interface RankRow { user_id: string; trybe_name: string | null; trybe_username: string | null; sales_30d: number | null; read_at: string | null }
+export interface RankRow { user_id: string; trybe_name: string | null; trybe_username: string | null; sales_30d: number | null; read_at: string | null; sales_from?: string | null }
 export interface BoardRow { place: number; name: string; username: string | null; range: string; me: boolean; sales?: number }
-export interface Board { rows: BoardRow[]; of: number; place: number | null; top: number | null; mySales: number | null; myReadAt: string | null; stale: boolean }
+export interface Board { rows: BoardRow[]; of: number; place: number | null; top: number | null; mySales: number | null; myReadAt: string | null; stale: boolean
+  /** The member's own: where their number came from, and their name and username as kept. */
+  myFrom: string | null; myName: string | null; myUsername: string | null }
 
 /** Every sharing member, most sales first, with their places. Only the
  *  member themselves gets their exact number; everyone else is a range.
@@ -181,6 +230,9 @@ export function rankBoard(rows: RankRow[], meId: string, now: number, show = 100
     mySales: mine?.sales_30d != null ? Number(mine.sales_30d) : null,
     myReadAt: mine?.read_at ?? null,
     stale: !!mine && !myPlace,
+    myFrom: mine?.sales_from ?? null,
+    myName: mine?.trybe_name ?? null,
+    myUsername: mine?.trybe_username ?? null,
   }
 }
 
@@ -192,7 +244,7 @@ export function ordinal(n: number): string {
 
 /** What is read and kept, said before a member joins. */
 export const RANK_CONSENT: readonly string[] = [
-  'Read from your own TRYBE, through SCOUT in your signed-in tab, when you open Top creators: your TRYBE name, @username and TRYBE id, and your sales for the last 30 days as TRYBE shows them to you.',
+  'Read from your own TRYBE, through SCOUT in your signed-in tab, when you open Top creators: your sales for the last 30 days as TRYBE shows them to you, the sales line beside each brand you earned from, added up. Your TRYBE name and @username are TRYBE\u2019s own when TRYBE gives them, otherwise as you type them.',
   'Kept on MVP: those things and the date they were read. Nothing else from your TRYBE account, and never your earnings or payouts.',
   'Who sees it: only members who share their own numbers. They see your TRYBE name, @username, your place and your sales as a range, like \u201c$20K+\u201d. Only you see your exact number.',
   'Leave whenever you like: your row is deleted at once and you drop out of the ranking.',

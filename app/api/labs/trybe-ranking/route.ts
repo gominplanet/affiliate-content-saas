@@ -48,7 +48,7 @@ export async function GET() {
   if ('error' in g) return g.error
   const { admin, userId } = g
   const { data, error } = await admin.from('trybe_rank_members')
-    .select('user_id, trybe_name, trybe_username, sales_30d, read_at')
+    .select('user_id, trybe_name, trybe_username, sales_30d, read_at, sales_from')
     .order('sales_30d', { ascending: false, nullsFirst: false })
     .limit(5000)
     .abortSignal(AbortSignal.timeout(15_000))
@@ -80,14 +80,17 @@ export async function POST(request: Request) {
     const name = typeof id.name === 'string' ? id.name.replace(/\s+/g, ' ').trim().slice(0, 80) || null : null
     const username = cleanUsername(id.username)
     const sales = typeof body.sales === 'number' && Number.isFinite(body.sales) ? Math.round(body.sales * 100) / 100 : null
-    if (!creatorId) return NextResponse.json({ error: 'MVP could not read your TRYBE id from your TRYBE profile, so it cannot place you.' }, { status: 400 })
-    if (!name && !username) return NextResponse.json({ error: 'MVP could not read your TRYBE name or @username, so it cannot show you in the ranking.' }, { status: 400 })
-    if (sales == null || sales < 0 || sales > RANK_SALES_MAX) return NextResponse.json({ error: 'TRYBE did not send a 30-day sales total MVP could use, so you are not placed.' }, { status: 400 })
-    const from = typeof body.from === 'string' ? body.from.slice(0, 120) : null
-    const row = { user_id: userId, trybe_creator_id: creatorId, trybe_name: name, trybe_username: username, sales_30d: sales, sales_from: from, read_at: new Date().toISOString() }
+    // TRYBE stopped saying who a creator is (Seb's check, 2026-12-21: its
+    // profile and contexts answer 404), so the @username may be the one the
+    // member typed. It is needed: Seb's ranking shows it. The TRYBE id is
+    // kept when TRYBE gives one, and never cleared when it does not.
+    if (!username) return NextResponse.json({ error: typeof id.username === 'string' && id.username.trim() ? 'That @username has characters TRYBE usernames do not use. Use letters, numbers, dots and underscores.' : 'Type your TRYBE @username, so other members can see who you are.' }, { status: 400 })
+    if (sales == null || sales < 0 || sales > RANK_SALES_MAX) return NextResponse.json({ error: 'TRYBE did not show sales MVP could use, so you are not placed.' }, { status: 400 })
+    const from = typeof body.from === 'string' ? body.from.slice(0, 300) : null
+    const row = { user_id: userId, ...(creatorId ? { trybe_creator_id: creatorId } : {}), trybe_name: name, trybe_username: username, sales_30d: sales, sales_from: from, read_at: new Date().toISOString() }
     const { error } = await admin.from('trybe_rank_members').upsert(row, { onConflict: 'user_id' }).abortSignal(AbortSignal.timeout(15_000))
     if (error) {
-      if (/duplicate key|unique/i.test(error.message)) return NextResponse.json({ error: 'This TRYBE account is already in the ranking from another MVP account.' }, { status: 409 })
+      if (/duplicate key|unique/i.test(error.message)) return NextResponse.json({ error: 'This TRYBE account or @username is already in the ranking from another MVP account.' }, { status: 409 })
       return NextResponse.json({ error: missingTable(error.message) ? setupNote(g.tier) : error.message, setup: missingTable(error.message) }, { status: 500 })
     }
     return NextResponse.json({ ok: true, saved: true })

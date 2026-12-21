@@ -6,7 +6,7 @@
 // the route's rules and the migration. Run: npx tsx scripts/test-trybe-ranking.ts
 
 import { readFileSync, existsSync } from 'node:fs'
-import { salesIn, ownSales30, rankIdentity, salesRange, rankBoard, ordinal, cleanUsername, cleanCreatorId, RANK_CONSENT, RANK_FRESH_DAYS, type RankRow } from '../lib/trybe-ranking'
+import { salesIn, salesTotal, salesFromBrandLines, ownSales30, rankIdentity, salesRange, rankBoard, ordinal, cleanUsername, cleanCreatorId, RANK_CONSENT, RANK_FRESH_DAYS, type RankRow } from '../lib/trybe-ranking'
 import { canUsePreview, canUseTrybePreview } from '../lib/labs-preview'
 
 const failures: string[] = []
@@ -31,6 +31,26 @@ check('analytics come first', ownSales30({ totalSales: 10 }, { data: [{ sales: 9
 check('brand stats are used when analytics send none', ownSales30({ views: 5 }, { data: [{ sales: 99 }] }).sales === 99)
 check('the source says brand stats then', /brand stats/.test(ownSales30({ views: 5 }, { data: [{ sales: 99 }] }).from || ''))
 check('neither sends one: null', ownSales30({ views: 5 }, { data: [{ earnings: 99 }] }).sales === null)
+check('a total alone is not a row sum', salesTotal({ data: [{ sales: 5 }] }, 'A').sales === null)
+
+// TRYBE's sales line beside each brand (Seb's check, 2026-12-21: 19 of 23
+// brands named sales, and each matched what he earned at the commission).
+const seb = { data: { earnings: 5347.75, earningsByBrand: [
+  { brand: { id: 'b-nobl', name: 'NOBL' }, earnings: 3750.85, detail: '$10K sales \u00b7 Bonus' },
+  { brand: { id: 'b-tao', name: 'TAO Clean' }, earnings: 325.94, detail: '$6,519 sales' },
+  { brand: { id: 'b-golf', name: 'Gamblin Golf' }, earnings: 314.51, detail: '$2,097 sales' },
+  { brand: { id: 'b-svaha', name: 'Svaha USA' }, earnings: 97.84, detail: '$978.36 ad spend' },
+  { brand: { id: 'b-chef', name: 'Chef Preserve' }, earnings: 69.73, detail: '$697.19 sales' },
+  { brand: { id: 'b-none', name: 'Plain' }, earnings: 5 },
+] } }
+const lines = salesFromBrandLines(seb)
+check('brand lines: sales added up, ad spend and blank lines left out', lines.sales === 19_313.19 && lines.brands === 4 && lines.of === 6)
+check('brand lines: TRYBE\u2019s rounding is said', lines.rounded === true && /rounds some/.test(lines.from || ''))
+check('brand lines: the ones naming no sales are counted in the words', /the other 2 name no sales/.test(lines.from || ''))
+check('brand lines: never earnings', salesFromBrandLines({ data: { earningsByBrand: [{ brand: { id: 'x' }, earnings: 900, detail: 'Per video' }] } }).sales === null)
+check('brand lines: exact lines are not called rounded', salesFromBrandLines({ data: { earningsByBrand: [{ detail: '$6,519 sales' }] } }).rounded === false)
+check('the brand lines are used when TRYBE sends no total', ownSales30(seb, null).sales === 19_313.19 && ownSales30(seb, null).field === 'earningsByBrand[].detail')
+check('a total TRYBE sends still comes first', ownSales30({ data: { totalSales: 50, earningsByBrand: seb.data.earningsByBrand } }, null).sales === 50)
 
 // ── 2. Name, @username and id from the member's own profile ────────────────
 const id1 = rankIdentity({ data: { id: 'abc-12345', name: 'Jamie  Rivera', username: '@jamie.rivera' } })
@@ -63,7 +83,8 @@ const members: RankRow[] = [
   { user_id: 'u4', trybe_name: 'Old Read', trybe_username: 'oldread', sales_30d: 900_000, read_at: at(RANK_FRESH_DAYS + 1) },
   { user_id: 'u5', trybe_name: 'No Number', trybe_username: 'nonumber', sales_30d: null, read_at: at(1) },
 ]
-const b = rankBoard(members, 'me', now)
+const b = rankBoard(members.map((m) => m.user_id === 'me' ? { ...m, sales_from: 'TRYBE lines' } : m), 'me', now)
+check('the member gets their own source, name and username', (b as { myFrom: string | null }).myFrom === 'TRYBE lines' && b.myName === 'Seb Test' && b.myUsername === 'sebtest')
 check('only fresh rows with a number are placed', b.of === 4)
 check('most sales first', b.rows[0].name === 'Alex Big' && b.rows[0].place === 1)
 check('equal sales share a place', b.rows.filter((r) => r.place === 2).length === 2)
@@ -85,7 +106,8 @@ check('a stale own number says so and is not placed', stale.stale && stale.place
 
 // ── 4. Consent words ────────────────────────────────────────────────────────
 const consent = RANK_CONSENT.join(' ')
-check('consent says what is read', /name, @username/.test(consent) && /sales for the last 30 days/.test(consent))
+check('consent says what is read', /TRYBE name and @username/.test(consent) && /sales for the last 30 days/.test(consent) && /sales line beside each brand/.test(consent))
+check('consent says the name may be as typed', /as you type them/.test(consent))
 check('consent says earnings are never kept', /never your earnings/.test(consent))
 check('consent says who sees it', /only members who share their own numbers/i.test(consent))
 check('consent says others see a range and only you your number', /range/.test(consent) && /Only you see your exact number/.test(consent))
@@ -103,7 +125,10 @@ check('route refuses a number past the limit', /sales > RANK_SALES_MAX/.test(rou
 check('route cleans the username and id', /cleanUsername\(/.test(route) && /cleanCreatorId\(/.test(route))
 check('route says when the TRYBE account is already in from another account', /already in the ranking from another MVP account/.test(route))
 check('leaving deletes the row', /\.delete\(\)\.eq\('user_id', userId\)/.test(route))
-check('route writes only the ranking columns', /user_id: userId, trybe_creator_id: creatorId, trybe_name: name, trybe_username: username, sales_30d: sales, sales_from: from, read_at:/.test(route))
+check('route writes only the ranking columns', /user_id: userId, \.\.\.\(creatorId \? \{ trybe_creator_id: creatorId \} : \{\}\), trybe_name: name, trybe_username: username, sales_30d: sales, sales_from: from, read_at:/.test(route))
+check('route never clears a TRYBE id it was given before', !/trybe_creator_id: creatorId, trybe_name/.test(route))
+check('route needs an @username', /if \(!username\) return/.test(route))
+check('route sends where each member\u2019s own number came from', /sales_from'\)/.test(route))
 check('only the team is told about the migration', /String\(tier\) === 'admin' \? 'The ranking needs migration 506/.test(route))
 check('route exports only handlers and settings', !/^export (const|function|interface|type|class) (?!runtime\b|dynamic\b|maxDuration\b)/m.test(route))
 check('every database call in the route has a deadline', (route.match(/from\('trybe_rank_members'\)/g) || []).length === (route.match(/abortSignal\(AbortSignal\.timeout/g) || []).length)
@@ -116,8 +141,12 @@ check('page is behind Labs creator_ranking', /canUsePreview\('creator_ranking', 
 check('page reads only GET addresses of the member\u2019s own TRYBE', (comp.match(/requestTrybeApi\('GET'/g) || []).length === 3 && !/requestTrybeApi\('(POST|DELETE|PATCH)'/.test(comp))
 check('page reads profile, analytics and brand stats', /\/backend\/api\/profile'/.test(comp) && /analytics\?period=30d/.test(comp) && /brands\/stats\?period=30d/.test(comp))
 check('page tries the contexts when the profile fails', /\/backend\/api\/contexts'/.test(comp))
-check('page cannot join without the tick', /disabled=\{!agree \|\| !canRead \|\| !!busy\}/.test(comp))
-check('page says when TRYBE sends no total and saves nothing', /did not send a 30-day sales total/.test(comp) && /MVP never guesses one/.test(comp))
+check('page cannot join without the tick and an @username', /disabled=\{!agree \|\| !canRead \|\| !!busy \|\| !typed\.username\.trim\(\)\}/.test(comp))
+check('page says the name and username are as typed', /as you type them here/.test(comp) && /as you typed them/.test(comp))
+check('page fills the @username from Find me or the connected TikTok', /mvp\.trybe\.me\.v1/.test(comp) && /creator_days/.test(comp))
+check('page uses TRYBE\u2019s own name when TRYBE gives it', /const fromTrybe = !!identity\.username/.test(comp))
+check('page says when TRYBE shows no sales and saves nothing', /showed no sales for you/.test(comp) && /MVP never guesses one/.test(comp))
+check('page shows where the member\u2019s own number came from', /board\.myFrom/.test(comp))
 check('page shows others as a range, the member\u2019s own exact number', /r\.me && r\.sales != null \? money\(r\.sales\) : r\.range/.test(comp))
 check('page shows the @username', /`@\$\{r\.username\}`/.test(comp))
 check('page asks before leaving', /Delete your row and leave\?/.test(comp))
@@ -140,6 +169,10 @@ check('one TRYBE account once', /create unique index if not exists trybe_rank_me
 check('row level security on', /alter table public\.trybe_rank_members enable row level security/.test(sql))
 check('no policies, so only MVP\u2019s server reads it', !/create policy/i.test(sql))
 check('no earnings column', !/earning|payout/i.test(sql.replace(/^--.*$/gm, '')))
+const M2 = 'supabase/migrations/507_trybe_rank_username.sql'
+const sql2 = existsSync(M2) ? read(M2) : ''
+check('507: one @username once, any case, safe to run twice', /create unique index if not exists trybe_rank_members_username/.test(sql2) && /lower\(trybe_username\)/.test(sql2) && /where trybe_username is not null/.test(sql2))
+check('507: says it is safe to run twice', /Safe to run twice/.test(sql2))
 
 if (failures.length) {
   console.error('❌ trybe ranking failed:\n  - ' + failures.join('\n  - '))
