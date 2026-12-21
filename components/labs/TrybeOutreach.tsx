@@ -364,9 +364,20 @@ async function api(body?: Record<string, unknown>, opts: { retry?: boolean } = {
       if (r.ok || d.capped) return d
       why = String(d.error || '')
     } catch (e) { why = e instanceof Error ? e.message : 'no answer' }
-    if (!again || n >= PASSING_WAITS_MS.length || !isPassingTrouble(r ? r.status : null, why)) throw new Error(why ? plainServerError(why, r?.status) : `Request failed (${r ? r.status : 'no answer'})`)
+    if (!again || n >= PASSING_WAITS_MS.length || !isPassingTrouble(r ? r.status : null, why)) {
+      // NO ANSWER AT ALL (Seb's Refresh everything, 2026-12-21: "Failed to
+      // fetch"): the browser's words say nothing to a person, so they are
+      // said plainly, with how often MVP asked.
+      if (!r && droppedWords(why)) throw new Error(`The connection to MVP\u2019s server dropped before it answered (${why}${n ? `, asked ${n + 1} times` : ''}).`)
+      throw new Error(why ? plainServerError(why, r?.status) : `Request failed (${r ? r.status : 'no answer'})`)
+    }
     await new Promise((res) => setTimeout(res, PASSING_WAITS_MS[n]))
   }
+}
+
+/** The browser's own words for a request that got no answer at all. */
+function droppedWords(why: string): boolean {
+  return /failed to fetch|networkerror|load failed|network request failed|network error/i.test(why)
 }
 
 function passWords(p: TrybeScanPass): string {
@@ -1675,7 +1686,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     const last = directory?.lastCollectedAt ? Date.parse(directory.lastCollectedAt) : 0
     if (force || !directory?.brands || Date.now() - last > RECOLLECT_MS) {
       setFinding({ stage: 'SCOUT is collecting every brand on TRYBE, in a tab behind this one' })
-      const h = await requestTrybeHarvest()
+      const h = await requestTrybeHarvest().catch((e: unknown) => ({ items: [] as unknown[], error: `SCOUT did not answer: ${e instanceof Error ? e.message : 'no answer'}` } as Awaited<ReturnType<typeof requestTrybeHarvest>>))
       const items = h.items || []
       if (!items.length) {
         const why: Record<string, string> = {
@@ -1698,15 +1709,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // them out, so MVP is told them, or nothing is marked as left.
         const joinedIds = canMyBrands ? await readJoinedBrandIds() : null
         if (joinedIds == null) notes.push('SCOUT could not read the brands you joined on TRYBE, so this collection marks no brand as left TRYBE.')
+        const parts = Math.ceil(items.length / STEP)
         for (let i = 0; i < items.length; i += STEP) {
           setFinding({ stage: 'Saving the TRYBE brands to MVP', done: i, total: items.length })
           const lastChunk = i + STEP >= items.length
+          // SAVED AGAIN WHEN THE CONNECTION DROPS (each save replaces the same
+          // brands, so asking twice does no harm), and a save that still fails
+          // says which part, so it is never mistaken for SCOUT's collecting.
           const d = await api({
             action: 'directory', items: items.slice(i, i + STEP),
             ...(i === 0 && h.categories ? { categories: h.categories } : {}),
             // Only a whole collection lets MVP wait a day before the next.
             ...(lastChunk ? { collected: { complete: h.complete === true, pages: h.pages, totalPages: h.totalPages }, joined: joinedIds == null ? { read: false } : { read: true, ids: joinedIds } } : {}),
-          })
+          }, { retry: true }).catch((e: unknown) => { throw new Error(`SCOUT collected ${items.length.toLocaleString()} entries, but MVP could not save part ${i / STEP + 1} of ${parts}${saved ? ` (${saved.toLocaleString()} brands saved before it)` : ''}: ${e instanceof Error ? e.message : 'no answer'}`) })
           saved += d.saved || 0; withSite += d.withWebsite || 0
           if (!keys.length && Array.isArray(d.keys)) keys = d.keys
         }
@@ -2355,7 +2370,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         step('listen', 'running', 'Listening to the Top 100 videos MVP has no words for yet...')
         let heard = 0, nothing = 0, failed = 0, partial = 0, left: number | null = null, why = ''
         for (let round = 0; round < 40 && !dailyStop.current; round++) {
-          const r = await api({ action: 'top100_listen' }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
+          const r = await api({ action: 'top100_listen' }, { retry: true }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
           if (r.error) { why = String(r.error); break }
           heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0
           left = typeof r.left === 'number' ? r.left : left
@@ -2368,7 +2383,11 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         const text = heard + nothing + failed === 0
           ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
           : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}`
-        step('listen', why && heard === 0 && left ? 'failed' : failed || left ? 'warn' : 'done', text)
+        // A RUN THAT HEARD NOTHING BECAUSE MVP'S SERVER NEVER ANSWERED IS NOT
+        // DONE (Seb, 2026-12-21: "Nothing heard: Failed to fetch" showed Done).
+        // A daily cap is not a failure: the rest are heard tomorrow.
+        const serverFailed = !!why && heard + nothing + failed === 0 && !/listens are done/.test(why)
+        step('listen', serverFailed ? 'failed' : why || failed || left ? 'warn' : 'done', text)
       }
       // 1c. WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 script
       // MVP has, read together, and the winning templates every script
