@@ -118,7 +118,7 @@ check('days running are counted to the read, never past it', ranDays({ started: 
   const W = read('components/labs/TrybeWorking.tsx')
   check('Watch this example plays in the page, trying each link until one is long enough', /function ExamplePlayer\(/.test(W) && /onClick=\{\(\) => setPlaying\(e\)\}/.test(W) && /if \(at \+ 1 < links\.length\) setAt\(at \+ 1\)/.test(W) && !/href=\{e\.video/.test(W))
   check('a clip is said as a clip, never as the video', /TRYBE shares only the first \{Math\.round\(len as number\)\} seconds of this video/.test(W))
-  check('kept reads from before are read again (v4: entries carry the creator id)', /mvp\.trybe\.working\.v4/.test(W) && /mvp\.trybe\.working\.creators\.v2/.test(W))
+  check('kept reads from before are read again (v5: entries carry the creator id, photo and brand logo)', /mvp\.trybe\.working\.v5/.test(W) && /mvp\.trybe\.working\.creators\.v3/.test(W))
 }
 // SCOUT 1.53.8: the longest running of up to 30 per brand, not the first 8.
 {
