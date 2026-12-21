@@ -236,7 +236,7 @@ export default function LtkPage() {
       {result && (
         <div className="mt-4 rounded-xl border p-4 text-[14px]" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
           {result.forbidden ? (
-            <p className="flex items-center gap-2" style={{ color: 'var(--text-soft)' }}><Lock size={15} /> {result.error || 'MVP x LTK is available on any paid plan. Upgrade to unlock it.'}</p>
+            <p className="flex items-center gap-2" style={{ color: 'var(--text-soft)' }}><Lock size={15} /> {result.error || 'MVP x LTK comes with MVP Affiliate Pro. Upgrade to unlock it.'}</p>
           ) : result.error ? (
             <p style={{ color: '#ff6b6b' }}>{result.error}</p>
           ) : (

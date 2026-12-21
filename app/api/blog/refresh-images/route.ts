@@ -238,7 +238,7 @@ export async function POST(request: Request) {
     // either way, which is how 186 published posts came to be pointing at
     // pictures their owners do not hold. See lib/images-status.
     const uploaded = (await Promise.all(userImageUrls.map(async (src, i) => {
-      const alt = `${(post.title as string) || 'product'} — photo ${i + 1}`
+      const alt = `${(post.title as string) || 'product'}, photo ${i + 1}`
       try {
         const media = await wpService.uploadImageFromUrl(src, `${post.slug || 'post'}-body${i + 1}.jpg`)
         return media?.source_url

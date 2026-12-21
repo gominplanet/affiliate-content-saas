@@ -100,7 +100,7 @@ export function confirmationEmailHtml(opts: {
 }): { html: string; text: string } {
   const brand = opts.brandName || 'this newsletter'
   const intro = opts.introLine
-    || `One last step — confirm your subscription to ${brand} so you start getting the issues.`
+    || `One last step: confirm your subscription to ${brand} so you start getting the issues.`
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -120,7 +120,7 @@ export function confirmationEmailHtml(opts: {
           </p>
           <p style="margin:0 0 6px;font-size:12px;line-height:1.5;color:#6e6e73;">If the button doesn't work, paste this link in your browser:</p>
           <p style="margin:0 0 22px;font-size:12px;line-height:1.5;color:#6e6e73;word-break:break-all;"><a href="${opts.confirmUrl}" style="color:#0071e3;text-decoration:none;">${opts.confirmUrl}</a></p>
-          <p style="margin:0;font-size:12px;line-height:1.5;color:#86868b;">Didn't sign up? You can safely ignore this email — without confirming, you won't receive anything.</p>
+          <p style="margin:0;font-size:12px;line-height:1.5;color:#86868b;">Didn't sign up? You can safely ignore this email. Without confirming, you won't receive anything.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -133,6 +133,6 @@ ${intro}
 
 Confirm here: ${opts.confirmUrl}
 
-Didn't sign up? You can safely ignore this email — without confirming, you won't receive anything.`
+Didn't sign up? You can safely ignore this email. Without confirming, you won't receive anything.`
   return { html, text }
 }

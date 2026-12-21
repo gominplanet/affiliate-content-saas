@@ -97,7 +97,7 @@ async function suggestTopicsAI(reviews: ReviewRow[], who: { userId: string; tier
     `[${i}] ${r.title}${r.seo_keyword ? ` (${r.seo_keyword})` : ''}`
   ).join('\n')
 
-  const prompt = `You are clustering a review-blog catalogue into TOPIC GROUPS that could each become a "Best [topic] for 2026" buying guide.
+  const prompt = `You are clustering a review-blog catalogue into TOPIC GROUPS that could each become a "Best [topic]" buying guide (never a year in a title).
 
 Each topic group must:
 - Cover at least 3 reviews from the catalogue

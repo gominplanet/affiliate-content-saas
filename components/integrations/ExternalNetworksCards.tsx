@@ -97,7 +97,7 @@ export default function ExternalNetworksCards() {
       <div className="rounded-xl border p-4 flex items-start gap-3"
         style={{ background: 'rgba(245,158,11,0.10)', borderColor: 'rgba(245,158,11,0.40)' }}>
         <Lock size={16} className="flex-shrink-0 mt-0.5" style={{ color: '#f59e0b' }} />
-        <p className="text-[13px]" style={{ color: 'var(--text)' }}>Affiliate network connections are available on <strong>paid plans</strong>.</p>
+        <p className="text-[13px]" style={{ color: 'var(--text)' }}>Affiliate network connections come with <strong>MVP Affiliate Pro</strong>.</p>
       </div>
     )
   }

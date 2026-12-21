@@ -65,7 +65,7 @@ const O = read('components/labs/TrybeOutreach.tsx')
 check('inside TRYBE, the plan card says it is the free trial, when it ends and what it holds', /\{TRYBE_PLAN_NAME\}\{paidInfo\.trial \? ', free trial' : ''\}/.test(O) && /Your free days end \$\{new Date\(paidInfo\.trial\.endsAt\)/.test(O) && /\{TRYBE_TRIAL_HOLDS\}/.test(O))
 const B = read('app/(dashboard)/billing/page.tsx'), PS = read('app/api/stripe/plan-status/route.ts')
 check('billing calls it the TRYBE MVP Plus free trial, never Pro’s free week, and says why when one was refused', /const plusTrial = trybeIntervalOfPrice\(livePrice\?\.id\) != null/.test(PS) && /You are in your \$\{TRYBE_PLAN_NAME\} free trial\./.test(B) && /No free trial on this account: \{plusTrialRefused\}/.test(B) && /from\('trybe_plan_trials'\)\.select\('trial,reason,stripe_subscription_id'\)/.test(PS))
-check('the Terms say it', /The free trial of TRYBE MVP Plus\./.test(read('app/terms/page.tsx')) && /The yearly TRYBE MVP Plus plan has no free trial\./.test(read('app/terms/page.tsx').replace(/\s+/g, ' ')))
+check('the Terms say it', /The free trial of TRYBE MVP Plus\./.test(read('app/terms/page.tsx')) && /TRYBE MVP Plus is sold monthly only\./.test(read('app/terms/page.tsx').replace(/\s+/g, ' ')) && !/yearly TRYBE MVP Plus/.test(read('app/terms/page.tsx')))
 check('CLAUDE.md says it', /the \*\*monthly\*\* plan starts with \*\*3 days free\*\*/.test(read('CLAUDE.md').replace(/\n/g, ' ').replace(/\s+/g, ' ')))
 
 if (failures.length) { console.error(`trybe trial: ${failures.length} failed\n  ${failures.join('\n  ')}`); process.exit(1) }

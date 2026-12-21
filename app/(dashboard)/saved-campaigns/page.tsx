@@ -287,7 +287,7 @@ export default function SavedCampaignsPage() {
                     className="btn-secondary px-2 flex items-center justify-center gap-1 text-xs min-w-0"
                     title="View the product on Amazon"
                   >
-                    <ExternalLink size={13} className="flex-shrink-0" /> <span className="truncate">Buy</span>
+                    <ExternalLink size={13} className="flex-shrink-0" /> <span className="truncate">Amazon</span>
                   </a>
                   {s.source !== 'wayward' && (
                     <button

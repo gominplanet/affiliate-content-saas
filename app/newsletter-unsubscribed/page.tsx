@@ -11,7 +11,7 @@ import Link from 'next/link'
 import { CheckCircle } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: "Unsubscribed — MVP Affiliate",
+  title: "Unsubscribed | MVP Affiliate",
   robots: { index: false, follow: false },
 }
 
@@ -27,7 +27,7 @@ export default function NewsletterUnsubscribedPage() {
           You won&apos;t receive any more emails from this newsletter. Sorry to see you go!
         </p>
         <p className="text-xs text-[#86868b] dark:text-[#8e8e93] mb-6">
-          Did this by mistake? Just sign up again on the original blog page — it&apos;ll work the same way.
+          Did this by mistake? Just sign up again on the original blog page. It&apos;ll work the same way.
         </p>
         <Link
           href="/"

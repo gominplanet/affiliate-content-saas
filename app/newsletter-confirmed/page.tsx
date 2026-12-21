@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { CheckCircle } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: "You're subscribed — MVP Affiliate",
+  title: "You're subscribed | MVP Affiliate",
   // Don't index these — they're per-user landing pages, no SEO value.
   robots: { index: false, follow: false },
 }
@@ -25,7 +25,7 @@ export default function NewsletterConfirmedPage() {
         <h1 className="text-2xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">You&apos;re in.</h1>
         <p className="text-sm text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed mb-6">
           Your subscription is confirmed. You&apos;ll get the next issue in your inbox the moment
-          it goes out — no spam, just the good stuff.
+          it goes out. No spam, just the good stuff.
         </p>
         <Link
           href="/"

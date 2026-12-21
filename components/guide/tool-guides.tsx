@@ -35,7 +35,7 @@ export function AmzFinderGuide() {
       subtitle="Search the whole Amazon catalogue, then save and review the winners."
       sections={[
         { icon: <Search size={18} />, title: 'Search the whole catalogue', body: <>Type a keyword or pick a filter: <strong>category</strong>, star rating, review count, best-seller rank, and a min and max price. Sort by best sellers, most reviews, rating, or price, and use <strong>Load more products</strong> to keep going.</> },
-        { icon: <Clock size={18} />, title: 'Free to research', body: <>Searching is free on every plan. On the free plan you press <strong>Search</strong> to apply changes, up to {FREE_TRIAL.researchSearchesPerDay} searches a day. Paid plans search live as you change filters and unlock <strong>Save</strong>, <strong>Write review</strong>, <strong>Data</strong> and <strong>MVP picks</strong>.</> },
+        { icon: <Clock size={18} />, title: 'Free to research', body: <>Searching is free. Without MVP Affiliate Pro you press <strong>Search</strong> to apply changes, up to {FREE_TRIAL.researchSearchesPerDay} searches a day. MVP Affiliate Pro searches live as you change filters and unlocks <strong>Save</strong>, <strong>Write review</strong>, <strong>Data</strong> and <strong>MVP picks</strong>.</> },
         { icon: <Sparkles size={18} />, title: 'MVP picks', body: <>Turn on <strong>MVP picks</strong> to see only products that clear MVP&rsquo;s buy-to-review rules: price, rating and review floors, real monthly demand, and an open video carousel on the product page. Every pick is checked, so results take longer. Tap <strong>What&rsquo;s this?</strong> beside it for the full explanation.</> },
         { icon: <BarChart3 size={18} />, title: 'Check the data first', body: <>Each card shows the price, rating, reviews, monthly sales and best-seller rank where Amazon has them. Tap <strong>Data</strong> for the deep dive: price against its typical and all-time low, recent sales, carousel videos, and seller details, with a <strong>Write review</strong> button at the end.</> },
         { icon: <PenLine size={18} />, title: 'Write a review in one click', body: <><strong>Write review</strong> researches the product, writes a full review in your voice, and publishes it to your WordPress with your affiliate link. When it finishes, the button turns into <strong>View review</strong>.</> },
@@ -161,7 +161,7 @@ export function LtkGuide() {
         { icon: <Send size={18} />, title: 'Draft or live', body: <>Leave <strong>Publish live now</strong> off to save a WordPress draft, or tick it to publish straight away. When it is done you get <strong>View post</strong> and <strong>Edit in WP</strong> links, and the post is saved with your other MVP posts.</> },
         { icon: <TrendingUp size={18} />, title: 'Why this helps', body: <>LTK pages do not rank in Google on their own. A real blog post gives your pick a searchable home that sends readers to your LTK shop.</> },
       ]}
-      footerNote={<><strong className="text-foreground">Before you start:</strong> connect a WordPress site and save your Brand Profile. MVP x LTK is included on every paid plan.</>}
+      footerNote={<><strong className="text-foreground">Before you start:</strong> connect a WordPress site and save your Brand Profile. MVP x LTK comes with MVP Affiliate Pro.</>}
     />
   )
 }

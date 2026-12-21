@@ -230,7 +230,7 @@ export default function WaywardPage() {
             <button onClick={() => setPostItem({ asin: p.asin, name: p.name, imageUrl: bigImg(p.imageUrl) })}
               className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium border border-black/10 dark:border-white/15 text-[#4b4b4f] dark:text-[#b0b0b5]"><Send size={12} /> Post</button>
             <a href={`https://www.amazon.com/dp/${p.asin}`} target="_blank" rel="noreferrer"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium border border-black/10 dark:border-white/15 text-[#4b4b4f] dark:text-[#b0b0b5]"><ExternalLink size={12} /> Visit</a>
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium border border-black/10 dark:border-white/15 text-[#4b4b4f] dark:text-[#b0b0b5]"><ExternalLink size={12} /> See it on Amazon</a>
           </div>
         </div>
       </div>

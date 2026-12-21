@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       .from('integrations').select('tier').eq('user_id', user.id).maybeSingle()
     const tier = (intRow?.tier as Tier) ?? 'trial'
     if (!tierAllowsFinders(tier)) {
-      return NextResponse.json({ ok: false, error: 'MVP x LTK is available on any paid plan — upgrade to unlock it.' }, { status: 403 })
+      return NextResponse.json({ ok: false, error: 'MVP x LTK comes with MVP Affiliate Pro. Upgrade to unlock it.' }, { status: 403 })
     }
 
     const { url } = await request.json() as { url?: string }

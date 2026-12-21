@@ -170,9 +170,9 @@ since members may still use it):
   Deal Radar, CC campaigns (tabs: All CC campaigns, Joined, Saved, Best
   paying), Partner programs (tabs: Levanta, PartnerBoost and Walmart,
   Wayward, LTK), Idea lists.
-- Make videos: Video Scripts, Scriptwriter, Review Editor, Thumbnails
-  (formerly Thumbnail Generator), Clip Factory, Amazon Live (tabs: Prep,
-  Follow-up).
+- Make videos: Video Scripts, Scriptwriter, Thumbnails (formerly Thumbnail
+  Generator), Clip Factory, Amazon Live (tabs: Prep, Follow-up), Video Kits
+  (Pro). The Review Editor is closed while video editing is off.
 - Post videos: Drop, Bulk Amazon upload (formerly Liftoff), YouTube Co-Pilot,
   YouTube comments (tabs: Pinned comments, On sale comments, formerly Encore).
   These were under Make videos and Share until 2026-11-09.
@@ -900,11 +900,12 @@ Payments are not refundable, except where the law requires it. Members who
 paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day
 refund they joined with: email ${SUPPORT_EMAIL}.
 
-**"Why are my allowances smaller right now?"** In a new member's first
+**"Why are my allowances smaller right now?"** In a new monthly member's first
 ${INTRO_DAYS} days each monthly allowance runs at a quarter of its size. The
 full allowance opens on day ${INTRO_DAYS + 1}, for the same billing month, less
-what they already used. Members who were already subscribed before the free
-trial ended are not affected. Do not work out what they have left; send them to the
+what they already used. A yearly member has the full month from day 1, and
+members who were already subscribed before the free week began are not
+affected. Do not work out what they have left; send them to the
 counter on [Plan and billing](/billing).
 
 **"My Trial is over, what now?"** Older accounts made while the free trial
@@ -1157,7 +1158,7 @@ right and something needs reporting. Say so rather than explaining the gap away.
 - MVP sells two plans: Pro and TRYBE MVP Plus ($39 a month, monthly only, 3 days free, the TRYBE side alone). Pro includes everything in TRYBE MVP Plus. A Pro member adds a card at checkout, monthly or yearly, and gets every Pro feature from the first day. The one free part of MVP is TRYBE MVP Free (/signup?for=trybe), never a plan beside Pro.
 ${priceLine}
 - Free week: ${FREE_WEEK_SENTENCE} Cancel from Manage subscription on the Billing page. Payments are not refundable, except where the law requires it. Members who paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day refund they joined with: email ${SUPPORT_EMAIL}.
-- First week: in a new member's first ${INTRO_DAYS} days each monthly allowance below runs at a quarter of its size. The full allowance opens on day ${INTRO_DAYS + 1}.
+- First week: in a new monthly member's first ${INTRO_DAYS} days each monthly allowance below runs at a quarter of its size. The full allowance opens on day ${INTRO_DAYS + 1}. A yearly member has the full month from day 1.
 - Never offer a plan other than Pro and TRYBE MVP Plus, a free plan beside them (TRYBE MVP Free is the free TRYBE side, not a plan), or a free week on the yearly plan.
 - Older accounts made while the free trial still existed may still be on it (Ask MVP messages: ${TIERS.trial.assistantMessagesPerMonth} per month). They have TRYBE MVP Free, and their next step is TRYBE MVP Plus.
 

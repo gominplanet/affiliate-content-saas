@@ -382,10 +382,10 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
                         </button>
                       )}
                       <a href={posted.studioUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] underline" style={{ color: 'var(--text)' }}>
-                        Pin it in Studio <ExternalLink size={11} />
+                        Pin it in YouTube Studio <ExternalLink size={11} />
                       </a>
                       <a href={posted.watchUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] underline" style={{ color: 'var(--text-soft)' }}>
-                        See it <ExternalLink size={11} />
+                        See it on YouTube <ExternalLink size={11} />
                       </a>
                     </>
                   )}

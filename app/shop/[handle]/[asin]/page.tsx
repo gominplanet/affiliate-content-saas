@@ -102,8 +102,8 @@ export default async function ProductOnBioPage({ params }: { params: Promise<{ h
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-          {blogUrl && <a href={blogUrl} target="_blank" rel="noopener" style={secondary}>Read my full review</a>}
-          {videoId && <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener" style={secondary}>Watch my video</a>}
+          {blogUrl && <a href={blogUrl} target="_blank" rel="noopener" style={secondary}>Read my full review on my blog</a>}
+          {videoId && <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener" style={secondary}>Watch my video on YouTube</a>}
           <a href={`/shop/${encodeURIComponent(page.handle)}`} style={secondary}>See everything I recommend</a>
         </div>
 

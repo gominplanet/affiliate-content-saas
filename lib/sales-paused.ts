@@ -26,4 +26,4 @@ export const SALES_PAUSED =
   (process.env.NEXT_PUBLIC_SALES_PAUSED ?? '').trim() === '1'
 
 export const SALES_PAUSED_MESSAGE =
-  'Sales are temporarily paused while we prepare a launch event. Back online shortly — thanks for your patience.'
+  'Sales are temporarily paused while we prepare a launch event. Back online shortly. Thanks for your patience.'

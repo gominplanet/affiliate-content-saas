@@ -128,8 +128,7 @@ export default function TermsPage() {
             day {FREE_WEEK_DAYS + 1}, your subscription ends when the free week does and you are never charged.
             If you do not cancel, your first month is charged on day {FREE_WEEK_DAYS + 1} and the subscription
             renews every month from then. The yearly plan has no free week: it is charged when you
-            subscribe. Payments are not refundable except where required by law, and neither are
-            one-off purchases such as credit packs once the credits have been used.
+            subscribe. Payments are not refundable except where required by law.
           </p>
           <p>
             <strong>The free trial of TRYBE MVP Plus.</strong> The monthly TRYBE MVP Plus plan starts with
@@ -137,7 +136,7 @@ export default function TermsPage() {
             first 3 days. If you cancel before day 4, your subscription ends when the trial does and you are
             never charged; if you do not, your first month is charged on day 4 and the plan renews every
             month from then. One free trial per creator: a card or email address that already had one is
-            charged on the day it subscribes. The yearly TRYBE MVP Plus plan has no free trial.
+            charged on the day it subscribes. TRYBE MVP Plus is sold monthly only.
           </p>
           <p>
             <strong>One free week per creator.</strong> A new account that uses the same payment card or
@@ -155,9 +154,9 @@ export default function TermsPage() {
             refunded before is not covered.
           </p>
           <p>
-            <strong>Your first {FREE_WEEK_DAYS} days.</strong> Each monthly allowance runs at a quarter of its
-            full amount for your first {FREE_WEEK_DAYS} days. The rest opens on day {FREE_WEEK_DAYS + 1}, and your
-            billing month is not shortened by it.
+            <strong>Your first {FREE_WEEK_DAYS} days.</strong> On the monthly plan, each monthly allowance runs at
+            a quarter of its full amount for your first {FREE_WEEK_DAYS} days. The rest opens on day {FREE_WEEK_DAYS + 1},
+            and your billing month is not shortened by it. The yearly plan has the full month from day 1.
           </p>
         </div>
 

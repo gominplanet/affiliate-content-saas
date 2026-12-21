@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     const tier = (intRow?.tier as Tier) ?? 'trial'
     // Graduated out of Labs 2026-07-08 → available on any PAID plan (not Trial).
     if (!tierAllowsFinders(tier)) {
-      return NextResponse.json({ ok: false, error: 'MVP x LTK is available on any paid plan — upgrade to unlock it.' }, { status: 403 })
+      return NextResponse.json({ ok: false, error: 'MVP x LTK comes with MVP Affiliate Pro. Upgrade to unlock it.' }, { status: 403 })
     }
     // Runs Opus + image gen — respect the spend ceiling like every gen route.
     const gate = await spendGate(user.id, tier)

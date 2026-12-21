@@ -120,7 +120,7 @@ function renderCuratedLinks(links: NewsletterCuratedLink[]): string {
   }
   const items = links.map(l => `<li style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#3a3a3c;">
     <a href="${esc(l.url)}" style="color:#0071e3;text-decoration:none;font-weight:600;">${esc(labelFor(l))}</a>
-    <span style="color:#6e6e73;"> — ${esc(l.blurb)}</span>
+    <span style="color:#6e6e73;">: ${esc(l.blurb)}</span>
   </li>`).join('\n')
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 28px;background:#f5f5f7;border-radius:12px;padding:20px 24px;">
   <tr><td>
@@ -225,7 +225,7 @@ export function renderNewsletterText(input: NewsletterRenderInput): string {
     lines.push('')
   }
   if (input.curatedLinks.length > 0) {
-    lines.push('— Worth your time this week —')
+    lines.push('Worth your time this week')
     for (const l of input.curatedLinks) {
       lines.push(`• ${l.label || l.url}: ${l.blurb}`)
       lines.push(`  ${l.url}`)

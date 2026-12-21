@@ -470,8 +470,8 @@ export default function DealRadarPage() {
         <a href="/billing" className="flex items-center gap-2.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm transition hover:bg-violet-500/15">
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-600 text-white flex-shrink-0"><Sparkles size={14} /></span>
           <span className="text-foreground">
-            <strong>You&apos;re on the free plan. Browse every deal.</strong>{' '}
-            <span className="text-muted-foreground">Upgrade to turn any deal into a blog post or social post in one click.</span>
+            <strong>Browse every deal.</strong>{' '}
+            <span className="text-muted-foreground">MVP Affiliate Pro turns any deal into a blog post or social post in one click.</span>
           </span>
           <ArrowRight size={15} className="ml-auto flex-shrink-0 text-violet-600" />
         </a>

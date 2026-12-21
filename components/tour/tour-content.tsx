@@ -163,8 +163,8 @@ export function TourBody({ ctaMode }: { ctaMode: TourCtaMode }) {
             <li>
               <strong>Room to publish every day.</strong> {TIERS.pro.postsPerMonth} posts and{' '}
               {TIERS.pro.thumbnailsPerMonth} Art Director thumbnails a month. In a new member&apos;s first{' '}
-              {INTRO_DAYS} days each monthly allowance runs at a quarter, and the full amount opens on
-              day {INTRO_DAYS + 1}.
+              {INTRO_DAYS} days on the monthly plan each allowance runs at a quarter, and the full amount
+              opens on day {INTRO_DAYS + 1}. A yearly member has the full month from day 1.
             </li>
           </ul>
           <h3>Built into every post, but worth knowing about</h3>
