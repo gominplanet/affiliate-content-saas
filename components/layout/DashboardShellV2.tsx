@@ -509,7 +509,7 @@ export default function DashboardShellV2({
   // it on View as's TRYBE-only app views; members once TRYBE_FRAME_FOR_MEMBERS is on.
   const freeView = TRYBE_FREE_LIVE && (freeLocks || (isAdmin && effectiveTier === 'trial'))
   const trybeFrame = trybeOnlyFrame({ freeView, isAdmin, adminPreview: !!viewFrame })
-  // The team's Plus view shows the Plus bar and panel (TRYBE itself is drawn as Free).
+  // The team's Plus view shows the Plus bar, panel and TRYBE page (lib/trybe-plan plusPreviewAllowances).
   const framePlan: FramePlan = isAdmin ? (viewFrame ?? 'free') : trybePlan ? 'plus' : 'free'
   useEffect(() => {
     if (!trybeFrame) return

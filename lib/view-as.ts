@@ -67,7 +67,7 @@ export interface ViewAsOption {
   hint: string
 }
 const tierOption = (t: Tier): ViewAsOption => ({ value: t, label: t === 'pro' ? 'MVP Pro' : viewAsLabel(t), tier: t, frame: null, hint: `Previewing as ${t === 'pro' ? 'MVP Pro' : viewAsLabel(t)}. The menu and pages are shown as that plan sees them; your access is unchanged.` })
-const plusHint = 'Previewing TRYBE MVP Plus: its top bar and Pro panel. The TRYBE page under it is drawn as Free, since Plus allowances are read from a real Plus account.'
+const plusHint = 'Previewing TRYBE MVP Plus as members see it: its top bar, Pro panel and TRYBE page, with a fresh month of Plus allowances. What you press still runs on your own account.'
 const freeOptions: ViewAsOption[] = TRYBE_FRAME_FOR_MEMBERS ? [
   { value: 'trybe-free', label: 'MVP Free (TRYBE MVP Free)', tier: 'trial', frame: 'free', hint: 'Previewing TRYBE MVP Free as members see it: the TRYBE-only app, with one MVP Affiliate Pro button. Your access is unchanged.' },
   { value: 'trybe-plus', label: 'TRYBE MVP Plus', tier: 'trial', frame: 'plus', hint: plusHint },

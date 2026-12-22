@@ -37,7 +37,8 @@ import TrybeAmazonMatch from '@/components/labs/TrybeAmazonMatch'
 import TrybeTopBoard from '@/components/labs/TrybeTopBoard'
 import TrybeDailyBrands from '@/components/labs/TrybeDailyBrands'
 import { FREE_TABS, FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, FREE_BRAND_SCRIPTS, SCRIPTS_PER_SET } from '@/lib/trybe-free'
-import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances } from '@/lib/trybe-plan'
+import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_DAYS, TRYBE_PLAN_LIVE, PLUS_TABS, plusAllowances, plusPreviewAllowances } from '@/lib/trybe-plan'
+import { getViewAsFrame } from '@/lib/view-as'
 import { PLUS_OFFERED, PLUS_TOPBAR_LINE, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { PlusLocked, PlusCapNote, SeePlus } from '@/components/trybe/PlusNudge'
 import VideoKitBanner from '@/components/trybe/VideoKitBanner'
@@ -1014,7 +1015,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setSavedCap(d.settings?.dailyCap ?? 20)
       setUsed(d.usedToday ?? 0)
       setFreeInfo(d.free ?? null)
-      setPaidInfo(d.access === 'paid' && d.paid ? d.paid : null)
+      // The team's View as TRYBE MVP Plus draws the page as Plus (lib/trybe-plan
+      // plusPreviewAllowances); the server's answer stays the admin's own.
+      setPaidInfo(d.access === 'paid' && d.paid ? d.paid : d.isAdmin === true && getViewAsFrame() === 'plus' ? plusPreviewAllowances() : null)
       setProInfo(d.access === 'full' && d.pro ? d.pro : null)
       setFreeAt(d.nextFreeAt ?? null)
       const c = d.settings?.categories || [], k = d.settings?.keywords || []

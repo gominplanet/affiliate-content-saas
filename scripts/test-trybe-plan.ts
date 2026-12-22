@@ -78,7 +78,7 @@ async function main() {
 
   // ── The pages ──
   const O = read('components/labs/TrybeOutreach.tsx')
-  check('TRYBE says TRYBE MVP Plus, opens its Video Builder and replies, and shows its own numbers', /setPaidInfo\(d\.access === 'paid' && d\.paid \? d\.paid : null\)/.test(O) && /!\(paid && (PLUS_TABS\.includes\(t\)|t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\)/.test(O) && PLUS_TABS.includes('studio') && /canSuggest=\{paid\}/.test(O) && /plan: TRYBE_PLAN_NAME/.test(O) && /\{free && !paid( && !frame)? && \(/.test(O))
+  check('TRYBE says TRYBE MVP Plus, opens its Video Builder and replies, and shows its own numbers', /setPaidInfo\(d\.access === 'paid' && d\.paid \? d\.paid : d\.isAdmin === true && getViewAsFrame\(\) === 'plus' \? plusPreviewAllowances\(\) : null\)/.test(O) && /!\(paid && (PLUS_TABS\.includes\(t\)|t === 'studio'|\(t === 'studio'( \|\| t === '[a-z]+')+\))\)/.test(O) && PLUS_TABS.includes('studio') && /canSuggest=\{paid\}/.test(O) && /plan: TRYBE_PLAN_NAME/.test(O) && /\{free && !paid( && !frame)? && \(/.test(O))
   check('Billing shows the plan, its manage button, and that Pro replaces it with the difference', /trybePlanLine\(trybePlan\)/.test(read('app/(dashboard)/billing/page.tsx')) && /\{PLUS_TO_PRO_WORDS\}/.test(read('app/(dashboard)/billing/page.tsx')) && /trybePlan \}\)/.test(read('app/api/stripe/plan-status/route.ts')))
   const P = read('app/trybe-free/page.tsx')
   check('the sales page shows TRYBE MVP Plus once on sale, or to the team with ?preview=mvp', /const showPlan = TRYBE_PLAN_LIVE \|\| sp\.preview === 'mvp'/.test(P) && /\{showPlan && \(/.test(P))

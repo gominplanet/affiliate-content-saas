@@ -204,6 +204,19 @@ export function plusAllowances(trialing: boolean): { videos: number; scriptSets:
     : { videos: PAID_VIDEOS_MONTHLY, scriptSets: PAID_SCRIPTS_MONTHLY, briefReads: PAID_BRIEF_READS_MONTHLY, replies: PAID_REPLIES_MONTHLY, music: PAID_MUSIC_MONTHLY, dailySends: PAID_DAILY_SENDS }
 }
 
+/** WHAT THE TEAM'S "VIEW AS TRYBE MVP PLUS" DRAWS (Seb, 2026-12-22: "when I
+ *  click on suggested replies, it pops up that I need MVP Affiliate Pro").
+ *  The preview drew the Plus bar over a TRYBE page drawn as Free, since Plus
+ *  allowances are read from a real Plus account, so the team met Free's locks
+ *  inside the Plus frame, and the lock there opened the Pro panel. The page
+ *  is drawn as Plus now, with a fresh month's allowances; what the team
+ *  presses still runs on their own account. Same shape as the TRYBE route's
+ *  `paid`. Pure. */
+export function plusPreviewAllowances(): { scriptsLeft: number; scriptsMonthly: number; repliesLeft: number; repliesMonthly: number; sendsPerDay: number; resetsOn: null; trial: null } {
+  const a = plusAllowances(false)
+  return { scriptsLeft: a.scriptSets, scriptsMonthly: a.scriptSets, repliesLeft: a.replies, repliesMonthly: a.replies, sendsPerDay: a.dailySends, resetsOn: null, trial: null }
+}
+
 /** A capped AI action's count, with the trial's number in the free days. Pure. */
 export function paidCapOf(action: string, trialing: boolean): { feature: string; monthly: number; words: string } | null {
   const c = PAID_CAPPED[action]
