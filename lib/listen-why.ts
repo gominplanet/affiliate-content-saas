@@ -48,8 +48,15 @@ export function listenReasonsSaid(reasons: unknown): string {
   if (!Array.isArray(reasons)) return ''
   const seen: string[] = []
   for (const r of reasons) {
-    const t = typeof r === 'string' ? withoutLinks(r).replace(/\s+/g, ' ').trim().slice(0, 160) : ''
+    const t = typeof r === 'string' ? withoutLinks(r).replace(/\s+/g, ' ').trim().slice(0, 160).replace(/[.\s]+$/, '') : ''
     if (t && !seen.some((s) => s.toLowerCase() === t.toLowerCase())) seen.push(t)
   }
   return seen.slice(0, 2).join('; ')
+}
+
+/** Whether a listen was refused by the service's content checker (fal's 422
+ *  "flagged by a content checker"). That is about the video, not a hiccup,
+ *  so trying it every run only holds up the videos behind it. */
+export function refusedByChecker(s: unknown): boolean {
+  return typeof s === 'string' && /content checker|content[ _]policy/i.test(s)
 }

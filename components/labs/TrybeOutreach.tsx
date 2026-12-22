@@ -2423,29 +2423,34 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       if (dailyStop.current) { stopRest(['listen', 'templates', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
       {
         step('listen', 'running', 'Listening to the Top 100 videos MVP has no words for yet...')
-        let heard = 0, nothing = 0, failed = 0, partial = 0, left: number | null = null, why = ''
+        let heard = 0, nothing = 0, failed = 0, partial = 0, setAside = 0, idle = 0, left: number | null = null, why = ''
         // WHY THE ONES THAT FELL OVER DID (Seb, 2026-12-21: "8 could not be
         // heard" said no reason). The server sends up to three, links out.
         const reasons: string[] = []
         for (let round = 0; round < 40 && !dailyStop.current; round++) {
           const r = await api({ action: 'top100_listen' }, { retry: true }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
           if (r.error) { why = String(r.error); break }
-          heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0
+          heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0; setAside += r.setAside || 0
           if (Array.isArray(r.reasons)) reasons.push(...r.reasons)
           left = typeof r.left === 'number' ? r.left : left
           if (r.capped) { why = String(r.capped); break }
           step('listen', 'running', `Listening to the Top 100: ${heard} heard so far${left != null ? `, ${left} still to hear` : ''}...`)
-          // Done, or no progress (every one left just failed): stop asking.
-          if (!r.tried || (r.heard || 0) + (r.nothing || 0) === 0 || left === 0) break
+          // Done, or nothing new to try: stop asking. A round where every one
+          // fell over no longer ends it (Seb, 2026-12-22: 8 refused videos
+          // held up the 23 behind them every run): the server skips the ones
+          // that just failed, so the next round tries others. Three such
+          // rounds in a row: the listening service is not taking any.
+          if (!r.tried || left === 0) break
+          if ((r.heard || 0) + (r.nothing || 0) + (r.setAside || 0) === 0) { if (++idle >= 3) break } else idle = 0
         }
-        const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', failed ? `${failed} could not be heard (tried again next time)${listenReasonsSaid(reasons) ? `. The listening service said: ${listenReasonsSaid(reasons)}` : ''}` : ''].filter(Boolean).join(', ')
-        const text = heard + nothing + failed === 0
+        const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', setAside ? `${setAside} set aside (the listening service\u2019s content checker refused ${setAside === 1 ? 'it' : 'each'} twice)` : '', failed ? `${failed} could not be heard (tried again next time)${listenReasonsSaid(reasons) ? `. The listening service said: ${listenReasonsSaid(reasons)}` : ''}` : ''].filter(Boolean).join(', ')
+        const text = heard + nothing + failed + setAside === 0
           ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
           : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}`
         // A RUN THAT HEARD NOTHING BECAUSE MVP'S SERVER NEVER ANSWERED IS NOT
         // DONE (Seb, 2026-12-21: "Nothing heard: Failed to fetch" showed Done).
         // A daily cap is not a failure: the rest are heard tomorrow.
-        const serverFailed = !!why && heard + nothing + failed === 0 && !/listens are done/.test(why)
+        const serverFailed = !!why && heard + nothing + failed + setAside === 0 && !/listens are done/.test(why)
         step('listen', serverFailed ? 'failed' : why || failed || left ? 'warn' : 'done', text)
       }
       // 1c. WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 script
@@ -2538,7 +2543,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         else if (refused) step('products', 'warn', `${sum.read.toLocaleString()} read, then TRYBE asked SCOUT to slow down ${SLOW_DOWN_TRIES} times, so it stopped. The other ${(left ?? 0).toLocaleString()} are read on the next press.`)
         else if (dailyStop.current) step('products', 'skipped', `Stopped after ${sum.read.toLocaleString()}. The rest carry on next time.`)
         else if (!sum.read && left === 0) step('products', 'skipped', `Every brand\u2019s products on TRYBE were read in the last week: not needed again yet.`)
-        else step('products', left ? 'warn' : 'done', `${sum.read.toLocaleString()} brand${sum.read === 1 ? '' : 's'}\u2019 products read through SCOUT.${left ? ` ${left.toLocaleString()} could not be read this time (${sum.failed.toLocaleString()} did not answer) and are tried again next time.` : ` Every one of the ${listed.toLocaleString()} brands on TRYBE\u2019s list now has its products from this week.`}`)
+        else step('products', left ? 'warn' : 'done', `${sum.read.toLocaleString()} brand${sum.read === 1 ? '' : 's'}\u2019 products read through SCOUT.${left ? ` ${left.toLocaleString()} could not be read this time (${sum.failed.toLocaleString()} did not answer) and are tried again next time.` : ` Every brand on TRYBE\u2019s list now has its products from this week.`}`)
       }
       if (dailyStop.current) { stopRest(['sites', 'meta'], 'Stopped.'); return }
       // 4. THE BRANDS' WEBSITES, HOW KNOWN EACH IS, ITS TIKTOK AND ITS PAY LINE

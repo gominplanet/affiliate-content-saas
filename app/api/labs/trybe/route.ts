@@ -4422,18 +4422,19 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (error) return NextResponse.json({ error: /does not exist|schema cache/i.test(error.message) ? 'The Top 100 scripts table is not set up yet (migration 442).' : error.message }, { status: 500 })
     const justFailed = (r: { detail: string | null; updated_at: string }) => /^MVP could not listen to it/.test(r.detail || '') && Date.now() - Date.parse(r.updated_at) < 30 * 60_000
     const list = ((rows || []) as Array<{ submission_id: string; video_url: string | null; state: string; seconds: number | null; detail: string | null; updated_at: string }>).filter((r) => !justFailed(r)).slice(0, room)
-    let heard = 0, nothing = 0, failed = 0, partial = 0
+    let heard = 0, nothing = 0, failed = 0, partial = 0, setAside = 0
     const reasons: string[] = []
     for (let i = 0; i < list.length; i += TOP_LISTEN_AT_ONCE) {
       const outs = await Promise.all(list.slice(i, i + TOP_LISTEN_AT_ONCE).map((r) => hearTopVideo(admin, r).catch((e) => ({ heard: 0 as const, error: e instanceof Error ? e.message : 'no answer' }))))
       for (const o of outs) {
         if (o.heard === 1) { heard++; if ('partial' in o && o.partial) partial++ }
         else if ('error' in o) { failed++; reasons.push(withoutLinks(String(o.error)).slice(0, 160)) }
+        else if ('setAside' in o) setAside++
         else nothing++
       }
     }
     const { count } = await waitingQ()
-    return NextResponse.json({ ok: true, tried: list.length, heard, nothing, failed, partial, left: count ?? null, ...(reasons.length ? { reasons: reasons.slice(0, 3) } : {}) })
+    return NextResponse.json({ ok: true, tried: list.length, heard, nothing, failed, partial, setAside, left: count ?? null, ...(reasons.length ? { reasons: reasons.slice(0, 3) } : {}) })
   }
 
   // WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 video MVP has

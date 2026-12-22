@@ -134,7 +134,15 @@ const ON = { on: true, origin: 'https://mvpaffiliate.io', hour: 4, minute: 0 }
   check('SCOUT opened the page but no run started there: said, never shown as yesterday\u2019s run', notStarted.tone === 'warn' && /but the run did not start in it/.test(notStarted.text))
   const none = autoRunWords(null, T0, T0 + 60_000)
   check('nothing recorded yet is said as that, never as a failure', none.tone === 'info' && /No run by itself is recorded yet/.test(none.text))
-  check('no dashes in what it says', [fin, going, lost, notStarted, none].every(w => !/[\u2013\u2014]/.test(w.text)))
+  // A RUN WITH A FAILED STEP (Seb's screenshot, 2026-12-22: "5 done, 3 failed" in green).
+  const bad = autoRunWords({ startedAt: new Date(T0).toISOString(), finishedAt: new Date(T0 + 65 * 60_000).toISOString(), steps: [
+    { state: 'done', label: 'TRYBE ready' }, { state: 'failed', label: 'Meta ads', text: 'Failed to fetch, asked 6 times over 120 seconds. Press Refresh everything to carry on from here.' },
+    { state: 'warn', label: 'Every Top 100 video heard', text: '0 heard' }, { state: 'failed', label: 'Products on TRYBE' }] }, T0 - 30_000, T0 + 3 * 3600_000)
+  check('a run with a failed step is amber, never green', bad.tone === 'warn')
+  check('it names the failed steps with their words, and the partly ones', /2 failed\. Failed: Meta ads \(Failed to fetch, asked 6 times over 120 seconds\. Press Refresh everything to carry on from here\); Products on TRYBE\. Partly: Every Top 100 video heard\.$/.test(bad.text))
+  const long = autoRunWords({ startedAt: new Date(T0).toISOString(), finishedAt: new Date(T0 + 60_000).toISOString(), steps: [{ state: 'failed', label: 'Meta ads', text: 'word '.repeat(80) }] }, T0 - 30_000, T0 + 3600_000)
+  check('a long reason is cut short at a word', /Failed: Meta ads \((word ){20,}word\.\.\.\)\.$/.test(long.text) && long.text.length < 260)
+  check('no dashes in what it says', [fin, going, lost, notStarted, none, bad].every(w => !/[\u2013\u2014]/.test(w.text)))
   const R2 = readFileSync('app/api/labs/trybe/route.ts', 'utf8')
   check('the server keeps the run by itself apart: its start, then its finish with the steps', /const AUTO_KEY = 'daily_refresh_auto'/.test(R2) && /if \(body\.autoStart === true\) \{/.test(R2) && /value: \{ startedAt, finishedAt: now, by: ownerId, steps \}/.test(R2) && /const auto = byKey\.get\(AUTO_KEY\)/.test(R2) && /return NextResponse\.json\(\{ ok: true, last: byKey\.get\(KEY\) \?\? null, lastAuto \}\)/.test(R2))
   const P2 = readFileSync('components/labs/TrybeOutreach.tsx', 'utf8')

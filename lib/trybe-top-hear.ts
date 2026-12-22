@@ -13,7 +13,7 @@
 
 import { transcribeToCuesStrict } from '@/lib/shorts-transcribe'
 import { assertPublicHttpUrl } from '@/lib/ssrf-guard'
-import { listenFailWords } from '@/lib/listen-why'
+import { listenFailWords, refusedByChecker } from '@/lib/listen-why'
 import { cleanScript } from '@/lib/trybe-scripts'
 
 /** The ledger line for one listen. Model is the service, so the count can be
@@ -26,6 +26,7 @@ export type HearResult =
   | { heard: 0; already: true }
   | { heard: 0; why: string }
   | { heard: 0; error: string }
+  | { heard: 0; setAside: string }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -52,7 +53,7 @@ export async function listensToday(sb: Db): Promise<number> {
   } catch { return Number.POSITIVE_INFINITY }
 }
 
-export async function hearTopVideo(sb: Db, row: { submission_id: string; video_url: string | null; state: string; seconds?: number | null }): Promise<HearResult> {
+export async function hearTopVideo(sb: Db, row: { submission_id: string; video_url: string | null; state: string; seconds?: number | null; detail?: string | null }): Promise<HearResult> {
   const now = new Date().toISOString()
   const id = row.submission_id
   if (row.state === 'ready') return { heard: 0, already: true }
@@ -80,6 +81,15 @@ export async function hearTopVideo(sb: Db, row: { submission_id: string; video_u
     return { heard: 1, ...(partial ? { partial: true } : {}) }
   } catch (e) {
     const why = listenFailWords(e)
+    // REFUSED TWICE, SET ASIDE (Seb's Refresh everything, 2026-12-22: the
+    // same 8 videos were refused by the listening service's content checker
+    // every run, and the 23 behind them were never tried). A refusal is about
+    // the video, so the second one marks it done with its reason, and the
+    // next pass moves on to the others.
+    if (refusedByChecker(why) && refusedByChecker(row.detail)) {
+      await sb.from('trybe_top_scripts').update({ state: 'none', detail: 'Set aside: the listening service refused this video twice (its content checker flagged it), so MVP does not try it again.', updated_at: now }).eq('submission_id', id)
+      return { heard: 0, setAside: why }
+    }
     // LEFT WAITING, NOT MARKED DONE. A transcription that fell over is not
     // a video with no words, and the next pass should try it again.
     await sb.from('trybe_top_scripts').update({ detail: `MVP could not listen to it: ${why}`.slice(0, 400), updated_at: now }).eq('submission_id', id)

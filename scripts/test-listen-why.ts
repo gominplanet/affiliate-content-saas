@@ -5,7 +5,7 @@
 // the Meta ads step ended on "Failed to fetch, asked 5 times. It was asked
 // again 4 times.").
 import { readFileSync } from 'node:fs'
-import { listenFailWords, listenReasonsSaid, withoutLinks } from '../lib/listen-why'
+import { listenFailWords, listenReasonsSaid, withoutLinks, refusedByChecker } from '../lib/listen-why'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean | undefined, detail?: unknown) => { if (!ok) fails.push(`${name}${detail !== undefined ? `: ${JSON.stringify(detail)}` : ''}`) }
@@ -42,6 +42,19 @@ check('a dropped connection on a step that may be asked again is asked for about
 check('an offline browser is waited for, up to 10 minutes, and said', /if \(dropped && browserOffline\(\)\) \{ offline = true; await backOnline\(OFFLINE_WAIT_MS\) \}/.test(O) && /const OFFLINE_WAIT_MS = 10 \* 60_000/.test(O) && /this browser said it was offline/.test(O))
 check('how often and over how long MVP asked is said once, by the error itself', /asked \$\{n \+ 1\} times over \$\{Math\.max\(1, Math\.round\(\(Date\.now\(\) - began\) \/ 1000\)\)\} seconds/.test(O) && !/It was asked again/.test(O))
 check('the wait for the browser to come back always ends', /const t = setTimeout\(done, maxMs\)/.test(O) && /window\.removeEventListener\('online', done\)/.test(O))
+
+// REFUSED TWICE, SET ASIDE (Seb's Refresh everything, 2026-12-22: "0 heard, 8
+// could not be heard. The listening service said: 422 Unprocessable Entity:
+// The content could not be processed because it contained material flagged
+// by a content checker.. 31 still to hear").
+const flagged = '422 Unprocessable Entity: The content could not be processed because it contained material flagged by a content checker.'
+check('a content checker refusal is known as one', refusedByChecker(flagged) && refusedByChecker('content_policy_violation') && !refusedByChecker('422 Failed to download the file') && !refusedByChecker(null))
+check('a reason ending in a full stop is said without a second one', listenReasonsSaid([flagged]) === flagged.slice(0, -1) && !/\.\.$/.test(`${listenReasonsSaid([flagged])}.`))
+check('the second refusal of the same video sets it aside with its reason, never "no words"', /if \(refusedByChecker\(why\) && refusedByChecker\(row\.detail\)\) \{\n\s*await sb\.from\('trybe_top_scripts'\)\.update\(\{ state: 'none', detail: 'Set aside: the listening service refused this video twice/.test(H) && /return \{ heard: 0, setAside: why \}/.test(H))
+check('the listen pass counts the ones set aside and sends the count', /else if \('setAside' in o\) setAside\+\+/.test(R) && /failed, partial, setAside, left: count/.test(R))
+check('a round where every one fell over does not end the listening; three in a row do', /if \(!r\.tried \|\| left === 0\) break\n\s*if \(\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) \+ \(r\.setAside \|\| 0\) === 0\) \{ if \(\+\+idle >= 3\) break \} else idle = 0/.test(O) && !/\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) === 0 \|\| left === 0\) break/.test(O))
+check('the step says how many were set aside, and why', /setAside \? `\$\{setAside\} set aside \(the listening service\\u2019s content checker refused/.test(O))
+check('the products step says no second, different brand total', /Every brand on TRYBE\\u2019s list now has its products from this week/.test(O) && !/Every one of the \$\{listed\.toLocaleString\(\)\} brands/.test(O))
 
 if (fails.length) { console.error(`listen-why: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
 console.log('listen-why: all passed')

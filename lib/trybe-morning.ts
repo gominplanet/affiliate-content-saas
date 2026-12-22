@@ -37,7 +37,7 @@ export function morningWords(m: MorningState | null): string {
 export interface AutoRunRecord {
   startedAt: string | null
   finishedAt: string | null
-  steps?: Array<{ state: string }>
+  steps?: Array<{ state: string; label?: string; text?: string }>
   /** Why a morning run could not start, as the page SCOUT opened said it (2026-11-10). */
   blockedAt?: string | null
   blockedWhy?: string | null
@@ -73,6 +73,21 @@ export function autoRunWords(rec: AutoRunRecord | null, scoutOpenedAt: number | 
       ? { tone: 'info', text: `Running by itself since ${when(started)}, in a tab behind your others. Chrome slows a tab you are not looking at, so it can take a while.` }
       : { tone: 'warn', text: `Started by itself ${when(started)} and did not finish: its tab was closed or the computer went to sleep. The next run picks up where it stopped.` }
   }
-  const counts = stepCounts(rec?.steps || [])
-  return { tone: 'ok', text: `Last ran by itself: started ${when(started)}, finished ${time(finished)}${counts ? `: ${counts}` : ''}.` }
+  const steps = rec?.steps || []
+  const counts = stepCounts(steps)
+  // A RUN WITH A FAILED STEP IS NOT SHOWN AS A GOOD ONE (Seb's screenshot,
+  // 2026-12-22: "5 done, 3 failed" in green). It is amber, and it names the
+  // steps that failed, with their words, and the ones that ran partly, so the
+  // next look starts with them. A later press of Refresh everything replaces
+  // the step list above, never these.
+  const short = (t: unknown) => {
+    const s = String(t || '').replace(/\s+/g, ' ').trim()
+    return s.length > 140 ? `${s.slice(0, 137).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '')}...` : s.replace(/[.\s]+$/, '')
+  }
+  const failed = steps.filter((x) => x.state === 'failed' && String(x.label || '').trim())
+    .map((x) => (short(x.text) ? `${String(x.label).trim()} (${short(x.text)})` : String(x.label).trim()))
+  const partly = steps.filter((x) => x.state === 'warn' && String(x.label || '').trim()).map((x) => String(x.label).trim())
+  const which = [failed.length ? `Failed: ${failed.join('; ')}.` : '', partly.length ? `Partly: ${partly.join(', ')}.` : ''].filter(Boolean).join(' ')
+  const anyFailed = steps.some((x) => x.state === 'failed')
+  return { tone: anyFailed ? 'warn' : 'ok', text: `Last ran by itself: started ${when(started)}, finished ${time(finished)}${counts ? `: ${counts}` : ''}.${which ? ` ${which}` : ''}` }
 }
