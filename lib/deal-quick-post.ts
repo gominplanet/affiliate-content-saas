@@ -321,12 +321,20 @@ Return ONLY the caption text.` }],
     if (!tag && destination.kind !== 'showcase' && !results.length && !wantStory) {
       return { results: [], caption: baseCaption, geniuslinkNote, missingTag: true }
     }
+    // A DEAL RADAR PIN IS ONE OF THE MONTH'S PINS (Seb, 2026-12-22; lib/blog-
+    // pin-cap). Used up, the pin is not designed or posted and the member reads
+    // why; the other platforms in the same post still go.
+    const { pinCapBlock, recordDealPin } = await import('@/lib/blog-pin-cap')
+    const pinsFull = await pinCapBlock(userId, 'deal')
     const { publishDealPin } = await import('@/lib/deal-pin')
-    const pinRes = await publishDealPin({
-      userId, tier, intRow: intRow ?? null,
-      asin, title: deal.title as string, productImageUrl: override || dealImage,
-      linkOverride: pinLink,
-    })
+    const pinRes = pinsFull
+      ? { ok: false as const, url: undefined, error: pinsFull, note: undefined, needsLinkPage: undefined, setupPath: undefined }
+      : await publishDealPin({
+        userId, tier, intRow: intRow ?? null,
+        asin, title: deal.title as string, productImageUrl: override || dealImage,
+        linkOverride: pinLink,
+      })
+    if (pinRes.ok) recordDealPin(userId, tier)
     // needsLinkPage rides along so the modal can offer "Set up Link in Bio" as
     // a step rather than printing a sentence and leaving them to find it. A pin
     // refused for this reason is one setup away from working, which reads very

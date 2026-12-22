@@ -12,6 +12,10 @@
 // (Seb, same day: "Team members stay on their own plan"): TRYBE reads their
 // own TRYBE MVP Free or Plus, so what they use in TRYBE counts on their own
 // account. These are TRYBE's AI uses, by the feature name ai_usage records.
+//
+// SALES TRACKING STAYS ON THE OWNER'S PLAN (Seb, 2026-12-22: "yes it should"):
+// there a team member works on the owner's TRYBE records, so it reads the
+// owner's plan, as it always has. Kept as it is on purpose.
 // Pure, no imports.
 
 const OWN_PLAN_PREFIXES = ['trybe_', 'studio_']

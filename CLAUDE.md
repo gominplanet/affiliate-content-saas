@@ -74,10 +74,13 @@ monthly allowance; a yearly member gets the full month from day 1 (Seb,
 monthly gets the same free week if they never had one (lib/plus-pro-week). A
 Pro member whose payment failed is limited until paid: new AI work pauses,
 nothing they made goes (lib/billing-alert pastDueLimits). Pins made from blog
-posts count in the 100 pins (lib/blog-pin-cap). A team member (a VA the owner
+posts and, since 2026-12-22, from Deal Radar count in the 100 pins
+(lib/blog-pin-cap). A team member (a VA the owner
 invited on the Team page) uses the owner's allowance for everything they do,
 Co-Pilot included, never one of their own; in TRYBE they stay on their own plan
-(Seb, 2026-12-20; lib/team-allowance, lib/billing-owner). A failed card pauses
+(Seb, 2026-12-20; lib/team-allowance, lib/billing-owner), except in Sales
+tracking, where they work on the owner's TRYBE records on the owner's plan
+(Seb, 2026-12-22). A failed card pauses
 new AI work on any paid plan, TRYBE MVP Plus included (lib/billing-alert). There are no voice credits
 (Seb, 2026-12-20).
 Since 2026-11-19 there is **TRYBE MVP Free**: an account with no plan and no card,

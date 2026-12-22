@@ -122,9 +122,10 @@ export function shortsCapFor(tier: string): number | null {
 export const X_MONTHLY_CAP = PRO_CAPS.xPostsPerMonth
 
 /** EVERY PIN COUNTS IN THE PINS ALLOWANCE: product pins ('amazon_pin', the
- *  thumbnail route) and, since 2026-12-20 (Seb), pins made from blog posts
- *  ('blog_pin', lib/blog-pin-cap). */
-export const PIN_FEATURES = ['amazon_pin', 'blog_pin']
+ *  thumbnail route), since 2026-12-20 (Seb) pins made from blog posts
+ *  ('blog_pin', lib/blog-pin-cap), and since 2026-12-22 (Seb) pins made from
+ *  Deal Radar ('deal_pin', lib/deal-quick-post). */
+export const PIN_FEATURES = ['amazon_pin', 'blog_pin', 'deal_pin']
 
 interface CapCheck {
   used: number
