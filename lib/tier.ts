@@ -40,7 +40,7 @@
 //   - API access + White-label: still Pro-only but HIDDEN from nav until
 //     real demand surfaces (route + page stay alive).
 //   - Priority queue + Discord priority support: Studio + Pro.
-import { introCap, withIntroNote, introStart } from '@/lib/intro-allowance'
+import { introCap, withIntroNote, introStart, INTRO_DAYS } from '@/lib/intro-allowance'
 import { NEWSLETTER_FOR_MEMBERS } from './feature-flags'
 
 export type Tier ='trial' | 'creator' | 'amazon' | 'studio' | 'pro' | 'admin'
@@ -1144,6 +1144,14 @@ export function billingWindow(opts: {
         startISO: addMonthsUTC(start, k).toISOString(),
         resetLabel: fmt(addMonthsUTC(start, k + 1)),
       }
+    }
+    // THE FREE WEEK IS PART OF THE FIRST MONTH (Seb, 2026-12-22; lib/billing-
+    // period-heal allowancePeriodOf). Stripe's period in the free week ends on
+    // day 8, but nothing resets then: the quarter opens to the full month,
+    // and the month runs to a month after the first charge.
+    const DAY = 24 * 60 * 60 * 1000
+    if (end && Math.abs(end.getTime() - start.getTime() - INTRO_DAYS * DAY) <= DAY) {
+      return { startISO: start.toISOString(), resetLabel: fmt(addMonthsUTC(end, 1)) }
     }
     return {
       startISO: start.toISOString(),

@@ -8,7 +8,11 @@
 // week would be a month of AI for nothing. So for the first 7 days each
 // monthly allowance is a quarter of its full amount, and the rest opens on
 // day 8, which is also when a free week is charged. The billing month is not shortened: on day 8 the member has
-// the full allowance for the same month, less what they already used.
+// the full allowance for the same month, less what they already used. Since
+// 2026-12-22 (Seb: "count the free week in the first month") that is what the
+// counters do: the first paid month is written as starting on the free week's
+// first day (lib/billing-period-heal allowancePeriodOf), where before Stripe's
+// day 8 start made it a fresh month with the week's quarter on top.
 //
 // Only subscriptions that start after the trial ended (lib/free-trial
 // NO_TRIAL_FROM) are affected. Every member from before keeps what they had,

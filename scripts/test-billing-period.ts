@@ -58,7 +58,7 @@ async function run() {
     && /const \{ startISO, resetLabel \} = billingWindow\(\{ periodStart, periodEnd \}\)/.test(S) && S.indexOf('needsPeriodHeal(ig)') < S.indexOf('billingWindow({ periodStart, periodEnd })'))
   const W = read('app/api/stripe/webhook/route.ts')
   check('checkout writes the billing month', /\.\.\.\(week\.period \? \{ subscription_period_start: week\.period\.start, subscription_period_end: week\.period\.end \} : \{\}\)/.test(W) && /period = periodOf\(ended as any\) \?\? period/.test(W))
-  check('every paid invoice writes the billing month', /paidPeriod = periodOf\(s as any\)/.test(W) && /\.\.\.\(paidPeriod \? \{ subscription_period_start: paidPeriod\.start, subscription_period_end: paidPeriod\.end \} : \{\}\)/.test(W))
+  check('every paid invoice writes the billing month', /paidPeriod = tPlan \? periodOf\(s as any\) : allowancePeriodOf\(s as any\)/.test(W) && /\.\.\.\(paidPeriod \? \{ subscription_period_start: paidPeriod\.start, subscription_period_end: paidPeriod\.end \} : \{\}\)/.test(W))
   check('a returning member keeps the first start date', /if \(Number\.isFinite\(had\) && had <= secs \* 1000\) return/.test(W))
   // Only for a start that was granted: a signup cancelled because its card was
   // declined (cancelDeclinedSignup, 2026-12-07) is no start.

@@ -17,6 +17,8 @@
 // account with no live subscription (a plan granted by hand) keeps the
 // calendar month, which is right for it.
 
+import { FREE_WEEK_DAYS } from '@/lib/guarantee'
+
 /** Subscription statuses that are still billing the member. */
 export const LIVE_SUB_STATUSES = ['active', 'trialing', 'past_due'] as const
 /** A period end this long past is a renewal MVP never heard about. */
@@ -51,6 +53,8 @@ type SubLike = {
   cancel_at_period_end?: boolean | null
   current_period_start?: number | null
   current_period_end?: number | null
+  trial_start?: number | null
+  trial_end?: number | null
   items?: { data?: { current_period_start?: number | null; current_period_end?: number | null }[] }
 }
 
@@ -62,6 +66,34 @@ export function periodOf(sub: SubLike | null | undefined): { start: string; end:
   const e = sub.items?.data?.[0]?.current_period_end ?? sub.current_period_end
   if (typeof s !== 'number' || !s) return null
   return { start: new Date(s * 1000).toISOString(), end: typeof e === 'number' && e ? new Date(e * 1000).toISOString() : null }
+}
+
+/**
+ * THE FREE WEEK COUNTS IN THE FIRST MONTH (Seb, 2026-12-22: "count the free
+ * week in the first month"). Stripe starts the first paid month on day 8, so
+ * every allowance counted from day 8 started fresh and the free week's
+ * quarter came on top: a month and a quarter for the first charge, while the
+ * Terms and the assistant say the first week's use comes off that month. So
+ * the month written for a Pro subscription whose first paid period follows a
+ * free week starts on the free week's first day: the free week and the first
+ * paid month are one allowance month, and on day 8 the member has the full
+ * allowance for that month less what they used in the week. Read from
+ * Stripe's own trial dates (trial_start, trial_end), so a TRYBE MVP Plus
+ * member who moved to Pro with a free week is covered too. Renewals, and a
+ * free week ended early (a repeat one charged at once), are written as Stripe
+ * has them. TRYBE MVP Plus never uses this: its full month opens on day 4.
+ * Pure.
+ */
+export function allowancePeriodOf(sub: SubLike | null | undefined): { start: string; end: string | null } | null {
+  const p = periodOf(sub)
+  if (!p || !sub) return p
+  const ts = sub.trial_start, te = sub.trial_end
+  if (typeof ts !== 'number' || typeof te !== 'number' || !ts || !te) return p
+  const weekSecs = te - ts
+  if (weekSecs < (FREE_WEEK_DAYS - 1) * 86_400 || weekSecs > (FREE_WEEK_DAYS + 1) * 86_400) return p
+  // The first paid period starts where the free week ended (within an hour).
+  if (Math.abs(Date.parse(p.start) / 1000 - te) > 3600) return p
+  return { start: new Date(ts * 1000).toISOString(), end: p.end }
 }
 
 /** The newest subscription still billing the member, or null. Pure. */
@@ -125,7 +157,8 @@ export async function healBillingPeriod(
       }
       sub = pickLiveSub(all)
     }
-    const period = periodOf(sub)
+    // The free week counts in the first month (allowancePeriodOf).
+    const period = allowancePeriodOf(sub)
     if (!sub || !period) {
       console.warn(unread
         ? '[billing-period] no live subscription found and some Stripe reads failed; calendar month kept for now'

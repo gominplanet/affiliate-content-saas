@@ -6,7 +6,7 @@ import { alertOps } from '@/lib/ops-alert'
 import { sendMetaEvent, purchaseEventId } from '@/lib/meta-capi'
 import { TIERS, type Tier } from '@/lib/tier'
 import { normalizeEmail, priorFreeWeek, type TrialRow, type RefundRow } from '@/lib/creator-refund'
-import { periodOf } from '@/lib/billing-period-heal'
+import { periodOf, allowancePeriodOf } from '@/lib/billing-period-heal'
 import { trybeIntervalOfPrice, trybePlanOf, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 import { trybePlanColumns, missingPlanColumn } from '@/lib/trybe-plan-server'
 import { SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
@@ -494,6 +494,8 @@ export async function POST(request: NextRequest) {
       cancel_at_period_end?: boolean
       current_period_start?: number
       current_period_end?: number
+      trial_start?: number | null
+      trial_end?: number | null
       metadata?: { user_id?: string; tier?: Tier }
     }
     const priceId = sub.items.data[0]?.price.id
@@ -552,18 +554,15 @@ export async function POST(request: NextRequest) {
       // versions (the SDK here is pinned to one of them); older event payloads
       // still carry it on the subscription. Read both, item first, so the
       // quota window is the real billing period on either.
-      const periodStart = sub.items.data[0]?.current_period_start ?? sub.current_period_start
-      const periodEnd = sub.items.data[0]?.current_period_end ?? sub.current_period_end
+      // The first paid month after a free week starts on the free week's
+      // first day (lib/billing-period-heal allowancePeriodOf; Seb, 2026-12-22).
+      const allowanceMonth = allowancePeriodOf(sub as never)
       const baseFields = {
         stripe_customer_id: sub.customer,
         stripe_subscription_id: sub.id,
         subscription_status: sub.cancel_at_period_end ? 'canceling' : sub.status,
-        subscription_period_start: periodStart
-          ? new Date(periodStart * 1000).toISOString()
-          : null,
-        subscription_period_end: periodEnd
-          ? new Date(periodEnd * 1000).toISOString()
-          : null,
+        subscription_period_start: allowanceMonth?.start ?? null,
+        subscription_period_end: allowanceMonth?.end ?? null,
       }
 
       // Don't RAISE the tier while the subscription's money isn't settled. A
@@ -711,8 +710,10 @@ export async function POST(request: NextRequest) {
         if (tPlan) paidTrybe = { plan: tPlan, status: String(s.status) }
         // The month this invoice paid for, written with the tier, so every
         // paid invoice also repairs a period a missed event left blank.
+        // A Pro month after a free week starts on the free week's first day
+        // (allowancePeriodOf); TRYBE MVP Plus keeps Stripe's own month.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        paidPeriod = periodOf(s as any)
+        paidPeriod = tPlan ? periodOf(s as any) : allowancePeriodOf(s as any)
       } catch { /* leave tier as-is on any lookup failure */ }
       if (paidTrybe) {
         const { error: pErr } = await (admin as any).from('integrations') // eslint-disable-line @typescript-eslint/no-explicit-any
