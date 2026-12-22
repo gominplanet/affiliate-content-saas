@@ -2424,6 +2424,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {
         step('listen', 'running', 'Listening to the Top 100 videos MVP has no words for yet...')
         let heard = 0, nothing = 0, failed = 0, partial = 0, setAside = 0, idle = 0, left: number | null = null, why = ''
+        // MVP's own test clip, sent when every video in a pass was refused.
+        let check: { heard: boolean; why: string | null } | null = null
         // WHY THE ONES THAT FELL OVER DID (Seb, 2026-12-21: "8 could not be
         // heard" said no reason). The server sends up to three, links out.
         const reasons: string[] = []
@@ -2431,6 +2433,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           const r = await api({ action: 'top100_listen' }, { retry: true }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
           if (r.error) { why = String(r.error); break }
           heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0; setAside += r.setAside || 0
+          if (r.check && typeof r.check.heard === 'boolean') check = r.check
           if (Array.isArray(r.reasons)) reasons.push(...r.reasons)
           left = typeof r.left === 'number' ? r.left : left
           if (r.capped) { why = String(r.capped); break }
@@ -2446,12 +2449,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', setAside ? `${setAside} set aside (the listening service\u2019s content checker refused ${setAside === 1 ? 'it' : 'each'} twice)` : '', failed ? `${failed} could not be heard (tried again next time)${listenReasonsSaid(reasons) ? `. The listening service said: ${listenReasonsSaid(reasons)}` : ''}` : ''].filter(Boolean).join(', ')
         const text = heard + nothing + failed + setAside === 0
           ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
-          : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}`
+          : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}${!check ? ''
+            : check.heard ? ' MVP\u2019s own test clip was heard fine, so the service is refusing these videos themselves, not everything.'
+              : ` MVP\u2019s own test clip was not heard either (${String(check.why || 'no answer').replace(/[.\s]+$/, '')}), so the listening service is refusing everything right now, not just these videos. Every other feature that listens to a video gets no words until it works again.`}`
         // A RUN THAT HEARD NOTHING BECAUSE MVP'S SERVER NEVER ANSWERED IS NOT
         // DONE (Seb, 2026-12-21: "Nothing heard: Failed to fetch" showed Done).
         // A daily cap is not a failure: the rest are heard tomorrow.
         const serverFailed = !!why && heard + nothing + failed + setAside === 0 && !/listens are done/.test(why)
-        step('listen', serverFailed ? 'failed' : why || failed || left ? 'warn' : 'done', text)
+        step('listen', serverFailed || (check && !check.heard) ? 'failed' : why || failed || left ? 'warn' : 'done', text)
       }
       // 1c. WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 script
       // MVP has, read together, and the winning templates every script

@@ -64,12 +64,12 @@ check('a listen is counted before it is paid for', HEAR.indexOf('await countList
 check('a video that already has words is never paid for again', /row\.state === 'ready'[\s\S]{0,80}already: true/.test(HEAR))
 check('a video with no file is written off with a reason, not queued for ever', /state: 'none', detail: 'TRYBE gave no video file for this one\.'/.test(HEAR))
 {
-  const hearCatch = HEAR.slice(HEAR.indexOf('} catch (e) {'))
-  // Only a second refusal by the listening service's content checker sets a
-  // video aside (Seb, 2026-12-22); any other failure leaves it waiting.
-  const plain = hearCatch.slice(hearCatch.indexOf('return { heard: 0, setAside: why }'))
+  // The listen itself never writes a video off; only the listen pass sets a
+  // twice refused one aside, and only while the service takes others
+  // (setAsideRefused, Seb 2026-12-22).
+  const hearCatch = HEAR.slice(HEAR.indexOf('} catch (e) {'), HEAR.indexOf('export function heardOnlyPart'))
   check('a transcription that failed leaves the video waiting, not written off',
-    plain.length > 40 && /could not listen to it/.test(plain) && !/state:/.test(plain) && /if \(refusedByChecker\(why\) && refusedByChecker\(row\.detail\)\)/.test(hearCatch))
+    hearCatch.length > 40 && /could not listen to it/.test(hearCatch) && !/state:/.test(hearCatch))
 }
 check('the video URL is checked before MVP fetches it', /assertPublicHttpUrl\(url\)/.test(HEAR))
 

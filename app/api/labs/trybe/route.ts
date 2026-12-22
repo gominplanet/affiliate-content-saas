@@ -48,7 +48,7 @@ import { activeKeys, activeRows, activeBy, rankActive, categoryCounts, latestTie
 import { GALLERY_KEY, readCardsBody, readAdCard, mergeGallery, type Gallery, type MetaAd, brandsWithAds, GALLERY_MAX, ownAd, HOOKS_KEY, withHooks, type AdHooks, brandAdsForPlan, brandAdsBlock, type PlanAd, competitorAdsForPlan, competitorAdsBlock } from '@/lib/trybe-adsgallery'
 import { hearMetaAds } from '@/lib/meta-ad-hear'
 import { transcriptionConfigured } from '@/lib/shorts-transcribe'
-import { hearTopVideo, listensToday } from '@/lib/trybe-top-hear'
+import { hearTopVideo, listensToday, listenCheck, setAsideRefused } from '@/lib/trybe-top-hear'
 import { templatesSystem, templatesInput, parseTemplates, readTemplates, templatesBlock, onTemplates, TEMPLATES_READ_MAX, TEMPLATES_MIN_SCRIPTS, type TemplateSource, type TemplatesRead, templatesWrittenToday } from '@/lib/trybe-templates'
 import {
   cleanScript, toTranscribe, coverageWords, openingOf, bestRank, whyNoWords, noWordsSentence, pickExamples, examplesBlock, type TopScript,
@@ -93,7 +93,7 @@ import { TOP100, adSpendProof, samplesProof, sampleSignsByBrand, activityCounts,
 import { filmedBrandIds, filmedVideos } from '@/lib/tiktok-filmed'
 import { amazonFilmedVideos } from '@/lib/amazon-filmed'
 import { amazonFilmedLine } from '@/lib/amazon-match-words'
-import { withoutLinks } from '@/lib/listen-why'
+import { withoutLinks, refusedByChecker } from '@/lib/listen-why'
 import { filmedLine, withFilmedLine } from '@/lib/tiktok-match-words'
 import {
   countsTowardCap, sanitizeScanned, sendUrl, tidyDraft,
@@ -4422,19 +4422,28 @@ Weigh posts pushed to social, and TRYBE brands they earned with or submitted to,
     if (error) return NextResponse.json({ error: /does not exist|schema cache/i.test(error.message) ? 'The Top 100 scripts table is not set up yet (migration 442).' : error.message }, { status: 500 })
     const justFailed = (r: { detail: string | null; updated_at: string }) => /^MVP could not listen to it/.test(r.detail || '') && Date.now() - Date.parse(r.updated_at) < 30 * 60_000
     const list = ((rows || []) as Array<{ submission_id: string; video_url: string | null; state: string; seconds: number | null; detail: string | null; updated_at: string }>).filter((r) => !justFailed(r)).slice(0, room)
-    let heard = 0, nothing = 0, failed = 0, partial = 0, setAside = 0
+    let heard = 0, nothing = 0, failed = 0, partial = 0, refused = 0, setAside = 0
     const reasons: string[] = []
+    const twice: string[] = []
     for (let i = 0; i < list.length; i += TOP_LISTEN_AT_ONCE) {
-      const outs = await Promise.all(list.slice(i, i + TOP_LISTEN_AT_ONCE).map((r) => hearTopVideo(admin, r).catch((e) => ({ heard: 0 as const, error: e instanceof Error ? e.message : 'no answer' }))))
-      for (const o of outs) {
+      const batch = list.slice(i, i + TOP_LISTEN_AT_ONCE)
+      const outs = await Promise.all(batch.map((r) => hearTopVideo(admin, r).catch((e) => ({ heard: 0 as const, error: e instanceof Error ? e.message : 'no answer' }))))
+      outs.forEach((o, k) => {
         if (o.heard === 1) { heard++; if ('partial' in o && o.partial) partial++ }
-        else if ('error' in o) { failed++; reasons.push(withoutLinks(String(o.error)).slice(0, 160)) }
-        else if ('setAside' in o) setAside++
-        else nothing++
-      }
+        else if ('error' in o) {
+          failed++; reasons.push(withoutLinks(String(o.error)).slice(0, 160))
+          if (refusedByChecker(o.error)) refused++
+          if ('refusedTwice' in o && o.refusedTwice) twice.push(batch[k].submission_id)
+        } else nothing++
+      })
     }
+    // EVERY ONE REFUSED: the videos, or the service? MVP's own clip answers
+    // it (lib/trybe-top-hear listenCheck). Refused videos are set aside only
+    // while the service takes others: never because the service is down.
+    const check = failed > 0 && refused === failed && heard + nothing === 0 ? await listenCheck(admin, new URL(request.url).origin).catch(() => null) : null
+    if (twice.length && (heard + nothing > 0 || check?.heard)) { setAside = await setAsideRefused(admin, twice); failed -= setAside }
     const { count } = await waitingQ()
-    return NextResponse.json({ ok: true, tried: list.length, heard, nothing, failed, partial, setAside, left: count ?? null, ...(reasons.length ? { reasons: reasons.slice(0, 3) } : {}) })
+    return NextResponse.json({ ok: true, tried: list.length, heard, nothing, failed, partial, setAside, check: check ? { heard: check.heard, why: check.why } : null, left: count ?? null, ...(reasons.length ? { reasons: reasons.slice(0, 3) } : {}) })
   }
 
   // WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 video MVP has

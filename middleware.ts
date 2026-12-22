@@ -144,6 +144,10 @@ const publicPaths = [
   // The sales pages' videos (public/videos): an .mp4 is not in the matcher's
   // static list, so without this a logged-out visitor's play is sent to /login.
   '/videos',
+  // MVP's own short test clip for the listening service (lib/trybe-top-hear
+  // listenCheck): the service fetches it signed out, so a 307 to /login would
+  // read as the service refusing it.
+  '/audio',
   '/amazon-influencer',
   // The paid-ads landing page. The same mistake as /amazon-influencer above
   // would be more expensive here: every click is bought, and a 307 to /login

@@ -4,7 +4,7 @@
 // everything, 2026-12-21: "0 heard, 8 could not be heard" said no reason, and
 // the Meta ads step ended on "Failed to fetch, asked 5 times. It was asked
 // again 4 times.").
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { listenFailWords, listenReasonsSaid, withoutLinks, refusedByChecker } from '../lib/listen-why'
 
 const fails: string[] = []
@@ -50,8 +50,12 @@ check('the wait for the browser to come back always ends', /const t = setTimeout
 const flagged = '422 Unprocessable Entity: The content could not be processed because it contained material flagged by a content checker.'
 check('a content checker refusal is known as one', refusedByChecker(flagged) && refusedByChecker('content_policy_violation') && !refusedByChecker('422 Failed to download the file') && !refusedByChecker(null))
 check('a reason ending in a full stop is said without a second one', listenReasonsSaid([flagged]) === flagged.slice(0, -1) && !/\.\.$/.test(`${listenReasonsSaid([flagged])}.`))
-check('the second refusal of the same video sets it aside with its reason, never "no words"', /if \(refusedByChecker\(why\) && refusedByChecker\(row\.detail\)\) \{\n\s*await sb\.from\('trybe_top_scripts'\)\.update\(\{ state: 'none', detail: 'Set aside: the listening service refused this video twice/.test(H) && /return \{ heard: 0, setAside: why \}/.test(H))
-check('the listen pass counts the ones set aside and sends the count', /else if \('setAside' in o\) setAside\+\+/.test(R) && /failed, partial, setAside, left: count/.test(R))
+check('a refusal now and the time before is marked refused twice, never written off by the listen itself', /refusedByChecker\(why\) && refusedByChecker\(row\.detail\) \? \{ refusedTwice: true \}/.test(H) && !/setAside: why/.test(H))
+check('the listen pass sets them aside only while the service takes other videos', /if \(twice\.length && \(heard \+ nothing > 0 \|\| check\?\.heard\)\) \{ setAside = await setAsideRefused\(admin, twice\); failed -= setAside \}/.test(R) && /\.in\('submission_id', ids\)\.eq\('state', 'waiting'\)/.test(H))
+check('the listen pass sends the count set aside and the test clip\u2019s answer', /failed, partial, setAside, check: check \? \{ heard: check\.heard, why: check\.why \} : null, left: count/.test(R))
+check('when every video is refused, MVP sends its own clip to tell the videos from the service', /const check = failed > 0 && refused === failed && heard \+ nothing === 0 \? await listenCheck\(admin, new URL\(request\.url\)\.origin\)/.test(R) && /export const LISTEN_CHECK_PATH = '\/audio\/listen-check\.mp3'/.test(H) && /const LISTEN_CHECK_KEEP_MS = 60 \* 60_000/.test(H))
+check('the test clip is in the repo and open without sign-in', existsSync('public/audio/listen-check.mp3') && /\n  '\/audio',\n/.test(readFileSync('middleware.ts', 'utf8')))
+check('a test clip not heard fails the step and says every feature that listens is affected', /check\.heard \? ' MVP\\u2019s own test clip was heard fine/.test(O) && /so the listening service is refusing everything right now, not just these videos/.test(O) && /serverFailed \|\| \(check && !check\.heard\) \? 'failed'/.test(O))
 check('a round where every one fell over does not end the listening; three in a row do', /if \(!r\.tried \|\| left === 0\) break\n\s*if \(\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) \+ \(r\.setAside \|\| 0\) === 0\) \{ if \(\+\+idle >= 3\) break \} else idle = 0/.test(O) && !/\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) === 0 \|\| left === 0\) break/.test(O))
 check('the step says how many were set aside, and why', /setAside \? `\$\{setAside\} set aside \(the listening service\\u2019s content checker refused/.test(O))
 check('the products step says no second, different brand total', /Every brand on TRYBE\\u2019s list now has its products from this week/.test(O) && !/Every one of the \$\{listed\.toLocaleString\(\)\} brands/.test(O))
