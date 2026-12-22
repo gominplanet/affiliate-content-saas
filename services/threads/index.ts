@@ -1,4 +1,4 @@
-import { describeMetaError } from '@/lib/meta-error'
+import { describeMetaError, isThreadsNotReady } from '@/lib/meta-error'
 import { fetchWithTimeout } from '@/lib/fetch-timeout'
 import { discloseSocialPost } from '@/lib/social-disclaimer'
 const BASE = 'https://graph.threads.net/v1.0'
@@ -86,15 +86,28 @@ export class ThreadsService {
     // Step 2: wait for Meta to finish processing it (see CONTAINER_TIMEOUT_MS).
     await this.waitForContainer(creationId)
 
-    // Step 3: publish the container
-    const publishRes = await fetchWithTimeout(`${BASE}/me/threads_publish`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ creation_id: creationId }),
-    })
-    if (!publishRes.ok) {
-      const err = await publishRes.json().catch(() => ({}))
-      throw new Error(describeMetaError('Threads', 'publish', err, publishRes.status))
+    // Step 3: publish the container.
+    //
+    // THREADS LAGS BEHIND ITS OWN "FINISHED" (2026-12-22): a scheduled post's
+    // container read FINISHED and the publish still came back code 24/4279009,
+    // "The requested resource does not exist". The same container publishes a
+    // few seconds later, so this asks again twice (4s, then 8s) on that code
+    // only. Any other refusal is reported at once, as before.
+    let publishRes: Response | null = null
+    let err: unknown = null
+    for (const wait of [0, 4_000, 8_000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait))
+      publishRes = await fetchWithTimeout(`${BASE}/me/threads_publish`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ creation_id: creationId }),
+      })
+      if (publishRes.ok) break
+      err = await publishRes.json().catch(() => ({}))
+      if (!isThreadsNotReady(err)) break
+    }
+    if (!publishRes || !publishRes.ok) {
+      throw new Error(describeMetaError('Threads', 'publish', err, publishRes?.status ?? 0))
     }
     const { id } = await publishRes.json() as { id: string }
 

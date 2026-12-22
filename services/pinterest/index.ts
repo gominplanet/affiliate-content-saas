@@ -11,6 +11,22 @@ import { discloseSocialPost } from '@/lib/social-disclaimer'
 //   Sandbox (for demo):   set PINTEREST_API_BASE=https://api-sandbox.pinterest.com/v5
 const BASE = (process.env.PINTEREST_API_BASE || 'https://api.pinterest.com/v5').replace(/\/+$/, '')
 
+
+/** PINTEREST'S REFUSAL, NAMED AS PINTEREST'S, WITH ITS STATUS (2026-12-22).
+ *  Pinterest's own text for a fault on its servers is "Something went wrong on
+ *  our end. Sorry about that.", which a member read as MVP apologising, and
+ *  without the status code the scheduler could not tell it was a passing
+ *  Pinterest fault, so it never tried again. The status keeps it retried
+ *  (process-scheduled TRANSIENT_RE) and Pinterest's words stay at the end. */
+export function pinterestError(step: string, status: number, body: unknown): Error {
+  const m = (body as { message?: unknown } | null)?.message
+  const said = typeof m === 'string' ? m.trim() : ''
+  if (status >= 500) {
+    return new Error(`Pinterest had a problem on its side (HTTP ${status}) at the ${step} step, so nothing was posted. Nothing is wrong with your connection. Try again in a little while.${said ? ` Pinterest said: "${said}"` : ''}`)
+  }
+  return new Error(`Pinterest refused the ${step} (HTTP ${status})${said ? `: ${said}` : ''}`)
+}
+
 export class PinterestService {
   constructor(private accessToken: string) {}
 
@@ -50,7 +66,7 @@ export class PinterestService {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
-      throw new Error(err.message || `Pinterest board create error: ${res.status}`)
+      throw pinterestError('board create', res.status, err)
     }
     return res.json() as Promise<{ id: string; name: string }>
   }
@@ -82,7 +98,7 @@ export class PinterestService {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
-      throw new Error(err.message || `Pinterest pin error: ${res.status}`)
+      throw pinterestError('pin', res.status, err)
     }
     return res.json() as Promise<{ id: string }>
   }
@@ -158,7 +174,7 @@ export class PinterestService {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
-      throw new Error(err.message || `Pinterest pin error: ${res.status}`)
+      throw pinterestError('pin', res.status, err)
     }
     return res.json() as Promise<{ id: string }>
   }
@@ -206,7 +222,7 @@ export class PinterestService {
     })
     if (!reg.ok) {
       const err = await reg.json().catch(() => ({}))
-      throw new Error(err.message || `Pinterest media register error: ${reg.status}`)
+      throw pinterestError('video upload', reg.status, err)
     }
     const media = await reg.json() as { media_id: string; upload_url: string; upload_parameters: Record<string, string> }
     // The (S3) bucket takes the fields first, the file LAST.
@@ -253,7 +269,7 @@ export class PinterestService {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
-      throw new Error(err.message || `Pinterest video pin error: ${res.status}`)
+      throw pinterestError('video pin', res.status, err)
     }
     return res.json() as Promise<{ id: string }>
   }

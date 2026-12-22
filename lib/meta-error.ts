@@ -63,7 +63,20 @@ export function isMetaAuthError(body: unknown): boolean {
   const e = err(body)
   if (typeof e.code === 'number' && AUTH_CODES.has(e.code)) return true
   if (typeof e.error_subcode === 'number' && AUTH_CODES.has(e.error_subcode)) return true
-  return e.type === 'OAuthException'
+  // THE TYPE ALONE, ONLY WHEN THERE IS NO CODE (2026-12-22). Meta labels nearly
+  // every Graph and Threads error OAuthException, whatever the cause. A
+  // scheduled Threads post failed with code 24/4279009 ("The requested resource
+  // does not exist") just after Threads said the post was ready, and this told
+  // the member to reconnect a connection that had just worked twice.
+  return e.type === 'OAuthException' && typeof e.code !== 'number'
+}
+
+/** Threads could not find the post it had just prepared: code 24, subcode
+ *  4279009, at the publish step, right after the container read FINISHED.
+ *  Threads' own delay; a moment later the same post publishes. */
+export function isThreadsNotReady(body: unknown): boolean {
+  const e = err(body)
+  return e.code === 24 && e.error_subcode === 4279009
 }
 
 export function isMetaRateLimit(body: unknown): boolean {
@@ -91,7 +104,9 @@ export function describeMetaError(network: string, step: string, body: unknown, 
   const raw = (e.message || '').trim()
 
   let lead: string
-  if (isMetaAuthError(body)) {
+  if (isThreadsNotReady(body)) {
+    lead = `${network} could not find the post it had just prepared, so it was not sent. This is a delay on ${network}'s side, not your connection, so there is nothing to reconnect. Try again in a minute.`
+  } else if (isMetaAuthError(body)) {
     lead = `Your ${network} connection is no longer valid, so the post was not sent. Reconnect ${network} and try again.`
   } else if (isMetaRateLimit(body)) {
     lead = `${network} is rate limiting this account right now, so the post was not sent. Reconnecting will not help; try again in a little while.`

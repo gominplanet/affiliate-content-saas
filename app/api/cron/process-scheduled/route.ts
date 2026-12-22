@@ -114,7 +114,9 @@ interface ScheduledRow {
 // scheduled post — requeue it a bounded number of times instead of marking it
 // permanently failed. Mirrors the classifier in blog/generate.
 const MAX_PUBLISH_RETRIES = 2
-const TRANSIENT_RE = /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|aborted|network|timeout|overloaded|rate.?limit|\b429\b|internal server error|\b5\d{2}\b|502|503|504/i
+// Meta's own passing faults count too (lib/meta-error): code 1 or 2 (a problem
+// on Meta's side) and Threads' 24/4279009 (the post it just prepared not found yet).
+const TRANSIENT_RE = /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|aborted|network|timeout|overloaded|rate.?limit|\b429\b|internal server error|\b5\d{2}\b|502|503|504|\bcode [12]\b|code 24\/4279009/i
 
 interface BlogPostRow {
   id: string
