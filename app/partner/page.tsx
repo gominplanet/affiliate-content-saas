@@ -16,14 +16,15 @@
 
 import type { Metadata } from 'next'
 import NextImage from 'next/image'
-import { Newsreader } from 'next/font/google'
+import localFont from 'next/font/local'
 import { ArrowRight, Mail } from 'lucide-react'
 import { TIERS } from '@/lib/tier'
 import { MAX_ITEMS as BULK_UPLOAD_MAX_VIDEOS } from '@/lib/launch-batch'
 import { NEW_MEMBER_PRICES, priceRiseAhead, PRICE_CHANGE_DAY } from '@/lib/price-schedule'
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
 
-const serif = Newsreader({ subsets: ['latin'], style: ['normal', 'italic'], weight: ['400', '500', '600'], display: 'swap', variable: '--font-letter' })
+// In the repo, not fetched from Google at build time (app/layout.tsx says why).
+const serif = localFont({ src: [{ path: '../fonts/newsreader-latin-wght-normal.woff2', weight: '200 800', style: 'normal' }, { path: '../fonts/newsreader-latin-wght-italic.woff2', weight: '200 800', style: 'italic' }], display: 'swap', variable: '--font-letter' })
 
 export const metadata: Metadata = {
   title: 'A note from Seb | MVP Affiliate',

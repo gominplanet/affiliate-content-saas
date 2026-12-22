@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Geist_Mono, Plus_Jakarta_Sans, Sora } from 'next/font/google'
+import localFont from 'next/font/local'
 import Script from 'next/script'
 import PixelRouteViews from '@/components/analytics/PixelRouteViews'
 import { Analytics } from '@vercel/analytics/next'
@@ -10,32 +10,41 @@ import './globals.css'
 // at the root layout means every page (dashboard + marketing) gets crisp,
 // consistent typography on every OS — including Windows + Android, which
 // don't have SF Pro and were rendering Arial under the old stack.
-const inter = Inter({
-  subsets: ['latin'],
+//
+// THE FILES LIVE IN THE REPO (app/fonts, 2026-12-22): next/font/google fetched
+// them from Google at every build, and Google sometimes answered with a font
+// address without a file ending, which next/font cannot read ("Cannot read
+// properties of null (reading '1')"). That failed about one Vercel build in
+// four with nothing wrong in the code. The same Latin variable files, from
+// Fontsource on npm, under the SIL Open Font License (app/fonts/LICENSE-*).
+const inter = localFont({
+  src: './fonts/inter-latin-wght-normal.woff2',
+  weight: '100 900',
   display: 'swap',
   variable: '--font-sans',
 })
 
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
+const geistMono = localFont({
+  src: './fonts/geist-mono-latin-wght-normal.woff2',
+  weight: '100 900',
   display: 'swap',
   variable: '--font-mono',
 })
 
 // Display font for the public /affiliates landing page (Plus Jakarta Sans).
 // Scoped via the CSS var so it ships everywhere but is only referenced there.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+const jakarta = localFont({
+  src: './fonts/plus-jakarta-sans-latin-wght-normal.woff2',
+  weight: '200 800',
   display: 'swap',
   variable: '--font-jakarta',
 })
 
 // Headings in the Teal Pop look (lib/look, globals.css [data-look="teal"]).
 // Not preloaded: only an account on that look ever asks for it.
-const sora = Sora({
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
+const sora = localFont({
+  src: './fonts/sora-latin-wght-normal.woff2',
+  weight: '100 800',
   display: 'swap',
   variable: '--font-sora',
   preload: false,

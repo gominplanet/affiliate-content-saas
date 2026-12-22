@@ -65,7 +65,7 @@ async function main() {
   check('the accent variables are declared again in the look, so they are worked out in teal', /--accent:\s*rgb\(var\(--brand-rgb\)\)/.test(tealBlock) && /--accent-gradient:/.test(tealBlock))
   check('a dark version of the look', /\.dark\[data-look="teal"\],\s*\.dark \[data-look="teal"\] \{[\s\S]*?--brand-rgb:\s*15 133 121;/.test(CSS))
   check('Sora headings and Plus Jakarta Sans text in the look', /\[data-look="teal"\] :is\(h1, h2\) \{\s*font-family: var\(--font-sora\)/.test(CSS) && /font-family: var\(--font-jakarta\)/.test(tealBlock))
-  check('Sora is loaded, and not preloaded on pages that never use it', /const sora = Sora\(\{[\s\S]*?variable: '--font-sora',\s*preload: false/.test(read('app/layout.tsx')) && /\$\{sora\.variable\}/.test(read('app/layout.tsx')))
+  check('Sora is loaded, and not preloaded on pages that never use it', /const sora = localFont\(\{\s*src: '\.\/fonts\/sora-latin-wght-normal\.woff2',[\s\S]*?variable: '--font-sora',\s*preload: false/.test(read('app/layout.tsx')) && /\$\{sora\.variable\}/.test(read('app/layout.tsx')))
 
   // ── Compile the real stylesheet the way the build does ──
   const tailwind = require('tailwindcss')

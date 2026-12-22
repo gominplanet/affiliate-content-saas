@@ -331,14 +331,23 @@ export async function middleware(request: NextRequest) {
   // it on the VA's own login, not the owner's, and a disconnect would cut the
   // owner off. They post through the owner's connections (lib/agency-publish).
   // YouTube has its own explained stop in /api/auth/youtube.
+  // WHO IS SIGNED IN, CHECKED WITH SUPABASE (2026-12-22): the session read
+  // above comes from the browser's cookie unchecked, and reading its user made
+  // Supabase warn in Vercel's log on every owner-only page (/billing, /setup,
+  // /admin/support-tickets). The two team-member guards below ask Supabase
+  // instead, and only on their own paths, so other pages cost nothing more.
+  const checkedUserId = async (): Promise<string | null> => {
+    try { return (await supabase.auth.getUser()).data.user?.id ?? null } catch { return null }
+  }
   if (session && /^\/api\/auth\/(facebook|instagram|threads|pinterest|tiktok|twitter|linkedin|bluesky|telegram)(\/|$)/.test(pathname) && !/\/callback(\/|$)/.test(pathname)) {
+    const uid = await checkedUserId()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase as any)
+    const { data } = uid ? await (supabase as any)
       .from('agency_members')
       .select('owner_user_id')
-      .eq('member_user_id', session.user.id)
+      .eq('member_user_id', uid)
       .is('revoked_at', null)
-      .maybeSingle()
+      .maybeSingle() : { data: null }
     if (data?.owner_user_id) {
       if (request.method !== 'GET') return NextResponse.json({ error: 'Only the account owner can connect or disconnect social accounts. You post through the accounts they connected.', vaOwnerConnects: true }, { status: 403 })
       const url = request.nextUrl.clone()
@@ -348,13 +357,14 @@ export async function middleware(request: NextRequest) {
     }
   }
   if (session && isPathBlockedForVa(pathname)) {
+    const uid = await checkedUserId()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase as any)
+    const { data } = uid ? await (supabase as any)
       .from('agency_members')
       .select('owner_user_id')
-      .eq('member_user_id', session.user.id)
+      .eq('member_user_id', uid)
       .is('revoked_at', null)
-      .maybeSingle()
+      .maybeSingle() : { data: null }
     if (data?.owner_user_id) {
       const url = request.nextUrl.clone()
       url.pathname = '/dashboard'
