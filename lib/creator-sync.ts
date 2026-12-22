@@ -12,6 +12,34 @@
 // Keepa (services/keepa) — internal, never surfaced to users.
 
 import { asinPathRegex } from '@/lib/asin'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+/**
+ * THE CALLBACK'S PASSWORD, NEVER THE APIFY KEY (audit, 2026-12-21). With no
+ * APIFY_WEBHOOK_SECRET set, the callback address carried APIFY_TOKEN itself,
+ * so the whole Apify key sat in every run's webhook record and in request
+ * logs. The password is now APIFY_WEBHOOK_SECRET when set, otherwise a value
+ * worked out from the key (an HMAC of it) that cannot be turned back into the
+ * key. Nothing to set by hand. null when Apify is not set up.
+ */
+export function callbackSecret(): string | null {
+  const own = (process.env.APIFY_WEBHOOK_SECRET || '').trim()
+  if (own) return own
+  const token = (process.env.APIFY_TOKEN || '').trim()
+  return token ? createHmac('sha256', token).update('mvp-creator-sync-callback').digest('hex') : null
+}
+
+/** Does a callback's ?secret match, compared in constant time. Runs started
+ *  before 2026-12-21 carry the key itself and are still let through, so a
+ *  storefront sync in flight during the deploy still lands. */
+export function callbackSecretMatches(given: string): boolean {
+  const ok = (want: string | null) => {
+    if (!want || !given) return false
+    const a = Buffer.from(given), b = Buffer.from(want)
+    return a.length === b.length && timingSafeEqual(a, b)
+  }
+  return ok(callbackSecret()) || ok((process.env.APIFY_TOKEN || '').trim() || null)
+}
 export type SyncSource = 'amazon_storefront' | 'tiktok'
 export type SyncProvider = 'apify' | 'socialcrawl'
 
@@ -51,7 +79,8 @@ export interface StartedRun { runId: string; datasetId: string | null }
 export async function startApifyRun(actorId: string, input: unknown, opts: { jobId: string }): Promise<StartedRun | null> {
   const token = process.env.APIFY_TOKEN
   if (!token) return null
-  const secret = (process.env.APIFY_WEBHOOK_SECRET || token).trim()
+  const secret = callbackSecret()
+  if (!secret) return null
   const webhookUrl = `${appOrigin()}/api/creator/sync/callback?job=${encodeURIComponent(opts.jobId)}&secret=${encodeURIComponent(secret)}`
   // Ad-hoc webhooks ride as a base64(JSON) query param on the run start.
   const webhooks = [{

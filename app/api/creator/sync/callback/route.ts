@@ -7,7 +7,7 @@
 // Public (no session) but secret-gated, and only ever writes the job's OWN user.
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { readApifyDataset, mapAmazonItem } from '@/lib/creator-sync'
+import { readApifyDataset, mapAmazonItem, callbackSecretMatches } from '@/lib/creator-sync'
 import { keepaConfigured, fetchKeepaBrandInfo } from '@/services/keepa'
 
 export const runtime = 'nodejs'
@@ -17,8 +17,8 @@ export async function POST(request: Request) {
   const url = new URL(request.url)
   const jobId = url.searchParams.get('job') || ''
   const secret = url.searchParams.get('secret') || ''
-  const expected = (process.env.APIFY_WEBHOOK_SECRET || process.env.APIFY_TOKEN || '').trim()
-  if (!jobId || !expected || secret !== expected) {
+  // The derived password, never the Apify key (lib/creator-sync callbackSecret).
+  if (!jobId || !callbackSecretMatches(secret)) {
     return NextResponse.json({ ok: false }, { status: 401 })
   }
 
