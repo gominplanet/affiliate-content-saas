@@ -20,6 +20,7 @@
 // says why instead of looking like nothing happened.
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
@@ -41,7 +42,8 @@ import { TRYBE_PLAN_NAME, PAID_BRAND_SCRIPTS, PAID_REPLY_READS_MONTHLY, TRYBE_TR
 import { getViewAsFrame } from '@/lib/view-as'
 import { PLUS_OFFERED, PLUS_TOPBAR_LINE, lockOfTab, capCompare, capPlusLine } from '@/lib/trybe-upsell'
 import { PlusLocked, PlusCapNote, SeePlus } from '@/components/trybe/PlusNudge'
-import VideoKitBanner from '@/components/trybe/VideoKitBanner'
+import VideoKitButton from '@/components/trybe/VideoKitButton'
+import { NEW_HERE_KEY, parseNewHere, visitNewHere, newHereShows, dayKey } from '@/lib/trybe-new-here'
 import { readDailySearch, sweetSpot, sweetWords, type DailySearch } from '@/lib/trybe-daily'
 import { TRYBE_OPEN_URL, TRYBE_NOT_OPEN, TRYBE_NOT_OPEN_WORDS, trybeTabWords, type TrybeTabState } from '@/lib/trybe-tab'
 import { nextGapMs, prefsKey, notFitNow, CATEGORY_SUGGESTIONS, DAILY_FIND, SCAN_READ, SHORT_RUN_UNDER, SHORT_GAP_MS, MAX_DAILY_CAP } from '@/lib/trybe-outreach'
@@ -81,7 +83,7 @@ import TrybeCoreBrands from '@/components/labs/TrybeCoreBrands'
 import TrybeSalesByBrand from '@/components/labs/TrybeSalesByBrand'
 import TrybeForYou from '@/components/labs/TrybeForYou'
 import TrybeNav, { pageLabelV3, pageColorV3, pageJobV3, PAGE_TOP_ID, navGroups } from '@/components/labs/TrybeNav'
-import { useTrybeFrame } from '@/components/layout/TrybeFrame'
+import { useTrybeFrame, useTrybePlanSlot } from '@/components/layout/TrybeFrame'
 import { useTrybeInvites } from '@/components/layout/useTrybeInvites'
 import { TRYBE_FULL_PAGE_KEY } from '@/lib/trybe-phone'
 import type { ClaimProof, RetainerRead } from '@/lib/trybe-evidence'
@@ -114,13 +116,9 @@ import { readVoice } from '@/components/labs/useTrybeVoice'
 import { DEFAULT_PRIORITIES, adLibraryUrl, type Priorities } from '@/lib/trybe-pick'
 import { type FinderFilters, type FilterId, type DirStats, type CrowdRead, type SpendRead, type RoomPayRead } from '@/lib/trybe-finder'
 import type { SellsRead } from '@/lib/trybe-sells'
-import { useLook } from '@/components/layout/shell-nav-context'
-import PageHero from '@/components/layout/PageHero'
 import { useTourPlace, TourButton } from '@/components/tour/TourHost'
 import { standingOf, noNewRequest, standingGaps, type StandingSources } from '@/lib/trybe-standing'
 import StandingBadges, { blockedWhy } from '@/components/labs/StandingBadges'
-import { tealMain } from '@/components/layout/teal-ui'
-import TrybeMvpLogo from '@/components/brand/TrybeMvpLogo'
 import VideoEditingOff from '@/components/ui/VideoEditingOff'
 import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 
@@ -724,7 +722,6 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // Write as I tick: on unless this browser turned it off.
   useEffect(() => { try { if (localStorage.getItem('mvp.trybe.autoWrite') === 'off') setAutoWrite(false) } catch { /* on */ } }, [])
   // The new look (lib/look, behind Labs): the shared header card.
-  const teal = useLook() === 'teal'
   const [brands, setBrands] = useState<Brand[]>([])
   // "Include my results in members' combined numbers" (migration 428).
   const [poolOptOut, setPoolOptOut] = useState(false)
@@ -752,6 +749,23 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // frame's panel for the plan one step up (TRYBE MVP Plus on Free, Pro on
   // Plus), the one place an upgrade is shown, instead of a locked page.
   const frame = useTrybeFrame()
+  // THE PLAN BOX IN THE TOP BAR (Seb, 2026-12-22, option B): in the TRYBE-only
+  // app it is drawn into the counter's panel while that is open, never above the menu.
+  const planSlot = useTrybePlanSlot()
+  const wrapPlan = (node: React.ReactNode) => (frame ? (planSlot ? createPortal(node, planSlot) : null) : node)
+  // NEW HERE? for a member's first days on TRYBE in this browser (lib/trybe-new-here).
+  const [newHere, setNewHere] = useState(false)
+  useEffect(() => {
+    try {
+      const seen = visitNewHere(parseNewHere(localStorage.getItem(NEW_HERE_KEY)), dayKey(new Date()))
+      localStorage.setItem(NEW_HERE_KEY, JSON.stringify(seen))
+      setNewHere(newHereShows(seen))
+    } catch { setNewHere(true) } // storage blocked: shown, and its X hides it for this view
+  }, [])
+  const closeNewHere = () => {
+    setNewHere(false)
+    try { localStorage.setItem(NEW_HERE_KEY, JSON.stringify({ ...parseNewHere(localStorage.getItem(NEW_HERE_KEY)), closed: true })) } catch { /* this view only */ }
+  }
   const openUp = useCallback((t: Tab) => frame?.openUpgrade({ tab: t, label: TABS.find((x) => x.id === t)?.label || '' }), [frame])
   // FREE TO PLUS, ON THE PAGE (lib/trybe-upsell; Seb, 2026-12-20: "if something
   // is blocked because they're not on Plus, it should be locked, and it should
@@ -799,7 +813,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // The frame's top bar says what is left: this page's own read, never a guess.
   useEffect(() => {
     if (!frame) return
-    const a = paidInfo ? { plan: 'plus' as const, scriptsLeft: paidInfo.scriptsLeft, scriptsMonthly: paidInfo.scriptsMonthly, sendsPerDay: paidInfo.sendsPerDay, sentToday: used }
+    const a = paidInfo ? { plan: 'plus' as const, scriptsLeft: paidInfo.scriptsLeft, scriptsMonthly: paidInfo.scriptsMonthly, sendsPerDay: paidInfo.sendsPerDay, sentToday: used, repliesLeft: paidInfo.repliesLeft, repliesMonthly: paidInfo.repliesMonthly }
       : freeInfo ? { plan: 'free' as const, scriptsLeft: freeInfo.scriptsLeft, scriptsMonthly: freeInfo.scriptsMonthly, sendsPerDay: freeInfo.sendsPerDay, sentToday: used }
       : null
     frame.setAllowance(a)
@@ -3012,107 +3026,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       canDetails={access === 'granted' && scoutAtLeast(scoutVersion, SCOUT_TRYBE_PLAYBOOK_MIN_VERSION)} isAdmin={isAdmin} />}
     <div className="max-w-6xl mx-auto px-0 sm:px-4 py-6 sm:py-8 space-y-6" style={{ color: 'var(--text)' }}>
       <Suspense fallback={null}><TabQueryWatcher onTab={onTabQuery} /></Suspense>
-      {teal ? (
-        <PageHero
-          title="TRYBE"
-          subtitle="Find brands that fit your channel, send each a first message in your words, answer them, and plan the videos they pay for."
-          actions={<>
-            <a href={TRYBE_JOIN_URL} target="_blank" rel="sponsored noopener noreferrer" title="MVP's referral link" className={tealMain}>
-              New to TRYBE? Join free on TRYBE <ExternalLink size={14} />
-            </a>
-            <span className="text-[12.5px]" style={{ color: 'var(--text-3)' }}>That is MVP&rsquo;s referral link.</span>
-            {isAdmin && !preview && (
-              daily?.running
-                ? <button onClick={() => { dailyStop.current = true }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: 'var(--surface-2)', color: 'var(--text)' }} title="Stop after the brand being read now">
-                    <Loader2 size={12} className="animate-spin" /> Refreshing... Stop
-                  </button>
-                : <button onClick={() => void dailyRefresh()} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-                    title="Team only: every TRYBE job, each until it is done: TRYBE's brand list and new brands, the Top 100, every brand's products, websites, website ranks, Google searches, TikTok and pay lines, and Meta ads for every brand. Can run all night; Stop keeps everything read, and the next press carries on.">
-                    <RotateCcw size={12} /> Refresh everything
-                  </button>
-            )}
-          </>}
-        />
-      ) : (
-        <>
-          {/* Header: what this is, in one line, and where to join. */}
-          <header className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 min-w-[16rem]">
-              {/* THE TRYBE MVP LOGO (Seb, 2026-12-08: "Once we get onto TRYBE from MVP, we should have
-                  that little plus if people are obviously plus members"): the gold plus for a member
-                  with TRYBE MVP Plus, on its own or inside Pro; TRYBE MVP alone on TRYBE MVP Free. */}
-              <h1 className="leading-none flex items-center h-10">
-                <TrybeMvpLogo height={30} plus={hasPlus} />
-              </h1>
-              <p className="text-[14.5px] mt-2 max-w-[60ch]" style={soft}>Find brands that fit your channel, send each a first message in your words, answer them, and plan the videos they pay for.</p>
-            </div>
-            {/* Not on TRYBE yet: where to join, in plain sight (Seb, 2026-10-06).
-                MVP's referral link, and it says so. */}
-            <a href={TRYBE_JOIN_URL} target="_blank" rel="sponsored noopener noreferrer" title="MVP's referral link"
-              className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-full border px-3 py-1.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', color: PURPLE }}>
-              {/* The referral is said on the link itself, not only on hover. */}
-              New to TRYBE? Join free on TRYBE <span className="font-normal">(MVP&rsquo;s referral link)</span> <ExternalLink size={11} />
-            </a>
-            {/* The tour of the tab you are on (components/tour/TourHost). */}
-            <TourButton />
-            {/* DAILY REFRESH: the MVP team only (Seb, 2026-10-21). */}
-            {isAdmin && !preview && (
-              daily?.running
-                ? <button onClick={() => { dailyStop.current = true }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }} title="Stop after the brand being read now">
-                    <Loader2 size={12} className="animate-spin" /> Refreshing... Stop
-                  </button>
-                : <button onClick={() => void dailyRefresh()} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }}
-                    title="Team only: every TRYBE job, each until it is done: TRYBE's brand list and new brands, the Top 100, every brand's products, websites, website ranks, Google searches, TikTok and pay lines, and Meta ads for every brand. Can run all night; Stop keeps everything read, and the next press carries on.">
-                    <RotateCcw size={12} /> Refresh everything
-                  </button>
-            )}
-          </header>
-        </>
-      )}
-
-      {/* THE MVP VIDEO KIT (Seb, 2026-12-20): free on GitHub, for everyone with TRYBE but the preview. */}
-      {!preview && <VideoKitBanner />}
-
-      {/* What the daily refresh is doing, or did last time. */}
-      {isAdmin && !preview && (daily || canMorning) && (
-        <section className="rounded-2xl border px-4 py-3 text-[13px] space-y-1.5 -mt-1" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.04)' }} aria-live="polite">
-          {daily && (
-            <>
-              <p className="font-semibold flex flex-wrap items-center gap-2">
-                Refresh everything {daily.running ? (autoDaily.current ? 'running by itself' : 'running') : `last run ${new Date(daily.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${daily.auto ? ', by itself' : ''}`}
-                {!daily.running && Date.now() - Date.parse(daily.at) > 30 * 3600_000 && <span style={{ color: AMBER }}>More than a day ago.</span>}
-                <span className="text-[11px] font-normal" style={soft}>Team only. Each job runs until it is done; Stop keeps what was read. MVP&rsquo;s server also reads websites, ranks, Google searches and products by itself.</span>
-              </p>
-              {daily.steps.map((x) => (
-                <p key={x.id} className="flex gap-2"><span className="w-20 shrink-0 font-semibold" style={{ color: DAILY_STYLE[x.state].color }}>{DAILY_STYLE[x.state].word}</span><span><b>{x.label}</b>{x.text ? `: ${x.text}` : ''}</span></p>
-              ))}
-            </>
-          )}
-          {/* EVERY MORNING, BY ITSELF (SCOUT 1.56.0). */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2" style={daily ? { borderTop: '1px solid rgb(var(--brand-rgb) / 0.2)' } : undefined}>
-            {canMorning ? (
-              <>
-                <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
-                  <input type="checkbox" className="w-4 h-4" style={{ accentColor: 'var(--accent)' }} checked={!!morning?.on} disabled={morningBusy || !morning}
-                    onChange={(e) => void setMorningRun(e.target.checked, morning?.hour ?? 4, morning?.minute ?? 0)} />
-                  Run it by itself every morning at
-                </label>
-                <select aria-label="Hour of the morning run" value={morning?.hour ?? 4} disabled={morningBusy || !morning}
-                  onChange={(e) => void setMorningRun(!!morning?.on, Number(e.target.value), 0)}
-                  className="rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
-                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>)}
-                </select>
-                <span className="basis-full text-[12px]" style={soft}>{morningWords(morning)}</span>
-                {/* DID IT RUN: started and finished, as MVP heard it, never assumed. */}
-                {(() => { const w = autoRunWords(autoLast, morning?.lastResult === 'opened' ? morning.lastAt : null); return <span className="basis-full text-[12.5px] font-semibold" style={{ color: w.tone === 'ok' ? GREEN : w.tone === 'warn' ? AMBER : 'var(--text-2)' }}>{w.text}</span> })()}
-                <span className="basis-full text-[12px]" style={soft}>What it does: checks TRYBE is open and signed in, then reads TRYBE&rsquo;s Top 100 and brand list (anything older than 3 hours), every brand&rsquo;s products, and the Meta ad counts not read this week. Find brands, Home and Best bets show what it read, for everyone on MVP.</span>
-              </>
-            ) : (
-              <span className="text-[12px]" style={soft}>Running it by itself every morning needs SCOUT {SCOUT_TRYBE_MORNING_MIN_VERSION}. Yours is {scoutVersion || 'not known yet'}; Chrome brings it once the Web Store has it.</span>
-            )}
-          </div>
-        </section>
-      )}
+      {/* THE PAGE'S NAME, for screen readers: the top of TRYBE starts with its menu (Seb, 2026-12-22, option B). */}
+      <h1 className="sr-only">TRYBE</h1>
 
       {/* START HERE: SCOUT (Seb, 2026-11-20: "people know how to and where to
           download and install Scout, because Scout is necessary to run Tribe,
@@ -3168,8 +3083,81 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         )
       })()}
 
+      {/* TRYBE OPEN FIRST: everything below goes through the creator's TRYBE tab. */}
+      {/* Not allowed on TRYBE yet, or no longer: the same card asks for it first. */}
+      {!preview && tabScout && (access === 'granted' || access === 'not-granted') && (
+        <TrybeTabGate state={access === 'not-granted' ? 'not-allowed' : trybeTab} inBackground={tabScout && tabOpens} onCheck={lookTab} holdPopup={autoOpening} openTried={openTried}
+          onAllowed={() => { setAccess('granted'); lookTab() }} />
+      )}
+
+      {/* SCOUT DID NOT ANSWER: said as that, with a way to ask again, never as "not allowed". */}
+      {!preview && access === 'no-answer' && (
+        <p className="text-[13px] rounded-xl px-3 py-2.5 inline-flex flex-wrap items-center gap-2" style={{ background: 'rgba(180,83,9,0.09)', color: AMBER }}>
+          <AlertTriangle size={14} /> SCOUT did not answer just now, so MVP cannot tell whether it is allowed on TRYBE. If this keeps happening, turn SCOUT off and on again in chrome://extensions.
+          <button onClick={() => void requestTrybeAccess(false).then(r => { setAccess(r.state); setScoutVersion(r.version ?? null) })} className="font-semibold underline">Check again</button>
+        </p>
+      )}
+      {v2
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} amazonMatch={amazonMatch} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
+        : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
+      {/* The menu count and Today depend on this save: a failure is said here. */}
+      {alertsError && <p className="text-[12px] -mt-2 mb-3 inline-flex items-center gap-1" style={{ color: AMBER }}><AlertTriangle size={12} /> The inbox was read, but the reply alert for the menu and Today could not be saved: {alertsError}</p>}
+
+      {finding && (
+        <p className="text-[12px] inline-flex items-center gap-1.5 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: PURPLE }}>
+          <Loader2 size={12} className="animate-spin" /> {finding.stage}{finding.total ? ` (${finding.done ?? 0} of ${finding.total})` : '...'}
+        </p>
+      )}
+
+      {/* YOUR WEEK, ONE BAR AT THE TOP (Seb, 2026-12-19: "merge them into one
+          bar at the top"): what changed on TRYBE, the best bets MVP found,
+          replies waiting and requests ready to go. Each part opens its page;
+          Today no longer has a second Your week line of its own. Each part is
+          its own pill, so a long week wraps cleanly on a phone. */}
+      {!preview && (() => {
+        const parts: Array<{ text: string; open: () => void }> = []
+        for (const text of changesParts(changes)) parts.push({ text, open: () => go('changes') })
+        if (v2 && bestBets.length) parts.push({ text: `${bestBets.length} best bet${bestBets.length === 1 ? '' : 's'} for you`, open: openBestBets })
+        if (inbox && unread) parts.push({ text: `${unread} unread repl${unread === 1 ? 'y' : 'ies'}`, open: () => go('inbox') })
+        if (queue.length) parts.push({ text: `${queue.length} message${queue.length === 1 ? '' : 's'} ready to send`, open: () => go('queue') })
+        // THE MVP VIDEO KIT beside Your week (Seb, 2026-12-22, option B); in the
+        // TRYBE-only app it is a button in the top bar.
+        const kitHere = !frame
+        if (!parts.length) return kitHere ? <div className="flex justify-end"><VideoKitButton /></div> : null
+        return (
+          <div data-tour="your-week" aria-label="Your week" className="flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+            <span className="inline-flex items-center gap-2 text-[14px] font-bold mr-1" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
+            {parts.map((x, i) => (
+              <button key={i} type="button" onClick={x.open} className="rounded-full px-3 py-1 text-[13.5px] font-semibold hover:underline focus-visible:outline focus-visible:outline-2" style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
+                {x.text}
+              </button>
+            ))}
+            {kitHere && <span className="ml-auto"><VideoKitButton /></span>}
+          </div>
+        )
+      })()}
+
+      {/* NEW HERE? (Seb, 2026-12-22, option B): the tour and where to join TRYBE
+          in one small row under the menu for a member's first days here, then it
+          hides itself (lib/trybe-new-here), or with its X. After that the tour is
+          in the account menu (TRYBE-only app) and the corner button. */}
+      {!preview && newHere && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <span className="text-[14px] font-bold">New here?</span>
+          <TourButton />
+          <a href={TRYBE_JOIN_URL} target="_blank" rel="sponsored noopener noreferrer" title="MVP's referral link"
+            className="inline-flex items-center gap-1 text-[13.5px] font-semibold underline" style={{ color: PURPLE }}>
+            Join free on TRYBE <span className="font-normal">(MVP&rsquo;s referral link)</span> <ExternalLink size={12} />
+          </a>
+          <span className="text-[12.5px]" style={soft}>Shown for your first visits, then it hides itself.</span>
+          <button type="button" onClick={closeNewHere} aria-label="Hide the New here row" className="ml-auto rounded-lg p-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}><X size={16} /></button>
+        </div>
+      )}
+
       {/* TRYBE MVP Plus: what the plan has, and what Pro adds (lib/trybe-plan). */}
-      {paid && paidInfo && (
+      {/* In the TRYBE-only app it is drawn inside the top bar counter's panel
+          (components/layout/TrybeFrame useTrybePlanSlot; Seb, 2026-12-22, option B). */}
+      {paid && paidInfo && (!frame || planSlot) && wrapPlan(
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
             <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}{paidInfo.trial ? ', free trial' : ''}</p>
@@ -3229,44 +3217,60 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         </section>
       )}
 
-      {/* TRYBE OPEN FIRST: everything below goes through the creator's TRYBE tab. */}
-      {/* Not allowed on TRYBE yet, or no longer: the same card asks for it first. */}
-      {!preview && tabScout && (access === 'granted' || access === 'not-granted') && (
-        <TrybeTabGate state={access === 'not-granted' ? 'not-allowed' : trybeTab} inBackground={tabScout && tabOpens} onCheck={lookTab} holdPopup={autoOpening} openTried={openTried}
-          onAllowed={() => { setAccess('granted'); lookTab() }} />
-      )}
-
-      {/* YOUR WEEK, ONE BAR AT THE TOP (Seb, 2026-12-19: "merge them into one
-          bar at the top"): what changed on TRYBE, the best bets MVP found,
-          replies waiting and requests ready to go. Each part opens its page;
-          Today no longer has a second Your week line of its own. Each part is
-          its own pill, so a long week wraps cleanly on a phone. */}
-      {!preview && (() => {
-        const parts: Array<{ text: string; open: () => void }> = []
-        for (const text of changesParts(changes)) parts.push({ text, open: () => go('changes') })
-        if (v2 && bestBets.length) parts.push({ text: `${bestBets.length} best bet${bestBets.length === 1 ? '' : 's'} for you`, open: openBestBets })
-        if (inbox && unread) parts.push({ text: `${unread} unread repl${unread === 1 ? 'y' : 'ies'}`, open: () => go('inbox') })
-        if (queue.length) parts.push({ text: `${queue.length} message${queue.length === 1 ? '' : 's'} ready to send`, open: () => go('queue') })
-        if (!parts.length) return null
-        return (
-          <div data-tour="your-week" aria-label="Your week" className="flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <span className="inline-flex items-center gap-2 text-[14px] font-bold mr-1" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
-            {parts.map((x, i) => (
-              <button key={i} type="button" onClick={x.open} className="rounded-full px-3 py-1 text-[13.5px] font-semibold hover:underline focus-visible:outline focus-visible:outline-2" style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
-                {x.text}
+      {/* What the daily refresh is doing, or did last time. */}
+      {isAdmin && !preview && (
+        <section className="rounded-2xl border px-4 py-3 text-[13px] space-y-1.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.04)' }} aria-live="polite">
+          {/* REFRESH EVERYTHING, the team's button. It sat in the page header until
+              the top of TRYBE was cut down to the menu first (Seb, 2026-12-22). */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Team only</span>
+            {daily?.running
+            ? <button onClick={() => { dailyStop.current = true }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }} title="Stop after the brand being read now">
+                <Loader2 size={12} className="animate-spin" /> Refreshing... Stop
               </button>
-            ))}
+            : <button onClick={() => void dailyRefresh()} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }}
+                title="Team only: every TRYBE job, each until it is done: TRYBE's brand list and new brands, the Top 100, every brand's products, websites, website ranks, Google searches, TikTok and pay lines, and Meta ads for every brand. Can run all night; Stop keeps everything read, and the next press carries on.">
+                <RotateCcw size={12} /> Refresh everything
+              </button>}
           </div>
-        )
-      })()}
-
-      {/* SCOUT DID NOT ANSWER: said as that, with a way to ask again, never as "not allowed". */}
-      {!preview && access === 'no-answer' && (
-        <p className="text-[13px] rounded-xl px-3 py-2.5 inline-flex flex-wrap items-center gap-2" style={{ background: 'rgba(180,83,9,0.09)', color: AMBER }}>
-          <AlertTriangle size={14} /> SCOUT did not answer just now, so MVP cannot tell whether it is allowed on TRYBE. If this keeps happening, turn SCOUT off and on again in chrome://extensions.
-          <button onClick={() => void requestTrybeAccess(false).then(r => { setAccess(r.state); setScoutVersion(r.version ?? null) })} className="font-semibold underline">Check again</button>
-        </p>
+          {daily && (
+            <>
+              <p className="font-semibold flex flex-wrap items-center gap-2">
+                Refresh everything {daily.running ? (autoDaily.current ? 'running by itself' : 'running') : `last run ${new Date(daily.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${daily.auto ? ', by itself' : ''}`}
+                {!daily.running && Date.now() - Date.parse(daily.at) > 30 * 3600_000 && <span style={{ color: AMBER }}>More than a day ago.</span>}
+                <span className="text-[11px] font-normal" style={soft}>Team only. Each job runs until it is done; Stop keeps what was read. MVP&rsquo;s server also reads websites, ranks, Google searches and products by itself.</span>
+              </p>
+              {daily.steps.map((x) => (
+                <p key={x.id} className="flex gap-2"><span className="w-20 shrink-0 font-semibold" style={{ color: DAILY_STYLE[x.state].color }}>{DAILY_STYLE[x.state].word}</span><span><b>{x.label}</b>{x.text ? `: ${x.text}` : ''}</span></p>
+              ))}
+            </>
+          )}
+          {/* EVERY MORNING, BY ITSELF (SCOUT 1.56.0). */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2" style={daily ? { borderTop: '1px solid rgb(var(--brand-rgb) / 0.2)' } : undefined}>
+            {canMorning ? (
+              <>
+                <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                  <input type="checkbox" className="w-4 h-4" style={{ accentColor: 'var(--accent)' }} checked={!!morning?.on} disabled={morningBusy || !morning}
+                    onChange={(e) => void setMorningRun(e.target.checked, morning?.hour ?? 4, morning?.minute ?? 0)} />
+                  Run it by itself every morning at
+                </label>
+                <select aria-label="Hour of the morning run" value={morning?.hour ?? 4} disabled={morningBusy || !morning}
+                  onChange={(e) => void setMorningRun(!!morning?.on, Number(e.target.value), 0)}
+                  className="rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>)}
+                </select>
+                <span className="basis-full text-[12px]" style={soft}>{morningWords(morning)}</span>
+                {/* DID IT RUN: started and finished, as MVP heard it, never assumed. */}
+                {(() => { const w = autoRunWords(autoLast, morning?.lastResult === 'opened' ? morning.lastAt : null); return <span className="basis-full text-[12.5px] font-semibold" style={{ color: w.tone === 'ok' ? GREEN : w.tone === 'warn' ? AMBER : 'var(--text-2)' }}>{w.text}</span> })()}
+                <span className="basis-full text-[12px]" style={soft}>What it does: checks TRYBE is open and signed in, then reads TRYBE&rsquo;s Top 100 and brand list (anything older than 3 hours), every brand&rsquo;s products, and the Meta ad counts not read this week. Find brands, Home and Best bets show what it read, for everyone on MVP.</span>
+              </>
+            ) : (
+              <span className="text-[12px]" style={soft}>Running it by itself every morning needs SCOUT {SCOUT_TRYBE_MORNING_MIN_VERSION}. Yours is {scoutVersion || 'not known yet'}; Chrome brings it once the Web Store has it.</span>
+            )}
+          </div>
+        </section>
       )}
+
       {/* SETUP CHECK: shown until everything is ready, with the next step. */}
       {!preview && (() => {
         if (access === 'checking') return null
@@ -3334,18 +3338,6 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <Stat accent={GREEN} label="Replied this week" value={inbox || repliedCount ? String(repliedWeek) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox || repliedCount ? `${repliedCount} of ${wentCount} sent have replied` : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={repliedWeek ? GREEN : undefined} onClick={() => go('sent')} />
         <Stat accent="#DB2777" label="Unread chats" value={inbox ? String(unread) : inboxError || !canInbox ? 'Not read' : '...'} hint={inbox ? (unread ? 'With new messages, group chats left out' : 'All caught up') : inboxError ? 'Could not read TRYBE' : canInbox ? 'Reading TRYBE...' : 'Needs SCOUT on TRYBE'} tone={unread ? PURPLE : undefined} onClick={() => go('inbox')} />
       </div>}
-      {/* The menu count and Today depend on this save: a failure is said here. */}
-      {alertsError && <p className="text-[12px] -mt-2 mb-3 inline-flex items-center gap-1" style={{ color: AMBER }}><AlertTriangle size={12} /> The inbox was read, but the reply alert for the menu and Today could not be saved: {alertsError}</p>}
-
-      {finding && (
-        <p className="text-[12px] inline-flex items-center gap-1.5 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: PURPLE }}>
-          <Loader2 size={12} className="animate-spin" /> {finding.stage}{finding.total ? ` (${finding.done ?? 0} of ${finding.total})` : '...'}
-        </p>
-      )}
-
-      {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} amazonMatch={amazonMatch} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
-        : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* Where you are, and what it is for. */}
       {(() => {
         const t = TABS.find((x) => x.id === (lockedTab ?? tab))

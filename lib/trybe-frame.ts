@@ -133,6 +133,9 @@ export interface FrameAllowance {
   sendsPerDay: number
   /** Requests sent today; null when not read. */
   sentToday: number | null
+  /** Suggested replies left this month (TRYBE MVP Plus); null or absent when not read. */
+  repliesLeft?: number | null
+  repliesMonthly?: number
 }
 
 /** The top bar's two lines. A number not read is left out, never said as 0. Pure. */
@@ -144,6 +147,18 @@ export function allowanceLines(a: FrameAllowance | null): string[] {
     const left = Math.max(0, a.sendsPerDay - a.sentToday)
     out.push(`${left} of ${a.sendsPerDay} requests left today`)
   }
+  return out
+}
+
+/** The counter's panel (Seb, 2026-12-22, option B: the plan box left the
+ *  TRYBE page for the top bar): one row per allowance that was read. A number
+ *  not read is left out, never said as 0. Pure. */
+export function allowanceRows(a: FrameAllowance | null): Array<{ label: string; value: string }> {
+  if (!a) return []
+  const out: Array<{ label: string; value: string }> = []
+  if (a.scriptsLeft != null) out.push({ label: 'Brand script sets', value: `${a.scriptsLeft} of ${a.scriptsMonthly} left` })
+  if (a.repliesLeft != null && a.repliesMonthly) out.push({ label: 'Suggested replies', value: `${a.repliesLeft} of ${a.repliesMonthly} left` })
+  if (a.sentToday != null && a.sendsPerDay > 0) out.push({ label: 'Requests today', value: `${Math.max(0, a.sendsPerDay - a.sentToday)} of ${a.sendsPerDay} left` })
   return out
 }
 

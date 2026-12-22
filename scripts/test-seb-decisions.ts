@@ -380,8 +380,17 @@ check('Plus paid, Free with no plan, and admin are not limited',
   check('folding keeps one line with the link, so it never goes away', /if \(phone \|\| small\)/.test(B) && /\{kit\.smallLine\}/.test(B))
   check('the banner shows the vertical kit unless told otherwise, with the same words as before',
     /kit = VERTICAL_KIT/.test(B) && VERTICAL_KIT.url === VIDEO_KIT_URL && VERTICAL_KIT.linkText === VIDEO_KIT_LINK_TEXT && VERTICAL_KIT.line === VIDEO_KIT_LINE && VERTICAL_KIT.facts === VIDEO_KIT_FACTS && VERTICAL_KIT.smallLine === VIDEO_KIT_SMALL_LINE)
-  check('every member with TRYBE sees it at the top of TRYBE (Free, Plus and Pro, not the Amazon preview)',
-    /\{!preview && <VideoKitBanner \/>\}/.test(read('components/labs/TrybeOutreach.tsx')))
+  {
+    // ONE BUTTON AT THE TOP SINCE 2026-12-22 (Seb, option B of the TRYBE page top):
+    // the banner made the page too long before the menu.
+    const O = read('components/labs/TrybeOutreach.tsx')
+    check('every member with TRYBE has it at the top of TRYBE as one button: the TRYBE-only app\u2019s top bar, beside Your week for Pro, never the Amazon preview',
+      /<VideoKitButton compact \/>/.test(read('components/layout/TrybeFrame.tsx')) && /const kitHere = !frame/.test(O) && /\{kitHere && <span className="ml-auto"><VideoKitButton \/><\/span>\}/.test(O)
+      && /\{!preview && \(\(\) => \{\n\s*const parts: Array/.test(O) && !/<VideoKitBanner/.test(O))
+    const K = read('components/trybe/VideoKitButton.tsx')
+    check('the button still says what the kit is, with the banner\u2019s words and its GitHub link in a new tab',
+      /\{kit\.title\}/.test(K) && /\{kit\.line\}/.test(K) && /kit\.facts\.map/.test(K) && /href=\{kit\.url\} target="_blank" rel="noopener noreferrer"/.test(K) && /\{kit\.linkText\}/.test(K) && /\{kit\.downloadHint\}/.test(K))
+  }
   check('the phone page shows it as one line', /<VideoKitBanner phone \/>/.test(read('app/(dashboard)/trybe/page.tsx')))
   check('the TRYBE account menu links to it by name', /href=\{VIDEO_KIT_URL\}[^\n]*MVP Video Kit on GitHub<\/a>/.test(read('components/layout/TrybeFrame.tsx')))
 }

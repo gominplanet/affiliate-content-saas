@@ -168,7 +168,9 @@ async function main() {
 
   // Every page that draws its own header has a new-look one too (the look
   // switch, or a teal branch that draws the shared header card).
-  const OWN = ['app/(dashboard)/deal-radar/page.tsx', 'app/(dashboard)/wayward/page.tsx', 'components/labs/TrybeOutreach.tsx', 'components/clip-factory/ClipFactory.tsx',
+  // TRYBE has no header of its own since 2026-12-22 (Seb, option B: the menu
+  // first; scripts/test-trybe-top), so it is not on this list.
+  const OWN = ['app/(dashboard)/deal-radar/page.tsx', 'app/(dashboard)/wayward/page.tsx', 'components/clip-factory/ClipFactory.tsx',
     'components/labs/LiveFollowup.tsx', 'app/(dashboard)/instagram-dm/page.tsx', 'app/(dashboard)/articles/page.tsx', 'app/(dashboard)/deals/page.tsx',
     'app/(dashboard)/amazon/social/page.tsx', 'app/(dashboard)/meta/page.tsx', 'app/(dashboard)/link-in-bio/page.tsx', 'components/labs/GroupPostQueue.tsx',
     'app/(dashboard)/brand-inquiries/page.tsx', 'app/(dashboard)/brand-hub/page.tsx', 'app/(dashboard)/setup/page.tsx', 'app/(dashboard)/connect-socials/page.tsx',

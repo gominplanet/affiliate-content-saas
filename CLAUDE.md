@@ -141,8 +141,13 @@ and the rest still work.
 The **MVP Video Kit** (lib/video-kit) is shared in its place: Seb's free kit on
 GitHub that edits brand videos with Claude Code on the member's own computer
 (it needs a paid Claude plan). Every TRYBE member sees it at the top of TRYBE
-(components/trybe/VideoKitBanner, Seb, 2026-12-20); it is never sold as part
-of a plan.
+(Seb, 2026-12-20), since 2026-12-22 as one Video Kit button that opens what it
+is (components/trybe/VideoKitButton): in the TRYBE-only app's top bar, beside
+Your week for Pro; the phone page keeps its one line. It is never sold as part
+of a plan. The TRYBE page starts with its menu (Seb, 2026-12-22, option B): no
+big header above it; the plan box opens from the top bar's counter, and the
+tour and the join link sit in a New here? row for a member's first days
+(lib/trybe-new-here).
 Its partner, the **MVP Horizontal Video Kit** (lib/video-kit HORIZONTAL_KIT;
 Seb, 2026-12-20: "what's going to replace any form of editing for YouTube
 videos and Amazon videos ... available to any paying MVP Pro affiliate"),

@@ -34,7 +34,9 @@ check('the generator keeps every outline whole (a fresh font copy each time) and
 const COMP = read('components/brand/TrybeMvpLogo.tsx'), PAGE = read('app/trybe-free/page.tsx'), OUT = read('components/labs/TrybeOutreach.tsx')
 check('the logo’s name for screen readers is the full word', /const name = plus \? 'TRYBE MVP Plus' : 'TRYBE MVP'/.test(COMP) && /aria-label=\{name\}/.test(COMP))
 check('the TRYBE MVP Plus card on the TRYBE page shows the logo', /<TrybeMvpLogo height=\{26\} ink=\{C\.text\} \/>/.test(PAGE))
-check('in the app, TRYBE’s header shows the plus for a member with TRYBE MVP Plus (on the plan, or on Pro which includes it), not on TRYBE MVP Free', /const hasPlus = paid \|\| \(!free && !preview\)/.test(OUT) && /<TrybeMvpLogo height=\{30\} plus=\{hasPlus\} \/>/.test(OUT))
+// The TRYBE page has no header of its own since 2026-12-22 (Seb, option B: the
+// menu first). The TRYBE-only app's top bar carries the name and the plan.
+check('in the app, the TRYBE page starts with its menu, named for screen readers, with no big header', /<h1 className="sr-only">TRYBE<\/h1>/.test(OUT) && !/<TrybeMvpLogo /.test(OUT) && !/<PageHero/.test(OUT) && /const hasPlus = paid \|\| \(!free && !preview\)/.test(OUT))
 
 // ── THE WORD STAYS IN WRITING ──
 check('the plan is written in full', TRYBE_PLAN_NAME === 'TRYBE MVP Plus')

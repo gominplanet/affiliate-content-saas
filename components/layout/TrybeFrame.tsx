@@ -15,7 +15,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Sparkles, Bell, ChevronDown, Search, X, Check, ArrowRight, Lock, CreditCard, Puzzle, Compass, LifeBuoy, Moon, Sun, LogOut, PenLine, Upload, Share2, FileText, Handshake, Star, MessageSquare, Send, BarChart3, TrendingUp, Rocket, Clapperboard } from 'lucide-react'
-import { PRO_ADDS, PLUS_ADDS, proOffer, frameUpgrade, upgradeButton, lockedLine, allowanceLines, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
+import { PRO_ADDS, PLUS_ADDS, proOffer, frameUpgrade, upgradeButton, lockedLine, allowanceLines, allowanceRows, bellRows, TRYBE_FRAME_FOR_MEMBERS, type FramePlan, type FrameAllowance } from '@/lib/trybe-frame'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { PLUS_TOPBAR_LINE } from '@/lib/trybe-upsell'
 import { navGroups, PAGE_LINES } from '@/components/labs/TrybeNav'
@@ -23,6 +23,7 @@ import { VIDEO_EDITING_OFF } from '@/lib/video-editing'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 import { SCOUT_STORE_LISTING_URL } from '@/lib/scout-version'
 import { VIDEO_KIT_URL } from '@/lib/video-kit'
+import VideoKitButton from '@/components/trybe/VideoKitButton'
 import { useTour } from '@/components/tour/TourHost'
 import { chooseViewAs, VIEW_AS_OPTIONS } from '@/lib/view-as'
 
@@ -60,6 +61,9 @@ export function TrybeFrameProvider({ on, plan, children }: { on: boolean; plan: 
   const [panel, setPanel] = useState<{ page: UpgradeWhy | null } | null>(null)
   const [allowance, setAllowance] = useState<FrameAllowance | null>(null)
   const [pages, setPages] = useState<FramePage[] | null>(null)
+  // Where the TRYBE page draws its plan box, inside the counter's panel.
+  const [planSlot, setPlanSlot] = useState<HTMLElement | null>(null)
+  const slot = useMemo(() => ({ planSlot: on ? planSlot : null, setPlanSlot }), [on, planSlot])
   const openUpgrade = useCallback((page?: UpgradeWhy) => setPanel({ page: page ?? null }), [])
   const closePanel = useCallback(() => setPanel(null), [])
   const value = useMemo(() => (on ? { openUpgrade, setAllowance, setPages } : null), [on, openUpgrade])
@@ -67,13 +71,26 @@ export function TrybeFrameProvider({ on, plan, children }: { on: boolean; plan: 
   return (
     <Ctx.Provider value={value}>
       <ReadCtx.Provider value={read}>
-        {children}
-        {on && panel && <UpgradePanel plan={plan} page={panel.page} onClose={closePanel} />}
+        <SlotCtx.Provider value={slot}>
+          {children}
+          {on && panel && <UpgradePanel plan={plan} page={panel.page} onClose={closePanel} />}
+        </SlotCtx.Provider>
       </ReadCtx.Provider>
     </Ctx.Provider>
   )
 }
 const ReadCtx = createContext<{ allowance: FrameAllowance | null; pages: FramePage[] | null }>({ allowance: null, pages: null })
+
+// THE PLAN BOX IN THE TOP BAR (Seb, 2026-12-22, option B: "too much
+// information on the top of page before seeing the main menus"). The TRYBE
+// page's TRYBE MVP Plus box no longer sits above the menu: the counter's panel
+// holds an empty place, and the page draws the same box into it while the
+// panel is open (components/labs/TrybeOutreach). Kept apart from ReadCtx so
+// the TRYBE page does not redraw when the allowance changes.
+const SlotCtx = createContext<{ planSlot: HTMLElement | null; setPlanSlot: (el: HTMLElement | null) => void }>({ planSlot: null, setPlanSlot: () => {} })
+
+/** The open counter panel's place for the plan box, or null (closed, or outside the frame). */
+export function useTrybePlanSlot(): HTMLElement | null { return useContext(SlotCtx).planSlot }
 
 /** Before the TRYBE page has said which pages this account has: the pages
  *  every TRYBE MVP Free member has (no Labs pages, no video editing). */
@@ -152,9 +169,11 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
 }) {
   const frame = useTrybeFrame()
   const { allowance } = useContext(ReadCtx)
+  const { setPlanSlot } = useContext(SlotCtx)
   const tour = useTour()
-  const acct = useDropdown(), bellBox = useDropdown()
+  const acct = useDropdown(), bellBox = useDropdown(), planBox = useDropdown()
   const lines = allowanceLines(allowance)
+  const planRows = allowanceRows(allowance)
   const rows = bellRows(bell)
   const plus = plan === 'plus'
   const upKind = frameUpgrade(plan)
@@ -184,10 +203,37 @@ export function TrybeFrameBar({ plan, isAdmin, email, onLogout, isDark, onTheme,
           <div className="ml-3 flex-1 min-w-0 hidden md:block"><PageSearch /></div>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             {lines.length > 0 && (
-              <button type="button" onClick={() => acct.setOpen(true)} className="hidden lg:block text-right text-[12.5px] font-semibold leading-tight mr-1" style={{ color: 'var(--text-2, var(--text-soft))' }} title={upKind === 'plus' ? `What is left on TRYBE MVP Free. ${PLUS_TOPBAR_LINE}` : 'What is left on your plan'}>
-                {lines[0]}{lines[1] && <><br /><span className="font-medium" style={{ color: 'var(--text-3, var(--text-faint))' }}>{lines[1]}</span></>}
-              </button>
+              <div ref={planBox.ref} className="relative hidden lg:block mr-1">
+                <button type="button" onClick={() => planBox.setOpen((o) => !o)} aria-expanded={planBox.open} className="block text-right text-[12.5px] font-semibold leading-tight rounded-lg px-1.5 py-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={{ color: 'var(--text-2, var(--text-soft))' }} title={upKind === 'plus' ? `What is left on TRYBE MVP Free. ${PLUS_TOPBAR_LINE}` : 'What is left on your plan'}>
+                  {lines[0]}{lines[1] && <><br /><span className="font-medium" style={{ color: 'var(--text-3, var(--text-faint))' }}>{lines[1]}</span></>}
+                </button>
+                {/* WHAT IS LEFT, AND THE PLAN (Seb, 2026-12-22, option B): the plan box
+                    that sat above TRYBE's menu opens from here instead. */}
+                {planBox.open && (
+                  <div className="absolute right-0 top-12 w-[440px] max-w-[92vw] rounded-2xl p-3 z-50 text-left" style={menuBox}>
+                    <p className="px-1 text-[12px] font-bold uppercase" style={{ color: 'var(--text-3, var(--text-faint))', letterSpacing: '0.08em' }}>What is left</p>
+                    {planRows.length > 0 && (
+                      <dl className="mt-1 px-1">
+                        {planRows.map((r) => (
+                          <div key={r.label} className="flex items-baseline justify-between gap-3 py-1.5 text-[13.5px]" style={{ borderBottom: '1px solid var(--border)' }}>
+                            <dt style={{ color: 'var(--text-2, var(--text-soft))' }}>{r.label}</dt>
+                            <dd className="font-bold" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{r.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    {/* The TRYBE page draws its plan box here while this is open (useTrybePlanSlot). */}
+                    <div ref={setPlanSlot} className="mt-3 empty:hidden" />
+                    <button type="button" onClick={() => { planBox.setOpen(false); frame?.openUpgrade() }} className="mt-3 w-full rounded-xl px-3 py-2 text-[13.5px] font-bold text-left hover:bg-[var(--surface-2,var(--surface-hover))]" style={{ color: 'var(--accent-text, var(--accent))' }}>
+                      {upKind === 'plus' ? `See what ${TRYBE_PLAN_NAME} adds` : 'See what MVP Affiliate Pro adds'} <ArrowRight size={13} className="inline -mt-0.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
+            {/* THE MVP VIDEO KIT (Seb, 2026-12-20), one button at the top of TRYBE since
+                2026-12-22 (option B). The phone page keeps its one line. */}
+            <div className="hidden sm:block"><VideoKitButton compact /></div>
             {extras}
             <div ref={bellBox.ref} className="relative">
               <button type="button" onClick={() => bellBox.setOpen((o) => !o)} aria-expanded={bellBox.open} aria-label={rows.length ? `${rows.length} thing${rows.length === 1 ? '' : 's'} waiting on TRYBE` : 'Nothing waiting on TRYBE'}
