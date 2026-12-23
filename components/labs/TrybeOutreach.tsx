@@ -352,18 +352,26 @@ function priority(b: Brand): number {
 // always for reading this page, for a change only when its caller says asking
 // twice does no harm (retry), as Refresh everything's steps do.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function api(body?: Record<string, unknown>, opts: { retry?: boolean } = {}): Promise<any> {
+async function api(body?: Record<string, unknown>, opts: { retry?: boolean; waiting?: (words: string | null) => void; stopped?: () => boolean } = {}): Promise<any> {
   const again = !body || opts.retry === true
   const began = Date.now()
   let offline = false
+  // WHAT A DROPPED CONNECTION LOOKED LIKE (Seb's Refresh everything,
+  // 2026-12-22: Meta ads, and three steps of the morning run, ended on "Failed
+  // to fetch, asked 7 times over 216 seconds"). How long each try took before
+  // it failed (at once: no connection at all; seconds in: cut partway), and
+  // any wait that ran minutes long (the computer slept, or Chrome paused the tab).
+  const tries: number[] = []
+  let slept = 0
   for (let n = 0; ; n++) {
     let r: Response | null = null
     let d: Record<string, any> = {} // eslint-disable-line @typescript-eslint/no-explicit-any
     let why = ''
+    const t0 = Date.now()
     try {
       r = await fetch('/api/labs/trybe', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
       d = await r.json().catch(() => ({}))
-      if (r.ok || d.capped) return d
+      if (r.ok || d.capped) { if (n) opts.waiting?.(null); return d }
       why = String(d.error || '')
     } catch (e) { why = e instanceof Error ? e.message : 'no answer' }
     // A DROPPED CONNECTION IS WAITED OUT (Seb's Refresh everything,
@@ -372,24 +380,51 @@ async function api(body?: Record<string, unknown>, opts: { retry?: boolean } = {
     // drops every request, so a step that may be asked again waits for the
     // browser to be online (up to 10 minutes) and asks for about two minutes.
     const dropped = !r && droppedWords(why)
-    const waits: readonly number[] = dropped && opts.retry === true ? DROPPED_WAITS_MS : PASSING_WAITS_MS
+    if (dropped) tries.push(Date.now() - t0)
+    // A caller that shows the wait and can stop it (Refresh everything) is
+    // waited for about 15 minutes: a 10 hour Meta ads run should not end on a
+    // few minutes of lost Wi-Fi. Anyone else, about two minutes.
+    const waits: readonly number[] = dropped && opts.retry === true ? (opts.waiting && opts.stopped ? DROPPED_WAITS_LONG_MS : DROPPED_WAITS_MS) : PASSING_WAITS_MS
     if (!again || n >= waits.length || !isPassingTrouble(r ? r.status : null, why)) {
+      if (n) opts.waiting?.(null)
       // NO ANSWER AT ALL (Seb's Refresh everything, 2026-12-21: "Failed to
       // fetch"): the browser's words say nothing to a person, so they are
       // said plainly, with how often MVP asked, over how long, and whether
       // the browser itself said it was offline.
       const asked = n ? `asked ${n + 1} times over ${Math.max(1, Math.round((Date.now() - began) / 1000))} seconds` : ''
-      if (dropped) throw new Error(`The connection to MVP\u2019s server dropped before it answered (${why}${asked ? `, ${asked}` : ''}${offline ? '; this browser said it was offline' : ''}).`)
+      if (dropped) throw new Error(`The connection to MVP\u2019s server dropped before it answered (${why}${asked ? `, ${asked}` : ''}${triesWords(tries)}${offline ? '; this browser said it was offline' : ''}${slept ? `; this computer was asleep, or Chrome paused this tab, for about ${Math.max(1, Math.round(slept / 60_000))} minute${Math.round(slept / 60_000) > 1 ? 's' : ''} of that` : ''}).`)
       throw new Error(`${why ? plainServerError(why, r?.status) : `Request failed (${r ? r.status : 'no answer'})`}${asked ? ` MVP ${asked}.` : ''}`)
     }
+    if (dropped) opts.waiting?.(`the connection dropped (${why}), so MVP asks again: ${n + 1} ${n ? 'tries' : 'try'} over ${Math.max(1, Math.round((Date.now() - began) / 1000))} seconds so far.`)
     if (dropped && browserOffline()) { offline = true; await backOnline(OFFLINE_WAIT_MS) }
-    await new Promise((res) => setTimeout(res, waits[n]))
+    // Waited a second at a time, so Stop is heard during a long wait.
+    const w0 = Date.now()
+    while (Date.now() - w0 < waits[n]) {
+      if (opts.stopped?.()) throw new Error(API_STOPPED)
+      await new Promise((res) => setTimeout(res, Math.min(1000, waits[n])))
+    }
+    const over = Date.now() - w0 - waits[n]
+    if (over > 120_000) slept += over
   }
+}
+
+/** Thrown when Stop is pressed while MVP waits out a dropped connection. */
+const API_STOPPED = 'Stopped while waiting for MVP\u2019s server.'
+
+/** "; each try failed after about 14 seconds" (or "at once"): what the
+ *  dropped tries looked like, from two of them on. */
+function triesWords(tries: number[]): string {
+  if (tries.length < 2) return ''
+  const avg = tries.reduce((a, b) => a + b, 0) / tries.length / 1000
+  return avg < 2 ? '; each try failed at once' : `; each try failed after about ${Math.round(avg)} seconds`
 }
 
 /** How long to wait before each try again of a request that got no answer
  *  at all, for a step that may be asked again: about two minutes in all. */
 const DROPPED_WAITS_MS = [2000, 5000, 10000, 20000, 30000, 60000] as const
+/** The same for a caller that shows the wait and can stop it: then once a
+ *  minute, about 15 minutes in all. */
+const DROPPED_WAITS_LONG_MS: readonly number[] = [...DROPPED_WAITS_MS, ...Array.from({ length: 12 }, () => 60_000)]
 /** The longest MVP waits for an offline browser to come back. */
 const OFFLINE_WAIT_MS = 10 * 60_000
 
@@ -2374,6 +2409,20 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
     ]
     const show = (running: boolean) => setDaily({ running, steps: steps.map((x) => ({ ...x })), at: new Date().toISOString() })
     const step = (id: DailyStep['id'], state: DailyStep['state'], text: string) => { const x = steps.find((y) => y.id === id)!; x.state = state; x.text = text; show(true) }
+    // WAITING OUT A DROPPED CONNECTION, SAID ON THE STEP (Seb, 2026-12-22):
+    // the step keeps its own words, with the wait after them, and Stop is
+    // heard during the wait.
+    const patient = (id: DailyStep['id']) => ({
+      retry: true as const,
+      stopped: () => dailyStop.current,
+      waiting: (w: string | null) => {
+        const x = steps.find((y) => y.id === id)
+        if (!x || x.state !== 'running') return
+        const base = x.text.replace(/ Waiting for MVP\u2019s server: [\s\S]*$/, '')
+        x.text = w ? `${base} Waiting for MVP\u2019s server: ${w}` : base
+        show(true)
+      },
+    })
     show(true)
     // The server's websites step runs beside Meta ads; the run ends with it.
     let sitesDone: Promise<void> | null = null
@@ -2430,7 +2479,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         // heard" said no reason). The server sends up to three, links out.
         const reasons: string[] = []
         for (let round = 0; round < 40 && !dailyStop.current; round++) {
-          const r = await api({ action: 'top100_listen' }, { retry: true }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
+          const r = await api({ action: 'top100_listen' }, patient('listen')).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
           if (r.error) { why = String(r.error); break }
           heard += r.heard || 0; nothing += r.nothing || 0; failed += r.failed || 0; partial += r.partial || 0; setAside += r.setAside || 0
           if (r.check && typeof r.check.heard === 'boolean') check = r.check
@@ -2449,14 +2498,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         const said = [`${heard} heard`, nothing ? `${nothing} with no words in them` : '', partial ? `${partial} only as TRYBE\u2019s preview` : '', setAside ? `${setAside} set aside (the listening service\u2019s content checker refused ${setAside === 1 ? 'it' : 'each'} twice)` : '', failed ? `${failed} could not be heard (tried again next time)${listenReasonsSaid(reasons) ? `. The listening service said: ${listenReasonsSaid(reasons)}` : ''}` : ''].filter(Boolean).join(', ')
         const text = heard + nothing + failed + setAside === 0
           ? (why ? `Nothing heard: ${why}` : 'Every Top 100 video MVP has filed already has its words.')
-          : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : ' Every Top 100 video filed now has its words.'}${!check ? ''
+          : `${said}.${left ? ` ${left} still to hear${why ? `: ${why}` : ''}.` : setAside ? ' None left to hear: every other Top 100 video filed has its words.' : ' Every Top 100 video filed now has its words.'}${!check ? ''
             : check.heard ? ' MVP\u2019s own test clip was heard fine, so the service is refusing these videos themselves, not everything.'
               : ` MVP\u2019s own test clip was not heard either (${String(check.why || 'no answer').replace(/[.\s]+$/, '')}), so the listening service is refusing everything right now, not just these videos. Every other feature that listens to a video gets no words until it works again.`}`
         // A RUN THAT HEARD NOTHING BECAUSE MVP'S SERVER NEVER ANSWERED IS NOT
         // DONE (Seb, 2026-12-21: "Nothing heard: Failed to fetch" showed Done).
         // A daily cap is not a failure: the rest are heard tomorrow.
-        const serverFailed = !!why && heard + nothing + failed + setAside === 0 && !/listens are done/.test(why)
-        step('listen', serverFailed || (check && !check.heard) ? 'failed' : why || failed || left ? 'warn' : 'done', text)
+        const serverFailed = !!why && heard + nothing + failed + setAside === 0 && !/listens are done/.test(why) && why !== API_STOPPED
+        step('listen', why === API_STOPPED ? 'skipped' : serverFailed || (check && !check.heard) ? 'failed' : why || failed || left ? 'warn' : 'done', text)
       }
       // 1c. WHY THE TOP 100 WINS (lib/trybe-templates): every Top 100 script
       // MVP has, read together, and the winning templates every script
@@ -2464,8 +2513,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       if (dailyStop.current) { stopRest(['templates', 'list', 'products', 'sites', 'meta'], 'Stopped.'); return }
       {
         step('templates', 'running', 'Reading every Top 100 script for the skeletons they share...')
-        const r = await api({ action: 'top100_templates' }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
-        if (r.error) step('templates', 'failed', `Not worked out: ${r.error}`)
+        const r = await api({ action: 'top100_templates' }, patient('templates')).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'no answer' }))
+        if (r.error) step('templates', r.error === API_STOPPED ? 'skipped' : 'failed', `Not worked out: ${r.error}`)
         else if (r.skipped) step('templates', 'skipped', `Worked out ${r.writtenAt ? ago(String(r.writtenAt)) : 'today'}: not needed again yet (${r.templates} winning templates kept).`)
         else step('templates', 'done', `${r.templates} winning templates from ${r.scripts} Top 100 scripts${Array.isArray(r.names) && r.names.length ? `: ${r.names.slice(0, 4).join(', ')}${r.names.length > 4 ? ', and more' : ''}` : ''}. Every script writer uses them now.`)
       }
@@ -2518,7 +2567,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         for (;;) {
           if (dailyStop.current) break
           let r: { toRead?: string[]; left: number; listed: number }
-          try { r = await api({ action: 'catalog_refresh' }, { retry: true }) } catch (e) { failedCall = e instanceof Error ? e.message : 'no answer'; break }
+          try { r = await api({ action: 'catalog_refresh' }, patient('products')) } catch (e) { failedCall = e instanceof Error ? e.message : 'no answer'; break }
           left = r.left; listed = r.listed
           const toRead = Array.isArray(r.toRead) ? r.toRead : []
           if (!toRead.length) break
@@ -2542,7 +2591,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           if (!run.read) break
         }
         const haveWeek = listed ? Math.max(0, listed - (left ?? 0)) : 0
-        if (failedCall) step('products', sum.read ? 'warn' : 'failed', `${sum.read ? `${sum.read.toLocaleString()} read, then it stopped: ` : 'Not read: '}${failedCall}.`)
+        if (failedCall && failedCall !== API_STOPPED) step('products', sum.read ? 'warn' : 'failed', `${sum.read ? `${sum.read.toLocaleString()} read, then it stopped: ` : 'Not read: '}${failedCall}.`)
         else if (oldScout) step('products', sum.read ? 'warn' : 'failed', `The brands\u2019 products on TRYBE refresh with the newest SCOUT, so ${sum.read ? `only ${sum.read.toLocaleString()} were` : 'none were'} read this time. MVP\u2019s copy stays as it was: ${haveWeek.toLocaleString()} of ${listed.toLocaleString()} brands have their products from the last week.`)
         else if (keptError) step('products', 'warn', `SCOUT read ${sum.read.toLocaleString()}, but MVP could not keep ${sum.kept ? 'all of ' : ''}them: ${keptError}. They are read again next time.`)
         else if (refused) step('products', 'warn', `${sum.read.toLocaleString()} read, then TRYBE asked SCOUT to slow down ${SLOW_DOWN_TRIES} times, so it stopped. The other ${(left ?? 0).toLocaleString()} are read on the next press.`)
@@ -2567,7 +2616,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         for (;;) {
           if (dailyStop.current || leftRef.current) { why = 'Stopped.'; break }
           let r: { sites: { read: number; failed: number }; socials: number; popularity: { web?: { read: number; notRanked: number; shared: number }; google?: { read: number }; error?: string; missing?: boolean }; pay: { filled?: number; error?: string } | null; left: { sites: number; webRank: number; google: number; socials: number } | null }
-          try { r = await api({ action: 'directory_refresh', pay: firstPass }, { retry: true }) } catch (e) { why = e instanceof Error ? e.message : 'no answer'; break }
+          try { r = await api({ action: 'directory_refresh', pay: firstPass }, patient('sites')) } catch (e) { why = e instanceof Error ? (e.message === API_STOPPED ? 'Stopped.' : e.message) : 'no answer'; break }
           firstPass = false
           const moved = r.sites.read + r.sites.failed + r.socials + (r.popularity.web ? r.popularity.web.read + r.popularity.web.notRanked + r.popularity.web.shared : 0) + (r.popularity.google?.read ?? 0)
           t.sites += r.sites.read; t.failed += r.sites.failed; t.socials += r.socials
@@ -2599,7 +2648,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       let left: number | null = null
       for (;;) {
         if (dailyStop.current || leftRef.current) { total.stopped = 'Stopped. Press Refresh everything to carry on: it picks up the brands not counted yet.'; break }
-        const list = await api({ action: 'browse', categories: [], keywords: [], limit: 1, sort: 'adsPerCreator', payType: 'any', includeMine: true, filters: NO_FILTERS }, { retry: true })
+        const list = await api({ action: 'browse', categories: [], keywords: [], limit: 1, sort: 'adsPerCreator', payType: 'any', includeMine: true, filters: NO_FILTERS }, patient('meta'))
         left = typeof list.metaLeft === 'number' ? list.metaLeft : left
         const todo = ((list.metaTodo || []) as Array<{ brand_id: string; name: string; page_id?: string | null; find_page?: boolean }>).filter((b) => !tried.has(b.brand_id)).slice(0, DAILY_META_CHUNK)
         if (!todo.length) break
@@ -2633,11 +2682,18 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       // The run ends when the server's step does too.
       await sitesDone
     } catch (e) {
-      const x = steps.find((y) => y.state === 'running')
+      // Websites runs beside Meta ads and catches its own errors, so an error
+      // here while Meta ads runs is Meta ads' own (it was put on Websites).
+      const x = steps.find((y) => y.id === 'meta' && y.state === 'running') || steps.find((y) => y.state === 'running')
       // How often MVP asked is said by the error itself (api), and only when
       // it did: a second count after the error's own doubled it (Seb,
       // 2026-12-21), and was untrue for an error that is never asked again.
-      if (x) { x.state = 'failed'; x.text = e instanceof Error ? `${plainServerError(e.message)} Press Refresh everything to carry on from here.` : 'It stopped with an error.' }
+      // HOW FAR IT GOT IS KEPT (Seb's Meta ads, 2026-12-22: "184 brands
+      // counted this run" was replaced by the error alone).
+      const got = x ? x.text.replace(/ Waiting for MVP\u2019s server: [\s\S]*$/, '').replace(/\s*Leave this tab open[\s\S]*$/, '').replace(/\.\.\.$/, '').trim() : ''
+      const sofar = got && /\d/.test(got) ? `${got.replace(/[.\s]*$/, '.')} Then ` : ''
+      if (x && e instanceof Error && e.message === API_STOPPED) { x.state = 'skipped'; x.text = `${sofar}${sofar ? 'it was stopped' : 'Stopped'} while waiting for MVP\u2019s server. Press Refresh everything to carry on from here.` }
+      else if (x) { x.state = 'failed'; x.text = e instanceof Error ? `${sofar}${sofar ? plainServerError(e.message).replace(/^./, (c) => c.toLowerCase()) : plainServerError(e.message)} Press Refresh everything to carry on from here.` : 'It stopped with an error.' }
     } finally {
       // A Meta ads step that ended with an error still waits for the server's.
       if (sitesDone) await (sitesDone as Promise<void>).catch(() => {})

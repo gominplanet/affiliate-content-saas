@@ -38,7 +38,7 @@ const O = readFileSync('components/labs/TrybeOutreach.tsx', 'utf8')
 check('Refresh everything says why the listens fell over', /if \(Array\.isArray\(r\.reasons\)\) reasons\.push\(\.\.\.r\.reasons\)/.test(O) && /The listening service said: \$\{listenReasonsSaid\(reasons\)\}/.test(O))
 
 // A dropped connection.
-check('a dropped connection on a step that may be asked again is asked for about two minutes', /const DROPPED_WAITS_MS = \[2000, 5000, 10000, 20000, 30000, 60000\] as const/.test(O) && /dropped && opts\.retry === true \? DROPPED_WAITS_MS : PASSING_WAITS_MS/.test(O))
+check('a dropped connection on a step that may be asked again is asked for about two minutes, or 15 when the wait is shown and can be stopped', /const DROPPED_WAITS_MS = \[2000, 5000, 10000, 20000, 30000, 60000\] as const/.test(O) && /const DROPPED_WAITS_LONG_MS: readonly number\[\] = \[\.\.\.DROPPED_WAITS_MS, \.\.\.Array\.from\(\{ length: 12 \}, \(\) => 60_000\)\]/.test(O) && /dropped && opts\.retry === true \? \(opts\.waiting && opts\.stopped \? DROPPED_WAITS_LONG_MS : DROPPED_WAITS_MS\) : PASSING_WAITS_MS/.test(O))
 check('an offline browser is waited for, up to 10 minutes, and said', /if \(dropped && browserOffline\(\)\) \{ offline = true; await backOnline\(OFFLINE_WAIT_MS\) \}/.test(O) && /const OFFLINE_WAIT_MS = 10 \* 60_000/.test(O) && /this browser said it was offline/.test(O))
 check('how often and over how long MVP asked is said once, by the error itself', /asked \$\{n \+ 1\} times over \$\{Math\.max\(1, Math\.round\(\(Date\.now\(\) - began\) \/ 1000\)\)\} seconds/.test(O) && !/It was asked again/.test(O))
 check('the wait for the browser to come back always ends', /const t = setTimeout\(done, maxMs\)/.test(O) && /window\.removeEventListener\('online', done\)/.test(O))
@@ -59,6 +59,17 @@ check('a test clip not heard fails the step and says every feature that listens 
 check('a round where every one fell over does not end the listening; three in a row do', /if \(!r\.tried \|\| left === 0\) break\n\s*if \(\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) \+ \(r\.setAside \|\| 0\) === 0\) \{ if \(\+\+idle >= 3\) break \} else idle = 0/.test(O) && !/\(r\.heard \|\| 0\) \+ \(r\.nothing \|\| 0\) === 0 \|\| left === 0\) break/.test(O))
 check('the step says how many were set aside, and why', /setAside \? `\$\{setAside\} set aside \(the listening service\\u2019s content checker refused/.test(O))
 check('the products step says no second, different brand total', /Every brand on TRYBE\\u2019s list now has its products from this week/.test(O) && !/Every one of the \$\{listed\.toLocaleString\(\)\} brands/.test(O))
+
+// WHAT A DROPPED CONNECTION LOOKED LIKE, AND HOW FAR THE STEP GOT (Seb's
+// Refresh everything, 2026-12-22: Meta ads "Not done: ... Failed to fetch,
+// asked 7 times over 216 seconds", its count of brands gone).
+check('each dropped try is timed, and the error says how long they took', /if \(dropped\) tries\.push\(Date\.now\(\) - t0\)/.test(O) && /return avg < 2 \? '; each try failed at once' : `; each try failed after about \$\{Math\.round\(avg\)\} seconds`/.test(O) && /\$\{triesWords\(tries\)\}/.test(O))
+check('a wait that ran minutes long is said as the computer asleep or the tab paused', /if \(over > 120_000\) slept \+= over/.test(O) && /this computer was asleep, or Chrome paused this tab, for about/.test(O))
+check('Stop is heard during a long wait, a second at a time', /if \(opts\.stopped\?\.\(\)\) throw new Error\(API_STOPPED\)/.test(O) && /x\.state = 'skipped'; x\.text = `\$\{sofar\}\$\{sofar \? 'it was stopped' : 'Stopped'\} while waiting/.test(O))
+check('the steps that run long wait patiently and say so on the step', ["top100_listen' }, patient('listen')", "top100_templates' }, patient('templates')", "catalog_refresh' }, patient('products')", "pay: firstPass }, patient('sites')", "filters: NO_FILTERS }, patient('meta')"].every((t) => O.includes(t)) && /x\.text = w \? `\$\{base\} Waiting for MVP\\u2019s server: \$\{w\}` : base/.test(O))
+check('a step that fell over keeps how far it got', /const sofar = got && \/\\d\/\.test\(got\) \? `\$\{got\.replace/.test(O) && /x\.text = e instanceof Error \? `\$\{sofar\}/.test(O))
+check('an error while Meta ads runs is put on Meta ads, not on Websites beside it', /const x = steps\.find\(\(y\) => y\.id === 'meta' && y\.state === 'running'\) \|\| steps\.find\(\(y\) => y\.state === 'running'\)/.test(O))
+check('set aside videos are not said to have their words', /setAside \? ' None left to hear: every other Top 100 video filed has its words\.'/.test(O))
 
 if (fails.length) { console.error(`listen-why: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
 console.log('listen-why: all passed')
