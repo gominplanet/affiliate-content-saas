@@ -30,6 +30,7 @@ import { VerdictChip, RoomPayChip, PayChip, BrandWhat, type LivePayEst } from '@
 import { payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
 import type { CrowdRead, RoomPayRead } from '@/lib/trybe-finder'
 import type { PickReason } from '@/lib/trybe-pick'
+import { postAgain } from '@/lib/upstream-words'
 
 const PURPLE = 'var(--accent)'
 const AMBER = '#B45309'
@@ -54,21 +55,22 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
   const [list, setList] = useState<NewBrand[] | null>(null)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // Pressed Try again (a dropped connection is asked again first, then said).
+  const [again, setAgain] = useState(0)
 
   useEffect(() => {
     let gone = false
     setList(null); setError(null)
     ;(async () => {
       try {
-        const r = await fetch('/api/labs/trybe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60_000),
-          body: JSON.stringify({ action: 'browse', categories: [], keywords: [], sort: 'picks', limit: 5, filters: hunt ? { newOnly: true, newHours: HUNT_HOURS } : { newOnly: true } }) })
+        const r = await postAgain('/api/labs/trybe', { action: 'browse', categories: [], keywords: [], sort: 'picks', limit: 5, filters: hunt ? { newOnly: true, newHours: HUNT_HOURS } : { newOnly: true } }, { timeoutMs: 60_000 })
         const d = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`)
         if (!gone) { setList((d.brands || []) as NewBrand[]); setTotal(Number(d.matched) || 0); setCollectedAt(typeof d.tally?.collectedAt === 'string' ? d.tally.collectedAt : null) }
       } catch (e) { if (!gone) setError(e instanceof Error ? e.message : 'MVP could not read the new brands.') }
     })()
     return () => { gone = true }
-  }, [hunt])
+  }, [hunt, again])
 
   // Every row not written to yet, for the one press that adds them all.
   const [addingAll, setAddingAll] = useState(false)
@@ -108,7 +110,7 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
           <span className="text-[12px]" style={soft}>Or add them one by one below. Nothing goes to TRYBE until you press Send.</span>
         </div>
       )}
-      {error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {error}</p>}
+      {error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{error} <button onClick={() => setAgain((n) => n + 1)} className="underline font-semibold">Try again</button></span></p>}
       {!error && !list && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Ranking the new brands...</p>}
       {list && list.length === 0 && (hunt
         ? <p className="text-[12.5px]" style={soft}>No brand joined TRYBE in the last {HUNT_HOURS} hours that you have not already messaged{ago(collectedAt) ? `, as of MVP\u2019s last read of TRYBE\u2019s whole list ${ago(collectedAt)}` : ''}. <button type="button" onClick={() => setHunt(false)} className="font-semibold underline" style={{ color: PURPLE }}>See the last 2 weeks</button></p>

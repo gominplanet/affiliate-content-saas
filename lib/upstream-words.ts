@@ -32,3 +32,39 @@ export function isPassingTrouble(status: number | null | undefined, text: string
 
 /** How long to wait before each try again of a passing trouble. */
 export const PASSING_WAITS_MS = [2000, 5000, 10000, 20000] as const
+
+/** The browser's own words for a request that got no answer at all. */
+const DROPPED_WORDS = /failed to fetch|networkerror|load failed|network request failed|network error/i
+
+/** "The connection to MVP's server dropped before it answered (Failed to
+ *  fetch, asked 3 times over 9 seconds; each try failed at once)": what a
+ *  dropped request looked like, so "no connection at all" (at once) reads
+ *  apart from "cut partway" (after some seconds). */
+export function droppedSaid(why: string, tries: number[], beganAt: number, now = Date.now()): string {
+  const avg = tries.length ? tries.reduce((a, b) => a + b, 0) / tries.length / 1000 : 0
+  const how = !tries.length ? '' : avg < 2 ? `; ${tries.length > 1 ? 'each try' : 'it'} failed at once` : `; ${tries.length > 1 ? 'each try' : 'it'} failed after about ${Math.round(avg)} seconds`
+  const asked = tries.length > 1 ? `, asked ${tries.length} times over ${Math.max(1, Math.round((now - beganAt) / 1000))} seconds` : ''
+  return `The connection to MVP\u2019s server dropped before it answered (${why}${asked}${how}).`
+}
+
+/** A POST that only reads, asked again when the connection drops before any
+ *  answer (Seb, 2026-12-24: Today's Hunt said only "Failed to fetch"). A
+ *  drop that lasts is thrown in words (droppedSaid); a timeout says so. */
+export async function postAgain(url: string, body: unknown, opts: { timeoutMs?: number; waits?: readonly number[] } = {}): Promise<Response> {
+  const waits = opts.waits ?? [2000, 5000]
+  const began = Date.now()
+  const tries: number[] = []
+  for (let n = 0; ; n++) {
+    const t0 = Date.now()
+    try {
+      return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}) })
+    } catch (e) {
+      const why = e instanceof Error ? e.message : 'no answer'
+      if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error(`MVP\u2019s server did not answer within ${Math.round((opts.timeoutMs || 0) / 1000)} seconds.`)
+      if (!DROPPED_WORDS.test(why)) throw e
+      tries.push(Date.now() - t0)
+      if (n >= waits.length) throw new Error(droppedSaid(why, tries, began))
+      await new Promise((res) => setTimeout(res, waits[n]))
+    }
+  }
+}
