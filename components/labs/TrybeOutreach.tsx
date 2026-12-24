@@ -886,6 +886,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   const [log, setLog] = useState<LogLine[]>([])
   const [runSize, setRunSize] = useState(0)
   const [directory, setDirectory] = useState<Directory | null>(null)
+  /** Why MVP's server could not count its copy of TRYBE's brands (null: it did). */
+  const [directoryWhy, setDirectoryWhy] = useState<string | null>(null)
   // How MVP's copy of TRYBE is doing (counts, collection notes) is for the
   // admin only (Seb, 2026-10-07): it makes no difference to a creator.
   // TEAM ONLY, AS VIEW AS SHOWS IT (review 2026-10-24): the server says who
@@ -1077,6 +1079,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       setDailySearch(readDailySearch(d.settings?.dailySearch))
       setDailyCol(d.settings?.dailySearchColumn !== false)
       setDirectory(d.directory ?? null)
+      setDirectoryWhy(typeof d.directoryWhy === 'string' ? d.directoryWhy : null)
       setIsAdmin(d.isAdmin === true)
       setSaved({ core: d.settings?.coreMessage || '', dailyFind: d.settings?.dailyFind !== false })
       setCoreSavedAt(d.settings?.coreSavedAt ?? null)
@@ -1769,7 +1772,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   /** False only when TRYBE could not be read and MVP has no copy to use. */
   async function collectFromTrybe(notes: string[], force: boolean): Promise<boolean> {
     const last = directory?.lastCollectedAt ? Date.parse(directory.lastCollectedAt) : 0
-    if (force || !directory?.brands || Date.now() - last > RECOLLECT_MS) {
+    // Counts that failed to load say nothing about the copy's age: it is used
+    // as it is, not collected again (143 pages) because of it.
+    const countFailed = !directory && !!directoryWhy
+    if (force || (!countFailed && (!directory?.brands || Date.now() - last > RECOLLECT_MS))) {
       setFinding({ stage: 'SCOUT is collecting every brand on TRYBE, in a tab behind this one' })
       const h = await requestTrybeHarvest().catch((e: unknown) => ({ items: [] as unknown[], error: `SCOUT did not answer: ${e instanceof Error ? e.message : 'no answer'}` } as Awaited<ReturnType<typeof requestTrybeHarvest>>))
       const items = h.items || []
@@ -1784,8 +1790,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           timeout: 'SCOUT ran out of time collecting the TRYBE list.',
         }
         notes.push(why[h.error || ''] || `SCOUT could not collect the TRYBE list: ${h.error || 'no answer'}.`)
-        if (!directory?.brands) return false
-        notes.push(`Using MVP's copy from ${directory.lastCollectedAt ? new Date(directory.lastCollectedAt).toLocaleString() : 'earlier'} instead.`)
+        if (!directory?.brands && !countFailed) return false
+        if (countFailed) return true
+        notes.push(`Using MVP's copy from ${directory?.lastCollectedAt ? new Date(directory.lastCollectedAt).toLocaleString() : 'earlier'} instead.`)
       } else {
         let saved = 0, withSite = 0
         let keys: string[] = []
@@ -1821,7 +1828,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         else if (!withSite) notes.push(`The TRYBE list carried no websites, so MVP matches on the TRYBE description for now. Fields TRYBE sent: ${keys.join(', ')}.`)
       }
     } else {
-      notes.push(`Using MVP's copy of TRYBE (${directory.brands.toLocaleString()} brands, collected ${new Date(directory.lastCollectedAt!).toLocaleString()}).`)
+      notes.push(directory ? `Using MVP's copy of TRYBE (${directory.brands.toLocaleString()} brands, collected ${new Date(directory.lastCollectedAt!).toLocaleString()}).` : 'Using MVP\u2019s copy of TRYBE (its count did not load just now).')
     }
     return true
   }
@@ -1872,7 +1879,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   }, [loading, access, saved, lastFindAt, savedKey, ownTab, trybeTab, dailySearch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Searched again a moment after each change to the categories or keywords.
-  const hasDirectory = !!directory && directory.brands > 0
+  // A COUNT THAT FAILED IS NOT AN EMPTY COPY (Seb, 2026-12-24: "Where do I
+  // pick my niches?" The niches sit beside the brand list, and a failed
+  // count put up the empty-copy card, with no niche to pick, instead).
+  const hasDirectory = (!!directory && directory.brands > 0) || (!directory && !!directoryWhy)
   const catsKey = cats.join('|'), kwsKey = kws.join('|')
   useEffect(() => {
     // My top 100 ranks the list itself while it runs (runTop100): the same
@@ -3806,6 +3816,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         })()}
 
         {/* 3. The live list, from MVP's copy of TRYBE */}
+        {hasDirectory && !directory && directoryWhy && (
+          <p className="text-[12px] mb-3 rounded-xl border px-3 py-2" style={{ borderColor: AMBER, color: AMBER }}>
+            MVP could not count TRYBE&rsquo;s brands just now{isAdmin ? ` (${directoryWhy})` : ''}, so the totals are missing. Searching and the niches still work.{' '}
+            <button onClick={() => window.location.reload()} className="underline font-semibold">Reload to count again</button>
+          </p>
+        )}
         {hasDirectory ? (
           <div className={layout && !filtersHidden ? 'lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-4 lg:items-start' : undefined}>
           {/* THE FILTER COLUMN (trybe_layout): every filter in view beside the
@@ -4320,7 +4336,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           {unjudged.length > 0 && !finding && (
             <p className="text-[12px] mb-3" style={{ color: AMBER }}>{unjudged.length} brand{unjudged.length === 1 ? '' : 's'} not yet checked against this niche. <button onClick={() => void judge(unjudged).finally(() => setFinding(null)).then(() => load())} className="underline">Check them now</button></p>
           )}
-          {!found.length && <p className="text-[13px]" style={soft}>{hasNiche ? 'No brands that fit yet. Press Find brands.' : 'Pick your niche, then press Find brands.'}</p>}
+          {!found.length && <p className="text-[13px]" style={soft}>{hasNiche ? 'No brands that fit yet. Press Find brands.' : layout ? 'Type what you review in the search above, then press Find brands.' : 'Pick your niche above, then press Find brands.'}</p>}
           <div className="space-y-2">
             {found.map(b => (
               <label key={b.brand_id} className="flex gap-3 rounded-xl border p-3 cursor-pointer" style={{ borderColor: selected.has(b.brand_id) ? PURPLE : 'var(--border)' }}>

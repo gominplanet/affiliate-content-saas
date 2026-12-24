@@ -176,6 +176,16 @@ check('the panel says how the brands that fit were found', /funnel: \{ found: se
 check('an empty top 100 never says the brand list is empty', /No brand passed every check for your top 100 yet/.test(U))
 check('the page says the rule in its words: running Meta ads', /is running Meta ads, and sends samples/.test(U) && /running no Meta ads/.test(U) && /not checked on Meta yet/.test(U))
 
+// A COUNT THAT FAILED IS NOT AN EMPTY COPY (Seb, 2026-12-24: "Where do I pick
+// my niches?" Find brands showed the empty-copy card, "Pick your niche", with
+// no niche on the page, while MVP held 11,180 brands).
+check('the brand count is asked twice, and a failure says why instead of reading as an empty list', /async function directoryOrWhy\(admin: Db\)/.test(R) && /\.\.\.\(await directoryOrWhy\(admin\)\)/.test(R) && /if \(all\.error\) throw new Error/.test(R) && /if \(all\.count == null\) throw new Error/.test(R))
+check('the Pulse snapshot still gets null on a failed count', /try \{ return await readDirectoryStats\(admin\) \} catch \{ return null \}/.test(R))
+check('a failed count still shows the brands and the niche filter beside them', /const hasDirectory = \(!!directory && directory\.brands > 0\) \|\| \(!directory && !!directoryWhy\)/.test(U))
+check('a failed count is said on the page, with the reason for the team', /MVP could not count TRYBE&rsquo;s brands just now\{isAdmin \? ` \(\$\{directoryWhy\}\)` : ''\}/.test(U))
+check('Find brands does not collect all of TRYBE again because a count failed', /if \(force \|\| \(!countFailed && \(!directory\?\.brands \|\| Date\.now\(\) - last > RECOLLECT_MS\)\)\)/.test(U))
+check('the empty-copy card points at what is on the page', /layout \? 'Type what you review in the search above, then press Find brands\.' : 'Pick your niche above, then press Find brands\.'/.test(U))
+
 if (fails.length) {
   console.error(`\n❌ trybe-top100: ${fails.length} failure(s)\n`)
   for (const f of fails) console.error(`   • ${f}`)

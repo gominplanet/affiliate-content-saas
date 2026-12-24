@@ -307,7 +307,7 @@ export async function GET() {
   const free = g.access === 'free' ? { scriptsLeft: await freeLeft(admin, g.userId, FREE_CAPPED.video_plan.feature, FREE_SCRIPTS_MONTHLY), scriptsMonthly: FREE_SCRIPTS_MONTHLY, sendsPerDay: FREE_DAILY_SENDS } : null
   // PRO: what is left of its sets of brand scripts this billing month (null left: not counted).
   const pro = g.proScripts ? { scriptsLeft: await freeLeft(admin, g.userId, PAID_CAPPED.video_plan.feature, g.proScripts.monthly, g.proScripts.since), scriptsMonthly: g.proScripts.monthly, resetsOn: g.proScripts.resets } : null
-  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : g.proDailyCap, brands, directory: await directoryStats(admin), isAdmin: g.tier === 'admin', access: g.access, free, paid, pro })
+  return NextResponse.json({ ok: true, settings, usedToday: used, nextFreeAt: await nextFree(admin, ownerId, settings.dailyCap), maxDailyCap: g.access === 'free' ? FREE_DAILY_SENDS : g.trialing ? caps.dailySends : g.proDailyCap, brands, ...(await directoryOrWhy(admin)), isAdmin: g.tier === 'admin', access: g.access, free, paid, pro })
 }
 
 /** A brand's products with the ones naming a keyword first, so a search for
@@ -532,7 +532,25 @@ async function healRequested(admin: Db, ownerId: string, now: string): Promise<n
 
 /** How complete MVP's copy of TRYBE is. Null before migration 417. */
 async function directoryStats(admin: Db) {
-  try {
+  try { return await readDirectoryStats(admin) } catch { return null }
+}
+
+/** MVP's copy of TRYBE's brand list for the page, asked twice. When both
+ *  fail, why, so the page tells "could not count it" from "it is empty"
+ *  (Seb, 2026-12-24: Find brands showed "Pick your niche" with no niche to
+ *  pick, the fallback for an empty copy, while MVP held 11,180 brands). */
+async function directoryOrWhy(admin: Db): Promise<{ directory: Awaited<ReturnType<typeof readDirectoryStats>> | null; directoryWhy: string | null }> {
+  let why = ''
+  for (let n = 0; n < 2; n++) {
+    try { return { directory: await readDirectoryStats(admin), directoryWhy: null } } catch (e) { why = e instanceof Error ? e.message : 'no answer' }
+    if (!n) await new Promise((r) => setTimeout(r, 500))
+  }
+  return { directory: null, directoryWhy: why.replace(/\s+/g, ' ').trim().slice(0, 160) || 'no answer' }
+}
+
+/** Throws when the brand count fails, so a failure is never read as an empty list. */
+async function readDirectoryStats(admin: Db) {
+  {
     const head = { count: 'exact' as const, head: true }
     const [all, withSite, read, collected, meta, top] = await Promise.all([
       admin.from('trybe_directory').select('brand_id', head),
@@ -542,7 +560,9 @@ async function directoryStats(admin: Db) {
       admin.from('trybe_directory_meta').select('value').eq('key', 'categories').maybeSingle(),
       admin.from('trybe_directory_meta').select('value').eq('key', 'top100').maybeSingle(),
     ])
-    if (all.error) return null
+    if (all.error) throw new Error(all.error.message || 'the count failed')
+    // A count that came back without a number is not an empty list.
+    if (all.count == null) throw new Error('the count came back without a number')
     // How many of them TRYBE still lists (the last whole collection saw them).
     const since = await listedSince(admin)
     const listed = since ? await admin.from('trybe_directory').select('brand_id', head).gte('last_seen_at', since) : null
@@ -576,7 +596,7 @@ async function directoryStats(admin: Db) {
       // When TRYBE's Top 100 was last read into MVP (Cole's playbook).
       top100: (top.data?.value || null) as { at?: string; entries?: number; brands?: number; matched?: number } | null,
     }
-  } catch { return null }
+  }
 }
 
 async function writerFacts(admin: Db, ownerId: string): Promise<string[]> {
