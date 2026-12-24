@@ -3,6 +3,7 @@ import { createMiddlewareClient } from '@/lib/supabase/middleware'
 import { isPathBlockedForVa } from '@/lib/agency-routes'
 import { isLinkDomainPage, previewCode } from '@/lib/link-trust'
 import { trybeDomainTarget } from '@/lib/trybe-free'
+import { signedOutApiCall, SIGNED_OUT_WORDS } from '@/lib/page-visit'
 
 const publicPaths = [
   '/login', '/signup', '/reset-password',
@@ -291,6 +292,13 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (!session && !isPublic(pathname) && !isPublicRoot(pathname)) {
+    // A CALL MADE BY CODE IS TOLD IT IS SIGNED OUT (2026-12-24): fetch
+    // followed the redirect to the login page's HTML with a 200, and screens
+    // read that as an empty answer. Only a page the browser opens is still
+    // sent to /login (lib/page-visit).
+    if (signedOutApiCall(pathname, request.method, request.headers)) {
+      return NextResponse.json({ error: SIGNED_OUT_WORDS, signedOut: true }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
+    }
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
