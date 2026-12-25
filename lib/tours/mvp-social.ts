@@ -207,8 +207,8 @@ export const TOURS: Record<string, Tour> = {
     id: 'billing-v1',
     steps: [
       { title: 'Plan & Billing', body: 'See your plan and how much of it you have used, change plans, or cancel, all in one place.' },
-      { target: ['bill-trybe'], title: 'Your TRYBE MVP Plus plan', body: 'What your plan includes and the button to manage or cancel it. Going Pro moves this same subscription to Pro, monthly with 7 days free if you never had Pro.' },
-      { target: ['bill-current'], title: 'Your current plan', body: 'Your plan and how much of its allowance you have used. Manage subscription opens your billing portal, where you can cancel.' },
+      { target: ['bill-trybe'], title: 'Your TRYBE MVP Plus plan', body: 'What your plan includes. Cancel plan is on the card at the top of this page. Going Pro moves this same subscription to Pro, monthly with 7 days free if you never had Pro.' },
+      { target: ['bill-current'], title: 'Your current plan', body: 'Your plan and how much of its allowance you have used. To cancel, use Cancel plan on the card at the top of this page (an older plan uses Manage subscription). Card and invoices opens your billing portal.' },
       { target: ['bill-plans'], title: 'Change plan', body: 'Pick a plan. If you already pay, MVP shows what the change costs before anything is charged, and nothing changes until you confirm.' },
       { target: ['bill-promo'], title: 'Promo code', body: 'Have a code? Enter it before you pick a plan and it is applied to that change.' },
     ],

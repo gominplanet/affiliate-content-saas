@@ -26,7 +26,7 @@ const plus: CancelPlan = { ...base, kind: 'plus', amountUsd: 39, canSwitchToPlus
 
 // Who sees it.
 check('the team always sees the flow', cancelFlowFor('admin'))
-check('Pro, Plus and Free accounts follow the open switch', cancelFlowFor('pro') === cancelFlowFor('trial'))
+check('open to every member (Seb, 2026-12-25: "open it to all")', cancelFlowFor('pro') && cancelFlowFor('trial'))
 
 // The line on the card.
 const wl = planLine(week, NOW)

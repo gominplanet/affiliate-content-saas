@@ -141,7 +141,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
     <div className="flex flex-col gap-3">
       {preview && (
         <div className="rounded-xl border border-dashed border-[#7C3AED]/40 bg-[#7C3AED]/[0.04] px-4 py-3">
-          <p className="text-[12.5px] text-[#3a3a3c] dark:text-[#ebebf0]"><strong>Team preview.</strong> Your account has no plan, so this shows a sample member. Nothing you press here reaches Stripe. Members still cancel in Stripe&rsquo;s portal until this is opened.</p>
+          <p className="text-[12.5px] text-[#3a3a3c] dark:text-[#ebebf0]"><strong>Team preview.</strong> Your account has no plan, so this shows a sample member. Nothing you press here reaches Stripe. A member with a plan sees their own plan here.</p>
           <div className="flex flex-wrap gap-1.5 mt-2">
             {samples.map((s) => (
               <button key={s.id} type="button" onClick={() => { setSampleId(s.id); setSampleOverride(null); setModal(false); setDone(null) }}

@@ -31,9 +31,10 @@ import {
 } from './trybe-plan'
 import { FREE_DAILY_SENDS, FREE_SCRIPTS_MONTHLY, PRO_SCRIPTS_MONTHLY } from './trybe-free'
 
-/** Open to members? Until Seb says so only the team (admin) sees the card,
- *  with sample members to try it on; members keep Stripe's portal. */
-export const CANCEL_FLOW_OPEN = false
+/** Open to every member with a Pro or TRYBE MVP Plus plan (Seb, 2026-12-25:
+ *  "open it to all"). The team, whose account has no plan, sees sample
+ *  members to try it on. A legacy plan keeps Stripe's portal. */
+export const CANCEL_FLOW_OPEN = true
 
 export function cancelFlowFor(rawTier: unknown): boolean {
   return CANCEL_FLOW_OPEN || normalizeTier(rawTier) === 'admin'

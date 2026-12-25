@@ -895,7 +895,7 @@ ${FREE_WEEK_SENTENCE} The one free part of MVP is TRYBE MVP Free (sign up at
 /signup?for=trybe): finding TRYBE brands, requests in the creator's own
 words, the inbox, upload, earnings and 3 sets of brand scripts a month. TRYBE
 MVP Plus is $39 a month (3 days free) for the TRYBE side alone. Pro includes
-everything in TRYBE MVP Plus. To cancel, use Manage subscription on the Billing page.
+everything in TRYBE MVP Plus. To cancel, press Cancel plan on the card at the top of the Billing page (a Pro member can move to TRYBE MVP Plus there instead).
 Payments are not refundable, except where the law requires it. Members who
 paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day
 refund they joined with: email ${SUPPORT_EMAIL}.
@@ -1157,7 +1157,7 @@ right and something needs reporting. Say so rather than explaining the gap away.
 
 - MVP sells two plans: Pro and TRYBE MVP Plus ($39 a month, monthly only, 3 days free, the TRYBE side alone). Pro includes everything in TRYBE MVP Plus. A Pro member adds a card at checkout, monthly or yearly, and gets every Pro feature from the first day. The one free part of MVP is TRYBE MVP Free (/signup?for=trybe), never a plan beside Pro.
 ${priceLine}
-- Free week: ${FREE_WEEK_SENTENCE} Cancel from Manage subscription on the Billing page. Payments are not refundable, except where the law requires it. Members who paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day refund they joined with: email ${SUPPORT_EMAIL}.
+- Free week: ${FREE_WEEK_SENTENCE} To cancel, press Cancel plan on the card at the top of the Billing page. Payments are not refundable, except where the law requires it. Members who paid on their first day before the free week keep the ${LEGACY_REFUND_DAYS}-day refund they joined with: email ${SUPPORT_EMAIL}.
 - First week: in a new monthly member's first ${INTRO_DAYS} days each monthly allowance below runs at a quarter of its size. The full allowance opens on day ${INTRO_DAYS + 1}. A yearly member has the full month from day 1.
 - Never offer a plan other than Pro and TRYBE MVP Plus, a free plan beside them (TRYBE MVP Free is the free TRYBE side, not a plan), or a free week on the yearly plan.
 - Older accounts made while the free trial still existed may still be on it (Ask MVP messages: ${TIERS.trial.assistantMessagesPerMonth} per month). They have TRYBE MVP Free, and their next step is TRYBE MVP Plus.
