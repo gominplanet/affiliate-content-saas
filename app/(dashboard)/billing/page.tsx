@@ -15,6 +15,8 @@ import { FREE_WEEK_SENTENCE, FREE_WEEK_CTA_SHORT, FREE_WEEK_DAYS } from '@/lib/g
 import { checkoutFromQuery, type PaidInterval } from '@/lib/paid-signup'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
 import { trybePlanLine, TRYBE_PLAN_INCLUDES_NOW, TRYBE_PLAN_NAME, PLUS_TO_PRO_WORDS, TRYBE_TRIAL_HOLDS, TRYBE_TRIAL_ONCE } from '@/lib/trybe-plan'
+import { cancelFlowFor } from '@/lib/cancel-flow'
+import PlanCancelCard from '@/components/billing/PlanCancelCard'
 
 export default function BillingPage() {
   const supabase = createBrowserClient()
@@ -50,6 +52,10 @@ export default function BillingPage() {
   const [boughtPlan, setBoughtPlan] = useState<Tier | null>(null)
   const [confirmTries, setConfirmTries] = useState(0)
   const [portalLoading, setPortalLoading] = useState(false)
+  // MVP's own cancel flow (lib/cancel-flow): when its card shows the member's
+  // plan, the card says the free week and holds Cancel plan and Card and
+  // invoices, so the older note and portal buttons below step aside.
+  const [flowHasPlan, setFlowHasPlan] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null)
   const [promoCode, setPromoCode] = useState('')
   // Upgrade-cost preview (shown BEFORE we bill, so the charge is never a surprise).
@@ -404,6 +410,8 @@ export default function BillingPage() {
       ) : (
         <div className="max-w-xl flex flex-col gap-5">
 
+          {cancelFlowFor(realTier) && <PlanCancelCard onPlan={setFlowHasPlan} />}
+
           {/* TRYBE MVP Plus (lib/trybe-plan): what this member pays for, how to
               manage it, and that Pro replaces it with the difference charged. */}
           {trybePlan && (
@@ -417,7 +425,7 @@ export default function BillingPage() {
               {VIDEO_EDITING_OFF && <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">{VIDEO_EDITING_OFF_WORDS} Videos the Video Builder already made are still in TRYBE, under Edited videos.</p>}
               <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. {PLUS_TO_PRO_WORDS}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>
+                {!flowHasPlan && <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>}
                 <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: '#7C3AED' }}>Open TRYBE</a>
               </div>
             </div>
@@ -502,7 +510,7 @@ export default function BillingPage() {
 
           {/* THE FREE WEEK, said with its date: when the card is charged, or
               that it will not be because they cancelled. */}
-          {freeWeek && (
+          {freeWeek && !flowHasPlan && (
             <div className="flex items-center gap-3 p-4 rounded-xl bg-[#7C3AED]/10 border border-[#7C3AED]/25">
               <Zap size={18} className="text-[#7C3AED] flex-shrink-0" />
               <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -565,7 +573,7 @@ export default function BillingPage() {
           <div data-tour="bill-current" className="card p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Current Plan</h2>
-              {isPaid && (
+              {isPaid && !flowHasPlan && (
                 <button
                   onClick={openPortal}
                   disabled={portalLoading}

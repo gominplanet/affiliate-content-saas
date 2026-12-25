@@ -80,6 +80,22 @@ async function releaseAndRetry(
 // Undefined/blank entries are filtered rather than `!`-asserted: an unset var
 // would otherwise put an empty key in the map and silently hand whatever tier
 // shared that slot to a paying customer.
+/** A PRO PLAN THAT MOVED TO TRYBE MVP PLUS (lib/cancel-flow, the cancel
+ *  flow's switch): the same subscription now bills Plus, so the row's paid
+ *  tier goes back to the free one Plus sits on. Asked of Stripe first, so a
+ *  late or replayed event from before a later move to Pro never lowers a
+ *  member who is on Pro now. Only Pro and the legacy Amazon plan are lowered;
+ *  admin never. Returns an error to retry on, or null. */
+async function lowerTierMovedToPlus(admin: ReturnType<typeof createAdminClient>, stripe: ReturnType<typeof getStripe>, who: { userId?: string; customerId?: string }, subId: string): Promise<{ message: string } | null> {
+  try {
+    const now = await stripe.subscriptions.retrieve(subId)
+    if (!trybeIntervalOfPrice(now.items?.data?.[0]?.price?.id) || !['active', 'trialing'].includes(String(now.status))) return null
+  } catch { return null }
+  const q = (admin as any).from('integrations').update({ tier: 'trial' }).eq('stripe_subscription_id', subId).in('tier', ['pro', 'amazon']) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { error } = await (who.userId ? q.eq('user_id', who.userId) : q.eq('stripe_customer_id', who.customerId))
+  return error ? { message: String(error.message || error) } : null
+}
+
 const PRICE_TO_TIER: Record<string, Tier> = Object.fromEntries(
   (Object.entries(PRICE_ID_LIST) as Array<[Tier, string[]]>)
     .flatMap(([tier, ids]) => ids.map(id => [id, tier] as [string, Tier])),
@@ -527,6 +543,8 @@ export async function POST(request: NextRequest) {
         if (!(await isStaleSubEvent(admin, stripe, tUser, sub.id, sub.created ?? null))) {
           const { error } = await (admin as any).from('integrations').upsert({ user_id: tUser, ...tFields }, { onConflict: 'user_id' }) // eslint-disable-line @typescript-eslint/no-explicit-any
           if (error) return releaseAndRetry(admin, event.id, `${event.type} (TRYBE MVP Plus)`, error)
+          const dropped = await lowerTierMovedToPlus(admin, stripe, { userId: tUser }, sub.id)
+          if (dropped) return releaseAndRetry(admin, event.id, `${event.type} (Pro moved to TRYBE MVP Plus)`, dropped)
         }
       } else if (!(await isStaleSubEventByCustomer(admin, stripe, sub.customer, sub.id, sub.created ?? null))) {
         const { error } = await (admin as any).from('integrations').update(tFields).eq('stripe_customer_id', sub.customer) // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -721,6 +739,8 @@ export async function POST(request: NextRequest) {
           .eq('stripe_customer_id', invoice.customer)
           .eq('stripe_subscription_id', subId)
         if (pErr && !missingPlanColumn(pErr)) return releaseAndRetry(admin, event.id, 'invoice.payment_succeeded (TRYBE MVP Plus)', pErr)
+        const dropped = await lowerTierMovedToPlus(admin, stripe, { customerId: String(invoice.customer) }, subId)
+        if (dropped) return releaseAndRetry(admin, event.id, 'invoice.payment_succeeded (Pro moved to TRYBE MVP Plus)', dropped)
       }
       if (paidTier || paidPeriod) {
         const { error: tErr } = await admin.from('integrations')
