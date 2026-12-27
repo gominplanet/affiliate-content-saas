@@ -26,7 +26,7 @@ import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
 import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
   Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, ShoppingBag, Users, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, type LucideIcon } from 'lucide-react'
+  ScanSearch, ShoppingBag, Users, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, Package, type LucideIcon } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -63,10 +63,12 @@ import type { AdMomentum } from '@/lib/trybe-momentum'
 import { type AfterState } from '@/lib/trybe-playbook'
 import TrybeAfterAccept, { type AfterBrand } from '@/components/labs/TrybeAfterAccept'
 import TrybeMyBrands from '@/components/labs/TrybeMyBrands'
-import TrybeUpload from '@/components/labs/TrybeUpload'
+import TrybeUpload, { type UploadPreset } from '@/components/labs/TrybeUpload'
 import { collectTop100 } from '@/components/labs/trybe-collect'
 import TrybeWeek from '@/components/labs/TrybeWeek'
 import TrybeDeadlines from '@/components/labs/TrybeDeadlines'
+import TrybeSamples from '@/components/labs/TrybeSamples'
+import { sampleCounts } from '@/lib/trybe-samples-page'
 import TrybeCurrentEdits from '@/components/labs/TrybeCurrentEdits'
 import TrybeEditedVideos from '@/components/labs/TrybeEditedVideos'
 import TrybeChanges, { fetchChanges, changesParts, type ChangesRead } from '@/components/labs/TrybeChanges'
@@ -176,7 +178,7 @@ type Access = 'checking' | 'granted' | 'not-granted' | 'no-scout' | 'old' | 'no-
 interface Directory { brands: number; listed?: number | null; firstCountAt?: string | null; joinedSinceFirst?: number | null; joinedStillListed?: number | null; withWebsite: number; websitesRead: number; lastCollectedAt: string | null; lastPartial?: { at: string; pages: number | null; totalPages: number | null } | null; categories: string[]; top100?: { at?: string; entries?: number; brands?: number; matched?: number } | null }
 /** The whole list is collected again after this long. */
 const RECOLLECT_MS = 20 * 3600_000
-export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers' | 'amazonMatch' | 'creators'
+export type Tab = 'home' | 'create' | 'upload' | 'find' | 'stars' | 'top100' | 'filmed' | 'queue' | 'sent' | 'inbox' | 'analytics' | 'submissions' | 'brands' | 'week' | 'changes' | 'working' | 'studio' | 'deadlines' | 'edits' | 'edited' | 'invites' | 'adwatch' | 'attribution' | 'retainers' | 'amazonMatch' | 'creators' | 'samples'
 /** One brand from MVP's copy of TRYBE, as the live list shows it. */
 interface LiveBrand {
   brand_id: string; name: string; website: string | null; categories: string[]; about: string | null
@@ -548,6 +550,8 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   { id: 'invites', label: 'Invites', icon: Mail, group: 'brands', says: 'Every brand that invited you on TRYBE: what it pays, what it said, MVP\u2019s read of it, and Accept on TRYBE one press away.' },
   // DEADLINES, UNDER HOME (Seb, 2026-12-02): every sample video owed, soonest first.
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'brands', says: 'Every sample video you owe a brand, soonest first: what is late, what is due in the next 3 days, and the next 14 days at a glance.' },
+  // SAMPLES (Seb, 2026-12-27): tick what came in the mail; each sample's next steps follow.
+  { id: 'samples', label: 'Samples', icon: Package, group: 'create', says: 'Tick the samples that came in the mail, and MVP lines up each one\u2019s next steps: scripts, filming and the upload.' },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', says: 'Your samples, ticked as they arrive, and your next 7 days planned from them.' },
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', says: 'Check your own hook, then see how the videos in TRYBE\u2019s Top 100 open, with examples to watch.' },
   // TOP CREATORS ON A ROW OF ITS OWN (Seb, 2026-12-19: "where is top creators?", "yes add both").
@@ -592,6 +596,7 @@ const TILES: Tile[] = [
   { id: 'create', label: 'Make videos', icon: Clapperboard, group: 'create', color: '#E11D48', line: 'Scripts from each brand\u2019s brief', tabs: ['create'] },
   { id: 'upload', label: 'Upload videos', icon: UploadCloud, group: 'create', color: '#DB2777', line: 'Send what you filmed to its brand', tabs: ['upload'] },
   { id: 'deadlines', label: 'Deadlines', icon: CalendarClock, group: 'create', color: '#DC2626', line: 'Every sample video owed, soonest first', tabs: ['deadlines'] },
+  { id: 'samples', label: 'Samples', icon: Package, group: 'create', color: '#F97316', line: 'Tick what came, see what to do next', tabs: ['samples'] },
   { id: 'week', label: 'This week', icon: CalendarDays, group: 'create', color: '#EA580C', line: 'Your samples and a 7 day plan', tabs: ['week'] },
   { id: 'working', label: 'What\u2019s working', icon: Lightbulb, group: 'create', color: '#D97706', line: 'Your hook next to the Top 100', tabs: ['working', 'creators'] },
   { id: 'find', label: 'Find brands', icon: Search, group: 'brands', color: '#7C3AED', line: 'Brands that fit, first message written', tabs: ['find'] },
@@ -906,6 +911,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   // them, until This week reads TRYBE again and says the number now.
   const savedAlerts = useTrybeInvites(!preview, '/trybe')
   const [liveDue, setLiveDue] = useState<number | null>(null)
+  // SAMPLES ON THE WAY, the number beside Samples in the menu (read once, then live from the page).
+  const [samplesWaiting, setSamplesWaiting] = useState(0)
+  // Upload opened from a sample: its brand and product start picked.
+  const [uploadPreset, setUploadPreset] = useState<UploadPreset | null>(null)
+  useEffect(() => {
+    if (preview) return
+    let gone = false
+    fetch('/api/labs/trybe/samples', { cache: 'no-store', signal: AbortSignal.timeout(30_000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!gone && j && Array.isArray(j.samples)) setSamplesWaiting(sampleCounts(j.samples).onWay) })
+      .catch(() => { /* the number waits for the Samples page */ })
+    return () => { gone = true }
+  }, [preview])
   const dueSoon = liveDue ?? savedAlerts.due
   const [inboxError, setInboxError] = useState<string | null>(null)
   const [openChat, setOpenChat] = useState<{ id?: string; n: number; brand?: { id: string | null; name: string }; draft?: string; invite?: boolean } | null>(null)
@@ -3174,7 +3192,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         </p>
       )}
       {v2
-        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} amazonMatch={amazonMatch} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
+        ? <TrybeNav tab={tab} queue={queue.length} unread={navUnread} due={dueSoon} edits={editsWaiting} invites={preview ? 0 : invitesNow} samples={preview ? 0 : samplesWaiting} go={go} layout={layout} topBoard={topBoard} adWatch={adWatch} attribution={attribution} amazonMatch={amazonMatch} studio={studio || paid} editingOff={editingOff} locked={free ? proOnly : undefined} />
         : <TrybeMenu tab={tab} lockedTab={lockedTab} preview={preview} queue={queue} history={history} unread={navUnread} changes={changes} go={go} />}
       {/* The menu count and Today depend on this save: a failure is said here. */}
       {alertsError && <p className="text-[12px] -mt-2 mb-3 inline-flex items-center gap-1" style={{ color: AMBER }}><AlertTriangle size={12} /> The inbox was read, but the reply alert for the menu and Today could not be saved: {alertsError}</p>}
@@ -3542,7 +3560,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {tab === 'studio' && (studio || paid) && !lockedTab && (editingOff
         ? <VideoEditingOff feature="The Video Builder" kept="Videos it already made are in Edited videos: watch, download and send them from there." />
         : <>{VIDEO_EDITING_OFF && <VideoEditingOff feature="The Video Builder" team />}<TrybeStudio canRead={canMyBrands} start={studioStart} /></>)}
-      {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); go('inbox') }} />}
+      {tab === 'upload' && <TrybeUpload inbox={inbox} canChat={canInbox} onOpenChat={(id) => { setOpenChat(o => ({ id, n: (o?.n ?? 0) + 1 })); go('inbox') }}
+        preset={uploadPreset} onPresetUsed={() => setUploadPreset(null)} />}
 
       {tab === 'filmed' && !lockedTab && (
         <TrybeTikTokMatch hasCore={!!core.trim()} onWrite={(ids) => draftPicked(ids)} scoutOpens={scoutOpens}
@@ -4517,6 +4536,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <TrybeDeadlines canRead={canMyBrands} onDue={setLiveDue} onWeek={() => go('week')} onScripts={() => go('create')}
           onMake={(studio || paid) && !editingOff ? (x) => { if (x.brandId) setStudioStart((p) => ({ brandId: x.brandId as string, brand: x.brand, product: x.product, n: (p?.n ?? 0) + 1 })); go('studio') } : undefined}
           onUpload={() => go('upload')}
+          onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); go('inbox') }} />
+      )}
+
+      {/* SAMPLES (Seb, 2026-12-27): what came in the mail, ticked, and each sample's next steps. */}
+      {tab === 'samples' && (
+        <TrybeSamples canRead={canMyBrands} isAdmin={isAdmin} onCount={setSamplesWaiting}
+          onUpload={(x) => { setUploadPreset((p) => ({ ...x, n: (p?.n ?? 0) + 1 })); go('upload') }}
           onAsk={(x) => { setOpenChat((o) => ({ n: (o?.n ?? 0) + 1, brand: { id: x.brandId, name: x.brand }, draft: x.note })); go('inbox') }} />
       )}
 

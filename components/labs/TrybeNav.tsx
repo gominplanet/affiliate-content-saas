@@ -12,13 +12,13 @@
 // on a phone), each saying what waits in it, and the pages of the open job sit
 // under them as tabs that wrap. Nothing is hidden off the edge.
 
-import { Mail, Smartphone, Film, LayoutDashboard, Search, Users, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
+import { Mail, Package, Smartphone, Film, LayoutDashboard, Search, Users, Rocket, ScanSearch, ShoppingBag, Send, Inbox, Clapperboard, UploadCloud, CalendarDays, CalendarClock, ScrollText, Lightbulb, BarChart3, ListChecks, Bell, Megaphone, ChevronRight, MessageCircle, Check, Star, Trophy, Lock, Wand2, Radar, MessageSquareText, Handshake, type LucideIcon } from 'lucide-react'
 import type { Tab } from '@/components/labs/TrybeOutreach'
 
-type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits' | 'invites'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
+type Item = { label: string; icon: LucideIcon; tabs: Tab[]; count?: 'queue' | 'unread' | 'due' | 'edits' | 'invites' | 'samples'; /** Shown only while the Video Builder is not open to this account, which writes the scripts itself. */ noStudio?: boolean }
 type Group = { id: string; label: string; icon: LucideIcon; hint: string; /** The job's colour on the card menu (dark enough for white words on it). */ color?: string; items: Item[] }
 const GROUPS: Group[] = [
-  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Invites', icon: Mail, tabs: ['invites'], count: 'invites' }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }] },
+  { id: 'home', label: 'Home', icon: LayoutDashboard, hint: 'What needs you today', items: [{ label: 'Home', icon: LayoutDashboard, tabs: ['home'] }, { label: 'Invites', icon: Mail, tabs: ['invites'], count: 'invites' }, { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' }, { label: 'Samples', icon: Package, tabs: ['samples'], count: 'samples' }] },
   { id: 'get', label: 'Get brands', icon: Megaphone, hint: 'Find, message, answer', items: [
     { label: 'Find brands', icon: Search, tabs: ['find'] },
     { label: 'Star brands', icon: Rocket, tabs: ['stars'] },
@@ -77,6 +77,8 @@ export const GROUPS_V3: Group[] = [
     // of Home .. super important and needs to be prominent"): the red number
     // for samples late or due within 3 days lives here now.
     { label: 'Deadlines', icon: CalendarClock, tabs: ['deadlines'], count: 'due' },
+    // SAMPLES (Seb, 2026-12-27): tick what came in the mail; the orange number is samples on the way.
+    { label: 'Samples', icon: Package, tabs: ['samples'], count: 'samples' },
     { label: 'This week', icon: CalendarDays, tabs: ['week'] },
     { label: 'What changed', icon: Bell, tabs: ['changes'] },
   ] },
@@ -147,6 +149,7 @@ export const PAGE_LINES: Partial<Record<Tab, string>> = {
   home: 'What needs you right now',
   invites: 'Brands that invited you, and what each pays',
   deadlines: 'Sample videos you owe, soonest first',
+  samples: 'Tick what came in the mail, then what next',
   week: 'Your samples and your next 7 days',
   changes: 'New brands and pay changes this week',
   find: 'Brands that fit your channel, to message',
@@ -203,11 +206,11 @@ export function navGroups({ layout = false, topBoard = false, adWatch = false, a
 }
 
 /** `locked`: a tab not on this plan (TRYBE MVP Free), drawn with a lock. */
-export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, go, layout = false, topBoard = false, studio = false, editingOff = false, adWatch = false, attribution = false, amazonMatch = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Video editing switched off (lib/video-editing): no Video Builder or Current edits; Edited videos stays, to watch, download and send. */ editingOff?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Match my Amazon, where Labs opens it (labs-preview amazon_match). */ amazonMatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
+export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invites = 0, samples = 0, go, layout = false, topBoard = false, studio = false, editingOff = false, adWatch = false, attribution = false, amazonMatch = false, locked }: { tab: Tab; queue: number; unread: number; /** Sample videos due within 3 days or a little late (lib/trybe-sample-deadlines). */ due?: number; /** Sets the phone sent that wait to be made (lib/current-edits). */ edits?: number; /** Brands that invited the creator on TRYBE (lib/trybe-invites). */ invites?: number; /** Samples on the way, to tick when they come (TRYBE > Samples). */ samples?: number; go: (t: Tab) => void; layout?: boolean; topBoard?: boolean; studio?: boolean; /** Video editing switched off (lib/video-editing): no Video Builder or Current edits; Edited videos stays, to watch, download and send. */ editingOff?: boolean; /** Ad Watch, where Labs opens it (labs-preview ad_watch). */ adWatch?: boolean; /** Match my Amazon, where Labs opens it (labs-preview amazon_match). */ amazonMatch?: boolean; /** Sales tracking, where Labs opens it (labs-preview attribution_check). */ attribution?: boolean; locked?: (t: Tab) => boolean }) {
   // The Top 100 board only where Labs opens it (labs-preview trybe_top_board).
   const groups = navGroups({ layout, topBoard, adWatch, amazonMatch, attribution, studio, editingOff })
   const open = groupOf(tab, layout)
-  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'edits' && studio && !editingOff ? edits : 0)
+  const countOf = (it: Item) => (it.count === 'queue' ? queue : it.count === 'unread' ? unread : it.count === 'due' ? due : it.count === 'invites' ? invites : it.count === 'samples' ? samples : it.count === 'edits' && studio && !editingOff ? edits : 0)
   const firstOf = (it: Item): Tab => (it.count === 'queue' && it.tabs.includes('sent') ? (queue ? 'queue' : 'sent') : it.tabs[0])
   const active = groups.find((g) => g.id === open)!
   if (layout) return <CardMenu groups={groups.filter((g) => g.items.length > 0)} tab={tab} go={go} countOf={countOf} firstOf={firstOf} locked={locked} />
@@ -280,7 +283,7 @@ export default function TrybeNav({ tab, queue, unread, due = 0, edits = 0, invit
                 <Icon size={16} style={on ? undefined : { color: 'var(--accent-text, var(--accent))' }} />
                 {it.label}
                 {locked?.(firstOf(it)) && <Lock size={12} aria-label="Not on your plan" style={on ? undefined : { color: 'var(--text-3)' }} />}
-                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
+                {n > 0 && (it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" /> : it.count === 'samples' ? <WaitDot n={n} />
                   : <span className="text-[11px] font-bold rounded-full px-1.5 min-w-[20px] text-center" style={on ? { background: '#fff', color: 'var(--accent)' } : { background: 'var(--accent)', color: '#fff' }}>{n}</span>)}
               </button>
             )
@@ -324,7 +327,7 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
   // The job's colour pulled toward the text colour, so it reads on light and dark alike.
   const ink = (c: string) => `color-mix(in srgb, ${c} 82%, var(--text))`
   const badge = (it: Item, n: number) => n <= 0 ? null
-    : it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" />
+    : it.count === 'unread' ? <UnreadDot n={n} /> : it.count === 'due' ? <UnreadDot n={n} what="due" /> : it.count === 'invites' ? <UnreadDot n={n} what="invites" /> : it.count === 'edits' ? <UnreadDot n={n} what="edits" /> : it.count === 'samples' ? <WaitDot n={n} />
     : <span className="text-[11px] font-bold tabular-nums rounded-full px-1.5 min-w-[20px] text-center" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{n}</span>
 
   return (
@@ -376,6 +379,16 @@ function CardMenu({ groups, tab, go, countOf, firstOf, locked }: { groups: Group
 }
 
 /** Unread replies, or sample videos due soon: the sidebar's red pill, so they read as one number. */
+/** Samples on the way: orange, not red, as nothing is late; a tick is all it asks. */
+function WaitDot({ n }: { n: number }) {
+  return (
+    <span className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold inline-flex shrink-0 items-center justify-center text-white"
+      style={{ backgroundColor: '#EA580C' }} aria-label={`${n} sample${n === 1 ? '' : 's'} on the way`} title={`${n} sample${n === 1 ? '' : 's'} on the way: tick ${n === 1 ? 'it' : 'them'} when ${n === 1 ? 'it comes' : 'they come'}`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
 function UnreadDot({ n, what = 'unread' }: { n: number; what?: 'unread' | 'due' | 'edits' | 'invites' }) {
   return (
     <span className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold inline-flex shrink-0 items-center justify-center text-white"

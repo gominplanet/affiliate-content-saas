@@ -94,6 +94,8 @@ interface Batch {
   launched: boolean
   /** What happened to the sample in This week after TRYBE took the batch. */
   week: { ok: boolean; text: string } | null
+  /** Opened from a sample: its product, picked once the brand's products are read. */
+  prefer?: string
 }
 
 const newBatch = (): Batch => ({ id: crypto.randomUUID(), choice: emptyChoice(), launched: false, week: null })
@@ -145,12 +147,19 @@ async function tickSubmitted(c: { brandId: string; brandName: string; productNam
   }
 }
 
-export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat }: {
+/** Opened from TRYBE > Samples: the brand and product start picked. `n`
+ *  counts presses, so pressing Upload again on another sample moves the pick. */
+export interface UploadPreset { n: number; brandId: string; brandName: string; product: string }
+
+export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat, preset = null, onPresetUsed }: {
   /** The creator's TRYBE chats, read by the TRYBE page, for telling a brand
    *  about the videos just sent (TrybeUploadTell). */
   inbox?: { convos: Conversation[]; me: string[]; myName: string } | null
   canChat?: boolean
   onOpenChat?: (chatId: string) => void
+  preset?: UploadPreset | null
+  /** Called once the pick is made, so a later visit starts empty. */
+  onPresetUsed?: () => void
 } = {}) {
   const supabase = createBrowserClient()
   const [vids, setVids] = useState<Vid[]>([])
@@ -175,6 +184,25 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
   const markBatch = useCallback((id: string, patch: Partial<Batch>) => {
     setBatches((list) => list.map((b) => (b.id === id ? { ...b, ...patch } : b)))
   }, [])
+
+  // FROM A SAMPLE (TRYBE > Samples > Upload, as Seb asked for it): the batch
+  // being filled starts on that brand and product. A batch already sending
+  // keeps its pick; a new one is started for the sample instead.
+  // A sample added by hand may have no TRYBE id: its brand is found by name
+  // once SCOUT has read the creator's brands.
+  useEffect(() => {
+    if (!preset) return
+    const brandId = preset.brandId || brands?.find((x) => x.name.trim().toLowerCase() === preset.brandName.trim().toLowerCase())?.id || ''
+    if (!brandId) { if (brands !== null || brandsError) onPresetUsed?.(); return }
+    const pick = { choice: { ...emptyChoice(), brandId, brandName: preset.brandName }, prefer: preset.product }
+    setBatches((list) => {
+      const cur = list.slice(-1)[0]
+      if (cur && !cur.launched) return list.map((b) => (b.id === cur.id ? { ...b, ...pick } : b))
+      return [...list, { ...newBatch(), ...pick }]
+    })
+    onPresetUsed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset?.n, brands, brandsError])
 
   // SCOUT, and through it the brands this creator actually works with. The
   // same read Drop makes, so both screens offer the same brands.
@@ -541,7 +569,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
 
         <p className={stepCls} style={soft}>{list.length ? '2. ' : ''}These videos are for</p>
         <div data-tour="upl-pick">
-          <DropTrybePicker plural brands={brands} brandsError={brandsError} value={b.choice} onChange={(c) => markBatch(b.id, { choice: c })} />
+          <DropTrybePicker plural brands={brands} brandsError={brandsError} value={b.choice} preferProduct={b.prefer} onChange={(c) => markBatch(b.id, { choice: c, ...(c.brandId !== b.choice.brandId ? { prefer: undefined } : {}) })} />
           {b.choice.brandId && <TrybeBriefCheck brandId={b.choice.brandId} brandName={b.choice.brandName || 'the brand'} />}
         </div>
 

@@ -14,6 +14,7 @@ import { keepTrybeFacts } from '@/lib/trybe-score-keep'
 import { readBrandOptions, type BrandOptions } from '@/lib/trybe-submit'
 import { byBrandName, type MyBrand } from '@/lib/trybe-mybrands'
 import { groupProducts, productAudience, worthGrouping, type Audience } from '@/lib/trybe-product-groups'
+import { matchProduct } from '@/lib/trybe-samples-page'
 
 export interface TrybeChoice {
   brandId: string
@@ -41,8 +42,11 @@ export function choiceBlocker(c: TrybeChoice | null): string | null {
 const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent'
 const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 
-export default function DropTrybePicker({ brands, brandsError, value, onChange, plural = false }: {
+export default function DropTrybePicker({ brands, brandsError, value, onChange, plural = false, preferProduct }: {
   brands: MyBrand[] | null
+  /** Opened from a sample (TRYBE > Samples > Upload): the product it names is
+   *  picked once the brand's products are read, when exactly one fits. */
+  preferProduct?: string
   /** One pick for several videos (TRYBE Upload's batch): the words say these videos. */
   plural?: boolean
   brandsError: string | null
@@ -74,8 +78,10 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
       setOpts(o)
       // The first program and nothing else picked, until the creator says.
       const programId = value.programId && o.programs.some((x) => x.id === value.programId) ? value.programId : (o.programs[0]?.id ?? null)
+      const kept = value.productIds.filter((x) => o.products.some((pp) => pp.id === x))
+      const wanted = !kept.length && preferProduct ? matchProduct(o.products, preferProduct) : null
       onChange({ ...value, programId, needsProduct: o.needsProduct && o.products.length > 0,
-        productIds: value.productIds.filter((x) => o.products.some((pp) => pp.id === x)) })
+        productIds: wanted ? [wanted.id] : kept, ...(wanted ? { productNames: [wanted.name] } : {}) })
       if (o.needsProduct && !p.ok) setOptsError(`This brand asks for a product, and TRYBE did not show its products${p.status ? ` (${p.status})` : ''}.`)
     }).catch((e) => { if (!gone) setOptsError(e instanceof Error ? e.message : 'SCOUT did not answer.') })
       .finally(() => { if (!gone) setLoading(false) })

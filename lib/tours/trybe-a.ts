@@ -51,6 +51,17 @@ export const TOURS: Record<string, Tour> = {
     ],
   },
 
+  // components/labs/TrybeSamples
+  'trybe:samples': {
+    id: 'trybe-samples-v1',
+    steps: [
+      { title: 'Samples', body: 'Tick what came in the mail, and MVP lines up what to do next with each sample. Your TRYBE sample requests come in here by themselves.' },
+      { target: ['smp-counts'], title: 'Where your samples stand', body: 'On the way, here to film, filmed to upload, and sent this month.' },
+      { target: ['smp-mail'], title: 'What came in the mail?', body: 'Tick each sample that came, then press Save. A sample TRYBE says was delivered is ticked for you, and the row says so.' },
+      { target: ['smp-steps'], title: 'Next steps', body: 'Each sample in order, soonest TRYBE deadline first: write the scripts, film, then Upload, which opens with the brand and product already picked.' },
+    ],
+  },
+
   // components/labs/TrybeTikTokMatch
   'trybe:filmed': {
     id: 'trybe-filmed-v1',
