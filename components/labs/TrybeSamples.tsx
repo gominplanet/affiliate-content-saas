@@ -8,8 +8,11 @@
 // and Next steps (each sample's steps in order, soonest TRYBE deadline
 // first). The same list as This week (table trybe_samples), so a tick here
 // moves This week, Today and Deadlines too. TRYBE's own sample requests come
-// in through SCOUT as they do on This week: missing ones are added, and one
-// TRYBE says was delivered is ticked, said on the row.
+// in through SCOUT as they do on This week: missing ones are added. One TRYBE
+// says was delivered is never ticked: the member is asked whether it is in
+// their hands (Seb, 2026-12-27: "trybe saying delivered means nothing to
+// some.. make sure to ask the user to double check that the sample is in
+// their hand in reality").
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, MessageSquare, Package, Plus, Search, UploadCloud, Video, Wand2 } from 'lucide-react'
@@ -18,9 +21,9 @@ import { requestTrybeApi } from '@/lib/extension-frame'
 import { readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
 import { dueState, dueWords, moreTimeNote, readSampleDeadlines } from '@/lib/trybe-sample-deadlines'
 import { stageOf } from '@/lib/trybe-week'
-import { chaseNote, daysSince, isLate, isStale, mailList, matchesSearch, nowStep, requestPages, sampleCounts, stepsList, stepsOf, trybeSays, STALE_DAYS, type PageSample, type StepKey } from '@/lib/trybe-samples-page'
+import { chaseNote, daysSince, deliveredChaseNote, isLate, isStale, mailList, matchesSearch, missingThoughDelivered, nowStep, requestPages, sampleCounts, stepsList, stepsOf, toCheck, trybeSays, STALE_DAYS, type PageSample, type StepKey } from '@/lib/trybe-samples-page'
 
-type Row = PageSample & { ideas: SavedPlan; delivered_at?: string | null; trybe_status?: string | null }
+type Row = PageSample & { ideas: SavedPlan }
 
 const card = 'rounded-2xl border p-5'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
@@ -31,6 +34,7 @@ const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 const ORANGE = '#EA580C'
 const GREEN = '#16A34A'
 const AMBER = '#B45309'
+const BLUE = '#2563EB'
 /** Pages of sample requests read in one visit (100 a page). */
 const MAX_PAGES = 6
 const keyOf = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
@@ -71,9 +75,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
   // THE SEARCH BOX (Seb, 2026-12-27: "could we have a search bar.. when there are too many to go through").
   const [q, setQ] = useState('')
   const [oldOpen, setOldOpen] = useState(false)
-  // What TRYBE said on this visit, by brand and product, and the samples MVP ticked for it.
+  // What TRYBE said on this visit, by brand and product.
   const [live, setLive] = useState<Map<string, string>>(new Map())
-  const [autoTicked, setAutoTicked] = useState<Set<string>>(new Set())
   const [synced, setSynced] = useState<{ ok: boolean; text: string } | null>(null)
   const [syncing, setSyncing] = useState(false)
   const syncTried = useRef(false)
@@ -102,12 +105,12 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
 
   const patchRow = (id: string, p: Partial<Row>) => setRows((xs) => (xs || []).map((x) => (x.id === id ? { ...x, ...p } : x)))
 
-  // YOUR TRYBE SAMPLE REQUESTS, AS ON THIS WEEK: one not listed is added;
-  // one TRYBE says was delivered (its status, or its own delivered date) is
-  // ticked as here; one TRYBE says a video went out for is ticked as sent;
-  // a cancelled or declined one never received comes off. Every page TRYBE
-  // says it has is read (up to MAX_PAGES), so an old request gets TRYBE's
-  // later word too, not only the newest 100. Each change is said in a line.
+  // YOUR TRYBE SAMPLE REQUESTS, AS ON THIS WEEK: one not listed is added, as
+  // on the way; a cancelled or declined one never received comes off. What
+  // TRYBE says about delivery and the video is shown on each row and never
+  // ticks a box: the member checks each one is really in their hands. Every
+  // page TRYBE says it has is read (up to MAX_PAGES), so an old request gets
+  // TRYBE's later word too, not only the newest 100. Each change is said.
   useEffect(() => {
     if (!canRead || !rows || syncTried.current) return
     syncTried.current = true
@@ -133,58 +136,53 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
         const facts = new Map(answers.flatMap((j) => readSampleDeadlines(j)).filter((d) => d.brand).map((d) => [keyOf(d.brand as string, d.product), d]))
         const have = new Map(rows.map((x) => [keyOf(x.brand_name, x.product), x]))
         const said = new Map<string, string>()
-        const ticked: string[] = []
-        let added = 0, sent = 0, dropped = 0
-        const tickOn = async (row: Row, fieldName: 'received' | 'submitted') => {
-          const d = await call({ action: 'tick', id: row.id, field: fieldName, on: true })
-          if (d.sample) { patchRow(row.id, d.sample as Row); have.set(keyOf(row.brand_name, row.product), { ...row, ...(d.sample as Row) }) }
-          return !!d.sample
-        }
+        let added = 0, dropped = 0
         for (const q of requests) {
           if (!q.brand) continue
           const stage = sampleStage(q.status)
           const k = keyOf(q.brand, q.product)
-          const fact = facts.get(k)
-          const came = stage === 'here' || !!fact?.deliveredAt
-          const videoSent = fact?.fulfilled === true
           said.set(k, q.status)
           const cur = have.get(k)
           try {
             if (stage === 'no') {
-              if (cur && cur.requested_at && !cur.received_at) {
+              if (cur && cur.requested_at && stageOf(cur) === 'on_the_way') {
                 await call({ action: 'remove', id: cur.id })
                 setRows((xs) => (xs || []).filter((x) => x.id !== cur.id)); have.delete(k); dropped++
               }
               continue
             }
-            let row = cur
-            if (!row) {
-              const d = await call({ action: 'add', brandName: q.brand, brandId: q.brandId, product: q.product, received: came, requestedAt: q.at })
+            // Added as on the way, whatever TRYBE says: the member ticks it.
+            if (!cur) {
+              const d = await call({ action: 'add', brandName: q.brand, brandId: q.brandId, product: q.product, requestedAt: q.at })
               if (!d.sample) continue
-              row = d.sample as Row
-              const s = row
-              setRows((xs) => [s, ...(xs || []).filter((x) => x.id !== s.id)])
+              const row = d.sample as Row
+              setRows((xs) => [row, ...(xs || []).filter((x) => x.id !== row.id)])
               have.set(k, row)
               if (!d.existing) added++
-              if (came) ticked.push(row.id)
-            } else if (came && !row.received_at) {
-              if (await tickOn(row, 'received')) ticked.push(row.id)
             }
-            const now = have.get(k)
-            if (videoSent && now && !now.submitted_at && await tickOn(now, 'submitted')) sent++
           } catch { /* the next visit tries again */ }
         }
+        // TRYBE's own word (delivered date, status, video sent) on each row,
+        // shown and kept for the next visit; it ticks nothing.
+        const withWord = (x: Row): Row => {
+          const f = facts.get(keyOf(x.brand_name, x.product))
+          const st = said.get(keyOf(x.brand_name, x.product))
+          return f || st ? { ...x, delivered_at: f?.deliveredAt ?? x.delivered_at ?? null, trybe_status: st || f?.status || x.trybe_status || null, trybe_fulfilled: f?.fulfilled ?? x.trybe_fulfilled ?? null } : x
+        }
+        setRows((xs) => (xs || []).map(withWord))
+        const words = Array.from(have.values()).map(withWord).filter((x) => x.requested_at)
+          .map((x) => ({ brandName: x.brand_name, product: x.product, deliveredAt: x.delivered_at ?? null, status: x.trybe_status ?? null, fulfilled: x.trybe_fulfilled ?? null }))
+        for (let n = 0; n < words.length; n += 200) await call({ action: 'word', items: words.slice(n, n + 200) }).catch(() => null)
         setLive(said)
-        setAutoTicked(new Set(ticked))
-        const words = [
+        const checkN = Array.from(have.values()).map(withWord).filter((x) => toCheck(x)).length
+        const changes = [
           added ? `${added} added` : '',
-          ticked.length ? `${ticked.length} ticked as here (TRYBE says delivered)` : '',
-          sent ? `${sent} ticked as sent (TRYBE says a video went to the brand)` : '',
           dropped ? `${dropped} taken off (TRYBE says cancelled or declined)` : '',
         ].filter(Boolean)
         const read = `MVP read ${requests.length} sample request${requests.length === 1 ? '' : 's'} on TRYBE`
+        const check = checkN ? ` TRYBE says ${checkN} ${checkN === 1 ? 'was' : 'were'} delivered: check each one is in your hands below.` : ''
         const short = pagesMissed ? ` ${pagesMissed} page${pagesMissed === 1 ? '' : 's'} of them did not load, so some may be behind.` : pages > MAX_PAGES ? ` TRYBE has more than MVP reads at once; the oldest may be behind.` : ''
-        setSynced({ ok: !pagesMissed, text: `${read}${words.length ? `: ${words.join(', ')}.` : ', and nothing changed.'}${short}` })
+        setSynced({ ok: !pagesMissed, text: `${read}${changes.length ? `: ${changes.join(', ')}.` : ', and nothing new.'}${check}${short}` })
       } finally {
         setSyncing(false)
       }
@@ -198,7 +196,6 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
     try {
       const d = await call({ action: 'tick', id: r.id, field: fieldName, on })
       if (d.sample) patchRow(r.id, d.sample as Row)
-      if (!on && fieldName === 'received') setAutoTicked((s) => { const n = new Set(s); n.delete(r.id); return n })
     } catch (e) {
       setRowErr((m) => ({ ...m, [r.id]: e instanceof Error ? e.message : 'MVP did not answer.' }))
     } finally {
@@ -208,7 +205,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
 
   // SAVE: every box ticked here came today. Each one is said if it failed.
   async function saveCame() {
-    const list = (rows || []).filter((r) => picked.has(r.id) && !r.received_at)
+    const list = (rows || []).filter((r) => picked.has(r.id) && stageOf(r) === 'on_the_way')
     if (!list.length) return
     setSaving(true); setSaveNote(null)
     let ok = 0
@@ -225,6 +222,21 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
     setSaveNote(failed.length
       ? { ok: false, text: `${ok ? `Saved ${ok}. ` : ''}MVP could not save ${failed.join(', ')}. Tick ${failed.length === 1 ? 'it' : 'them'} and press Save again.` }
       : { ok: true, text: `Saved: ${ok} came today. Their next steps are below.` })
+  }
+
+  // NOT HERE YET: TRYBE says delivered, the member says it has not come.
+  async function notHere(r: Row) {
+    setBusy(`${r.id}:not_here`)
+    setRowErr((m) => { const n = { ...m }; delete n[r.id]; return n })
+    try {
+      const d = await call({ action: 'not_here', id: r.id })
+      if (d.sample) patchRow(r.id, d.sample as Row)
+      if (d.notKept) setRowErr((m) => ({ ...m, [r.id]: d.notKept }))
+    } catch (e) {
+      setRowErr((m) => ({ ...m, [r.id]: e instanceof Error ? e.message : 'MVP did not answer.' }))
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function addSample() {
@@ -258,16 +270,20 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
 
   const searching = !!q.trim()
   const shown = (r: Row) => matchesSearch(r, q)
+  const liveOf = (r: Row) => live.get(keyOf(r.brand_name, r.product)) || r.trybe_status || ''
   const mailAll = mailList(rows).filter(shown)
-  const mail = mailAll.filter((r) => !isStale(r))
-  const mailOld = mailAll.filter((r) => isStale(r))
+  // TRYBE says delivered, not yet checked: asked about first, never ticked.
+  const check = mailAll.filter((r) => toCheck(r, liveOf(r)))
+  const mail = mailAll.filter((r) => !toCheck(r, liveOf(r)) && !isStale(r))
+  const mailOld = mailAll.filter((r) => !toCheck(r, liveOf(r)) && isStale(r))
   const steps = stepsList(rows).filter(shown)
   const matched = rows.filter(shown).length
-  const tickable = mailAll.filter((r) => !r.received_at && !picked.has(r.id))
+  // Tick all shown never covers one TRYBE calls delivered: each is checked by hand.
+  const tickable = mailAll.filter((r) => stageOf(r) === 'on_the_way' && !picked.has(r.id) && !toCheck(r, liveOf(r)))
   const done = rows.filter((r) => stageOf(r) === 'done' && shown(r))
     .sort((a, b) => Date.parse(b.submitted_at || '') - Date.parse(a.submitted_at || ''))
   const brandNames = Array.from(new Set(rows.map((r) => r.brand_name))).sort((a, b) => a.localeCompare(b))
-  const pickedOpen = rows.filter((r) => picked.has(r.id) && !r.received_at).length
+  const pickedOpen = rows.filter((r) => picked.has(r.id) && stageOf(r) === 'on_the_way').length
 
   const COUNTS: Array<{ n: number; words: string; color: string }> = [
     { n: counts.onWay, words: 'On the way', color: ORANGE },
@@ -305,10 +321,11 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
   }
 
   const mailRow = (r: Row) => {
-              const here = !!r.received_at
+              const here = stageOf(r) !== 'on_the_way'
               const asked = daysSince(r.requested_at)
-              const status = live.get(keyOf(r.brand_name, r.product)) || r.trybe_status || ''
-              const auto = autoTicked.has(r.id)
+              const status = liveOf(r)
+              const asks = toCheck(r, status)
+              const missing = missingThoughDelivered(r, status)
               return (
                 <li key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: here ? `${GREEN}55` : 'var(--border)', background: here ? `${GREEN}0D` : 'transparent' }}>
                   <label className="flex items-start gap-2.5 cursor-pointer">
@@ -320,12 +337,17 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                         {r.brand_name}{here ? ` \u00b7 came ${daysSince(r.received_at) === 0 ? 'today' : 'yesterday'}` : asked != null ? ` \u00b7 asked ${asked === 0 ? 'today' : `${asked} day${asked === 1 ? '' : 's'} ago`}` : ''}
                       </span>
                       <span className="flex flex-wrap gap-1.5 mt-1">
-                        {auto && chip('TRYBE says delivered, so MVP ticked it', GREEN)}
-                        {!here && isLate(r) && chip('Late', '#DC2626')}
-                        {!here && !auto && status && chip(trybeSays(status), '#2563EB')}
+                        {asks && chip('TRYBE says delivered. Is it in your hands?', BLUE)}
+                        {missing && chip('You said it has not come, though TRYBE says delivered', AMBER)}
+                        {!here && !asks && isLate(r) && chip('Late', '#DC2626')}
+                        {!here && !asks && !missing && status && chip(trybeSays(status), BLUE)}
                       </span>
                     </span>
                     {here && <button type="button" onClick={(e) => { e.preventDefault(); void tick(r, 'received', false) }} disabled={!!busy} className="text-[12px] underline shrink-0" style={soft}>Undo</button>}
+                    {asks && (
+                      <button type="button" onClick={(e) => { e.preventDefault(); void notHere(r) }} disabled={!!busy} className="text-[12px] font-semibold underline shrink-0" style={{ color: AMBER }}>
+                        {busy === `${r.id}:not_here` ? 'Saving...' : 'Not here yet'}</button>
+                    )}
                   </label>
                   {rowErr[r.id] && <p className="text-[12px] mt-1" style={{ color: AMBER }}>{rowErr[r.id]}</p>}
                 </li>
@@ -375,6 +397,13 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
           {searching && tickable.length > 1 && (
             <button onClick={() => setPicked((x) => { const n = new Set(x); tickable.forEach((r) => n.add(r.id)); return n })} className="mt-3 text-[13px] font-semibold underline" style={{ color: 'var(--accent)' }}>
               Tick all {tickable.length} shown as came</button>
+          )}
+          {check.length > 0 && (
+            <div className="mt-3 rounded-xl border-2 p-3" style={{ borderColor: `${BLUE}55`, background: `${BLUE}0A` }} aria-label="TRYBE says these were delivered">
+              <p className="text-[14px] font-extrabold">TRYBE says {check.length === 1 ? 'this one was' : `these ${check.length} were`} delivered. {check.length === 1 ? 'Is it' : 'Are they'} in your hands?</p>
+              <p className="text-[12.5px] mt-0.5" style={soft}>TRYBE marks some samples delivered before they arrive, and some never do. Tick only the ones you have in your hands, then press Save. Press Not here yet for any that have not come.</p>
+              <ul className="mt-2 space-y-2">{check.map(mailRow)}</ul>
+            </div>
           )}
           <ul className="mt-3 space-y-2">
             {mail.map(mailRow)}
@@ -435,7 +464,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
               const now = nowStep(r)
               const due = r.due_at ? dueWords(r.due_at, !r.due_estimated) : ''
               const late = r.due_at ? dueState(r.due_at)?.state === 'late' : false
-              const onWay = !r.received_at
+              const onWay = stageOf(r) === 'on_the_way'
+              const missing = missingThoughDelivered(r, liveOf(r))
               return (
                 <li key={r.id} className="rounded-xl border p-3" style={{ borderColor: late || onWay ? '#DC262655' : 'var(--border)' }}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -444,6 +474,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                     {due && <span className="ml-auto text-[12px] font-bold" style={{ color: late ? '#DC2626' : 'var(--text-2)' }}>{due}</span>}
                     {!due && onWay && <span className="ml-auto text-[12px] font-bold" style={{ color: '#DC2626' }}>{askedWords(daysSince(r.requested_at))}</span>}
                   </div>
+                  {missing && <p className="text-[12px] mt-1 font-semibold" style={{ color: AMBER }}>TRYBE says it was delivered, and you said it has not come.</p>}
+                  {!onWay && r.trybe_fulfilled === true && !r.submitted_at && <p className="text-[12px] mt-1 font-semibold" style={{ color: BLUE }}>TRYBE says a video went to {r.brand_name}. If you sent it, press I already sent it.</p>}
                   <ol className="mt-2 space-y-1.5">
                     {stepsOf(r).map((s) => (
                       <li key={s.key} className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -456,7 +488,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                     ))}
                   </ol>
                   {onWay && onAsk && (
-                    <button onClick={() => onAsk({ brandId: r.brand_id, brand: r.brand_name, note: chaseNote(r.brand_name, r.product) })} className={`${btn} mt-2`} style={{ border: '1px solid var(--border)' }}>
+                    <button onClick={() => onAsk({ brandId: r.brand_id, brand: r.brand_name, note: missing ? deliveredChaseNote(r.brand_name, r.product) : chaseNote(r.brand_name, r.product) })} className={`${btn} mt-2`} style={{ border: '1px solid var(--border)' }}>
                       <MessageSquare size={13} /> Ask {r.brand_name} about it</button>
                   )}
                   {!onWay && late && onAsk && (

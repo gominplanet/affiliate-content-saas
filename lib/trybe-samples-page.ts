@@ -24,6 +24,12 @@ export interface PageSample {
   ideas?: unknown
   due_at?: string | null
   due_estimated?: boolean | null
+  /** Who said it came (lib/trybe-week Sample.received_by). */
+  received_by?: string | null
+  /** TRYBE's own word, kept on the row (migration 481). */
+  delivered_at?: string | null
+  trybe_status?: string | null
+  trybe_fulfilled?: boolean | null
 }
 
 const DAY = 86_400_000
@@ -56,6 +62,33 @@ export function isStale(s: PageSample, now = Date.now()): boolean {
   if (stageOf(s) !== 'on_the_way') return false
   const d = daysSince(s.requested_at, now)
   return d != null && d >= STALE_DAYS
+}
+
+// TRYBE'S "DELIVERED" IS A QUESTION, NEVER A TICK (Seb, 2026-12-27: "trybe
+// saying delivered means nothing to some.. make sure to ask the user to
+// double check that the sample is in their hand in reality"). TRYBE's status
+// words as lib/trybe-brand-page sampleStage reads them: a refusal or a word
+// that only looks delivered is not.
+const SAYS_NO = /reject|declin|cancel|expire|denied|undeliver|not_received|not_delivered|lost|returned/
+const SAYS_HERE = /^(delivered|received|complete|completed|fulfilled)$/
+
+/** TRYBE says it was delivered: its own delivered date or status, or a tick
+ *  MVP once made from that word. `status`: what TRYBE said on this visit. */
+export function trybeSaysDelivered(s: Pick<PageSample, 'delivered_at' | 'trybe_status' | 'received_by'>, status?: string | null): boolean {
+  if (s.received_by === 'trybe' || s.delivered_at) return true
+  const w = (status || s.trybe_status || '').toLowerCase().replace(/[\s-]+/g, '_')
+  return !!w && !SAYS_NO.test(w) && SAYS_HERE.test(w)
+}
+
+/** To check: TRYBE says delivered, and the member has said neither that it
+ *  is in their hands nor that it has not come. */
+export function toCheck(s: PageSample, status?: string | null): boolean {
+  return stageOf(s) === 'on_the_way' && s.received_by !== 'not_here' && trybeSaysDelivered(s, status)
+}
+
+/** The member said it has not come, though TRYBE says delivered. */
+export function missingThoughDelivered(s: PageSample, status?: string | null): boolean {
+  return stageOf(s) === 'on_the_way' && s.received_by === 'not_here' && trybeSaysDelivered(s, status)
 }
 
 /** The search box: every word typed is in the product or the brand. Pure. */
@@ -96,7 +129,7 @@ export interface Step { key: StepKey; words: string; done: boolean }
 export function stepsOf(s: PageSample): Step[] {
   const n = Math.max(1, s.videos_planned || 1)
   return [
-    { key: 'came', words: 'It came in the mail', done: !!s.received_at },
+    { key: 'came', words: 'It came in the mail', done: stageOf(s) !== 'on_the_way' },
     { key: 'scripts', words: `Write ${n} script${n === 1 ? '' : 's'} from ${s.brand_name}\u2019s brief`, done: !!s.ideas || !!s.filmed_at || !!s.submitted_at },
     { key: 'film', words: `Film the ${n === 1 ? 'video' : `${n} videos`}`, done: !!s.filmed_at || !!s.submitted_at },
     { key: 'upload', words: `Upload ${n === 1 ? 'it' : 'them'} to ${s.brand_name}`, done: !!s.submitted_at },
@@ -110,27 +143,34 @@ export function nowStep(s: PageSample): StepKey | null {
 
 /** Next steps: samples here or filmed, soonest TRYBE deadline first, then
  *  the one waiting longest; after them, late ones still on the way (asked
- *  CHASE_DAYS to STALE_DAYS ago: worth asking the brand about). */
+ *  CHASE_DAYS to STALE_DAYS ago: worth asking the brand about). One TRYBE
+ *  says was delivered is asked about in What came in the mail first. */
 export function stepsList<T extends PageSample>(rows: T[], now = Date.now()): T[] {
   const work = rows.filter((s) => { const st = stageOf(s); return st === 'to_film' || st === 'to_submit' })
     .sort((a, b) => time(a.due_at, Infinity) - time(b.due_at, Infinity) || time(a.filmed_at || a.received_at, 0) - time(b.filmed_at || b.received_at, 0))
-  const late = rows.filter((s) => isLate(s, now) && !isStale(s, now)).sort((a, b) => time(a.requested_at, 0) - time(b.requested_at, 0))
+  const late = rows.filter((s) => isLate(s, now) && !isStale(s, now) && !toCheck(s)).sort((a, b) => time(a.requested_at, 0) - time(b.requested_at, 0))
   return [...work, ...late]
 }
 
 /** The four counts at the top. `sentThisMonth`: submitted this calendar month. */
-export function sampleCounts(rows: PageSample[], now = Date.now()): { onWay: number; toFilm: number; toUpload: number; sentThisMonth: number } {
+export function sampleCounts(rows: PageSample[], now = Date.now()): { onWay: number; toCheck: number; toFilm: number; toUpload: number; sentThisMonth: number } {
   const d = new Date(now)
   const monthStart = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
-  const out = { onWay: 0, toFilm: 0, toUpload: 0, sentThisMonth: 0 }
+  const out = { onWay: 0, toCheck: 0, toFilm: 0, toUpload: 0, sentThisMonth: 0 }
   for (const s of rows) {
     const st = stageOf(s)
-    if (st === 'on_the_way') out.onWay++
+    if (st === 'on_the_way') { out.onWay++; if (toCheck(s)) out.toCheck++ }
     else if (st === 'to_film') out.toFilm++
     else if (st === 'to_submit') out.toUpload++
     else if (time(s.submitted_at, 0) >= monthStart) out.sentThisMonth++
   }
   return out
+}
+
+/** The note for a sample TRYBE shows as delivered that never reached the
+ *  creator. Never about pay. */
+export function deliveredChaseNote(brand: string, product: string): string {
+  return `Hi ${brand} team! TRYBE shows the ${product} sample as delivered, but it has not reached me. Could you check the tracking for me? I would love to start filming as soon as it arrives. Thank you!`
 }
 
 /** The short note asking a brand about a sample that has not come, in the

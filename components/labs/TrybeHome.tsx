@@ -169,16 +169,19 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
     fetch('/api/labs/trybe/samples', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       // A failed read is not an empty list: the card says Not read.
       if (!j || !Array.isArray(j.samples)) { setSamples(null); return }
-      const list = j.samples as Array<{ received_at: string | null; filmed_at: string | null; submitted_at: string | null; requested_at: string | null; done?: boolean | null }>
+      const list = j.samples as Array<{ received_at: string | null; received_by?: string | null; filmed_at: string | null; submitted_at: string | null; requested_at: string | null; done?: boolean | null }>
       const open = list.filter((s) => !s.submitted_at && !s.done)
+      // Here only when the member said so: a tick MVP once made from TRYBE's
+      // "delivered" and not yet checked is still on the way (Seb, 2026-12-27).
+      const came = (s: (typeof list)[number]) => !!s.received_at && s.received_by !== 'trybe'
       // The videos owed, soonest first (TRYBE's own date once Deadlines read it).
       const owed = deadlineItems(j.samples as SavedSample[], null)
       setSamples({
         soonest: owed[0] ? { brand: owed[0].brand, product: owed[0].product, days: owed[0].days } : null,
         urgent: owed.filter((x) => x.days <= 3).length,
-        here: open.filter((s) => s.received_at && !s.filmed_at).length,
-        coming: open.filter((s) => !s.received_at).length,
-        late: open.filter((s) => !s.received_at && s.requested_at && Date.now() - Date.parse(s.requested_at) > 21 * 86_400_000).length,
+        here: open.filter((s) => came(s) && !s.filmed_at).length,
+        coming: open.filter((s) => !came(s) && !s.filmed_at).length,
+        late: open.filter((s) => !came(s) && !s.filmed_at && s.requested_at && Date.now() - Date.parse(s.requested_at) > 21 * 86_400_000).length,
       })
     }).catch(() => setSamples(null))
   }, [])

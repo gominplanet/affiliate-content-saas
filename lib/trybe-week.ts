@@ -20,6 +20,10 @@ export interface Sample {
   videos_planned: number
   requested_at: string
   received_at: string | null
+  /** Who said it came (migration 509): 'member', or 'trybe' for a tick MVP
+   *  once made from TRYBE's "delivered" that the member has not checked, or
+   *  'not_here' when the member said it has not come. */
+  received_by?: string | null
   filmed_at: string | null
   submitted_at: string | null
   /** The sample's own video ideas, when made. */
@@ -28,10 +32,15 @@ export interface Sample {
 
 export type Stage = 'on_the_way' | 'to_film' | 'to_submit' | 'done'
 
-export function stageOf(s: Pick<Sample, 'received_at' | 'filmed_at' | 'submitted_at'>): Stage {
+// TRYBE'S "DELIVERED" IS NOT IN THE CREATOR'S HANDS (Seb, 2026-12-27:
+// "trybe saying delivered means nothing to some.. make sure to ask the user
+// to double check that the sample is in their hand in reality"). A sample MVP
+// once ticked from TRYBE's word, and the member has not checked, is still on
+// the way until they say it is here.
+export function stageOf(s: Pick<Sample, 'received_at' | 'filmed_at' | 'submitted_at'> & { received_by?: string | null }): Stage {
   if (s.submitted_at) return 'done'
   if (s.filmed_at) return 'to_submit'
-  if (s.received_at) return 'to_film'
+  if (s.received_at && s.received_by !== 'trybe') return 'to_film'
   return 'on_the_way'
 }
 

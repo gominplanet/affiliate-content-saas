@@ -9,7 +9,8 @@
 // note never talks pay; and the page is in the menu on every plan.
 
 import { readFileSync } from 'node:fs'
-import { mailList, stepsList, stepsOf, nowStep, sampleCounts, isLate, isStale, matchesSearch, requestPages, chaseNote, trybeSays, matchProduct, daysSince, STALE_DAYS, type PageSample } from '../lib/trybe-samples-page'
+import { mailList, stepsList, stepsOf, nowStep, sampleCounts, isLate, isStale, matchesSearch, requestPages, chaseNote, deliveredChaseNote, trybeSays, trybeSaysDelivered, toCheck, missingThoughDelivered, matchProduct, daysSince, STALE_DAYS, type PageSample } from '../lib/trybe-samples-page'
+import { stageOf } from '../lib/trybe-week'
 import { GROUPS_V3, PAGE_LINES, pageLabelV3 } from '../components/labs/TrybeNav'
 import { FREE_TABS } from '../lib/trybe-free'
 import { TOURS } from '../lib/tours'
@@ -56,6 +57,32 @@ check('a sample asked 45 days ago or more is folded away, and kept out of Next s
 check('search: every word typed is in the product or the brand, any case', matchesSearch({ product: 'Ridge Power Bank', brand_name: 'Ridge' }, 'power ridge') && !matchesSearch({ product: 'Ridge Power Bank', brand_name: 'Ridge' }, 'power lumo') && matchesSearch({ product: 'x', brand_name: 'y' }, '  '))
 check('more pages are read only when TRYBE says it has them', requestPages({ data: [], pagination: { totalPages: 3 } }) === 3 && requestPages({ data: [] }) === null && requestPages([]) === null && requestPages({ meta: { totalPages: 0 } }) === null)
 
+// 2c. TRYBE's "delivered" is a question (Seb, 2026-12-27: "trybe saying delivered means nothing to some.. make sure to ask the user to double check that the sample is in their hand in reality")
+const tryTick = s('tryTick', { received_at: iso(0), received_by: 'trybe' })
+const mine = s('mine', { received_at: iso(0), received_by: 'member' })
+const word = s('word', { delivered_at: iso(1) })
+const says = s('says', { trybe_status: 'Delivered' })
+const notHere = s('notHere', { delivered_at: iso(1), received_by: 'not_here', requested_at: iso(9) })
+check('a tick MVP once made from TRYBE\u2019s word is still on the way until the member checks it; theirs is here', stageOf(tryTick) === 'on_the_way' && stageOf(mine) === 'to_film' && stageOf({ ...tryTick, filmed_at: iso(0) }) === 'to_submit')
+check('to check: TRYBE\u2019s delivered date, its status, or an old MVP tick; never a refusal word, never one the member answered', toCheck(tryTick) && toCheck(word) && toCheck(says) && toCheck(s('live', {}), 'delivered') && !toCheck(s('undelivered', { trybe_status: 'Undelivered' })) && !toCheck(mine) && !toCheck(notHere) && !toCheck(s('plain', {})))
+check('said not here though TRYBE says delivered: asked about with its own note, no pay words', missingThoughDelivered(notHere) && !missingThoughDelivered(word) && /TRYBE shows the Blender sample as delivered, but it has not reached me/.test(deliveredChaseNote('Lumo', 'Blender')) && !/\$|pay|rate|fee/i.test(deliveredChaseNote('Lumo', 'Blender')))
+check('one to check stays out of Next steps; one said not here is chased there', !stepsList([tryTick, s('late9', { delivered_at: iso(1), requested_at: iso(9) }), notHere], NOW).some((r) => r.id !== 'notHere') && stepsList([notHere], NOW).length === 1)
+check('the step It came is done only when the member said so', !stepsOf(tryTick)[0].done && stepsOf(mine)[0].done)
+check('counts: one to check counts as on the way, and as to check', sampleCounts([tryTick, word, mine], NOW).onWay === 2 && sampleCounts([tryTick, word, mine], NOW).toCheck === 2 && sampleCounts([tryTick, word, mine], NOW).toFilm === 1)
+check('trybeSaysDelivered reads TRYBE\u2019s own words only', trybeSaysDelivered({ delivered_at: null, trybe_status: 'completed', received_by: null }) && !trybeSaysDelivered({ delivered_at: null, trybe_status: 'shipped', received_by: null }))
+{
+  const R = readFileSync('app/api/labs/trybe/samples/route.ts', 'utf8')
+  const W = readFileSync('components/labs/TrybeWeek.tsx', 'utf8')
+  const H = readFileSync('components/labs/TrybeHome.tsx', 'utf8')
+  const M = readFileSync('supabase/migrations/509_trybe_sample_received_by.sql', 'utf8')
+  check('every tick is the member\u2019s own (received_by member), and Not here yet takes an old MVP tick off', /if \(on\) patch\.received_by = 'member'/.test(R) && /action === 'not_here'/.test(R) && /received_at: null, received_by: 'not_here'/.test(R) && /received_at: now, received_by: 'member'/.test(R))
+  check('before migration 509 the list and ticks still work, without who said it came', /if \(first\.error && byMissing\(first\.error\.message\)\) first = await read\(DUE_COLS\)/.test(R) && /delete rest\.received_by/.test(R))
+  check('TRYBE\u2019s word is kept without touching the deadlines This week works out', /action === 'word'/.test(R) && /delivered_at: date\(it\.deliveredAt\), trybe_status: text\(it\.status, 40\) \|\| null, trybe_fulfilled/.test(R) && /action: 'word', items/.test(readFileSync('components/labs/TrybeSamples.tsx', 'utf8')))
+  check('This week no longer ticks Received from TRYBE\u2019s word, and says how many to tick on Samples', !/received: stage === 'here'/.test(W) && !/ticked Received \(TRYBE says delivered\)/.test(W) && /tick each on Samples once it is in your hands/.test(W) && /at: r\.received_by === 'trybe' \? null : r\.received_at/.test(W))
+  check('Home counts an unchecked TRYBE tick as on the way', /const came = \(s: \(typeof list\)\[number\]\) => !!s\.received_at && s\.received_by !== 'trybe'/.test(H))
+  check('migration 509: safe to run twice, marks only rows with nothing done since', /add column if not exists received_by text/.test(M) && /where received_by is null/.test(M) && /filmed_at is null/.test(M) && /ideas is null/.test(M))
+}
+
 // 3. Counts
 const c = sampleCounts(rows, NOW)
 check('the four counts: on the way, here to film, filmed to upload, sent this month', c.onWay === 2 && c.toFilm === 3 && c.toUpload === 1 && c.sentThisMonth === 1)
@@ -79,9 +106,10 @@ check('a new brand picked by hand drops the sample\u2019s product', /c\.brandId 
 // 6. The page
 const P = read('components/labs/TrybeSamples.tsx')
 check('Save ticks each box as here and says what failed', /action: 'tick', id: r\.id, field: 'received', on: true/.test(P) && /MVP could not save \$\{failed\.join/.test(P) && /Saved: \$\{ok\} came today/.test(P))
-check('a sample TRYBE says was delivered is ticked, and its row says so', /came && !row\.received_at/.test(P) && /TRYBE says delivered, so MVP ticked it/.test(P))
+check('TRYBE\u2019s delivered never ticks a box: the sync adds as on the way and ticks nothing', !/received: came/.test(P) && !/field: 'received', on: true \}\)[^\n]*\n[^\n]*ticked/.test(P) && !/so MVP ticked it/.test(P) && /Added as on the way, whatever TRYBE says: the member ticks it/.test(P))
 check('a failed read of TRYBE is said, never shown as nothing new', /MVP could not read your sample requests on TRYBE/.test(P))
-check('TRYBE\u2019s own delivered date ticks a sample as here, and its video-sent flag ticks it as sent, each said', /const came = stage === 'here' \|\| !!fact\?\.deliveredAt/.test(P) && /const videoSent = fact\?\.fulfilled === true/.test(P) && /ticked as sent \(TRYBE says a video went to the brand\)/.test(P))
+check('a sample TRYBE says was delivered is asked about first, with Not here yet, and Tick all never covers it', /TRYBE says \{check\.length === 1 \? 'this one was' : `these \$\{check\.length\} were`\} delivered/.test(P) && /TRYBE marks some samples delivered before they arrive, and some never do\. Tick only the ones you have in your hands/.test(P) && /'Not here yet'/.test(P) && /!toCheck\(r, liveOf\(r\)\)\)/.test(P) && /chip\('TRYBE says delivered\. Is it in your hands\?', BLUE\)/.test(P))
+check('TRYBE\u2019s video-sent word is shown, never ticked; the member presses I already sent it', /TRYBE says a video went to \{r\.brand_name\}\. If you sent it, press I already sent it\./.test(P) && !/videoSent/.test(P))
 check('every page TRYBE says it has is read, and a page that did not load is said', /const pages = requestPages\(r\.json\) \?\? 1/.test(P) && /page\$\{pagesMissed === 1 \? '' : 's'\} of them did not load/.test(P))
 check('the search box filters both lists and says how many match; old asks fold unless searching', /placeholder="Search your samples by product or brand"/.test(P) && /\{matched\} of \{rows\.length\} sample/.test(P) && /const steps = stepsList\(rows\)\.filter\(shown\)/.test(P) && /\(oldOpen \|\| searching\) && <ul/.test(P))
 check('after a search, all shown can be ticked at once; never the whole list unsearched', /\{searching && tickable\.length > 1 && \(/.test(P))

@@ -219,7 +219,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       const dl = applyTrybeDue((await settleWithTrybe(readSampleDeadlines(r.json), requestTrybeApi)).samples, exactScore).map((d) => ({ ...d, brand: d.brand || (joined || []).find((b) => b.id === d.brandId)?.name || null }))
       const sc = asSampleScore(exactScore) ?? sampleScoreOf(r.json, dl)
       setDeadlines(dl); setScore(sc); setFieldNames(sampleFieldNames(r.json))
-      let added = 0, ticked = 0, dropped = 0
+      let added = 0, delivered = 0, dropped = 0
       for (const q of readSampleRequests(r.json)) {
         const stage = sampleStage(q.status)
         const brandName = q.brand || (joined || []).find((b) => b.id === q.brandId)?.name
@@ -230,26 +230,27 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
           // and never received comes off the list, or it stays "on the way"
           // and keeps asking when it ships. One the creator ticked stays.
           if (stage === 'no') {
-            if (cur && cur.requested_at && !cur.received_at) {
+            if (cur && cur.requested_at && stageOf(cur) === 'on_the_way') {
               const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove', id: cur.id }), signal: AbortSignal.timeout(30_000) })
               if (res.ok) { setRows((xs) => (xs || []).filter((x) => x.id !== cur.id)); have.delete(key(brandName, q.product)); dropped++ }
             }
             continue
           }
           if (!cur) {
-            const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add', brandName, brandId: q.brandId, product: q.product, received: stage === 'here', requestedAt: q.at }), signal: AbortSignal.timeout(30_000) })
+            // Added as on the way whatever TRYBE says: TRYBE's "delivered" is
+            // not always in the creator's hands (Seb, 2026-12-27), so they tick it.
+            const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add', brandName, brandId: q.brandId, product: q.product, requestedAt: q.at }), signal: AbortSignal.timeout(30_000) })
             const d = await res.json().catch(() => ({}))
             // `existing`: the server matched a row already listed under another
             // spelling; it is shown once, not twice.
             if (res.ok && d.sample) { setRows((xs) => [d.sample as Row, ...(xs || []).filter((x) => x.id !== (d.sample as Row).id)]); have.set(key(brandName, q.product), d.sample as Row); if (!d.existing) added++ }
-          } else if (stage === 'here' && !cur.received_at) {
-            const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tick', id: cur.id, field: 'received', on: true }), signal: AbortSignal.timeout(30_000) })
-            const d = await res.json().catch(() => ({}))
-            if (res.ok && d.sample) { setRows((xs) => (xs || []).map((x) => (x.id === cur.id ? { ...x, ...(d.sample as Row) } : x))); ticked++ }
           }
+          // TRYBE says delivered and the box is not ticked: counted and said,
+          // never ticked for the creator.
+          if (stage === 'here' && (!cur || stageOf(cur) === 'on_the_way')) delivered++
         } catch { /* the next visit tries again */ }
       }
-      const said = [added ? `${added} added` : '', ticked ? `${ticked} ticked Received (TRYBE says delivered)` : '', dropped ? `${dropped} taken off (TRYBE says cancelled or declined)` : ''].filter(Boolean)
+      const said = [added ? `${added} added` : '', delivered ? `${delivered} TRYBE says ${delivered === 1 ? 'was' : 'were'} delivered (tick each on Samples once it is in your hands)` : '', dropped ? `${dropped} taken off (TRYBE says cancelled or declined)` : ''].filter(Boolean)
       if (said.length) setSynced({ ok: true, text: `From your TRYBE sample requests: ${said.join(', ')}.` })
       // The deadlines kept on each sample, and the score, for the alerts.
       const items = dl.filter((d) => d.brand && (d.dueAt || d.deliveredAt)).map((d) => ({ brandName: d.brand, brandId: d.brandId, product: d.product, dueAt: d.dueAt, dueEstimated: !d.dueFromTrybe, deliveredAt: d.deliveredAt, status: d.status, fulfilled: d.fulfilled }))
@@ -538,7 +539,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
     const mine = !!busy && busy.startsWith(`${r.id}:`)
     const steps: Array<{ box: Box | null; label: string; at: string | null }> = [
       { box: null, label: 'Asked', at: r.requested_at },
-      { box: 'received', label: 'Here', at: r.received_at },
+      // A tick MVP once made from TRYBE's "delivered", not yet checked, is not shown as here.
+      { box: 'received', label: 'Here', at: r.received_by === 'trybe' ? null : r.received_at },
       { box: 'filmed', label: 'Filmed', at: r.filmed_at },
       { box: 'submitted', label: 'Submitted', at: r.submitted_at },
     ]

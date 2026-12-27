@@ -8,7 +8,16 @@
 // POST { action: 'add', brandName, brandId?, product, videosPlanned?, received? }
 //      { action: 'tick', id, field: 'received' | 'filmed' | 'submitted', on }
 //      { action: 'remove', id }
+//      { action: 'not_here', id }  the member says a sample TRYBE calls delivered has not come
+//      { action: 'word', items }   TRYBE's delivered date, status and video-sent flag, ticking nothing
 // Without migration 427 every answer says so, never an empty list.
+//
+// WHO SAID IT CAME (migration 509; Seb, 2026-12-27: "trybe saying delivered
+// means nothing to some.. make sure to ask the user to double check that the
+// sample is in their hand in reality"). Every tick made here is the member's
+// own, kept as received_by 'member'. MVP no longer ticks a sample from
+// TRYBE's word; ticks it once made that way are 'trybe' until checked.
+// Before migration 509 the list and the ticks work as before, without it.
 
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
@@ -27,6 +36,8 @@ const COLS = 'id, brand_id, brand_name, product, videos_planned, requested_at, r
 /** With TRYBE's dates (migration 481), read when they are there. */
 const DUE_COLS = `${COLS}, due_at, due_estimated, delivered_at, trybe_status, trybe_fulfilled`
 const DUE_SQL = 'Sample deadlines need migration 481 in Supabase first.'
+const BY_SQL = 'Saving this answer needs migration 509 in Supabase first.'
+const byMissing = (m: string) => /received_by/.test(m) && /does not exist|schema cache|could not find/i.test(m)
 const dueMissing = (m: string) => /due_at|due_estimated|delivered_at|trybe_status|trybe_fulfilled/.test(m) && /does not exist|schema cache|could not find/i.test(m)
 const sampleKey = (b: string, p: string) => `${b.trim().toLowerCase()}|${p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`
 
@@ -44,11 +55,29 @@ async function gate() {
 
 const fail = (m: string, tier?: string | null) => NextResponse.json({ error: missing(m) ? missingWords(tier) : m, needsMigration: missing(m) }, { status: 500 })
 
+/** Update one row with `patch`; when the received_by column is not there
+ *  yet (migration 509), again without it. The row comes back with the
+ *  received_by that was kept. */
+async function writeRow(admin: Db, ownerId: string, id: string, patch: Record<string, unknown>) {
+  const run = (p: Record<string, unknown>) => admin.from('trybe_samples').update(p).eq('user_id', ownerId).eq('id', id).select(COLS).single()
+  let r = await run(patch)
+  let kept = 'received_by' in patch
+  if (r.error && kept && byMissing(r.error.message)) {
+    const rest = { ...patch }
+    delete rest.received_by
+    r = await run(rest)
+    kept = false
+  }
+  return { data: r.data && kept ? { ...r.data, received_by: patch.received_by } : r.data, error: r.error, kept }
+}
+
 export async function GET() {
   const g = await gate()
   if ('error' in g) return g.error
   const read = (cols: string) => g.admin.from('trybe_samples').select(cols).eq('user_id', g.ownerId).order('created_at', { ascending: false }).limit(500)
-  const first = await read(DUE_COLS)
+  let first = await read(`${DUE_COLS}, received_by`)
+  // Before migration 509 the list still shows, without who said it came.
+  if (first.error && byMissing(first.error.message)) first = await read(DUE_COLS)
   // Before migration 481 the list still shows, without the deadlines.
   if (first.error && dueMissing(first.error.message)) {
     const { data, error } = await read(COLS)
@@ -91,6 +120,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, updated, of: items.length })
   }
 
+  // TRYBE'S WORD (Samples page): its delivered date, status and video-sent
+  // flag on each sample, shown on the row and never ticking a box (Seb,
+  // 2026-12-27). Unlike 'due' it leaves the deadlines This week works out.
+  if (action === 'word') {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 200) as Array<Record<string, unknown>>
+    const { data: rows, error } = await admin.from('trybe_samples').select('id, brand_name, product').eq('user_id', ownerId).limit(500)
+    if (error) return fail(error.message, g.tier)
+    const byKey = new Map(((rows || []) as Array<{ id: string; brand_name: string; product: string }>).map((r) => [sampleKey(r.brand_name, r.product), r.id]))
+    const date = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null)
+    let updated = 0
+    for (const it of items) {
+      if (!it || typeof it !== 'object') continue
+      const rowId = byKey.get(sampleKey(text(it.brandName, 120), text(it.product, 160)))
+      if (!rowId) continue
+      const patch = { delivered_at: date(it.deliveredAt), trybe_status: text(it.status, 40) || null, trybe_fulfilled: typeof it.fulfilled === 'boolean' ? it.fulfilled : null, updated_at: now }
+      const { error: upErr } = await admin.from('trybe_samples').update(patch).eq('user_id', ownerId).eq('id', rowId)
+      if (upErr) return NextResponse.json({ error: dueMissing(upErr.message) ? DUE_SQL : upErr.message, needsSql: dueMissing(upErr.message) }, { status: dueMissing(upErr.message) ? 503 : 500 })
+      updated++
+    }
+    return NextResponse.json({ ok: true, updated, of: items.length })
+  }
+
   if (action === 'add') {
     const brandName = text(body.brandName, 120)
     const product = text(body.product, 160)
@@ -103,7 +154,7 @@ export async function POST(request: Request) {
       brand_id: /^[A-Za-z0-9_-]{4,80}$/.test(text(body.brandId, 80)) ? text(body.brandId, 80) : null,
       videos_planned: Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(10, Math.round(n))) : 3,
       // Already here when added: the box starts ticked.
-      ...(body.received === true ? { received_at: now } : {}),
+      ...(body.received === true ? { received_at: now, received_by: 'member' } : {}),
       // Brought in from TRYBE's own sample requests: when it was asked for.
       ...(typeof body.requestedAt === 'string' && Number.isFinite(Date.parse(body.requestedAt)) ? { requested_at: new Date(Date.parse(body.requestedAt)).toISOString() } : {}),
     }
@@ -127,17 +178,23 @@ export async function POST(request: Request) {
       const had = [...(byName.data || []), ...(byId.data || [])]
       const hit = ((had || []) as Array<Record<string, any>>).find((r) => same(String(r.product || '')) === same(product)) // eslint-disable-line @typescript-eslint/no-explicit-any
       if (hit) {
-        if (body.received === true && !hit.received_at) {
-          const { data, error } = await admin.from('trybe_samples').update({ received_at: now, updated_at: now }).eq('user_id', ownerId).eq('id', hit.id).select(COLS).single()
+        // "It came" from the member: their own word, also over a tick MVP once made from TRYBE's.
+        if (body.received === true) {
+          const { data, error } = await writeRow(admin, ownerId, hit.id, { received_at: hit.received_at || now, received_by: 'member', updated_at: now })
           if (error) return fail(error.message, g.tier)
           return NextResponse.json({ ok: true, sample: data, existing: true })
         }
         return NextResponse.json({ ok: true, sample: hit, existing: true })
       }
     }
-    const { data, error } = await admin.from('trybe_samples').insert(row).select(COLS).single()
-    if (error) return fail(error.message, g.tier)
-    return NextResponse.json({ ok: true, sample: data })
+    let ins = await admin.from('trybe_samples').insert(row).select(COLS).single()
+    if (ins.error && 'received_by' in row && byMissing(ins.error.message)) {
+      const rest: Record<string, unknown> = { ...row }
+      delete rest.received_by
+      ins = await admin.from('trybe_samples').insert(rest).select(COLS).single()
+    } else if (ins.data && 'received_by' in row) ins = { ...ins, data: { ...ins.data, received_by: 'member' } }
+    if (ins.error) return fail(ins.error.message, g.tier)
+    return NextResponse.json({ ok: true, sample: ins.data })
   }
 
   if (action === 'tick') {
@@ -154,9 +211,26 @@ export async function POST(request: Request) {
     const patch: Record<string, string | null> = { updated_at: now }
     if (on) order.slice(0, at + 1).forEach((f) => { if (!cur[f]) patch[f] = now })
     else order.slice(at).forEach((f) => { patch[f] = null })
-    const { data, error } = await admin.from('trybe_samples').update(patch).eq('user_id', ownerId).eq('id', id).select(COLS).single()
+    // The member's own word: here (any box ticked), or back to on the way.
+    if (on) patch.received_by = 'member'
+    else if (at === 0) patch.received_by = null
+    const { data, error } = await writeRow(admin, ownerId, id, patch)
     if (error) return fail(error.message, g.tier)
     return NextResponse.json({ ok: true, sample: data })
+  }
+
+  // NOT HERE YET: TRYBE says delivered, the member says it has not come. A
+  // tick MVP once made from TRYBE's word comes off; one filmed or sent stays.
+  if (action === 'not_here') {
+    if (!id) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    const { data: cur, error: readErr } = await admin.from('trybe_samples').select(COLS).eq('user_id', ownerId).eq('id', id).maybeSingle()
+    if (readErr) return fail(readErr.message, g.tier)
+    if (!cur) return NextResponse.json({ error: 'That sample is not on your list.' }, { status: 404 })
+    if (cur.filmed_at || cur.submitted_at) return NextResponse.json({ error: 'This one is ticked as filmed. Untick that first.' }, { status: 409 })
+    const { data, error, kept } = await writeRow(admin, ownerId, id, { received_at: null, received_by: 'not_here', updated_at: now })
+    if (error) return fail(error.message, g.tier)
+    // Without migration 509 the tick still comes off, but the answer is not kept.
+    return NextResponse.json({ ok: true, sample: data, ...(kept ? {} : { notKept: g.tier === 'admin' ? BY_SQL : 'MVP could not keep this answer yet. Try again in a few minutes.' }) })
   }
 
   if (action === 'remove') {
