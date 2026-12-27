@@ -69,7 +69,7 @@ check('the home opens with best bets for the creator\'s niche, not yet on their 
 {
   const B = read('components/labs/TrybeBriefCheck.tsx')
   const UP = read('components/labs/TrybeUpload.tsx')
-  check('each upload shows the brand\'s brief as a checklist before Send, once a brand is picked', /\{v\.choice\.brandId && <TrybeBriefCheck brandId=\{v\.choice\.brandId\}/.test(UP) && /Check it against \{brandName\}&rsquo;s brief before you send/.test(B))
+  check('each upload shows the brand\'s brief as a checklist before Send, once a brand is picked', /\{b\.choice\.brandId && <TrybeBriefCheck brandId=\{b\.choice\.brandId\}/.test(UP) && /Check it against \{brandName\}&rsquo;s brief before you send/.test(B))
   check('no brief read yet is said, never an empty checklist', /No brief checklist for \{brandName\} yet/.test(B))
   check('the checklist never blocks a send', !/disabled=\{.*ticked/.test(UP))
 }

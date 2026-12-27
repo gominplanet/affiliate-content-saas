@@ -17,14 +17,26 @@
 // SCOUT. Nothing about submitting to TRYBE is reimplemented here, so nothing
 // about it can drift.
 //
-// WHAT FAILURE LOOKS LIKE IS THE POINT. Each card says where its video
-// actually got to: still uploading, waiting on a brand, being sent, in that
-// brand's review, taken by TRYBE but not yet listed in your submissions, or
-// not sent with the reason. A silent card is never a sent card.
+// ONE BRAND FOR THE WHOLE BATCH (Seb, 2026-12-27: "if someone has multiple
+// videos for the same product we should be able to batch upload and only ask
+// the user to select a single time what brand and what product it is for ..
+// drop videos in a box, pick a brand and send videos to that brand"). The
+// videos dropped together are a batch with one pick: brand, program, angle,
+// products, Only on TRYBE and the note. Send copies that pick onto each video
+// (so Try again, the This week tick and Tell the brand use what it was sent
+// with) and sends every video that is uploaded; one still uploading goes the
+// moment it is done. Videos for another brand go in the next batch.
+//
+// WHAT FAILURE LOOKS LIKE IS THE POINT. Each video says where it actually got
+// to: still uploading, waiting to send, being sent, in that brand's review,
+// taken by TRYBE but not yet listed in your submissions, or not sent with the
+// reason. A silent tile is never a sent tile, and one that failed never hides
+// behind the ones that went: its reason is written under the tiles, with Try
+// this one again.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
-import { Loader2, UploadCloud, X, Send, Check, AlertTriangle } from 'lucide-react'
+import { Loader2, UploadCloud, X, Send, Check, AlertTriangle, Plus } from 'lucide-react'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { uploadResumable, ResumableUnavailable } from '@/lib/upload-resumable'
 import { uploadWithProgress } from '@/lib/upload-progress'
@@ -42,14 +54,16 @@ import DropThumb from '@/components/labs/DropThumb'
 import { chatFor } from '@/components/labs/TrybeMyBrands'
 import type { Conversation } from '@/components/labs/TrybeInbox'
 
-/** How far a video has got. Each value is a different sentence on the card,
+/** How far a video has got. Each value is a different sentence on the tile,
  *  so "nothing happened" can never look like "it went". */
 type Stage = 'uploading' | 'ready' | 'sending' | 'in_review' | 'sent_unconfirmed' | 'failed'
 
 interface Vid {
-  /** What happened to the sample in This week after TRYBE took it. */
-  week?: { ok: boolean; text: string } | null
   key: string
+  /** The batch it was dropped into: one brand and product for all of it. */
+  batch: string
+  /** Send was pressed for its batch: it goes as soon as it is uploaded. */
+  queued: boolean
   file: File | null
   name: string
   size: number
@@ -64,12 +78,25 @@ interface Vid {
   url: string | null
   /** The drop_items row, once the drop is made. */
   itemId: string | null
+  /** What it is sent with: its batch's pick, copied when Send is pressed. */
   choice: TrybeChoice
   /** What is happening right now, in words, while it is being sent. */
   step: string | null
-  /** Why it stopped, or what TRYBE said. Never empty on a failed card. */
+  /** Why it stopped, or what TRYBE said. Never empty on a failed video. */
   note: string | null
 }
+
+/** Videos dropped together, and the one pick they all go with. */
+interface Batch {
+  id: string
+  choice: TrybeChoice
+  /** Send was pressed: the pick is fixed and the videos are going. */
+  launched: boolean
+  /** What happened to the sample in This week after TRYBE took the batch. */
+  week: { ok: boolean; text: string } | null
+}
+
+const newBatch = (): Batch => ({ id: crypto.randomUUID(), choice: emptyChoice(), launched: false, week: null })
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n > 100 * 1024 * 1024 ? 0 : 1)} MB`
 
@@ -129,14 +156,24 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
   const [vids, setVids] = useState<Vid[]>([])
   const vidsRef = useRef<Vid[]>([])
   vidsRef.current = vids
+  // The batch being filled is always the last one; the ones before it are sent.
+  const [batches, setBatches] = useState<Batch[]>(() => [newBatch()])
+  const batchesRef = useRef<Batch[]>(batches)
+  batchesRef.current = batches
   const [scout, setScout] = useState<{ installed: boolean; version: string | null } | null>(null)
   const [brands, setBrands] = useState<MyBrand[] | null>(null)
   const [brandsError, setBrandsError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
+  const ticking = useRef<Set<string>>(new Set())
+  const [over, setOver] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const mark = useCallback((key: string, patch: Partial<Vid>) => {
     setVids((list) => list.map((v) => (v.key === key ? { ...v, ...patch } : v)))
+  }, [])
+  const markBatch = useCallback((id: string, patch: Partial<Batch>) => {
+    setBatches((list) => list.map((b) => (b.id === id ? { ...b, ...patch } : b)))
   }, [])
 
   // SCOUT, and through it the brands this creator actually works with. The
@@ -154,9 +191,24 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
 
   const canSend = !!scout?.installed && scoutAtLeast(scout.version, SCOUT_TRYBE_SUBMIT_MIN_VERSION)
 
-  async function add(files: FileList | null) {
-    const picked = Array.from(files ?? []).filter((f) => f.type.startsWith('video/'))
+  // SEND WHAT IS QUEUED AND UPLOADED. Runs again whenever an upload finishes
+  // or a send ends, so a video still uploading when Send was pressed goes the
+  // moment it is done, without a second press.
+  useEffect(() => {
+    if (sending || !canSend) return
+    if (vids.some((v) => v.queued && v.stage === 'ready' && v.url)) void sendAll()
+    // sendAll reads the refs; only a change to the videos or the send matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vids, sending, canSend])
+
+  async function add(files: FileList | File[] | null) {
+    const all = Array.from(files ?? [])
+    const picked = all.filter((f) => f.type.startsWith('video/'))
+    const left = all.filter((f) => !f.type.startsWith('video/')).length
+    if (left > 0) toast.error(left === 1 ? 'One file is not a video, so it was left out.' : `${left} files are not videos, so they were left out.`)
     if (!picked.length) return
+    const batch = batchesRef.current.slice(-1)[0]
+    if (!batch || batch.launched) { toast.error('Press Start the next batch, then add these.'); return }
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { toast.error('Sign in again, then add the video.'); return }
 
@@ -164,7 +216,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
     for (const file of picked) {
       const p = await probe(file)
       rows.push({
-        key: crypto.randomUUID(), file, name: file.name, size: file.size, type: file.type || 'video/mp4',
+        key: crypto.randomUUID(), batch: batch.id, queued: false, file, name: file.name, size: file.size, type: file.type || 'video/mp4',
         width: p.width, height: p.height, duration: p.duration, vertical: p.height > p.width,
         stage: 'uploading', sent: 0, url: null, itemId: null, choice: emptyChoice(), step: null, note: null,
       })
@@ -210,8 +262,30 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
     }
   }
 
+  /** Send: every video of the batch being filled takes its pick, and each
+   *  goes once it is uploaded (the effect above). The pick is then fixed. */
+  function launch() {
+    const b = batchesRef.current.slice(-1)[0]
+    if (!b || b.launched || choiceBlocker(b.choice)) return
+    setVids((list) => list.map((v) => (v.batch === b.id && (v.stage === 'uploading' || v.stage === 'ready') ? { ...v, queued: true, choice: b.choice, note: null } : v)))
+    markBatch(b.id, { launched: true })
+  }
+
+  /** The videos whose record was refused went back to ready, saying why. */
+  function sendAgain(batchId: string) {
+    setVids((list) => list.map((v) => (v.batch === batchId && v.stage === 'ready' && !v.queued ? { ...v, queued: true, note: null } : v)))
+  }
+
+  /** A new empty batch, with videos dropped on its button if any. */
+  function startNext(files?: FileList | null) {
+    const nb = newBatch()
+    batchesRef.current = [...batchesRef.current, nb]
+    setBatches((list) => [...list, nb])
+    if (files?.length) void add(files)
+  }
+
   /**
-   * Send every video that has a brand picked.
+   * Send every queued video that is uploaded.
    *
    * ITS OWN DROP, every time. /api/drop `create` makes a new one from these
    * videos alone. It deliberately does not reuse the draft the Drop page
@@ -226,13 +300,16 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
    * its own record, sent one video at a time as before.
    */
   async function sendAll() {
-    const go = vidsRef.current.filter((v) => v.stage === 'ready' && v.url && !choiceBlocker(v.choice))
+    if (sendingRef.current) return
+    const go = vidsRef.current.filter((v) => v.queued && v.stage === 'ready' && v.url && !choiceBlocker(v.choice))
     if (!go.length) return
+    sendingRef.current = true
     setSending(true)
     const groups = dropGroups(go)
+    const took: string[] = []
     try {
       for (const [gi, group] of groups.entries()) {
-        for (const v of group) mark(v.key, { stage: 'sending', step: gi === 0 ? 'Making the record' : 'Waiting for the videos before it', note: null })
+        for (const v of group) mark(v.key, { queued: false, stage: 'sending', step: gi === 0 ? 'Making the record' : 'Waiting for the videos before it', note: null })
       }
       for (const [gi, group] of groups.entries()) {
         for (const v of group) mark(v.key, { step: 'Making the record' })
@@ -249,9 +326,8 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
         const items = (made.json.items ?? []) as Array<{ id: string; position: number }>
         if (!made.ok || !items.length) {
           // Nothing of this group, or after it, reached TRYBE: those videos go
-          // back to ready, saying why, so Send is there to press again (a
-          // failed card with no record had no way to be sent). Groups before
-          // it keep what each card says.
+          // back to ready, saying why, and Send the ones not sent is there to
+          // press again. Groups before it keep what each video says.
           const why = String(made.json.error || 'MVP could not keep the record of this send.')
           for (const v of groups.slice(gi).flat()) mark(v.key, { stage: 'ready', step: null, note: `Not sent yet: ${why}` })
           const notTried = groups.slice(gi).flat().length
@@ -266,7 +342,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
         for (const m of items) {
           const v = group[m.position]
           if (!v) continue
-          await sendOne({ ...v, itemId: m.id })
+          if ((await sendOne({ ...v, itemId: m.id })) === 'in_review') took.push(v.batch)
         }
       }
     } catch (e) {
@@ -278,11 +354,29 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
       }
       toast.error(why, { duration: 12000 })
     } finally {
+      sendingRef.current = false
       setSending(false)
+      // THIS WEEK FOLLOWS (Seb's follow up to the TRYBE review): once per
+      // batch TRYBE took, its sample is ticked Submitted, and anything short
+      // of that is said under the batch.
+      Array.from(new Set(took)).forEach((id) => { void tickWeek(id) })
     }
   }
 
-  async function sendOne(v: Vid & { itemId: string }) {
+  /** Tick Submitted in This week for a batch TRYBE took, once. */
+  async function tickWeek(batchId: string) {
+    const b = batchesRef.current.find((x) => x.id === batchId)
+    if (!b || b.week || ticking.current.has(batchId)) return
+    ticking.current.add(batchId)
+    try {
+      const tick = await tickSubmitted(b.choice)
+      if (tick) markBatch(batchId, { week: { ok: /^Ticked Submitted/.test(tick), text: tick } })
+    } finally {
+      ticking.current.delete(batchId)
+    }
+  }
+
+  async function sendOne(v: Vid & { itemId: string }): Promise<Stage> {
     const brand = v.choice.brandName || 'the brand'
     mark(v.key, { stage: 'sending', step: `Sending to ${brand}`, note: null })
     try {
@@ -296,31 +390,127 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
       })
       if (!res) {
         mark(v.key, { stage: 'failed', step: null, note: 'Another tab is already sending this one.' })
+        return 'failed'
       } else if (res.state === 'in_review') {
         mark(v.key, { stage: 'in_review', step: null, note: `${brand} has it, waiting on their review.` })
-        // THIS WEEK FOLLOWS (Seb's follow up to the TRYBE review): the matching sample is ticked
-        // Submitted, and anything short of that is said under the card.
-        const tick = await tickSubmitted(v.choice)
-        if (tick) mark(v.key, { week: { ok: /^Ticked Submitted/.test(tick), text: tick } })
+        return 'in_review'
       } else if (res.state === 'sent_unconfirmed') {
         mark(v.key, { stage: 'sent_unconfirmed', step: null, note: `TRYBE took it, but it is not in your ${brand} submissions yet. Check TRYBE before sending it again.` })
+        return 'sent_unconfirmed'
       } else {
         mark(v.key, { stage: 'failed', step: null, note: `Not sent to ${brand}: ${res.error || 'TRYBE did not take it.'}` })
+        return 'failed'
       }
     } catch (e) {
       mark(v.key, { stage: 'failed', step: null, note: e instanceof Error ? e.message : 'The send stopped.' })
+      return 'failed'
     }
   }
 
-  const ready = vids.filter((v) => v.stage === 'ready' && !choiceBlocker(v.choice)).length
-  const waiting = vids.filter((v) => v.stage === 'ready' && choiceBlocker(v.choice)).length
+  async function retry(v: Vid) {
+    if (!v.itemId) return
+    if ((await sendOne({ ...v, itemId: v.itemId })) === 'in_review') void tickWeek(v.batch)
+  }
 
-  return (
-    <div className="space-y-4">
+  // ── Drawing ──────────────────────────────────────────────────────────────
+  const stepCls = 'text-[11.5px] font-semibold uppercase tracking-wide mt-4 mb-2'
+  const dropZone = (onFiles: (f: FileList) => void) => ({
+    onDragOver: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (!over) setOver(true) },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent<HTMLElement>) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files) },
+  })
+  const dropStyle = { borderColor: over ? 'var(--accent)' : 'var(--border)', background: over ? 'var(--surface-2)' : 'transparent' }
+
+  /** One video: its preview to play, its name, and where it got to. */
+  function tile(v: Vid, launched: boolean) {
+    const pct = v.size > 0 ? Math.min(100, Math.round((v.sent / v.size) * 100)) : 0
+    const canRemove = !v.queued && (v.stage === 'uploading' || v.stage === 'ready' || v.stage === 'failed')
+    const brand = v.choice.brandName || 'the brand'
+    return (
+      <div key={v.key} className="min-w-0">
+        <div className="relative">
+          {/* A PREVIEW TO PLAY, so the creator knows which video this is (components/labs/DropThumb). From the file on this computer, so it is there before the upload finishes. */}
+          <DropThumb file={v.file} src={v.url} vertical={v.width === 0 || v.vertical} size="fill" label={v.name} />
+          {canRemove && (
+            <button type="button" aria-label={`Remove ${v.name}`} onClick={() => setVids((list) => list.filter((x) => x.key !== v.key))}
+              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center" style={{ background: 'rgb(0 0 0 / 0.55)', color: '#fff' }}>
+              <X size={13} />
+            </button>
+          )}
+          {v.stage === 'in_review' && (
+            <span className="absolute left-1.5 bottom-2.5 rounded-full px-2 py-0.5 text-[10.5px] font-semibold inline-flex items-center gap-1 pointer-events-none" style={{ background: '#fff', color: '#15803D' }}>
+              <Check size={11} /> In review
+            </span>
+          )}
+        </div>
+        <p className="text-[12px] font-semibold truncate mt-1.5" title={v.name}>{v.name}</p>
+        {v.stage === 'uploading' && (
+          <>
+            <div className="h-1 rounded-full overflow-hidden mt-1" style={{ background: 'var(--border)' }}>
+              <div className="h-full" style={{ width: `${pct}%`, background: 'var(--accent)' }} />
+            </div>
+            <p className="text-[11px] mt-0.5" style={soft}>Uploading {pct}%{v.queued ? ', then it goes' : ''}</p>
+          </>
+        )}
+        {v.stage === 'ready' && (
+          <p className="text-[11px] mt-0.5 font-semibold" style={{ color: !launched ? '#15803D' : v.queued ? 'var(--text-soft)' : '#B45309' }}>
+            {!launched ? 'Uploaded' : v.queued ? 'Waiting to send' : 'Not sent yet'}
+          </p>
+        )}
+        {v.stage === 'sending' && (
+          <p className="text-[11px] mt-0.5 flex items-start gap-1" style={soft}>
+            <Loader2 size={11} className="animate-spin mt-0.5 flex-shrink-0" /> <span>{v.step || 'Sending'}</span>
+          </p>
+        )}
+        {v.stage === 'in_review' && <p className="text-[11px] mt-0.5 font-semibold" style={{ color: '#15803D' }}>In {brand}&rsquo;s review</p>}
+        {v.stage === 'sent_unconfirmed' && <p className="text-[11px] mt-0.5 font-semibold" style={{ color: '#B45309' }}>Taken, not listed yet</p>}
+        {v.stage === 'failed' && <p className="text-[11px] mt-0.5 font-semibold" style={{ color: '#B91C1C' }}>{v.url ? 'Not sent' : 'Not uploaded'}</p>}
+      </div>
+    )
+  }
+
+  /** What needs saying about any video, under the tiles: why one failed or
+   *  waits, with Try this one again, so a failure is never just a red word. */
+  function notes(list: Vid[]) {
+    const said = list.filter((v) => v.stage === 'failed' || v.stage === 'sent_unconfirmed' || (v.stage === 'ready' && !!v.note)
+      || ((v.stage === 'uploading' || v.stage === 'ready') && v.width > 0 && !v.vertical))
+    if (!said.length) return null
+    return (
+      <ul className="mt-3 space-y-1.5">
+        {said.map((v) => (
+          <li key={v.key} className="text-[12.5px] flex items-start gap-1.5" style={{ color: v.stage === 'failed' ? '#B91C1C' : '#B45309' }}>
+            <AlertTriangle size={13} className="mt-0.5 flex-shrink-0" />
+            <span className="min-w-0">
+              <span className="font-semibold">{v.name}</span>{': '}
+              {v.stage === 'failed' && (v.note || 'It did not go, and MVP did not record why.')}
+              {v.stage === 'sent_unconfirmed' && v.note}
+              {v.stage === 'ready' && v.note && <>{v.note} </>}
+              {(v.stage === 'uploading' || v.stage === 'ready') && v.width > 0 && !v.vertical && 'It is not a vertical video, which is what TRYBE brands ask for.'}
+              {v.stage === 'failed' && v.url && v.itemId && (
+                <button type="button" onClick={() => void retry(v)} disabled={!canSend}
+                  className="ml-2 rounded-lg border px-2.5 py-1 text-[12px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  Try this one again
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  /** The batch being filled: drop, pick once, send. */
+  function fillCard(b: Batch) {
+    const list = vids.filter((v) => v.batch === b.id)
+    const going = list.filter((v) => v.stage === 'uploading' || v.stage === 'ready').length
+    const stillUp = list.filter((v) => v.stage === 'uploading').length
+    const blocker = choiceBlocker(b.choice)
+    const brand = b.choice.brandName
+    return (
       <div className={card} style={cardStyle}>
         <h3 className="text-[15px] font-semibold">Upload videos</h3>
         <p className="text-[13.5px] mt-1" style={soft}>
-          Add the videos you filmed, pick the brand each one is for, and send them to TRYBE without leaving this page. This is the same send Drop makes, so anything you send here shows up in Drop too.
+          Drop every video you made for one brand, pick the brand and product once, and send them all to TRYBE without leaving this page. This is the same send Drop makes, so anything you send here shows up in Drop too.
         </p>
 
         {!scout && <p className="text-[13px] mt-3 inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Looking for SCOUT...</p>}
@@ -330,118 +520,95 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
           </p>
         )}
 
-        <div data-tour="upl-add" className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold border"
-            style={{ borderColor: 'var(--border)' }}
-          >
-            <UploadCloud size={14} /> Add videos
+        {list.length === 0 ? (
+          <button type="button" data-tour="upl-add" onClick={() => fileInput.current?.click()} {...dropZone((f) => void add(f))}
+            className="mt-3 w-full rounded-2xl border-2 border-dashed px-4 py-8 flex flex-col items-center text-center" style={dropStyle}>
+            <span className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: 'rgba(219,39,119,0.08)', color: '#DB2777' }}><UploadCloud size={22} /></span>
+            <span className="text-[15px] font-semibold mt-2.5">Drop your videos here</span>
+            <span className="text-[12.5px] mt-1" style={soft}>or press here to choose them. As many as you like.</span>
           </button>
-          {ready > 0 && (
-            <button
-              type="button"
-              onClick={() => void sendAll()}
-              disabled={sending || !canSend}
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-              Send {ready} to TRYBE
+        ) : (
+          <>
+            <p className={stepCls} style={soft}>1. {list.length} {list.length === 1 ? 'video' : 'videos'}</p>
+            <div data-tour="upl-video" className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">{list.map((v) => tile(v, false))}</div>
+            {notes(list)}
+            <button type="button" data-tour="upl-add" onClick={() => fileInput.current?.click()} {...dropZone((f) => void add(f))}
+              className="mt-3 w-full rounded-xl border-2 border-dashed px-3 py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5" style={dropStyle}>
+              <Plus size={14} /> Drop more videos
             </button>
-          )}
-          {waiting > 0 && <span className="text-[12.5px]" style={soft}>{waiting} still {waiting === 1 ? 'needs' : 'need'} a brand</span>}
+          </>
+        )}
+
+        <p className={stepCls} style={soft}>{list.length ? '2. ' : ''}These videos are for</p>
+        <div data-tour="upl-pick">
+          <DropTrybePicker plural brands={brands} brandsError={brandsError} value={b.choice} onChange={(c) => markBatch(b.id, { choice: c })} />
+          {b.choice.brandId && <TrybeBriefCheck brandId={b.choice.brandId} brandName={b.choice.brandName || 'the brand'} />}
         </div>
-        <input ref={fileInput} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
+
+        <button type="button" onClick={launch} disabled={!going || !!blocker || !canSend}
+          className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[14px] font-semibold text-white disabled:opacity-50"
+          style={{ backgroundColor: 'var(--accent)' }}>
+          <Send size={15} />
+          {going ? `Send ${going} ${going === 1 ? 'video' : 'videos'} to ${brand || 'TRYBE'}` : 'Send videos'}
+        </button>
+        <p className="text-[12px] mt-2 text-center" style={soft}>
+          {!list.length ? 'Add videos and pick a brand to send.'
+            : !going ? 'None of these can go: each one says why above.'
+              : blocker ? `${blocker.replace(/ it shows$/, ' they show')} before these can go.`
+                : !canSend ? `Sending needs SCOUT ${SCOUT_TRYBE_SUBMIT_MIN_VERSION}.`
+                  : stillUp ? `${stillUp} still uploading. ${stillUp === 1 ? 'It goes as soon as it is' : 'They go as soon as they are'} done.`
+                    : 'Ready to send.'}
+        </p>
       </div>
+    )
+  }
 
-      {vids.map((v) => {
-        const blocker = choiceBlocker(v.choice)
-        const pct = v.size > 0 ? Math.min(100, Math.round((v.sent / v.size) * 100)) : 0
-        return (
-          <div key={v.key} data-tour="upl-video" className={`${card} flex items-start gap-3`} style={cardStyle}>
-            {/* A PREVIEW TO PLAY, so the creator remembers which video this is while picking its brand and product (components/labs/DropThumb). From the file on this computer, so it is there before the upload finishes. */}
-            <DropThumb file={v.file} src={v.url} vertical={v.width === 0 || v.vertical} size="md" label={v.name} />
-            <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[13.5px] font-semibold truncate">{v.name}</p>
-                <p className="text-[12px] mt-0.5" style={soft}>
-                  {mb(v.size)}
-                  {v.width > 0 && ` · ${v.width}x${v.height}`}
-                  {v.duration > 0 && ` · ${Math.floor(v.duration / 60)}:${String(v.duration % 60).padStart(2, '0')}`}
-                  {v.width > 0 && !v.vertical && ' · not a vertical video, which is what TRYBE brands ask for'}
-                </p>
-              </div>
-              {v.stage !== 'sending' && (
-                <button type="button" aria-label={`Remove ${v.name}`} onClick={() => setVids((list) => list.filter((x) => x.key !== v.key))} style={soft}>
-                  <X size={15} />
-                </button>
-              )}
-            </div>
+  /** A batch after Send: where each video got to, and what to do next. */
+  function sentCard(b: Batch, isCur: boolean) {
+    const list = vids.filter((v) => v.batch === b.id)
+    if (!list.length) return null
+    const brand = b.choice.brandName || 'the brand'
+    const inReview = list.filter((v) => v.stage === 'in_review').length
+    const busy = list.filter((v) => v.stage === 'sending' || v.queued).length
+    const unsent = list.filter((v) => v.stage === 'ready' && !v.queued).length
+    return (
+      <div key={b.id} className={card} style={cardStyle}>
+        {isCur && <h3 className="text-[15px] font-semibold">Upload videos</h3>}
+        <p className={`${stepCls} flex items-center gap-1.5`} style={soft}>
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+          {busy ? `Sending to ${brand}` : `Sent to ${brand}`}
+        </p>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">{list.map((v) => tile(v, true))}</div>
+        <p className="text-[13px] mt-3" style={{ color: busy ? 'var(--text-soft)' : inReview === list.length ? '#15803D' : '#B45309' }}>
+          {busy
+            ? `${list.filter((v) => v.stage !== 'sending' && !v.queued).length} of ${list.length} done. Stay on this page until the rest go.`
+            : `${inReview} of ${list.length} ${inReview === 1 ? 'is' : 'are'} in ${brand}\u2019s review.`}
+        </p>
+        {b.week && <p className="text-[12.5px] mt-1" style={{ color: b.week.ok ? '#15803D' : '#B45309' }}>{b.week.text}</p>}
+        {notes(list)}
+        {unsent > 0 && !busy && (
+          <button type="button" onClick={() => sendAgain(b.id)} disabled={!canSend}
+            className="mt-3 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
+            Send the {unsent} not sent again
+          </button>
+        )}
+        {isCur && (
+          <button type="button" onClick={() => startNext()} {...dropZone((f) => startNext(f))}
+            className="mt-4 w-full rounded-xl border-2 border-dashed px-3 py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5" style={dropStyle}>
+            <Plus size={14} /> Start the next batch
+          </button>
+        )}
+      </div>
+    )
+  }
 
-            {v.stage === 'uploading' && (
-              <div className="mt-3">
-                <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
-                  <div className="h-full" style={{ width: `${pct}%`, background: 'var(--accent)' }} />
-                </div>
-                <p className="text-[12px] mt-1.5" style={soft}>Uploading {pct}%</p>
-              </div>
-            )}
+  const cur = batches.slice(-1)[0]
+  const earlier = batches.slice(0, -1).filter((b) => b.launched).reverse()
 
-            {v.stage === 'ready' && (
-              <div className="mt-3">
-                <DropTrybePicker brands={brands} brandsError={brandsError} value={v.choice} onChange={(c) => mark(v.key, { choice: c })} />
-                {v.choice.brandId && <TrybeBriefCheck brandId={v.choice.brandId} brandName={v.choice.brandName || 'the brand'} />}
-                {v.note && <p className="text-[12.5px] mt-2 inline-flex items-start gap-1.5" style={{ color: '#B45309' }}><AlertTriangle size={13} className="mt-0.5 flex-shrink-0" /> <span>{v.note}</span></p>}
-                <p className="text-[12px] mt-2" style={soft}>{blocker ? `${blocker} before this one can go.` : 'Ready to send.'}</p>
-              </div>
-            )}
-
-            {v.stage === 'sending' && (
-              <p className="text-[13px] mt-3 inline-flex items-center gap-1.5" style={soft}>
-                <Loader2 size={13} className="animate-spin" /> {v.step || 'Sending'}
-              </p>
-            )}
-
-            {v.stage === 'in_review' && (
-              <p className="text-[13px] mt-3 inline-flex items-center gap-1.5" style={{ color: '#15803D' }}>
-                <Check size={14} /> {v.note}
-              </p>
-            )}
-            {v.stage === 'in_review' && v.week && (
-              <p className="text-[12.5px] mt-1" style={{ color: v.week.ok ? '#15803D' : '#B45309' }}>{v.week.text}</p>
-            )}
-
-            {v.stage === 'sent_unconfirmed' && (
-              <p className="text-[13px] mt-3 inline-flex items-start gap-1.5" style={{ color: '#B45309' }}>
-                <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" /> <span>{v.note}</span>
-              </p>
-            )}
-
-            {v.stage === 'failed' && (
-              <div className="mt-3">
-                <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: '#B91C1C' }}>
-                  <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" /> <span>{v.note || 'It did not go, and MVP did not record why.'}</span>
-                </p>
-                {v.url && v.itemId && (
-                  <button
-                    type="button"
-                    onClick={() => void sendOne({ ...v, itemId: v.itemId! })}
-                    disabled={!canSend}
-                    className="mt-2 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    Try this one again
-                  </button>
-                )}
-              </div>
-            )}
-            </div>
-          </div>
-        )
-      })}
+  return (
+    <div className="space-y-4">
+      {cur.launched ? sentCard(cur, true) : fillCard(cur)}
+      <input ref={fileInput} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
 
       {/* TELL THE BRAND (Seb, 2026-10-29): one box per brand with videos now
           in its review, one message for all of them, sent only by a tap. */}
@@ -459,6 +626,8 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat 
             me={inbox?.me ?? []} myName={inbox?.myName ?? ''} onOpenChat={onOpenChat} />
         ))
       })()}
+
+      {earlier.map((b) => sentCard(b, false))}
     </div>
   )
 }

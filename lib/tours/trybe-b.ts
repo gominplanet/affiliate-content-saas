@@ -74,8 +74,8 @@ export const TOURS: Record<string, Tour> = {
     id: 'trybe-upload-v1',
     steps: [
       { title: 'Upload videos to TRYBE', body: 'Send videos you already filmed to a brand on TRYBE without leaving this page. It is the same send Drop makes, so they show in Drop too.' },
-      { target: ['upl-add'], title: 'Add your videos', body: 'Press Add videos to pick the videos you filmed. Once each one has a brand, Send to TRYBE sends them through SCOUT, one at a time.' },
-      { target: ['upl-video'], title: 'One card per video', body: 'Pick the brand each video is for. The card then says where it got to: uploading, sent, in the brand’s review, or not sent and why.' },
+      { target: ['upl-add'], title: 'Drop your videos', body: 'Drop every video you made for one brand here, or press to choose them. They start uploading straight away.' },
+      { target: ['upl-pick'], title: 'Pick the brand once', body: 'Pick the brand and product these videos are for, once for all of them. Send then sends each one through SCOUT, and each says where it got to: uploading, in the brand’s review, or not sent and why.' },
     ],
   },
 

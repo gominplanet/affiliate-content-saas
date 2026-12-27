@@ -535,7 +535,7 @@ const TABS: Array<{ id: Tab; label: string; icon: LucideIcon; group: TabGroup; s
   // THE TRYBE HOME (the new TRYBE only, Seb 2026-11-06): what needs you, then what moved on TRYBE.
   { id: 'home', label: 'TRYBE home', icon: LayoutDashboard, group: 'brands', says: 'What needs you today, and what moved on TRYBE this week.' },
   { id: 'create', label: 'Make videos', icon: Clapperboard, group: 'create', says: 'Pick a brand, pick the product you have, and get ten shooting scripts that follow its brief.' },
-  { id: 'upload', label: 'Upload videos', icon: UploadCloud, group: 'create', says: 'Add the videos you filmed and send each one to its TRYBE brand, without leaving this page.' },
+  { id: 'upload', label: 'Upload videos', icon: UploadCloud, group: 'create', says: 'Drop the videos you made for a brand, pick the brand and product once, and send them all to TRYBE without leaving this page.' },
   // THE EDIT STUDIO (Seb, 2026-11-26; labs-preview trybe_studio).
   { id: 'studio', label: 'Video Builder', icon: Wand2, group: 'create', says: 'Step by step: pick the brand and product, MVP reads its rules and writes hooks, bodies and CTAs to shoot, then puts your clips together into videos, checks each one and sends it in one press.' },
   // (How they win, once a team-only tab here, was removed 2026-10-18: its

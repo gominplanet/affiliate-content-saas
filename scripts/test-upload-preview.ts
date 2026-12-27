@@ -13,7 +13,7 @@ const check = (name: string, ok: boolean) => { if (!ok) failures.push(name) }
 const read = (p: string) => readFileSync(p, 'utf8')
 const T = read('components/labs/DropThumb.tsx'), U = read('components/labs/TrybeUpload.tsx'), D = read('components/labs/DropBoard.tsx')
 
-check('each TRYBE upload card shows its video beside the brand and product picker, big enough to recognise', /<DropThumb file=\{v\.file\} src=\{v\.url\} vertical=\{v\.width === 0 \|\| v\.vertical\} size="md" label=\{v\.name\} \/>/.test(U) && U.indexOf('<DropThumb') < U.indexOf('<DropTrybePicker'))
+check('each video in a TRYBE upload batch shows a preview to play, above the one brand and product pick', /<DropThumb file=\{v\.file\} src=\{v\.url\} vertical=\{v\.width === 0 \|\| v\.vertical\} size="fill" label=\{v\.name\} \/>/.test(U) && U.indexOf('<DropThumb') < U.indexOf('<DropTrybePicker'))
 check('read from the file on this computer, so it is there before the upload finishes', /URL\.createObjectURL\(file\)/.test(T) && /return \(\) => URL\.revokeObjectURL\(u\)/.test(T) && /const url = local \?\? \(src/.test(T))
 check('a press plays it from the start with sound; another pauses it', /if \(!v\.paused\) \{ v\.pause\(\); return \}/.test(T) && /if \(!started\.current\) \{ v\.currentTime = 0; started\.current = true \}/.test(T) && /v\.muted = false/.test(T))
 check('a browser that refuses sound plays it muted rather than not at all', /void v\.play\(\)\.catch\(\(\) => \{ v\.muted = true; void v\.play\(\)/.test(T))

@@ -36,7 +36,7 @@ check('a brand page that arrives late is dropped when another brand is picked', 
 check('adding a sample already listed ticks it, never lists it twice', /existing: true/.test(SAMPLES) && /if \(d\.existing\) toast\.success/.test(WEEK) && /filter\(\(x\) => x\.id !== \(d\.sample as Row\)\.id\)/.test(WEEK))
 
 // Upload.
-check('a failed record puts the videos back to Ready with the reason', /mark\(v\.key, \{ stage: 'ready', step: null, note: `Not sent yet: \$\{why\}` \}\)/.test(UPLOAD) && /\{v\.note && <p/.test(UPLOAD))
+check('a failed record puts the videos back to Ready with the reason', /mark\(v\.key, \{ stage: 'ready', step: null, note: `Not sent yet: \$\{why\}` \}\)/.test(UPLOAD) && /v\.stage === 'ready' && v\.note && <>\{v\.note\}/.test(UPLOAD))
 check('a record call that throws never leaves a video stuck on Sending', /now\?\.stage === 'sending' && !now\.itemId/.test(UPLOAD))
 
 // Scripts.

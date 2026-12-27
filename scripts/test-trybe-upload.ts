@@ -70,8 +70,8 @@ check('the three outcomes are told apart by colour as well as words',
   /#15803D/.test(U) && /#B45309/.test(U) && /#B91C1C/.test(U))
 
 // ── Nothing goes without a brand ─────────────────────────────────────────────
-check('a video with no brand picked is not sent', /stage === 'ready' && v\.url && !choiceBlocker\(v\.choice\)/.test(U))
-check('and the page says how many are still waiting on one', /still \{waiting === 1 \? 'needs' : 'need'\} a brand/.test(U))
+check('a video with no brand picked is not sent', /v\.queued && v\.stage === 'ready' && v\.url && !choiceBlocker\(v\.choice\)/.test(U) && /if \(!b \|\| b\.launched \|\| choiceBlocker\(b\.choice\)\) return/.test(U))
+check('and the page says what still stops the batch going', /\$\{blocker\.replace\(\/ it shows\$\/, ' they show'\)\} before these can go\./.test(U) && /disabled=\{!going \|\| !!blocker \|\| !canSend\}/.test(U))
 // The rule itself is Drop's, imported rather than copied: a second copy of
 // "is this video ready for TRYBE" is a second answer waiting to disagree.
 const P = read('components/labs/DropTrybePicker.tsx')
@@ -141,6 +141,25 @@ check('a video that is not vertical is pointed out, not blocked',
   check('a video also for Liftoff, the blog or another place does not', !trybeAlone([v, { ...v, toLiftoff: true }]) && !trybeAlone([v, { ...v, toBlog: true }]) && !trybeAlone([{ ...v, places: ['tiktok'] }]) && !trybeAlone([{ ...v, toTrybe: false }]) && !trybeAlone([]))
   check('the server holds a TRYBE-only drop to 100, any other to 20', TRYBE_DROP_MAX === 100 && /const cap = trybeAlone\(list\) \? TRYBE_DROP_MAX : DROP_MAX/.test(read('app/api/drop/route.ts')) && /if \(list\.length > cap\)/.test(read('app/api/drop/route.ts')))
   check('the Drop page says what to do with the videos past 20, not only the limit', /launch these, then drop the other \$\{picked\.length - room\} in the next one/.test(DB) && /This drop is full at \$\{DROP_MAX\} videos\. Launch it, then drop the other/.test(DB))
+}
+
+// ── One brand for the whole batch (Seb, 2026-12-27: "drop videos in a box,
+// pick a brand and send videos to that brand") ─────────────────────────────
+{
+  const P = read('components/labs/DropTrybePicker.tsx'), TH = read('components/labs/DropThumb.tsx'), TOUR = read('lib/tours/trybe-b.ts')
+  check('videos are dropped into a box, or chosen, many at once', /onDrop: \(e: DragEvent<HTMLElement>\) => \{ e\.preventDefault\(\); setOver\(false\); onFiles\(e\.dataTransfer\.files\) \}/.test(U) && /Drop your videos here/.test(U) && /accept="video\/\*" multiple/.test(U))
+  check('a dropped file that is not a video is said, not silently dropped', /files are not videos, so they were left out/.test(U))
+  check('one pick per batch: the picker is the batch\u2019s, shown once, in plural words', /<DropTrybePicker plural brands=\{brands\} brandsError=\{brandsError\} value=\{b\.choice\} onChange=\{\(c\) => markBatch\(b\.id, \{ choice: c \}\)\} \/>/.test(U) && (U.match(/<DropTrybePicker/g) || []).length === 1 && /plural \? 'Pick the brand these videos are for'/.test(P))
+  check('Send copies the batch\u2019s pick onto every video in it, still uploading or uploaded', /v\.batch === b\.id && \(v\.stage === 'uploading' \|\| v\.stage === 'ready'\) \? \{ \.\.\.v, queued: true, choice: b\.choice, note: null \}/.test(U) && /markBatch\(b\.id, \{ launched: true \}\)/.test(U))
+  check('a video still uploading at Send goes the moment it is done, without a second press', /if \(vids\.some\(\(v\) => v\.queued && v\.stage === 'ready' && v\.url\)\) void sendAll\(\)/.test(U) && /\}, \[vids, sending, canSend\]\)/.test(U))
+  check('a send never runs twice at once, and a sent video leaves the queue', /if \(sendingRef\.current\) return/.test(U) && /mark\(v\.key, \{ queued: false, stage: 'sending'/.test(U))
+  check('the button names the count and the brand, and says what is still uploading', /`Send \$\{going\} \$\{going === 1 \? 'video' : 'videos'\} to \$\{brand \|\| 'TRYBE'\}`/.test(U) && /still uploading\. \$\{stillUp === 1 \? 'It goes as soon as it is' : 'They go as soon as they are'\} done\./.test(U))
+  check('a record refused puts its videos back to Not sent yet, with a button to send them again', /Send the \{unsent\} not sent again/.test(U) && /v\.batch === batchId && v\.stage === 'ready' && !v\.queued \? \{ \.\.\.v, queued: true, note: null \}/.test(U))
+  check('a failed video\u2019s reason is written under the tiles, with Try this one again', /v\.stage === 'failed' && v\.url && v\.itemId && \(/.test(U) && /onClick=\{\(\) => void retry\(v\)\}/.test(U))
+  check('This week is ticked once per batch TRYBE took, not once per video', /Array\.from\(new Set\(took\)\)\.forEach\(\(id\) => \{ void tickWeek\(id\) \}\)/.test(U) && /if \(!b \|\| b\.week \|\| ticking\.current\.has\(batchId\)\) return/.test(U) && !/tickSubmitted\(v\.choice\)/.test(U))
+  check('after Send the batch says how many are in the brand\u2019s review, and the next batch starts empty', /in \$\{brand\}\\u2019s review\./.test(U) && /Start the next batch/.test(U) && /const newBatch = \(\): Batch => \(\{ id: crypto\.randomUUID\(\), choice: emptyChoice\(\), launched: false, week: null \}\)/.test(U))
+  check('the preview tile fills its grid cell', /size === 'fill'\n    \? \(vertical \? 'aspect-\[9\/16\] w-full' : 'aspect-video w-full'\)/.test(TH))
+  check('the tour points at the drop box and the one pick', /target: \['upl-add'\], title: 'Drop your videos'/.test(TOUR) && /target: \['upl-pick'\], title: 'Pick the brand once'/.test(TOUR) && /data-tour="upl-pick"/.test(U))
 }
 
 // ── House style ──────────────────────────────────────────────────────────────

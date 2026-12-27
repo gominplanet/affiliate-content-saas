@@ -27,8 +27,8 @@ check('a hand edit is no longer from the earlier message', /drafted_at: draft \?
 
 // 2. Upload ticks Submitted.
 const UP = read('components/labs/TrybeUpload.tsx')
-check('a video TRYBE took ticks Submitted on its one matching sample', /async function tickSubmitted\(/.test(UP) && /action: 'tick', id: hits\[0\]\.id, field: 'submitted', on: true/.test(UP) && /const tick = await tickSubmitted\(v\.choice\)/.test(UP))
-check('anything short of a tick is said, apart and in amber', /Tick Submitted in This week for the right/.test(UP) && /This week was not updated/.test(UP) && /color: v\.week\.ok \? '#15803D' : '#B45309'/.test(UP))
+check('a video TRYBE took ticks Submitted on its one matching sample', /async function tickSubmitted\(/.test(UP) && /action: 'tick', id: hits\[0\]\.id, field: 'submitted', on: true/.test(UP) && /const tick = await tickSubmitted\(b\.choice\)/.test(UP))
+check('anything short of a tick is said, apart and in amber', /Tick Submitted in This week for the right/.test(UP) && /This week was not updated/.test(UP) && /color: b\.week\.ok \? '#15803D' : '#B45309'/.test(UP))
 check('the picker keeps the product names for the match', /productNames: opts\.products\.filter\(\(pp\) => ids\.includes\(pp\.id\)\)\.map\(\(pp\) => pp\.name\)/.test(read('components/labs/DropTrybePicker.tsx')))
 
 // 3. Setup card and the Top 100.

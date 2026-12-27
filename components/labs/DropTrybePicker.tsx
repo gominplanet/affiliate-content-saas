@@ -41,8 +41,10 @@ export function choiceBlocker(c: TrybeChoice | null): string | null {
 const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent'
 const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 
-export default function DropTrybePicker({ brands, brandsError, value, onChange }: {
+export default function DropTrybePicker({ brands, brandsError, value, onChange, plural = false }: {
   brands: MyBrand[] | null
+  /** One pick for several videos (TRYBE Upload's batch): the words say these videos. */
+  plural?: boolean
   brandsError: string | null
   value: TrybeChoice
   onChange: (c: TrybeChoice) => void
@@ -94,7 +96,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange }
               : (
                 <select className={field} style={fieldStyle} value={value.brandId}
                   onChange={(e) => { const b = brands.find((x) => x.id === e.target.value); onChange({ ...emptyChoice(), notes: value.notes, exclusive: value.exclusive, brandId: b?.id ?? '', brandName: b?.name ?? '' }) }}>
-                  <option value="">Pick the brand this video is for</option>
+                  <option value="">{plural ? 'Pick the brand these videos are for' : 'Pick the brand this video is for'}</option>
                   {[...brands].sort(byBrandName).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               )}
@@ -185,7 +187,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange }
           })()}
           <label className="flex items-start gap-2 text-[12px]" style={{ color: 'var(--text)' }}>
             <input type="checkbox" className="mt-0.5" checked={value.exclusive} onChange={(e) => onChange({ ...value, exclusive: e.target.checked })} />
-            <span>Only on TRYBE. Tick this only if you will not post this video anywhere else: TRYBE tells the brand it is theirs alone.</span>
+            <span>Only on TRYBE. Tick this only if you will not post {plural ? 'these videos' : 'this video'} anywhere else: TRYBE tells the brand {plural ? 'they are' : 'it is'} theirs alone.</span>
           </label>
           <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
             Note to the brand (optional)

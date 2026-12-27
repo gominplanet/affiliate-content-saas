@@ -21,7 +21,8 @@ const PLAYING = 'mvp-thumb-playing'
 export default function DropThumb({ file, src, vertical, className = '', size = 'sm', label = 'this video', playable = true }: {
   file: File | null; src?: string | null; vertical: boolean; className?: string
   /** sm: a list row's still; md: a card's preview, big enough to recognise while it plays. */
-  size?: 'sm' | 'md'
+  /** fill: as wide as its box, for a grid of tiles (TRYBE Upload's batch). */
+  size?: 'sm' | 'md' | 'fill'
   /** The video's name, for the play button's label. */
   label?: string
   playable?: boolean
@@ -46,9 +47,12 @@ export default function DropThumb({ file, src, vertical, className = '', size = 
     return () => window.removeEventListener(PLAYING, other)
   }, [])
   const url = local ?? (src && /^https:\/\//.test(src) ? src : null)
-  const box = size === 'md'
+  const box = size === 'fill'
+    ? (vertical ? 'aspect-[9/16] w-full' : 'aspect-video w-full')
+    : size === 'md'
     ? (vertical ? 'aspect-[9/16] w-[96px]' : 'aspect-video w-[168px]')
     : (vertical ? 'aspect-[9/16] w-[64px]' : 'aspect-video w-[112px]')
+  const big = size !== 'sm'
   const canPlay = playable && !!url && !failed
 
   const toggle = () => {
@@ -75,13 +79,13 @@ export default function DropThumb({ file, src, vertical, className = '', size = 
       {(!url || failed) && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center px-1" style={{ color: 'var(--text-3)' }}>
           {vertical ? <Smartphone size={18} /> : <Film size={18} />}
-          {failed && playable && size === 'md' && <span className="text-[10.5px] leading-tight">No preview in this browser</span>}
+          {failed && playable && big && <span className="text-[10.5px] leading-tight">No preview in this browser</span>}
         </span>
       )}
       {canPlay && (
         <span className={`absolute inset-0 flex items-center justify-center transition-opacity ${playing ? 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' : 'opacity-100'}`}>
-          <span className="rounded-full flex items-center justify-center" style={{ width: size === 'md' ? 34 : 26, height: size === 'md' ? 34 : 26, background: 'rgb(0 0 0 / 0.55)', color: '#fff' }}>
-            {playing ? <Pause size={size === 'md' ? 15 : 12} /> : <Play size={size === 'md' ? 15 : 12} className="ml-0.5" />}
+          <span className="rounded-full flex items-center justify-center" style={{ width: big ? 34 : 26, height: big ? 34 : 26, background: 'rgb(0 0 0 / 0.55)', color: '#fff' }}>
+            {playing ? <Pause size={big ? 15 : 12} /> : <Play size={big ? 15 : 12} className="ml-0.5" />}
           </span>
         </span>
       )}
