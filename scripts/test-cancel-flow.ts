@@ -14,6 +14,7 @@ import {
 } from '../lib/cancel-flow'
 import { PRO_CAPS } from '../lib/tier'
 import { subCancelling, subCancelAt } from '../lib/sub-cancel'
+import { byReason, byOutcome, inWindow, outcomeWords, reasonWords, rowMatches, type CancelRow } from '../lib/cancel-reasons-report'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) fails.push(name) }
@@ -151,6 +152,25 @@ check('the price box shows only from keptPrice', C.includes('{kept && !plan.canc
 // The table.
 const M = 'supabase/migrations/508_plan_cancellations.sql'
 check('migration 508 makes the reasons table, safe to run twice, team only', existsSync(M) && /create table if not exists public\.plan_cancellations/.test(readFileSync(M, 'utf8')) && /enable row level security/.test(readFileSync(M, 'utf8')))
+
+// WHY MEMBERS CANCEL (/admin/cancellations; Seb, 2026-12-27: "yes add it").
+{
+  const T = Date.UTC(2026, 11, 27, 12, 0, 0)
+  const ago = (d: number) => new Date(T - d * 86_400_000).toISOString()
+  const r = (id: string, outcome: string, reason: string | null, d: number, note: string | null = null): CancelRow & { email: string | null } => ({ id, user_id: `u${id}`, plan: 'pro', billing_interval: 'month', status_at_start: 'active', reason, note, outcome, ends_at: null, created_at: ago(d), email: `member${id}@example.com` })
+  const list = [r('1', 'cancelled', 'too_expensive', 2, 'Money is tight this month'), r('2', 'stayed', 'too_expensive', 5), r('3', 'switched', 'only_trybe', 40), r('4', 'cancelled', null, 100)]
+  const reasons = byReason(list)
+  check('cancel reasons: counted most first, each with how many ended in a cancel', reasons[0].reason === 'too_expensive' && reasons[0].n === 2 && reasons[0].cancelled === 1 && reasons[0].words === 'Too expensive')
+  check('cancel reasons: a row with no reason says so', reasonWords(null) === 'No reason picked' && reasons.some((x) => x.reason === null && x.words === 'No reason picked'))
+  check('cancel reasons: the time window', inWindow(list, 30, T).length === 2 && inWindow(list, 90, T).length === 3 && inWindow(list, null, T).length === 4)
+  check('cancel reasons: outcomes in the team\u2019s words', outcomeWords('switched') === 'Moved Pro to TRYBE MVP Plus' && byOutcome(list).cancelled === 2)
+  check('cancel reasons: the search finds a note, a reason or an email', rowMatches(list[0], 'money tight') && rowMatches(list[2], 'trybe') && rowMatches(list[3], 'member4') && !rowMatches(list[1], 'tight'))
+  const API = readFileSync('app/api/admin/cancellations/route.ts', 'utf8')
+  const PAGE = readFileSync('app/(dashboard)/admin/cancellations/page.tsx', 'utf8')
+  check('cancel reasons: team only, and a missing table is said, never shown as no cancels', /caller\?\.tier !== 'admin'/.test(API) && /needsSql: missing/.test(API) && /Run migration 508/.test(PAGE))
+  check('cancel reasons: the page says portal cancels are not in it, and has a search box', /Stripe\\u2019s own portal does not pass through MVP\\u2019s flow/.test(PAGE) && /placeholder="Search email, note, reason or plan"/.test(PAGE))
+  check('cancel reasons: in the Admin menu', /href: '\/admin\/cancellations'/.test(readFileSync('components/layout/DashboardShellV2.tsx', 'utf8')))
+}
 
 if (fails.length) { console.error(`\u274c cancel-flow: ${fails.length} failure(s)\n${fails.map((f) => `   \u2022 ${f}`).join('\n')}`); process.exit(1) }
 console.log('\u2705 cancel-flow: the plan card, Before you go and the move to TRYBE MVP Plus say only what is true')
