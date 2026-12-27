@@ -9,7 +9,7 @@
 // note never talks pay; and the page is in the menu on every plan.
 
 import { readFileSync } from 'node:fs'
-import { mailList, stepsList, stepsOf, nowStep, sampleCounts, isLate, chaseNote, trybeSays, matchProduct, daysSince, type PageSample } from '../lib/trybe-samples-page'
+import { mailList, stepsList, stepsOf, nowStep, sampleCounts, isLate, isStale, matchesSearch, requestPages, chaseNote, trybeSays, matchProduct, daysSince, STALE_DAYS, type PageSample } from '../lib/trybe-samples-page'
 import { GROUPS_V3, PAGE_LINES, pageLabelV3 } from '../components/labs/TrybeNav'
 import { FREE_TABS } from '../lib/trybe-free'
 import { TOURS } from '../lib/tours'
@@ -50,6 +50,12 @@ check('the step to do now: the first not done', nowStep(rows[3]) === 'scripts' &
 check('scripts count as done once it is filmed, with or without MVP\u2019s scripts', stepsOf(rows[5])[1].done && stepsOf({ ...rows[3], ideas: { videos: [] } })[1].done)
 check('the words name the brand and the number of videos', stepsOf(rows[3])[1].words === 'Write 3 scripts from Lumo\u2019s brief' && stepsOf(rows[3])[2].words === 'Film the 3 videos' && stepsOf({ ...rows[3], videos_planned: 1 })[2].words === 'Film the video' && stepsOf(rows[3])[3].words === 'Upload them to Lumo')
 
+// 2b. Too many to go through (Seb, 2026-12-27: 252 on the way, "could we have a search bar")
+const old = s('old', { requested_at: iso(88) })
+check('a sample asked 45 days ago or more is folded away, and kept out of Next steps', STALE_DAYS === 45 && isStale(old, NOW) && !isStale(rows[1], NOW) && !stepsList([...rows, old], NOW).some((r) => r.id === 'old') && mailList([...rows, old], NOW).some((r) => r.id === 'old'))
+check('search: every word typed is in the product or the brand, any case', matchesSearch({ product: 'Ridge Power Bank', brand_name: 'Ridge' }, 'power ridge') && !matchesSearch({ product: 'Ridge Power Bank', brand_name: 'Ridge' }, 'power lumo') && matchesSearch({ product: 'x', brand_name: 'y' }, '  '))
+check('more pages are read only when TRYBE says it has them', requestPages({ data: [], pagination: { totalPages: 3 } }) === 3 && requestPages({ data: [] }) === null && requestPages([]) === null && requestPages({ meta: { totalPages: 0 } }) === null)
+
 // 3. Counts
 const c = sampleCounts(rows, NOW)
 check('the four counts: on the way, here to film, filmed to upload, sent this month', c.onWay === 2 && c.toFilm === 3 && c.toUpload === 1 && c.sentThisMonth === 1)
@@ -73,8 +79,12 @@ check('a new brand picked by hand drops the sample\u2019s product', /c\.brandId 
 // 6. The page
 const P = read('components/labs/TrybeSamples.tsx')
 check('Save ticks each box as here and says what failed', /action: 'tick', id: r\.id, field: 'received', on: true/.test(P) && /MVP could not save \$\{failed\.join/.test(P) && /Saved: \$\{ok\} came today/.test(P))
-check('a sample TRYBE says was delivered is ticked, and its row says so', /stage === 'here' && !cur\.received_at/.test(P) && /TRYBE says delivered, so MVP ticked it/.test(P))
+check('a sample TRYBE says was delivered is ticked, and its row says so', /came && !row\.received_at/.test(P) && /TRYBE says delivered, so MVP ticked it/.test(P))
 check('a failed read of TRYBE is said, never shown as nothing new', /MVP could not read your sample requests on TRYBE/.test(P))
+check('TRYBE\u2019s own delivered date ticks a sample as here, and its video-sent flag ticks it as sent, each said', /const came = stage === 'here' \|\| !!fact\?\.deliveredAt/.test(P) && /const videoSent = fact\?\.fulfilled === true/.test(P) && /ticked as sent \(TRYBE says a video went to the brand\)/.test(P))
+check('every page TRYBE says it has is read, and a page that did not load is said', /const pages = requestPages\(r\.json\) \?\? 1/.test(P) && /page\$\{pagesMissed === 1 \? '' : 's'\} of them did not load/.test(P))
+check('the search box filters both lists and says how many match; old asks fold unless searching', /placeholder="Search your samples by product or brand"/.test(P) && /\{matched\} of \{rows\.length\} sample/.test(P) && /const steps = stepsList\(rows\)\.filter\(shown\)/.test(P) && /\(oldOpen \|\| searching\) && <ul/.test(P))
+check('after a search, all shown can be ticked at once; never the whole list unsearched', /\{searching && tickable\.length > 1 && \(/.test(P))
 check('Upload opens with the brand and product, and Ask opens the brand\u2019s chat for the creator to send', /onUpload\(\{ brandId: r\.brand_id \|\| '', brandName: r\.brand_name, product: r\.product \}\)/.test(P) && /You read it and press Send yourself/.test(P))
 check('scripts open inline on the sample, as on This week', /<TrybeVideoIdeas brandId=\{r\.brand_id \|\| ''\} sampleId=\{r\.id\}/.test(P))
 check('no dashes in the page\u2019s words (the copyright line aside)', !/[\u2013\u2014]/.test(P.split('\n').slice(2).join('\n')))

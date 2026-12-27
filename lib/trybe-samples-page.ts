@@ -28,6 +28,11 @@ export interface PageSample {
 
 const DAY = 86_400_000
 
+/** Asked this long ago with no word from TRYBE that it came: folded away in
+ *  What came in the mail, and kept out of Next steps, where asking the brand
+ *  "has it shipped?" no longer fits. */
+export const STALE_DAYS = 45
+
 /** Whole days since a date, or null without one. */
 export function daysSince(iso: string | null | undefined, now = Date.now()): number | null {
   const t = iso ? Date.parse(iso) : NaN
@@ -44,6 +49,32 @@ export function isLate(s: PageSample, now = Date.now()): boolean {
   if (stageOf(s) !== 'on_the_way') return false
   const d = daysSince(s.requested_at, now)
   return d != null && d >= CHASE_DAYS
+}
+
+/** Asked STALE_DAYS ago or more and still on the way. */
+export function isStale(s: PageSample, now = Date.now()): boolean {
+  if (stageOf(s) !== 'on_the_way') return false
+  const d = daysSince(s.requested_at, now)
+  return d != null && d >= STALE_DAYS
+}
+
+/** The search box: every word typed is in the product or the brand. Pure. */
+export function matchesSearch(s: Pick<PageSample, 'product' | 'brand_name'>, q: string): boolean {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const hay = `${s.product} ${s.brand_name}`.toLowerCase()
+  return words.every((w) => hay.includes(w))
+}
+
+/** How many pages of sample requests TRYBE says it has, from its own answer
+ *  (pagination.totalPages, as its other lists send), or null when it does
+ *  not say. MVP reads more pages only when TRYBE says there are more. */
+export function requestPages(json: unknown): number | null {
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (!obj(json)) return null
+  const pg = [json.pagination, json.meta, obj(json.data) ? json.data.pagination : null].find(obj)
+  const n = pg ? Number(pg.totalPages ?? pg.pages ?? pg.lastPage) : NaN
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null
 }
 
 /** What came in the mail?: every sample on the way, oldest ask first (the
@@ -78,11 +109,12 @@ export function nowStep(s: PageSample): StepKey | null {
 }
 
 /** Next steps: samples here or filmed, soonest TRYBE deadline first, then
- *  the one waiting longest; after them, late ones still on the way. */
+ *  the one waiting longest; after them, late ones still on the way (asked
+ *  CHASE_DAYS to STALE_DAYS ago: worth asking the brand about). */
 export function stepsList<T extends PageSample>(rows: T[], now = Date.now()): T[] {
   const work = rows.filter((s) => { const st = stageOf(s); return st === 'to_film' || st === 'to_submit' })
     .sort((a, b) => time(a.due_at, Infinity) - time(b.due_at, Infinity) || time(a.filmed_at || a.received_at, 0) - time(b.filmed_at || b.received_at, 0))
-  const late = rows.filter((s) => isLate(s, now)).sort((a, b) => time(a.requested_at, 0) - time(b.requested_at, 0))
+  const late = rows.filter((s) => isLate(s, now) && !isStale(s, now)).sort((a, b) => time(a.requested_at, 0) - time(b.requested_at, 0))
   return [...work, ...late]
 }
 
