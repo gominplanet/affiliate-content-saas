@@ -10,6 +10,7 @@ import { periodOf, allowancePeriodOf } from '@/lib/billing-period-heal'
 import { trybeIntervalOfPrice, trybePlanOf, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } from '@/lib/trybe-plan'
 import { trybePlanColumns, missingPlanColumn } from '@/lib/trybe-plan-server'
 import { SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
+import { subCancelling } from '@/lib/sub-cancel'
 
 /** The statuses a new subscription is granted its plan on at checkout: paid,
  *  or in its free days. Anything else (a first charge that did not clear) is
@@ -373,7 +374,7 @@ export async function POST(request: NextRequest) {
         user_id: tUser,
         stripe_customer_id: session.customer,
         stripe_subscription_id: session.subscription,
-        subscription_status: tSub?.cancel_at_period_end ? 'canceling' : tStatus,
+        subscription_status: subCancelling(tSub as never) ? 'canceling' : tStatus,
         ...(tPeriod ? { subscription_period_start: tPeriod.start, subscription_period_end: tPeriod.end } : {}),
         trybe_plan: trybeInterval,
         // A start whose first charge did not clear opens nothing until a
@@ -508,6 +509,7 @@ export async function POST(request: NextRequest) {
       items: { data: { price: { id: string; unit_amount?: number | null }; current_period_start?: number; current_period_end?: number }[] }
       status: string
       cancel_at_period_end?: boolean
+      cancel_at?: number | null
       current_period_start?: number
       current_period_end?: number
       trial_start?: number | null
@@ -534,7 +536,7 @@ export async function POST(request: NextRequest) {
       const tFields = {
         stripe_customer_id: sub.customer,
         stripe_subscription_id: sub.id,
-        subscription_status: sub.cancel_at_period_end ? 'canceling' : sub.status,
+        subscription_status: subCancelling(sub) ? 'canceling' : sub.status,
         ...(tPeriod ? { subscription_period_start: tPeriod.start, subscription_period_end: tPeriod.end } : {}),
         trybe_plan: subTrybe,
         trybe_plan_status: planStatus,
@@ -578,7 +580,7 @@ export async function POST(request: NextRequest) {
       const baseFields = {
         stripe_customer_id: sub.customer,
         stripe_subscription_id: sub.id,
-        subscription_status: sub.cancel_at_period_end ? 'canceling' : sub.status,
+        subscription_status: subCancelling(sub) ? 'canceling' : sub.status,
         subscription_period_start: allowanceMonth?.start ?? null,
         subscription_period_end: allowanceMonth?.end ?? null,
       }

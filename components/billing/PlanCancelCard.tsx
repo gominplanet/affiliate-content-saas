@@ -100,7 +100,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
       // A sample: show what happens, change nothing.
       const p = plan!
       const next: CancelPlan = action === 'cancel' ? { ...p, cancelAtPeriodEnd: true, switchToPlusAt: null }
-        : action === 'keep' ? { ...p, cancelAtPeriodEnd: false }
+        : action === 'keep' ? { ...p, cancelAtPeriodEnd: false, cancelAt: null }
         : action === 'switch' ? { ...p, cancelAtPeriodEnd: false, switchToPlusAt: p.status === 'trialing' ? p.trialEnd : p.periodEnd, canSwitchToPlus: false }
         : action === 'undo_switch' ? { ...p, switchToPlusAt: null, canSwitchToPlus: true }
         : p

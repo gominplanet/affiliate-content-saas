@@ -55,6 +55,8 @@ export interface CancelPlan {
   trialEnd: number | null
   periodEnd: number | null
   cancelAtPeriodEnd: boolean
+  /** When a cancelled plan ends, as Stripe says (a portal cancel sets this). */
+  cancelAt?: number | null
   /** A Pro plan already moving to TRYBE MVP Plus: when Plus starts. */
   switchToPlusAt: number | null
   /** Whether MVP can move this Pro plan to TRYBE MVP Plus now. */
@@ -115,6 +117,7 @@ function per(interval: 'month' | 'year'): string {
 
 /** The day the plan's paid time (or free days) runs out. */
 export function endsAt(p: CancelPlan): number | null {
+  if (p.cancelAtPeriodEnd && p.cancelAt) return p.cancelAt
   return p.status === 'trialing' && p.trialEnd ? p.trialEnd : p.periodEnd
 }
 

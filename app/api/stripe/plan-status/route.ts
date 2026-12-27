@@ -30,6 +30,7 @@ import type { Tier } from '@/lib/tier'
 import { trybePlanFor } from '@/lib/trybe-plan-server'
 import { plusToProWeek } from '@/lib/plus-pro-week'
 import { trybeIntervalOfPrice } from '@/lib/trybe-plan'
+import { subCancelling } from '@/lib/sub-cancel'
 
 export async function GET() {
   try {
@@ -60,7 +61,7 @@ export async function GET() {
     // TRYBE_TRIAL) is said as that plan's free trial, never as Pro's free week.
     const plusTrial = trybeIntervalOfPrice(livePrice?.id) != null
     const freeWeek = live?.status === 'trialing' && live.trial_end
-      ? { chargeAt: live.trial_end, amountUsd: livePrice?.unit_amount != null ? livePrice.unit_amount / 100 : null, cancelled: !!live.cancel_at_period_end, plusTrial }
+      ? { chargeAt: live.trial_end, amountUsd: livePrice?.unit_amount != null ? livePrice.unit_amount / 100 : null, cancelled: subCancelling(live), plusTrial }
       : null
     let freeWeekRefused: string | null = null
     let plusTrialRefused: string | null = null

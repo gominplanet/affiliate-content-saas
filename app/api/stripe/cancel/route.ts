@@ -8,7 +8,9 @@
 //
 // POST /api/stripe/cancel  { action, reason?, note? }
 //      cancel       cancel at the end of the free days or of what was paid for
-//                   (Stripe's cancel_at_period_end). Nothing more is charged and
+//                   (Stripe's cancel_at_period_end; a cancel made in Stripe's
+//                   portal is a cancel_at date, lib/sub-cancel, and counts
+//                   the same). Nothing more is charged and
 //                   nothing is refunded. A queued move to Plus is dropped.
 //      keep         undo that cancel while the plan is still on
 //      switch       Pro moves to TRYBE MVP Plus ($39 a month) when Pro's paid
@@ -36,6 +38,7 @@ import { normalizeTier } from '@/lib/tier'
 import { trybeIntervalOfPrice, trybePriceIds, TRYBE_PLAN_PRICE, TRYBE_PLAN_LIVE, TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
 import { cancelFlowFor, isReasonId, cleanNote, endsAt, type CancelPlan, type ReasonId } from '@/lib/cancel-flow'
 import { alertOps } from '@/lib/ops-alert'
+import { subCancelling, subCancelAt } from '@/lib/sub-cancel'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -98,7 +101,8 @@ async function summarize(stripe: Stripe, sub: Stripe.Subscription): Promise<Canc
     amountUsd: item?.price?.unit_amount != null ? item.price.unit_amount / 100 : null,
     trialEnd: sub.status === 'trialing' ? sub.trial_end ?? null : null,
     periodEnd: typeof periodEnd === 'number' ? periodEnd : null,
-    cancelAtPeriodEnd: !!sub.cancel_at_period_end,
+    cancelAtPeriodEnd: subCancelling(sub),
+    cancelAt: subCancelAt(sub),
     switchToPlusAt: sw.at,
     canSwitchToPlus: kind === 'pro' && TRYBE_PLAN_LIVE && (status === 'active' || status === 'trialing') && !sw.at,
   }
@@ -112,6 +116,12 @@ async function record(userId: string, plan: CancelPlan, subId: string, outcome: 
     })
     return !error
   } catch { return false }
+}
+
+/** Undo a cancel the way it was made: the flag MVP sets, or the cancel_at
+ *  date Stripe's portal sets (Stripe takes one of the two, never both). */
+function uncancel(sub: Stripe.Subscription): Stripe.SubscriptionUpdateParams {
+  return sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: '' }
 }
 
 function stripeWords(e: unknown): string {
@@ -169,6 +179,8 @@ export async function POST(request: NextRequest) {
 
   if (action === 'cancel') {
     if (!healthy) return NextResponse.json({ error: 'Your last payment did not go through, so this plan is cancelled in Card and invoices, where the unpaid bill is shown too.' }, { status: 400 })
+    // Already set to end (here, or in Stripe's portal): nothing to do.
+    if (subCancelling(sub)) return NextResponse.json({ ok: true, plan, already: true })
     try {
       // A queued move to Plus (or any queued change) ends with the cancel.
       const sw = await switchAt(stripe, sub)
@@ -187,13 +199,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === 'keep') {
-    if (!sub.cancel_at_period_end) return NextResponse.json({ ok: true, plan, already: true })
+    if (!subCancelling(sub)) return NextResponse.json({ ok: true, plan, already: true })
     try {
-      await stripe.subscriptions.update(sub.id, { cancel_at_period_end: false }, T)
+      await stripe.subscriptions.update(sub.id, uncancel(sub), T)
     } catch (e) {
       return NextResponse.json({ error: `Stripe did not take it (${stripeWords(e)}). Your plan is still cancelled. Try again in a minute.` }, { status: 502 })
     }
-    const after = (await fresh().catch(() => null)) ?? { ...plan, cancelAtPeriodEnd: false }
+    const after = (await fresh().catch(() => null)) ?? { ...plan, cancelAtPeriodEnd: false, cancelAt: null }
     if (after.cancelAtPeriodEnd) return NextResponse.json({ error: 'Stripe answered, but the plan still shows as cancelled. Try again in a minute.' }, { status: 502 })
     const saved = await record(ctx.userId, plan, sub.id, 'kept', reason, note, null)
     return NextResponse.json({ ok: true, plan: after, reasonSaved: saved })
@@ -232,7 +244,7 @@ export async function POST(request: NextRequest) {
   let scheduleId: string | null = null
   try {
     // Moving replaces a cancel: the plan carries on, as Plus.
-    if (sub.cancel_at_period_end) await stripe.subscriptions.update(sub.id, { cancel_at_period_end: false }, T)
+    if (subCancelling(sub)) await stripe.subscriptions.update(sub.id, uncancel(sub), T)
     if (sub.schedule) {
       try { await stripe.subscriptionSchedules.release(typeof sub.schedule === 'string' ? sub.schedule : sub.schedule.id, {}, T) } catch { /* already released */ }
     }

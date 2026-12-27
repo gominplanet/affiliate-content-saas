@@ -13,6 +13,7 @@ import {
   cancelledWords, switchedWords, samplePlans, cleanNote, isReasonId, endsAt, REASONS, type CancelPlan,
 } from '../lib/cancel-flow'
 import { PRO_CAPS } from '../lib/tier'
+import { subCancelling, subCancelAt } from '../lib/sub-cancel'
 
 const fails: string[] = []
 const check = (name: string, ok: boolean) => { if (!ok) fails.push(name) }
@@ -96,6 +97,19 @@ check('no $299, March, Creator, Studio or Amazon plan', !all.some((x) => /\$299|
 check('no year written by the copy itself (only dates of next year)', !all.some((x) => /\b2026\b/.test(x)))
 check('six samples for the team', samplePlans(NOW).length === 6)
 
+// A cancel made in Stripe's portal (2026-12-27): on MVP's API version it is
+// a cancel_at date with cancel_at_period_end false, as every portal cancel
+// in Stripe so far. Shown as renewing, a cancelled member read "Your next
+// payment of $99 is on ...".
+const portalCancel = { status: 'active', cancel_at_period_end: false, cancel_at: now + 2 * DAY }
+check('a portal cancel (cancel_at date, flag false) counts as cancelling', subCancelling(portalCancel) && subCancelAt(portalCancel) === now + 2 * DAY)
+check('MVP’s own cancel (the flag) counts as cancelling', subCancelling({ status: 'trialing', cancel_at_period_end: true, cancel_at: null }))
+check('an ended subscription is cancelled, not cancelling', !subCancelling({ status: 'canceled', cancel_at_period_end: false, cancel_at: now - DAY }))
+check('a plan with neither renews', !subCancelling({ status: 'active', cancel_at_period_end: false, cancel_at: null }) && !subCancelling(null))
+const portalPlan: CancelPlan = { ...base, cancelAtPeriodEnd: true, cancelAt: now + 2 * DAY }
+check('the card says a portal cancel ends on its cancel date, never a next payment', planLine(portalPlan, NOW) === 'Cancelled. Pro stays on until December 27. Nothing more is charged.')
+check('a cancel date counts only on a cancelled plan', endsAt({ ...base, cancelAt: now + 2 * DAY }) === base.periodEnd)
+
 // The route.
 const R = readFileSync('app/api/stripe/cancel/route.ts', 'utf8')
 const exported = Array.from(R.matchAll(/^export (?:const|async function|function) ([A-Za-z_]+)/gm)).map((m) => m[1])
@@ -112,6 +126,11 @@ check('a half-made schedule is released', R.includes('if (scheduleId) { try { aw
 check('a move that does not show on the plan is not reported as done', R.includes('if (!after?.switchToPlusAt)'))
 check('cancel drops a queued move', /action === 'cancel'[\s\S]{0,600}subscriptionSchedules\.release\(sw\.scheduleId/.test(R))
 check('every Stripe call has a deadline', (R.match(/stripe\.[a-zA-Z.]+\(/g) || []).length === (R.match(/, T\)/g) || []).length)
+check('the route reads a portal cancel as cancelled, and undoes it the way it was made', R.includes('cancelAtPeriodEnd: subCancelling(sub),') && R.includes("return sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: '' }") && R.includes('await stripe.subscriptions.update(sub.id, uncancel(sub), T)') && !/if \(!?sub\.cancel_at_period_end\)/.test(R))
+check('a plan already set to end is not cancelled twice', R.includes('if (subCancelling(sub)) return NextResponse.json({ ok: true, plan, already: true })'))
+check('the free week note and every canceling status read both ways', readFileSync('app/api/stripe/plan-status/route.ts', 'utf8').includes('cancelled: subCancelling(live),') && (readFileSync('app/api/stripe/webhook/route.ts', 'utf8').match(/subCancelling\((sub|tSub as never)\) \? 'canceling'/g) || []).length === 3 && readFileSync('lib/billing-period-heal.ts', 'utf8').includes("subscription_status: subCancelling(sub) ? 'canceling' : sub.status,"))
+check('nothing reads the old flag alone any more', !/\.cancel_at_period_end \? 'canceling'/.test(readFileSync('app/api/stripe/webhook/route.ts', 'utf8') + readFileSync('lib/billing-period-heal.ts', 'utf8')) && !readFileSync('app/api/stripe/plan-status/route.ts', 'utf8').includes('!!live.cancel_at_period_end'))
+check('lib/sub-cancel has no imports', !/^import /m.test(readFileSync('lib/sub-cancel.ts', 'utf8')))
 check('a failed reason save never stops the cancel', /async function record[\s\S]{0,700}catch \{ return false \}/.test(R))
 
 // The webhook.

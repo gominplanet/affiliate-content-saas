@@ -18,6 +18,7 @@
 // calendar month, which is right for it.
 
 import { FREE_WEEK_DAYS } from '@/lib/guarantee'
+import { subCancelling } from './sub-cancel'
 
 /** Subscription statuses that are still billing the member. */
 export const LIVE_SUB_STATUSES = ['active', 'trialing', 'past_due'] as const
@@ -51,6 +52,7 @@ type SubLike = {
   created?: number | null
   customer?: unknown
   cancel_at_period_end?: boolean | null
+  cancel_at?: number | null
   current_period_start?: number | null
   current_period_end?: number | null
   trial_start?: number | null
@@ -171,7 +173,7 @@ export async function healBillingPeriod(
       subscription_period_end: period.end,
       stripe_subscription_id: sub.id,
       ...(customer ? { stripe_customer_id: customer } : {}),
-      subscription_status: sub.cancel_at_period_end ? 'canceling' : sub.status,
+      subscription_status: subCancelling(sub) ? 'canceling' : sub.status,
     }).eq('user_id', o.userId)
     if (error) {
       console.warn('[billing-period] period read from Stripe but not saved', { userId: o.userId, error: error.message })
