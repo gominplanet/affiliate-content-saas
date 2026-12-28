@@ -68,20 +68,20 @@ export default function TrybeMyBrandsTable({ allTime, verdictOf, again = 0 }: { 
   const shown = list ? brandShares(list.map((b) => ({ ...b, earned: b.earnings })))
     .filter((b) => win === 'all' || (b.submitted ?? 0) > 0 || (b.earnings ?? 0) > 0)
     .sort((a, b) => (b.earnings ?? -1) - (a.earnings ?? -1) || (b.approved ?? 0) - (a.approved ?? 0)) : null
-  const th = 'px-3 py-2.5 text-[11.5px] font-bold uppercase whitespace-nowrap'
-  const td = 'px-3 py-3 text-[13.5px] whitespace-nowrap'
+  const th = 'px-4 py-2 text-[12px] font-normal whitespace-nowrap'
+  const td = 'px-4 h-11 text-[13px] whitespace-nowrap'
 
   return (
-    <section className="rounded-xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your brands at a glance">
+    <section className="rounded-2xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your brands at a glance">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-3">
         <div>
-          <p className="text-[15px] font-bold">Your brands at a glance</p>
+          <p className="text-[16px] font-semibold">Your brands at a glance</p>
           <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-soft)' }}>From your TRYBE through SCOUT{win !== 'all' && rows[win] ? `, read at ${new Date(rows[win]!.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. MVP says goes by all time.</p>
         </div>
         <div className="inline-flex rounded-lg p-0.5" role="group" aria-label="Window" style={{ background: 'var(--surface-2, rgba(0,0,0,0.05))' }}>
           {(['7d', '30d', 'all'] as Win[]).map((w) => (
-            <button key={w} type="button" onClick={() => choose(w)} aria-pressed={win === w} className="rounded-md px-3 min-h-[36px] text-[12.5px] font-semibold"
-              style={win === w ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.08)' } : { color: 'var(--text-soft)' }}>
+            <button key={w} type="button" onClick={() => choose(w)} aria-pressed={win === w} className="rounded-md px-3 min-h-[36px] text-[12px] font-medium"
+              style={win === w ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: 'inset 0 0 0 1px var(--border)' } : { color: 'var(--text-soft)' }}>
               {busy[w] ? <Loader2 size={12} className="animate-spin inline" /> : WIN_WORDS[w]}
             </button>
           ))}
@@ -111,8 +111,8 @@ export default function TrybeMyBrandsTable({ allTime, verdictOf, again = 0 }: { 
                   const says = verdictOf[b.id]
                   return (
                     <tr key={b.id} style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
-                      <td className={`${td} font-semibold max-w-[220px] truncate`}><BrandName id={b.id} name={b.name} /></td>
-                      <td className={`${td} text-right font-semibold`}>{usd(b.earnings)}</td>
+                      <td className={`${td} font-medium max-w-[220px] truncate`}><BrandName id={b.id} name={b.name} /></td>
+                      <td className={`${td} text-right`}>{usd(b.earnings)}</td>
                       <td className={`${td} text-right`}>{cnt(b.submitted)}</td>
                       <td className={`${td} text-right`}>{cnt(b.approved)}</td>
                       <td className={`${td} text-right`} title={r.exact ? 'Of the videos the brand decided' : 'Of the videos sent, some may still be in review'}>{r.rate == null ? NA : `${Math.round(r.rate * 100)}%${r.exact ? '' : ' of sent'}`}</td>
@@ -120,12 +120,12 @@ export default function TrybeMyBrandsTable({ allTime, verdictOf, again = 0 }: { 
                       <td className={td}>
                         {b.share == null || b.share === 0 ? <span style={{ color: 'var(--text-soft)' }}>{b.earnings === 0 || b.share === 0 ? '0%' : NA}</span> : (
                           <span className="inline-flex items-center gap-2">
-                            <span className="w-[90px] h-2 rounded-full overflow-hidden" style={{ background: 'var(--surface-2, rgba(0,0,0,0.06))' }} aria-hidden="true"><span className="block h-full" style={{ width: `${Math.max(2, b.share * 100)}%`, background: 'var(--accent)' }} /></span>
+                            <span className="w-24 h-1 rounded-full overflow-hidden" style={{ background: 'var(--surface-2, rgba(0,0,0,0.06))' }} aria-hidden="true"><span className="block h-full rounded-full" style={{ width: `${Math.max(2, b.share * 100)}%`, background: i === 0 ? 'var(--accent)' : 'var(--text-3, #71717A)' }} /></span>
                             {b.share >= 0.001 ? `${Math.round(b.share * 1000) / 10}%` : 'under 0.1%'}
                           </span>
                         )}
                       </td>
-                      <td className={td}>{says ? <span className="text-[12px] font-bold rounded-full px-2.5 py-1" style={{ color: SAYS[says].color, background: SAYS[says].bg }}>{SAYS[says].label}</span> : <span style={{ color: 'var(--text-soft)' }}>not judged</span>}</td>
+                      <td className={td}>{says ? <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full" style={{ background: SAYS[says].color }} aria-hidden="true" />{SAYS[says].label}</span> : <span style={{ color: 'var(--text-soft)' }}>not judged</span>}</td>
                     </tr>
                   )
                 })}

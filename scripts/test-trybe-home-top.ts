@@ -100,5 +100,17 @@ check('Read again reads the table\u2019s windows afresh, and the table says when
 check('the greeting waits for the wallet too', /pair === undefined \|\| wallet === null/.test(H))
 check('a preview is never told to open What changed', /retry=\{yoursFailed !== 'a preview does not read it'\}/.test(H))
 
+
+// UNSLOP POLISH (Seb, 2026-12-28, on the mockup: "black bar.. go").
+{
+  const T = readFileSync('components/labs/TrybeHomeTop.tsx', 'utf8')
+  const B = readFileSync('components/labs/TrybeMyBrandsTable.tsx', 'utf8')
+  check('the date is the title, never a greeting', !/Good morning|Good afternoon|Good evening/.test(T) && /<p className="text-\[13px\]" style=\{ui\.soft\}>Today<\/p>/.test(T))
+  check('the accent is on the money card and the lead bet only: Read again and the other bets are quiet', (T.match(/background: 'var\(--accent\)'/g) || []).length === 2 && /style=\{lead \? \{ background: 'var\(--accent\)', color: '#fff' \} : \{ border:/.test(T))
+  check('no capital-letter labels, tinted pay boxes or pills on the home top', !/uppercase/.test(T) && !/rounded-full px-/.test(T) && !/rgba\(5,150,105,0\.08\)/.test(T))
+  check('number cards carry no small bars: the 7 days before is said in words', !/role="img"/.test(T) && /week\.words \|\|/.test(T))
+  check('My brands: plain headings, the accent on the top brand only, MVP says as a dot and a word', !/uppercase/.test(B) && /background: i === 0 \? 'var\(--accent\)' : 'var\(--text-3, #71717A\)'/.test(B) && /<span className="w-1\.5 h-1\.5 rounded-full" style=\{\{ background: SAYS\[says\]\.color \}\}/.test(B))
+}
+
 if (fails.length) { console.error(`test-trybe-home-top: ${fails.length} failed\n - ${fails.join('\n - ')}`); process.exit(1) }
 console.log('test-trybe-home-top: all passed')
