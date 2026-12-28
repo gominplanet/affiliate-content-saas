@@ -178,6 +178,24 @@ already name Amazon (Seb, 2026-12-20, Amazon's rule): the WordPress service
 adds it to every post body it sends (lib/amazon-link-note), and MVP marks the
 short links it makes for Amazon products with data-store="amazon".
 
+## Design: unslop every screen
+
+The unslop skill is in the repo (.claude/skills/unslop, by Damir Sokolovsky;
+Seb, 2026-12-28: "make sure all of our product looks designed skillfully and
+not AI slop"). Use it whenever a screen is built or its look is changed: check
+it against the skill's list of signs and fix what the change touches.
+
+- A new screen or a redesign: show Seb the audit and the direction, or a
+  mockup, first, as the skill says, and wait for his answer.
+- A small change to a screen that exists: polish mode. Keep that screen's
+  palette, type and layout, and do not restyle the rest of the page in passing.
+- This file wins where the two differ. Links still name where they go, the
+  Amazon affiliate note stays, product facts and plan names are never reworded
+  for style, and what Seb chose on purpose stays until he says otherwise (the
+  TRYBE menu's colourful cards, for one).
+- Many checks in scripts/ match a screen's exact words. Changing copy for style
+  means updating those checks in the same commit.
+
 ## Writing style
 
 No em-dashes, en-dashes, or spaced-hyphen sentence breaks in anything
