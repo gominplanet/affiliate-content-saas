@@ -61,24 +61,24 @@ export default function TrybeStage({ canRead, onGo }: { canRead: boolean; onGo: 
   const steps: Array<{ id: 'volume' | 'double'; label: string }> = [{ id: 'volume', label: '1. Volume: learn what pays' }, { id: 'double', label: '2. Double down on winners' }]
   const at = read.stage === 'double' ? 'double' : 'volume'
   return (
-    <section className="rounded-xl border p-3.5 mb-3" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }} aria-label="Your stage">
+    <section className="rounded-2xl border p-5 mb-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your stage">
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         {steps.map((s) => (
-          <span key={s.id} className="text-[11px] font-bold rounded-full px-2.5 py-0.5"
-            style={s.id === at ? { background: tone, color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-3)' }}>{s.label}</span>
+          <span key={s.id} className="text-[12px] rounded-md px-2 py-0.5"
+            style={s.id === at ? { background: 'var(--surface-2)', color: 'var(--text)', fontWeight: 500 } : { color: 'var(--text-3)' }}>{s.label}</span>
         ))}
       </div>
       <div className="flex items-start gap-3">
         <span className="mt-0.5 w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: `${tone}1F`, color: tone }}><Icon size={16} /></span>
         <div className="min-w-0">
-          <p className="text-[14.5px] font-bold">{read.title}</p>
+          <p className="text-[14px] font-semibold">{read.title}</p>
           <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>{read.says}</p>
           {read.sent != null && (
             <div className="mt-2" aria-label="Road to 500">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+              <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--text-3)' }}>
                 <span>Road to {ROAD_GOAL}</span><span className="tabular-nums">{Math.min(read.sent, ROAD_GOAL)} / {ROAD_GOAL}</span>
               </div>
-              <div className="h-2 rounded-full mt-1 overflow-hidden" style={{ background: 'var(--surface-2)' }} role="progressbar" aria-valuemin={0} aria-valuemax={ROAD_GOAL} aria-valuenow={Math.min(read.sent, ROAD_GOAL)}>
+              <div className="h-1.5 rounded-full mt-1 overflow-hidden" style={{ background: 'var(--surface-2)' }} role="progressbar" aria-valuemin={0} aria-valuemax={ROAD_GOAL} aria-valuenow={Math.min(read.sent, ROAD_GOAL)}>
                 <div className="h-full rounded-full" style={{ width: `${Math.min(100, (read.sent / ROAD_GOAL) * 100)}%`, background: read.sent >= ROAD_GOAL ? GREEN : PURPLE }} />
               </div>
               <p className="text-[12px] mt-1" style={{ color: 'var(--text-2)' }}>{roadWords(read.sent)}</p>

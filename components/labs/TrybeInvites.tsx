@@ -167,12 +167,12 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
 
   if (!read) {
     if (failed) return (
-      <p className="text-[12.5px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={{ color: AMBER }}>
+      <p className="text-[13px] mb-4 inline-flex flex-wrap items-center gap-1.5" style={{ color: AMBER }}>
         <AlertTriangle size={13} /> MVP could not check TRYBE for brand invites: {failed} Make sure you are signed in to TRYBE in this Chrome. {again}
       </p>
     )
     if (reading) return (
-      <p className="text-[12.5px] mb-4 inline-flex items-center gap-1.5" style={soft}>
+      <p className="text-[13px] mb-4 inline-flex items-center gap-1.5" style={soft}>
         <Loader2 size={12} className="animate-spin" /> Checking TRYBE for brands that invited you, {reading}. SCOUT reads your TRYBE invites in a tab behind this one.
       </p>
     )
@@ -194,10 +194,10 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
     <section className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'rgba(22,163,74,0.45)', background: 'rgba(22,163,74,0.07)' }} aria-label="Brands that invited you on TRYBE">
       {acceptedNote}
       {declinedNote}
-      <h2 className="text-[16px] font-bold inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
+      <h2 className="text-[16px] font-semibold inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
         <Mail size={17} style={{ color: GREEN }} /> {n === 1 ? '1 brand invited you on TRYBE' : `${n} brands invited you on TRYBE`}
       </h2>
-      <p className="text-[12.5px] mt-1" style={soft}>{accept
+      <p className="text-[13px] mt-1" style={soft}>{accept
         ? <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept: SCOUT accepts the invite on TRYBE for you, exactly as TRYBE&rsquo;s own Accept Invite button does.{onMessage && ' Message opens your chat with the brand in Inbox.'}{decline ? ' Decline turns it down on TRYBE, the same as TRYBE\u2019s own Decline button.' : ` To decline, open it on TRYBE.${declineNeedsUpdate ? ' Update SCOUT to 1.65.0 to decline right here.' : ''}`}</>
         : <>A brand that asks first is the warmest lead there is. See MVP&rsquo;s read of it, then press Accept on TRYBE: SCOUT opens the brand in your TRYBE tab, where TRYBE&rsquo;s own Accept is one press. MVP sees it on its next check.{acceptNeedsUpdate && ' Update SCOUT to 1.62.1 to accept right here.'}</>}</p>
       <ul className="mt-3 grid gap-2">
@@ -205,31 +205,31 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
           const name = f.name || 'A brand'
           return (
             <li key={f.brandId} data-tour="inv-row" className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <span className="text-[14.5px] font-semibold flex-1 min-w-[140px] inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
+              <span className="text-[14px] font-semibold flex-1 min-w-[140px] inline-flex items-center gap-2" style={{ color: 'var(--text)' }}>
                 {name}
-                {fresh.has(f.brandId) && <span className="text-[10.5px] font-bold uppercase rounded-full px-2 py-0.5 text-white" style={{ background: GREEN, letterSpacing: '0.06em' }}>New</span>}
+                {fresh.has(f.brandId) && <span className="text-[12px] font-medium inline-flex items-center gap-1.5" style={{ color: GREEN }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: GREEN }} aria-hidden="true" />New</span>}
               </span>
-              <button type="button" onClick={() => onOpen(f.brandId, name)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+              <button type="button" onClick={() => onOpen(f.brandId, name)} className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <Eye size={13} /> MVP&rsquo;s read
               </button>
-              <button type="button" onClick={() => onScripts(f.brandId, name)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+              <button type="button" onClick={() => onScripts(f.brandId, name)} className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <PenLine size={13} /> Write scripts
               </button>
               {onMessage && (
                 <button type="button" data-tour="inv-message" onClick={() => onMessage(f.brandId, name)} title={suggests ? `Opens your chat with ${name} in Inbox, where you write or get a suggested reply and send it on TRYBE.` : `Opens your chat with ${name} in Inbox, where you write your message and send it on TRYBE.`}
-                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1.5 border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                   <MessageCircle size={13} /> Message
                 </button>
               )}
               {accept && (
                 <button type="button" data-tour="inv-accept" onClick={() => void doAccept(f.brandId, name)} disabled={!!acc[f.brandId]?.busy}
-                  className="inline-flex items-center gap-1 text-[13px] font-bold rounded-lg px-3 py-1.5 text-white disabled:opacity-60" style={{ background: GREEN }}>
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-3 py-1.5 text-white disabled:opacity-60" style={{ background: GREEN }}>
                   {acc[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Accepting on TRYBE</> : <><Check size={13} /> Accept</>}
                 </button>
               )}
               {decline && !dec[f.brandId]?.sure && (
                 <button type="button" data-tour="inv-decline" onClick={() => askDecline(f.brandId, name)} disabled={!!dec[f.brandId]?.busy || !!acc[f.brandId]?.busy}
-                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                   {dec[f.brandId]?.busy ? <><Loader2 size={13} className="animate-spin" /> Declining on TRYBE</> : <><X size={13} /> Decline</>}
                 </button>
               )}
@@ -239,17 +239,17 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
               {decline && dec[f.brandId]?.sure && (
                 <p className="basis-full text-[13px] inline-flex flex-wrap items-center gap-2 rounded-lg px-3 py-2" style={{ background: 'rgba(180,83,9,0.08)', color: 'var(--text)' }} role="alertdialog" aria-label={`Decline ${name}'s invite`}>
                   <span>Decline {name}&rsquo;s invite on TRYBE? MVP cannot take it back.</span>
-                  <button type="button" onClick={() => void doDecline(f.brandId, name)} className="text-[12.5px] font-bold rounded-lg px-2.5 py-1 text-white" style={{ background: AMBER }}>Yes, decline</button>
-                  <button type="button" onClick={() => keepIt(f.brandId)} className="text-[12.5px] font-semibold underline" style={{ color: 'var(--accent-text)' }}>Keep it</button>
+                  <button type="button" onClick={() => void doDecline(f.brandId, name)} className="text-[13px] font-semibold rounded-lg px-2.5 py-1 text-white" style={{ background: AMBER }}>Yes, decline</button>
+                  <button type="button" onClick={() => keepIt(f.brandId)} className="text-[13px] font-semibold underline" style={{ color: 'var(--accent-text)' }}>Keep it</button>
                 </p>
               )}
               {dec[f.brandId]?.res && !dec[f.brandId]!.res!.ok && (
-                <p className="basis-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
+                <p className="basis-full text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
                   <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {(dec[f.brandId]!.res as Extract<AcceptResult, { ok: false }>).said}
                 </p>
               )}
               {acc[f.brandId]?.res && !acc[f.brandId]!.res!.ok && (
-                <p className="basis-full text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
+                <p className="basis-full text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }} role="alert">
                   <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {(acc[f.brandId]!.res as Extract<AcceptResult, { ok: false }>).said}
                 </p>
               )}
@@ -259,11 +259,11 @@ export default function TrybeInvites({ read, failed = null, reading = null, scou
         })}
       </ul>
       {n > INVITES_SHOWN && <p className="text-[12px] mt-2" style={soft}>and {n - INVITES_SHOWN} more on TRYBE.</p>}
-      <p data-tour="inv-check" className="text-[11.5px] mt-2.5 inline-flex flex-wrap items-center gap-1.5" style={soft}>
+      <p data-tour="inv-check" className="text-[12px] mt-2.5 inline-flex flex-wrap items-center gap-1.5" style={soft}>
         Checked {timeOf(read.at)}.{!read.complete && ' MVP read part of TRYBE’s brand list, so there may be more.'}{failed && ` The latest check failed (${failed}).`} {again}
       </p>
       {team && details && (
-        <details className="mt-2 text-[11.5px]" style={soft}>
+        <details className="mt-2 text-[12px]" style={soft}>
           <summary className="cursor-pointer font-semibold">Where MVP looked for the brands&rsquo; messages (team only)</summary>
           <ul className="mt-1.5 grid gap-1">
             {details.tried.map((t, i) => (
@@ -293,7 +293,7 @@ function InviteWords({ name, d, busy, read, openWord }: { name: string; d?: Invi
       {d.pay && <p className="text-[12px]" style={soft}>On TRYBE, {name} pays <b style={{ color: 'var(--text)' }}>{d.pay}</b>.</p>}
       {d.message
         ? <blockquote className="text-[13px] rounded-lg px-3 py-2 m-0" style={{ background: 'var(--surface-2, rgba(0,0,0,0.03))', color: 'var(--text)', borderLeft: `3px solid ${GREEN}` }}>
-            <span className="block text-[11px] font-bold uppercase mb-0.5" style={{ ...soft, letterSpacing: '0.06em' }}>Message from {name}{d.sentAt && Number.isFinite(Date.parse(d.sentAt)) ? `, ${new Date(d.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>
+            <span className="block text-[12px] mb-0.5" style={soft}>Message from {name}{d.sentAt && Number.isFinite(Date.parse(d.sentAt)) ? `, ${new Date(d.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}</span>
             {d.message}
           </blockquote>
         : <p className="text-[12px]" style={soft}>MVP could not read {name}&rsquo;s message yet. It is on TRYBE: {openWord} opens it.</p>}

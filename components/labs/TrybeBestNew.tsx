@@ -21,7 +21,7 @@
 // brand stands now (In Ready to send, Sent, Already requested), never the plan.
 
 import { useEffect, useState } from 'react'
-import { Loader2, Sparkles, AlertTriangle, ChevronDown, MessageCircle } from 'lucide-react'
+import { Loader2, AlertTriangle, ChevronDown, MessageCircle } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import TrybeBrandPeek, { type PeekActions } from '@/components/labs/TrybeBrandPeek'
@@ -87,47 +87,46 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
 
   const soft = { color: 'var(--text-soft)' }
   return (
-    <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label={hunt ? 'Today\u2019s Hunt' : 'Best new brands'}>
+    <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label={hunt ? 'Today\u2019s Hunt' : 'Best new brands'}>
       <div className="flex flex-wrap items-center gap-2 mb-2">
-        <Sparkles size={15} style={{ color: PURPLE }} />
-        <p className="text-[14px] font-bold flex-1 min-w-[12rem]">{hunt ? 'Today\u2019s Hunt' : 'Best new brands on TRYBE'}</p>
+        <p className="text-[16px] font-semibold flex-1 min-w-[12rem]">{hunt ? 'Today\u2019s Hunt' : 'Best new brands on TRYBE'}</p>
         <span className="inline-flex rounded-lg border overflow-hidden text-[12px] font-semibold" style={{ borderColor: 'var(--border)' }} role="group" aria-label="How new">
           {([[true, 'Today'], [false, 'Last 2 weeks']] as const).map(([on, label]) => (
             <button key={label} type="button" onClick={() => setHunt(on)} aria-pressed={hunt === on} className="px-2.5 py-1" style={hunt === on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-soft)' }}>{label}</button>
           ))}
         </span>
-        {onSeeAll && total > 0 && !hunt && <button onClick={onSeeAll} className="text-[12.5px] font-semibold underline" style={{ color: PURPLE }}>See all {total.toLocaleString()} new</button>}
+        {onSeeAll && total > 0 && !hunt && <button onClick={onSeeAll} className="text-[13px] font-semibold underline" style={{ color: PURPLE }}>See all {total.toLocaleString()} new</button>}
       </div>
       <p className="text-[12px] mb-2" style={soft}>{hunt
         ? <>The best brands that joined TRYBE in the last {HUNT_HOURS} hours, ranked by Best bets with Your priorities and your niches.{ago(collectedAt) ? ` MVP last read TRYBE\u2019s whole list ${ago(collectedAt)}.` : ''}</>
         : <>New in the last weeks, ranked by Best bets with Your priorities. Getting in early is how you become a brand&rsquo;s top creator.</>}</p>
       {actions && writable.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 mb-2">
-          <button type="button" onClick={() => void addAll()} disabled={actions.busy || addingAll} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}
+          <button type="button" onClick={() => void addAll()} disabled={actions.busy || addingAll} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}
             title={actions.busy ? BUSY : 'MVP writes each of these brands a message from your core message, into Ready to send. Nothing goes to TRYBE until you send.'}>
             {addingAll ? <Loader2 size={12} className="animate-spin" /> : <MessageCircle size={12} />} Add all {writable.length} to Ready to send
           </button>
           <span className="text-[12px]" style={soft}>Or add them one by one below. Nothing goes to TRYBE until you press Send.</span>
         </div>
       )}
-      {error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{error} <button onClick={() => setAgain((n) => n + 1)} className="underline font-semibold">Try again</button></span></p>}
-      {!error && !list && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Ranking the new brands...</p>}
+      {error && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{error} <button onClick={() => setAgain((n) => n + 1)} className="underline font-semibold">Try again</button></span></p>}
+      {!error && !list && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Ranking the new brands...</p>}
       {list && list.length === 0 && (hunt
-        ? <p className="text-[12.5px]" style={soft}>No brand joined TRYBE in the last {HUNT_HOURS} hours that you have not already messaged{ago(collectedAt) ? `, as of MVP\u2019s last read of TRYBE\u2019s whole list ${ago(collectedAt)}` : ''}. <button type="button" onClick={() => setHunt(false)} className="font-semibold underline" style={{ color: PURPLE }}>See the last 2 weeks</button></p>
-        : <p className="text-[12.5px]" style={soft}>No new brands on TRYBE that you have not already messaged. MVP checks again with every read of TRYBE&rsquo;s list.</p>)}
+        ? <p className="text-[13px]" style={soft}>No brand joined TRYBE in the last {HUNT_HOURS} hours that you have not already messaged{ago(collectedAt) ? `, as of MVP\u2019s last read of TRYBE\u2019s whole list ${ago(collectedAt)}` : ''}. <button type="button" onClick={() => setHunt(false)} className="font-semibold underline" style={{ color: PURPLE }}>See the last 2 weeks</button></p>
+        : <p className="text-[13px]" style={soft}>No new brands on TRYBE that you have not already messaged. MVP checks again with every read of TRYBE&rsquo;s list.</p>)}
       {list && list.length > 0 && (
         <ol className="divide-y" style={{ borderColor: 'var(--border)' }}>
           {list.map((b, i) => {
             const why = (b.pick_reasons || []).find((r) => r.tone === 'good')?.text
             return (
               <li key={b.brand_id} className={`py-2 flex flex-wrap items-center gap-x-2 gap-y-1${onOpen ? ' cursor-pointer transition-colors hover:bg-[rgb(var(--brand-rgb)/0.05)]' : ''}`} title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: 'var(--border)', ...(payBasisOf(b.pay_basis) ? { ...payBasisCard(payBasisOf(b.pay_basis)), borderRadius: 10, paddingLeft: 8, paddingRight: 8 } : {}) }} onClick={onOpen?.(b.brand_id, b.name)}>
-                <span className="text-[12px] font-bold tabular-nums w-4" style={soft}>{i + 1}</span>
-                <BrandName id={b.brand_id} name={b.name} className="text-[13.5px] font-semibold" />
+                <span className="text-[12px] font-semibold tabular-nums w-4" style={soft}>{i + 1}</span>
+                <BrandName id={b.brand_id} name={b.name} className="text-[13px] font-semibold" />
                 <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={!!actions?.mineOf(b.brand_id)?.notFit} isNew />
                 <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} />
                 <PayChip est={b.pay_est} payText={b.pay_text} />
                 <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />
-                <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+                <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[13px] font-semibold" style={{ color: PURPLE }}>
                   {open === b.brand_id ? 'Hide' : actions ? 'Details and message' : 'Details'} <ChevronDown size={13} className={open === b.brand_id ? 'rotate-180' : ''} />
                 </button>
                 {actions && <span className="ml-auto" data-own-click><RowAction id={b.brand_id} name={b.name} actions={actions} /></span>}

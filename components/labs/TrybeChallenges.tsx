@@ -134,14 +134,14 @@ export default function TrybeChallenges({ canRead }: { canRead: boolean }) {
         <div className="flex items-start gap-3 min-w-0">
           <span className="mt-0.5 w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgba(245,158,11,0.14)', color: '#D97706' }}><Trophy size={16} /></span>
           <div className="min-w-0">
-            <p className="text-[14.5px] font-bold">Brand challenges</p>
+            <p className="text-[14px] font-semibold">Brand challenges</p>
             <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>
               {list.length ? 'Read from your TRYBE submissions to each brand. The day to send by allows for how long the brand takes to approve.' : 'A brand paying a bonus for a number of approved videos by a date? Add it. MVP reads your submissions to that brand and tells you the real last day to send, allowing for how long the brand takes to approve, and how many videos a day get you there.'}
             </p>
           </div>
         </div>
         {!adding && list.length < 12 && (
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1.5" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Plus size={13} /> Add a challenge</button>
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1.5" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Plus size={13} /> Add a challenge</button>
         )}
       </div>
 
@@ -172,8 +172,8 @@ export default function TrybeChallenges({ canRead }: { canRead: boolean }) {
             <input type="date" className={field} value={form.deadline} onChange={(e) => setForm((f) => ({ ...f, deadline: e.target.value }))} />
           </label>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => void add()} disabled={saving} className="text-[12.5px] font-semibold rounded-lg px-3 py-1.5 text-white disabled:opacity-50" style={{ background: PURPLE }}>{saving ? 'Saving...' : 'Track it'}</button>
-            <button type="button" onClick={() => { setAdding(false); setSaveError(null) }} className="text-[12.5px] font-semibold underline" style={{ color: 'var(--text-2)' }}>Cancel</button>
+            <button type="button" onClick={() => void add()} disabled={saving} className="text-[13px] font-semibold rounded-lg px-3 py-1.5 text-white disabled:opacity-50" style={{ background: PURPLE }}>{saving ? 'Saving...' : 'Track it'}</button>
+            <button type="button" onClick={() => { setAdding(false); setSaveError(null) }} className="text-[13px] font-semibold underline" style={{ color: 'var(--text-2)' }}>Cancel</button>
             {saveError && <span className="text-[12px]" style={{ color: RED }}>{saveError}</span>}
           </div>
         </div>
@@ -194,8 +194,8 @@ export default function TrybeChallenges({ canRead }: { canRead: boolean }) {
         return (
           <div key={c.id} className="mt-3 rounded-lg border p-3" style={{ borderColor: 'var(--border-2)' }} aria-label={`${c.brand} challenge`}>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>{c.brand}</p>
-              {x && <span className="text-[10.5px] font-bold rounded-full px-2 py-0.5 border" style={{ borderColor: color, color }}>{STATE_WORDS[x.state]}</span>}
+              <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{c.brand}</p>
+              {x && <span className="text-[12px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} aria-hidden="true" />{STATE_WORDS[x.state]}</span>}
               <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>{c.target.toLocaleString('en-US')} approved by {shortDay(c.deadline)}{c.reward != null ? `, for $${c.reward.toLocaleString('en-US')}` : ''}. Counting from {shortDay(c.startsOn)}.</span>
               <span className="ml-auto flex items-center gap-2">
                 <button type="button" onClick={() => void readOne(c)} disabled={r === 'loading'} className="text-[12px] font-semibold inline-flex items-center gap-1 disabled:opacity-50" style={{ color: PURPLE }}><RotateCcw size={11} /> Read again</button>
@@ -218,7 +218,7 @@ export default function TrybeChallenges({ canRead }: { canRead: boolean }) {
                   <Tile label="Your last 7 days" value={`${x.pace7 >= 10 ? Math.round(x.pace7) : x.pace7.toFixed(1).replace(/\.0$/, '')} a day`} />
                 </div>
                 <div className="mt-2 grid gap-1">
-                  {x.says.map((line, i) => <p key={i} className="text-[12.5px]" style={{ color: i === 0 ? 'var(--text)' : 'var(--text-2)' }}>{line}</p>)}
+                  {x.says.map((line, i) => <p key={i} className="text-[13px]" style={{ color: i === 0 ? 'var(--text)' : 'var(--text-2)' }}>{line}</p>)}
                 </div>
                 {short && <p className="text-[12px] mt-1.5" style={{ color: AMBER }}>MVP read your latest {loaded!.subs.length.toLocaleString('en-US')} {c.brand} submissions and stopped there; older ones from this challenge were not read, so the approved count may be low.</p>}
               </>
@@ -233,9 +233,9 @@ export default function TrybeChallenges({ canRead }: { canRead: boolean }) {
 function Tile({ label, value, sub, hot }: { label: string; value: string; sub?: string; hot?: boolean }) {
   return (
     <div className="rounded-lg px-2.5 py-1.5" style={{ background: 'var(--surface-2)' }}>
-      <p className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>{label}</p>
-      <p className="text-[14px] font-bold" style={{ color: hot ? AMBER : 'var(--text)' }}>{value}</p>
-      {sub && <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>{sub}</p>}
+      <p className="text-[12px]" style={{ color: 'var(--text-3)' }}>{label}</p>
+      <p className="text-[14px] font-semibold" style={{ color: hot ? AMBER : 'var(--text)' }}>{value}</p>
+      {sub && <p className="text-[12px]" style={{ color: 'var(--text-3)' }}>{sub}</p>}
     </div>
   )
 }
