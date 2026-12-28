@@ -136,7 +136,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
         const facts = new Map(answers.flatMap((j) => readSampleDeadlines(j)).filter((d) => d.brand).map((d) => [keyOf(d.brand as string, d.product), d]))
         const have = new Map(rows.map((x) => [keyOf(x.brand_name, x.product), x]))
         const said = new Map<string, string>()
-        let added = 0, dropped = 0
+        let added = 0, dropped = 0, notSaved = 0
         for (const q of requests) {
           if (!q.brand) continue
           const stage = sampleStage(q.status)
@@ -154,13 +154,13 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
             // Added as on the way, whatever TRYBE says: the member ticks it.
             if (!cur) {
               const d = await call({ action: 'add', brandName: q.brand, brandId: q.brandId, product: q.product, requestedAt: q.at })
-              if (!d.sample) continue
+              if (!d.sample) { notSaved++; continue }
               const row = d.sample as Row
               setRows((xs) => [row, ...(xs || []).filter((x) => x.id !== row.id)])
               have.set(k, row)
               if (!d.existing) added++
             }
-          } catch { /* the next visit tries again */ }
+          } catch { notSaved++ /* said below; the next visit tries again */ }
         }
         // TRYBE's own word (delivered date, status, video sent) on each row,
         // shown and kept for the next visit; it ticks nothing.
@@ -182,7 +182,9 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
         const read = `MVP read ${requests.length} sample request${requests.length === 1 ? '' : 's'} on TRYBE`
         const check = checkN ? ` TRYBE says ${checkN} ${checkN === 1 ? 'was' : 'were'} delivered: check each one is in your hands below.` : ''
         const short = pagesMissed ? ` ${pagesMissed} page${pagesMissed === 1 ? '' : 's'} of them did not load, so some may be behind.` : pages > MAX_PAGES ? ` TRYBE has more than MVP reads at once; the oldest may be behind.` : ''
-        setSynced({ ok: !pagesMissed, text: `${read}${changes.length ? `: ${changes.join(', ')}.` : ', and nothing new.'}${check}${short}` })
+        // A change MVP could not save is said, never read as "nothing new".
+        const unsaved = notSaved ? ` MVP could not save ${notSaved} change${notSaved === 1 ? '' : 's'} from TRYBE, so this list may be behind. Reload the page to try again.` : ''
+        setSynced({ ok: !pagesMissed && !notSaved, text: `${read}${changes.length ? `: ${changes.join(', ')}.` : notSaved ? '.' : ', and nothing new.'}${unsaved}${check}${short}` })
       } finally {
         setSyncing(false)
       }

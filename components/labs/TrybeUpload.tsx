@@ -598,13 +598,15 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
     const brand = b.choice.brandName || 'the brand'
     const inReview = list.filter((v) => v.stage === 'in_review').length
     const busy = list.filter((v) => v.stage === 'sending' || v.queued).length
+    // The heading counts what TRYBE took: a batch where none went never says Sent.
+    const took = list.filter((v) => v.stage === 'in_review' || v.stage === 'sent_unconfirmed').length
     const unsent = list.filter((v) => v.stage === 'ready' && !v.queued).length
     return (
       <div key={b.id} className={card} style={cardStyle}>
         {isCur && <h3 className="text-[15px] font-semibold">Upload videos</h3>}
         <p className={`${stepCls} flex items-center gap-1.5`} style={soft}>
-          {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-          {busy ? `Sending to ${brand}` : `Sent to ${brand}`}
+          {busy ? <Loader2 size={13} className="animate-spin" /> : took === list.length ? <Check size={13} /> : <AlertTriangle size={13} />}
+          {busy ? `Sending to ${brand}` : took === list.length ? `Sent to ${brand}` : took ? `${took} of ${list.length} sent to ${brand}` : `Not sent to ${brand}`}
         </p>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">{list.map((v) => tile(v, true))}</div>
         <p className="text-[13px] mt-3" style={{ color: busy ? 'var(--text-soft)' : inReview === list.length ? '#15803D' : '#B45309' }}>
