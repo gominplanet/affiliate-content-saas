@@ -51,7 +51,7 @@ export function RowAction({ id, name, actions, color = PURPLE, showWhere = true 
     const no = noRequestWhy(actions, id, name)
     if (no) return <span className="text-[12px] font-semibold" style={{ color: no.color }} title={no.why}>{no.label}</span>
     return (
-      <button type="button" onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: `1px solid ${color}`, color }}
+      <button type="button" onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}
         title={actions.busy ? BUSY : `Write ${name} a message from your core message, into Ready to send. Nothing goes to TRYBE until you send it.`}>
         {doing === 'message' ? <Loader2 size={12} className="animate-spin" /> : <MessageCircle size={12} />} Add to Ready to send
       </button>

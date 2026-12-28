@@ -94,7 +94,7 @@ export default function TrybeDailyBrands({ search, on, current, lastRunAt, note,
       {!needsSql && (
         <div className="flex flex-wrap items-center gap-2">
           {(!search || differs) && (
-            <button className={btn} style={{ background: ACCENT, color: '#fff' }} onClick={onUse} disabled={saving}>
+            <button className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }} onClick={onUse} disabled={saving}>
               {saving ? <Loader2 size={13} className="animate-spin" /> : search ? <RefreshCw size={13} /> : <Check size={13} />}
               {search ? 'Use the search above instead' : 'Use this search every day'}
             </button>

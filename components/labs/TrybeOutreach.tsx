@@ -3012,7 +3012,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     lead={compact ? (() => {
                       const n = panelFiltersOn(filters) + (payType !== 'any' ? 1 : 0) + (filters.sells ? 1 : 0) + (filters.countedBy ? 1 : 0) + (cats.length ? 1 : 0)
                       const badge = n > 0 && <span className="min-w-[1.25rem] rounded-full px-1.5 text-[11px] leading-5 text-center tabular-nums" style={{ background: PURPLE, color: '#fff' }}>{n}</span>
-                      const look = { borderColor: n ? PURPLE : 'var(--border-2)', color: n ? PURPLE : undefined }
+                      const look = { borderColor: 'var(--border-2)', color: 'var(--text)' }
                       return (<>
                         <p className="text-[17px] font-semibold mr-1">{live ? live.matched.toLocaleString() : '...'}{live?.capped ? '+' : ''} brand{live?.matched === 1 ? '' : 's'} match</p>
                         {liveLoading && <Loader2 size={14} className="animate-spin" style={{ color: PURPLE }} />}
@@ -3804,7 +3804,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             : introState.has ? 'Added: it goes with every request.'
             : 'Not added yet. With one, each brand sees who is asking.'
           return (
-            <section data-tour="find-setup" className={card} style={{ ...cardStyle, border: `1.5px solid ${PURPLE}` }}>
+            <section data-tour="find-setup" className={card} style={cardStyle}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="text-[16px] font-semibold">Your message and intro video</h3>
                 <button onClick={() => setSetupOpen(o => !o)} aria-expanded={setupOpen} className="ml-auto text-[13px] font-semibold" style={{ color: PURPLE }}>{setupOpen ? 'Close' : 'Show both'}</button>
@@ -3815,12 +3815,12 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                   <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
                     <p className="text-[12px] font-semibold" style={soft}>Your message to brands</p>
                     <p className="text-[13px] mt-1 whitespace-pre-wrap line-clamp-2 flex-1">{core}</p>
-                    <button onClick={() => openAt('trybe-core-message', true)} className={`${btn} mt-2 self-start`} style={{ background: PURPLE, color: '#fff' }}><Pencil size={13} /> Edit message</button>
+                    <button onClick={() => openAt('trybe-core-message', true)} className={`${btn} mt-2 self-start`} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Pencil size={13} /> Edit message</button>
                   </div>
                   <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
                     <p className="text-[12px] font-semibold" style={soft}>Your intro video</p>
                     <p className="text-[13px] mt-1 flex-1" style={introState === 'failed' ? { color: AMBER } : undefined}>{intro}</p>
-                    <button onClick={() => openAt('trybe-intro-video')} className={`${btn} mt-2 self-start`} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
+                    <button onClick={() => openAt('trybe-intro-video')} className={`${btn} mt-2 self-start`} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
                   </div>
                 </div>
               )}
@@ -3868,7 +3868,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     (top100_profile), which TRYBE MVP Free and Plus refuse, so
                     the button failed on every press there (overnight audit,
                     2026-12-20). Nothing Pro-only is offered in their app. */}
-                {!free && <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ background: GREEN, color: '#fff' }}
+                {!free && <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}
                   title="MVP reads your blog posts, social pushes, TRYBE submissions and the brands you work with, then finds 100 TRYBE brands new to you that spend on ads and send samples.">
                   {top100Busy ? <Loader2 size={13} className="animate-spin" /> : null} My top 100
                 </button>}
@@ -3886,7 +3886,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 {(() => {
                   const strong = (live?.brands || []).filter(b => !TAKEN.includes(b.status as Brand['status']) && b.status !== 'not_fit' && (b.fit_score ?? 0) >= FIT_STRONG)
                   return (
-                    <button onClick={() => setLivePick(new Set(strong.map(b => b.brand_id)))} disabled={!strong.length} className={btn} style={{ border: `1px solid ${strong.length ? GREEN : 'var(--border)'}`, color: strong.length ? GREEN : undefined }}
+                    <button onClick={() => setLivePick(new Set(strong.map(b => b.brand_id)))} disabled={!strong.length} className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}
                       title={strong.length ? `Tick the ${strong.length} brands MVP's AI check scored ${FIT_STRONG} or more for your niche` : `No brand in this list has a fit score of ${FIT_STRONG} or more yet. Fit scores come from the daily find, which runs once a day when this page opens with a saved niche.`}>
                       <Star size={13} /> Tick Fit {FIT_STRONG}+ ({strong.length})
                     </button>
@@ -4157,7 +4157,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 <div role="tablist" aria-label="Show brands as" className="inline-flex rounded-xl p-1 gap-1" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
                   {(['table', 'cards', 'deck'] as const).map(v => (
                     <button key={v} type="button" role="tab" aria-selected={listView === v} onClick={() => { setListView(v); try { localStorage.setItem('mvp.trybe.listView', v) } catch { /* this visit only */ } }}
-                      className="rounded-lg px-3 py-1 text-[13px] font-semibold" style={listView === v ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--text-2)' }}>
+                      className="rounded-lg px-3 py-1 text-[13px] font-medium" style={listView === v ? { background: 'var(--surface-2)', color: 'var(--text)', boxShadow: 'inset 0 0 0 1px var(--border)' } : { color: 'var(--text-2)' }}>
                       {v === 'table' ? 'Table' : v === 'cards' ? 'Cards' : 'For you'}
                     </button>
                   ))}
