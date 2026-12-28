@@ -63,12 +63,16 @@ export default function TrybeDailyBrands({ search, on, current, lastRunAt, note,
   const words = search ? searchWords(search) : []
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
   return (
-    <section className="rounded-2xl border p-4 space-y-2.5" style={{ borderColor: on && search ? 'rgb(var(--brand-rgb) / 0.45)' : 'var(--border)', background: on && search ? 'rgb(var(--brand-rgb) / 0.04)' : 'var(--surface)' }} aria-label="Daily brands">
+    <section className="rounded-2xl border px-4 py-3 space-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Daily brands">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="w-9 h-9 shrink-0 rounded-xl grid place-items-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}><CalendarClock size={18} /></span>
+        <span className="w-8 h-8 shrink-0 rounded-lg grid place-items-center" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}><CalendarClock size={16} /></span>
         <div className="flex-1 min-w-[15rem]">
           <h3 className="text-[15px] font-semibold">{DAILY_FIND} new brands a day, from a search you choose</h3>
-          <p className="text-[13px]" style={soft}>Each day you open TRYBE in MVP, MVP takes the next {DAILY_FIND} brands from this search that you have not messaged, writes each one your message, and puts them in Ready to send for you to check.</p>
+          {/* FOLDED (Seb, 2026-12-28): what it does opens on a press, so the brand list starts higher. */}
+          <details className="text-[13px]">
+            <summary className="cursor-pointer text-[12px] font-medium" style={soft}>What this does</summary>
+            <p className="mt-1" style={soft}>Each day you open TRYBE in MVP, MVP takes the next {DAILY_FIND} brands from this search that you have not messaged, writes each one your message, and puts them in Ready to send for you to check.</p>
+          </details>
         </div>
         {search && (
           <button type="button" role="switch" aria-checked={on} onClick={() => onToggle(!on)} disabled={saving}

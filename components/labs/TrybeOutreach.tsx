@@ -3809,19 +3809,14 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 <h3 className="text-[16px] font-semibold">Your message and intro video</h3>
                 <button onClick={() => setSetupOpen(o => !o)} aria-expanded={setupOpen} className="ml-auto text-[13px] font-semibold" style={{ color: PURPLE }}>{setupOpen ? 'Close' : 'Show both'}</button>
               </div>
-              <p className="text-[13px] mt-0.5" style={soft}>Every request MVP sends a brand is this message, with your intro video when you add one. Change either one here any time.</p>
+              {setupOpen && <p className="text-[13px] mt-0.5" style={soft}>Every request MVP sends a brand is this message, with your intro video when you add one. Change either one here any time.</p>}
+              {/* FOLDED TO TWO LINES (Seb, 2026-12-28): the message, where the intro stands, and a button for each. */}
               {!setupOpen && (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[12px] font-semibold" style={soft}>Your message to brands</p>
-                    <p className="text-[13px] mt-1 whitespace-pre-wrap line-clamp-2 flex-1">{core}</p>
-                    <button onClick={() => openAt('trybe-core-message', true)} className={`${btn} mt-2 self-start`} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Pencil size={13} /> Edit message</button>
-                  </div>
-                  <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[12px] font-semibold" style={soft}>Your intro video</p>
-                    <p className="text-[13px] mt-1 flex-1" style={introState === 'failed' ? { color: AMBER } : undefined}>{intro}</p>
-                    <button onClick={() => openAt('trybe-intro-video')} className={`${btn} mt-2 self-start`} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
-                  </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <p className="text-[13px] min-w-0 flex-1 basis-[16rem] truncate" style={soft} title={core}><span className="font-medium" style={{ color: 'var(--text)' }}>Message:</span> {core}</p>
+                  <p className="text-[13px]" style={introState === 'failed' ? { color: AMBER } : soft}><span className="font-medium" style={{ color: 'var(--text)' }}>Intro video:</span> {intro}</p>
+                  <button onClick={() => openAt('trybe-core-message', true)} className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Pencil size={13} /> Edit message</button>
+                  <button onClick={() => openAt('trybe-intro-video')} className={btn} style={{ border: '1px solid var(--border-2, var(--border))', color: 'var(--text)' }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
                 </div>
               )}
               {/* Always mounted, so the intro video says where it stands while folded. */}
@@ -3898,7 +3893,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 </button>
               </div>}
             </div>
-            <p className="text-[12px] mb-1" style={soft}>{SORTS.find(s => s.id === sortBy)?.says} {preview ? 'Star the ones you like and pass on the rest.' : autoWrite ? 'Tick a brand and MVP writes its message from your core message a moment later, into Ready to send. Nothing is sent until you send it. Ticks are kept when you change the filters.' : 'Tick the brands you want, then press Write messages. Ticks are kept when you change the filters.'}</p>
+            <details className="text-[12px] mb-1">
+              <summary className="cursor-pointer font-medium inline-flex items-center gap-1" style={{ color: 'var(--text-2)' }}>How this list is sorted</summary>
+              <p className="mt-1" style={soft}>{SORTS.find(s => s.id === sortBy)?.says} {preview ? 'Star the ones you like and pass on the rest.' : autoWrite ? 'Tick a brand and MVP writes its message from your core message a moment later, into Ready to send. Nothing is sent until you send it. Ticks are kept when you change the filters.' : 'Tick the brands you want, then press Write messages. Ticks are kept when you change the filters.'}</p>
+            </details>
             {!preview && (
               <div className="text-[12px] mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">

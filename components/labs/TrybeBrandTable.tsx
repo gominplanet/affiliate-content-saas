@@ -268,7 +268,10 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
             const edgeW = basis ? 4 : 3
             const edge: CSSProperties | undefined = edgeColor ? { boxShadow: `inset ${edgeW}px 0 0 ${edgeColor}` } : undefined
             // The pinned cells need a solid ground over what scrolls under them.
-            const ground = on ? 'color-mix(in srgb, var(--accent) 6%, var(--surface))' : basis ? `color-mix(in srgb, ${PAY_BASIS[basis].color} ${PAY_BASIS[basis].pct}%, var(--surface))` : sweet ? `color-mix(in srgb, ${SWEET.color} 8%, var(--surface))` : 'var(--surface)'
+            // LIGHTER ROWS (Seb, 2026-12-28, "ship it all with all three"): the hue is the
+            // row's left edge and its pay text, never the whole row.
+            const ground = on ? 'color-mix(in srgb, var(--accent) 6%, var(--surface))' : 'var(--surface)'
+            const payInk = basis ? PAY_BASIS[basis].color : 'var(--text)'
             // Members' results that MVP has, each short; none says so once.
             const members: ReactNode[] = []
             if (typeof b.approval === 'number') members.push(<span key="a" style={hl('approves')}>Approves <Dot c={b.approval >= 0.6 ? 'strong' : b.approval >= 0.35 ? 'fair' : 'weak'} small>{`${Math.round(b.approval * 100)}%`}</Dot></span>)
@@ -283,7 +286,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
             if (tp?.ads != null) trybeSays.push(<span key="ta" title={`TRYBE’s own score for launching ads: ${tp.ads} of 100`}>Ads <Dot c={tone(tp.ads)} small>{`${partWord(tp.ads).toLowerCase()} ${tp.ads}`}</Dot></span>)
             if (tp?.chat != null && typeof b.replies?.rate !== 'number') trybeSays.push(<span key="tc" style={hl('answers')} title={`TRYBE’s own score for chat responsiveness: ${tp.chat} of 100`}>Chats <Dot c={tone(tp.chat)} small>{`${partWord(tp.chat).toLowerCase()} ${tp.chat}`}</Dot></span>)
             return (
-              <tr key={b.brand_id} className={`transition-colors hover:bg-[rgb(var(--brand-rgb)/0.04)]${onOpen ? ' cursor-pointer' : ''}`} onClick={onOpen?.(b.brand_id, b.name)} title={payBasisTitle(basis)} style={{ borderTop: '1px solid var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : basis ? PAY_BASIS[basis].soft : sweet ? SWEET.soft : undefined, opacity: isTaken && !toSend ? 0.62 : 1 }}>
+              <tr key={b.brand_id} className={`transition-colors hover:bg-[rgb(var(--brand-rgb)/0.04)]${onOpen ? ' cursor-pointer' : ''}`} onClick={onOpen?.(b.brand_id, b.name)} title={payBasisTitle(basis)} style={{ borderTop: '1px solid var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : undefined, opacity: isTaken && !toSend ? 0.62 : 1 }}>
                 {!preview && (
                   <td className="pl-4 pr-1 py-2.5 align-top sticky left-0 z-[1]" style={{ ...edge, background: ground, width: 40, minWidth: 40, maxWidth: 40, boxSizing: 'border-box' }} data-own-click>
                     <input type="checkbox" className="w-4 h-4 mt-1.5" style={{ accentColor: 'var(--accent)' }} checked={on} disabled={isTaken} aria-label={`Pick ${b.name}`} title={blockedWhy(st) ?? undefined} onChange={(e) => onPick(b.brand_id, e.target.checked)} />
@@ -329,9 +332,9 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                 <td className="px-2.5 py-2.5 align-top">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span title={b.pay_text || undefined} style={hl('pay')}>
-                      {b.pay_est?.dollars != null ? <><span className="font-semibold" style={{ color: 'var(--text)' }}>${Math.round(b.pay_est.dollars)}</span> <span className="text-[11px]" style={muted}>a video</span></>
-                        : b.pay_est?.basis === 'variable' && b.pay_est.percent ? <><span className="font-semibold" style={{ color: 'var(--text)' }}>{b.pay_est.percent}%</span> <span className="text-[11px]" style={muted}>of sales</span></>
-                          : b.pay_est?.short || b.pay_text ? <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>{String(b.pay_est?.short || b.pay_text).slice(0, 26)}</span> : <Unknown>Pay not shown</Unknown>}
+                      {b.pay_est?.dollars != null ? <><span className="font-semibold" style={{ color: payInk }}>${Math.round(b.pay_est.dollars)}</span> <span className="text-[11px]" style={muted}>a video</span></>
+                        : b.pay_est?.basis === 'variable' && b.pay_est.percent ? <><span className="font-semibold" style={{ color: payInk }}>{b.pay_est.percent}%</span> <span className="text-[11px]" style={muted}>of sales</span></>
+                          : b.pay_est?.short || b.pay_text ? <span className="text-[12px]" style={{ color: basis ? payInk : 'var(--text-2)', fontWeight: basis ? 600 : undefined }}>{String(b.pay_est?.short || b.pay_text).slice(0, 26)}</span> : <Unknown>Pay not shown</Unknown>}
                     </span>
                     {/* A CAP ON WHAT ONE VIDEO EARNS, in red (Seb, 2026-11-18). */}
                     {b.pay_est?.maxPer != null && <MaxPerChip max={b.pay_est.maxPer} />}
