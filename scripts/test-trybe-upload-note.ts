@@ -5,7 +5,7 @@
 // creator, never talking pay, without dashes; sent only by a tap, through
 // the chat send that says Sent only once it shows in the chat; no chat and
 // already told today are said; Open the chat opens the Inbox on that chat.
-import { brandChat, isRoom, memberCount, nearChats } from '../lib/trybe-brand-chat'
+import { brandChat, brandGroupChat, isRoom, memberCount, nearChats } from '../lib/trybe-brand-chat'
 import { readFileSync } from 'node:fs'
 import { uploadNoteText, toldToday } from '../lib/trybe-upload-note'
 import { termsHits } from '../lib/trybe-outreach'
@@ -54,6 +54,11 @@ check('a brand told today is not written to again for nothing', /const showing =
   check('the brand\u2019s group chat is its chat; a room of 300 creators never is', brandChat('Jack Abrahams', list)?.id === 'a' && isRoom(list[1]) && !isRoom(list[0]) && memberCount(list[0].raw) === 4 && brandChat('Jack Abrahams Creators', list) === null)
   check('a chat whose name only holds the brand\u2019s is offered to pick, whole words only, never used by itself', nearChats('Ridge', list).map((x) => x.id).join() === 'd' && nearChats('Jack Abrahams', list).length === 0 && /onClick=\{\(\) => setPicked\(c\)\}/.test(T) && /const chat = found \?\? picked/.test(T))
   check('the note says which chat it goes to, and a group chat is said as one', /Goes to your TRYBE chat &ldquo;\{chat\.name\}&rdquo;\{isGroupName\(chat\.name\) \? `, a group chat/.test(T))
+  // The Inbox (Seb, 2026-12-28: "yes do it there too").
+  const I = readFileSync('components/labs/TrybeInbox.tsx', 'utf8')
+  const g = (name: string, raw: unknown = {}) => ({ id: name, name, at: 1, raw })
+  check('Inbox: Suggest a reply and Ask about ads in a brand\u2019s group chat, never in a room of creators', brandGroupChat(g('Jack Abrahams (group)', { memberCount: 4 }), []) && !brandGroupChat(g('Jack Abrahams (group)', { memberCount: 40 }), ['a']) && brandGroupChat(g('NOBL'), []) && brandGroupChat(g('Kings Loot (group)'), ['ann', 'joe', 'michelle']) && !brandGroupChat(g('Uvola Creators (group)'), ['ann']) && !brandGroupChat(g('Big Room (group)'), ['a', 'b', 'c', 'd', 'e', 'f']) && !brandGroupChat(g('Quiet (group)'), []))
+  check('Inbox: every button that was off in any group chat now follows the same rule, and a room says why', !/!\/\\\(group\\\)\/i\.test\(openConvo/.test(I) && (I.match(/brandOpen && /g) || []).length >= 5 && /this reads as a room of creators, so a reply would go to everyone in it/.test(I))
   check('Upload passes every chat read, and My brands uses the same rule', /convos=\{inbox\?\.convos\}/.test(readFileSync('components/labs/TrybeUpload.tsx', 'utf8')) && /return brandChat\(brand, convos\)/.test(readFileSync('components/labs/TrybeMyBrands.tsx', 'utf8')))
 }
 

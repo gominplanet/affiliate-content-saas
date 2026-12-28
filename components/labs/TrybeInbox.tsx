@@ -17,6 +17,7 @@
 // which fields TRYBE sent instead of showing an empty inbox as if it were one.
 // A reply counts as sent only when it shows up in the conversation after.
 
+import { brandGroupChat, isGroupName } from '@/lib/trybe-brand-chat'
 import { PLUS_OFFERED } from '@/lib/trybe-upsell'
 import { PlusLockButton } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -532,6 +533,10 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
   const blanksLeft = blanks.filter(b => reply.includes(b))
   const lastIsYours = !!msgs?.length && msgs[msgs.length - 1].mine === true
   const openConvo = useMemo(() => convos?.find(c => c.id === openId) || null, [convos, openId])
+  // A brand's own group chat ("Jack Abrahams (group)", 4 people) gets Suggest
+  // a reply and Ask about ads; a creators' room never (lib/trybe-brand-chat).
+  const brandOpen = useMemo(() => !!openConvo && brandGroupChat(openConvo, (msgs || []).filter(m => m.mine !== true).map(m => m.whoId || m.who)), [openConvo, msgs])
+  const roomOpen = !!openConvo && isGroupName(openConvo.name) && !brandOpen
   const card = 'rounded-2xl border'
   const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
   const soft = { color: 'var(--text-soft)' }
@@ -655,7 +660,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 </div>
                 <p className="text-[11.5px] mt-1" style={{ color: 'var(--text-soft)' }}>The reply only says you did what is ticked here. Anything not ticked, it offers to do next. Remembered for this chat.</p>
               </fieldset>
-              {nudgeOpen && !/\(group\)/i.test(openConvo?.name || '') && (
+              {nudgeOpen && brandOpen && (
                 <div className="mt-2 min-w-0 rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>
                   <p className="text-[12px] font-semibold">Ask about ads: pick the one that is true for this brand</p>
                   <p className="text-[11.5px] mb-1.5" style={{ color: 'var(--text-soft)' }}>For when your videos never ran as ads, or ran and stopped. It asks where to focus and whether your content can get ad spend, and keeps your name in front of the brand. It goes in the reply box for you to edit. Nothing is sent until you press Send reply.</p>
@@ -670,21 +675,23 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 </div>
               )}
               <div data-tour="ibx-send" className="flex flex-wrap items-center gap-3 mt-2">
-                {/* Not in a group chat or TRYBE's community rooms: a "reply to the
-                    brand" there would go to every creator in the room. */}
+                {/* Not in TRYBE's rooms of creators: a "reply to the brand" there
+                    would go to every creator in the room. A brand's own group
+                    chat, with its team in it, is not one (Seb, 2026-12-28). */}
+                {roomOpen && <span className="text-[12px]" style={{ color: 'var(--text-soft)' }}>Suggest a reply and Ask about ads are off here: this reads as a room of creators, so a reply would go to everyone in it.</span>}
                 {/* FREE TO PLUS (lib/trybe-upsell): suggested replies come with TRYBE MVP Plus. */}
-                {free && !canSuggest && PLUS_OFFERED && !/\(group\)/i.test(openConvo?.name || '') && <PlusLockButton k="replies" />}
-                {free && !canSuggest && !PLUS_OFFERED && !/\(group\)/i.test(openConvo?.name || '') && (
+                {free && !canSuggest && PLUS_OFFERED && brandOpen && <PlusLockButton k="replies" />}
+                {free && !canSuggest && !PLUS_OFFERED && brandOpen && (
                   <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                     title="Pro writes a reply to the brand's latest message in your voice. You edit it, then send."><Sparkles size={13} /> Suggested replies are on Pro</a>
                 )}
-                {(!free || canSuggest) && !/\(group\)/i.test(openConvo?.name || '') && <button onClick={() => void suggestReply()} disabled={suggesting || sending || !msgs?.length || lastIsYours}
+                {(!free || canSuggest) && brandOpen && <button onClick={() => void suggestReply()} disabled={suggesting || sending || !msgs?.length || lastIsYours}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                   title={lastIsYours ? 'The last message is yours. MVP suggests a reply once the brand answers.' : !msgs?.length ? 'Open a conversation with messages first.' : 'MVP writes a reply to the brand\u2019s latest message in your voice. You edit it, then send.'}>
                   {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {beforeSuggest !== null && !nudged ? 'Suggest another' : 'Suggest a reply'}
                 </button>}
-                {/* Ask about ads: for every member, fixed words, no AI. Not in a group chat. */}
-                {!/\(group\)/i.test(openConvo?.name || '') && <button onClick={() => setNudgeOpen(o => !o)} disabled={sending || suggesting} aria-expanded={nudgeOpen}
+                {/* Ask about ads: for every member, fixed words, no AI. Not in a creators' room. */}
+                {brandOpen && <button onClick={() => setNudgeOpen(o => !o)} disabled={sending || suggesting} aria-expanded={nudgeOpen}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                   title="Ask the brand where to focus and whether your videos can get ad spend. Pick the version that is true; you edit it, then send.">
                   <Megaphone size={13} /> {nudged ? 'Ask about ads: another version' : 'Ask about ads'}

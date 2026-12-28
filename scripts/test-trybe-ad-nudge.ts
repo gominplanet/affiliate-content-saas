@@ -30,7 +30,7 @@ function main() {
 
   console.log('\nIn the inbox')
   const I = read('components/labs/TrybeInbox.tsx')
-  check('an Ask about ads button beside Suggest a reply, not in a group chat', /<Megaphone size=\{13\} \/> \{nudged \? 'Ask about ads: another version' : 'Ask about ads'\}/.test(I) && /\{!\/\\\(group\\\)\/i\.test\(openConvo\?\.name \|\| ''\) && <button onClick=\{\(\) => setNudgeOpen\(o => !o\)\}/.test(I))
+  check('an Ask about ads button beside Suggest a reply, not in a room of creators', /<Megaphone size=\{13\} \/> \{nudged \? 'Ask about ads: another version' : 'Ask about ads'\}/.test(I) && /\{brandOpen && <button onClick=\{\(\) => setNudgeOpen\(o => !o\)\}/.test(I))
   check('for every member: fixed words, no plan needed and no AI call', !/free && .*setNudgeOpen/.test(I) && !/fetch\([^)]*\)[^\n]*nudge/i.test(I))
   const pick = I.slice(I.indexOf('function pickNudge'), I.indexOf('function pickNudge') + 700)
   check('picking one fills the reply box and never sends it', /setReply\(text\)/.test(pick) && !/sendReply|requestTrybeApi/.test(pick) && /Nothing is sent until you press Send reply\./.test(I))

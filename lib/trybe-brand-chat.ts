@@ -71,3 +71,25 @@ export function nearChats<T extends ChatLike>(brand: string, convos: T[], max = 
     return words(k).includes(words(b)) || words(b).includes(words(k))
   }).sort((x, y) => y.at - x.at).slice(0, max)
 }
+
+// SUGGEST A REPLY AND ASK ABOUT ADS IN A BRAND'S GROUP CHAT (Seb,
+// 2026-12-28: "yes do it there too"). In the Inbox the open chat has no brand
+// name to match, so a group chat counts as the brand's when TRYBE says it has
+// ROOM_MEMBERS people or fewer; when TRYBE does not say, when its name does
+// not read as a creators' room and the messages read show FEW_SENDERS people
+// or fewer besides the member. Anything else stays a room: a reply there goes
+// to every creator in it.
+export const FEW_SENDERS = 4
+const ROOM_WORDS = /\b(creators?|community|vault|club|squad|lounge|collective|program|ambassadors?|affiliates?|insiders?|hub|tribe|trybe|members|news|announcements?|tips)\b/i
+
+/** Whether the open chat is a brand's chat, not a room. `others`: who wrote
+ *  each message read that is not the member's (an id, else a name). */
+export function brandGroupChat(c: ChatLike, others: string[]): boolean {
+  if (!isGroupName(c.name)) return true
+  const n = memberCount(c.raw)
+  if (n != null) return n <= ROOM_MEMBERS
+  if (ROOM_WORDS.test(c.name.replace(/\(group\)/gi, ' '))) return false
+  const people = new Set(others.map((x) => x.trim().toLowerCase()).filter(Boolean))
+  return people.size > 0 && people.size <= FEW_SENDERS
+}
+
