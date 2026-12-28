@@ -4151,7 +4151,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 {/* WHAT GREEN AND RED MEAN (Seb, 2026-11-25). */}
                 <PayBasisKey />
                 {/* THE SWEET SPOT, SAID (Seb, 2026-11-18): what the gold means. */}
-                <span className="text-[12px] inline-flex items-center gap-1.5" style={soft}><span className="inline-block w-3 h-3 rounded-sm" style={{ background: SWEET.soft, boxShadow: `inset 3px 0 0 ${SWEET.color}` }} aria-hidden /> Gold: under 500 creators and $10K+ paid out to creators</span>
+                <span className="text-[12px] inline-flex items-center gap-1.5" style={soft}><span className="inline-block w-3 h-3 rounded-sm" style={{ background: SWEET.color }} aria-hidden /> Gold: under 500 creators and $10K+ paid out to creators</span>
                 <div role="tablist" aria-label="Show brands as" className="inline-flex rounded-xl p-1 gap-1" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
                   {(['table', 'cards', 'deck'] as const).map(v => (
                     <button key={v} type="button" role="tab" aria-selected={listView === v} onClick={() => { setListView(v); try { localStorage.setItem('mvp.trybe.listView', v) } catch { /* this visit only */ } }}
@@ -4190,7 +4190,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 const hits = (p: string) => kws.some(k => p.toLowerCase().includes(k.toLowerCase()))
                 return (
                   // The whole card's hue: green for a % of sales, red for a % of ad spend only (Seb, 2026-11-25).
-                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? (toSend ? '' : 'opacity-60') : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].line : sweetSpot(b) ? SWEET.color : 'var(--border)', borderWidth: payBasisOf(b.pay_basis) || sweetSpot(b) ? 1.5 : undefined, background: on ? 'rgb(var(--brand-rgb) / 0.04)' : payBasisOf(b.pay_basis) ? PAY_BASIS[payBasisOf(b.pay_basis)!].soft : sweetSpot(b) ? SWEET.soft : undefined }}>
+                  <label key={b.brand_id} title={payBasisTitle(payBasisOf(b.pay_basis))} className={`flex flex-wrap sm:flex-nowrap gap-3 rounded-xl border p-3.5 ${taken ? (toSend ? '' : 'opacity-60') : 'cursor-pointer'}`} style={{ borderColor: on ? PURPLE : 'var(--border)', background: on ? 'rgb(var(--brand-rgb) / 0.04)' : undefined, boxShadow: payBasisOf(b.pay_basis) ? `inset 4px 0 0 ${PAY_BASIS[payBasisOf(b.pay_basis)!].color}` : sweetSpot(b) ? `inset 3px 0 0 ${SWEET.color}` : undefined }}>
                     {!preview && <input type="checkbox" className="mt-3 accent-[#7C3AED]" checked={on} disabled={taken} aria-label={`Pick ${b.name}`}
                       onChange={e => pickLive(b.brand_id, e.target.checked)} />}
                     <BrandMark name={b.name} website={b.website} />

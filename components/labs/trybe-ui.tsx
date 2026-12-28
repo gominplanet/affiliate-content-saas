@@ -68,9 +68,9 @@ export function payBasisOf(v: unknown): PayBasis | null {
   return v === 'retainer' || v === 'sales' || v === 'adSpend' ? v : null
 }
 
-/** The card's hue: its ground and its border. Undefined when it has none. */
+/** The card's hue: a coloured left edge, never a tint across the card (Seb, 2026-12-28). Undefined when it has none. */
 export function payBasisCard(basis: PayBasis | null): CSSProperties | undefined {
-  return basis ? { background: PAY_BASIS[basis].soft, borderColor: PAY_BASIS[basis].line } : undefined
+  return basis ? { boxShadow: `inset 4px 0 0 ${PAY_BASIS[basis].color}` } : undefined
 }
 
 /** The card's hover text: why it is green or red. */
@@ -80,7 +80,7 @@ export function payBasisTitle(basis: PayBasis | null): string | undefined {
 
 /** What green and red mean, said once above a list. */
 export function PayBasisKey() {
-  const sw = (b: PayBasis) => <span className="inline-block w-3 h-3 rounded-sm" style={{ background: PAY_BASIS[b].soft, border: `1px solid ${PAY_BASIS[b].line}` }} aria-hidden="true" />
+  const sw = (b: PayBasis) => <span className="inline-block w-3 h-3 rounded-sm" style={{ background: PAY_BASIS[b].color }} aria-hidden="true" />
   return (
     <span className="text-[12px] inline-flex flex-wrap items-center gap-x-3 gap-y-1" style={{ color: 'var(--text-2)' }}>
       <span className="inline-flex items-center gap-1.5" title={PAY_HIGHLIGHT_WORDS.retainer.why}>{sw('retainer')} Blue: offers a retainer</span>

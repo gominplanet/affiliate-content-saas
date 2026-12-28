@@ -41,9 +41,9 @@ check('blue for a retainer, and the key says so', /retainer: \{ color: '#2563EB'
 check('a key above the list says what green and red mean', /export function PayBasisKey/.test(UI) && /Green: pays a % of sales/.test(UI) && /Red: pays a % of ad spend only/.test(UI) && /<PayBasisKey \/>/.test(read('components/labs/TrybeOutreach.tsx')))
 const TABLE = read('components/labs/TrybeBrandTable.tsx')
 // Lighter rows (Seb, 2026-12-28): in the table the hue is the row's left edge
-// and its pay text, never the whole row. The cards keep their full hue.
+// and its pay text, never the whole row. The cards follow: a left edge, no tint.
 check('the results table marks the row by its left edge and its pay text, not a full tint, and says why on hover', /const edgeColor = basis \? PAY_BASIS\[basis\]\.color/.test(TABLE) && /const payInk = basis \? PAY_BASIS\[basis\]\.color : 'var\(--text\)'/.test(TABLE) && (TABLE.match(/color: payInk/g) || []).length >= 2 && !/basis \? PAY_BASIS\[basis\]\.soft/.test(TABLE) && /title=\{payBasisTitle\(basis\)\}/.test(TABLE))
-check('the Find cards take the hue', /payBasisOf\(b\.pay_basis\) \? PAY_BASIS\[payBasisOf\(b\.pay_basis\)!\]\.soft/.test(read('components/labs/TrybeOutreach.tsx')))
+check('the Find cards take the hue as a left edge, not a tint', /payBasisOf\(b\.pay_basis\) \? `inset 4px 0 0 \$\{PAY_BASIS\[payBasisOf\(b\.pay_basis\)!\]\.color\}`/.test(read('components/labs/TrybeOutreach.tsx')) && !/PAY_BASIS\[payBasisOf\(b\.pay_basis\)!\]\.soft/.test(read('components/labs/TrybeOutreach.tsx')) && /inset 4px 0 0 \$\{PAY_BASIS\[basis\]\.color\}/.test(UI))
 for (const [f, re] of [
   ['components/labs/TrybeStarBrands.tsx', /payBasisCard\(payBasisOf\(b\.pay_basis\)\)/],
   ['components/labs/TrybeBestNew.tsx', /payBasisCard\(payBasisOf\(b\.pay_basis\)\)/],
