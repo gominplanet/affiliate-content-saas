@@ -12,6 +12,7 @@
 // Nothing here is saved by MVP: it is read fresh from TRYBE each visit. A
 // count MVP could not read shows as a dash with the reason, never as 0.
 
+import { brandChat } from '@/lib/trybe-brand-chat'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, RotateCcw, Send, Copy, Check, AlertTriangle, Clock, Target, TrendingDown, ChevronDown, ChevronUp, MessageCircle, ExternalLink } from 'lucide-react'
@@ -86,13 +87,10 @@ const VERDICT: Record<Verdict, { label: string; color: string; bg: string }> = {
   drop: { label: 'Drop', color: RED, bg: 'rgba(220,38,38,0.08)' },
 }
 
-/** The brand's TRYBE chat by its whole name, never a group (the same rule as
- *  the Sent tab). */
+/** The brand's TRYBE chat by its whole name, a group chat named after the
+ *  brand included, never a creators' room (lib/trybe-brand-chat). */
 export function chatFor(brand: string, convos: Conversation[]): Conversation | null {
-  const n = (t: string) => t.toLowerCase().replace(/\(dm\)/g, ' ').replace(/[^a-z0-9()]+/g, ' ').replace(/\b(team|official)\b/g, ' ').replace(/\s+/g, ' ').trim()
-  const b = n(brand)
-  if (b.length < 2) return null
-  return convos.filter(c => !/\(group\)/i.test(c.name) && n(c.name) === b).sort((x, y) => y.at - x.at)[0] || null
+  return brandChat(brand, convos)
 }
 
 export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, isAdmin, scoutOpens, needsUpdate, poolOptOut = false, onPoolOptOut }: {

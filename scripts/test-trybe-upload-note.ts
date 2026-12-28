@@ -5,6 +5,7 @@
 // creator, never talking pay, without dashes; sent only by a tap, through
 // the chat send that says Sent only once it shows in the chat; no chat and
 // already told today are said; Open the chat opens the Inbox on that chat.
+import { brandChat, isRoom, memberCount, nearChats } from '../lib/trybe-brand-chat'
 import { readFileSync } from 'node:fs'
 import { uploadNoteText, toldToday } from '../lib/trybe-upload-note'
 import { termsHits } from '../lib/trybe-outreach'
@@ -28,7 +29,7 @@ check('one box per brand, for videos confirmed in its review', /if \(v\.stage !=
 check('sent only by a tap, through the send that confirms it in the chat', /onClick=\{\(\) => void send\(\)\}/.test(T) && /await sendInTrybeChat\(chat\.id, text\.trim\(\), me, myName\)/.test(T) && !/useEffect\([^)]*send\(/.test(T))
 // The pay word ban is lifted (Seb, 2026-12-19: "lift the pay word ban"): the creator sends their own words.
 check('pay words never block the send', !/termsHits/.test(T) && /disabled=\{sending \|\| made\.by === 'writing' \|\| !text\.trim\(\)\}/.test(T) && !/TRYBE messages never talk pay/.test(T))
-check('no chat, still reading, no SCOUT and told today are each said', /You do not have a chat with \{brandName\} on TRYBE yet/.test(T) && /Reading your TRYBE chats/.test(T) && /Sending in TRYBE chats needs SCOUT/.test(T) && /You told \$\{brandName\} at \$\{time\(told\)\} today/.test(T))
+check('no chat, still reading, no SCOUT and told today are each said', /MVP read your \{convos\.length \? `\$\{convos\.length\} newest ` : ''\}TRYBE chats and none is named \{brandName\}/.test(T) && /Reading your TRYBE chats/.test(T) && /Sending in TRYBE chats needs SCOUT/.test(T) && /You told \$\{brandName\} at \$\{time\(told\)\} today/.test(T))
 check('Open the chat opens that chat in the Inbox', /<TrybeUpload inbox=\{inbox\} canChat=\{canInbox\} onOpenChat=\{\(id\) => \{ setOpenChat\(o => \(\{ id, n: \(o\?\.n \?\? 0\) \+ 1 \}\)\); go\('inbox'\) \}\}\s*preset=\{uploadPreset\} onPresetUsed=\{\(\) => setUploadPreset\(null\)\} \/>/.test(O))
 
 // IN THE CREATOR'S VOICE (Seb, 2026-10-29: "make it the user's voice").
@@ -45,6 +46,16 @@ check('a failure falls back to the standard message, never an empty box', (T.mat
 check('words the creator changed are never overwritten by a late answer', /if \(mine !== run\.current \|\| edited\.current\) return/.test(T) && /if \(showing && !edited\.current\) void write\(\)/.test(T))
 check('what MVP wrote is never learned back as the creator\'s own writing', (T.match(/rememberMvpText\(/g) ?? []).length >= 2)
 check('a brand told today is not written to again for nothing', /const showing = told !== undefined && \(!told \|\| again\)/.test(T))
+
+// A GROUP CHAT NAMED AFTER THE BRAND (Seb, 2026-12-28: "it says that I do not have a chat with Jack Abrahams ... But I do have a chat with Jack Abrahams").
+{
+  const c = (id: string, name: string, at: number, raw: unknown = {}) => ({ id, name, at, raw })
+  const list = [c('a', 'Jack Abrahams (group)', 5, { memberCount: 4 }), c('b', 'Jack Abrahams Creators (group)', 9, { members: new Array(300).fill(0) }), c('d', 'Ridge Wallets', 3), c('e', 'Ridgeline Co', 4)]
+  check('the brand\u2019s group chat is its chat; a room of 300 creators never is', brandChat('Jack Abrahams', list)?.id === 'a' && isRoom(list[1]) && !isRoom(list[0]) && memberCount(list[0].raw) === 4 && brandChat('Jack Abrahams Creators', list) === null)
+  check('a chat whose name only holds the brand\u2019s is offered to pick, whole words only, never used by itself', nearChats('Ridge', list).map((x) => x.id).join() === 'd' && nearChats('Jack Abrahams', list).length === 0 && /onClick=\{\(\) => setPicked\(c\)\}/.test(T) && /const chat = found \?\? picked/.test(T))
+  check('the note says which chat it goes to, and a group chat is said as one', /Goes to your TRYBE chat &ldquo;\{chat\.name\}&rdquo;\{isGroupName\(chat\.name\) \? `, a group chat/.test(T))
+  check('Upload passes every chat read, and My brands uses the same rule', /convos=\{inbox\?\.convos\}/.test(readFileSync('components/labs/TrybeUpload.tsx', 'utf8')) && /return brandChat\(brand, convos\)/.test(readFileSync('components/labs/TrybeMyBrands.tsx', 'utf8')))
+}
 
 if (fails.length) { console.error('FAIL trybe upload note:\n  ' + fails.join('\n  ')); process.exit(1) }
 console.log('✅ trybe-upload-note: after an upload, one tap tells the brand in its chat in the creator\'s own voice, never on its own')

@@ -43,15 +43,17 @@ export function chatKey(name: string): string {
   return name.toLowerCase().replace(/\(dm\)/g, ' ').replace(/[^a-z0-9()]+/g, ' ').replace(/\b(team|official)\b/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-/** Every standing a brand has, most important first. Group chats are no
- *  chat with the brand. Pure. */
+/** Every standing a brand has, most important first. A chat counts by the
+ *  brand's whole name, a group chat named after it included. Pure. */
 export function standingOf(b: { brand_id: string; name: string }, s: StandingSources): Standing[] {
   const out: Standing[] = []
   if (s.working?.includes(b.brand_id)) out.push('working')
   if (s.invited?.includes(b.brand_id)) out.push('invited')
   if (s.requested?.includes(b.brand_id)) out.push('requested')
   const key = chatKey(b.name)
-  if (key.length >= 2 && s.chats?.some((c) => !/\(group\)/i.test(c) && chatKey(c) === key)) out.push('messaged')
+  // A group chat named after the brand is its chat too ("Jack Abrahams (group)",
+  // with its team in it; Seb, 2026-12-28): only the whole name counts.
+  if (key.length >= 2 && s.chats?.some((c) => chatKey(c.replace(/\(group\)/gi, ' ')) === key)) out.push('messaged')
   return out
 }
 

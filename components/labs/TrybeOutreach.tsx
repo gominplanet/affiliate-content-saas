@@ -19,6 +19,7 @@
 // step of a send run is written in the run log, so a run that could not start
 // says why instead of looking like nothing happened.
 
+import { brandChat } from '@/lib/trybe-brand-chat'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -482,15 +483,12 @@ function nicheIcon(name: string): LucideIcon {
 }
 
 /** A brand's TRYBE conversation, matched by its whole name: TRYBE names a
- *  brand's chat after the brand ("NOBL", "HiStrips Team (DM)"). Only the whole
- *  name counts, and never a group: "Audien Creator Vault" is a community of
- *  400 creators, not Audien replying. The latest one wins. */
+ *  brand's chat after the brand ("NOBL", "HiStrips Team (DM)", "Jack Abrahams
+ *  (group)" with its team in it). Only the whole name counts, and never a
+ *  creators' room: "Audien Creator Vault" is a community of 400 creators, not
+ *  Audien replying (lib/trybe-brand-chat). The latest one wins. */
 function convoFor(brand: string, convos: Conversation[]): Conversation | null {
-  const n = (t: string) => t.toLowerCase().replace(/\(dm\)/g, ' ').replace(/[^a-z0-9()]+/g, ' ').replace(/\b(team|official)\b/g, ' ').replace(/\s+/g, ' ').trim()
-  const b = n(brand)
-  if (b.length < 2) return null
-  const hits = convos.filter(c => !/\(group\)/i.test(c.name) && n(c.name) === b)
-  return hits.sort((x, y) => y.at - x.at)[0] || null
+  return brandChat(brand, convos)
 }
 
 /** The brand's TRYBE conversation, when it counts as an answer to MVP's

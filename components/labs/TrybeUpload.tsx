@@ -652,7 +652,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
         }
         return [...sentTo].map(([brandId, g]) => (
           <TrybeUploadTell key={brandId} brandId={brandId} brandName={g.brandName} videos={g.videos}
-            chat={inbox ? chatFor(g.brandName, inbox.convos) : null} chatsRead={!!inbox} canChat={canChat}
+            chat={inbox ? chatFor(g.brandName, inbox.convos) : null} convos={inbox?.convos} chatsRead={!!inbox} canChat={canChat}
             me={inbox?.me ?? []} myName={inbox?.myName ?? ''} onOpenChat={onOpenChat} />
         ))
       })()}

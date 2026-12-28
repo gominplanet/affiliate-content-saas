@@ -20,16 +20,19 @@ import { sendInTrybeChat } from '@/components/labs/trybe-chat-send'
 import { uploadNoteText, readTold, rememberTold, toldToday } from '@/lib/trybe-upload-note'
 import { brandPageUrl } from '@/lib/trybe-brand-page'
 import { readVoice, rememberMvpText } from '@/components/labs/useTrybeVoice'
+import { isGroupName, memberCount, nearChats } from '@/lib/trybe-brand-chat'
 
 const soft = { color: 'var(--text-soft)' }
 const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-export default function TrybeUploadTell({ brandId, brandName, videos, chat, chatsRead, canChat, me, myName, onOpenChat }: {
+export default function TrybeUploadTell({ brandId, brandName, videos, chat: found, convos = [], chatsRead, canChat, me, myName, onOpenChat }: {
   brandId: string
   brandName: string
   /** The videos now in this brand's review, with the products each was tagged with. */
   videos: { products: string[] }[]
   chat: Conversation | null
+  /** Every TRYBE chat read, for a chat whose name only looks like the brand's. */
+  convos?: Conversation[]
   /** The chat list was read; a null chat then means there is none. */
   chatsRead: boolean
   /** SCOUT can send in TRYBE chats. */
@@ -38,6 +41,11 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
   myName: string
   onOpenChat?: (chatId: string) => void
 }) {
+  // A chat the member picked when none has the brand's exact name.
+  const [picked, setPicked] = useState<Conversation | null>(null)
+  const chat = found ?? picked
+  const near = found ? [] : nearChats(brandName, convos)
+  const people = chat ? memberCount(chat.raw) : null
   const draft = uploadNoteText(brandName, videos, myName)
   const products = Array.from(new Set(videos.flatMap((v) => v.products))).slice(0, 6)
   const ask = JSON.stringify({ brandName, count: videos.length, products })
@@ -126,10 +134,20 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
           ) : !chatsRead ? (
             <p className="text-[12.5px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your TRYBE chats</p>
           ) : !chat ? (
-            <p className="text-[12.5px] mt-2" style={soft}>
-              You do not have a chat with {brandName} on TRYBE yet.{' '}
-              <a href={brandPageUrl(brandId)} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">Open {brandName} on TRYBE <ExternalLink size={11} /></a>
-            </p>
+            <div className="text-[12.5px] mt-2" style={soft}>
+              <p>
+                MVP read your {convos.length ? `${convos.length} newest ` : ''}TRYBE chats and none is named {brandName}.{' '}
+                <a href={brandPageUrl(brandId)} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">Open {brandName} on TRYBE <ExternalLink size={11} /></a>
+              </p>
+              {near.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span>Is it one of these?</span>
+                  {near.map((c) => (
+                    <button key={c.id} type="button" onClick={() => setPicked(c)} className="rounded-lg border px-2.5 py-1 text-[12px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{c.name}</button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => void send()} disabled={sending || made.by === 'writing' || !text.trim()}
@@ -137,6 +155,11 @@ export default function TrybeUploadTell({ brandId, brandName, videos, chat, chat
                 {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send in {brandName} chat
               </button>
               {onOpenChat && <button type="button" onClick={() => onOpenChat(chat.id)} className="rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)' }}>Open the chat</button>}
+              {/* Which chat it goes to, said, so a group chat is never a surprise. */}
+              <span className="basis-full text-[12px]" style={soft}>
+                Goes to your TRYBE chat &ldquo;{chat.name}&rdquo;{isGroupName(chat.name) ? `, a group chat${people ? ` with ${people} people` : ''}` : ''}.
+                {picked && !found && <> You picked it. <button type="button" onClick={() => setPicked(null)} className="underline">Pick another</button></>}
+              </span>
             </div>
           )}
           {result && <p className="text-[12.5px] mt-2" style={{ color: result.ok ? '#15803D' : '#B45309' }}>{result.text}</p>}

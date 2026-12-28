@@ -6,6 +6,7 @@
 // sends "so it doesn't seem like it's a bot doing it". This guard holds the
 // cap (rolling 24 hours, unanswered sends counted), the gaps, the draft rules
 // (no dashes, no year), and the honest outcome words on screen.
+import { brandChat } from '../lib/trybe-brand-chat'
 import { readFileSync, existsSync } from 'node:fs'
 import { clampCap, countsTowardCap, nextGapMs, sanitizeScanned, tidyDraft, sendUrl, MIN_GAP_MS, MAX_GAP_MS, BREAK_MS, DEFAULT_DAILY_CAP, MAX_DAILY_CAP, cleanTerms, prefsKey, parseFit, DAILY_FIND, readPay, payPasses, payRank, REPLY_SYSTEM, talksTerms, replyUserPrompt, replyBlanks, nextFreeAt, claimsUnticked, readReplySteps, REPLY_STEPS } from '../lib/trybe-outreach'
 import { pageSummary, normalizeSite } from '../lib/trybe-research'
@@ -458,13 +459,11 @@ check('Send now waits for the save and never sends after a failed one', /onSendN
 // SCOUT 1.48.0: Send all goes to SCOUT's own run when it can (scripts/test-trybe-runner).
 check('Send now and Send all share one runner and the daily cap', /async function sendAll\(\) \{\s*const old = oldScoutWords\(\)\s*if \(old\) \{[^\n]*\}\s*(\/\/[^\n]*\s*if \(pendingSave\.current\.size\) \{[\s\S]*?\n    \}\s*)?const list = queue\.slice\(0, remaining\)\s*if \(usesRunner\) \{ await startRunner\(list, 'Send all'\); return \}\s*await runSends\(list, 'Send all'\)/.test(UI) && /if \(!remaining\) \{ toast\.error\(`All \$\{savedCap\} sends of the last 24 hours are used\. \$\{opensWords\(freeAt\)\}(\$\{sendsMore\})?`\); return \}/.test(UI))
 {
-  const n = (s: string) => s
-  void n
-  const src = UI.slice(UI.indexOf('function convoFor('), UI.indexOf('\n}\n', UI.indexOf('function convoFor(')) + 2)
-  const js = src.replace('(brand: string, convos: Conversation[]): Conversation | null', '(brand, convos)').replace(/\(t: string\)/g, '(t)')
-  const find = new Function(`${js}; return convoFor`)() as (b: string, c: Array<{ name: string; at: number }>) => { name: string } | null
-  const cs = [{ name: 'NOBL', at: 2 }, { name: 'HiStrips Team (DM)', at: 3 }, { name: 'Gains In Bulk Team (DM)', at: 1 }, { name: 'Audien Creator Vault', at: 5 }, { name: 'NOBL Q&A', at: 9 }, { name: 'Bread Lace (Group)', at: 4 }]
-  check('a sent brand finds its TRYBE chat by name, and not a lookalike', find('NOBL', cs)?.name === 'NOBL' && find('HiStrips', cs)?.name === 'HiStrips Team (DM)' && find('Gains In Bulk', cs)?.name === 'Gains In Bulk Team (DM)' && find('Audien', cs) === null && find('Obvi', cs) === null && find('Bread Lace', cs) === null)
+  // A group chat named after the brand is its chat (Seb, 2026-12-28: Jack
+  // Abrahams' chat has 4 members); a creators' room never is (lib/trybe-brand-chat).
+  const find = (b: string, c: Array<{ id?: string; name: string; at: number; raw?: unknown }>) => brandChat(b, c.map((x, k) => ({ id: x.id || String(k), ...x })))
+  const cs = [{ name: 'NOBL', at: 2 }, { name: 'HiStrips Team (DM)', at: 3 }, { name: 'Gains In Bulk Team (DM)', at: 1 }, { name: 'Audien Creator Vault', at: 5 }, { name: 'NOBL Q&A', at: 9 }, { name: 'Bread Lace (Group)', at: 4 }, { name: 'Uvola (group)', at: 6, raw: { memberCount: 918 } }]
+  check('a sent brand finds its TRYBE chat by name, a group named after it included, never a lookalike or a creators\u2019 room', /function convoFor\(brand: string, convos: Conversation\[\]\): Conversation \| null \{\s*return brandChat\(brand, convos\)/.test(UI) && find('NOBL', cs)?.name === 'NOBL' && find('HiStrips', cs)?.name === 'HiStrips Team (DM)' && find('Gains In Bulk', cs)?.name === 'Gains In Bulk Team (DM)' && find('Audien', cs) === null && find('Obvi', cs) === null && find('Bread Lace', cs)?.name === 'Bread Lace (Group)' && find('Uvola', cs) === null)
 }
 
 check('brands already messaged leave the live list, and how many is said', /const DONE = \['drafted', 'sending', 'sent', 'already', 'failed', 'removed'(, 'skipped')?\]/.test(ROUTE) && /hiddenMine/.test(ROUTE) && /includeMine: showMine/.test(UI) && /already messaged, wrote to(, passed on)? or removed/.test(UI))
